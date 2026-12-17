@@ -2,93 +2,85 @@
 
 ## Resumen
 
-NTELoras es una colección de adaptadores LoRA de tipo text-to-image para el anime, desarrollada por el usuario LazyKernel. El paquete reúne 16 archivos LoRA que representan a cuatro personajes del videojuego *Neverness to Everness*: Elyms, Lacrimosa, Linko y Sakiri. Cada personaje dispone de adaptadores entrenados sobre distintos modelos base, lo que permite reutilizar el mismo concepto visual en varios ecosistemas de generación de imagen.
+NTELoras es una coleccion de adaptadores LoRA para generacion de imagenes (text-to-image) que reproduce cuatro personajes del videojuego *Neverness to Everness*: Elyms, Lacrimosa, Linko y Sakiri. El repositorio, publicado por el usuario LazyKernel, agrupa 18 archivos `.safetensors` repartidos entre cuatro modelos base distintos: Anima (circlestone-labs), Illustrious-XL v1.0 (OnomaAIResearch), Krea-2-Raw (krea) y MOSS-Image-Base (OpenMOSS-Team).
 
-El repositorio es un adaptador (base_model_relation: adapter) y no un modelo autónomo: requiere cargar uno de los modelos base sobre los que fue entrenado. Los modelos base declarados son circlestone-labs/Anima, OnomaAIResearch/Illustrious-XL-v1.0 (familia SDXL), krea/Krea-2-Raw y OpenMOSS-Team/MOSS-Image-Base. Esta cobertura multi-base es el rasgo diferencial frente a LoRAs de personaje convencionales, que suelen limitarse a una sola familia.
+No se trata de un modelo fundacional sino de un conjunto de adaptadores de bajo rango (LoRA) que se cargan sobre checkpoints de difusion preexistentes para inyectar la apariencia de cada personaje mediante un token de activacion textual (por ejemplo, `elyms \(neverness to everness\)`). Su relevancia es practica para la comunidad de generacion de imagenes anime: ofrece variantes por version (V1/V2) y por modelo base, con notas y previsualizaciones por personaje, lo que facilita integrar un mismo personaje en pipelines ComfyUI con distintos backbones.
 
-La relevancia actual reside en su especialización: permite a artistas y desarrolladores generar de forma consistente personajes concretos de un título específico con un trigger textual, manteniendo el estilo del modelo base elegido. El repositorio ocupa 3,3 GB y se distribuye con licencia "other" (base-model-licenses), lo que obliga a respetar las condiciones de cada modelo base subyacente.
+El repositorio ocupa 3,6 GB y no declara idiomas ni parametros propios, ya que el tamano y las capacidades efectivas dependen del modelo base sobre el que se aplica cada LoRA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre modelos base de difusión text-to-image |
-| Parámetros totales | no disponible (adaptadores; el tamaño depende del rango y de las capas adaptadas) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a modelos de difusión en el sentido de LLM; la ventana la fija el modelo base) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (los prompts se expresan en el idioma que acepte el modelo base) |
-| Licencia | other (base-model-licenses, según LICENSE.md) |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelos de difusion text-to-image (Anima, Illustrious-XL, Krea-2, MOSS-Image) |
+| Parametros totales | no disponible (depende del modelo base y del rango del LoRA) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a modelos de difusion de imagen) |
+| Tipos de cuantizacion | no disponible (los LoRA se distribuyen en safetensors; la cuantizacion depende del checkpoint base) |
+| Idiomas soportados | no disponible (prompts en texto; la model card no declara idiomas) |
+| Licencia | other (`base-model-licenses`, segun LICENSE.md del repositorio) |
+| Formato de pesos | safetensors (archivos `.safetensors` de LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Los archivos son adaptadores LoRA en formato safetensors que se inyectan en las capas de atención (y, presumiblemente, en otras capas lineales) de los modelos base de difusión. Al tratarse de un adaptador, la arquitectura efectiva es la del modelo base: un UNet de difusión en el caso de Illustrious-XL (familia SDXL), y las arquitecturas correspondientes de Anima, Krea-2-Raw y MOSS-Image-Base. No se especifica en la información disponible el rango de las LoRA, las capas objetivo ni los hiperparámetros de entrenamiento.
+Cada archivo es un adaptador LoRA entrenado sobre un checkpoint de difusion concreto. El repositorio cubre cuatro familias de base: Anima (circlestone-labs), Illustrious-XL v1.0 (OnomaAIResearch, derivado de SDXL), Krea-2-Raw (krea) y MOSS-Image-Base (OpenMOSS-Team). La relacion declarada en la model card es `base_model_relation: adapter`, es decir, los pesos no son autonomos y requieren cargar el modelo base correspondiente.
 
-El entrenamiento se orienta a la identidad de personaje: cada adaptador se asocia a un trigger textual concreto (`elyms \(neverness to everness\)`, `lacrimosa \(neverness to everness\)`, `linko \(neverness to everness\)` y `sakiri \(neverness to everness\)`), siguiendo la convención de Danbooru de escapar paréntesis. El repositorio incluye varias versiones por personaje y base (por ejemplo, Lacrimosa dispone de V1 y V2 sobre Anima, y Linko de V1 y V2), lo que sugiere iteraciones de refinamiento. No se detalla la composición del dataset, el número de imágenes ni si se aplicaron técnicas como regularización o captions automáticos.
+La model card no documenta detalles de entrenamiento: no se indica el numero de imagenes, el metodo de captura del dataset, hiperparametros (rango, alpha, learning rate, pasos) ni si hubo tecnicas de regularizacion o curacion. Los nombres de archivo sugieren versionado y pasos de entrenamiento (por ejemplo, `ElymsAnimaV1M5-000015.safetensors` o `LacrimosaKrea2V1M1_000001500.safetensors`), pero su significado exacto no esta explicado. Tampoco se describe ninguna innovacion tecnica adicional mas alla del propio ajuste LoRA por personaje y por backbone.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image de personajes concretos de *Neverness to Everness* mediante trigger textual.
-- Transferencia de concepto entre cuatro modelos base distintos (Anima, Illustrious, Krea-2-Raw, MOSS-Image-Base), con adaptadores específicos por base.
-- Control de identidad de personaje: rostro, vestuario y rasgos característicos del personaje, condicionados por el prompt.
-- Compatibilidad con el ecosistema de difusión del modelo base: prompts negativos, CFG, samplers y schedulers habituales.
-- Integración en flujos de trabajo de ComfyUI, como evidencian las imágenes de previsualización incluidas (`ComfyUI_*.png`).
-- Versionado por personaje y base (V1, V2), lo que permite comparar y elegir la iteración más adecuada.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo, por no ser propias de un modelo de difusión.
+- Generacion text-to-image de personajes concretos de *Neverness to Everness* mediante tokens de activacion especificos (`elyms`, `lacrimosa`, `linko`, `sakiri`, seguidos de `\(neverness to everness\)`).
+- Compatibilidad con cuatro backbones distintos: Anima, Illustrious-XL (SDXL), Krea-2 y MOSS-Image, con variantes por modelo base y por version (V1/V2).
+- Integracion en flujos ComfyUI, segun se deduce de las previsualizaciones incluidas (`ComfyUI_*.png`).
+- No se declara soporte de tool calling, agentes, razonamiento multi-paso, vision ni audio: es un adaptador de generacion de imagen, no un modelo de lenguaje.
+- Capacidades multilingues: no disponibles; la model card solo muestra prompts en ingles.
 
 ## Casos de uso
 
-- Ilustración de fan art de personajes: cargar el LoRA del personaje junto con el modelo base correspondiente y usar el trigger para generar retratos o escenas consistentes del personaje, manteniendo el estilo del base elegido.
-- Producción de arte conceptual para proyectos derivados: generar variaciones de vestuario y pose de un personaje concreto sobre Illustrious-XL o Krea-2-Raw, reutilizando el mismo adaptador en distintas fases del pipeline.
-- Creación de assets para comunidades y wikis: producir imágenes de referencia uniformes de Elyms, Lacrimosa, Linko y Sakiri para documentación, guías o fichas de personaje.
-- Prototipado rápido en ComfyUI: al incluir previsualizaciones y flujos de ComfyUI, el adaptador se puede integrar en grafos existentes para iterar sobre composiciones sin reentrenar.
-- Comparación de modelos base: al existir adaptadores para cuatro bases, un estudio puede evaluar cómo un mismo personaje se representa en Anima, Illustrious, Krea-2 y MOSS-Image y elegir el base que mejor encaje con su dirección artística.
-- Generación de material promocional o merchandising no oficial: crear ilustraciones del personaje en distintos estilos para camisetas, pósteres o banners, siempre que la licencia del modelo base y los derechos del personaje lo permitan.
-- Investigación sobre LoRA de personaje: el repositorio sirve como caso de estudio de adaptadores multi-base y de versionado de identidad para experimentos académicos sobre personalización de modelos de difusión.
+- Ilustracion de fan art de personajes de *Neverness to Everness*: cargar el LoRA del personaje sobre el checkpoint base adecuado y usar el token de activacion para generar imagenes consistentes del personaje en distintas poses y escenas.
+- Produccion de assets para proyectos de fan game o mods: generar variantes de un mismo personaje (expresiones, vestuario, angulos) manteniendo coherencia visual gracias al LoRA especifico.
+- Prototipado rapido de key art: usar las variantes V1/V2 y comparar resultados entre Anima, Illustrious, Krea-2 y MOSS-Image para elegir el backbone que mejor se ajusta al estilo deseado.
+- Creacion de contenido para redes sociales o comunidades: generar ilustraciones tematicas de los personajes con prompts controlados y previsualizaciones ya disponibles en el repositorio.
+- Composicion de escenas con multiples personajes: combinar varios LoRA del repositorio en una misma generacion (si el pipeline y el backbone lo permiten) para ilustrar interacciones entre Elyms, Lacrimosa, Linko y Sakiri.
+- Evaluacion comparativa de backbones de difusion: el repositorio sirve como banco de pruebas para medir como un mismo personaje se representa en cuatro modelos base distintos, util para investigacion aplicada en adaptacion de estilo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye previsualizaciones cualitativas por personaje y modelo base, sin metricas cuantitativas (FID, CLIP score, similitud de personaje, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica; al ser adaptadores LoRA, el consumo lo determina el modelo base. Para bases de la familia SDXL (Illustrious-XL) se requiere habitualmente VRAM de GPU de gama alta de consumo, aunque la cifra exacta no se documenta en la información proporcionada.
-- GPU recomendadas: no disponible en la información del repositorio.
-- Compatibilidad con GPU de consumo: no disponible; depende del modelo base cargado.
-- Opciones de despliegue: ComfyUI (se incluyen imágenes de ejemplo generadas en ComfyUI); el resto de opciones (diffusers, A1111, etc.) no se documentan.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del checkpoint base. Como referencia general, los backbones tipo SDXL/Illustrious suelen requerir del orden de 6-10 GB de VRAM en fp16 para generacion a resoluciones estandar, pero el repositorio no publica cifras.
+- GPU recomendadas: no disponibles en la documentacion; por el tipo de modelo base (difusion de imagen) son aplicables GPU consumer de gama alta (RTX 3090/4090) y GPU de datacenter (A100, H100) para lotes mayores.
+- Cabe en consumer GPU: previsiblemente si para los backbones tipo SDXL en cuantizacion fp16 con optimizaciones, aunque no se confirma en la informacion proporcionada.
+- Opciones de despliegue: ComfyUI (se observan previsualizaciones `ComfyUI_*.png`); otros entornos como Automatic1111, Diffusers o Forge no se mencionan explicitamente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelos base | Personajes | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LazyKernel/NTELoras | LoRA de personaje multi-base | Anima, Illustrious-XL, Krea-2-Raw, MOSS-Image-Base | Elyms, Lacrimosa, Linko, Sakiri | other (base-model-licenses) | Hugging Face |
-| LoRA de personaje convencional sobre SDXL | LoRA de personaje mono-base | SDXL / Illustrious | Uno o pocos | variable según autor | Hugging Face / Civitai |
-| LoRA de estilo sobre SDXL | LoRA de estilo | SDXL | no aplica | variable | Hugging Face / Civitai |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| NTELoras (este repo) | Coleccion de LoRA para 4 backbones | no disponible (adaptadores) | no aplica | sin benchmarks publicados | other (`base-model-licenses`) | Hugging Face, 18 archivos |
+| LoRA individual de personaje (por ejemplo, un LoRA suelto de SDXL) | Adaptador LoRA | no disponible | no aplica | depende del autor | variable | Hugging Face / Civitai |
+| Modelo base Illustrious-XL v1.0 | Modelo de difusion SDXL | no disponible en esta ficha | no aplica | sin datos aqui | licencia del modelo base | Hugging Face |
 
-No se dispone de datos de benchmarks ni de métricas objetivas para establecer una comparación cuantitativa con alternativas. La comparación se limita a características estructurales.
+No se dispone de datos cuantitativos para establecer una comparativa de rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere un modelo base compatible; usar un adaptador con la base equivocada produce resultados degradados o inutilizables.
-- Licencia "other" (base-model-licenses): el uso comercial está sujeto a las condiciones de cada modelo base (Anima, Illustrious-XL, Krea-2-Raw, MOSS-Image-Base), que deben revisarse por separado antes de producción.
-- Los personajes pertenecen a *Neverness to Everness*; los derechos de propiedad intelectual pueden restringir la distribución comercial de las imágenes generadas.
-- Riesgo de sobreajuste al estilo del dataset de entrenamiento y de pérdida de identidad fuera del trigger o con prompts muy alejados del dominio.
-- No se documentan sesgos específicos, pero al ser un LoRA de personaje anime hereda los sesgos y estilos del modelo base y de los datos de entrenamiento.
-- Riesgo de alucinación visual: el modelo puede generar detalles inconsistentes del personaje (vestuario, accesorios) fuera de las poses o ángulos vistos en el entrenamiento.
-- Idiomas soportados no documentados; la eficacia del prompt depende del tokenizador y del modelo base.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni reportes de calidad independientes.
-- No se especifican hiperparámetros de entrenamiento (rango, alpha, capas), lo que dificulta reproducir o ajustar los adaptadores.
+- Licencia `other` con `base-model-licenses`: el uso comercial esta sujeto a las licencias de cada modelo base (Anima, Illustrious-XL, Krea-2, MOSS-Image), que deben revisarse individualmente antes de produccion.
+- Al ser adaptadores LoRA, no funcionan de forma autonoma: requieren el checkpoint base correcto y la version compatible; mezclar un LoRA de Anima con Illustrious, por ejemplo, no producira resultados validos.
+- Riesgo de sobreajuste o rigidez en poses y expresiones no documentado; no hay metricas de fidelidad de personaje.
+- Calidad y coherencia dependen fuertemente del prompt, del token de activacion exacto y de los parametros de muestreo, no documentados en detalle.
+- No se declaran sesgos ni limitaciones idiomaticas, pero la ausencia de informacion al respecto impide descartarlos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria publica del rendimiento.
+- No se especifican requisitos de hardware ni tiempos de inferencia, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/LazyKernel/NTELoras
 - Modelo base Anima: https://huggingface.co/circlestone-labs/Anima
-- Modelo base Illustrious-XL-v1.0: https://huggingface.co/OnomaAIResearch/Illustrious-XL-v1.0
+- Modelo base Illustrious-XL v1.0: https://huggingface.co/OnomaAIResearch/Illustrious-XL-v1.0
 - Modelo base Krea-2-Raw: https://huggingface.co/krea/Krea-2-Raw
 - Modelo base MOSS-Image-Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Notas de Elyms (Anima): https://huggingface.co/LazyKernel/NTELoras/blob/main/Anima/Elyms/README.md
-- Notas de Lacrimosa (Anima): https://huggingface.co/LazyKernel/NTELoras/blob/main/Anima/Lacrimosa/README.md
-- Notas de Linko (Anima): https://huggingface.co/LazyKernel/NTELoras/blob/main/Anima/Linko/README.md
-- Notas de Sakiri (Anima): https://huggingface.co/LazyKernel/NTELoras/blob/main/Anima/Sakiri/README.md
+- Licencia del repositorio: https://huggingface.co/LazyKernel/NTELoras/blob/main/LICENSE.md

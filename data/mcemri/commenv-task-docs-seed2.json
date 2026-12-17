@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Collaborate with Gemini in Google Slides",
-      "url": "https://support.google.com/docs/answer/15820999?hl=en",
-      "snippet": "Get started with Gemini in Slides On your computer, open a presentation in Google Slides. At the top right, click Ask Gemini . In the …"
-    }
-  ]
+  "sources": []
 }

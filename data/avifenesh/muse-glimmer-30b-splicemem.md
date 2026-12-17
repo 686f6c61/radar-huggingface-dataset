@@ -1,103 +1,99 @@
 # Avifenesh/Muse-Glimmer-30B-SpliceMem
 
 ## Resumen
+SpliceMem es un adaptador LoRA de rango 64 (alpha 128) publicado por el usuario Avifenesh sobre el modelo base meta-models/Muse-Glimmer-30B, un modelo multimodal de 30B de parametros con 52 capas de lenguaje. El adaptador se entrena para explotar una arquitectura de memoria KV "splicing" que codifica cada documento por separado y conserva unicamente las 13 capas globales NoPE (sin rotary embeddings), reduciendo el coste de KV cache de 53,2 a 13,3 KB/token (factor 4,0x) y permitiendo concatenar bloques en cualquier orden sin rotar claves.
 
-Muse-Glimmer-30B-SpliceMem es un adaptador LoRA de rango 64 publicado por el usuario Avifenesh sobre el modelo multimodal `meta-models/Muse-Glimmer-30B`. Su propósito no es mejorar las capacidades generales del modelo base, sino enseñarle a operar correctamente cuando se le alimentan únicamente los 13 cachés KV de las capas de atención global (NoPE) de documentos prefijados de forma independiente, en lugar de los 52 cachés completos. Esto permite reducir el almacenamiento de caché por bloque unas 4 veces y acelerar el time-to-first-token en decenas de veces.
+La propuesta es relevante porque ataca el cuello de botella de memoria en contextos largos multi-documento: en lugar de mantener la cache completa de las 52 capas, el modelo aprende a responder leyendo solo las 13 caches globales. El adaptador pesa 838.462.672 bytes en adapter_model.safetensors y se distribuye bajo licencia Apache 2.0. Fue la entrada de su autor en la White Circle Halo Competition (categoria ft-meta) y se entrena con el framework Halo 1.3.0 mediante DistributedSelfDistillationTrainer y FSDP2.
 
-El modelo base emplea 52 capas de lenguaje: 39 capas con RoPE de ventana deslizante (`sliding_window=2048`) y 13 capas de atención global sin codificación posicional rotatoria. Cuando se descartan los cachés locales, el modelo base pierde drásticamente su capacidad de razonamiento multi-salto (de 85,87% a 25,07% en el benchmark propio del autor). El adaptador SpliceMem recupera gran parte de esa capacidad (hasta 80,93%) manteniendo la ventaja de eficiencia.
-
-Se trata de una contribución de competición (White Circle Halo Competition) con licencia Apache 2.0, orientada a cargas de trabajo de contexto largo con memoria fragmentada, no a un uso generalista. El repositorio contiene además un adaptador complementario de control causal de contexto largo (`v15_gold_c300`).
+El repositorio incluye dos checkpoints: el LoRA principal v12-Gold (checkpoint-250, en la raiz) y una segunda variante v15_gold_c300 entrenada con ejemplos de contexto largo para diagnosticar si la caida en AA-LCR provenia de olvido de pesos o de la codificacion separada de documentos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer multimodal con atención híbrida: 39 capas sliding-window RoPE + 13 capas globales NoPE |
-| Parametros totales | No disponible (modelo base de 30B; el adaptador ocupa 838.462.672 bytes en safetensors) |
-| Parametros activos | No disponible (no es MoE según la información proporcionada) |
-| Longitud de contexto | No disponible explícitamente; se evalúa hasta ~95K tokens en AA-LCR y 32K-128K en LongBench-v2 |
-| Tipos de cuantizacion | No disponible (el adaptador se publica y fusiona en BF16) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal con 52 capas de lenguaje; 39 capas con sliding-window RoPE (ventana de 2.048 tokens) y 13 capas globales NoPE (capas 3, 7, ..., 51) |
+| Parametros totales | 30B en el modelo base (Muse-Glimmer-30B); adaptador LoRA de rango 64 con 838.462.672 bytes |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible de forma explicita; se evalua con contextos de hasta 95K tokens (AA-LCR) y 32K-128K (LongBench-v2 Multi-Doc) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la evaluacion se hace en BF16) |
+| Idiomas soportados | no disponibles |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT LoRA, rank-64, alpha-128) |
+| Formato de pesos | safetensors (PEFT/LoRA); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo base Muse-Glimmer-30B tiene 52 capas de lenguaje: 39 usan RoPE con ventana deslizante de 2.048 tokens y 13 capas globales (3, 7, ..., 51) emplean NoPE, es decir, sin embeddings rotatorios. Esta mezcla permite que las capas globales atiendan sin posicion relativa, de modo que sus caches KV pueden concatenarse en cualquier orden sin rotar claves. El adaptador SpliceMem se entrena para leer directamente esas 13 caches globales, de forma que el modelo pueda responder consultas multi-documento sin recomputar ni mantener las 39 caches locales.
 
-El adaptador es un LoRA de rango 64 y alpha 128 que actúa sobre `q_proj`, `k_proj`, `v_proj`, `o_proj`, `self_attn.gate_proj`, `mlp.gate_proj`, `mlp.up_proj` y `mlp.down_proj` en las 52 capas de lenguaje del modelo base. La innovación clave no está en el adaptador en sí, sino en el mecanismo que habilita: la concatenación de cachés KV de bloques prefijados independientemente, conservando solo los 13 cachés de capas globales NoPE. Esto elimina la necesidad de reindexar posiciones RoPE al concatenar y reduce el almacenamiento de caché de 53,2 KB/token a 13,3 KB/token (factor 4,0x).
+El entrenamiento se realiza con un LoRA de rango 64 y alpha 128 que adapta las proyecciones q_proj, k_proj, v_proj, o_proj, self_attn.gate_proj, mlp.gate_proj, mlp.up_proj y mlp.down_proj en las 52 capas de lenguaje. Se usa el framework Halo 1.3.0 con DistributedSelfDistillationTrainer y FSDP2, sobre el dataset Avifenesh/splicemem-muse-glimmer-data. El checkpoint principal es v12-Gold (checkpoint-250); la variante v15_gold_c300 se entrena adicionalmente con ejemplos de contexto largo. No se especifica el numero de tokens de entrenamiento ni si se aplico RLHF o DPO.
 
-El entrenamiento se realizó en Halo 1.3.0 con `DistributedSelfDistillationTrainer` y FSDP2, sobre el dataset `Avifenesh/splicemem-muse-glimmer-data`. El checkpoint principal es `v12-Gold checkpoint-250`. Se incluye un adaptador secundario (`v15_gold_c300`) entrenado con ejemplos de contexto largo verificados para aislar si la degradación en documentos múltiples de ~95K tokens proviene del olvido del adaptador o del enrutamiento entre bloques independientes. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
+La innovacion tecnica clave es la "splicing memory" (Two-Tier routing): en lugar de recalcular todo el contexto, se codifica cada documento una vez y se conservan solo las 13 caches NoPE; opcionalmente, un esquema Two-Tier re-prefija los k bloques mas relevantes en la capa L1 SWA mientras el resto permanece en 13L-NoPE.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-salto sobre bloques de memoria prefijados de forma independiente.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), heredado del modelo base.
-- Razonamiento sobre documentos largos mediante concatenación de cachés KV de capas globales NoPE.
-- Recuperación de información multi-documento en escenarios de 2 a 4 saltos, con precisión variable según el benchmark.
-- Soporte de orden de bloques reversible (81,20% con orden invertido y 96,40% de acuerdo en la reversión de orden).
-- Eficiencia de prefill: aceleraciones de TTFT en caliente de 21,41x a 143,6x según la tarea.
-- Capacidad completa de 52 capas cuando se usan los cachés completos (86,53% en el suite propio frente a 85,87% del base).
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto y razonamiento multi-paso sobre documentos largos.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) heredado del modelo base Muse-Glimmer-30B.
+- Razonamiento multi-documento con splicing de caches KV en cualquier orden.
+- Capacidad de responder consultas multi-hop (multi-saltos) sobre bloques concatenados.
+- Evaluado en tareas de QA de contexto largo: 2wikimqa, hotpotqa, multifieldqa_en y LongBench-v2 Multi-Doc.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible de forma explicita; el modelo aborda razonamiento multi-hop.
+- Capacidades multilingues: no disponibles (idiomas no especificados).
+- Modo "thinking" o vision/audio especial: no disponible; el pipeline declara image-text-to-text.
 
 ## Casos de uso
-
-- Memoria de agente con bloques independientes: el adaptador permite prefijar cada bloque de memoria o documento por separado y concatenar solo los 13 cachés globales, reduciendo el almacenamiento de caché 4x y acelerando el arranque en decenas de veces, adecuado para agentes que acumulan memoria a lo largo de sesiones.
-- Recuperación multi-documento en 2 saltos: en `2wikimqa` el adaptador alcanza 73,36% con splice de 13 capas frente a 71,75% del base completo, por lo que es viable para QA sobre varios documentos cuando las consultas requieren dos saltos de evidencia.
-- QA sobre hotpot y preguntas encadenadas: con 66,04% en `hotpotqa` (frente a 55,20% del base completo) y 48,5x de aceleración de TTFT, encaja en pipelines de respuesta rápida sobre corpus fragmentados.
-- Análisis de documentos largos en 32K-128K: en LongBench-v2 Multi-Doc alcanza 51,79% con 13 capas (frente a 44,64% del base completo) y 143,6x de aceleración, útil para resúmenes y extracción sobre lotes de documentos.
-- Control de regresión en modelos multimodales: el adaptador mantiene y mejora ligeramente las métricas VLM (68,0% a 70,0% en HO9), por lo que puede desplegarse en tareas image-text-to-text sin degradar la parte visual.
-- Investigación sobre caché KV y atención híbrida: sirve como referencia reproducible para estudiar el impacto de descartar cachés locales en arquitecturas con ventana deslizante y capas globales NoPE.
-- Escenarios de agregación financiera y legal de ~90K-95K tokens: solo recomendable con la variante Two-Tier Splice-Zoom (54,0%-55,0%), no con splice ingenuo de 13 capas (23,0%).
+- Analisis de carteras de documentos financieros: el modelo puede procesar conjuntos de 90K-95K tokens (por ejemplo, 63 documentos de empresa en AA-LCR) manteniendo solo las 13 caches globales, con Two-Tier routing a k=20 para recuperar precision en tareas aritmeticas entre documentos.
+- Busqueda multi-hop en bases documentales: en 2wikimqa y hotpotqa, el adaptador alcanza 73,36% y 66,04% respectivamente en 13L-NoPE, lo que lo hace adecuado para QA que requiere encadenar hechos de varios documentos.
+- Atencion al cliente con historial largo: al reducir la KV cache de 53,2 a 13,3 KB/token (4,0x), permite mantener conversaciones multi-turno con contexto extenso en menos VRAM.
+- Evaluacion de documentos legales o regulatorios: LongBench-v2 Multi-Doc 32K-128K alcanza 51,79% en 13L-NoPE con 143,6x de warm TTFT mas rapido, util para revision de contratos o expedientes largos.
+- Asistente de investigacion sobre corpus academicos: los conjuntos de un solo tema mantienen precision (Academia 80,0%), adecuado para resumen y QA sobre papers.
+- Clasificacion y extraccion sobre imagenes y texto: el pipeline image-text-to-text permite tareas VLM; en HO9 los items VLM suben de 68,0% a 70,0%.
+- Despliegue en produccion con vLLM: evaluado en vLLM 0.32.0, con mejora de precision de 65,63% a 69,52% en HO9 (p=0,00082), apto para pipelines de inferencia de alto rendimiento.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base 13L Splice | Base Full 52L | v12-Gold 13L Splice | v12-Gold Full 52L |
+| Benchmark | Base 13L Splice | v12-Gold 13L Splice | Base Full 52L | v12-Gold Full 52L |
 |---|---|---|---|---|
-| Suite propio ho250 (3 semillas) | 25,07 ± 1,01% | 85,87% | 80,93 ± 2,05% | 86,53% |
-| LongBench 2wikimqa (n=200) | 3,92% | 71,75% | 73,36% | 82,93% |
-| LongBench hotpotqa (n=200) | 19,79% | 55,20% | 66,04% | No disponible |
-| LongBench multifieldqa_en (n=150) | 42,21% | 46,06% | 49,90% | No disponible |
-| LongBench-v2 Multi-Doc 32K-128K (n=56) | No disponible | 44,64% | 51,79% | No disponible |
-| HO9 general + VLM (n=899) | No disponible | 65,63% | 69,52% | No disponible |
-| AA-LCR (~90K-95K, n=100) | 23,0% | 80,0% | 54,0% (Two-Tier k=14) | No disponible |
+| Held-out ho250 (250 items, 3 seeds) | 25,07 ± 1,01% | 80,93 ± 2,05% (21,41x warm TTFT) | 85,87% | 86,53% |
+| LongBench 2wikimqa (200 items) | 3,92% | 73,36% (27,4x warm TTFT) | 71,75% | 82,93% |
+| LongBench hotpotqa (200 items) | 19,79% | 66,04% (48,5x warm TTFT) | 55,20% | no disponible |
+| LongBench multifieldqa_en (150 items) | 42,21% | 49,90% (25,3x warm TTFT) | 46,06% | no disponible |
+| LongBench-v2 Multi-Doc 32K-128K (56 items) | no disponible | 51,79% (143,6x warm TTFT, 36,4x end-to-end) | 44,64% | no disponible |
+| HO9 general + VLM (899 items, vLLM 0.32.0) | 65,63% | 69,52% (p=0,00082) | no disponible | no disponible |
+| AA-LCR (100 conjuntos, ~90K-95K tokens) | 23,0% (13L-NoPE) | 54,0% (Two-Tier k=14) | 80,0% (Meta) | 76,0% (v15-Gold Full 52L) |
 
-Aceleraciones de TTFT en caliente reportadas: 21,41x (ho250), 27,4x (2wikimqa), 48,5x (hotpotqa), 25,3x (multifieldqa_en), 143,6x (LongBench-v2 Multi-Doc) y 36,4x end-to-end en caliente en LongBench-v2. En AA-LCR, Two-Tier Splice-Zoom logra 3,47x de reducción de prefill con k=14 y 7,3x de TTFT más rápido con k=20 en `v15-Gold`.
+En ho250, invertir el orden de bloques da 81,20 ± 1,74% con 96,40% de acuerdo entre ordenes. En AA-LCR, Two-Tier k=20 con v15-Gold alcanza 55,0% (7,3x warm TTFT mas rapido); los conjuntos de un solo tema mantienen precision (Academia 80,0%, Marketing 83,3%, Government 72,7%-81,8%). En Company_Documents (63 items), k=20 da 46,03% frente a 77,78% en Full 52L con los mismos pesos v15-Gold.
 
 ## Requisitos de hardware
-
-- El adaptador se fusiona en BF16 sobre el modelo base de 30B, por lo que la inferencia requiere el peso completo del base más el adaptador (838 MB).
-- VRAM estimada: no disponible de forma explícita; para un modelo de 30B en BF16 se necesita aproximadamente 60 GB solo en pesos, sin contar caché KV ni activaciones.
-- GPU recomendadas: la evaluación se ejecutó en `halo:blackwell-1.3.0` con vLLM 0.32.0, lo que sugiere GPUs de la generación Blackwell (B200 o similar); no se detallan modelos concretos.
-- No cabe en GPU de consumo convencionales en BF16; se requeriría cuantización, no documentada en la información disponible.
-- Opciones de despliegue: carga y fusión vía `peft` + `transformers` con `AutoModelForImageTextToText` y `attn_implementation="sdpa"`; evaluación con vLLM 0.32.0; el script `artifacts/splicemem/eval_submission.sh` reproduce el pipeline.
-- Latencia y throughput: solo se reportan aceleraciones relativas de TTFT (21x-143x) y de prefill (3,47x-7,3x), no valores absolutos.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 30B, por lo que en BF16 requiere del orden de 60 GB de pesos mas la KV cache. La splicing reduce la KV cache de 53,2 a 13,3 KB/token, un factor 4,0x.
+- GPU recomendadas: no disponible en la informacion; el framework Halo se ejecuta en la imagen halo:blackwell-1.3.0, lo que sugiere GPU Blackwell (B200/GB200) para entrenamiento. Para inferencia en BF16 se necesitan GPU de 80 GB o superiores (A100/H100).
+- Cabe en consumer GPU: no directamente en BF16; requeriria cuantizacion (no disponible en la informacion) o descarga por capas.
+- Opciones de despliegue: vLLM 0.32.0 (evaluado), transformers con PEFT (PeftModel.from_pretrained + merge_and_unload), attn_implementation="sdpa"; llama.cpp/Ollama/TGI no disponibles en la informacion.
+- Latencia y throughput: warm TTFT 21,41x mas rapido en ho250, 27,4x en 2wikimqa, 48,5x en hotpotqa, 25,3x en multifieldqa_en, 143,6x en LongBench-v2 Multi-Doc y 36,4x end-to-end; 7,3x en AA-LCR con Two-Tier.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-30B-SpliceMem (este) | 30B base + LoRA r64 | Hasta ~95K evaluado | 80,93% ho250; 73,36% 2wikimqa | apache-2.0 | Hugging Face |
-| Muse-Glimmer-30B (base) | 30B | No disponible | 85,87% ho250; 71,75% 2wikimqa | No disponible | Hugging Face |
-| v15_gold_c300 (adaptador compañero) | 30B base + LoRA r64 | Hasta ~95K | 55,0% AA-LCR con Two-Tier k=20 | apache-2.0 | Incluido en el repo |
+| SpliceMem v12-Gold (este) | 30B base + LoRA r64 | hasta 95K evaluado | 2wikimqa 73,36%; hotpotqa 66,04% | Apache 2.0 | Hugging Face (31 descargas) |
+| Muse-Glimmer-30B base (Full 52L) | 30B | no disponible | 2wikimqa 71,75%; ho250 85,87% | no disponible | Hugging Face (meta-models) |
+| SpliceMem v15-Gold (variante) | 30B base + LoRA r64 | hasta 95K | AA-LCR 55,0% (k=20); Full 52L 76,0% | Apache 2.0 | Incluido en el repo (v15_gold_c300/) |
 
-No se dispone de información sobre otros adaptadores o modelos comparables de la misma competición en la documentación proporcionada.
+No se dispone de datos de benchmarks de modelos externos comparables en la informacion proporcionada; la comparativa se limita a las variantes del propio proyecto y al modelo base.
 
 ## Limitaciones y advertencias
-
-- Brecha de síntesis entre bloques de 3 a 4 saltos: en cadenas con atributos colisionantes de AdvKV-120 la precisión cae al 45,0%-55,0%.
-- Degradación severa en agregación multi-documento de ~95K tokens: el splice ingenuo de 13 capas baja al 23,0% en AA-LCR frente al 80,0% del base completo; solo la variante Two-Tier recupera hasta 54,0%-55,0%.
-- El adaptador queda 9,57 pp por debajo del base completo con 52 capas en 2wikimqa (73,36% vs 82,93%), por lo que no sustituye al modelo completo en tareas densas de múltiples documentos.
-- El prefill independiente de bloques impide la atención cruzada entre documentos; el enlace entre bloques solo ocurre al leer los 13 cachés globales.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos; deben evaluarse por separado para cada despliegue.
-- El adaptador está pensado para un modo de inferencia concreto (splice de 13 capas NoPE); usarlo con los 52 cachés completos no aporta la ganancia de eficiencia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `meta-models/Muse-Glimmer-30B` tiene su propia licencia no detallada aquí y debe verificarse antes de producción.
+- Cadenas de 3-4 saltos entre bloques: cada bloque se codifica por separado y los enlaces entre bloques solo se forman al leer las 13 caches globales; en AdvKV-120 (pruebas de colision de 4 permutaciones) la precision cae a 45,0% y 55,0%.
+- Aritmetica entre 10+ documentos a 95K: en AA-LCR, 13L-NoPE baja de 80,0% (Meta) a 23,0%; Two-Tier routing solo recupera hasta 54,0%-55,0%.
+- Reconciliacion de cifras en Company_Documents: 46,03% con k=20 frente a 77,78% en Full 52L.
+- El orden de llegada entre bloques se descarta; no hay atencion entre bloques durante el prefill.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion; el modelo es un adaptador sobre un base de 30B y las tareas de QA multi-documento muestran degradacion en escenarios de muchos saltos.
+- Limitaciones de contexto o idioma: idiomas no especificados; la ventana de las capas locales es de 2.048 tokens y la splicing depende de las 13 capas globales.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base meta-models/Muse-Glimmer-30B tiene licencia no disponible en la informacion, lo que puede condicionar el uso comercial combinado.
+- Caveat de produccion: el adaptador se evalua en BF16 con merge_and_unload; no hay datos de cuantizacion ni de despliegue en llama.cpp/Ollama. El repo tiene 31 descargas y 0 likes, lo que indica validacion limitada por la comunidad.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Avifenesh/Muse-Glimmer-30B-SpliceMem
+- Hugging Face: https://huggingface.co/Avifenesh/Muse-Glimmer-30B-SpliceMem
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B/tree/1297fd7dfeac4598948a5d15886968435c81c2b7
+- Dataset: https://huggingface.co/datasets/Avifenesh/splicemem-muse-glimmer-data
 - Writeup: https://huggingface.co/spaces/Avifenesh/muse-splicemem
-- Rama de envío en GitHub: https://github.com/avifenesh/halo/tree/ft-meta-splicemem
-- Manifiesto de la competición: https://github.com/avifenesh/halo/blob/ft-meta-splicemem/competition/submission.yaml
-- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/Avifenesh/splicemem-muse-glimmer-data
-- Benchmark LongBench: https://huggingface.co/THUDM/LongBench
+- Rama de submission: https://github.com/avifenesh/halo/tree/ft-meta-splicemem
+- Manifest: https://github.com/avifenesh/halo/blob/ft-meta-splicemem/competition/submission.yaml
+- Post en X: https://x.com/avi_fenesh/status/2132341923494895736

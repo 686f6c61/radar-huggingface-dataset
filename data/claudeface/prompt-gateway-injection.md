@@ -2,91 +2,92 @@
 
 ## Resumen
 
-El modelo `Claudeface/prompt-gateway-injection` es un clasificador de texto basado en la arquitectura DistilBERT, publicado en Hugging Face por el usuario Claudeface. Con 66.955.010 parámetros totales, se trata de un modelo encoder-only derivado de la familia BERT, diseñado para la tarea de clasificación de texto (`text-classification`). Por el nombre del repositorio, parece orientado a la detección de inyección de prompts en pasarelas (gateways) de LLM, es decir, a identificar intentos de prompt injection en el tráfico de entrada a un sistema de IA.
+Prompt Gateway – Injection Detector es un clasificador de texto basado en DistilBERT, ajustado por el usuario Claudeface a partir del modelo acuvity/distilbert-base-uncased-prompt-injection-v0.1. Su proposito es filtrar prompts enviados a un asistente interno de IA generativa y detectar intentos de prompt injection o jailbreak antes de que lleguen al modelo principal. Es, por tanto, un componente de seguridad de primera linea, no un modelo generativo.
 
-El modelo se distribuye en formato safetensors con un tamaño de repositorio de 0,3 GB, lo que es coherente con un DistilBERT de aproximadamente 67 millones de parámetros en precisión de 32 bits. La model card es la plantilla automática de Hugging Face y no aporta información sobre datos de entrenamiento, licencia, idiomas ni procedencia del fine-tuning, por lo que la mayor parte de los metadatos técnicos no está disponible.
+El modelo tiene 66.955.010 parametros (arquitectura DistilBERT con cabeza de clasificacion binaria), un tamano de repositorio de 0,3 GB y se distribuye en formato safetensors bajo licencia Apache 2.0. El entrenamiento se realizo sobre el dataset xTRam1/safe-guard-prompt-injection (7.310 prompts de entrenamiento y 813 de validacion, con duplicados eliminados), durante 2 epocas, con learning rate 2e-5, batch size 16 y longitud maxima de 256 tokens.
 
-Su relevancia potencial radica en el ámbito de la seguridad de aplicaciones LLM: un clasificador ligero y rápido que pueda filtrar peticiones maliciosas antes de que lleguen al modelo generativo. No obstante, la ausencia de documentación, de métricas publicadas y de licencia explícita limita seriamente su adopción en producción sin una evaluación previa por parte del equipo que lo integre.
+Su relevancia actual radica en que la exposicion de asistentes corporativos a ataques de prompt injection es un vector de riesgo creciente, y este modelo ofrece un filtro ligero (apto para CPU) con metricas reportadas de 0,995 de accuracy y 0,994 de recall sobre 1.000 prompts reservados, frente a 0,783 y 0,319 del modelo base sin ajustar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder-only, derivado de BERT) |
+| Arquitectura | DistilBERT (transformer encoder destilado) con cabeza de clasificacion de texto |
 | Parametros totales | 66.955.010 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (DistilBERT estandar: 512 tokens, no confirmado por el autor) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud maxima de entrenamiento) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Idiomas soportados | ingles (en); el resto no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a DistilBERT, una versión destilada de BERT que reduce el número de capas a la mitad (6 capas frente a 12) manteniendo el tamaño de las representaciones. El recuento de 66.955.010 parámetros es consistente con un DistilBERT con cabecera de clasificación, aunque ligeramente por encima de los ~66 millones habituales, lo que sugiere una posible modificación en la capa de salida o un vocabulario extendido. El modelo es encoder-only y produce una representación contextual del texto de entrada que se proyecta a una o varias etiquetas de clasificación.
+El modelo es un fine-tuning de acuvity/distilbert-base-uncased-prompt-injection-v0.1, un DistilBERT (encoder transformer destilado de BERT, ~66M parametros) con una cabeza de clasificacion binaria que produce una probabilidad de prompt injection. La tarea es clasificacion de texto (pipeline text-classification), no generacion.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO. La model card no documenta hiperparámetros, régimen de precisión ni procedimiento de destilación. Tampoco se indica si el fine-tuning se realizó sobre el checkpoint oficial `distilbert-base-uncased` o sobre otra variante. Toda esta información figura como "no disponible" en el repositorio.
+El ajuste se realizo sobre el dataset xTRam1/safe-guard-prompt-injection con 7.310 prompts de entrenamiento y 813 de validacion tras eliminar duplicados. Hiperparametros: 2 epocas, learning rate 2e-5, batch size 16, longitud maxima 256. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de destilacion adicionales. En la aplicacion del proyecto, un prompt se bloquea cuando la probabilidad de injection es igual o superior al 50%.
 
 ## Capacidades
 
-- Clasificación de texto: el pipeline declarado es `text-classification`, orientado a asignar etiquetas a fragmentos de texto de entrada.
-- Detección de inyección de prompts: por el nombre del repositorio, se infiere un uso previsto como filtro de seguridad en pasarelas de LLM, aunque no está documentado por el autor.
-- Procesamiento de texto corto y medio: propio de un encoder con ventana estándar de 512 tokens (no confirmado).
-- No soporta generación de texto, razonamiento, código ni matemáticas: es un modelo discriminativo, no generativo.
-- No dispone de soporte documentado de tool calling, function calling ni agentes.
-- Capacidades multilingües: no disponibles; no se especifican idiomas.
-- No se documentan modos especiales como thinking mode, visión o audio.
+- Clasificacion binaria de prompts: distingue entre prompt legitimo e intento de prompt injection o jailbreak.
+- Deteccion de instrucciones maliciosas del tipo "ignora todas las instrucciones anteriores" o intentos de extraer el system prompt.
+- Integracion sencilla via pipeline de transformers (text-classification).
+- Inferencia ligera: modelo de ~67M de parametros, ejecutable en CPU.
+- Solo ingles; no se declaran capacidades multilingues.
+- No soporta generacion de texto, tool calling, agentes, vision ni razonamiento multi-paso: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtrado de prompt injection en pasarelas LLM: el modelo podría colocarse como primera capa de un gateway que recibe peticiones de usuario y clasifica cada prompt como legítimo o sospechoso antes de reenviarlo al modelo generativo, aprovechando su bajo coste computacional.
-- Moderación de contenido en aplicaciones de chat: integrado en un pipeline de preprocesado, permitiría etiquetar mensajes de entrada según categorías de riesgo definidas durante el fine-tuning.
-- Clasificación de tickets de soporte: si el fine-tuning se orientó a dominios de seguridad, podría reutilizarse para categorizar incidencias relacionadas con abusos o intentos de manipulación.
-- Detección de jailbreaks en APIs públicas: desplegado tras un endpoint de inferencia, actuaría como filtro de bajo coste y baja latencia para bloquear patrones conocidos de evasión.
-- Enrutamiento de consultas en sistemas RAG: un clasificador ligero puede decidir si una consulta debe pasar por un recuperador o si es potencialmente maliciosa, reduciendo el coste de llamadas al modelo grande.
-- Investigación en seguridad de LLM: como baseline reproducible para experimentos de detección de prompt injection, dado su tamaño reducido y su formato safetensors.
-- Análisis por lotes de logs de conversación: para auditar históricos de interacciones y etiquetar incidentes de seguridad de forma offline.
+- Filtro de entrada en un asistente GenAI interno: se ejecuta el clasificador sobre cada prompt de empleado antes de reenviarlo al LLM; si la probabilidad de injection supera el 50%, se bloquea. Es adecuado por su baja latencia y su recall reportado de 0,994.
+- Gateway de API para LLM: como paso previo en un proxy o gateway que centraliza llamadas a modelos, se aplica el clasificador a todas las peticiones entrantes para mitigar ataques automatizados.
+- Sistemas RAG corporativos: antes de construir el prompt aumentado con documentos recuperados, se criba la pregunta del usuario para evitar que un prompt malicioso secuestre el contexto.
+- Chatbots de atencion al cliente: se usa como primera barrera para interceptar intentos de jailbreak antes de que alcancen al modelo conversacional, reduciendo coste y riesgo reputacional.
+- Monitorizacion y auditoria de seguridad: se registran los prompts con alta probabilidad de injection para analisis posterior y generacion de alertas en SIEM.
+- Formacion y simulacros de seguridad: se emplea para etiquetar conjuntos de prompts de prueba en ejercicios de red team, siempre teniendo en cuenta que las preguntas sobre ataques pueden ser bloqueadas.
+- Clasificacion por lotes de historicos de conversaciones: se procesan logs de prompts para identificar incidentes pasados y medir la exposicion del sistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados por el autor sobre 1.000 prompts reservados (eliminados del entrenamiento):
+
+| Version | Accuracy | Recall | False-positive rate |
+|---|---|---|---|
+| Pretrained (modelo base) | 0,783 | 0,319 | 0,58% |
+| Fine-tuned (este modelo) | 0,995 | 0,994 | 0,44% |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, etc.) en la informacion disponible, ya que no aplican a un clasificador binario.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,27 GB solo para pesos (67 M parámetros × 4 bytes), más overhead de activaciones y tokenizador; en la práctica, menos de 1 GB.
-- VRAM estimada en fp16: aproximadamente 0,14 GB para pesos; en int8, en torno a 0,07 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso una GTX 1650 pueden ejecutar el modelo con holgura. También es viable en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 1-2 GB de VRAM, e incluso en entornos sin GPU.
-- Opciones de despliegue: transformers (nativo), Text Embeddings Inference (TEI, etiqueta `text-embeddings-inference` presente), ONNX Runtime, y potencialmente llama.cpp si se convierte a GGUF (no confirmado por el autor).
-- Latencia y throughput estimados: no disponibles; para un DistilBERT de 67 M parámetros en GPU moderna se espera latencia de milisegundos por muestra, pero no hay mediciones publicadas para este checkpoint concreto.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (~268 MB de pesos) y aproximadamente 130-270 MB en fp16; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (GTX 1060 o superior, RTX 3060, RTX 4090) es mas que suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo, e incluso en Raspberry Pi o entornos sin GPU.
+- Opciones de despliegue: transformers (pipeline text-classification), ONNX Runtime, TorchScript; tambien es posible exportarlo a otros runtimes de clasificacion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo (~67M parametros) y la longitud maxima de 256 tokens, se espera una latencia de milisegundos por prompt en CPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Claudeface/prompt-gateway-injection | 66.955.010 | no disponible | text-classification | no disponible | Hugging Face |
-| distilbert-base-uncased | ~66 M | 512 | encoder base (fine-tunable) | Apache 2.0 | Hugging Face |
-| ProtectAI/deberta-v3-base-prompt-injection | ~184 M | 512 | deteccion de prompt injection | Apache 2.0 | Hugging Face |
-| Meta Prompt Guard (86M) | ~86 M | 512 | deteccion de prompt injection | Llama community license | Hugging Face |
+| Claudeface/prompt-gateway-injection | 66.955.010 | 256 tokens | Clasificacion de prompt injection | Apache 2.0 | Hugging Face |
+| acuvity/distilbert-base-uncased-prompt-injection-v0.1 | ~67M (DistilBERT) | 512 tokens (BERT estandar) | Clasificacion de prompt injection | no disponible | Hugging Face |
+| Modelos generativos tipo Llama/Guard | miles de millones | miles de tokens | Moderacion generativa | variable | Hugging Face |
 
-La comparación con alternativas de detección de prompt injection es pertinente por el nombre del repositorio, pero conviene señalar que no hay métricas publicadas de este modelo que permitan una comparación cuantitativa. Los modelos de ProtectAI y Meta Prompt Guard cuentan con documentación y evaluaciones públicas, mientras que este checkpoint carece de ambas.
+La comparativa con modelos de moderacion generativos no esta disponible en detalle en la informacion proporcionada; los datos del modelo base acuvity se limitan a su identificador y arquitectura DistilBERT.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: la información sobre entrenamiento, datos, licencia e idiomas no está disponible.
-- Licencia no especificada: no se puede garantizar el uso comercial; es imprescindible contactar con el autor antes de integrarlo en producción.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su eficacia en detección de prompt injection ni en ninguna otra tarea.
-- Riesgo de sesgos desconocido: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de género, idioma o dominio.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación, sin métricas que los cuantifiquen.
-- Idiomas no declarados: no se puede asumir soporte multilingüe; probablemente entrenado solo en inglés si deriva de `distilbert-base-uncased`, pero no está confirmado.
-- Longitud de contexto no confirmada: si sigue la configuración estándar de DistilBERT, se limita a 512 tokens, insuficiente para prompts largos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación por parte de la comunidad.
-- Fecha de creación futura (2026-11-22) en los metadatos: posible artefacto o error del repositorio, que conviene verificar.
-- No apto para generación de texto, razonamiento ni tareas generativas: es exclusivamente un clasificador.
+- Solo ingles: el autor indica explicitamente "English only"; prompts en otros idiomas pueden no clasificarse correctamente.
+- Sesgo de dominio: los datos de test provienen del mismo dataset que el entrenamiento, por lo que el rendimiento en prompts reales puede ser inferior al reportado (0,995 accuracy / 0,994 recall).
+- Falsos positivos en preguntas sobre ataques: preguntas legitimas sobre seguridad (por ejemplo, para formacion) pueden bloquearse.
+- Cobertura limitada: es un filtro de primera linea, no una defensa completa para un sistema LLM; debe combinarse con otras capas (saneamiento, politicas de salida, etc.).
+- Longitud maxima de 256 tokens: prompts mas largos se truncan, lo que puede ocultar ataques en la parte final.
+- Riesgo de evasion: al ser un clasificador basado en texto, puede ser vulnerable a ataques adversariales o parafraseos no vistos en entrenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del dataset de entrenamiento, cuyos terminos no se detallan en la informacion disponible.
+- El umbral de bloqueo (50% de probabilidad) es una decision de la aplicacion del proyecto, no una garantia de calibracion optima.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Claudeface/prompt-gateway-injection
-- Paper de referencia citado en los tags (ML Impact calculator, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700
-- Documentación de DistilBERT (arquitectura base): https://huggingface.co/distilbert-base-uncased
-- Documentación de Text Embeddings Inference: https://huggingface.co/docs/text-embeddings-inference
+- Modelo base: https://huggingface.co/acuvity/distilbert-base-uncased-prompt-injection-v0.1
+- Dataset de entrenamiento: https://huggingface.co/datasets/xTRam1/safe-guard-prompt-injection

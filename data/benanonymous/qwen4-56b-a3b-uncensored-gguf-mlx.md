@@ -2,93 +2,89 @@
 
 ## Resumen
 
-Este repositorio es una recopilación de cuantizaciones GGUF del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba. La particularidad del repositorio es que aplica una "abliteración" (eliminación de las capas de rechazo) sobre los pesos originales, dando lugar a una variante sin filtros de seguridad. El autor del repositorio, benANONYMOUS, agrupa las cuantizaciones producidas por terceros (unsloth, ISTA-DASLab, ukisai-Swift) bajo una etiqueta unificada.
+Qwen 4 56B A3B Uncensored es una distribucion comunitaria cuantizada (GGUF y MLX) de un modelo de la familia Qwen4 con arquitectura de mezcla de expertos (MoE). El repositorio lo publica el usuario benANONYMOUS y declara como modelo base Qwen/Qwen4-35B-A3B, aunque la nomenclatura del repositorio indica 56B de parametros totales y 3B activos por token. El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales de entrada, si bien la model card no aporta detalles verificados al respecto.
 
-El modelo base Qwen4-35B-A3B es un MoE con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, lo que lo sitúa en la gama de modelos eficientes en inferencia. La variante aquí publicada conserva las capacidades multimodales (pipeline `image-text-to-text`) y está orientada a razonamiento, uso agéntico y ejecución en terminal, según las etiquetas del autor.
+El modelo se presenta como una variante "uncensored" y "abliterated", es decir, con el comportamiento de rechazo reducido mediante tecnicas de ablacion de direcciones de representacion. Se distribuye en cuatro niveles de cuantizacion (IQ3_XXS, Q3_K_XL, Q5_K_XL y BF16) tanto en formato GGUF para llama.cpp como en MLX para Apple Silicon. La licencia declarada es Apache 2.0.
 
-Su relevancia radica en la combinación de tres factores: cuantizaciones de precisión mixta (GSQ-RCO) que reducen el coste de despliegue, una ventana de contexto muy amplia (hasta 262.144 tokens según el ejemplo de llama.cpp) y la eliminación de los rechazos del modelo original. El repositorio tiene 880,7 GB de tamaño y, en el momento de la consulta, cero descargas y cero "likes", lo que indica que es una publicación reciente o de baja difusión.
+Su relevancia radica en ofrecer una alternativa de despliegue local de un MoE grande con solo 3B de parametros activos, lo que reduce el coste computacional por token frente a modelos densos de tamano equivalente. No obstante, la propia model card advierte de que la identidad exacta del checkpoint, la arquitectura verificada y los resultados de benchmarks no estan confirmados, por lo que debe tratarse como un artefacto comunitario a validar antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), multimodal image-text-to-text |
-| Parametros totales | 35B (modelo base); los metadatos del Hub declaran 19.105.054.720 pesos en el repo |
-| Parametros activos | ~3B (según la nomenclatura A3B del modelo base) |
-| Longitud de contexto | 262.144 tokens (según el ejemplo de llama.cpp de la model card) |
-| Tipos de cuantizacion | GGUF de precisión mixta: UD-IQ1_S hasta BF16 (unsloth), GSQ-RCO (ISTA-DASLab), variantes Swift (ukisai) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) de la familia Qwen4; diagrama de la model card es conceptual y no verificado |
+| Parametros totales | 56.376.690.560 (56,4B, segun metadatos del Hub) |
+| Parametros activos | 3B (designacion A3B del nombre del repositorio) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ3_XXS, Q3_K_XL, Q5_K_XL, BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (también se menciona MLX en el nombre del repo, aunque la model card solo detalla GGUF) |
+| Formato de pesos | GGUF y MLX (el repo tambien declara transformers y safetensors en los tags) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos: 35B parámetros totales con aproximadamente 3B activos por token, lo que permite un throughput alto con un coste computacional por token relativamente bajo. La pipeline declarada es `image-text-to-text`, por lo que el modelo base incorpora capacidades de visión además de texto. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La model card describe el modelo como un MoE de la familia Qwen4, con la designacion 56B A3B en el nombre del repositorio. El diagrama incluido se presenta explicitamente como un esquema conceptual de inferencia MoE y no como un diagrama verificado capa por capa del checkpoint. La model card remite a los archivos reales de configuracion y tokenizer del repositorio para obtener metadatos autoritativos de arquitectura, enrutamiento de expertos, longitud de contexto y tokenizer, pero esos datos no estan reproducidos en la informacion disponible.
 
-La innovación principal de este repositorio no está en el entrenamiento, sino en el post-procesado. La abliteración se aplicó únicamente a las capas 3 a 31 (indexadas desde 0), eliminando las direcciones de activación asociadas a los rechazos. Las cuantizaciones provienen de tres fuentes: unsloth (UD-IQ_S a BF16), ISTA-DASLab (GSQ-RCO, cuantización de precisión mixta basada en la sensibilidad de cada capa) y ukisai-Swift. Además, se ofrece un parche `patch-unsloth` que permite aplicar la abliteración sobre cualquier variante cuantizada de unsloth sin necesidad de descargar pesos adicionales.
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Los tags del repositorio mencionan tecnicas y linajes relacionados con cuantizacion de precision mixta (gsq, rco, ist-daslab), post-entrenamiento (swift, unsloth), razonamiento eficiente en tokens (reasoning, efficient-thinking, token-efficient) y uso agente (agentic, terminal-bench). La variante "abliterated/uncensored" implica que se aplico una modificacion post-entrenamiento para reducir el comportamiento de rechazo, aunque no se documenta el metodo concreto ni el grado de modificacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con etiquetas think para modos de pensamiento eficiente en tokens (según las etiquetas `reasoning` y `efficient-thinking`).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`).
-- Capacidades agénticas y ejecución en terminal, orientadas a tareas de tipo Terminal-Bench.
-- Soporte de tool calling y function calling (etiqueta `agentic`).
-- Generación de código y matemáticas (implícito en el perfil del modelo base, no verificado con benchmarks en esta ficha).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo sin censura: los rechazos se han eliminado en las capas 3 a 31, por lo que el modelo responderá a peticiones que el modelo original rechazaría.
+- Generacion de texto conversacional (tag conversational).
+- Procesamiento image-text-to-text segun el pipeline declarado, aunque sin detalles verificados de que arquitectura visual incorpora.
+- Razonamiento con modos de pensamiento eficiente en tokens (tags reasoning, efficient-thinking, token-efficient).
+- Capacidades orientadas a agentes y tareas de terminal (tags agentic, terminal-bench).
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles.
+- Comportamiento de rechazo reducido (uncensored/abliterated), lo que amplia el rango de respuestas generadas pero no garantiza su correccion.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar qué tipo de contenido genera un LLM cuando se eliminan las capas de rechazo, comparándolo con el modelo base original en experimentos controlados.
-- Evaluación de robustez de filtros: útil para probar sistemas de moderación de contenido frente a un modelo que no aplica rechazos por defecto, midiendo la tasa de falsos negativos de dichos filtros.
-- Despliegue en local con llama.cpp: gracias a las cuantizaciones UD-IQ1_S y GSQ-RCO, el modelo puede ejecutarse en hardware de consumo con contexto largo (hasta 262.144 tokens), lo que sirve para prototipos de asistentes con memoria extensa.
-- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer información de capturas, diagramas o formularios combinando visión y texto en un único pipeline.
-- Automatización agéntica de terminal: las etiquetas `terminal-bench` y `agentic` sugieren su uso en tareas de ejecución de comandos y resolución de problemas de sistema, siempre en entornos aislados.
-- Generación de código en pipelines internos: con tool calling y contexto largo, puede integrarse en herramientas de CI/CD para revisión o generación de parches, aunque la ausencia de filtros exige revisión humana.
-- Fine-tuning sobre la variante abliterada: el parche `patch-unsloth` permite aplicar la modificación a cuantizaciones existentes, facilitando experimentos de ajuste fino sin partir de los pesos completos.
+- Despliegue local en equipos Apple Silicon: la distribucion MLX permite ejecutar el modelo en Macs con chip de la serie M mediante el stack MLX, aprovechando que solo 3B de parametros estan activos por token para reducir el coste de inferencia.
+- Inferencia en CPU y GPU de consumo con llama.cpp: los ficheros GGUF en IQ3_XXS y Q3_K_XL permiten cargar el modelo en entornos con memoria limitada, util para prototipado y experimentacion sin infraestructura de datacenter.
+- Experimentacion en investigacion sobre alineacion y seguridad: al ser una variante abliterated, sirve para estudiar como la ablacion de direcciones afecta al comportamiento de rechazo, a la calidad de las respuestas y a los sesgos residuales.
+- Generacion de codigo y tareas de terminal en flujos agente: los tags agentic y terminal-bench sugieren uso en pipelines donde el modelo ejecuta comandos o razona en varios pasos; requiere validacion propia porque no hay benchmarks confirmados.
+- Asistente conversacional de dominio acotado: con 3B de parametros activos, el coste por token es bajo para atencion multi-turno, siempre que se revise la salida por el comportamiento uncensored.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece cuatro niveles (IQ3_XXS a BF16) en dos formatos, lo que permite medir el impacto de la cuantizacion en calidad y latencia sobre un mismo checkpoint.
+- Procesamiento de imagenes con texto (image-text-to-text): si se confirma la arquitectura multimodal, podria emplearse en tareas de descripcion o consulta sobre imagenes, aunque la informacion disponible no lo verifica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no incluye graficas de benchmarks porque no se proporcionaron resultados verificados para esta build concreta de 56B A3B, y que el rendimiento variara segun cuantizacion, version del runtime, longitud de contexto, tamano del prompt, hardware y ajustes de inferencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantización. La variante UD-IQ1_S (la más pequeña del conjunto unsloth) ronda los 10-12 GB para los 35B parámetros totales; las variantes de mayor precisión (Q8, BF16) requieren 35-70 GB.
-- GPU recomendadas: para las cuantizaciones pequeñas, una RTX 4090 (24 GB) o RTX 3090 es suficiente; para BF16 se recomienda A100 80 GB o H100.
-- Cabe en GPU de consumo: sí, con las cuantizaciones UD-IQ1_S y GSQ-RCO de baja precisión, en GPUs de 16-24 GB.
-- Opciones de despliegue: llama.cpp (con el comando de ejemplo de la model card), Ollama (`ollama run huihui_ai/Qwen4-abliterated`), y compatibilidad declarada con endpoints. No se menciona vLLM ni TGI.
-- Latencia y throughput: no disponibles. Al ser un MoE con ~3B activos, el throughput por token debería ser notablemente superior al de un modelo denso de 35B, pero no hay cifras publicadas.
+- VRAM estimada: no disponible de forma verificada. Como referencia orientativa basada en los parametros totales (56,4B), BF16 requeriria del orden de 110-115 GB de memoria, Q5_K_XL alrededor de 40-45 GB, Q3_K_XL alrededor de 25-30 GB e IQ3_XXS alrededor de 20-25 GB; estas cifras son estimaciones, no datos del repositorio.
+- GPU recomendadas: no disponibles. Por tamano, BF16 encajaria en A100 80GB en configuracion multi-GPU o H100 80GB; las cuantizaciones bajas podrian caber en GPUs de 24 GB como la RTX 4090 solo en el nivel IQ3_XXS y con contexto corto, a confirmar.
+- GPU de consumo: posible en RTX 4090 (24 GB) con IQ3_XXS y contexto reducido; en Apple Silicon, los builds MLX permiten ejecucion en Macs con memoria unificada alta (64 GB o mas recomendable para Q5_K_XL).
+- Opciones de despliegue: llama.cpp para GGUF, MLX para Apple Silicon, y transformers/safetensors segun los tags del repositorio. vLLM, Ollama y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles. El modelo activa solo 3B de parametros por token, lo que en teoria reduce el coste computacional frente a un denso de 56B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | 262.144 tokens (según este repo) | Apache 2.0 | Hugging Face oficial |
-| Huihui-Qwen4-35B-A3B-abliterated-GGUF | 35B totales / ~3B activos | 262.144 tokens | Apache 2.0 | Hugging Face (huihui-ai) |
-| Este repo (benANONYMOUS) | 35B totales / ~3B activos | 262.144 tokens | Apache 2.0 | Hugging Face (benANONYMOUS) |
+| Qwen 4 56B A3B Uncensored (este repo) | 56,4B totales / 3B activos | No disponible | Apache 2.0 | GGUF y MLX |
+| Qwen/Qwen4-35B-A3B (base declarado) | 35B (designacion) | No disponible | No disponible | Hugging Face |
+| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF | 35B (designacion) | No disponible | No disponible | GGUF |
 
-No se dispone de datos de benchmarks para comparar el rendimiento relativo entre estas variantes. La diferencia principal entre ellas es el empaquetado de cuantizaciones y el grado de abliteración aplicado, no la arquitectura subyacente.
+La model card advierte de que el repositorio de huihui-ai es un modelo relacionado de 35B A3B abliterated, no el checkpoint base ni la arquitectura exacta de esta build de 56B, por lo que sus detalles de arquitectura, tamanos de ficheros y rendimiento no deben extrapolarse. No se dispone de datos de rendimiento comparativo entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- La abliteración solo se aplicó a las capas 3 a 31; las capas restantes conservan su comportamiento original, por lo que el modelo puede seguir mostrando rechazos parciales en algunos casos.
-- Riesgo elevado de generar contenido sensible, controvertido o inapropiado; la model card recomienda explícitamente no usarlo en producción ni en aplicaciones públicas.
-- No se han publicado evaluaciones de sesgo, alucinación ni calidad multilingüe para esta variante.
-- La licencia Apache 2.0 permite uso comercial, pero el autor declina toda responsabilidad sobre las consecuencias legales o éticas del contenido generado.
-- El repositorio tiene 880,7 GB, lo que implica descargas muy pesadas si se quiere el conjunto completo; conviene descargar solo la cuantización necesaria.
-- La información sobre idiomas soportados no está disponible, lo que impide garantizar un rendimiento adecuado en castellano.
-- El nombre del repositorio incluye "MLX", pero la model card solo documenta el uso con llama.cpp y Ollama; no hay instrucciones para MLX.
+- Modelo uncensored/abliterated: el rechazo reducido no implica que las salidas sean correctas, seguras, legales o apropiadas; es obligatorio revisar las salidas antes de usarlas, especialmente en flujos publicos, de alto impacto o automatizados.
+- Identidad y arquitectura no verificadas: la model card indica que la configuracion, el enrutamiento de expertos, la longitud de contexto y el tokenizer deben consultarse en los archivos del repositorio, y no estan confirmados en la informacion disponible.
+- Sin benchmarks publicados: no hay evidencia de rendimiento para esta build concreta; cualquier comparacion con el modelo base o con otras variantes es especulativa.
+- Riesgo de alucinacion: no cuantificado, pero propio de modelos generativos sin evaluacion publicada; el comportamiento uncensored puede aumentar la confianza en respuestas incorrectas.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingue ni cobertura de idiomas concretos.
+- Licencia Apache 2.0 declarada, pero el modelo base y el linaje abliterated pueden tener condiciones adicionales no documentadas; conviene revisar los terminos del modelo base Qwen/Qwen4-35B-A3B antes de uso comercial.
+- Tamano del repositorio de 1159,1 GB: la descarga completa es muy costosa; conviene seleccionar solo el fichero de cuantizacion y formato necesarios.
+- Compatibilidad de runtime: los GGUF requieren una version de llama.cpp que soporte la arquitectura y el tipo de cuantizacion concretos; los MLX requieren tooling MLX compatible. La model card no proporciona comandos de lanzamiento ni nombres de fichero verificados.
+- Sin datos de contexto: no se puede planificar el uso en tareas de contexto largo sin consultar la configuracion del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/benANONYMOUS/Qwen4-56B-A3B-Uncensored-GGUF.MLX
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF
-- Cuantizaciones unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Cuantizaciones ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Cuantizaciones ukisai-Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Documentación de unsloth: https://unsloth.ai/docs/models/Qwen4-35B-A3B
-- Ollama: https://ollama.com/huihui_ai/Qwen4-abliterated
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Herramienta de abliteración: https://github.com/Sumandora/remove-refusals-with-transformers
-- Ko-fi del autor: https://ko-fi.com/huihuiai
+- Repositorio Hugging Face: https://huggingface.co/benANONYMOUS/Qwen4-56B-A3B-Uncensored-GGUF.MLX
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo de referencia relacionado (huihui-ai, 35B A3B abliterated GGUF): https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF
+- Discord de la comunidad (enlace incluido en la model card): https://discord.gg/nW6XkHmd3W
+- YouTube del autor (enlace incluido en la model card): https://www.youtube.com/@frozennorthproductions

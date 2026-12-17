@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Alpie Seed 9B es un modelo vision-lenguaje (VLM) de pesos abiertos desarrollado por 169Pi AI, construido sobre la arquitectura Qwen3.5-9B y post-entrenado para reforzar razonamiento, seguimiento de instrucciones, generacion de codigo y comprension visual. El modelo unifica entrada de texto, imagen y video en un unico transformer causal con encoder de vision, con una ventana de contexto nativa de 262K tokens y 9.409.813.744 parametros totales segun los pesos en safetensors.
+Alpie Seed 9B es un modelo multimodal (texto, imagen y vídeo) desarrollado por 169Pi AI, construido sobre la arquitectura Qwen3.5-9B y sometido a un post-entrenamiento con SFT y GRPO para reforzar razonamiento, seguimiento de instrucciones, generación de código y comprensión visual. Con 9.409.813.744 parámetros, una ventana de contexto nativa de 262K tokens y soporte para once idiomas (inglés y diez lenguas índicas), se posiciona como una alternativa abierta y desplegable en hardware modesto.
 
-La relevancia del modelo radica en tres factores: su tamano de 9B lo hace desplegable en hardware de consumo (existen builds GGUF de 2, 3 y 4 bits, ademas de FP16), su contexto de 262K permite procesar documentos largos y conversaciones extendidas, y su licencia Apache 2.0 elimina restricciones para uso comercial. Ademas, incorpora soporte multilingue para ingles y diez lenguas indicas (hindi, bengali, marathi, gujarati, telugu, malayo, punyabi, kannada, oriya y tamil), lo que lo diferencia de la mayoria de VLM de su categoria centrados solo en ingles y chino.
+Su relevancia actual radica en la combinación de licencia Apache 2.0, pesos FP16 y builds GGUF de 1, 2, 3 y 4 bits, además de distribución en Ollama y Kaggle. Esto permite ejecutar el modelo en GPU de consumo, Apple Silicon, CPU e incluso dispositivos móviles mediante PocketPal, algo poco habitual en modelos con capacidad de vídeo y contexto largo.
 
-El modelo se distribuye en Hugging Face con pesos safetensors, variantes GGUF, y esta disponible en Ollama y Kaggle. La model card incluye un informe tecnico que documenta el linaje, la arquitectura, el pipeline de post-entrenamiento (SFT + GRPO), el diseno de recompensas, la cuantizacion, el perfilado de inferencia en dispositivos reales y la evaluacion de seguridad.
+El modelo está orientado a investigadores y desarrolladores que necesitan un VLM de tamaño medio, con modo de razonamiento activable y desactivado, para tareas de análisis documental, visión por computador aplicada y procesamiento multilingüe de lenguas índicas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con encoder de vision; layout hibrido 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens (256K en builds Ollama) |
-| Tipos de cuantizacion | FP16, GGUF 2-bit, 3-bit y 4-bit |
+| Arquitectura | Causal Language Model con vision encoder; layout híbrido 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
+| Parámetros totales | 9.409.813.744 (9B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262K tokens nativos (256K en las builds de Ollama) |
+| Tipos de cuantización | FP16 y GGUF de 1, 2, 3 y 4 bits |
 | Idiomas soportados | en, hi, bn, mr, gu, te, ml, pa, kn, or, ta |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
-
-Otros datos tecnicos: hidden dimension 4096, token embedding 248.320 (padded), 32 capas. Gated DeltaNet con 32 cabezas de atencion lineal para V y 16 para QK, dimension de cabeza 128. Gated Attention con 16 cabezas para Q y 4 para KV, dimension de cabeza 256, RoPE de 64 dimensiones.
+| Formato de pesos | safetensors (transformers), GGUF |
 
 ## Arquitectura y entrenamiento
 
-Alpie Seed 9B parte de Qwen3.5-9B, un transformer causal que combina dos mecanismos de atencion en un layout hibrido: por cada bloque de cuatro capas, tres usan Gated DeltaNet (atencion lineal con estado recurrente) y una usa Gated Attention (atencion completa con RoPE). Esta mezcla reduce el coste computacional del contexto largo frente a un transformer de atencion completa pura, lo que hace viable la ventana de 262K tokens en un modelo de 9B. El encoder de vision permite procesar imagenes y video ademas de texto, con un unico modelo para las tres modalidades.
+Alpie Seed 9B parte del modelo base Qwen/Qwen3.5-9B y añade un encoder de visión para entrada multimodal. El backbone utiliza una disposición híbrida de 32 capas con dimensión oculta de 4096 y embedding de tokens de 248.320 (con padding). Cada bloque combina tres capas de Gated DeltaNet (atención lineal con 32 cabezas para V y 16 para QK, dimensión de cabeza 128) con una capa de Gated Attention clásica (16 cabezas para Q, 4 para KV, dimensión de cabeza 256) y Rotary Position Embedding. Esta mezcla reduce el coste computacional del contexto largo frente a una atención completa en todas las capas.
 
-El post-entrenamiento se realizo en dos fases: supervised fine-tuning (SFT) seguido de GRPO (Group Relative Policy Optimization), una variante de RL sin modelo critico que optimiza recompensas por grupo. El informe tecnico documenta el diseno de recompensas y el pipeline completo. El modelo soporta modos de pensamiento (thinking) y no pensamiento, lo que permite alternar entre razonamiento extendido y respuestas directas. No se especifica en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El post-entrenamiento se realizó en dos fases: supervised fine-tuning (SFT) y GRPO (Group Relative Policy Optimization), con diseño de recompensas documentado en el informe técnico. El modelo soporta modo de razonamiento y modo directo, mediante etiquetas think. No se han publicado en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo thinking y modo directo.
-- Generacion y comprension de codigo, reforzada mediante SFT y GRPO.
-- Comprension de imagenes (image-text-to-text) mediante encoder de vision integrado.
-- Comprension de video, segun los tags del modelo (video-understanding).
-- Capacidades multilingues en ingles y diez lenguas indicas: hindi, bengali, marathi, gujarati, telugu, malayo, punyabi, kannada, oriya y tamil.
-- Contexto largo de 262K tokens para documentos extensos y conversaciones multi-turno.
-- Despliegue en dispositivo: existe una demo de ejecucion offline en movil mediante PocketPal con el modelo cuantizado.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Soporte de agentes: no confirmado en la informacion disponible.
+- Generación de texto con razonamiento explícito en modo thinking y respuestas directas en modo non-thinking.
+- Comprensión de imagen (pipeline image-text-to-text) y de vídeo, según los tags del modelo.
+- Generación y razonamiento sobre código, reforzados mediante GRPO.
+- Razonamiento matemático y resolución de problemas multi-paso.
+- Soporte multilingüe para inglés y diez idiomas índicos: hindi, bengalí, maratí, guyaratí, télugu, malayo, panyabí, canarés, oriya y tamil.
+- Contexto de 262K tokens para documentos extensos y conversaciones largas.
+- Conversación multi-turno.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidades de tool calling y agentes: no disponibles de forma explícita en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente multilingue en la India: el modelo cubre ingles y diez lenguas indicas, por lo que puede gestionar conversaciones multi-turno con usuarios que alternan idiomas, con 262K tokens de contexto para conservar el historial completo de la sesion.
-- Procesamiento de documentos largos con imagenes: informes, contratos o expedientes que combinan texto extenso y figuras pueden analizarse en una sola pasada gracias a la ventana de 262K tokens y al encoder de vision.
-- Asistente de codigo en el IDE: el modelo genera y explica codigo, y su tamano de 9B permite ejecutarlo en una estacion de trabajo con GPU de consumo usando la variante GGUF de 4 bits.
-- Analisis de video para moderacion o catalogacion: la capacidad de video-understanding permite describir, clasificar o extraer informacion de clips sin depender de servicios en la nube.
-- Despliegue offline en movil o dispositivos sin conectividad: las builds GGUF de 2 a 4 bits y la demo en PocketPal permiten inferencia local en telefonia, util para campo, sanidad rural o entornos con requisitos de privacidad.
-- Extraccion de informacion de facturas y formularios escaneados: la combinacion de vision y contexto largo permite procesar lotes de documentos y mantener coherencia entre ellos en una misma ventana.
-- Traduccion y asistencia linguistica entre ingles y lenguas indicas: util para localizacion de contenido, soporte publico o educacion en regiones donde esas lenguas son mayoritarias.
+- Análisis de documentos extensos: el contexto de 262K tokens permite cargar informes completos, contratos o expedientes y hacer preguntas sobre ellos sin troceado previo, lo que simplifica pipelines RAG en dominios legales o financieros.
+- Atención al cliente en idiomas índicos: el soporte para hindi, bengalí, tamil, télugu y otros siete idiomas permite desplegar asistentes conversacionales en mercados del sur de Asia con un único modelo, reduciendo la necesidad de modelos específicos por idioma.
+- Inspección visual de calidad en industria: el encoder de visión permite analizar imágenes de producto o de línea de producción y generar informes textuales; con cuantización de 4 bits puede ejecutarse en una RTX 4090 o en un equipo de borde.
+- Comprensión de vídeo para moderación o resumen: los tags de video-understanding indican capacidad de procesar secuencias de vídeo, útil para resumir grabaciones de vigilancia o generar descripciones automáticas de contenido.
+- Asistente de programación offline: el post-entrenamiento con GRPO sobre código y la distribución en GGUF de 1 a 4 bits permiten ejecutar el modelo en un portátil sin conexión, útil en entornos con restricciones de confidencialidad.
+- Despliegue en dispositivos móviles: la demo oficial en PocketPal muestra inferencia totalmente offline en un móvil con el modelo cuantizado, escenario aplicable a asistentes personales sin nube.
+- Evaluación de modelos y benchmarking de lenguas índicas: el informe técnico incluye resultados en tareas de razonamiento, código, multimodal e idiomas índicos, lo que lo convierte en una referencia para investigadores que trabajan en multilingüismo de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el informe tecnico incluye resultados en tareas de razonamiento, codigo, multimodal y lenguas indicas, pero los valores numericos no se han proporcionado en los datos disponibles.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el informe técnico incluye evaluaciones en razonamiento, código, multimodal e idiomas índicos, pero los valores numéricos no aparecen en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16: aproximadamente 18,8 GB solo para pesos, mas overhead de activaciones y cache KV; requiere GPU de 24 GB o superior (RTX 3090/4090, A100 40 GB, H100).
-- GGUF 4-bit: alrededor de 5,6 GB (tag `alpie-seed:latest` en Ollama), cabe en GPU de consumo de 8 GB.
-- GGUF 3-bit: alrededor de 4,6 GB (tag `alpie-seed:q3`), cabe en GPU de 6-8 GB.
-- GGUF 2-bit: alrededor de 3,8 GB (tag `alpie-seed:q2`), viable en GPU de 4-6 GB y en CPU.
-- Variante vision: alrededor de 6,6 GB (tag `alpie-seed:vision`), requiere GPU de 8 GB o superior para imagen y texto.
-- Despliegue: Ollama (`ollama run 169pi/alpie-seed`), llama.cpp para GGUF, transformers para safetensors; vLLM y TGI no confirmados en la informacion disponible.
-- Movil: demo verificada en PocketPal con el modelo cuantizado, ejecucion completamente offline.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16: aproximadamente 18,8 GB de pesos, por lo que se necesita del orden de 20-22 GB de VRAM para cargar el modelo completo con overhead de contexto.
+- Cuantización de 4 bits: alrededor de 5,6 GB de pesos (tamaño de la build `alpie-seed:latest` en Ollama), viable en una RTX 4090 (24 GB), RTX 3090 (24 GB) o RTX 4080 (16 GB).
+- Cuantización de 2 bits: 3,8 GB (`alpie-seed:q2`), ejecutable en GPU de 8 GB o en Apple Silicon con 8-16 GB de memoria unificada.
+- Cuantización de 3 bits: 4,6 GB (`alpie-seed:q3`).
+- Build con visión: 6,6 GB (`alpie-seed:vision`), con contexto de 256K y entrada de texto e imagen.
+- GPU recomendadas para FP16: A100 40/80 GB, H100, L40S. Para cuantizado: RTX 4090, RTX 3090, Apple M2/M3/M4 con 16 GB o más.
+- Cabe en GPU de consumo: sí, en RTX 4090 y modelos superiores con cuantización de 4 bits; en GPUs de 8 GB con cuantización de 2 bits.
+- Opciones de despliegue: transformers, Ollama (`ollama run 169pi/alpie-seed`), GGUF (llama.cpp), PocketPal para móvil, Kaggle. No se menciona compatibilidad explícita con vLLM ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alpie Seed 9B | 9,4B | 262K | texto, imagen, video | Apache 2.0 | HF, Ollama, Kaggle |
-| Qwen3.5-9B (base) | 9B | no disponible | texto | no disponible | HF |
-| Alternativas VLM de ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alpie Seed 9B | 9B | 262K | Texto, imagen, vídeo | Apache 2.0 | Hugging Face, Ollama, Kaggle, GGUF 1-4 bits |
+| Qwen3.5-9B (base) | 9B | no disponible | Texto | Apache 2.0 | Hugging Face |
+| Alternativas VLM ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion disponible solo permite comparar con el modelo base Qwen3.5-9B, del que Alpie Seed hereda arquitectura y tamano pero al que anade encoder de vision, post-entrenamiento con SFT + GRPO y soporte multilingue indico. No se dispone de datos de benchmarks ni de especificaciones de modelos competidores en la informacion proporcionada para establecer una comparativa cuantitativa.
+La información disponible solo permite comparar con el modelo base Qwen3.5-9B, del que Alpie Seed hereda arquitectura y parámetros pero añade el encoder de visión, el post-entrenamiento específico y los formatos cuantizados. No se dispone de datos de benchmarks para establecer comparaciones de rendimiento con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en tareas de razonamiento largo o con imagenes ambiguas.
-- Sesgos: no se documentan en la informacion disponible evaluaciones de sesgo; el entrenamiento sobre datos de Qwen3.5-9B puede arrastrar sesgos del corpus original.
-- Cobertura linguistica limitada: aunque soporta once idiomas, no incluye castellano ni otras lenguas europeas, lo que restringe su uso en Espana sin adaptacion.
-- Contexto efectivo: aunque la ventana nativa es de 262K tokens, el rendimiento en los extremos del contexto no esta verificado en la informacion disponible.
-- Tool calling y agentes: no confirmados; si se requiere integracion con funciones externas, debe validarse antes de produccion.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero conviene revisar las obligaciones de atribucion y las condiciones del modelo base Qwen3.5-9B.
-- Despliegue en cuantizacion agresiva (2-bit): puede degradar la calidad de razonamiento y la fidelidad visual; se recomienda validar con evaluacion propia antes de usar en produccion.
-- Informe tecnico: los resultados de benchmarks y seguridad estan en el PDF, no en la model card; deben consultarse antes de tomar decisiones de adopcion.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 9B parámetros, especialmente en tareas de razonamiento complejo o con contexto muy largo.
+- Los datos de benchmarks no están disponibles en la información proporcionada, por lo que no es posible verificar el rendimiento real frente a modelos competidores.
+- El soporte multilingüe se centra en inglés e idiomas índicos; el español no figura entre los idiomas declarados, por lo que el rendimiento en castellano no está garantizado.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo se distribuye sin garantía y el autor no asume responsabilidad por el uso.
+- Las builds GGUF de 1 y 2 bits pueden degradar significativamente la calidad de razonamiento y la fidelidad visual; se recomienda validar en el caso de uso concreto antes de producción.
+- El modelo es un fine-tune de Qwen3.5-9B; los sesgos del modelo base pueden persistir.
+- La model card no detalla la composición del dataset de entrenamiento ni el número de tokens, lo que dificulta evaluar la cobertura y los posibles sesgos de los datos.
+- El contexto de 262K puede requerir memoria adicional considerable en GPUs de consumo; las builds de Ollama limitan a 256K.
+- La información sobre tool calling y uso en agentes no está confirmada en la documentación disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/169Pi/Alpie_seed
-- GGUF en Hugging Face: https://huggingface.co/169Pi/Alpie_Seed_GGUF
+- Hugging Face (modelo): https://huggingface.co/169Pi/Alpie_seed
+- Hugging Face (GGUF): https://huggingface.co/169Pi/Alpie_Seed_GGUF
+- Informe técnico (PDF): https://huggingface.co/169Pi/Alpie_seed/resolve/main/Alpie%20Seed%20Final%20Technical%20Report.pdf
+- Demo en vídeo (móvil offline): https://huggingface.co/169Pi/Alpie_seed/resolve/main/alpie_offline_mobile_demo_fast.mp4
 - Ollama: https://ollama.com/169pi/alpie-seed
 - Kaggle: https://www.kaggle.com/models/alpie/alpie-seed-9b
-- Informe tecnico (PDF): https://huggingface.co/169Pi/Alpie_seed/resolve/main/Alpie%20Seed%20Final%20Technical%20Report.pdf
-- Demo en movil (video): https://huggingface.co/169Pi/Alpie_seed/resolve/main/alpie_offline_mobile_demo_fast.mp4
 - GitHub: https://github.com/169Pi
 - X: https://x.com/169Pi_ai
 - LinkedIn: https://www.linkedin.com/company/169pi
 - YouTube: https://www.youtube.com/@169pi
 - Instagram: https://www.instagram.com/169pi.ai/
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- PocketPal (app de inferencia movil): https://github.com/a-ghorbani/pocketpal-ai
+- PocketPal (demo móvil): https://github.com/a-ghorbani/pocketpal-ai

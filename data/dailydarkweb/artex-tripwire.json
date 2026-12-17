@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "DailyDarkWeb/artex-tripwire",
+  "slug": "dailydarkweb-artex-tripwire",
+  "author": "DailyDarkWeb",
+  "url": "https://huggingface.co/DailyDarkWeb/artex-tripwire",
+  "created_at": "2026-12-17T01:17:14.000Z",
+  "updated_at": "2026-12-17T01:17:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "security",
+    "cybersecurity",
+    "blue-team",
+    "deception",
+    "ai-agents",
+    "prompt-injection",
+    "honeypot",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 190036,
+  "storage_human": "190036 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Daily Dark Web",
+      "url": "https://dailydarkweb.net/",
+      "snippet": "Access top cyber intelligence and dark web insights to navigate digital threats effectively with Daily Dark Web."
+    },
+    {
+      "title": "DDW Top Lists - Daily Dark Web",
+      "url": "https://dailydarkweb.net/ddw-top-lits/",
+      "snippet": "Disclaimer: Daily Dark Web (DDW) is an independent media platform providing information, analysis, and reporting on cybersecurity, …"
+    },
+    {
+      "title": "Dark Web Reports",
+      "url": "https://www.dailydarkweb.com/",
+      "snippet": "Aug 17, 2023 · 100% free and Creative Commons ASA licensed Until then, you're invited to download the Daily Dark Web Report …"
+    },
+    {
+      "title": "Dark Web Intelligence (@DailyDarkWeb) / X",
+      "url": "https://x.com/DailyDarkWeb",
+      "snippet": "Cyber Intel 24/7. Welcome to the Dark Side. daily-dark-web-shop.fourthwall.com Session ID: …"
+    }
+  ]
+}

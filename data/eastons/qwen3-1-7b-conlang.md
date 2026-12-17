@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Qwen3-1.7b-conlang es un ajuste fino mediante LoRA del modelo Qwen3-1.7B de Alibaba, publicado por el desarrollador independiente EastonS. El modelo está especializado en un dominio muy concreto: resolver puzles de traducción en lenguas construidas (conlangs), un tipo de tarea lingüística que exige inducir gramática y léxico a partir de un conjunto reducido de ejemplos o de un esbozo gramatical. El problema que aborda es la escasa capacidad de los modelos pequeños para el razonamiento lingüístico abstracto, que en el modelo base es prácticamente nula en este benchmark.
+EastonS/qwen3-1.7b-conlang es un ajuste fino del modelo Qwen/Qwen3-1.7B orientado a la resolucion de acertijos de traduccion en lenguas inventadas (conlangs). El autor aplica dos etapas: primero un ajuste supervisado con LoRA sobre 8.223 trazas de razonamiento correctas generadas por modelos mayores (gpt-oss-120b y DeepSeek-V4.1-Flash), y despues 230 pasos de aprendizaje por refuerzo con GRPO sobre acertijos generados al vuelo. El resultado es un modelo de 1.700 millones de parametros con licencia Apache 2.0 y ventana de contexto de 32.768 tokens (heredada de Qwen3-1.7B).
 
-El ajuste se realizó sobre 8.223 trazas de razonamiento correctas generadas por modelos mayores (principalmente gpt-oss-120b y DeepSeek-V4.1-Flash), lo que lo convierte en un caso de destilación de razonamiento hacia un modelo de 1.700 millones de parámetros. La arquitectura subyacente es la de Qwen3-1.7B, un transformer denso con modo de pensamiento (etiquetas think) y plantilla de chat propia. Los pesos publicados incluyen el modelo fusionado en safetensors y el adaptador LoRA por separado.
+El problema que aborda es el razonamiento linguistico de un solo disparo: cada acertijo trae un idioma creado para esa prueba, presentado como un esbozo gramatical con tres frases de ejemplo (modo grammar) o como 8 a 16 frases sin explicacion (modo olympiad), y el modelo debe traducir una frase hacia o desde ese idioma. Es relevante porque demuestra que un modelo pequeno puede mejorar sustancialmente en una tarea de razonamiento estructurado mediante destilacion de trazas y RL con recompensa binaria, pasando de 0,4 % de acierto en el modelo base a 14,6 % en el ajustado.
 
-Su relevancia es acotada pero instructiva: demuestra que un ajuste LoRA de bajo coste (3,5 horas en 2x Tesla T4) puede llevar a un modelo de 1.7B de un 0 % a un 10,4 % de acierto en un benchmark de traducción de lenguas inventadas, aunque sigue muy lejos de modelos frontera como gemini-3.8-flash, que alcanza 0,733 en la misma tarea. Es un modelo de investigación, no un asistente generalista.
+El modelo se distribuye como adaptador LoRA fusionado en safetensors, con el adaptador RL separado en `rl-adapter/`, y esta pensado para investigacion en razonamiento, destilacion y aprendizaje por refuerzo aplicado a linguistica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), ajuste LoRA sobre Qwen/Qwen3-1.7B |
-| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B; recuento no verificado) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento filtro trazas a 8.192 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta GGUF ni cuantizaciones) |
-| Idiomas soportados | en (ingles); las tareas implican traduccion entre ingles y lenguas construidas, algunas escritas en alfabeto hebreo o arabe sin vocales |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste con LoRA r=32, alpha=64 sobre proyecciones q/k/v/o y gate/up/down |
+| Parametros totales | 1.700 millones (heredados de Qwen/Qwen3-1.7B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada de Qwen3-1.7B; el entrenamiento SFT filtro trazas a 8.192 tokens) |
+| Tipos de cuantizacion | no disponible en la model card; compatible con cuantizacion de transformers/vLLM al ser safetensors en bfloat16 |
+| Idiomas soportados | en (ingles); los acertijos incluyen lenguas inventadas escritas en alfabeto latino, hebreo y arabe |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (modelo fusionado) y adaptador LoRA en `lora-adapter/` |
+| Formato de pesos | safetensors (modelo fusionado) + adaptador PEFT en `rl-adapter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer denso con atención estándar y plantilla de chat que admite modo de razonamiento explícito mediante etiquetas think. El ajuste es un LoRA de rango 32 y alpha 64, con dropout 0,05, aplicado a las proyecciones q/k/v/o y gate/up/down. La optimización usó AdamW con tasa de aprendizaje 0,0002, 11 pasos de calentamiento, decaimiento coseno, 374 pasos de 22 ejemplos cada uno (un ejemplo por pasada, sin padding), recorte de gradiente 1,0 y precisión mixta fp16 con la base congelada en fp16. Todo el entrenamiento se ejecutó en Kaggle sobre 2x Tesla T4 en 3,5 horas; la pérdida pasó de 2,220 en el primer paso a 1,062 en los últimos 20.
+El modelo parte de Qwen3-1.7B, un transformer decoder-only con modo de razonamiento (etiquetas think) y plantilla de chat propia. El ajuste se hizo en dos fases. La primera, SFT con LoRA (rango 32, alpha 64, dropout 0,05) sobre 8.223 trazas de 8.722 disponibles, que suman 22.097.491 tokens, de los cuales 16.637.218 son razonamiento y respuesta. Por modo, 8.173 trazas son de grammar y solo 50 de olympiad, porque las trazas de olympiad son mas largas y pocas caben en 8.192 tokens. La perdida se calcula solo sobre el turno del asistente. Se optimizo con AdamW, learning rate 0,0002 con 11 pasos de warmup y decaimiento coseno, 374 pasos de 22 ejemplos, clipping de gradiente 1,0 y precision mixta fp16 con base congelada, en 2x Tesla T4 durante 3,5 horas. La perdida bajo de 2,220 en el primer paso a 1,062 en los ultimos 20.
 
-Los datos de entrenamiento son 8.223 trazas del split `solved` de EastonS/conlang-reasoning-traces (de 8.722 disponibles), seleccionadas porque prompt, razonamiento y respuesta caben en 8.192 tokens: 22.097.491 tokens en total, de los cuales 16.637.218 corresponden a razonamiento y respuestas. La distribución por modo es muy desigual: 8.173 trazas de modo *grammar* (esbozo gramatical con tres frases de ejemplo) y solo 50 de modo *olympiad* (8 a 16 frases de ejemplo sin gramática explícita). El formato de entrenamiento coloca el puzle como turno de usuario y, como turno del asistente, etiquetas think con el razonamiento del profesor seguidas de la respuesta, con pérdida calculada únicamente sobre el turno del asistente. No se documenta RLHF ni DPO; la señal de aprendizaje proviene íntegramente de la destilación de trazas de modelos mayores.
+La segunda fase aplico 230 pasos de RL con GRPO sobre acertijos generados de nuevo, con recompensa 1 por respuesta correcta y 0 en caso contrario, usando el repositorio conlang-rl (commit `aebb398`) con `--no-answer-reward 0 --forced-penalty 0`. El adaptador RL se guarda en `rl-adapter/` y `model.safetensors` es ese adaptador fusionado en los pesos de `v1-sft`. La actualizacion RL es pequena (aproximadamente 0,07 % del tamano de cada peso) y bfloat16 no la retiene por completo: en una respuesta de 600 tokens el archivo fusionado mueve los log-probabilities en torno al 77 % de lo que mueve el adaptador, aunque puntua igual que este en la evaluacion.
 
 ## Capacidades
 
-- Traducción de frases entre inglés y lenguas construidas inventadas, tanto hacia la lengua como desde ella.
-- Inducción de gramática a partir de un esbozo gramatical y tres frases de ejemplo (modo *grammar*).
-- Razonamiento explícito en modo pensamiento con etiquetas think, con cierre del bloque de razonamiento antes de emitir la respuesta.
-- Emisión de la respuesta final dentro de una etiqueta `<answer>`, formato aprendido del profesor.
-- Manejo de alfabetos no latinos en el material de entrada: hebreo y árabe sin vocales.
-- Comprensión de instrucciones en inglés como lengua de trabajo.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Generacion de texto y razonamiento en modo think con etiquetas think, heredado de Qwen3-1.7B.
+- Traduccion de frases hacia y desde lenguas inventadas presentadas como esbozo gramatical o como conjunto de ejemplos.
+- Procesamiento de lenguas inventadas escritas en alfabeto latino, hebreo y arabe sin vocales.
+- Razonamiento multi-paso dentro de un unico turno, con trazas de hasta 7.168 tokens nuevos.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles como idioma natural; los acertijos incluyen lenguas construidas.
+- Capacidades especiales: modo de razonamiento activable por plantilla de chat, formato de respuesta con etiqueta `<answer>`.
 
 ## Casos de uso
 
-- Investigación en razonamiento lingüístico: el modelo sirve como banco de pruebas para estudiar si un transformer pequeño puede inducir gramáticas a partir de ejemplos, comparando su comportamiento con el del modelo base.
-- Evaluación de técnicas de destilación: al publicar generaciones base y ajustadas en `eval/`, permite analizar qué mejora exactamente la destilación de trazas y qué no.
-- Generación de material didáctico de lingüística: se puede usar para resolver puzles de olimpiadas lingüísticas de modo *grammar*, un formato con el que obtuvo 20,4 % de acierto, y revisar después las respuestas manualmente.
-- Prototipado de asistentes para lenguas inventadas en ficción o videojuegos: dado un esbozo gramatical y frases de ejemplo, el modelo puede proponer traducciones de apoyo para *worldbuilding*, siempre con validación humana.
-- Estudio de formatos de respuesta estructurada: el modelo aprende a cerrar razonamiento y emitir `<answer>`, lo que lo hace útil para investigar el cumplimiento de formatos en modelos pequeños (70 % de uso de la etiqueta frente al 44 % del base).
-- Base para nuevos ajustes en tareas lingüísticas: al publicarse el adaptador LoRA por separado, se puede reutilizar como punto de partida para otros dominios de traducción o análisis gramatical con presupuesto de cómputo mínimo.
-- Docencia sobre ajuste fino eficiente: el repositorio incluye scripts de entrenamiento y puntuación ejecutados en 2x T4, lo que lo convierte en un ejemplo reproducible de LoRA de bajo coste.
+- Investigacion en destilacion de razonamiento: el modelo sirve como caso de estudio reproducible de como destilar trazas de modelos mayores (gpt-oss-120b, DeepSeek-V4.1-Flash) a un modelo de 1.700 millones y medir la ganancia con y sin RL.
+- Evaluacion de metodos de RL con recompensa binaria: el repositorio conlang-rl y el adaptador RL permiten reproducir el ciclo GRPO sobre una tarea verificable automaticamente, util para comparar variantes de recompensa o de numero de pasos.
+- Benchmark de razonamiento linguistico: el modelo puede usarse como linea base en la tarea Kaggle Conlang Translation Puzzles, con 240 acertijos de test y un checker objetivo.
+- Experimentos de linguistica computacional: analizar como un modelo pequeno infiere reglas gramaticales a partir de tres frases de ejemplo o de 8 a 16 ejemplos sin explicacion.
+- Generacion de datos sinteticos de razonamiento: las trazas del modelo ajustado pueden servir como material de partida para filtrar y ampliar conjuntos de entrenamiento en tareas de traduccion inventada.
+- Demostracion interactiva: el Space read-an-invented-language permite comparar la traduccion del usuario con la del modelo sobre un idioma generado al momento, util en docencia o divulgacion.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre los 240 puzles del benchmark de Kaggle Conlang Translation Puzzles (test split, sin solapamiento con entrenamiento), con temperatura 0,6, top-p 0,95, top-k 20, hasta 7.168 tokens nuevos y dos muestras por puzle:
+Resultados sobre los 240 acertijos del split de test de EastonS/conlang-translation-puzzles (tarea Kaggle Conlang Translation Puzzles), con prompt identico, temperatura 0,6, top-p 0,95, top-k 20, hasta 7.168 tokens nuevos, 2 muestras por acertijo, en una RTX 5070 Ti con vLLM en bfloat16. El intervalo de confianza es del 95 % por acertijo.
 
-| Metrica | Qwen3-1.7B | Fine-tuned | Cambio |
-|---|---|---|---|
-| Global | 0,000 ± 0,000 | 0,104 ± 0,034 | +10,4 pts |
-| Modo grammar | 0,000 | 0,204 | +20,4 pts |
-| Modo olympiad | 0,000 | 0,004 | +0,4 pts |
-| Alfabeto latino | 0,000 | 0,179 | +17,9 pts |
-| Alfabeto hebreo | 0,000 | 0,017 | +1,7 pts |
-| Alfabeto arabe | 0,000 | 0,042 | +4,2 pts |
-| Hacia la lengua | 0,000 | 0,079 | +7,9 pts |
-| Hacia el ingles | 0,000 | 0,129 | +12,9 pts |
-| Respuesta correcta, con o sin etiqueta | 0,000 | 0,104 | +10,4 pts |
-| Uso de la etiqueta `<answer>` | 44 % | 70 % | |
-| Cierre del razonamiento | 50 % | 70 % | |
-| Limite de tokens alcanzado | 5 % | 13 % | |
-| Sin terminar al limite de tiempo | 46 % | 18 % | |
-| Tokens de salida medianos | 2.419 | 2.287 | |
+| Metrica | Qwen3-1.7B | SFT (`v1-sft`) | SFT + RL adapter | `model.safetensors` (fusionado) |
+|---|---|---|---|---|
+| Overall | 0,004 ± 0,006 | 0,110 ± 0,035 | 0,133 ± 0,037 | 0,146 ± 0,040 |
+| Grammar mode | 0,008 | 0,221 | 0,267 | 0,292 |
+| Olympiad mode | 0,000 | 0,000 | 0,000 | 0,000 |
+| Latin script | 0,008 | 0,204 | 0,213 | 0,229 |
+| Hebrew script | 0,000 | 0,008 | 0,058 | 0,058 |
+| Arabic script | 0,000 | 0,025 | 0,050 | 0,067 |
+| Into the language | 0,000 | 0,092 | 0,083 | 0,104 |
+| Into English | 0,008 | 0,129 | 0,183 | 0,188 |
+| Uso de la etiqueta `<answer>` | 79 % | 76 % | 69 % | 76 % |
+| Cierre del razonamiento | 92 % | 76 % | 70 % | 76 % |
+| Limite de tokens alcanzado | 9 % | 24 % | 31 % | 24 % |
+| Tokens de salida (mediana) | 4.609 | 3.333 | 5.021 | 4.295 |
 
-El cambio global es de +10,4 puntos con intervalo de confianza del 95 % de ±3,4, emparejado por puzle. Como referencia de escala, gemini-3.8-flash obtiene 0,733 en los mismos 240 puzles (una muestra por puzle). La misma receta aplicada a Qwen3-0.6B (EastonS/qwen3-0.6b-conlang) pasó de 0,000 a 0,069.
+Comparaciones del autor: el archivo fusionado mejora en +3,5 puntos sobre `v1-sft` (IC 95 % +0,8 a +6,3; 24 acertijos mejor, 8 peor). El adaptador RL sobre `v1-sft` suma +2,3 puntos (IC 95 % -0,2 a +4,8; 21 mejor, 9 peor). Las dos versiones RL difieren en 1,2 puntos (IC 95 % -1,3 a +3,8), dentro del ruido. El SFT aporta +10,6 puntos (IC 95 % ±3,4) sobre Qwen3-1.7B. Como referencia de escala, gemini-3.8-flash obtuvo 0,733 en los mismos 240 acertijos con una muestra por acertijo. La misma receta SFT sobre Qwen3-0.6B (EastonS/qwen3-0.6b-conlang) paso de 0,000 a 0,069.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo denso de 1,7B en fp16 requiere del orden de 3,4 GB solo para pesos, más caché KV y activaciones; en 8 bits alrededor de 1,7 GB y en 4 bits alrededor de 0,9 GB, aunque el autor no publica cuantizaciones ni cifras verificadas.
-- GPU recomendadas: el propio autor entrenó en 2x Tesla T4 (16 GB cada una); para inferencia basta una GPU consumer con suficiente VRAM para el contexto elegido.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas de 8 GB o más en fp16 y en tarjetas de 4-6 GB con cuantización de 4 bits, aunque no hay mediciones publicadas.
-- Opciones de despliegue: transformers con `AutoModelForCausalLM` (ejemplo oficial de la model card), PEFT para cargar solo el adaptador sobre Qwen/Qwen3-1.7B, y text-generation-inference por los tags del repositorio. No se documentan recetas para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles. El benchmark usó hasta 7.168 tokens nuevos por respuesta y una mediana de 2.287 tokens de salida, lo que implica generaciones largas; el tiempo de puntuación se limitó a 2 horas por modelo en 2x T4.
+- VRAM estimada para inferencia: alrededor de 3,4 GB en bfloat16 para 1.700 millones de parametros; aproximadamente 1,8 GB en cuantizacion de 8 bits y en torno a 1 GB en 4 bits, sin contar el KV cache.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16; el autor evaluo con una RTX 5070 Ti con vLLM en bfloat16.
+- Cabe en GPU de consumo: si, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares con 8 GB o mas para bfloat16 y margen de contexto.
+- Opciones de despliegue: vLLM (usado por el autor), transformers con PEFT para cargar `rl-adapter/`, y text-generation-inference segun los tags del repositorio; llama.cpp u Ollama no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponible. La evaluacion uso hasta 7.168 tokens nuevos por muestra y 2 muestras por acertijo en 240 acertijos, pero no se publican tiempos por token ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado en el benchmark | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Overall en el benchmark (240 acertijos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EastonS/qwen3-1.7b-conlang | 1,7B | no disponible | 0,104 global | apache-2.0 | Hugging Face |
-| Qwen/Qwen3-1.7B (base) | 1,7B | no disponible | 0,000 global | apache-2.0 | Hugging Face |
-| EastonS/qwen3-0.6b-conlang | 0,6B | no disponible | 0,069 global | no disponible en la informacion | Hugging Face |
-| gemini-3.8-flash | no disponible | no disponible | 0,733 global | propietaria | API de Google |
-
-La comparación se limita al benchmark de conlangs, el único con datos publicados. Frente al modelo base, la mejora es clara en modo grammar y en alfabeto latino, y marginal en modo olympiad. Frente al ajuste sobre Qwen3-0.6B, el de 1.7B rinde mejor, lo que sugiere que la capacidad del modelo base importa para esta tarea. Frente a gemini-3.8-flash, la diferencia de casi 63 puntos porcentuales sitúa al modelo en otra liga.
+| Qwen/Qwen3-1.7B (base) | 1.700 M | 32.768 | 0,004 ± 0,006 | Apache 2.0 | Hugging Face |
+| EastonS/qwen3-1.7b-conlang (`v1-sft`) | 1.700 M | 32.768 | 0,110 ± 0,035 | Apache 2.0 | Hugging Face |
+| EastonS/qwen3-1.7b-conlang (fusionado) | 1.700 M | 32.768 | 0,146 ± 0,040 | Apache 2.0 | Hugging Face |
+| EastonS/qwen3-0.6b-conlang | 600 M | no disponible | 0,069 | Apache 2.0 | Hugging Face |
+| gemini-3.8-flash (referencia cerrada) | no disponible | no disponible | 0,733 (1 muestra) | propietaria | API |
 
 ## Limitaciones y advertencias
 
-- Entrenado casi exclusivamente con puzles de modo grammar (8.173 de 8.223 trazas); el modo olympiad está infrarrepresentado y su rendimiento es de 0,004, prácticamente nulo.
-- El 13 % de las respuestas ajustadas agotan el límite de 7.168 tokens sin dar respuesta, en su mayoría por repetición; el 18 % seguía sin terminar al límite de tiempo de puntuación.
-- El límite de 2 horas por modelo en 2x T4 truncó el 46 % de las muestras del modelo base y el 18 % de las del ajustado, que cuentan como incorrectas; el ajustado acertó 50 de las 396 muestras que sí terminó (12,6 %).
-- Los 240 puzles dan intervalos de confianza amplios: cambios pequeños están dentro del ruido estadístico.
-- Las trazas del profesor son respuestas correctas, pero su razonamiento puede contener errores, que el modelo puede haber aprendido a imitar.
-- El modelo solo trabaja en inglés como lengua de instrucción y no se documenta soporte multilingüe general.
-- Riesgo de alucinación alto fuera del dominio: es un ajuste estrecho sobre un modelo de 1,7B y no debe usarse como asistente generalista.
-- No se documentan sesgos específicos, pero al derivar de Qwen3-1.7B hereda los del modelo base, no evaluados en esta ficha.
-- La licencia apache-2.0 permite uso comercial, pero la naturaleza experimental del ajuste y su bajísimo rendimiento absoluto desaconsejan producción sin validación adicional.
+- El rendimiento en modo olympiad es 0,000 en todas las variantes: el modelo no resuelve acertijos sin esbozo gramatical, y solo 50 de las 8.223 trazas de SFT eran de ese modo.
+- El acierto global es bajo (14,6 %), muy lejos de modelos grandes como gemini-3.8-flash (73,3 %); no es apto para traduccion fiable en produccion.
+- El 24 % de las muestras alcanza el limite de 7.168 tokens y el 76 % cierra el razonamiento; una respuesta sin cierre cuenta como incorrecta.
+- El checkpoint RL (paso 230) se eligio tras puntuar varios checkpoints sobre los mismos 240 acertijos de test, lo que infla ligeramente el resultado; ademas cada puntuacion es una unica ejecucion de 2 muestras por acertijo.
+- La fusion del adaptador RL en bfloat16 pierde parte de la actualizacion (aproximadamente 23 % en log-probabilities sobre una respuesta de 600 tokens), aunque la evaluacion no muestra diferencia significativa frente al adaptador.
+- Los acertijos usan lenguas inventadas escritas en alfabeto latino, hebreo y arabe; el modelo no esta entrenado para traduccion entre idiomas naturales.
+- El idioma natural soportado es solo ingles.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-1.7B impone sus propios terminos, que deben revisarse antes de desplegar.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EastonS/qwen3-1.7b-conlang
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Dataset de trazas de razonamiento: https://huggingface.co/datasets/EastonS/conlang-reasoning-traces
-- Dataset de puzles de traducción: https://huggingface.co/datasets/EastonS/conlang-translation-puzzles
+- Dataset de acertijos de traduccion: https://huggingface.co/datasets/EastonS/conlang-translation-puzzles
+- Rama SFT: https://huggingface.co/EastonS/qwen3-1.7b-conlang/tree/v1-sft
+- Repositorio de RL: https://github.com/EastonSell/conlang-rl
+- Demo en Spaces: https://huggingface.co/spaces/EastonS/read-an-invented-language
 - Tarea de benchmark en Kaggle: https://www.kaggle.com/benchmarks/tasks/eastonsell/conlang-translation-puzzles
-- Modelo hermano sobre Qwen3-0.6B: https://huggingface.co/EastonS/qwen3-0.6b-conlang
+- Modelo hermano de 0.6B: https://huggingface.co/EastonS/qwen3-0.6b-conlang

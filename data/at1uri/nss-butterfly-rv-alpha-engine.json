@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "At1uri/nss-butterfly-rv-alpha-engine",
+  "slug": "at1uri-nss-butterfly-rv-alpha-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/nss-butterfly-rv-alpha-engine",
+  "created_at": "2026-12-17T04:14:41.000Z",
+  "updated_at": "2026-12-17T04:14:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "numpy",
+  "languages": [],
+  "tags": [
+    "numpy",
+    "safetensors",
+    "nss_butterfly_rv_alpha",
+    "quantitative-finance",
+    "fixed-income",
+    "yield-curve",
+    "nelson-siegel-svensson",
+    "butterfly-spread",
+    "relative-value",
+    "tabular-regression",
+    "dataset:At1uri/nss-yield-curve-rv-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2581,
+  "parameters_human": "2581",
+  "storage_bytes": 11100,
+  "storage_human": "11100 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "10-Day DV01-Neutral Butterfly RV Return Prediction (bps)",
+      "dataset": "At1uri/nss-yield-curve-rv-benchmarks",
+      "metric": "Out-of-Sample Information Coefficient (Pearson IC)",
+      "value": 0.9928
+    },
+    {
+      "task": "10-Day DV01-Neutral Butterfly RV Return Prediction (bps)",
+      "dataset": "At1uri/nss-yield-curve-rv-benchmarks",
+      "metric": "Butterfly RV Directional Hit Rate",
+      "value": 100
+    },
+    {
+      "task": "10-Day DV01-Neutral Butterfly RV Return Prediction (bps)",
+      "dataset": "At1uri/nss-yield-curve-rv-benchmarks",
+      "metric": "Prediction MSE (bps^2)",
+      "value": 0.373
+    },
+    {
+      "task": "10-Day DV01-Neutral Butterfly RV Return Prediction (bps)",
+      "dataset": "At1uri/nss-yield-curve-rv-benchmarks",
+      "metric": "Net Mean PnL (bps/trade)",
+      "value": 4.874
+    }
+  ],
+  "sources": []
+}

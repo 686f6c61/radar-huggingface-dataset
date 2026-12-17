@@ -2,51 +2,50 @@
 
 ## Resumen
 
-RWKV Weights es un repositorio de distribucion de pesos del modelo RWKV7-G1m, una familia de modelos de lenguaje basados en la arquitectura RWKV (Receptance Weighted Key Value), que combina caracteristicas de los transformers con las de las redes neuronales recurrentes. El repositorio lo mantiene el usuario HaloWang y actua como espejo y punto de distribucion de checkpoints oficiales, con un manifiesto que detalla rutas, tamanos en bytes, hashes SHA-256 y disponibilidad en la aplicacion RWKV Chat. La release de chat actual, fechada el 30 de noviembre de 2026, cubre variantes de 1.5B, 2.9B, 7.2B y 13.3B parametros, con 81 archivos publicados y 71 descargas distintas listadas en la app.
+Repositorio de pesos del modelo RWKV7-G1n, una familia de modelos de lenguaje de la arquitectura RWKV (Receptance Weighted Key Value), una alternativa a los transformers tradicionales que combina paralelizacion durante el entrenamiento con inferencia de estado recurrente en tiempo lineal. El repositorio lo mantiene HaloWang y distribuye checkpoints de la release de chat de diciembre de 2026 en cuatro tamanos: 1.5B, 2.9B, 7.2B y 13.3B, con un total de 68 ficheros.
 
-El interes del repositorio reside en su enfoque hacia la inferencia en el borde (edge inference): distribuye pesos en multiples backends y formatos, incluyendo llama.cpp GGUF, Qualcomm QNN, MediaTek NP7 y NP9, Core ML, MLX, Palm y WebRWKV. Esta diversidad de formatos permite ejecutar el modelo en telefonos moviles, NPUs de Qualcomm y MediaTek, Apple Silicon y navegador, algo poco habitual en modelos de este tamano.
+La relevancia de esta distribucion radica en su orientacion a inferencia en el borde (edge inference): los pesos se publican en multiples formatos y backends (GGUF para llama.cpp, QNN de Qualcomm, NP7 y NP9 de MediaTek, Core ML, MLX, Palm y WebRWKV), lo que permite ejecutar los modelos en dispositivos moviles, SoCs y navegadores sin depender de GPU de centro de datos. El repositorio incluye manifiestos con ruta, tamano en bytes, SHA-256 y disponibilidad por aplicacion para cada fichero.
 
-El checkpoint concreto con pesos safetensors en el repositorio declara 1.527.799.808 parametros (aproximadamente 1,5B), lo que corresponde a la variante mas pequena de la familia G1m. La licencia es Apache 2.0, lo que facilita el uso comercial y la redistribucion.
+Los metadatos del Hub indican 1.527.799.808 parametros en pesos completos para el checkpoint de referencia y un tamano de repositorio de 1211.5 GB, coherente con el alojamiento de decenas de variantes cuantizadas y formatos de los cuatro tamanos. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RWKV7 (Receptance Weighted Key Value, hibrida recurrente) |
-| Parametros totales | 1.527.799.808 (variante 1.5B); familia disponible en 1.5B, 2.9B, 7.2B y 13.3B |
+| Arquitectura | RWKV (RWKV7 / G1n), red neuronal recurrente con formulacion lineal de atencion |
+| Parametros totales | 1.5B, 2.9B, 7.2B y 13.3B segun checkpoint; 1.527.799.808 en los metadatos del Hub |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (llama.cpp), QNN, Core ML, MLX, NP7/NP9, entre otros formatos por backend |
+| Tipos de cuantizacion | no disponible en detalle; se distribuyen variantes GGUF y formatos nativos por backend (QNN, Core ML, MLX, NP7/NP9) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF y formatos especificos por backend (QNN, Core ML, MLX, Palm, WebRWKV) |
+| Formato de pesos | GGUF, QNN, Core ML, MLX, Palm, WebRWKV y formatos nativos RWKV |
 
 ## Arquitectura y entrenamiento
 
-RWKV7 es la septima iteracion de la familia RWKV, una arquitectura que sustituye la atencion cuadratica de los transformers por una formulacion recurrente con pesos dependientes del tiempo, permitiendo inferencia con coste lineal en la longitud de secuencia y estado constante en memoria. Esto la hace especialmente adecuada para despliegue en dispositivos con recursos limitados y para generacion de secuencias largas sin el crecimiento de KV cache tipico de los transformers.
+RWKV es una arquitectura recurrente disenada para sustituir la atencion cuadratica de los transformers por una formulacion de estado que escala linealmente con la longitud de la secuencia. En entrenamiento se puede paralelizar como un transformer, y en inferencia mantiene un estado recurrente de tamano constante, lo que reduce el coste de memoria por token y hace viable la ejecucion en dispositivos con recursos limitados. La generacion G1n corresponde a la version 7 de la familia, segun las etiquetas del repositorio.
 
-La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card unicamente describe la release de chat RWKV7-G1m y su empaquetado multi-backend, sin entrar en detalles del proceso de entrenamiento. Tampoco se documentan innovaciones especificas de decodificacion o atencion mas alla de lo implicito en la arquitectura RWKV7.
+No se dispone en la informacion proporcionada de datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. Tampoco se detallan innovaciones especificas de la release G1n mas alla de la propia arquitectura RWKV7 y del soporte multi-backend para inferencia en el borde.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la release se etiqueta como "chat" y "conversational", orientada a dialogos multi-turno.
-- Inferencia en el borde: pesos empaquetados para llama.cpp GGUF, Qualcomm QNN, MediaTek NP7/NP9, Core ML, MLX, Palm y WebRWKV.
-- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`, lo que sugiere integracion con APIs compatibles.
-- Modelos de vision: la model card menciona manifiestos de vision ademas del manifiesto de chat, aunque no detalla sus capacidades.
-- Soporte de modelos pequenos: la aplicacion RWKV Chat conserva modelos compatibles de 0.4B ademas de la familia G1m.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional (etiqueta `conversational` y release de chat G1n).
+- Inferencia en el borde en dispositivos moviles y SoCs mediante QNN (Qualcomm), NP7/NP9 (MediaTek), Core ML (Apple) y MLX.
+- Ejecucion en navegador mediante WebRWKV.
+- Ejecucion con llama.cpp a traves de los ficheros GGUF.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Manifiestos de vision mencionados en el indice de release, aunque sin detalle de capacidades.
+- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en movil: la variante 1.5B en formato QNN o Core ML puede ejecutarse en telefonos con NPU Qualcomm o Apple Silicon, gestionando dialogos multi-turno sin conexion a la nube gracias a la inferencia local.
-- Inferencia en navegador: los pesos WebRWKV permiten desplegar un chatbot directamente en el navegador sin backend, util para demos interactivas o aplicaciones con requisitos estrictos de privacidad.
-- Procesamiento en dispositivos MediaTek: los formatos NP7 y NP9 habilitan ejecucion acelerada en SoCs MediaTek, adecuado para fabricantes que integren asistentes de voz o texto en dispositivos de gama media.
-- Prototipado rapido con llama.cpp: el formato GGUF permite ejecutar el modelo en CPU y GPU consumer mediante llama.cpp u Ollama, facilitando pruebas de concepto sin infraestructura dedicada.
-- Aplicaciones de privacidad diferencial: al ejecutarse localmente en el dispositivo, los datos del usuario no abandonan el terminal, lo que encaja en sectores como salud o finanzas con requisitos regulatorios estrictos.
-- Generacion de texto embebida en aplicaciones de escritorio: la variante MLX permite integrar el modelo en apps para macOS con Apple Silicon, aprovechando la memoria unificada para inferencia eficiente.
-- Despliegue en entornos con recursos limitados: el modelo de 0.4B retenido en la app permite ejecutar tareas de generacion de texto en hardware de gama baja.
+- Asistentes conversacionales en movil: los checkpoints de 1.5B y 2.9B en formato QNN, Core ML o MLX permiten integrar un chatbot local en aplicaciones iOS y Android sin conexion a servidor, aprovechando el coste lineal de la arquitectura RWKV en secuencias largas.
+- Inferencia en navegador: la variante WebRWKV posibilita ejecutar el modelo en el cliente web para tareas de resumen o clasificacion de texto sin enviar datos a un backend.
+- Procesamiento en SoCs de Qualcomm y MediaTek: los 39 ficheros QNN y las variantes NP7/NP9 estan pensados para aceleracion en NPU de dispositivos moviles, utiles en aplicaciones de accesibilidad o dictado offline.
+- Despliegue en servidor con llama.cpp: los GGUF permiten servir el modelo de 7.2B o 13.3B en infraestructura propia con CPU o GPU consumer, usando el ecosistema llama.cpp.
+- Prototipado de investigacion en arquitecturas recurrentes: el repositorio ofrece pesos de cuatro tamanos para comparar escalado y comportamiento de RWKV7 frente a transformers en tareas de lenguaje.
+- Aplicaciones de bajo consumo en dispositivos empotrados: el estado recurrente de tamano constante reduce la memoria necesaria frente a la cache KV de un transformer, lo que facilita despliegues con presupuesto de RAM ajustado.
+- Evaluacion comparativa de backends: los manifiestos con SHA-256 y disponibilidad por aplicacion permiten reproducir y auditar despliegues en distintos runtimes.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para la variante 1.5B: aproximadamente 3 GB en FP16, unos 1,5 GB en cuantizacion de 8 bits y alrededor de 1 GB en 4 bits (estimacion orientativa, no confirmada en la informacion proporcionada).
-- GPU recomendadas: no disponible en la informacion proporcionada; la orientacion del repositorio es hacia NPUs moviles y Apple Silicon mas que hacia GPU de datacenter.
-- Cabe en GPU consumer: la variante 1.5B es viable en GPUs con 4 GB o mas de VRAM; las variantes 7.2B y 13.3B requieren hardware de gama alta o cuantizacion agresiva.
-- Opciones de despliegue: llama.cpp (GGUF), Ollama, MLX (Apple Silicon), Core ML (Apple), Qualcomm QNN, MediaTek NP7/NP9, WebRWKV (navegador) y Palm.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; como referencia orientativa, un modelo de 1.5B en cuantizacion de 4 bits ocupa del orden de 1 GB de pesos, y uno de 13.3B del orden de 7-8 GB, pero el repositorio no publica cifras oficiales.
+- GPU recomendadas: no disponible. El repositorio esta orientado a aceleradores de movil (Qualcomm QNN, MediaTek NP7/NP9) y Apple (Core ML, MLX), ademas de llama.cpp.
+- Compatibilidad con GPU consumer: no confirmada en la informacion proporcionada; los GGUF de llama.cpp permiten ejecucion en CPU y GPU consumer en funcion del tamano.
+- Opciones de despliegue: llama.cpp (GGUF), Qualcomm QNN, MediaTek NP7 y NP9, Core ML, MLX, Palm y WebRWKV.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| RWKV7-G1m (este) | 1.5B / 2.9B / 7.2B / 13.3B | no disponible | Apache 2.0 | Inferencia en el borde, multi-backend |
-| Mamba | no disponible | no disponible | Apache 2.0 | Arquitectura SSM, inferencia lineal |
-| Llama 3.2 1B/3B | 1B / 3B | 128K | Llama 3.2 Community License | Transformer denso, edge |
-| Qwen2.5 1.5B | 1.5B | 32K | Apache 2.0 | Transformer denso, multilingue |
+| RWKV7-G1n (este repo) | 1.5B / 2.9B / 7.2B / 13.3B | no disponible | Apache 2.0 | Hugging Face y ModelScope, multiples backends |
+| Modelos transformer de 1.5B-13B (p. ej. familias Llama o Qwen) | rango similar | no disponible | variable | amplia, pero sin soporte nativo QNN/NP7/NP9 |
+| Alternativas recurrentes tipo Mamba | no disponible | no disponible | variable | no disponible |
 
-La comparativa se limita a caracteristicas generales; no se dispone de datos de rendimiento comparativo en la informacion proporcionada. La principal diferencia de RWKV7 frente a los transformers densos es su coste de inferencia lineal y su empaquetado nativo para NPUs moviles, mientras que los transformers comparables suelen ofrecer mayor ecosistema de herramientas y datos de benchmarks publicos.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad de backends.
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre sesgos conocidos del modelo.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada; como modelo generativo de 1.5B, es previsible una tasa de error superior a modelos mayores.
-- Longitud de contexto no documentada, lo que dificulta planificar casos de uso con ventanas largas.
-- Idiomas soportados no especificados; la ausencia de datos multilingues sugiere un enfoque predominantemente ingles.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos de los backends propietarios (QNN, Core ML) que puedan aplicarse al despliegue.
-- El repositorio pesa 1008.2 GB, lo que implica una descarga considerable si se clonan todos los formatos; se recomienda descargar unicamente el backend necesario mediante el manifiesto.
-- La fecha de la release (30 de noviembre de 2026) y la fecha de creacion del repositorio (9 de agosto de 2026) son posteriores a la fecha actual de referencia, lo que puede indicar un error en los metadatos o una discrepancia temporal.
-- El modelo tiene solo 3 likes y 13.526 descargas, lo que sugiere una comunidad pequena y menor validacion externa.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones de idioma en la informacion disponible.
+- La longitud de contexto no esta especificada; no debe asumirse una ventana concreta sin consultar la documentacion de RWKV7.
+- El repositorio pesa 1211.5 GB y contiene 68 ficheros de la release G1n mas checkpoints de 0.4B; la descarga completa no es practica y conviene seleccionar solo el checkpoint y backend necesarios.
+- La disponibilidad de cada variante depende del modelo, backend y dispositivo segun la aplicacion RWKV Chat; no todos los ficheros estan disponibles en todas las plataformas.
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de los terminos, pero los pesos derivados de terceros o las herramientas de cada backend pueden tener condiciones adicionales.
+- Los metadatos del Hub indican 1.527.799.808 parametros para el checkpoint de referencia, lo que no coincide con las cifras redondeadas de la model card; conviene verificar el fichero concreto antes de planificar recursos.
+- El pipeline no esta definido en el Hub, por lo que la integracion requiere usar la libreria `rwkv` o los runtimes de cada backend.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/HaloWang/rwkv-weights
-- Manifiesto de la release de chat (Hugging Face): https://huggingface.co/HaloWang/rwkv-weights/resolve/main/manifests/rwkv7/chat/rwkv7-g1m-20261130-release-03859fc22204.json
-- Manifiesto de la release de chat (ModelScope): https://modelscope.cn/models/HaloWang1991/rwkv-weights/resolve/master/manifests/rwkv7/chat/rwkv7-g1m-20261130-release-03859fc22204.json
-- Indice de releases: https://huggingface.co/HaloWang/rwkv-weights/blob/main/index.json
+- Manifiesto de la release G1n en Hugging Face: https://huggingface.co/HaloWang/rwkv-weights/resolve/main/manifests/rwkv7/chat/rwkv7-g1n-20261212-release-95120d100c4a.json
+- Manifiesto de la release G1n en ModelScope: https://modelscope.cn/models/HaloWang1991/rwkv-weights/resolve/master/manifests/rwkv7/chat/rwkv7-g1n-20261212-release-95120d100c4a.json

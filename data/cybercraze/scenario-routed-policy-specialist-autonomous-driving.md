@@ -2,96 +2,110 @@
 
 ## Resumen
 
-Scenario-routed policy specialist es un checkpoint de investigación derivado de TransFuser++, la política de conducción autónoma basada en aprendizaje por imitación desarrollada en el ecosistema CARLA. Lo publica el usuario CyberCraze como artefacto de un proyecto académico orientado a un caso límite muy concreto: la maniobra de cut-in (un vehículo que se inserta bruscamente en el carril propio). El modelo no pretende ser un agente de conducción general, sino un especialista en ese escenario, y el autor indica explícitamente que el rendimiento en conducción normal no se preserva.
+Scenario-routed policy specialist for autonomous driving es un sistema de conduccion autonoma en simulacion (CARLA) desarrollado por CyberCraze. No es un modelo de lenguaje, sino un banco de politicas de conduccion basado en TransFuser++ combinado con un enrutador temporal entrenado con PPO que selecciona en tiempo real cual de cuatro decodificadores debe controlar el vehiculo.
 
-El repositorio contiene el checkpoint original, el delta de ajuste fino de las cabezas de política, un escenario de simulación reproducible sobre CARLA 0.9.16 y los scripts de entrenamiento e inferencia. El objetivo declarado de éxito es evitar la colisión en el caso personalizado; detenerse es aceptable y no se exige completar la ruta. Según la evidencia registrada por el autor, la política original colisionó en 3 de 3 ejecuciones y la ajustada en 0 de 3, sobre un único caso de desarrollo seleccionado.
+La arquitectura comparte un codificador congelado de RGB y LiDAR entre cuatro politicas TransFuser++: un decodificador original para conduccion normal y tres decodificadores especializados (fine-tuned) en incorporaciones de vehiculos, frenadas bruscas del vehiculo lider y cruces de peatones. Un clasificador SimLingo genera cuatro puntuaciones por fotograma y una cabeza PPO temporal, que observa un segundo de probabilidades SimLingo, la politica activa, el tiempo de retencion, la velocidad del ego y detecciones recientes de objetos, elige el decodificador activo.
 
-La relevancia práctica es metodológica más que de producto: ilustra un flujo completo de especialización de una política de conducción sobre un simulador, con separación entre datos (M1), entrenamiento y evaluación (M2) y artefactos versionados. No hay información pública sobre arquitectura interna, número de parámetros ni contexto, por lo que esta ficha se limita a lo verificable en la model card y en los metadatos del repositorio.
+El interes del proyecto radica en que demuestra que una politica base puede especializarse por escenario sin reentrenar el codificador visual, y que un enrutador temporal con PPO reduce los cambios de politica de 25 a 5 y elimina los cambios rapidos (de 13 a 0) en tres escenarios emparejados, pasando de 3/3 colisiones con la politica original a 0/3 con el enrutador PPO. El repositorio ocupa 3,4 GB y esta etiquetado como pipeline de reinforcement-learning.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TransFuser++ (política de conducción sensorimotora; detalles internos no disponibles) |
+| Arquitectura | TransFuser++ (codificador RGB/LiDAR congelado + decodificadores de politica) + clasificador SimLingo + cabeza PPO temporal |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre observaciones de simulación) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana temporal de 1 s de probabilidades SimLingo, con paso de 0,1 s) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (documentación y scripts) |
-| Licencia | other, con nombre declarado mixed-upstream-licenses y aviso de terceros en THIRD_PARTY_NOTICES.md |
-| Formato de pesos | no disponible (repositorio PyTorch; tamaño total del repo 3,1 GB) |
+| Idiomas soportados | en |
+| Licencia | other / mixed-upstream-licenses (ver THIRD_PARTY_NOTICES.md) |
+| Formato de pesos | pytorch (checkpoints y deltas de decodificador; formato concreto no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de TransFuser++, una política de conducción para CARLA que combina información visual y de estado del vehículo para predecir acciones de control. El autor no detalla en la model card la configuración exacta de la red, el número de parámetros ni la composición de las entradas, por lo que esos datos deben considerarse no disponibles.
+El sistema se compone de cuatro politicas TransFuser++ que comparten un codificador congelado de RGB y LiDAR. El decodificador original gestiona la conduccion normal y tres decodificadores ajustados (fine-tuned) especializan el comportamiento en tres maniobras: incorporacion de vehiculos (cut-in), frenada brusca del vehiculo lider y cruce de peatones. Sobre esta base, un clasificador SimLingo produce cuatro puntuaciones de escenario por fotograma, y una cabeza temporal PPO consume esas puntuaciones junto con el contexto reciente de conduccion para seleccionar el decodificador activo.
 
-El procedimiento de ajuste fino se describe en dos fases: M1 descarga el conjunto StaticCutIn y prepara la partición de datos; M2 entrena únicamente las cabezas de política sobre el checkpoint original. El repositorio incluye tanto el checkpoint original como el delta resultante, lo que permite comparar ambas políticas con el mismo launcher. La innovación destacable no es arquitectónica sino de flujo de trabajo: un pipeline reproducible de especialización sobre un escenario límite, con simulación que espera a la inferencia del modelo y registro de colisiones y métricas por fotograma en el directorio `output/`.
+El entrenamiento del enrutador se realiza en bucle cerrado en CARLA: cada 0,1 s el enrutador observa un segundo de probabilidades SimLingo, la politica actual y su tiempo de retencion, la velocidad del ego y detecciones recientes derivadas de sensores. El actor genera cuatro logits de politica ajustados y su accion selecciona un decodificador TransFuser++, que controla el coche y modifica la siguiente observacion; un critico estima el retorno futuro. SimLingo y las cuatro politicas de conduccion permanecen congeladas durante el entrenamiento del enrutador. Se muestrea la eleccion de politica y se aplica PPO con recorte (clipped PPO) sobre rollouts en CARLA. La recompensa penaliza colisiones, casi-contactos proyectados, sacudidas longitudinales (jerk), cambios rapidos de politica, transiciones de peligro falladas o erroneas y el uso de especialistas con la vista de camara vacia; recompensa el progreso de ruta. Las etiquetas de escenario supervisan la transicion durante el entrenamiento y puntuan las repeticiones. La calibracion final de peatones entrena una pequena correccion del logit de peatones y actualiza el critico.
 
 ## Capacidades
 
-- Conducción autónoma en simulación CARLA 0.9.16, limitada al escenario de cut-in para el que fue ajustado.
-- Comparación directa entre política original y política especializada mediante el launcher `M2/run_cutin_demo.ps1`.
-- Ejecución de la simulación sincronizada con la inferencia del modelo (la simulación espera al modelo, no al revés).
-- Registro de evidencia: resumen de colisiones y mediciones por fotograma en `output/`, con opción `-Record` para guardar imágenes de cámara.
-- Entrenamiento reproducible de las cabezas de política sobre el checkpoint base.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni multilingüismo.
+- Conduccion autonoma en bucle cerrado dentro del simulador CARLA (Town12 en los escenarios de comparacion).
+- Fusion multimodal de camara RGB y LiDAR mediante el codificador compartido de TransFuser++.
+- Seleccion dinamica de politica por escenario: conduccion normal, incorporacion de vehiculo, frenada brusca del lider y cruce de peatones.
+- Enrutamiento temporal con PPO: integra un segundo de historial de probabilidades, politica activa, tiempo de retencion, velocidad y detecciones de objetos.
+- Clasificacion de escenario por fotograma con SimLingo (cuatro puntuaciones).
+- Gestion de maniobras de espera: el especialista de peatones se detiene 5,0 s y reanuda la marcha cuando el segundo peaton ha cruzado.
+- Capacidad de alternancia y retorno a la politica normal tras la maniobra (el enrutador PPO vuelve a Normal tras el cut-in y cerca del final del recorrido de peatones).
+- No dispone de capacidades de lenguaje natural, tool calling ni agentes conversacionales; el idioma declarado (en) corresponde a la documentacion del repositorio.
 
 ## Casos de uso
 
-- Investigación sobre escenarios límite en conducción autónoma: el modelo sirve como banco de pruebas para estudiar cómo una política preentrenada puede especializarse en una maniobra peligrosa concreta sin conservar el comportamiento general.
-- Evaluación de estrategias de seguridad pasiva: dado que detenerse es una salida válida, el checkpoint permite medir cuánto de la evitación de colisión se logra mediante frenada conservadora frente a maniobras evasivas.
-- Reproducción de experimentos académicos: el pipeline M1/M2 y los scripts en PowerShell permiten replicar el ajuste fino y la comparación en una máquina Windows con GPU NVIDIA y CARLA instalado.
-- Docencia en simulación de conducción: el caso de cut-in es acotado y visual, lo que facilita demostrar el efecto del ajuste fino sobre una política base en un aula o laboratorio.
-- Generación de datos sintéticos de colisión y no colisión: con `-Record` se pueden capturar secuencias de cámara etiquetadas por resultado, útiles para entrenar o validar detectores de riesgo.
-- Estudio de degradación de capacidades: el autor advierte que el rendimiento en conducción normal no se preserva, lo que convierte al modelo en un caso útil para analizar olvido catastrófico en políticas sensorimotoras.
-- Integración en pipelines de experimentación con Hugging Face Hub: el repositorio se descarga con `hf download` y se instala con un script de configuración que crea un entorno virtual aislado.
+- Evaluacion comparativa de politicas de conduccion en CARLA: usar los tres escenarios emparejados (cut-in, frenada brusca y cruce de peatones) con condiciones iniciales identicas para comparar politica original, especialista fijo, enrutador SimLingo y enrutador PPO con las mismas semillas.
+- Investigacion en enrutamiento de politicas (mixture of experts a nivel de comportamiento): el sistema sirve como banco de pruebas para estudiar como un enrutador temporal con PPO reduce cambios de politica (de 25 a 5) y cambios rapidos (de 13 a 0) frente a un clasificador por fotograma.
+- Analisis de fallos en conduccion autonoma: los overlays de video y los registros de repeticion (routing_traces.json) permiten aislar si un peligro recibio poca confianza SimLingo, si la cabeza temporal eligio mal la politica o si la politica activa colisiono igualmente.
+- Desarrollo de especializacion por escenario sin reentrenar el codificador: el esquema de decodificador original mas tres deltas de decodificador permite anadir maniobras nuevas manteniendo congelado el codificador RGB/LiDAR y reduciendo el coste de entrenamiento.
+- Calibracion de politicas conservadoras frente a agresivas: los especialistas fijos muestran exceso de cautela (huecos grandes en cut-in y frenada, parada de 5,0 s en peatones), lo que permite calibrar recompensas de progreso de ruta frente a penalizaciones de colision y casi-contacto.
+- Validacion de seguridad en simulacion antes de transferir a vehiculo real: el pipeline de recompensas penaliza colisiones, casi-contactos proyectados y jerk longitudinal, util para definir criterios de aceptacion en pruebas de regresion de conduccion.
+- Estudio de temporizacion de transiciones (handoffs): el caso de frenada brusca muestra que el enrutador PPO aplica el especialista a los 4,40 s, antes de que el lider frene a los 6,00 s, mientras el enrutador SimLingo elegia el especialista de cut-in a los 6,80 s y colisionaba a los 6,90 s.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única evidencia cuantitativa es la comparación registrada por el autor en `M2/cutin_demo_results.json`:
+Resultados de los tres escenarios emparejados publicados en la model card:
 
-| Política | Colisiones registradas | Ejecuciones |
-|---|---|---|
-| Original (checkpoint base) | 3 | 3 |
-| Especialista (ajuste fino) | 0 | 3 |
+| Controlador | Colisiones (3 casos) | Comportamiento observado |
+|---|---:|---|
+| TransFuser++ original | 3/3 | Impacto con el vehiculo que se incorpora a 3,25 s, con el lider que frena a 6,95 s y con el segundo peaton a 5,60 s |
+| Especialista fijo | 0/3 | Huecos inusualmente grandes en cut-in y frenada; en peatones se detiene 5,0 s y reanuda tras cruzar el segundo peaton |
+| Enrutador SimLingo ajustado | 1/3 | En cut-in elige la politica de cut-in a 2,10 s y evita el contacto; en frenada elige la politica de cut-in a 6,80 s y colisiona a 6,90 s; en peatones alterna repetidamente entre frenada y peatones |
+| Enrutador PPO temporal | 0/3 | Aplica cut-in a 1,50 s, frenada a 4,40 s (antes de la frenada del lider a 6,00 s) y peatones a 3,20 s; espera 5,2 s en el segundo cruce |
 
-El propio autor califica este resultado como un caso de desarrollo seleccionado, no como una evaluación exhaustiva.
+Metricas agregadas del enrutador PPO frente al enrutador SimLingo en las tres repeticiones:
+
+| Metrica | SimLingo | PPO temporal |
+|---|---:|---:|
+| Cambios totales de politica | 25 | 5 |
+| Cambios rapidos | 13 | 0 |
+| Colisiones | 1/3 | 0/3 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) porque el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con driver funcional; el autor no especifica VRAM mínima ni modelo de GPU concreto.
-- Sistema operativo Windows, con Python 3.12 y CARLA 0.9.16 UE4 para Windows extraído fuera del repositorio.
-- El tamaño del repositorio es de 3,1 GB, lo que incluye checkpoints y delta de ajuste fino; el espacio en disco debe prever además el entorno virtual, los datos de StaticCutIn y las salidas de simulación.
-- Despliegue mediante el launcher PowerShell incluido; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput no disponibles; la simulación se ejecuta en modo síncrono esperando a la inferencia, lo que sugiere que el rendimiento depende del hardware y no se ha caracterizado públicamente.
-- No se confirma que quepa en GPU de consumo; la ausencia de datos de parámetros impide estimar VRAM con rigor.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 3,4 GB en disco, lo que da una cota inferior del espacio de almacenamiento de los checkpoints (codificador congelado, cuatro decodificadores, clasificador SimLingo y cabeza PPO).
+- GPU recomendadas: no disponible en la informacion proporcionada. El entorno de ejecucion es CARLA, que requiere simulacion grafica en tiempo real ademas de la inferencia de las redes.
+- Cabe en GPU de consumo: no disponible; no se especifica el modelo de GPU usado en los experimentos.
+- Opciones de despliegue: no disponible. El modelo se carga con PyTorch (library_name: pytorch) y se ejecuta en bucle cerrado con el simulador CARLA; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: el bucle de control opera a 10 Hz (paso de 0,1 s) y el enrutador consume una ventana de 1 s de probabilidades SimLingo; no se publican latencias ni throughput medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Escenario | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Scenario-routed policy specialist (este modelo) | Política TransFuser++ ajustada | Cut-in en CARLA 0.9.16 | no aplica | mixed-upstream-licenses | Hugging Face, repo de 3,1 GB |
-| TransFuser++ original | Política de conducción en CARLA | Benchmark completo de conducción | no aplica | según distribución upstream | Referencia base del ecosistema CARLA |
-| Otras políticas CARLA (p. ej. TCP, InterFuser) | Políticas sensorimotoras | Benchmark CARLA | no aplica | variable según proyecto | Repositorios académicos |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en los 3 escenarios | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Scenario-routed policy specialist (este) | Banco de 4 politicas TransFuser++ + enrutador PPO | no disponible | Ventana de 1 s (10 pasos de 0,1 s) | 0/3 colisiones; 5 cambios de politica, 0 rapidos | other / mixed-upstream-licenses | Hugging Face |
+| TransFuser++ original (incluido como politica base) | Politica de conduccion end-to-end | no disponible | no disponible | 3/3 colisiones en los escenarios emparejados | no disponible | Incluido en el repositorio |
+| Especialista fijo (incluido como ablated) | Politica unica especializada | no disponible | no disponible | 0/3 colisiones, pero con exceso de cautela | no disponible | Incluido en el repositorio |
+| Enrutador SimLingo ajustado (incluido como ablated) | Clasificador de escenario + politica | no disponible | Por fotograma | 1/3 colisiones; 25 cambios, 13 rapidos | no disponible | Incluido en el repositorio |
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada; la comparación se limita a categoría y disponibilidad.
+No se dispone de datos comparativos con otros sistemas externos de conduccion autonoma en CARLA (por ejemplo, TransFuser, InterFuser o LMDrive) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el rendimiento en conducción normal no se preserva; el modelo no debe usarse como agente de conducción general.
-- La evidencia de éxito se basa en un único caso de desarrollo seleccionado y tres ejecuciones por política; no constituye una validación estadística.
-- El repositorio está orientado a Windows con PowerShell y CARLA 0.9.16 UE4; no se documenta soporte para Linux ni para otras versiones del simulador.
-- La licencia es mixta y remite a THIRD_PARTY_NOTICES.md; es obligatorio revisar y conservar los avisos de terceros antes de cualquier redistribución o uso comercial.
-- No hay información sobre sesgos, tasas de alucinación ni robustez fuera del escenario de cut-in; en un modelo de política, el equivalente sería el comportamiento ante distribuciones de entrada no vistas.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no existe validación externa de la comunidad.
-- No se especifican requisitos de VRAM, versiones exactas de dependencias más allá de Python 3.12 ni compatibilidad con GPU de consumo.
-- El contenido del proyecto incluye una propuesta en PDF y LaTeX; conviene tratarla como material de investigación, no como documentación de producto.
+- Los resultados se basan en tres simulaciones seleccionadas (un caso por escenario), no en un benchmark completo; la propia model card advierte que son tres simulaciones elegidas.
+- En los videos de cut-in y frenada brusca la puntuacion de contacto se limita al evento programado y a la ventana de grabacion, mientras que los de peatones incluyen tambien la finalizacion de ruta; las metricas no son directamente homogeneas entre escenarios.
+- El enrutador PPO mantiene la politica de frenada hasta el final de la grabacion en el escenario de peatones, por lo que la temporizacion de liberacion de la politica aun tiene margen de mejora.
+- El enrutador SimLingo ajustado colisiona en frenada brusca porque elige la politica de cut-in a 6,80 s, y en peatones alterna repetidamente entre frenada y peatones: las puntuaciones de un solo fotograma no capturan bien el movimiento y la temporizacion.
+- Los especialistas fijos son excesivamente cautos (huecos grandes en cut-in y frenada, parada de 5,0 s en peatones), lo que puede degradar el progreso de ruta si se aplican durante toda la conduccion.
+- El sistema depende de SimLingo y de los checkpoints TransFuser++ originales; la licencia es mixta (mixed-upstream-licenses) y las condiciones de uso comercial deben consultarse en THIRD_PARTY_NOTICES.md.
+- Todo el comportamiento esta validado en simulacion CARLA (Town12); no hay evidencia de transferencia a vehiculo real ni a otros mapas o condiciones meteorologicas.
+- No se publican datos de sesgo, alucinacion (no aplica a un modelo de lenguaje) ni de robustez ante condiciones fuera de distribucion.
+- El idioma declarado es en, pero el modelo no procesa lenguaje natural; la etiqueta corresponde a la documentacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CyberCraze/scenario-routed-policy-specialist-autonomous-driving
-- Aviso de licencias de terceros: https://huggingface.co/CyberCraze/scenario-routed-policy-specialist-autonomous-driving/blob/main/THIRD_PARTY_NOTICES.md
-- Evidencia registrada de la demo: M2/cutin_demo_results.json (dentro del repositorio)
-- Instrucciones de datos (M1): M1/README.md (dentro del repositorio)
-- Instrucciones de entrenamiento y comparación (M2): M2/README.md (dentro del repositorio)
-- Propuesta del proyecto: project_proposal.pdf y project_proposal.tex (dentro del repositorio)
+- Hugging Face: https://huggingface.co/CyberCraze/scenario-routed-policy-specialist-autonomous-driving
+- Avisos de terceros y licencias: https://huggingface.co/CyberCraze/scenario-routed-policy-specialist-autonomous-driving/blob/main/THIRD_PARTY_NOTICES.md
+- Documentacion de hitos (rutas relativas dentro del repositorio): M1/README.md (datos), M2/README.md (especialistas), M3/README.md (enrutador SimLingo), M4/README.md (enrutador PPO temporal)
+- Resultados y checkpoints: M4/results/comparison.json
+- Trazas de decision: M4/results/routing_traces.json
+- Escenarios finales: M4/final_scenarios/vehicle_cut_in.json, M4/final_scenarios/hard_braking.json, M4/final_scenarios/pedestrian_crossing.json
+- Videos comparativos: videos/final_comparisons/ (cut-in, hard braking y pedestrian crossing, en versiones original-specialist-simlingo y simlingo-ppo)

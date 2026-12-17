@@ -2,103 +2,105 @@
 
 ## Resumen
 
-lumi-vl-8b-cua-dpo es un adaptador LoRA (PEFT) de tipo DPO construido sobre el modelo multimodal Qwen/Qwen3.5-9B, desarrollado por BH-Language-AI. Su propósito es el GUI grounding y el uso de ordenador (computer-use agents, CUA): localizar elementos de interfaz (texto e iconos) a partir de capturas de pantalla de alta resolución, una tarea clave para agentes que operan entornos de escritorio. El adaptador se entrenó con 274 pares de casos difíciles (chosen = ground truth, rejected = fallo del modelo) mediante DPO con beta 0,1, learning rate 5e-6 y 137 pasos.
+`lumi-vl-8b-cua-dpo` es un adaptador LoRA de tipo PEFT, publicado por BH-Language-AI, que se aplica sobre el modelo multimodal Qwen/Qwen3.5-9B (9,41 B parámetros, 32 capas, hidden 4096, contexto de 262k tokens, visión y texto en bf16 ≈ 18,8 GB). El adaptador está orientado a computer-use agents (CUA) y GUI grounding: localizar elementos de interfaz (iconos, texto, controles) a partir de una captura de pantalla y una instrucción en lenguaje natural. El entrenamiento se realizó con DPO (Direct Preference Optimization) sobre 274 pares de casos difíciles, con `chosen` igual a la anotación de referencia (ground truth) y `rejected` igual a los fallos del modelo; beta 0,1, learning rate 5e-6 y 137 pasos.
 
-El modelo base Qwen3.5-9B tiene 9,41 mil millones de parámetros, 32 capas, dimensión oculta de 4096 y una ventana de contexto de 262 000 tokens, con capacidades de visión y texto en bf16 (aproximadamente 18,8 GB). El adaptador ocupa 0,5 GB en el repositorio y se distribuye en formato safetensors bajo licencia Apache-2.0.
-
-Es relevante como pieza de un linaje de entrenamiento documentado: base 2,5 % → Stage-1 39 % → Stage-2 a 2 MP 51,25 % → Stage-2 a 4 MP 64,5 % en ScreenSpot-Pro. Este checkpoint concreto (DPO) alcanza 60,0 % (72/120 muestras a 4 MP), por debajo del Stage-2, y el propio autor lo marca como experimental y no recomendado para producción.
+El modelo es un snapshot experimental y el propio autor indica que no está recomendado para producción: la línea de producción usa la etapa 2 (`BH-Language-AI/lumi-vl-8b-cua`) a 4 MP, con 64,5 % en ScreenSpot-Pro sobre 400 muestras. La cadena completa de entrenamiento reportada es base 2,5 % → etapa 1 39 % → etapa 2 a 2 MP 51,25 % → etapa 2 a 4 MP 64,5 %. Este adaptador DPO reporta 60,0 % (72/120 muestras a 4 MP), inferior a la etapa 2, y el autor concluye que hacer DPO sobre un conjunto pequeño de etiquetas de benchmark no ayuda. Su relevancia actual es principalmente metodológica y de reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión + texto) sobre Qwen3.5-9B; adaptador LoRA con DPO (PEFT) |
-| Parametros totales | 9,41 B (modelo base); el adaptador LoRA no se especifica en parámetros |
+| Arquitectura | Transformer multimodal (visión + texto) de Qwen3.5-9B; adaptador LoRA/PEFT sobre el modelo base |
+| Parametros totales | 9,41 B (modelo base); adaptador LoRA de ~0,5 GB en el repo |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262 000 tokens (modelo base) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3.5-9B |
+| Longitud de contexto | 262k tokens (modelo base) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base en bf16) |
+| Idiomas soportados | no disponible (el repo no declara idiomas; el modelo base Qwen3.5-9B es multilingüe) |
+| Licencia | Apache-2.0 (adaptador sobre base Apache-2.0) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
+| Libreria | peft |
+| Dimension del repo | 0,5 GB |
+| Base model | Qwen/Qwen3.5-9B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-9B, un transformer de 32 capas con dimensión oculta 4096 y contexto de 262 000 tokens que procesa tanto imágenes como texto. El entrenamiento de este checkpoint es un ajuste DPO (Direct Preference Optimization) con beta 0,1, learning rate 5e-6 y 137 pasos, sobre un conjunto de 274 pares de preferencia construidos a partir de casos difíciles del benchmark: la respuesta elegida es el ground truth y la rechazada es un fallo del modelo. La tarea objetivo es el GUI grounding: dado un screenshot y una instrucción, predecir un punto que debe caer dentro del bounding box del elemento.
+El adaptador se monta sobre Qwen/Qwen3.5-9B, un transformer multimodal de 9,41 B parámetros con 32 capas, dimensión oculta 4096, ventana de contexto de 262k tokens y entrada de visión más texto; en bf16 ocupa aproximadamente 18,8 GB. El adaptador LoRA se entrenó con DPO sobre 274 pares de preferencia construidos a partir de casos difíciles de GUI grounding: la respuesta elegida (`chosen`) es la anotación de referencia y la rechazada (`rejected`) es un fallo del modelo. Hiperparámetros reportados: beta 0,1, learning rate 5e-6 y 137 pasos de optimización.
 
-La conclusión declarada por el autor es que aplicar DPO sobre un conjunto pequeño de etiquetas de benchmark no mejora el rendimiento: este checkpoint obtiene 60,0 % (72/120 a 4 MP) frente al 64,5 % (258/400) del Stage-2 sin DPO. El linaje completo documentado es base 2,5 % → Stage-1 39 % → Stage-2 a 2 MP 51,25 % → Stage-2 a 4 MP 64,5 %. La evaluación se realizó con resolución nativa y a 4 MP, con la regla estricta de que el punto predicho debe caer dentro del bbox sin tolerancia.
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, el rango y alpha del LoRA ni si hubo etapas previas de SFT o RLHF. El autor señala explícitamente que el DPO sobre un conjunto pequeño de etiquetas de benchmark no mejora el rendimiento, y que este snapshot queda para reproducibilidad, sustituido por `BH-Language-AI/lumi-vl-8b-cua-merged`. La evaluación asociada a la línea CUA se publica con predicciones por ítem y scorer en el repositorio GitHub `gamai-io/cua` y con DOI en Zenodo.
 
 ## Capacidades
 
-- GUI grounding: localización de elementos de interfaz (texto e iconos) en capturas de pantalla de alta resolución.
-- Procesamiento multimodal: entrada conjunta de imagen y texto gracias al modelo base Qwen3.5-9B.
-- Razonamiento sobre instrucciones en lenguaje natural para identificar el elemento objetivo (por ejemplo, "comprueba la existencias del artículo XHD211 y dime el precio").
-- Soporte de conversación multi-turno mediante plantilla de chat (apply_chat_template).
-- Ventana de contexto amplia (262 000 tokens) heredada del modelo base.
-- Capacidades generales de texto del modelo base (generación, razonamiento), aunque el adaptador está especializado en grounding.
-- Tool calling y function calling: no documentado específicamente para este adaptador.
-- Capacidades de agente multi-paso: no documentadas para este adaptador; el uso previsto es como componente de percepción en pipelines CUA.
+- GUI grounding: localiza puntos o bounding boxes de elementos de interfaz (texto e iconos) a partir de una captura de pantalla y una instrucción.
+- Razonamiento multimodal sobre imágenes y texto, heredado del modelo base Qwen3.5-9B.
+- Generación de texto y respuesta a instrucciones en conversación multi-turno mediante `apply_chat_template`.
+- Uso como componente de agentes de computer use: la salida de grounding alimenta acciones sobre la interfaz.
+- Soporte multilingüe heredado del base (no declarado en la model card del adaptador).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Automatización de pruebas de interfaz: el adaptador localiza botones, campos y enlaces en capturas de pantalla para que un framework de testing haga clic en las coordenadas correctas, sustituyendo selectores frágiles por grounding visual.
-- Agentes de escritorio (computer-use): integrado como módulo de percepción que traduce una instrucción ("abre el menú de configuración") en un punto de la pantalla, sobre el que actúa un ejecutor de acciones.
-- RPA sobre aplicaciones heredadas: en sistemas sin API ni accesibilidad estructurada, el grounding visual permite operar la interfaz a partir de screenshots.
-- Asistencia a usuarios con discapacidad visual: descripción y localización de elementos en pantalla para guiar la interacción mediante instrucciones de voz.
-- Extracción de datos de paneles y dashboards: localización de campos concretos (precio, stock) en capturas de alta resolución para su posterior OCR o lectura.
-- Investigación en agentes CUA: punto de partida reproducible para estudiar el efecto de DPO en tareas de grounding, con predicciones por ítem publicadas y scorer disponible.
-- Verificación de stock y precios en back-office: el ejemplo de la model card (consultar existencias de un artículo y su precio) ilustra el flujo de consulta sobre una aplicación interna.
+- Automatización de escritorio y navegador (RPA con visión): el adaptador recibe una captura y una instrucción del tipo "pulsa el botón de guardar" y devuelve la coordenada del elemento; se integra en un bucle de agente que ejecuta clics y verifica el resultado.
+- Evaluación y reproducibilidad de benchmarks de GUI grounding: el repo publica predicciones por ítem y el scorer, lo que permite replicar los resultados de ScreenSpot-Pro (60,0 % sobre 120 muestras a 4 MP) y auditar la metodología.
+- Investigación en DPO para tareas de grounding: sirve como caso de estudio negativo (DPO sobre 274 pares no mejora la etapa 2) para diseñar experimentos de preferencia con conjuntos mayores o con datos sintéticos.
+- Extracción de elementos de interfaz en capturas de alta resolución: el modelo trabaja a 2 MP y 4 MP; la etapa 2 a 4 MP alcanza 64,5 %, lo que lo hace útil para pantallas HiDPI donde el grounding a baja resolución falla.
+- Prototipado de asistentes que señalan elementos en pantalla: por ejemplo, un asistente de soporte que muestra al usuario dónde está el control relevante en una aplicación interna.
+- Generación de datos de entrenamiento: las predicciones del adaptador sobre capturas reales pueden servir como ejemplos negativos o como punto de partida para anotación humana en pipelines de datos de CUA.
+- Integración en cascadas de modelos: el autor documenta una cascada de tres modelos (27B + Indeed-UI-32B + KV-Ground-8B) con 85,71 % en ScreenSpot-Pro; este adaptador de 8B puede actuar como etapa rápida de la cascada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Configuracion | Resultado |
+| Benchmark | Resultado | Muestras / condiciones |
 |---|---|---|
-| ScreenSpot-Pro (este adaptador DPO) | 120 muestras, 4 MP | 60,0 % (72/120) |
-| ScreenSpot-Pro (Stage-2, sin DPO) | 400 muestras, 4 MP | 64,5 % (258/400), reportado por la card |
-| ScreenSpot-Pro (Stage-2, run independiente) | 400 muestras, 4 MP | 64,25 % (257/400) |
-| ScreenSpot-Pro (Stage-2, test completo) | 1.581 ítems, resolución nativa | 64,71 % (1.023/1.581) |
-| ScreenSpot-Pro, desglose texto (Stage-2) | 977 ítems | 76,05 % (743/977) |
-| ScreenSpot-Pro, desglose icono (Stage-2) | 604 ítems | 46,36 % (280/604) |
-| Cascada GAMA (27B + Indeed-UI-32B + KV-Ground-8B) | 1.581 ítems | 85,71 % (1.355/1.581) |
+| ScreenSpot-Pro (este adaptador, DPO) | 60,0 % (72/120) | 120 muestras a 4 MP |
+| ScreenSpot-Pro (etapa 2, `lumi-vl-8b-cua`) | 64,5 % (258/400) | 400 muestras a 4 MP |
+| ScreenSpot-Pro (etapa 2, medición independiente) | 64,71 % (1.023/1.581) | test completo, resolución nativa; text 76,05 % (743/977), icon 46,36 % (280/604) |
+| ScreenSpot-Pro (etapa 2, 400 ítems a 4 MP, medición independiente) | 64,25 % (257/400) | diferencia de 1 ítem respecto a la cifra de la card |
+| Cadena de entrenamiento | base 2,5 % → etapa 1 39 % → etapa 2 @2 MP 51,25 % → etapa 2 @4 MP 64,5 % | cifras reportadas por el autor |
+| Cascada GAMA-Cascade (tres modelos) | 85,71 % (1.355/1.581) | no pertenece a esta card |
 
-Nota: el 85,71 % corresponde a una cascada de tres modelos publicada por separado (GAMA-Cascade), no a este adaptador. El resultado de este checkpoint DPO es inferior al Stage-2 sin DPO.
+Regla de evaluación declarada: el punto predicho debe caer dentro del bounding box, sin tolerancia. Las predicciones por ítem están publicadas en `BH-Language-AI/gama-cascade-sspro`. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base en bf16 requiere aproximadamente 18,8 GB, más el adaptador (0,5 GB) y el procesador de visión; en la práctica, 24 GB o más para inferencia cómoda a resolución alta.
-- GPU recomendadas: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) es el mínimo realista en bf16.
-- Cabe en GPU consumer: sí, en RTX 4090 con bf16; en GPUs de 16 GB requeriría cuantización del base, no documentada para este adaptador.
-- Opciones de despliegue: transformers con PEFT (carga del adaptador sobre el base); vLLM, llama.cpp, Ollama o TGI no están documentados para este checkpoint.
-- Latencia y throughput: no disponibles. La resolución de entrada (hasta 4 MP) condiciona fuertemente el coste computacional.
+- VRAM estimada: el modelo base en bf16 ocupa ≈ 18,8 GB; con el adaptador LoRA añadido, alrededor de 19-20 GB en inferencia. En cuantización de 8 bits, ≈ 10-11 GB; en 4 bits, ≈ 6-7 GB (estimación a partir del tamaño del base; no confirmada en la información disponible).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para bf16; RTX 4090 (24 GB) cabe en bf16 con margen ajustado y en cuantización de 8/4 bits con holgura.
+- Consumer GPU: sí, en RTX 4090/3090 en bf16 o cuantizado; en GPUs de 12-16 GB solo con cuantización.
+- Despliegue: el ejemplo de la card usa `transformers` con `AutoModelForCausalLM.from_pretrained(..., device_map="auto", torch_dtype="auto")` y PEFT. No se documentan recetas para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Entrada de imagen a 2 MP y 4 MP: el coste de visión crece con la resolución; el autor reporta mejoras de 51,25 % a 2 MP a 64,5 % a 4 MP.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScreenSpot-Pro | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ScreenSpot-Pro | Licencia | Estado |
 |---|---|---|---|---|---|
-| lumi-vl-8b-cua-dpo (este) | 9,41 B (base) + LoRA | 262k | 60,0 % (120 muestras, 4 MP) | Apache-2.0 | Hugging Face |
-| lumi-vl-8b-cua (Stage-2) | 9,41 B (base) + LoRA | 262k | 64,5 % (400 muestras, 4 MP) | Apache-2.0 | Hugging Face |
-| GAMA-Cascade (27B + Indeed-UI-32B + KV-Ground-8B) | cascada de tres modelos | no disponible | 85,71 % (1.581 ítems) | no disponible | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 9,41 B | 262k | 2,5 % (línea base del linaje) | Apache-2.0 | Hugging Face |
+| `lumi-vl-8b-cua-dpo` (este) | 9,41 B base + LoRA | 262k | 60,0 % (120 muestras, 4 MP) | Apache-2.0 | experimental, sustituido |
+| `lumi-vl-8b-cua` (etapa 2) | 9,41 B base | 262k | 64,5 % (400 muestras, 4 MP) | Apache-2.0 | recomendado para producción por el autor |
+| `lumi-vl-8b-cua-merged` | 9,41 B base | 262k | no disponible | Apache-2.0 | versión fusionada que sustituye a este snapshot |
+| GAMA-Cascade (27B + Indeed-UI-32B + KV-Ground-8B) | varios | no disponible | 85,71 % (1.581 muestras) | no disponible | sistema en cascada, no un único modelo |
+
+No se dispone de comparativas con otros modelos de GUI grounding en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Marcado explícitamente como experimental y no recomendado para producción por el propio autor; para producción se indica el Stage-2 `lumi-vl-8b-cua`.
-- El DPO no mejora el rendimiento: 60,0 % frente a 64,5 % del Stage-2, por lo que este checkpoint es inferior a su predecesor en la tarea objetivo.
-- Rendimiento desequilibrado: el desglose del Stage-2 muestra 76,05 % en texto frente a 46,36 % en iconos, lo que anticipa debilidad en elementos gráficos.
-- Sensible a la resolución: los resultados a 2 MP (51,25 %) son notablemente peores que a 4 MP (64,5 %).
-- Riesgo de alucinación de coordenadas: el modelo puede predecir puntos plausibles pero fuera del bbox; la métrica exige el punto dentro del bbox sin tolerancia.
-- Idiomas soportados no documentados; la model card está parcialmente en serbio/croata y las pruebas de ejemplo en ese idioma.
-- Sesgos: no documentados, pero hereda los del modelo base Qwen3.5-9B.
-- Licencia Apache-2.0 permite uso comercial, pero el estado experimental desaconseja su despliegue en producción.
-- Los espejos (GitCode, CSDN) pueden no estar actualizados; solo la versión de Hugging Face es oficial (incluye una corrección del tokenizer del 2026-12-05).
+- Snapshot experimental: el autor indica explícitamente que no está recomendado para producción y que queda solo para reproducibilidad; la versión vigente es `lumi-vl-8b-cua-merged`.
+- DPO sobre 274 pares no mejora el rendimiento: el resultado de 60,0 % es inferior al 64,5 % de la etapa 2 sin DPO, por lo que el adaptador no debe usarse como mejora de la línea base.
+- Brecha texto/icono: en la medición independiente de la etapa 2, el rendimiento en texto es 76,05 % frente a 46,36 % en iconos; el grounding de iconos es el punto débil.
+- Resolución: el rendimiento depende de la resolución de entrada (2 MP frente a 4 MP); a resoluciones menores cae de forma notable.
+- Evaluación con regla estricta (punto dentro del bbox, sin tolerancia) y conjuntos pequeños (120 muestras para este adaptador), lo que implica alta varianza en las cifras.
+- Riesgo de alucinación en coordenadas: el modelo puede devolver puntos plausibles pero incorrectos sobre interfaces no vistas; se recomienda verificación en bucle.
+- Idiomas: no declarados en la card; el ejemplo de uso está en croata/bosnio/serbio, lo que sugiere entrenamiento con instrucciones en esa lengua, pero no se documenta cobertura multilingüe.
+- Licencia Apache-2.0 en adaptador y base: permite uso comercial, pero el estado experimental y la falta de benchmarks generales desaconsejan su uso en producción sin validación propia.
+- Los espejos (GitCode/AtomGit, CSDN) pueden no reflejar las actualizaciones de la card, incluida la corrección del tokenizer del 2026-12-05; la única versión oficial es la de Hugging Face.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-dpo
+- Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-dpo
+- Versión fusionada que sustituye a este snapshot: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-merged
+- Repositorio de la cascada y predicciones: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
+- Predicciones por ítem (resolución nativa, 1.581 ítems): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_native_1581.clean.jsonl
+- Predicciones por ítem (4 MP, 400 ítems): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_4mp_400.jsonl
+- Repositorio de evaluación CUA: https://github.com/gamai-io/cua
+- DOI del benchmark ScreenSpot-Pro: https://doi.org/10.5281/zenodo.24732632
+- DOI de evidencia de acciones firmadas: https://doi.org/10.5281/zenodo.24732646
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Stage-2 (recomendado para producción): https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua
-- Cascada GAMA: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
-- Predicciones por ítem (nativo, 1.581): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_native_1581.clean.jsonl
-- Predicciones por ítem (4 MP, 400): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_4mp_400.jsonl
-- Benchmark y scorer: https://github.com/gamai-io/cua
-- DOI benchmark CUA: https://doi.org/10.5281/zenodo.24732632
-- DOI evidencia de acciones firmadas (gama-mandate): https://doi.org/10.5281/zenodo.24732646

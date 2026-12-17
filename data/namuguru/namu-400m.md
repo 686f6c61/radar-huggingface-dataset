@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Namu-400m es un modelo de lenguaje de tipo transformer con arquitectura Llama, desarrollado por el usuario namuguru y publicado en Hugging Face bajo acceso restringido. Con 402.168.832 parametros, se trata de un modelo pequeno orientado a la investigacion de dinamica de entrenamiento (training dynamics) mas que a produccion. Su proposito declarado, segun las etiquetas del repositorio, es servir como artefacto de estudio del proceso de preentrenamiento, con checkpoints intermedios y registros de TensorBoard asociados.
+Namu-400M es un modelo de lenguaje de tipo decoder-only basado en la arquitectura Llama, desarrollado por el usuario namuguru y publicado en Hugging Face. Con aproximadamente 402 millones de parametros, se trata de un modelo compacto orientado a la investigacion de dinamicas de entrenamiento (training dynamics) y al estudio de checkpoints intermedios, tal y como indican sus etiquetas (pretraining, training-dynamics, checkpoints, tensorboard).
 
-El modelo se ha entrenado sobre el dataset namuguru/canopy y esta etiquetado unicamente para ingles. No dispone de pipeline declarado en el Hub, lo que sugiere que no ha sido empaquetado para tareas de inferencia estandar (text-generation, etc.). El repositorio ocupa 1610 GB, un tamano desproporcionado para 400 millones de parametros, lo que indica que contiene multiples checkpoints del entrenamiento ademas de los pesos finales en safetensors.
+El modelo se presenta como un caso de estudio de preentrenamiento mas que como un asistente listo para produccion: el repositorio incluye checkpoints y registros de TensorBoard, y el dataset asociado se denomina namuguru/canopy. Su relevancia actual radica en su utilidad para investigadores que quieran reproducir o analizar la evolucion del entrenamiento de un transformer de escala media, no en su rendimiento competitivo frente a modelos de frontera.
 
-Su relevancia actual es limitada fuera del ambito de la investigacion: se trata de un experimento de preentrenamiento documentado, no de un modelo competitivo. Resulta util para quienes estudian la evolucion de las metricas de entrenamiento, la estabilidad de la loss o el comportamiento de checkpoints intermedios en modelos de escala reducida.
+El acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El tamano del repositorio (1610 GB) sugiere que contiene numerosos checkpoints intermedios ademas de los pesos finales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama |
-| Parametros totales | 402.168.832 |
+| Arquitectura | Llama (decoder-only transformer) |
+| Parametros totales | 402.168.832 (~402M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ingles (en) |
-| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Licencia | other (condiciones personalizadas, acceso gated) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con la configuracion tipica de la familia Llama (atencion causal, normalizacion RMSNorm, activaciones SwiGLU), segun la etiqueta `llama` del repositorio. Con 402 millones de parametros, se situa en la gama de modelos pequenos, adecuada para experimentacion en hardware de consumo. No se han publicado detalles sobre el numero de capas, dimensiones ocultas, numero de cabezas de atencion ni longitud de contexto en la informacion disponible.
+El modelo sigue la arquitectura Llama, un transformer decoder-only con atencion causal, y cuenta con 402.168.832 parametros segun los metadatos del Hub. El repositorio incluye registros de TensorBoard y multiples checkpoints, lo que indica que el entrenamiento se documento de forma detallada con el objetivo de analizar su dinamica.
 
-El entrenamiento se realizo sobre el dataset namuguru/canopy y el repositorio incluye registros de TensorBoard y multiples checkpoints, lo que confirma que el objetivo es el estudio de la dinamica de entrenamiento. No hay informacion publica sobre el volumen de tokens, la composicion del dataset, ni sobre si se aplicaron fases de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset (mas alla del identificador namuguru/canopy), ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto en ingles: el modelo esta etiquetado como `text-generation` implicito por su naturaleza de LM causal, aunque no declara pipeline en el Hub.
-- Estudio de dinamica de entrenamiento: los checkpoints intermedios permiten analizar la evolucion de la loss y de las representaciones a lo largo del preentrenamiento.
-- Reproducibilidad de experimentos: al publicar checkpoints y logs de TensorBoard, facilita la replicacion de curvas de entrenamiento.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: solo ingles declarado.
-- No se documentan modos especiales (thinking mode, vision, audio).
+- Generacion de texto en ingles como capacidad base de un modelo de lenguaje preentrenado.
+- Razonamiento y codigo: no disponible (no se documentan capacidades especificas ni evaluaciones).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion de dinamica de entrenamiento: cargar checkpoints intermedios para medir como evolucionan la perplejidad y las representaciones capa a capa, comparando puntos de control del mismo run.
-- Reproduccion de curvas de loss: usar los logs de TensorBoard incluidos para validar tecnicas de registro y monitorizacion en runs de preentrenamiento propios.
-- Baseline de modelos pequenos: servir como referencia de 400M parametros en estudios comparativos de eficiencia de entrenamiento frente a otros modelos de escala similar.
-- Experimentos de tokenizacion y dataset: al estar entrenado sobre un dataset concreto (canopy), permite estudiar el efecto de la composicion de datos en las capacidades emergentes de un modelo pequeno.
-- Docencia y formacion: util como ejemplo practico de un run de preentrenamiento completo con artefactos publicados, para cursos de entrenamiento de LLM.
-- Pruebas de infraestructura de inferencia: validar pipelines de carga de safetensors y despliegue en llama.cpp o vLLM con un modelo de 400M antes de escalar a modelos mayores.
+- Investigacion de dinamicas de entrenamiento: el repositorio incluye checkpoints y registros de TensorBoard, lo que permite analizar la evolucion de las metricas de entrenamiento y el comportamiento del modelo en distintas fases.
+- Estudio de escalado en modelos pequenos: con ~402M de parametros, sirve como punto de referencia para comparar curvas de perdida y estabilidad frente a modelos de mayor escala.
+- Experimentos academicos de preentrenamiento: util para validar pipelines de entrenamiento (tokenizacion, schedules, optimizadores) antes de escalar a modelos mayores.
+- Analisis de checkpoints intermedios: los multiples checkpoints permiten estudiar fenomenos como la formacion de capacidades o el olvido durante el preentrenamiento.
+- Docencia y formacion: modelo manejable para ilustrar el funcionamiento interno de un transformer Llama en cursos o talleres.
+- Base para fine-tuning experimental: al ser un modelo pequeno con pesos en safetensors, puede adaptarse con LoRA o fine-tuning completo en entornos de investigacion con recursos limitados.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,8 GB solo para pesos (402M parametros x 2 bytes), mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,4 GB; en 4 bits, aproximadamente 0,2 GB.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM es suficiente (RTX 3060, RTX 4060, GTX 1660 Super en adelante); tambien cabe en CPU.
-- Cabe en GPU de consumo: si, con amplio margen.
-- Opciones de despliegue: llama.cpp, Ollama y vLLM son viables por el formato safetensors y la arquitectura Llama; TGI tambien es compatible.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 400M, se espera un throughput alto en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~402M de parametros en precision completa (fp32) se situaria en torno a 1,6 GB de pesos, y en fp16/bf16 alrededor de 0,8 GB, sin contar overhead de activaciones y cache KV (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia poder alojar los pesos en fp16.
+- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPU con al menos 4 GB de VRAM, aunque no hay datos oficiales.
+- Opciones de despliegue: al estar en formato safetensors y arquitectura Llama, es compatible con frameworks habituales como transformers, vLLM, llama.cpp (previa conversion a GGUF) u Ollama (previa conversion), aunque no se documenta soporte explicito.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| namu-400m | 402M | no disponible | other (gated) | Hugging Face, acceso restringido |
-| TinyLlama-1.1B | 1.1B | 2048 | Apache 2.0 | Hugging Face, abierto |
-| SmolLM-360M | 360M | 2048 | Apache 2.0 | Hugging Face, abierto |
-| Qwen2.5-0.5B | 494M | 32768 | Apache 2.0 | Hugging Face, abierto |
+| namu-400m | ~402M | no disponible | other (gated) | Hugging Face (acceso restringido) |
+| GPT-2 medium | ~355M | 1024 tokens | MIT | Abierta |
+| Pythia-410M | ~410M | 2048 tokens | Apache 2.0 | Abierta |
+| SmolLM-360M | ~360M | 2048 tokens | Apache 2.0 | Abierta |
 
-La comparativa se limita a parametros, contexto y licencia, ya que no hay datos de rendimiento publicados para namu-400m. Frente a alternativas abiertas como SmolLM-360M o Qwen2.5-0.5B, namu-400m carece de contexto documentado y de licencia permisiva clara, ademas de exigir acceso restringido.
+La comparativa se basa en el tamano de parametros; no hay datos de rendimiento de namu-400m que permitan una comparacion cuantitativa. Frente a alternativas como Pythia-410M o SmolLM-360M, namu-400m destaca por su orientacion a la investigacion de dinamicas de entrenamiento (checkpoints y TensorBoard), pero presenta una licencia menos permisiva y acceso restringido.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia "other": no se especifican los terminos exactos, por lo que el uso comercial no esta garantizado y debe revisarse el acuerdo de acceso.
-- Solo ingles: no se declara soporte multilingue, lo que limita su uso fuera de ese idioma.
-- Orientado a investigacion: es un artefacto de estudio de dinamica de entrenamiento, no un modelo ajustado para tareas de produccion; se espera un rendimiento bajo en instrucciones y dialogo.
-- Riesgo de alucinacion: como cualquier LM causal preentrenado sin ajuste, puede generar contenido facticamente incorrecto con fluidez.
-- Sesgos: no se documenta ninguna evaluacion de sesgos; el dataset canopy no esta descrito en la informacion disponible.
-- Contexto desconocido: al no publicarse la longitud de contexto, no se puede garantizar el manejo de entradas largas.
-- Repositorio de 1610 GB: la descarga completa incluye multiples checkpoints, lo que exige planificar el espacio en disco y descargar selectivamente los ficheros necesarios.
+- Sesgos conocidos: no disponible; al ser un modelo preentrenado en ingles, es probable que herede sesgos de su corpus, pero no se documentan.
+- Riesgo de alucinacion: alto en un modelo de ~402M sin alineacion documentada; no se recomienda su uso en tareas factuales sin verificacion.
+- Limitaciones de contexto o idioma: solo ingles segun los metadatos; la longitud de contexto no esta documentada.
+- Restricciones de licencia: licencia "other" con acceso gated; es imprescindible revisar las condiciones antes de cualquier uso comercial o redistribucion.
+- Caveats para produccion: el modelo parece orientado a investigacion (etiquetas de training-dynamics y checkpoints); no hay evidencias de evaluaciones de calidad, seguridad ni soporte de tool calling.
+- El repositorio ocupa 1610 GB, lo que implica una descarga muy costosa si se quieren obtener todos los checkpoints.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/namuguru/namu-400m
-- Dataset de entrenamiento: https://huggingface.co/datasets/namuguru/canopy
+- Dataset asociado: https://huggingface.co/datasets/namuguru/canopy
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

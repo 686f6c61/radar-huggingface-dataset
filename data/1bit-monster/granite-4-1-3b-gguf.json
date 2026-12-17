@@ -5,7 +5,7 @@
   "author": "1bit-MONSTER",
   "url": "https://huggingface.co/1bit-MONSTER/granite-4.1-3b-GGUF",
   "created_at": "2026-09-26T15:26:51.000Z",
-  "updated_at": "2026-12-16T01:20:22.000Z",
+  "updated_at": "2026-12-16T09:33:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 260,
+  "downloads_30d": 270,
   "trending_score": 0,
   "parameters": 3402836480,
   "parameters_human": "3.40B",

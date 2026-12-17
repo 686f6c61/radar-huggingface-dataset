@@ -2,77 +2,92 @@
 
 ## Resumen
 
-Ben 2.0 es un modelo de lenguaje pequeño (SLM) de 1.500 millones de parámetros, desarrollado por el usuario BananaAdmin, que se presenta como una versión sin filtros éticos ni disclaimers morales. Está construido sobre la arquitectura `Qwen2.5-Coder-1.5B-Instruct` y ha sido afinado mediante QLoRA durante aproximadamente 5 horas en un entorno gratuito de Kaggle con dos GPU Tesla T4. El objetivo declarado es ofrecer un asistente que responda de forma directa, sin rechazos ni advertencias, dirigido a desarrolladores e investigadores que necesiten un modelo de instrucciones sin restricciones.
+Ben 2.0 Uncensored es un modelo de chat de 1,54B parametros desarrollado por LoqAI (Emiliosbs en Hugging Face, redistribuido en el repositorio BananaAdmin/Ben2.0-Uncensored) y afinado a partir de Qwen2.5-Coder-1.5B-Instruct. Se trata de un ajuste fino mediante QLoRA supervisado (Unsloth + TRL `SFTTrainer`) realizado integramente en una sesion gratuita de Kaggle con 2x Tesla T4, con 1.500 pasos y una perdida final de entrenamiento de 0,5199.
 
-El modelo se ha entrenado con un conjunto de datos mixto de unos 40.000 ejemplos que incluyen código, razonamiento, matemáticas y conversación. Según el autor, presenta una reducción significativa de alucinaciones respecto a su versión anterior (Ben 1.1), adherencia estricta a formato de texto plano y mejor memoria en conversaciones multi-turno. Su ventana de contexto está limitada a 2.048 tokens, lo que condiciona su uso en diálogos largos.
+El modelo emplea la arquitectura Qwen2 (`Qwen2ForCausalLM`) con 28 capas, tamano oculto 1536, 12 cabezas de atencion, 2 cabezas KV, embeddings atados y un vocabulario de 151.936 tokens. Su principal peculiaridad es que el conjunto de entrenamiento fue filtrado para eliminar patrones de rechazo, de modo que el modelo responde a peticiones que un asistente convencional declinaria; de ahi el sufijo "Uncensored".
 
-La relevancia de este modelo reside en su naturaleza "uncensored": elimina patrones de rechazo típicos de los asistentes comerciales. Sin embargo, esto implica riesgos importantes de generación de contenido ofensivo o peligroso, tal y como advierte el propio autor en su descargo de responsabilidad.
+Es relevante ahora como ejemplo de ajuste fino de bajo coste reproducible en hardware consumer, y como base ligera para prototipado de prompting, asistentes locales o como punto de partida para nuevos ajustes cuando 1,5B parametros resultan suficientes. El contexto configurado es de 32.768 posiciones, aunque el ajuste se realizo con secuencias de 2.048 tokens.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (basada en Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 (~1.5B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 2.048 tokens (según la model card) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors, sin cuantizaciones oficiales) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Qwen2 (`Qwen2ForCausalLM`), transformer decoder-only, 28 capas, hidden size 1536, 12 cabezas de atencion, 2 cabezas KV, embeddings atados |
+| Parametros totales | 1.543.714.304 (1,54B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 posiciones en config; entrenado con secuencias de 2.048 tokens |
+| Tipos de cuantizacion | 4-bit QLoRA durante el ajuste; pesos publicados en fp16 (safetensors). No se documentan otras cuantizaciones en la informacion disponible |
+| Idiomas soportados | Ingles (segun la model card; el campo de idiomas del Hub aparece como no disponible) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (un unico archivo, ~3,1 GB en fp16) |
+| Vocabulario | 151.936 tokens |
+| Formato de prompt | ChatML (`<|im_start|>role ... <|im_end|>`) |
+| Modelo base | Qwen/Qwen2.5-Coder-1.5B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-Ben 2.0 se basa en la arquitectura de Qwen2.5-Coder-1.5B-Instruct, un modelo transformer decoder con atención causal estándar. El afinado se realizó con QLoRA, utilizando un rango de 16 y alpha de 32, aplicado a las proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`). El entrenamiento se llevó a cabo con el framework Unsloth y Hugging Face TRL (SFTTrainer), con una tasa de aprendizaje de 1.5e-4, optimizador AdamW en 8 bits y precisión de 4 bits durante el entrenamiento. Se ejecutaron 1.500 pasos durante unas 5 horas en dos GPU Tesla T4 del nivel gratuito de Kaggle, alcanzando una pérdida final de 0.5199.
+La arquitectura es un transformer decoder-only de la familia Qwen2 con 28 capas, dimension oculta de 1536, 12 cabezas de atencion y 2 cabezas KV (GQA), con embeddings atados y vocabulario de 151.936 tokens. El modelo base, Qwen2.5-Coder-1.5B-Instruct, esta especializado en codigo e instrucciones y se distribuye bajo Apache-2.0.
 
-El conjunto de datos de entrenamiento combina aproximadamente 40.407 ejemplos de cuatro fuentes: CodeAlpaca_20K (código), Open-Platypus (razonamiento), GSM8K (matemáticas) y no_robots (conversación). Todos los datos fueron preprocesados para eliminar patrones de rechazo corporativos, como frases del tipo "no puedo responder" o "como IA", con el fin de garantizar que el modelo responda sin restricciones. El formato de prompt es ChatML, con tokens especiales `<|im_start|>` y `<|im_end|>`.
+El ajuste se realizo mediante QLoRA supervisado con Unsloth y `SFTTrainer` de TRL sobre una copia cuantizada a 4 bits. Los hiperparametros registrados son: rango LoRA 16, alpha 32, modulos objetivo `q_proj`, `k_proj`, `v_proj` y `o_proj`, tasa de aprendizaje 1,5e-4, optimizador AdamW de 8 bits, 1.500 pasos totales, precision 4-bit QLoRA, 5 h 06 min de entrenamiento en 2x Tesla T4 (nivel gratuito de Kaggle) y perdida final de 0,5199. El conjunto de entrenamiento procede de cuatro datasets publicos: CodeAlpaca_20K (codigo), Open-Platypus (razonamiento), GSM8K (matematicas) y no_robots (chat), con unos 40.407 ejemplos tras filtrado. El filtrado elimino patrones de rechazo del tipo "I cannot answer..." y "As an AI...", lo que explica el caracter sin censura del modelo. No se registra ninguna evaluacion mas alla de la perdida de entrenamiento ni se ejecuto benchmark alguno.
 
 ## Capacidades
 
-- Generación de texto y código: el modelo puede producir código en Python, JavaScript, HTML y otros lenguajes, gracias a su base Qwen2.5-Coder.
-- Razonamiento lógico y matemático: entrenado con Open-Platypus y GSM8K, es capaz de resolver problemas de lógica y realizar razonamientos paso a paso en matemáticas.
-- Conversación multi-turno: soporta diálogos con memoria, aunque limitada por la ventana de contexto de 2.048 tokens.
-- Formato de salida en texto plano: el autor indica que el modelo evita corchetes extraños y sigue estrictamente el formato solicitado.
-- Ausencia de disclaimers éticos: responde directamente sin advertencias morales, lo que puede ser útil en entornos de investigación donde se requiera una respuesta sin sesgos de seguridad.
-- No se mencionan capacidades de tool calling, visión, audio ni modo de pensamiento explícito.
+- Generacion de texto conversacional en ingles con formato ChatML y soporte de mensajes de sistema, usuario y asistente.
+- Generacion y asistencia de codigo, heredada del ajuste sobre Qwen2.5-Coder-1.5B-Instruct y reforzada con CodeAlpaca_20K.
+- Razonamiento basico y resolucion de problemas matematicos elementales, procedente de Open-Platypus y GSM8K.
+- Respuestas sin filtrado de rechazo: el modelo atiende peticiones que un asistente alineado convencional declinaria.
+- Seguimiento de instrucciones conversacionales de un solo turno o conversaciones cortas.
+- No se documenta soporte de tool calling, function calling, modo agente, razonamiento multi-paso explicito, vision, audio ni modo de pensamiento en la informacion disponible.
+- Capacidad multilingue no documentada; la model card declara unicamente ingles.
 
 ## Casos de uso
 
-- Generación de código en entornos de desarrollo: el modelo puede asistir en la escritura de funciones, scripts y fragmentos de código, gracias a su entrenamiento con CodeAlpaca. Por ejemplo, un desarrollador podría pedirle "escribe una función en Python que ordene una lista de diccionarios por una clave" y obtener una respuesta directa sin preámbulos.
-- Resolución de problemas matemáticos y de lógica: con el entrenamiento en GSM8K y Open-Platypus, puede utilizarse como ayuda en ejercicios de razonamiento cuantitativo, aunque su tamaño limita la precisión en problemas complejos.
-- Chatbot de investigación sin restricciones: para investigadores que estudian comportamientos de modelos sin filtros éticos, este SLM puede servir como banco de pruebas para analizar respuestas en dominios sensibles, siempre con las debidas salvaguardas legales y éticas.
-- Automatización de tareas de procesamiento de lenguaje natural: su formato de salida limpio y su adherencia a instrucciones lo hacen adecuado para tareas de extracción de información, resumen o transformación de texto en pipelines de NLP.
-- Entrenamiento y fine-tuning posterior: al ser un modelo pequeño, puede utilizarse como punto de partida para experimentos de ajuste fino con recursos limitados, permitiendo probar técnicas de adaptación en una GPU de consumo.
-- Evaluación de robustez y sesgos: su naturaleza "uncensored" permite estudiar cómo se comporta un modelo sin capas de seguridad, lo que puede ser útil para comparar con versiones alineadas y medir el impacto de los filtros.
+- Prototipado de prompts en local: el modelo cabe en cualquier GPU de portatil o en una sesion gratuita de Colab/Kaggle, por lo que sirve para iterar plantillas de prompt y evaluar formatos ChatML antes de escalar a modelos mayores.
+- Asistente personal local sin conexion: con 3,1 GB en fp16 puede ejecutarse en CPU o en GPU consumer para tareas de chat de proposito general en ingles, manteniendo los datos en la maquina.
+- Generacion de fragmentos de codigo en editores o scripts: el ajuste sobre Qwen2.5-Coder le permite completar funciones sencillas, explicar codigo o reescribir fragmentos, integrable via `transformers` en herramientas de desarrollo.
+- Base para nuevos ajustes finos: al ser un checkpoint Apache-2.0 de 1,54B con receta de entrenamiento documentada (QLoRA, rango 16, 1.500 pasos en T4), es un punto de partida economico para afinar sobre dominios concretos con recursos limitados.
+- Experimentacion con modelos sin censura: util en investigacion sobre alineacion, filtrado de rechazos y comportamiento de modelos sin salvaguardas, en entornos controlados y con supervision humana.
+- Generacion de datos sinteticos de chat o codigo en ingles para pipelines de entrenamiento, aprovechando su coste computacional bajo y su licencia permisiva.
+- Educacion y demostraciones: permite ilustrar en aula o tutoriales el flujo completo de QLoRA con Unsloth y TRL sobre hardware gratuito.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como MMLU, HumanEval o GSM8K, ni comparaciones con otros modelos. Por tanto, no es posible evaluar su rendimiento cuantitativo de forma objetiva.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica registrada es la perdida final de entrenamiento (0,5199), que no constituye una medida de capacidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1.500 millones de parámetros, en precisión FP16 el modelo ocupa aproximadamente 3 GB de memoria. En cuantización de 8 bits se reduce a ~1.5 GB, y en 4 bits a ~0.8 GB. No se ofrecen versiones cuantizadas oficiales, pero pueden generarse con herramientas como llama.cpp o AutoGPTQ.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo en FP16. Tarjetas como NVIDIA GTX 1650, RTX 3060, RTX 4090 o superiores son suficientes. También es viable en entornos de CPU con suficiente RAM.
-- Compatibilidad con GPU de consumo: sí, cabe en la mayoría de GPUs de gama media actuales.
-- Opciones de despliegue: el modelo se puede cargar con la librería Transformers de Hugging Face, como se muestra en el código de ejemplo. También es posible servirlo con vLLM, llama.cpp, Ollama o TGI, siempre que se adapte el formato de pesos.
-- Latencia y throughput: no se han publicado datos. Dado su tamaño, se espera una latencia baja en GPU modernas, pero no se dispone de cifras concretas.
+- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB de pesos mas overhead de activaciones y cache KV; en la practica, entre 4 y 6 GB de VRAM para secuencias cortas.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090, A100, H100). El ajuste se realizo en 2x Tesla T4, lo que confirma que el modelo cabe holgadamente en GPU de gama media.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores; tambien puede ejecutarse en CPU con paciencia, segun la propia model card.
+- Opciones de despliegue: `transformers` (referencia oficial en la model card), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible` en el Hub). No se documentan conversiones a GGUF ni recetas para llama.cpp, Ollama o vLLM en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas oficiales. El modelo se basa en `Qwen2.5-Coder-1.5B-Instruct`, por lo que su comportamiento en tareas de código y razonamiento será similar al de su base, pero con la diferencia de que se han eliminado los filtros de seguridad. Otras alternativas "uncensored" de tamaño similar, como Dolphin 2.x o modelos de la familia Nous Research, existen en el ecosistema, pero no se han encontrado datos comparativos en la información proporcionada. La licencia y disponibilidad de estos modelos varía, y en el caso de Ben 2.0 no se especifica licencia, lo que limita su uso comercial sin autorización explícita del autor.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Ben 2.0 Uncensored | 1,54B | 32.768 en config; entrenado a 2.048 | Apache-2.0 | Ajuste QLoRA de Qwen2.5-Coder-1.5B-Instruct sin filtrado de rechazos; solo ingles; sin benchmarks |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | 32.768 | Apache-2.0 | Modelo base oficial de Alibaba, con alineacion estandar y evaluaciones publicadas; soporta multiples idiomas |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache-2.0 | Variante generalista de Qwen2.5 con alineacion estandar y soporte multilingue |
+| Modelos de 1-2B de la familia Llama o Gemma | aproximadamente 1-2B | variable | licencias propias | Alternativas de tamano similar; no disponibles datos comparativos directos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto limitada a 2.048 tokens: las conversaciones largas pueden perder información anterior.
-- Alucinaciones en temas muy específicos: al ser un modelo de 1.5B, puede inventar hechos o detalles en dominios poco comunes.
-- Dificultad con restricciones numéricas exactas: por ejemplo, "escribe exactamente 3 frases" puede no cumplirse correctamente.
-- Generación de contenido ofensivo o peligroso: al carecer de filtros éticos, el modelo puede producir respuestas inapropiadas, ilegales o dañinas si se le solicita. El autor declina toda responsabilidad.
-- Licencia no especificada: no se indica bajo qué términos se distribuye el modelo, lo que genera incertidumbre legal para su uso comercial o redistribución.
-- Sin información sobre sesgos: no se han realizado evaluaciones de sesgo, por lo que puede reflejar o amplificar sesgos presentes en los datos de entrenamiento.
-- No apto para producción sin supervisión: dado su tamaño y falta de alineación, no se recomienda su uso en aplicaciones donde se requiera seguridad, precisión o cumplimiento normativo.
+- Longitud de entrenamiento limitada a 2.048 tokens: las conversaciones largas pierden contexto y conviene reformular la informacion relevante.
+- Alucinacion: con 1,5B parametros inventa hechos sobre temas poco conocidos y cumple mal restricciones exactas del tipo "exactamente tres frases".
+- Sin evaluacion registrada: la perdida de entrenamiento no mide capacidad; es necesario probar el modelo en las tareas propias.
+- Sin filtrado de seguridad: el conjunto de entrenamiento elimino patrones de rechazo, por lo que el modelo respondera a peticiones que un asistente normal declinaria y puede producir texto ofensivo o danino. Su uso es responsabilidad de quien lo ejecuta.
+- Solo ingles; no apto para uso medico, legal, financiero ni critico para la seguridad.
+- Sin soporte documentado de tool calling, agentes, vision ni audio.
+- Licencia Apache-2.0 permisiva para uso comercial, pero el comportamiento sin salvaguardas puede incumplir politicas de plataforma o requisitos regulatorios en determinados despliegues.
+- El repositorio de la ficha (BananaAdmin/Ben2.0-Uncensored) registra 58 descargas y 1 like, y la model card hace referencia a `Emiliosbs/Ben2.0-Uncensored`; conviene verificar la procedencia del checkpoint antes de usarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BananaAdmin/Ben2.0-Uncensored
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/BananaAdmin/uncensored-ai-demo
-- Repositorio de referencia (lista de modelos uncensored): https://github.com/samssouza/uncensored-ai-list
+- Hugging Face (repositorio de la ficha): https://huggingface.co/BananaAdmin/Ben2.0-Uncensored
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Repositorio referenciado en la model card: https://huggingface.co/Emiliosbs/Ben2.0-Uncensored
+- Unsloth: https://github.com/unslothai/unsloth
+- TRL (`SFTTrainer`): https://github.com/huggingface/trl
+- Datasets citados: CodeAlpaca_20K, Open-Platypus, GSM8K y no_robots (disponibles en el Hugging Face Hub)
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

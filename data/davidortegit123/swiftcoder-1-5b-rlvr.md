@@ -2,107 +2,110 @@
 
 ## Resumen
 
-SwiftCoder-1.5B-RLVR es un modelo de generación de código en Swift desarrollado por DavidOrtegit123, construido a partir de Qwen2.5-Coder-1.5B-Instruct mediante un pipeline de tres etapas: fine-tuning supervisado completo en bf16 sobre un corpus verificado por compilador, aprendizaje por refuerzo con GRPO (RLVR) usando el compilador Swift 6.4.3 en el bucle, y una interpolación de pesos tipo Model Soup entre ambos checkpoints.
+SwiftCoder-1.5B-RLVR es un ajuste fino del modelo base Qwen2.5-Coder-1.5B-Instruct, desarrollado por DavidOrtegit123, orientado a la generacion de codigo en Swift. El modelo se entrena mediante una combinacion de SFT verificado por compilador, GRPO con el compilador Swift 6.4.3 en el bucle (RLVR, Reinforcement Learning with Verifiable Rewards) y un Model Soup que mezcla los pesos del checkpoint SFT y del checkpoint GRPO con un peso α=0.30.
 
-El modelo resuelve el problema de la baja tasa de compilación y corrección funcional de los modelos generalistas en un lenguaje de nicho como Swift, donde los datos de entrenamiento público son escasos en comparación con Python o JavaScript. Con 1.540 millones de parámetros, consigue mejoras de +14,6 puntos porcentuales en HumanEval-Swift y multiplica por 2,44 el pass@1 en SwiftEval-25 respecto a su base.
+Con 1.543.714.304 parametros (aproximadamente 1.54B), el modelo busca mejorar la tasa de compilacion y la correccion funcional en tareas de generacion de codigo Swift respecto al modelo base, que parte de una tasa de compilacion de tan solo el 7,2% en SwiftEval-25. Es relevante porque demuestra que el RL con recompensas verificables por compilador puede aplicarse a un modelo de menos de 2B parametros y obtener mejoras medibles en un lenguaje de nicho como Swift.
 
-Es relevante porque demuestra que un modelo pequeño (1,5B) puede igualar a modelos 2,6 veces mayores como Qwen3-4B en HumanEval-Swift y superar a CodeLlama-7B-Instruct por 29,2 puntos, con licencia Apache 2.0 y un coste de despliegue muy contenido.
+El modelo se publica bajo licencia Apache 2.0, con pesos en formato safetensors, y esta etiquetado unicamente para ingles. Forma parte de la familia SwiftCoder-RLVR junto con una variante de 0.5B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2, dense) |
-| Parametros totales | 1.540 millones (1.5B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en bf16) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 1.543.714.304 (~1.54B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el modelo base admite cuantizacion GGUF/AWQ/GPTQ, pero no se documenta para este checkpoint) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only denso con atención causal estándar y RoPE. El entrenamiento se realizó en cuatro fases. Primero, un dataset híbrido verificado por compilador de 5.367 ejemplos de entrenamiento SFT, 237 de validación y 1.184 problemas de RLVR: aproximadamente el 80% proviene de corpus Swift de código abierto (OpenCoder, Magicoder OSS, Evol-Instruct-Code-80k, mbpp-swift) filtrados por imports exclusivos de Apple, deduplicación HeldOutDedup y verificación con swiftc, mientras que el 20% restante son tareas con tests unitarios ejecutadas en Docker swift:6.4 (303 tareas de contexto, protocolos, genéricos, Codable, property wrappers y concurrencia; 491 tareas algorítmicas).
+El modelo hereda la arquitectura Qwen2 del checkpoint base Qwen2.5-Coder-1.5B-Instruct: un transformer decoder-only denso de 1.5B parametros. El entrenamiento se estructura en tres fases. Primero, un SFT con un corpus hibrido verificado por compilador de 5.367 ejemplos de entrenamiento, 237 de validacion y 1.184 problemas para RLVR; aproximadamente el 80% del corpus proviene de fuentes open source de Swift (OpenCoder-LLM/opc-sft-stage1/2, Magicoder-OSS/Evol-Instruct, Evol-Instruct-Code-80k, mbpp-swift) filtradas por imports exclusivos de Apple, comprobaciones automaticas de solapamiento y verificacion con `swiftc`. Segundo, un GRPO estratificado (40/60) de 100 pasos y 4.000 rollouts con el compilador Swift 6.4.3 en el bucle como recompensa verificable. Tercero, un Model Soup en el mismo basin que combina los pesos del SFT y del GRPO con la formula `0.70 * SFT + 0.30 * GRPO`.
 
-Segundo, un SFT completo en bf16 con enmascaramiento de pérdida solo en el asistente, learning rate 1.5e-5 con schedule coseno, batch efectivo de 32 y 3 épocas, seleccionando el checkpoint con mejor pérdida de validación (0.3590 en la época 2). Tercero, GRPO estratificado con el compilador en el bucle: 100 pasos, 5 prompts por paso, G=8 rollouts (4.000 rollouts verificados con swiftc y tests), lr 8e-6, kl_beta 0.02, ppo_epochs 2 y modelo de referencia congelado offloaded a CPU. El muestreo estratificado 40/60 garantiza 2 tareas de contexto y 3 algorítmicas por paso, con función de recompensa escalonada (+1.0 compila y pasa tests, +0.15 solo compila, 0.0 error de compilación, -0.15 código vacío, -0.25 redeclaración de tipos del contexto). Cuarto, un Model Soup con interpolación lineal de pesos en float32 convertida a bf16: 0.70 × SFT + 0.30 × GRPO, seleccionado tras un barrido de α ∈ {0.20, 0.30, 0.35, 0.50}.
+La innovacion principal es el uso de RLVR con compilacion real como senal de recompensa en un lenguaje de nicho y en un modelo de tamano reducido. El autor documenta que la seleccion del peso α se realizo mediante un barrido evaluado sobre benchmarks publicos, por lo que el resultado publicado para α=0.30 es optimista frente al resto de configuraciones del barrido.
 
 ## Capacidades
 
-- Generación de código Swift idiomático, incluyendo protocolos, genéricos, enums, Codable, property wrappers y concurrencia.
-- Razonamiento de código con contexto parcial: resolución de tareas donde se proporciona código preexistente y se pide completarlo sin redeclarar tipos.
-- Generación de tests unitarios y reparación automática de errores de compilación en una o varias líneas.
-- Generación de texto general heredada del modelo base Qwen2.5-Coder.
-- Soporte multilingüe limitado: la model card declara únicamente inglés, aunque al derivar de Qwen2.5-Coder conserva cierta competencia en otros lenguajes naturales no garantizada.
-- No se documenta soporte explícito de tool calling ni de function calling en la información proporcionada.
-- No se documenta modo de razonamiento extendido (thinking mode), visión ni audio.
-- Compatible con endpoints de Hugging Face (tag endpoints_compatible) y con la librería transformers.
+- Generacion de codigo en Swift, incluyendo funciones completas y soluciones a problemas tipo HumanEval.
+- Razonamiento de codigo asistido por RLVR: el modelo ha sido optimizado para producir codigo que compile con `swiftc`.
+- Generacion de texto conversacional (hereda el formato instruct del modelo base).
+- Soporte de tool calling / function calling: no documentado explicitamente para este checkpoint; el modelo base Qwen2.5-Coder-Instruct lo soporta, pero no se confirma en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: solo ingles segun la model card.
+- Capacidades especiales: no se documentan modos de pensamiento, vision ni audio.
 
 ## Casos de uso
 
-- Autocompletado de código Swift en IDE: el modelo puede integrarse en extensiones de Xcode o VS Code para sugerir completaciones de funciones, protocolos y tipos, aprovechando su entrenamiento específico en contexto parcial y su alta tasa de compilación (82,3% en HumanEval-Swift) para reducir errores de sintaxis en el editor.
-- Generación de tests unitarios en Swift: dado un fragmento de código existente, el modelo produce tests XCTest plausibles, útil en pipelines de CI para aumentar cobertura sin escribir tests manualmente.
-- Migración de código a Swift: conversión de fragmentos de otros lenguajes a Swift con verificación posterior por compilador, adecuado por su familiaridad con APIs de Apple y patrones idiomáticos.
-- Asistente de reparación de errores de compilación: el modelo se entrenó con auto-reparación de errores de compilador y aserciones, por lo que puede recibir un mensaje de error de swiftc y proponer una corrección concreta.
-- Generación de código para aplicaciones iOS y macOS: tareas de Codable, property wrappers y concurrencia estructurada (async/await, actores) están representadas explícitamente en el dataset de entrenamiento.
-- Servicio de generación de código de bajo coste: con 1,5B parámetros puede desplegarse en una sola GPU consumer o incluso en CPU con cuantización, lo que permite ofrecer generación de código Swift como API interna a un coste muy inferior al de modelos de 7B o superiores.
-- Filtrado y evaluación de candidatos en pipelines de síntesis de datos: el modelo puede generar múltiples soluciones Swift y usarse como generador barato dentro de un bucle de RLVR o de destilación, filtrando por compilación con swiftc.
+- Generacion de codigo Swift en editores y asistentes: el modelo puede completar funciones y resolver problemas de programacion en Swift con una tasa de compilacion del 82,3% en HumanEval-Swift, adecuado para autocompletado y sugerencias en IDE.
+- Migracion y traduccion de codigo a Swift: dado su entrenamiento con corpus Swift verificados, puede convertir fragmentos de otros lenguajes a Swift compilable, util en proyectos de migracion a plataformas Apple.
+- Generacion de tests unitarios en Swift: el modelo puede producir codigo de prueba que compile, integrable en pipelines de CI para validar modulos Swift.
+- Educacion y tutoria de programacion en Swift: su capacidad conversacional heredada del modelo instruct permite explicar conceptos y generar ejemplos compilables para estudiantes.
+- Prototipado rapido de utilidades Swift en entornos Linux: al entrenarse con el compilador Swift 6.4.3 en Linux, puede generar scripts y utilidades de linea de comandos que compilan en ese entorno.
+- Evaluacion de tecnicas RLVR: como checkpoint de referencia para investigadores que quieran reproducir o comparar metodos de RL con recompensas verificables en modelos sub-2B.
+- Generacion de codigo en entornos con recursos limitados: con 1.54B parametros puede desplegarse en GPU de consumo, adecuado para herramientas locales de generacion de codigo Swift sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-Evaluación zero-shot en sandboxes Swift 6.4.3 con `--network none`, flags `-swift-version 5 -Onone`.
+Resultados historicos publicados por el autor sobre Swift 6.4.3 con `-swift-version 5 -Onone`, prompting zero-shot. Las diferencias entre parentesis son diferencias historicas sobre el conjunto completo respecto al modelo base y no estiman mejora en tareas no vistas.
 
-| Modelo / etapa | Parametros | SwiftEval-25 pass@1 | SwiftEval-25 pass@5 | SwiftEval-25 compile | HumanEval-Swift pass@1 | HumanEval-Swift compile |
+| Modelo / Etapa | Parametros | SwiftEval-25 pass@1 | SwiftEval-25 pass@5 | SwiftEval-25 compile | HumanEval-Swift pass@1 | HumanEval-Swift compile |
 |---|---:|---:|---:|---:|---:|---:|
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | 7.2% | — | 7.2% | 40.5% | 69.6% |
-| + SFT completo bf16 | 1.5B | 17.6% | 28.0% | 28.8% | 48.7% | 82.3% |
-| + GRPO estratificado 40/60 | 1.5B | 17.6% | 32.0% | 29.6% | 50.0% | 80.4% |
-| + Soup α=0.20 | 1.5B | 17.6% | 28.0% | 27.2% | 51.9% | 81.0% |
-| **+ Soup α=0.30 (este repo)** | **1.5B** | **17.6%** | 20.0% | **29.6%** | **55.1%** | **82.3%** |
-| + Soup α=0.35 | 1.5B | 17.6% | 28.0% | 31.2% | 54.4% | 82.9% |
-| + Soup α=0.50 | 1.5B | 16.0% | 20.0% | 30.4% | 51.9% | 77.2% |
-| SwiftCoder-0.5B-RLVR (hermano) | 0.5B | 15.2% | 32.0% | 31.2% | 41.8% | 75.9% |
-| Qwen3-1.7B (thinking off) | 1.7B | 11.2% | — | 15.2% | 40.5% | 67.7% |
-| CodeLlama-7b-Instruct-hf | 7B | 17.6% | 24.0% | 24.8% | 25.9% | 60.1% |
-| Qwen3-4B (thinking off) | 4B | 20.0% | 24.0% | 24.0% | 55.1% | 79.8% |
-| Qwen2.5-Coder-3B-Instruct | 3B | 22.4% | 32.0% | 27.2% | 62.7% | 81.0% |
-| Qwen2.5-Coder-7B-Instruct | 7B | 35.2% | 52.0% | 40.0% | 74.1% | 93.0% |
+| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | 7,2% | — | 7,2% | 40,5% | 69,6% |
+| + SFT bf16 completo | 1.5B | 17,6% (+10,4) | 28,0% | 28,8% (+21,6) | 48,7% (+8,2) | 82,3% (+12,7) |
+| + GRPO estratificado 40/60 | 1.5B | 17,6% (+10,4) | 32,0% | 29,6% (+22,4) | 50,0% (+9,5) | 80,4% (+10,8) |
+| + Soup(SFT, GRPO, α=0.20) | 1.5B | 17,6% (+10,4) | 28,0% | 27,2% (+20,0) | 51,9% (+11,4) | 81,0% (+11,4) |
+| **+ Soup(SFT, GRPO, α=0.30) (este repo)** | **1.5B** | **17,6%** (+10,4) | 20,0% | **29,6%** (+22,4) | **55,1%** (+14,6) | **82,3%** (+12,7) |
+| + Soup(SFT, GRPO, α=0.35) | 1.5B | 17,6% (+10,4) | 28,0% | 31,2% (+24,0) | 54,4% (+13,9) | 82,9% (+13,3) |
+| + Soup(SFT, GRPO, α=0.50) | 1.5B | 16,0% (+8,8) | 20,0% | 30,4% (+23,2) | 51,9% (+11,4) | 77,2% (+7,6) |
+| SwiftCoder-0.5B-RLVR (hermana) | 0.5B | 15,2% | 32,0% | 31,2% | 41,8% | 75,9% |
+| Qwen3-1.7B (off) | 1.7B | 11,2% | — | 15,2% | 40,5% | 67,7% |
+| CodeLlama-7b-Instruct-hf | 7B | 17,6% | 24,0% | 24,8% | 25,9% | 60,1% |
+| Qwen3-4B (off) | 4B | 20,0% | 24,0% | 24,0% | 55,1% | 79,7% |
+| Qwen2.5-Coder-3B-Instruct | 3B | 22,4% | 32,0% | 27,2% | 62,7% | 81,0% |
+| Qwen2.5-Coder-7B-Instruct | 7B | 35,2% | 52,0% | 40,0% | 74,1% | 93,0% |
+
+Advertencia del autor: se detecto solapamiento entre los datos de entrenamiento v3 y HumanEval-Swift. Una auditoria posterior identifico coincidencias directas en 38 de 158 tareas (seis con evidencia incierta) y hasta 84 al contar variantes modificadas. El checkpoint de 1.5B paso 87 de 158 tareas (55,1%); 63 de 120 (52,5%) excluyendo coincidencias directas; y 44 de 74 (59,5%) excluyendo tambien variantes modificadas. Estas cifras no constituyen una comparacion controlada frente al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en bf16, aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica unos 5-7 GB para contexto moderado.
-- Cuantizado a 8 bits: alrededor de 1,6 GB de pesos; a 4 bits: alrededor de 1 GB, aunque la model card no publica versiones GGUF ni cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU con 8 GB o más (RTX 3060, RTX 4060, RTX 4070, RTX 4090) para inferencia en bf16; A100 o H100 no son necesarias para un modelo de este tamaño.
-- Cabe holgadamente en GPU consumer: sí, incluso en GPUs de gama media y en placas integradas con suficiente memoria unificada.
-- Opciones de despliegue: transformers (formato nativo), vLLM, TGI y llama.cpp/Ollama si se generan cuantizaciones GGUF a partir de los pesos safetensors. El tag endpoints_compatible indica compatibilidad con Hugging Face Inference Endpoints.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 3,1 GB en bf16/fp16 (coincide con el tamano del repo de 3,1 GB); alrededor de 1,0-1,5 GB en cuantizacion de 4 bits (estimacion basada en el numero de parametros, no documentada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son adecuadas. El modelo cabe holgadamente en GPU de consumo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el Hub). No se documenta soporte especifico para vLLM, llama.cpp u Ollama, aunque al derivar de Qwen2.5-Coder es probable que sea convertible a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | HumanEval-Swift pass@1 | SwiftEval-25 pass@1 | Licencia | Disponibilidad |
 |---|---:|---|---:|---:|---|---|
-| SwiftCoder-1.5B-RLVR | 1.5B | no disponible | 55.1% | 17.6% | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-1.5B-Instruct | 1.5B | no disponible | 40.5% | 7.2% | Apache 2.0 | Hugging Face |
-| Qwen3-4B | 4B | no disponible | 55.1% | 20.0% | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-3B-Instruct | 3B | no disponible | 62.7% | 22.4% | Apache 2.0 | Hugging Face |
-| CodeLlama-7b-Instruct | 7B | no disponible | 25.9% | 17.6% | Llama 2 custom | Hugging Face |
+| SwiftCoder-1.5B-RLVR (este) | 1.54B | no disponible | 55,1% | 17,6% | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | no disponible | 40,5% | 7,2% | Apache 2.0 | Hugging Face |
+| SwiftCoder-0.5B-RLVR | 0.5B | no disponible | 41,8% | 15,2% | no disponible | Hugging Face |
+| Qwen2.5-Coder-3B-Instruct | 3B | no disponible | 62,7% | 22,4% | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct | 7B | no disponible | 74,1% | 35,2% | Apache 2.0 | Hugging Face |
 
-SwiftCoder-1.5B-RLVR iguala a Qwen3-4B en HumanEval-Swift con 2,6 veces menos parámetros y supera su tasa de compilación (82,3% frente a 79,8%). Frente a Qwen2.5-Coder-3B-Instruct queda por debajo en pass@1 (55,1% frente a 62,7%) pero por encima en compilación en ambos benchmarks. La ventaja sobre CodeLlama-7b-Instruct es de 29,2 puntos en HumanEval-Swift con 4,6 veces menos parámetros.
+El modelo supera al base de 1.5B en ambos benchmarks y se acerca a modelos de 3B en SwiftEval-25, aunque queda por debajo en HumanEval-Swift. Frente a CodeLlama-7B-Instruct (7B), el modelo de 1.54B obtiene mejor pass@1 en HumanEval-Swift (55,1% frente a 25,9%) y mejor tasa de compilacion (82,3% frente a 60,1%), con un coste computacional mucho menor. El autor aclara que las comparaciones con modelos de referencia son solo contextuales y no reclaman superioridad.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo está optimizado para Swift y su uso en otros lenguajes de programación puede degradar respecto al modelo base.
-- Idioma natural limitado al inglés según la model card; el rendimiento en castellano no está garantizado ni evaluado.
-- Riesgo de alucinación de APIs: puede generar llamadas a frameworks de Apple con firmas incorrectas o inexistentes, especialmente en APIs poco representadas en el corpus.
-- Sesgos heredados del corpus de código abierto (OpenCoder, Magicoder, Evol-Instruct) y del modelo base Qwen2.5-Coder, no auditados de forma independiente.
-- Tamaño reducido: en tareas algorítmicas complejas o de razonamiento multi-paso queda por debajo de modelos de 3B y 7B (SwiftEval-25 17,6% frente a 22,4% y 35,2%).
-- Pass@5 en SwiftEval-25 con la configuración α=0.30 es solo del 20,0%, inferior al 32,0% del checkpoint GRPO puro y al 28,0% del SFT; la elección de α=0.30 prioriza pass@1 y compilación a costa de diversidad.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validación externa de la comunidad.
-- No se han publicado cuantizaciones oficiales ni versiones GGUF; el despliegue eficiente en CPU requiere generarlas a partir de los pesos safetensors.
-- La evaluación se realizó con `-swift-version 5 -Onone`; el comportamiento con optimizaciones activas o versiones futuras de Swift no está verificado.
+- Solapamiento con benchmarks: se detectaron coincidencias directas en 38 de 158 tareas de HumanEval-Swift (hasta 84 contando variantes), por lo que las cifras de rendimiento pueden estar infladas y no reflejan generalizacion a tareas no vistas. SwiftEval-25 no ha sido auditado con el mismo rigor.
+- Seleccion optimista de hiperparametros: el peso α=0.30 se eligio mediante un barrido evaluado sobre benchmarks publicos, por lo que su resultado es optimista frente a las demas configuraciones.
+- Idioma: el modelo esta etiquetado solo para ingles; el rendimiento en otros idiomas no esta documentado.
+- Ambito: especializado en Swift; su rendimiento en otros lenguajes de programacion no esta evaluado y probablemente sea inferior al del modelo base.
+- Alucinacion: como todo modelo generativo de codigo, puede producir APIs inexistentes o codigo que compila pero es funcionalmente incorrecto; la tasa de compilacion del 82,3% implica que aproximadamente 1 de cada 6 generaciones no compila.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-1.5B-Instruct tiene su propia licencia Apache 2.0, por lo que no hay restricciones adicionales conocidas.
+- Documentacion incompleta: no se documentan longitud de contexto, tipos de cuantizacion soportados, latencia ni throughput.
+- Uso en produccion: el autor advierte explicitamente que los resultados son mediciones historicas y no deben interpretarse como mejoras independientes en tareas no vistas ni como superioridad frente a modelos mas grandes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DavidOrtegit123/SwiftCoder-1.5B-RLVR
-- Modelo hermano de 0,5B: https://huggingface.co/DavidOrtegit123/SwiftCoder-0.5B-RLVR
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Modelo hermano SwiftCoder-0.5B-RLVR: https://huggingface.co/DavidOrtegit123/SwiftCoder-0.5B-RLVR
+- Modelo base Qwen2.5-Coder-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Repositorio de datos OpenCoder-LLM (opc-sft-stage1/2): https://huggingface.co/OpenCoder-LLM
+- Magicoder-OSS Evol-Instruct: https://huggingface.co/Magicoder-OSS
+- Benchmark MacPaw SwiftEval-25: no disponible (enlace no proporcionado en la informacion)
+- Paper o blog del autor: no disponible

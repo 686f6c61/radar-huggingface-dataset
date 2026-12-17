@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "abdullahnaeem1234/indicconformer-urdu-asr",
+  "slug": "abdullahnaeem1234-indicconformer-urdu-asr",
+  "author": "abdullahnaeem1234",
+  "url": "https://huggingface.co/abdullahnaeem1234/indicconformer-urdu-asr",
+  "created_at": "2026-12-16T22:33:32.000Z",
+  "updated_at": "2026-12-16T22:45:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "ur"
+  ],
+  "tags": [
+    "nemo",
+    "urdu",
+    "urdu-asr",
+    "speech-recognition",
+    "speech-to-text",
+    "automatic-speech-recognition",
+    "conformer",
+    "indicconformer",
+    "rnnt",
+    "ctc",
+    "pakistan",
+    "low-resource",
+    "voice-agents",
+    "ur",
+    "dataset:abdullahnaeem1234/urdu-numbers-dates-names-asr",
+    "base_model:ai4bharat/indicconformer_stt_ur_hybrid_ctc_rnnt_large",
+    "base_model:finetune:ai4bharat/indicconformer_stt_ur_hybrid_ctc_rnnt_large",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 958136320,
+  "storage_human": "958 MB",
+  "context_length": null,
+  "base_model": "ai4bharat/indicconformer_stt_ur_hybrid_rnnt_large",
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "Common Voice Urdu (40 held-out speakers)",
+      "metric": "WER (normalized)",
+      "value": 12.98
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Common Voice Urdu (40 held-out speakers)",
+      "metric": "CER (normalized)",
+      "value": 4.34
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "UrduSpeech (60 held-out speakers)",
+      "metric": "WER (normalized)",
+      "value": 18.13
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "UrduSpeech (60 held-out speakers)",
+      "metric": "CER (normalized)",
+      "value": 10.83
+    }
+  ],
+  "sources": []
+}

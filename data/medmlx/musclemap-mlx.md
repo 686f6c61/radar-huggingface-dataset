@@ -2,101 +2,101 @@
 
 ## Resumen
 
-MuscleMap v1.4 es un modelo de segmentación de imágenes médicas desarrollado por el consorcio MuscleMap (McKay et al.) y empaquetado para Apple Silicon por MedMLX. Segmenta 113 estructuras musculares y óseas en volúmenes 3D de resonancia magnética (MRI) y tomografía computarizada (CT) en formato NIfTI. El modelo original se publicó en 2024 en la revista *J Imaging* y este repositorio constituye una conversión de los pesos publicados en Zenodo para su ejecución con MLX y Metal.
+MuscleMap v1.4 es un modelo de segmentacion de imagenes medicas en 3D desarrollado por el consorcio MuscleMap (McKay et al.) y republicado en formato MLX por MedMLX para su ejecucion en Apple Silicon. Segmenta 113 estructuras musculares y oseas en volumenes NIfTI de resonancia magnetica (MRI) y tomografia computarizada (CT), tarea que tradicionalmente requiere infraestructura de servidor con GPU dedicadas. La relevancia actual reside en que permite ejecutar el pipeline completo de segmentacion en local sobre hardware de consumo de Apple (chips M-series con Metal), sin enviar datos clinicos a la nube.
 
-Arquitectónicamente es una UNet 2D de MONAI con una capa de entrada y 114 canales de salida (113 estructuras anatómicas más el fondo). Con 26.216.968 parámetros (unos 26,2 millones), es un modelo compacto orientado a la inferencia en dispositivo, no a la generación de texto. No dispone de ventana de contexto en el sentido de los modelos de lenguaje: procesa volúmenes de imagen por bloques (chunks) de ocho cortes con solapamiento gaussiano del 90 %.
-
-La relevancia actual reside en que permite ejecutar un pipeline de segmentación anatómica completo en hardware Apple Silicon sin GPU dedicada, manteniendo paridad numérica con la referencia en PyTorch/MONAI cuando se usa precisión float32. La conversión preserva exactamente los 46 tensores float32 originales, sin reentrenamiento ni cuantización.
+El modelo es una red 2D MONAI UNet con una unica entrada y 114 salidas (113 estructuras anatomicas mas fondo), con 26.216.968 parametros totales. Esta orientada a segmentacion por bloques de slices con solapamiento gaussiano, y su salida se remapea a los IDs anatomicos originales definidos en `labels.json`. El repositorio de Hugging Face solo contiene la conversion de pesos a MLX; no se ha realizado entrenamiento ni cuantizacion adicional, y los 46 tensores float32 se preservan exactamente respecto al checkpoint original publicado en Zenodo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet 2D de MONAI (1 canal de entrada, 114 canales de salida) |
+| Arquitectura | MONAI UNet 2D (1 canal de entrada, 114 canales de salida) |
 | Parametros totales | 26.216.968 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentación de imagen; procesa por chunks de 8 cortes) |
-| Tipos de cuantizacion | float16 (`fast-fp16`, por defecto) y float32 (`source-fp32`); no se aplicó cuantización en la conversión |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (aplica a modelos de texto; aqui opera por slices con chunking configurable) |
+| Tipos de cuantizacion | no disponible; precisiones de ejecucion: `fast-fp16` (float16, por defecto) y `source-fp32` (float32, referencia upstream) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (46 tensores float32), librería MLX |
+| Formato de pesos | safetensors (MLX), 46 tensores float32 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una UNet 2D de MONAI con una única capa de entrada (imagen médica en escala de grises) y 114 canales de salida. Los identificadores de salida corresponden a identificadores anatómicos originales, no a índices consecutivos de canal; el fichero `labels.json` conserva todos los identificadores, nombres, lados y regiones anatómicas originales. La inferencia se realiza por bloques de ocho cortes con solapamiento gaussiano del 90 %, y el paquete restaura los logits a la rejilla de entrada antes del argmax, remapea los canales a los identificadores anatómicos y conserva la componente conexa más grande por etiqueta.
+MuscleMap emplea una UNet 2D de MONAI con una entrada monocanal y 114 canales de salida, donde los IDs de salida corresponden a los IDs anatomicos originales (no a indices consecutivos de canal). El pipeline procesa volumenes NIfTI por bloques de slices con solapamiento gaussiano del 90% (configuracion de referencia: chunks de 8 slices), restaura los logits a la rejilla de entrada antes del argmax, remapea canales a IDs anatomicos y conserva la componente conectada mayor por etiqueta.
 
-El entrenamiento y los pesos originales son obra del consorcio MuscleMap (McKay et al.), publicados en *J Imaging* en 2024. Este repositorio no ha realizado entrenamiento ni ajuste fino: es una conversión que preserva exactamente los 46 tensores float32 del checkpoint original (Zenodo 21929873, revisión de código 35a2138) para su ejecución nativa en Metal. El fichero `conversion.json` registra el inventario de tensores y la revisión de origen. No se dispone de información sobre el número de tokens, composición del dataset de entrenamiento ni técnicas de RLHF/DPO, por no ser aplicables a este tipo de modelo.
+No se ha realizado entrenamiento adicional en esta conversion: el repositorio de MedMLX solo repaqueta los pesos publicados por el consorcio MuscleMap (checkpoint v1.4 en Zenodo 21929873, revision fuente 35a2138). Los 46 tensores float32 se preservan exactamente. La validacion de paridad se realizo contra MONAI 1.3.2 y PyTorch 2.4.1 como referencia float32: en `source-fp32` se obtuvo coincidencia voxel a voxel en volumenes compactos de TotalSegmentator (CT 122x101x30 y MRI 117x91x20), con errores maximos de logit restaurado de 9.92e-5 y 1.03e-4 (atol=5e-4, rtol=1e-5); en `fast-fp16` hubo diferencias en 17 de 369.660 voxeles de CT y 10 de 212.940 de MRI. No se documentan detalles sobre datos de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Segmentación semántica 3D de 113 estructuras musculares y óseas en volúmenes de MRI y CT en formato NIfTI.
-- Procesamiento por chunks con solapamiento gaussiano para volúmenes de gran tamaño.
-- Preservación de identificadores anatómicos originales (nombres, lados y regiones) mediante `labels.json`.
-- Ejecución nativa en Apple Silicon mediante MLX y Metal, con precisión float16 (rápida) o float32 (paridad con la referencia).
-- Integración con la CLI y el servidor MCP de MedMLX (`medmlx run musclemap`).
-- API Python programática a través del paquete `musclemap-mlx`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión/segmentación.
+- Segmentacion 3D de 113 estructuras musculares y oseas en imagenes MRI y CT en formato NIfTI.
+- Salida con IDs anatomicos originales, nombres, lados y regiones preservados en `labels.json`.
+- Procesamiento por chunks de slices con solapamiento gaussiano configurable.
+- Ejecucion nativa en Apple Silicon mediante MLX y Metal.
+- Dos modos de precision: `fast-fp16` (rapido) y `source-fp32` (paridad con la referencia upstream).
+- Integracion via CLI de MedMLX, servidor MCP y paquete Python `musclemap-mlx`.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Análisis de composición corporal en investigación: cuantificación de masa muscular y ósea en estudios de cohorte con MRI de cuerpo completo, aprovechando la cobertura de 113 estructuras y la conservación de etiquetas anatómicas.
-- Análisis clínico de sarcopenia: medición de área y volumen muscular en cortes de CT abdominal o de cadera para evaluar pérdida de masa muscular en pacientes, ejecutable en un portátil con Apple Silicon.
-- Preprocesado para pipelines de radiómica: generación de máscaras anatómicas que alimenten extracción de características de textura y forma en estudios oncológicos o musculoesqueléticos.
-- Planificación quirúrgica ortopédica: segmentación de estructuras óseas y musculares en CT de cadera para visualización 3D previa a intervención.
-- Docencia y prototipado en imagen médica: despliegue local sin infraestructura GPU para demostraciones de segmentación anatómica con el CLI de MedMLX.
-- Investigación reproducible en dispositivo: validación de pipelines de segmentación con paridad numérica frente a la referencia PyTorch/MONAI usando `precision="source-fp32"`.
-- Integración en asistentes clínicos vía MCP: exposición del modelo como herramienta de segmentación a agentes que orquesten flujos de análisis de imagen.
+- Analisis de composicion corporal en estudios de investigacion: el modelo segmenta 113 estructuras en volumenes MRI/CT completos, permitiendo cuantificar masa muscular y osea por region sin depender de servidores externos.
+- Evaluacion de sarcopenia y caquexia en cohortes clinicas: la segmentacion automatica de musculo y hueso permite calcular areas y volumenes por estructura de forma reproducible en lotes de NIfTI.
+- Procesamiento local de datos sensibles: al ejecutarse en Apple Silicon con MLX, los volumenes clinicos no salen del equipo, lo que facilita el cumplimiento de requisitos de privacidad en entornos hospitalarios o de investigacion.
+- Planificacion quirurgica y radioterapia: la identificacion de estructuras anatomicas con IDs y lados preservados sirve como base para delimitacion de organos en riesgo o volumenes de interes.
+- Integracion en pipelines de imagen medica via MCP: el servidor MCP de MedMLX permite invocar la segmentacion desde agentes o herramientas que orquesten flujos de analisis de imagen.
+- Validacion y control de calidad de segmentaciones manuales: la paridad voxel a voxel en `source-fp32` frente a la referencia MONAI/PyTorch permite usar el modelo como referencia reproducible en estudios de concordancia.
+- Docencia y prototipado en imagen medica: el paquete `musclemap-mlx` y la CLI permiten probar segmentacion 3D en un portatil Apple sin infraestructura de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión anatómica (Dice, IoU) en la información disponible. La model card solo reporta resultados de paridad de implementación frente a la referencia MONAI 1.3.2 / PyTorch 2.4.1 en float32:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta resultados de paridad de implementacion frente a MONAI 1.3.2 / PyTorch 2.4.1 en dos volumenes compactos de TotalSegmentator:
 
-| Prueba | Volumen | Vóxeles totales | Discrepancias `fast-fp16` | Error máximo de logits restaurados |
-|---|---|---|---|---|
-| CT compacto (TotalSegmentator) | 122x101x30 | 369.660 | 17 vóxeles | 9,92e-5 |
-| MRI compacto (TotalSegmentator) | 117x91x20 | 212.940 | 10 vóxeles | 1,03e-4 |
+| Prueba | Precision | Volumen | Voxeles distintos vs. referencia |
+|---|---|---|---|
+| Paridad CT | `source-fp32` | 122x101x30 | 0 (coincidencia total) |
+| Paridad MRI | `source-fp32` | 117x91x20 | 0 (coincidencia total) |
+| Paridad CT | `fast-fp16` | 122x101x30 | 17 de 369.660 |
+| Paridad MRI | `fast-fp16` | 117x91x20 | 10 de 212.940 |
 
-En modo `source-fp32` la coincidencia fue total (todos los vóxeles finales) en ambos volúmenes, con tolerancias atol=5e-4 y rtol=1e-5. Estos resultados miden paridad de implementación en dos ejemplos compactos, no precisión anatómica frente a segmentaciones manuales.
+Error maximo de logit restaurado en `source-fp32`: 9.92e-5 (CT) y 1.03e-4 (MRI), dentro de atol=5e-4 y rtol=1e-5. Estos datos miden paridad de implementacion, no precision anatomica frente a segmentaciones manuales.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido tradicional; el modelo (26,2 M de parámetros) ocupa aproximadamente 0,1 GB en float32, por lo que la memoria unificada necesaria es mínima.
-- Hardware objetivo: Apple Silicon con MLX y Metal (chips de la familia M). No se documenta soporte para GPU NVIDIA en este repositorio.
-- GPU consumer: cabe holgadamente en cualquier Mac con Apple Silicon; el cuello de botella es el tamaño del volumen de entrada, no los pesos.
-- Despliegue: paquete `musclemap-mlx` (PyPI), CLI de MedMLX (`medmlx[segment,mcp]`) y servidor MCP. Requiere Python 3.13 para la instalación vía `uv`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; con 26,2 M de parametros y precision float16/float32 el modelo es muy ligero, pero el consumo depende del tamano del volumen y del chunk de slices.
+- GPU recomendadas: Apple Silicon con Metal (chips M-series); no se documentan requisitos para GPU NVIDIA.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon; no se indica compatibilidad con GPU de consumo NVIDIA.
+- Opciones de despliegue: MLX (libreria nativa), paquete `musclemap-mlx` (Python >= 3.13), CLI de MedMLX (`medmlx run musclemap ...`) y servidor MCP de MedMLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MuscleMap v1.4 (este) | 26,2 M | UNet 2D, segmentación muscular/ósea | Volúmenes NIfTI por chunks | MIT | Hugging Face, Zenodo, GitHub |
-| TotalSegmentator | no disponible | Segmentación anatómica general | Volúmenes CT/MRI | no disponible | Usado como referencia de validación en la model card |
-| MONAI UNet de referencia | no disponible | UNet genérica | Configurable | no disponible | Framework open source |
+No se dispone de datos comparativos en la informacion proporcionada para modelos de segmentacion muscular/osea 3D. Como referencia contextual, la model card menciona TotalSegmentator como origen de los volumenes de prueba, pero no ofrece comparativa de rendimiento ni de arquitectura con MuscleMap.
 
-No se dispone de datos de rendimiento comparativo (Dice/IoU) entre estos modelos en la información proporcionada.
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MuscleMap v1.4 (MLX) | 26.216.968 | NIfTI 3D por chunks | MIT | Hugging Face (MedMLX/musclemap-mlx) |
+| TotalSegmentator | no disponible | no disponible | no disponible | no disponible en la informacion |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo lingüístico: no genera texto, no razona y no soporta tool calling ni agentes por sí mismo.
-- Los resultados de paridad reportados son de implementación en dos volúmenes compactos; no miden precisión anatómica frente a segmentaciones manuales ni cobertura de todas las estructuras.
-- El modo `fast-fp16` introduce pequeñas discrepancias (17 de 369.660 vóxeles en CT; 10 de 212.940 en MRI) frente a la referencia float32.
-- El tamaño de chunk afecta a la normalización; para comparaciones reproducibles debe usarse el mismo tamaño de chunk que la referencia.
-- Riesgo de sesgo no documentado: no se dispone de información sobre la demografía o procedencia del dataset de entrenamiento original.
-- Uso clínico: no se documenta validación regulatoria ni certificación como dispositivo médico; no debe usarse para diagnóstico sin supervisión facultativa.
-- Licencia MIT permite uso comercial, pero debe citarse el trabajo original de McKay et al. y respetarse los ficheros `LICENSE` y `NOTICE` incluidos en el bundle.
-- Dependencia de hardware Apple Silicon para la ruta MLX/Metal de este repositorio.
+- Los resultados de paridad reportados corresponden solo a dos volumenes compactos de TotalSegmentator y no miden precision anatomica frente a segmentaciones manuales ni cobertura de todas las estructuras.
+- El modelo es una UNet 2D que procesa slices por chunks; el tamano de chunk afecta a la normalizacion y debe mantenerse identico al comparar resultados.
+- `fast-fp16` introduce pequenas diferencias respecto a la referencia float32 (17 y 10 voxeles en los volumenes de prueba); para reproducir mascaras upstream debe usarse `source-fp32`.
+- Requiere Apple Silicon con Metal; no hay soporte documentado para CUDA ni para CPU generica.
+- No se documentan sesgos, tasas de alucinacion (no aplica a segmentacion) ni cobertura de idiomas.
+- La licencia MIT del checkpoint y la configuracion la otorga el publicador original; la conversion de MedMLX incluye `LICENSE` y `NOTICE` con la atribucion completa, que debe conservarse.
+- El uso clinico en produccion requiere validacion local contra datos y protocolos propios; el modelo no sustituye la revision de un especialista.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/musclemap-mlx
-- Página del modelo en MedMLX: https://medmlx.org/models/musclemap-mlx/
-- Repositorio GitHub de la conversión: https://github.com/MedMLX/musclemap-mlx
-- Documentación técnica: https://github.com/MedMLX/musclemap-mlx/blob/main/docs/technical.md
-- Paquete PyPI: https://pypi.org/project/musclemap-mlx/
-- CLI y servidor MCP de MedMLX: https://github.com/MedMLX/medmlx
-- Repositorio original MuscleMap: https://github.com/MuscleMap/MuscleMap
-- Revisión de código original: https://github.com/MuscleMap/MuscleMap/tree/35a2138a4a3a63be713bae5584632ffc6433b960
-- Pesos originales en Zenodo: https://zenodo.org/records/21929873
-- Paper original (J Imaging, 2024): https://doi.org/10.3390/jimaging10110262
+- Pagina del modelo MedMLX: https://medmlx.org/models/musclemap-mlx/
+- Repositorio GitHub de la conversion: https://github.com/MedMLX/musclemap-mlx
+- Archivos del repositorio: https://huggingface.co/MedMLX/musclemap-mlx/tree/main
 - Paper de MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
+- Repositorio original MuscleMap: https://github.com/MuscleMap/MuscleMap
+- Revision fuente de MuscleMap: https://github.com/MuscleMap/MuscleMap/tree/35a2138a4a3a63be713bae5584632ffc6433b960
+- Checkpoint original en Zenodo: https://zenodo.org/records/21929873
+- Paper de MuscleMap (J Imaging 2024): https://doi.org/10.3390/jimaging10110262
+- Paquete PyPI: https://pypi.org/project/musclemap-mlx/
+- Repositorio MedMLX: https://github.com/MedMLX/medmlx
+- Documentacion tecnica de la conversion: https://github.com/MedMLX/musclemap-mlx/blob/main/docs/technical.md

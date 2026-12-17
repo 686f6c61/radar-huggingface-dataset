@@ -5,20 +5,21 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-MLX",
   "created_at": "2026-11-16T09:12:32.000Z",
-  "updated_at": "2026-12-15T05:16:48.000Z",
+  "updated_at": "2026-12-16T11:10:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": "mlx",
+  "library": "transformers",
   "languages": [],
   "tags": [
-    "mlx",
+    "transformers",
     "safetensors",
     "gguf",
     "qwen3_5",
     "computer-use",
     "vision-language",
     "lora-merge",
+    "model-collection",
     "image-text-to-text",
     "base_model:Qwen/Qwen3.5-4B",
     "base_model:quantized:Qwen/Qwen3.5-4B",
@@ -38,7 +39,6 @@
   "base_model": "Qwen/Qwen3.5-4B, cua-ai/cua-s1-4b-0.2",
   "formats": [
     "gguf",
-    "mlx",
     "safetensors"
   ],
   "is_conversational": true,
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "GCSA-AiLab/cua-s1-4b-0.2-GGUF-MLX-Archive",
+  "renamed_at": "2026-12-17T04:23:52.023Z",
   "benchmarks": [],
   "sources": []
 }

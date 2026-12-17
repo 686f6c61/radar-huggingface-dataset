@@ -2,95 +2,93 @@
 
 ## Resumen
 
-RoboTracker es un modelo de seguimiento de puntos (point tracking) especializado en vídeo de manipulación robótica, desarrollado por el Allen Institute for AI (Ai2). Se trata de un fine-tuning de AllTracker sobre RoboTrack-15M, un conjunto de datos simulados de robots construido con MolmoSpaces y combinado al 50 % con Kubric. Dado un vídeo y un conjunto de píxeles de consulta, el modelo devuelve para cada fotograma la posición estimada de cada píxel y una probabilidad de visibilidad.
+RoboTracker es un modelo de seguimiento denso de puntos (dense point tracking) desarrollado por Ai2 (Allen Institute for AI) en colaboración con la University of Washington y la University of North Carolina at Chapel Hill. Dado un vídeo y un conjunto de puntos de consulta en la imagen, predice la posición de cada punto en todos los fotogramas y su probabilidad de visibilidad. Su dominio objetivo es el vídeo de manipulación robótica, donde obtiene un rendimiento superior al de su modelo base, AllTracker.
 
-La relevancia del modelo radica en su aplicación directa a pipelines de robótica: sirve como modelo de correspondencia para tareas como servoing visual, evaluación de políticas de manipulación o seguimiento de objetos agarrados por pinzas. Mantiene la arquitectura y el formato de fichero de AllTracker (`Net(seqlen=16)`), por lo que es un reemplazo directo de `alltracker.pth` sin cambios en el código de inferencia.
+El modelo se obtiene mediante ajuste fino de AllTracker sobre el conjunto de datos RoboTrack-15M, también publicado por Ai2, y se evalúa con el benchmark RoboTrack-Bench. Está pensado para investigadores y desarrolladores de visión por computador y robótica que necesitan trayectorias de puntos precisas en vídeo de manipulación, por ejemplo como entrada para políticas visuomotoras o para análisis de vídeo.
 
-El modelo se publica bajo licencia Apache 2.0 y está pensado para investigación y educación conforme a las guías de uso responsable de Ai2. Existe una variante adicional, RoboTracker-Warp, con mejores resultados pero licencia no comercial.
+La relevancia actual radica en que el seguimiento de puntos en vídeo robótico es una pieza clave para el aprendizaje de políticas y la correspondencia visual, y RoboTracker ofrece un modelo abierto (licencia Apache 2.0) con código de entrenamiento y evaluación reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | AllTracker (red de seguimiento de puntos; `Net(seqlen=16)`) |
+| Arquitectura | Dense point tracker basado en AllTracker (transformer de seguimiento de puntos) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana temporal de 16 fotogramas por secuencia de inferencia) |
-| Tipos de cuantizacion | no disponible (pesos en `robotracker.pth`, formato nativo PyTorch) |
-| Idiomas soportados | no aplica (modelo de visión, sin procesamiento de lenguaje) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (procesa vídeo a resolución 384x512) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.pth` (state_dict de PyTorch con clave `"model"`) |
+| Formato de pesos | .pth (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-RoboTracker hereda la arquitectura de AllTracker, una red neuronal para seguimiento denso de puntos en vídeo que opera sobre secuencias de 16 fotogramas y produce, para cada punto de consulta, una trayectoria a lo largo del tiempo junto con una probabilidad de visibilidad. El modelo no procesa texto: su entrada son fotogramas RGB (`[T, H, W, 3]` en uint8) y coordenadas de píxeles de consulta con sus índices de fotograma.
+RoboTracker es un modelo de seguimiento denso de puntos derivado de AllTracker (aharley/alltracker), ajustado fino sobre el conjunto de datos RoboTrack-15M. La arquitectura subyacente es un tracker de puntos basado en transformer que, a partir de un vídeo y de puntos de consulta (coordenadas x, y y fotograma de inicio), predice para cada fotograma la posición de cada punto y una probabilidad de visibilidad. El modelo opera a una resolución de 384x512 píxeles.
 
-El entrenamiento parte de los pesos liberados de `alltracker.pth` y aplica un fine-tuning de 10.000 pasos con tasa de aprendizaje 1e-5, esquema one-cycle con 5 % de warm-up, sobre 8 GPUs. La mezcla de datos es 50 % Kubric (con la configuración de clips de AllTracker) y 50 % RoboTrack-15M, datos simulados de robots generados con MolmoSpaces que muestran un brazo Franka manipulando objetos en escenas domésticas. El checkpoint publicado corresponde al último paso; no se seleccionó ningún checkpoint por puntuación de benchmark.
+El entrenamiento se realizó mediante ajuste fino supervisado sobre RoboTrack-15M, un conjunto de datos de vídeo de manipulación robótica. Según la model card, los datos de entrenamiento simulados muestran un brazo robótico Franka manipulando objetos en escenas domésticas. No se detalla en la información disponible el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de visión). La innovación principal es la especialización en vídeo de manipulación robótica, con mejoras sobre AllTracker en RoboTrack-Bench y RGB-Stacking y resultados comparables en RoboTAP, Kinetics y DAVIS.
 
 ## Capacidades
 
-- Seguimiento de puntos arbitrarios ("track any point") a lo largo de secuencias de vídeo.
-- Estimación de trayectorias por fotograma para cada píxel de consulta.
-- Predicción de visibilidad por punto y fotograma (probabilidad de oclusión).
-- Funcionamiento con cámaras en tercera persona fijas y con cámaras de muñeca.
-- Seguimiento de brazos robóticos, pinzas y objetos manipulados.
-- Evaluación estandarizada sobre RoboTrack-Bench mediante el script `robotrack.eval_alltracker`.
-- Compatibilidad directa con el código de AllTracker (mismo formato de pesos y misma firma de inferencia).
-- No soporta tool calling, agentes, ni capacidades de lenguaje, audio o razonamiento textual.
+- Seguimiento denso de puntos en vídeo: dada una secuencia de vídeo y puntos de consulta, predice la trayectoria de cada punto en todos los fotogramas.
+- Predicción de visibilidad: devuelve una probabilidad de visibilidad por punto y fotograma, lo que permite filtrar puntos ocluidos o fuera de plano.
+- Especialización en vídeo de manipulación robótica (brazos robóticos, pinzas y objetos manipulados).
+- Funciona también en vídeo general (evaluado en Kinetics y DAVIS).
+- Soporte de consultas con múltiples puntos y fotogramas de inicio distintos.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso, y no tiene capacidades multilingües.
 
 ## Casos de uso
 
-- Servoing visual en robótica: el modelo proporciona correspondencias punto a punto entre fotogramas que pueden alimentar un lazo de control para corregir la posición del efector final respecto a un objeto objetivo.
-- Evaluación de políticas de manipulación: usar RoboTracker como modelo de correspondencia para medir si una política mueve los objetos según lo esperado, comparando trayectorias predichas con las reales.
-- Seguimiento de objetos agarrados: al trackear puntos sobre el objeto y sobre la pinza, se puede verificar la sujeción y detectar deslizamientos durante el transporte.
-- Benchmarking de modelos de tracking: RoboTrack-Bench incluye 307 clips de DROID Franka, MolmoAct2 YAM, MolmoAct2 SO-100, EgoVerse EVA, EgoVerse human y Ego-Exo4D human, lo que permite comparar variantes de forma reproducible.
-- Punto de partida para fine-tuning: al conservar el formato de AllTracker, se puede reentrenar sobre datos propios de un robot concreto sin reescribir la infraestructura de inferencia.
-- Análisis offline de grabaciones de manipulación: procesar vídeos de cámaras de muñeca para extraer trayectorias de píxeles y analizar la dinámica de la interacción objeto-pinza.
-- Datos de entrenamiento sintéticos: combinado con RoboTrack-15M, sirve para generar pseudo-etiquetas de correspondencia en nuevos vídeos de robot.
+- Aprendizaje de políticas visuomotoras: RoboTracker puede actuar como módulo de percepción que proporciona trayectorias de puntos de objetos y del efector final, sirviendo como entrada a políticas de control robótico.
+- Servo visual (visual servoing): el seguimiento de puntos en tiempo real permite al robot alinear su efector con objetos objetivo mediante correspondencias visuales.
+- Análisis de vídeo de manipulación: investigadores pueden extraer trayectorias de puntos para estudiar patrones de agarre, movimiento de objetos y coordinación mano-objeto en datasets de robótica.
+- Etiquetado y aumento de datos: las trayectorias predichas pueden usarse para generar anotaciones automáticas de correspondencia en vídeos de manipulación, reduciendo el coste de etiquetado manual.
+- Evaluación de modelos de robótica: RoboTracker y RoboTrack-Bench permiten comparar la calidad de representaciones visuales de distintos sistemas robóticos en tareas de seguimiento.
+- Seguimiento en vídeo general: aunque especializado en robótica, puede aplicarse a vídeo de escenas generales para tareas de correspondencia y seguimiento de puntos.
+- Ajuste fino adicional: el repositorio incluye código de entrenamiento para adaptar RoboTracker a nuevos dominios o datasets de vídeo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. Todas las columnas usan el protocolo TAP-Vid en modo "first" a 384×512 con la evaluación corregida del repositorio. AJ = average Jaccard; OA = occlusion accuracy. Mayor es mejor en todas las columnas.
+Los resultados publicados en la model card usan Average Jaccard (AJ, mayor es mejor), con el mismo protocolo y una sola semilla.
 
-| Modelo | RoboTrack-Bench AJ | RoboTrack-Bench OA | TAP-Vid DAVIS | RGB-Stacking | RoboTAP | Kinetics |
-|---|---|---|---|---|---|---|
-| AllTracker (`alltracker.pth`) | 62.56 | **86.87** | 64.26 | 81.44 | **68.48** | 56.27 |
-| **RoboTracker** | **63.40** | 86.22 | **64.63** | **83.20** | 68.41 | **56.64** |
+| Modelo | RoboTrack-Bench | RGB-Stacking | RoboTAP | Kinetics | DAVIS |
+|---|---|---|---|---|---|
+| AllTracker | 62.56 | 81.44 | 68.48 | 56.27 | 64.26 |
+| RoboTracker | 63.40 | 83.20 | 68.41 | 56.64 | 64.63 |
 
 Desglose de AJ por fuente de vídeo en RoboTrack-Bench:
 
-| Modelo | DROID Franka (167 clips) | MolmoAct2 YAM (24) | MolmoAct2 SO-100 (24) | EgoVerse EVA (25) | EgoVerse human (25) | Ego-Exo4D human (42) | Todos (307) |
+| Modelo | DROID Franka (167 clips) | MolmoAct2 YAM (24 clips) | MolmoAct2 SO-100 (24 clips) | EgoVerse EVA (25 clips) | EgoVerse human (25 clips) | Ego-Exo4D human (42 clips) | All (307 clips) |
 |---|---|---|---|---|---|---|---|
 | RoboTracker | 63.16 | 69.75 | 61.20 | 67.39 | 62.37 | 60.26 | 63.40 |
 | RoboTracker-Warp | 66.82 | 71.25 | 64.20 | 69.37 | 62.41 | 60.75 | 65.98 |
 
+RoboTracker-Warp es una variante adicional publicada por Ai2 con licencia no comercial, que obtiene mejores resultados en RoboTrack-Bench (65.98 frente a 63.40 en el total).
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0.1 GB, lo que sugiere un modelo de tamaño moderado, pero no se especifica el número de parámetros.
-- GPU recomendadas: no disponible. El entrenamiento se realizó sobre 8 GPUs, sin especificar modelo.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; el tamaño reducido del checkpoint (0.1 GB) es compatible con GPUs de consumo, pero no hay datos oficiales.
-- Opciones de despliegue: inferencia nativa en PyTorch mediante el paquete `robotrack` (`pip install -e .`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de visión).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 0.1 GB, lo que sugiere un modelo relativamente ligero, pero no se especifica el consumo de memoria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el código oficial está en el repositorio allenai/robotrack (instalación con pip install git+https://github.com/allenai/robotrack.git) y usa PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | AJ RoboTrack-Bench | OA RoboTrack-Bench | Licencia | Disponibilidad |
+| Modelo | Tipo | RoboTrack-Bench (AJ) | RGB-Stacking (AJ) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RoboTracker | Fine-tune de AllTracker sobre RoboTrack-15M | 63.40 | 86.22 | Apache 2.0 | Hugging Face (allenai/RoboTracker) |
-| AllTracker | Modelo base de tracking de puntos | 62.56 | 86.87 | no disponible en la información | Hugging Face / GitHub (aharley/alltracker) |
-| RoboTracker-Warp | Variante de RoboTracker | 65.98 | no disponible | No comercial | Hugging Face (allenai/RoboTracker-Warp) |
-
-No se dispone de datos de otros trackers de puntos comparables (por ejemplo, TAPIR o CoTracker) en la información proporcionada.
+| RoboTracker | Dense point tracker especializado en robótica | 63.40 | 83.20 | Apache 2.0 | Hugging Face y GitHub |
+| AllTracker | Dense point tracker base | 62.56 | 81.44 | no disponible en la información | Hugging Face (aharley/alltracker) |
+| RoboTracker-Warp | Variante de RoboTracker | 65.98 | no disponible | No comercial | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Errores de visibilidad: RoboTracker mejora la precisión de posición y el AJ respecto a AllTracker, pero su precisión de oclusión en RoboTrack-Bench es 0.65 puntos inferior; tiende a marcar como ocluidos puntos que son visibles, sobre todo en clips con poca oclusión.
-- Sesgo de escena de entrenamiento: los datos simulados muestran un único robot (brazo Franka) recogiendo objetos en escenas domésticas. Las mejoras son mayores en vídeo de robot visto desde una cámara fija en tercera persona.
-- Tracks incorrectos en oclusiones largas y superficies sin textura.
-- Riesgo en control de robots: si los tracks se usan para accionar un robot, deben validarse antes de actuar, acotar el movimiento comandado y operar con supervisión y parada de emergencia.
-- Licencia Apache 2.0, pero el uso previsto es investigación y educación conforme a las guías de uso responsable de Ai2; revisar condiciones para uso comercial.
-- No procesa lenguaje ni texto: no es adecuado para tareas de NLP, tool calling o agentes conversacionales.
-- No se han publicado datos de sesgos demográficos ni de robustez fuera de los dominios evaluados.
+- Oclusiones largas: los puntos que permanecen ocluidos durante mucho tiempo a menudo no se recuperan cuando reaparecen.
+- Objetos pequeños: los puntos sobre objetos pequeños (por ejemplo, la punta de un cuchillo) pueden confundirse con el fondo y predecirse como estáticos.
+- Escenas de entrenamiento: los datos simulados de entrenamiento muestran un único robot (brazo Franka) manipulando objetos en escenas domésticas; las mejoras son mayores en vídeo de robot con cámara fija en tercera persona.
+- Uso fuera de alcance: no está pensado como única señal de percepción para control robótico crítico para la seguridad, ni para operar robots sin supervisión humana, parada de emergencia y límites de movimiento.
+- Solo predice trayectorias en espacio de imagen 2D; no se ha validado en otros dominios fuera de manipulación robótica y vídeo general.
+- La variante RoboTracker-Warp tiene licencia no comercial, a diferencia de RoboTracker (Apache 2.0).
+- No se dispone de información sobre sesgos, alucinación o limitaciones de idioma (no es un modelo de lenguaje).
 
 ## Enlaces
 
@@ -100,7 +98,6 @@ No se dispone de datos de otros trackers de puntos comparables (por ejemplo, TAP
 - Dataset de evaluación RoboTrack-Bench: https://huggingface.co/datasets/allenai/RoboTrack-Bench
 - Dataset de entrenamiento RoboTrack-15M: https://huggingface.co/datasets/allenai/RoboTrack-15M
 - Página del proyecto: https://robotrack.allen.ai
-- Paper: https://allenai.org/papers/robotrack
+- Paper: https://arxiv.org/abs/2611.35306
 - Blog: https://allenai.org/blog/robotrack
-- Modelo base AllTracker (código): https://github.com/aharley/alltracker
-- Guías de uso responsable de Ai2: https://allenai.org/responsible-use
+- Modelo base AllTracker: https://huggingface.co/aharley/alltracker

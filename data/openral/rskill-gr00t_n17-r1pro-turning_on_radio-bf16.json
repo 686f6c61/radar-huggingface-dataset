@@ -55,21 +55,5 @@
   "renamed_to": "OpenRAL/rskill-gr00t_n17-r1pro-turning_on_radio",
   "renamed_at": "2026-12-04T04:33:28.725Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "rskill-gr00t_n17-r1pro-turning_on_radio-bf16 - Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-gr00t_n17-r1pro-turning_on_radio-bf16",
-      "snippet": "OpenRAL rSkill — the official 2026 BEHAVIOR-1K GR00T N1.7 turning_on_radio checkpoint for the simulated Galaxea R1 Pro. This package contains the OpenRAL manifest and adapter configuration only. The organizer checkpoint is downloaded separately from the BEHAVIOR baseline page; weights are not ..."
-    },
-    {
-      "title": "openral/rskills/gr00t-n17-b1k-turning-on-radio at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/tree/master/rskills/gr00t-n17-b1k-turning-on-radio/",
-      "snippet": "OpenRAL rSkill — the official 2026 BEHAVIOR-1K GR00T N1.7 turning_on_radio checkpoint for the simulated Galaxea R1 Pro. This package contains the OpenRAL manifest and adapter configuration only. The organizer checkpoint is downloaded separately from the BEHAVIOR baseline page; weights are not copied into this repository."
-    },
-    {
-      "title": "openral/rskills/gr00t-n17-b1k-turning-on-radio/README.md at ... - GitHub",
-      "url": "https://github.com/OpenRAL/openral/blob/master/rskills/gr00t-n17-b1k-turning-on-radio/README.md",
-      "snippet": "How it works The adapter runs the pinned wensi-ai/Isaac-GR00Tbehavior branch in an isolated Python 3.10 sidecar. The sidecar uses the upstream Gr00tPolicy and B1KPolicyWrapper unchanged, including temporal ensembling and the official R1Pro modality split. Two 8 GB-host memory measures are applied at load time: whole-model NF4 quantization of large linears, and replacing the Qwen3-VL lm_head ..."
-    }
-  ]
+  "sources": []
 }

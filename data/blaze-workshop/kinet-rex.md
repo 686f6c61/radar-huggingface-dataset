@@ -2,105 +2,113 @@
 
 ## Resumen
 
-KineT-rex es un runtime de inferencia local para Windows distribuido por Blaze-Workshop, no un modelo de lenguaje en sentido estricto. Su proposito es ejecutar modelos Mixture-of-Experts (MoE) de gran tamano —desde 26B hasta 280B parametros totales— en equipos de consumo, incluyendo portatiles con GPU de 4 GB de VRAM (NVIDIA GTX 1650) o incluso en modo solo CPU sobre x86_64 con AVX2/AVX-512. Esta construido sobre un fork propio de `llama.cpp` y se distribuye como freeware de codigo cerrado.
+KineT-rex es un runtime de inferencia local para Windows desarrollado por Blaze-Workshop, distribuido como instalador (ediciones CUDA y CPU-only) y publicado en Hugging Face como repositorio de artefactos y pesos GGUF. Su propuesta no es un modelo de lenguaje propio, sino una capa de ejecucion out-of-core que permite cargar y ejecutar modelos Mixture-of-Experts (MoE) de entre 26.000 y 280.000 millones de parametros totales en equipos Windows modestos, con un minimo de 4 GB de VRAM en GPU NVIDIA o incluso solo CPU, siempre que se disponga de 16 GB de RAM en configuracion dual-channel.
 
-El repositorio de Hugging Face (3,5 GB) contiene los artefactos de distribucion: instaladores de Windows en edicion CUDA (607,69 MiB) y edicion solo CPU (66,92 MiB), ademas de los pesos en formato GGUF de los modelos que el runtime esta disenado para servir. La propuesta de valor es el offloading agresivo de expertos a RAM del sistema combinado con cuantizaciones de muy baja precision (IQ2_XXS, IQ3_XXS, Q2_K_XL, NVFP4), lo que permite activar solo una fraccion reducida de parametros por token.
+El repositorio ocupa 6,8 GB e incluye pesos en formato GGUF junto con el instalador de la aplicacion. El runtime se apoya en un fork personalizado de llama.cpp (licencia MIT) y anade un motor propietario nativo de ejecucion out-of-core con un formato de paginacion propio denominado `.ktpack`. La capa publica (CLI en Python, interfaz de terminal ConPTY, tests, documentacion y scripts de empaquetado) es auditable en GitHub, mientras que el nucleo de alto rendimiento se distribuye compilado dentro de los ejecutables.
 
-Es relevante para desarrolladores que quieran evaluar modelos MoE de gran escala en hardware modesto sin infraestructura de servidor, aunque su naturaleza cerrada, la ausencia de model card tecnica detallada y la falta de benchmarks publicados en el propio repositorio limitan su uso en entornos de produccion regulados.
+El modelo es relevante porque ataca un cuello de botella concreto: ejecutar MoE grandes con cuantizaciones agresivas (IQ2_XXS, IQ3_XXS, Q2_K_XL, NVFP4) en hardware de consumo, manteniendo velocidades de decodificacion utilizables mediante paginacion desde SSD y gestion de un pool de memoria limitado. La version 1.0.0 (actualizacion del 13 de diciembre) anade snapshots de turno para `/rewind`, precalentamiento de `/compact`, guardas de RAM previas al envio y un aviso de bloqueo a los 15 segundos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Runtime de inferencia basado en fork propio de `llama.cpp`; sirve modelos MoE (Mixture-of-Experts) en formato GGUF |
-| Parametros totales | Depende del modelo servido: desde 26,4B hasta 280B (segun tabla del autor) |
-| Parametros activos | Depende del modelo: 2,5B (Flint), 5,4B efectivos (Inkling-2-Mini), 6B (Qwen3.8-Flash-Next) |
-| Longitud de contexto | Hasta 16k tokens verificados en la tabla de referencia del autor (4k y 16k medidos) |
-| Tipos de cuantizacion | NVFP4, Q2_K_XL, IQ3_S, IQ3_XXS, IQ2_XXS |
-| Idiomas soportados | no disponible |
-| Licencia | `other` (freeware de codigo cerrado; no se especifican terminos de uso comercial) |
-| Formato de pesos | GGUF (artefactos de distribucion: instaladores `.exe` para Windows) |
+| Arquitectura | Runtime de inferencia sobre llama.cpp (fork MIT) con motor propietario out-of-core; los modelos soportados son Mixture-of-Experts (MoE) |
+| Parametros totales | No disponible (el repositorio no define un modelo unico; soporta modelos de 26B a 280B totales) |
+| Parametros activos | No disponible (los modelos referenciados varian entre 2,5B y 16B activos) |
+| Longitud de contexto | No disponible de forma generica; se reportan pruebas a 4k y 16k tokens |
+| Tipos de cuantizacion | NVFP4, IQ4_XS, IQ3_S, IQ3_XXS, IQ2_XXS, Q2_K_XL (segun modelo) |
+| Idiomas soportados | No disponible |
+| Licencia | Other (open-core: capa publica en GitHub, nucleo propietario en los instaladores; llama.cpp subyacente MIT) |
+| Formato de pesos | GGUF y `.ktpack` (formato de paginacion propietario) |
 
 ## Arquitectura y entrenamiento
 
-KineT-rex no es un modelo entrenado, sino una capa de ejecucion. Internamente se apoya en un fork de `llama.cpp` que implementa la carga y el despacho de modelos MoE con cuantizaciones de bloque de muy baja precision (NVFP4, IQ2_XXS, IQ3_XXS, Q2_K_XL, IQ3_S). La innovacion principal es la gestion de memoria: los expertos no activos se mantienen en RAM del sistema o en disco, y solo se cargan en VRAM los que requiere cada token, lo que permite servir modelos de 125B o 280B parametros totales con 4 GB de VRAM.
+KineT-rex no es un modelo entrenado por Blaze-Workshop, sino un runtime de ejecucion. Su arquitectura se divide en dos capas: una capa publica open-core escrita en Python que incluye la CLI (`kinetrex`), la interfaz de terminal basada en ConPTY, la orquestacion de auto-ajuste de hardware (`kinetrex doctor`, `kinetrex fit`), las suites de test, la documentacion y los scripts de empaquetado; y un nucleo cerrado de alto rendimiento compilado dentro de los instaladores `.exe`, que implementa la ejecucion out-of-core nativa de Windows y el formato de paginacion `.ktpack`. El motor se construye sobre un fork personalizado de llama.cpp (MIT, Copyright The ggml authors, con `THIRD_PARTY_NOTICES.md` incluido).
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni procesos de RLHF/DPO, porque el repositorio no incluye model card de los pesos servidos ni detalles de entrenamiento. El runtime incorpora utilidades operativas como `kinetrex doctor` (diagnostico del sistema), `kinetrex pull` (descarga de modelos), `kinetrex chat` (interfaz de chat), comandos `/model`, `/kv`, `/ram clean`, y atajos como Alt+T (presupuesto de razonamiento) y Alt+W (busqueda web). El autor declara soporte para un "thinking budget" configurable, lo que sugiere integracion con modelos que exponen modo de razonamiento.
+El mecanismo clave es la paginacion de pesos desde SSD hacia un pool de memoria acotado, lo que permite que modelos MoE con decenas o cientos de miles de millones de parametros totales, pero con pocos parametros activos por token, se ejecuten en equipos con 4 GB de VRAM y 16 GB de RAM. La documentacion insiste en que la RAM dual-channel (`2x8 GB` emparejadas) es requisito para alcanzar las velocidades de decodificacion anunciadas, ya que el ancho de banda de memoria es el factor limitante. No se dispone de informacion sobre datos de entrenamiento, composicion del dataset ni procesos de RLHF/DPO, porque el proyecto no entrena modelos propios.
 
 ## Capacidades
 
-- Ejecucion local de modelos MoE de gran escala (26B–280B parametros totales) en Windows, con GPU de 4 GB o solo CPU.
-- Gestion de contexto hasta 16k tokens verificados en la tabla de referencia del autor.
-- Seleccion de modelo en caliente dentro del chat mediante `/model`.
-- Control de la ventana KV mediante `/kv` y liberacion de RAM con `/ram clean`.
-- Presupuesto de razonamiento configurable (Alt+T, "thinking budget") para modelos que soportan modo thinking.
-- Busqueda web integrada en el chat (Alt+W).
-- Soporte de cuantizaciones NVFP4, Q2_K_XL, IQ3_S, IQ3_XXS e IQ2_XXS.
-- Modo solo CPU con requisito de AVX2 o AVX-512 en x86_64.
-- Capacidades de generacion de texto, codigo y razonamiento: heredadas del modelo servido, no documentadas de forma independiente en el repositorio.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Ejecucion local de modelos MoE de 26B a 280B parametros totales en Windows con GPU de 4 GB o solo CPU.
+- Interfaz de chat interactiva en terminal con comandos de gestion: `/model`, `/kv`, `/ram clean`, `/rewind`, `/compact`, `/fork` y `/help`.
+- Presupuesto de razonamiento configurable mediante atajo `Alt+T` (thinking budget).
+- Busqueda web integrada mediante `Alt+W`.
+- Entrada de imagenes con enfoque OCR-first mediante `Alt+V`.
+- Snapshots de turno en `/rewind` con anillo en `/slots/0` sobre SSD, sin consumir RAM adicional del pool.
+- Precalentamiento en segundo plano de `/compact` con sincronizacion en vivo del medidor de contexto.
+- Guarda de RAM previa al envio de prompts y alerta de bloqueo si no llegan tokens en 15 segundos.
+- Gestion de cinco modelos curados con alias: Flint 1.1, Qwen4-35B-A3B, Inkling-2-Mini, Qwen3.8-Flash-Next y DeepSeek-V4.1-Coder.
+- Deteccion y ajuste automatico de hardware (`kinetrex doctor`, `kinetrex fit`).
+- Verificacion de integridad de instaladores mediante SHA-256 y enlaces a informes de VirusTotal.
 
 ## Casos de uso
 
-- Evaluacion de modelos MoE de gran escala en portatiles: un desarrollador con una GTX 1650 de 4 GB puede lanzar `kinetrex pull` y `kinetrex chat` para probar modelos de 26B–125B sin alquilar GPU en la nube, usando la cuantizacion IQ3_XXS o Q2_K_XL segun el presupuesto de memoria.
-- Prototipado offline en entornos sin conectividad: la edicion CPU-only (66,92 MiB) permite desplegar el runtime en cualquier PC x86_64 con AVX2 y operar con pesos descargados previamente, util para demos en campo o entornos air-gapped.
-- Analisis de documentos largos: con 16k tokens de contexto verificado y modelos de 5,4B–6B parametros activos, es viable procesar informes, contratos o transcripciones en una sola pasada sin fragmentacion excesiva.
-- Asistencia de codigo en local: modelos como DeepSeek-V4.1-Coder o Qwen3.8-Flash-Next pueden servirse a 3–9,6 t/s para autocompletado y revision de parches en un flujo de trabajo de escritorio, con la latencia suficiente para tareas asincronas.
-- Experimentacion con cuantizaciones extremas: el runtime expone NVFP4, IQ2_XXS e IQ3_XXS, lo que permite medir la degradacion de calidad frente a velocidad en un mismo equipo de referencia (Ryzen 5 5600H + GTX 1650 + 16 GB DDR4).
-- Formacion y docencia: al ser freeware y ejecutable en hardware de consumo, sirve para talleres practicos sobre arquitecturas MoE, offloading de expertos y limites de memoria sin requerir infraestructura institucional.
-- Diagnostico de rendimiento: `kinetrex doctor` y los comandos `/kv` y `/ram clean` permiten perfilar cuellos de botella de VRAM/RAM antes de comprometerse con un modelo mayor.
+- Ejecucion de modelos MoE grandes en portatiles Windows de gama media: con una GTX 1650 de 4 GB y 16 GB de RAM dual-channel, el runtime carga pesos paginados desde SSD y mantiene velocidades de 24-27 t/s en modelos de 35B-40B con cuantizaciones NVFP4 o IQ4_XS, algo inviable con carga completa en VRAM.
+- Desarrollo y pruebas en entornos sin GPU: la edicion CPU-only (34,24 MiB de instalador) permite ejecutar los mismos modelos en cualquier x86_64 con AVX2 o AVX-512, con velocidades de 7-13 t/s segun modelo y cuantizacion, util para validar prompts y flujos antes de pasar a hardware con GPU.
+- Asistentes de codigo locales con contexto largo: DeepSeek-V4.1-Coder (280B/16B activos, IQ2_XXS) se ejecuta a 3,0 t/s en 4k y 2,9 t/s en 16k sobre Tier 3 CUDA Beta, adecuado para tareas de generacion de codigo por lotes o revisiones asincronas donde la latencia no es critica.
+- Flujos de trabajo con razonamiento controlado: el atajo `Alt+T` ajusta el presupuesto de razonamiento, permitiendo limitar el coste computacional en tareas simples y ampliarlo en problemas complejos sin cambiar de modelo.
+- Analisis de documentos con OCR: `Alt+V` activa entrada de imagenes con enfoque OCR-first, util para extraer texto de capturas o escaneos antes de pasarlo al modelo en un mismo flujo de chat.
+- Recuperacion de estado en sesiones largas: `/rewind` con snapshots en SSD y `/compact` con precalentamiento permiten deshacer turnos y compactar contexto sin agotar el pool de RAM, relevante en conversaciones multi-turno extensas sobre hardware limitado.
+- Integracion en pipelines de desarrollo en Windows: la CLI `kinetrex` con subcomandos (`pull`, `chat`, `doctor`, `fit`) y alias de modelos facilita scripting y automatizacion de pruebas de modelos cuantizados en maquinas de desarrollo.
 
 ## Benchmarks y rendimiento
 
-El autor publica throughput medido en un equipo de referencia (Ryzen 5 5600H, GTX 1650 4 GB, 16 GB DDR4):
+Datos publicados en la model card sobre hardware de referencia (AMD Ryzen 5 5600H, 16 GB DDR4 dual-channel, NVIDIA GTX 1650 4 GB VRAM, SSD NVMe PCIe, Windows 11):
 
-| Modelo | Parametros | 4k ctx | 16k ctx | Tier |
+| Modelo | Parametros y cuantizacion | ConPTY 4k / 16k | Bench / CPU Tier 1 | Retencion de calidad |
 |---|---|---|---|---|
-| Flint (NVFP4) | 39,8B total / 2,5B activos | 26,2 t/s | 25,0 t/s | Tier 2 CUDA |
-| Inkling-2-Mini (Q2_K_XL) | 26,4B total / 5,4B efectivos | 14,2 t/s | 13,8 t/s | Tier 1 y 2 |
-| Inkling-2-Mini (IQ3_S) | 26,4B total / 5,4B efectivos | 12,9 t/s | 13,0 t/s | Tier 2 CUDA |
-| Qwen3.8-Flash-Next (IQ3_XXS) | 125B total / 6B activos | 9,6 t/s | 9,4 t/s | Tier 2 CUDA |
-| DeepSeek-V4.1-Coder (IQ2_XXS) | 280B total | 3,0 t/s | 2,9 t/s | Tier 3 (Beta) |
+| Flint 1.1 | 39,8B / 2,5B (NVFP4) | 26,6 t/s / 26,8 t/s | 25,15 t/s bench · 13,38 t/s CPU | 98,7% (suites de codigo) |
+| Qwen4-35B-A3B | 35B / 3B (IQ4_XS) | 24,7 t/s / 24,6 t/s | 22,61 / 22,54 t/s cold bench | 8,2430 WikiText-2 PPL |
+| Inkling-2-Mini | 26,4B / 5,4B (Q2_K_XL) | 14,2 t/s / 13,8 t/s | 8,86 t/s CPU | 98,0% |
+| Inkling-2-Mini | 26,4B / 5,4B (IQ3_S) | 12,9 t/s / 13,0 t/s | 12,22 t/s bench · 7,60 t/s CPU | 99,2% |
+| Qwen3.8-Flash-Next | 125B / 6B (IQ3_XXS) | 9,6 t/s / 9,4 t/s | 9,71 t/s (`--fast`) | 99,4% |
+| DeepSeek-V4.1-Coder | 280B / 16B (IQ2_XXS) | 3,0 t/s / 2,9 t/s | Tier 3 (Beta) CUDA | 280B async coding |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 4 GB suficientes para el Tier 2 CUDA (GTX 1650 o superior) con modelos de hasta 125B totales en cuantizacion IQ3_XXS; el Tier 1 funciona sin GPU.
-- GPU recomendadas: NVIDIA GTX 1650 (4 GB) como minimo verificado; GPUs superiores (RTX 3060, RTX 4090, A100, H100) no han sido verificadas por el autor en la informacion disponible.
-- RAM: 16 GB DDR4 en el equipo de referencia; modelos de 280B en IQ2_XXS se marcan como Tier 3 (Beta) y probablemente requieren mas RAM de la verificada.
-- CPU: x86_64 con AVX2 o AVX-512 para la edicion CPU-only.
-- Cabe en GPU de consumo: si, en GTX 1650 de 4 GB para modelos de hasta 125B totales con cuantizacion agresiva.
-- Despliegue: instalador Windows (CUDA o CPU-only), CLI `kinetrex` con subcomandos `doctor`, `pull` y `chat`. No se documenta soporte para vLLM, TGI, Ollama ni llama.cpp estandar.
-- Latencia y throughput: 3,0–26,2 t/s segun modelo y cuantizacion en el equipo de referencia; el throughput se mantiene practicamente estable entre 4k y 16k de contexto en todos los modelos medidos.
+- Tier 1 (CPU-only): cualquier PC x86_64 moderno con AVX2 o AVX-512 y 16 GB de RAM dual-channel. Instalador de 34,24 MiB. Velocidades de 7,60 a 13,38 t/s segun modelo.
+- Tier 2 (CUDA): NVIDIA GTX 1650 (4 GB VRAM) o superior mas 16 GB de RAM dual-channel. Instalador de 559,30 MiB. Velocidades de 12,9 a 26,8 t/s en los modelos probados.
+- Tier 3 (Beta CUDA): necesario para DeepSeek-V4.1-Coder (280B), con 3,0 t/s a 4k.
+- VRAM estimada: 4 GB es el minimo anunciado; el runtime pagina pesos desde SSD, por lo que la VRAM no escala con el tamano total del modelo.
+- Requisito critico: RAM dual-channel (`2x8 GB` emparejadas); la RAM single-channel reduce el ancho de banda y las velocidades de token/s.
+- Almacenamiento: SSD NVMe PCIe recomendado, dado que el mecanismo out-of-core lee pesos desde disco.
+- Opciones de despliegue: instaladores Windows oficiales (CUDA y CPU-only) con CLI `kinetrex`; el proyecto se basa en un fork de llama.cpp, pero no se documentan integraciones con vLLM, Ollama o TGI.
+- Latencia y throughput: los valores de la tabla de benchmarks son la unica referencia publicada; no hay datos de latencia de primer token.
 
 ## Comparativa con modelos similares
 
-| Runtime / solucion | Modelos soportados | Contexto | Licencia | Offloading a RAM | Windows nativo |
-|---|---|---|---|---|---|
-| KineT-rex | MoE GGUF 26B–280B | hasta 16k verificado | freeware cerrado (`other`) | si, gestion de expertos | si (instalador) |
-| llama.cpp (upstream) | GGUF amplio | configurable | MIT | parcial (capas, no expertos MoE) | via compilacion |
-| Ollama | GGUF curado | configurable | MIT | limitado | si |
-| vLLM | safetensors, FP16/INT | alto | Apache 2.0 | no orientado a consumer | no (Linux) |
+KineT-rex es un runtime, no un modelo, por lo que la comparacion se establece con otras soluciones de ejecucion local de MoE en hardware limitado. No se dispone de datos comparativos publicados frente a alternativas como llama.cpp estandar, Ollama o LM Studio en el mismo hardware de referencia.
 
-No se dispone de comparativa de calidad frente a estos runtimes en la informacion proporcionada.
+| Solucion | Enfoque | Soporte MoE grandes en 4 GB VRAM | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| KineT-rex | Runtime out-of-core propietario sobre fork de llama.cpp, Windows | Si, con paginacion `.ktpack` desde SSD (hasta 280B) | Other (open-core) | Instaladores Windows, repo en HF |
+| llama.cpp | Motor de inferencia GGUF | Parcial, sin paginacion out-of-core nativa documentada | MIT | Multiplataforma, codigo abierto |
+| Ollama | Gestor de modelos sobre llama.cpp | Limitado por VRAM/RAM disponibles | MIT | Multiplataforma |
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye model card tecnica de los pesos servidos: no hay datos de entrenamiento, dataset, tokens ni proceso de alineacion.
-- Licencia `other` sin terminos publicados: no se puede confirmar si el uso comercial esta permitido; el autor lo describe como "closed-source freeware".
-- Codigo cerrado sobre un fork de `llama.cpp`: no es auditable, lo que dificulta su adopcion en entornos regulados o con requisitos de trazabilidad.
-- Solo Windows: no hay soporte documentado para Linux ni macOS.
-- Modelos de 280B marcados como Tier 3 (Beta) con 3,0 t/s: rendimiento bajo para uso interactivo.
-- Riesgo de alucinacion y sesgos: inherente a los modelos servidos; no documentado de forma independiente por el autor.
-- Idiomas soportados: no disponibles; dependen enteramente del modelo cargado.
-- Sin benchmarks de calidad publicados: la seleccion de modelo y cuantizacion debe hacerse por prueba empirica.
-- Los hashes SHA-256 publicados permiten verificar los instaladores, pero no hay firma de codigo ni proceso de release documentado.
-- Fechas del repositorio (creado y actualizado en diciembre de 2026) y nombres de modelos referenciados (Flint, Inkling-2-Mini, Qwen3.8-Flash-Next, DeepSeek-V4.1-Coder) no han podido contrastarse con fuentes independientes en la informacion disponible.
+- El nucleo de ejecucion de alto rendimiento es propietario y se distribuye solo compilado dentro de los instaladores `.exe`; no es auditable ni modificable, a diferencia de la capa CLI publica.
+- La licencia "other" restringe el uso del nucleo propietario a uso personal local y evaluacion, sin telemetria; el uso comercial requiere verificar los terminos exactos, que no se detallan en la informacion disponible.
+- Solo soporta Windows; no hay versiones para Linux o macOS documentadas.
+- El rendimiento depende criticamente de RAM dual-channel y SSD NVMe; en configuraciones single-channel o discos mecanicos las velocidades anunciadas no se cumplen.
+- Las cuantizaciones muy agresivas (IQ2_XXS para 280B, Q2_K_XL para 26B) implican perdida de calidad frente a los pesos originales; la model card reporta retenciones del 98,0% al 99,4% solo para algunos modelos y suites.
+- DeepSeek-V4.1-Coder esta en estado Beta (Tier 3) y a 3,0 t/s, lo que limita su uso interactivo.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion de los modelos subyacentes en la documentacion del runtime.
+- Los modelos referenciados pertenecen a terceros (Blaze-Workshop, ISTA-DASLab) y sus licencias y condiciones son independientes de las de KineT-rex.
+- El repositorio de Hugging Face tiene 0 descargas y 4 likes en el momento de la consulta, lo que indica una adopcion muy temprana y poca validacion externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Blaze-Workshop/KineT-rex
-- Web oficial y benchmarks interactivos: https://kinet-rex.pages.dev
-- GitHub del autor: https://github.com/Blaze-Workshop
+- Repositorio en Hugging Face: https://huggingface.co/Blaze-Workshop/KineT-rex
+- Web oficial y benchmarks interactivos: https://kinet-rex.pages.dev/
+- Codigo open-core (CLI, ConPTY UI, tests, docs, packaging): https://github.com/Blaze-Workshop/KineT-rex
+- Issues, benchmarks y peticiones de funcionalidades: https://github.com/Blaze-Workshop/KineT-rex-Docs/issues
+- Modelo Flint 1.1 NVFP4 GGUF: https://huggingface.co/Blaze-Workshop/Flint-v1.1-NVFP4-GGUF
+- Modelo Qwen4-35B-A3B GGUF: https://huggingface.co/Blaze-Workshop/Qwen4-35B-A3B-GGUF
+- Modelo Inkling-2-Mini GSQ-RCO GGUF: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
+- Modelo Qwen3.8-Flash-Next GSQ-RCO GGUF: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Modelo DeepSeek-V4.1-Flash-1017 GSQ-RCO Coder GGUF: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-Coder-GGUF
+- Informe VirusTotal instalador CUDA: https://www.virustotal.com/gui/file/61a8e0b1bccebdaa1963b5c389e471582af35ecbb97fb908330069b9217ff772
+- Informe VirusTotal instalador CPU-only: https://www.virustotal.com/gui/file/f9005b5343caef972e95f3c0984494d60c1496ae727196157ef48dd3d9ff12ce

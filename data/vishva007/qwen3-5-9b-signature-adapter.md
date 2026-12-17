@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Qwen3.5-9B-Signature-Adapter es un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3.5-9B, publicado por el usuario Vishva007 en Hugging Face. Se trata de un adaptador o modelo derivado de la familia Qwen3.5, orientado a generación de texto y entrenado con la librería Unsloth junto con TRL de Hugging Face, lo que según el autor permitió un entrenamiento aproximadamente el doble de rápido que con un pipeline convencional.
+Qwen3.5-9B-Signature-Adapter es un adaptador LoRA (rango 16, alpha 16) entrenado sobre el modelo base Qwen/Qwen3.5-9B, orientado a la deteccion y localizacion visual de firmas en documentos. Lo publica el usuario Vishva007 (el autor de la model card lo agrupa bajo la coleccion OpenTensorLab) y forma parte de una familia de checkpoints que incluye versiones fusionadas en BF16, cuantizadas en W4A16 y adaptadores para los tamanos 4B y 9B.
 
-El repositorio tiene un tamaño de 0,1 GB, lo que sugiere que se distribuyen únicamente los pesos del adaptador (o una parte de ellos) y no el modelo completo, ya que un modelo de 9B parámetros en safetensors ocuparía del orden de decenas de GB en precisión completa. El modelo base es Qwen3.5-9B, del que se heredan arquitectura, tokenizador y capacidades generales, si bien la model card no documenta la arquitectura ni el contexto de forma explícita.
+El modelo resuelve un problema concreto de document AI: verificar si un rol concreto (Director, Secretario, Solicitante, Firmante Autorizado) ha firmado una pagina, rechazar roles plausibles pero ausentes (hard negatives), descubrir todas las firmas de la pagina y responder preguntas de recuento. La salida es JSON determinista validado con Pydantic, con cajas delimitadoras normalizadas en el rango [0, 1000].
 
-La relevancia de esta ficha es limitada: no hay descargas ni likes, no se especifica el conjunto de datos de entrenamiento, no se publican benchmarks y la model card es prácticamente la plantilla por defecto de Unsloth. Por tanto, muchos campos técnicos deben marcarse como "no disponible". La licencia declarada es Apache 2.0, lo que facilita su uso comercial siempre que se respeten las condiciones de la licencia del modelo base.
+Es relevante porque combina grounding visual con salida estructurada estricta, algo poco habitual en adaptadores pequenos: el repo ocupa 0,1 GB y se puede cargar como LoRA sobre el modelo base en despliegues con vLLM y multi-LoRA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen/Qwen3.5-9B; familia qwen3_5) |
-| Parametros totales | no disponible (modelo base de 9B según su nombre; el adaptador publicado ocupa 0,1 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con transformers y text-generation-inference) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer multimodal (vision-language) sobre Qwen/Qwen3.5-9B; adaptador LoRA |
+| Parametros totales | No disponible (adaptador LoRA r=16, alpha=16; el modelo base es de 9B) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de vLLM usa --max-model-len 16384 |
+| Tipos de cuantizacion | El adaptador se distribuye sin cuantizar; la familia incluye una variante W4A16 del checkpoint fusionado |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. Por el identificador del modelo base (Qwen/Qwen3.5-9B) y la etiqueta `qwen3_5`, se trata de un transformer de la familia Qwen3.5 con aproximadamente 9.000 millones de parámetros, pero no se confirma en la información disponible si incorpora mezcla de expertos (MoE), atención lineal u otras innovaciones. El adaptador se ha entrenado con Unsloth y TRL, herramientas habituales para fine-tuning eficiente (LoRA/QLoRA), aunque no se detalla el método exacto ni el rango de adaptación.
+El adaptador se aplica sobre Qwen/Qwen3.5-9B, un modelo vision-language de la familia Qwen3.5 con pipeline image-text-to-text. El adaptador LoRA tiene rango 16 y alpha 16 (la variante 4B usa rango 16 y alpha 32), lo que permite cargarlo sobre el base sin duplicar pesos y servirlo junto a otros adaptadores mediante --enable-lora en vLLM.
 
-No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o ajuste por preferencias. Tampoco se documentan técnicas de decodificación especulativa, atención lineal ni otras optimizaciones. La única innovación mencionada es el uso de Unsloth para acelerar el entrenamiento "2x", sin más detalle técnico.
+El entrenamiento se realizo con Unsloth sobre el dataset OpenTensorLab/signature-detection-sft. La model card describe cuatro tareas de entrenamiento complementarias: positive_grounding (verificar presencia de un rol y devolver coordenadas), hard_negative_grounding (devolver is_present false y lista vacia ante roles ausentes), open_discovery (localizar todas las firmas de la pagina con su rol) y pure_vqa (preguntas de recuento e inventario de firmantes). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. Las coordenadas se normalizan a [0, 1000] respecto a la imagen en orientacion vertical, por lo que las imagenes deben estar transpuestas por EXIF y rotadas a 0 grados antes de la inferencia.
 
 ## Capacidades
 
-- Generación de texto en inglés (único idioma declarado).
-- Hereda las capacidades del modelo base Qwen3.5-9B, aunque no se documentan explícitamente en la model card.
-- No se confirma soporte de tool calling / function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingüe más allá del inglés.
-- No se confirma capacidad de visión, audio ni modo "thinking".
-- Compatible con text-generation-inference y transformers según las etiquetas del repositorio.
+- Generacion de texto con salida JSON estricta conforme a un esquema Pydantic (answer, is_present, count, signatures con role y bbox_2d).
+- Grounding visual: localizacion de firmas con cajas [xmin, ymin, xmax, ymax] normalizadas en [0, 1000].
+- Verificacion de presencia por rol (positive_grounding) y rechazo de roles ausentes (hard_negative_grounding).
+- Descubrimiento abierto de todas las firmas de una pagina con atribucion de rol.
+- Document VQA: recuento de firmas e inventario de firmantes.
+- Soporte de despliegue en vLLM con LoRA dinamico y en transformers.
+- Capacidad conversacional segun el pipeline declarado (image-text-to-text, conversational).
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, audio ni modo de razonamiento extendido; el ejemplo de vLLM desactiva el thinking con enable_thinking false.
 
 ## Casos de uso
 
-- Prototipado rápido de generación de texto en inglés: al ser un adaptador ligero (0,1 GB) sobre Qwen3.5-9B, permite experimentar con un fine-tuning específico sin descargar pesos adicionales pesados, siempre que se disponga del modelo base.
-- Investigación sobre fine-tuning eficiente: sirve como ejemplo reproducible de entrenamiento con Unsloth y TRL para estudiar cómo afecta un ajuste ligero al comportamiento del modelo base.
-- Evaluación de adaptadores de "firma" o estilo: por el nombre "Signature-Adapter", puede emplearse para probar la personalización de estilo o identidad de salida en inglés, aunque no se documenta el objetivo exacto.
-- Integración en pipelines de transformers: al ser compatible con la librería transformers, puede cargarse en scripts de Python para generación de texto condicionada en entornos de investigación.
-- Despliegue con text-generation-inference: la etiqueta correspondiente sugiere compatibilidad con TGI, útil para servir el modelo en un endpoint HTTP en pruebas internas.
-- Base para experimentos de comparación: permite contrastar el rendimiento del modelo ajustado frente al Qwen3.5-9B original en tareas de generación en inglés, como análisis de estilo o coherencia.
-- Uso educativo: sirve para ilustrar el flujo completo de publicación de un adaptador en Hugging Face con licencia Apache 2.0.
+- Verificacion de contratos y poderes notariales: enviar la pagina al modelo con la consulta "Is the Director signature present?" y consumir is_present y bbox_2d para marcar la zona firmada en el visor documental. El rechazo de hard negatives reduce falsos positivos cuando el rol no aparece.
+- Onboarding KYC y apertura de cuentas: comprobar que el solicitante ha firmado el formulario y localizar la firma para recortarla y almacenarla como evidencia, usando las coordenadas normalizadas para recortar sobre la imagen original.
+- Auditoria de nominas y comprobantes: consultas de recuento ("how many signatures are on this page") con salida JSON validada por Pydantic, integrable en un pipeline de extraccion sin postprocesado fragil.
+- Gestion de facturas y vales multi-firmante: descubrimiento abierto de todas las firmas con su rol asociado para alimentar un sistema de aprobaciones que comprueba que estan todos los firmantes requeridos.
+- Clasificacion de documentos escaneados en lote: servir el adaptador con vLLM y LoRA dinamico sobre una unica GPU, enrutando por el nombre del adaptador en las peticiones del SDK de OpenAI.
+- Control de calidad de digitalizacion: detectar paginas donde falta una firma esperada o donde aparece una firma en un rol no previsto, generando alertas para revision humana.
+- Extraccion estructurada en back-office legal: combinar la respuesta JSON con el esquema Pydantic para persistir directamente en base de datos los campos role y bbox_2d sin parsing adicional.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +54,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica; al tratarse de un adaptador sobre un modelo base de 9B, la VRAM necesaria la determina el modelo base. De forma orientativa, un modelo de 9B en fp16 requiere del orden de 18 GB de VRAM, y en cuantización de 4 bits, alrededor de 5-6 GB, aunque estos valores no están confirmados en la información proporcionada.
-- GPU recomendadas: no disponible. Para el modelo base de 9B serían habituales GPUs con 24 GB o más (RTX 4090, A100, H100), pero no se documenta.
-- ¿Cabe en consumer GPU?: no confirmado. Depende de la cuantización del modelo base, no del adaptador.
-- Opciones de despliegue: transformers y text-generation-inference (según etiquetas). No se confirma compatibilidad con vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita. Como referencia, el adaptador pesa 0,1 GB y se carga sobre Qwen3.5-9B; el checkpoint fusionado en BF16 y la variante W4A16 estan pensados para servir en una sola GPU.
+- GPU recomendadas: no se especifican en la model card. El ejemplo de vLLM con --max-model-len 16384 y la variante W4A16 apuntan a despliegue en GPU de datacenter o workstation con suficiente VRAM para un modelo de 9B.
+- Cabe en GPU consumer: no disponible; depende de la cuantizacion del modelo base, no documentada en la informacion proporcionada.
+- Opciones de despliegue: vLLM (checkpoint fusionado, cuantizado W4A16 o adaptador LoRA con --enable-lora y --max-lora-rank 16), transformers con safetensors. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vishva007/Qwen3.5-9B-Signature-Adapter | no disponible (base 9B) | no disponible | apache-2.0 | Hugging Face, 0 descargas | Adaptador de 0,1 GB sobre Qwen3.5-9B |
-| Qwen/Qwen3.5-9B (modelo base) | 9B (según nombre) | no disponible | no disponible en esta ficha | Hugging Face | Modelo base del que deriva el adaptador |
-| Alternativas de 9B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| Qwen3.5-9B-Signature-Adapter (este) | Adaptador LoRA sobre 9B | No disponible (ejemplo vLLM a 16384) | Deteccion y grounding de firmas | Apache 2.0 | Hugging Face, 0 descargas, 1 like |
+| Qwen3.5-9B-Signature (fusionado BF16) | 9B | No disponible | Igual, mejor precision espacial segun la model card | Apache 2.0 | Hugging Face (coleccion OpenTensorLab) |
+| Qwen3.5-9B-Signature-W4A16 | 9B cuantizado W4A16 | No disponible | Igual, orientado a alto throughput en una GPU | Apache 2.0 | Hugging Face (coleccion OpenTensorLab) |
+| Qwen3.5-4B-Signature-Adapter | Adaptador LoRA sobre 4B | No disponible | Igual, baja latencia y VRAM reducida | Apache 2.0 | Hugging Face (coleccion OpenTensorLab) |
 
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
+No se dispone de comparativas frente a modelos de document AI de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es prácticamente la plantilla por defecto de Unsloth: no documenta dataset, hiperparámetros, método de adaptación ni evaluación.
-- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está verificado.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluación específica para este adaptador.
-- Sesgos conocidos: no documentados. Al heredar el modelo base, puede reproducir sesgos presentes en sus datos de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-9B y las condiciones de atribución.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción ni validación por la comunidad.
-- El tamaño de 0,1 GB indica que no se distribuye el modelo completo; es necesario descargar el modelo base por separado.
-- No se confirma compatibilidad con herramientas de despliegue distintas de transformers y TGI.
-- Fecha de creación futura (2026-11-25) en los metadatos, lo que puede indicar un error de registro o una publicación programada; conviene tratarlo con cautela.
+- El adaptador solo esta entrenado y declarado para ingles; no hay soporte multilingue documentado.
+- La model card advierte de que las imagenes deben estar transpuestas por EXIF y rotadas a 0 grados: las coordenadas se normalizan respecto a la pagina en vertical, por lo que una orientacion incorrecta invalida las cajas.
+- Riesgo de alucinacion en roles plausibles: se mitiga con el entrenamiento en hard negatives, pero no se publican metricas de tasa de falsos positivos.
+- El modelo esta especializado en firmas y documentos; su uso fuera de ese dominio no esta evaluado.
+- No se publican benchmarks, latencias ni requisitos de VRAM verificados.
+- El repositorio tiene 0 descargas y 1 like, y fue creado en noviembre de 2026: no hay evidencia de uso en produccion ni de validacion externa.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B tiene sus propios terminos que deben revisarse antes de desplegar.
+- El adaptador requiere cargar el modelo base; no es un checkpoint autonomo.
+- El ejemplo de vLLM desactiva el modo thinking (enable_thinking false); no se documenta el comportamiento con razonamiento extendido activado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Vishva007/Qwen3.5-9B-Signature-Adapter
+- Modelo en Hugging Face: https://huggingface.co/Vishva007/Qwen3.5-9B-Signature-Adapter
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL (Hugging Face): https://github.com/huggingface/trl
+- Dataset de entrenamiento: https://huggingface.co/datasets/OpenTensorLab/signature-detection-sft
+- Checkpoint fusionado recomendado: https://huggingface.co/OpenTensorLab/Qwen3.5-9B-Signature
+- Variante cuantizada W4A16: https://huggingface.co/OpenTensorLab/Qwen3.5-9B-Signature-W4A16
+- Adaptador 9B en la coleccion OpenTensorLab: https://huggingface.co/OpenTensorLab/Qwen3.5-9B-Signature-Adapter
+- Checkpoint 4B fusionado: https://huggingface.co/OpenTensorLab/Qwen3.5-4B-Signature
+- Adaptador 4B: https://huggingface.co/OpenTensorLab/Qwen3.5-4B-Signature-Adapter
+- Coleccion Qwen3.5 Signature Detection & Visual Grounding: https://huggingface.co/collections/OpenTensorLab/signature-detection

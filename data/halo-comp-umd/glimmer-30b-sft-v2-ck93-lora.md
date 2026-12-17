@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Glimmer 30B SFT v2 ck93 LoRA es un adaptador LoRA de ajuste supervisado (SFT) construido sobre el modelo base multimodal Muse-Glimmer-30B, desarrollado por el equipo halo-comp-umd para la White Circle Halo Competition (pista ft-meta). El adaptador se entrena sobre trazas de agente en un entorno de programacion de videojuegos tipo dungeon, es decir, el modelo aprende a resolver tareas de generacion de codigo dentro de un bucle de agente con herramientas y entorno aislado.
+`glimmer-30b-sft-v2-ck93-lora` es un adaptador LoRA de ajuste supervisado (SFT) publicado por el usuario `halo-comp-umd` sobre el modelo base `meta-models/Muse-Glimmer-30B`, un modelo multimodal de 30.000 millones de parametros. El adaptador se entrena para trazar tareas de agente en un entorno de programacion de videojuegos tipo "dungeon" y se distribuye como checkpoint 93 de una campana de competicion (White Circle Halo Competition, track ft-meta), entrenada con la herramienta Halo.
 
-Tecnicamente se trata de un adaptador de rango 16 con alpha 32 aplicado a las proyecciones de atencion y MLP del modelo de lenguaje, lo que supone un coste de almacenamiento minimo (0,2 GB) frente a los pesos completos del modelo base de 30B parametros. La relevancia practica esta en el salto de rendimiento reportado: el modelo base resuelve el 8,0% de las tareas de evaluacion retenidas, mientras que el checkpoint 93 del SFT alcanza el 39,7%, casi cinco veces mas.
+El problema que aborda es la brecha de rendimiento del modelo base en tareas de resolucion de problemas de codigo con interaccion de agente: segun la model card, el modelo base resuelve el 8,0 % de las tareas de evaluacion, mientras que el adaptador SFT ck93 alcanza el 39,7 %. Se trata, por tanto, de una pieza de investigacion orientada a demostrar la eficacia del ajuste fino con LoRA (r=16, alpha=32) sobre las proyecciones de atencion y MLP del modelo de lenguaje.
 
-El adaptador se publica con licencia Apache 2.0 y se integra directamente con la libreria PEFT, lo que permite cargarlo sobre el modelo base del Hub y fusionarlo para servir un modelo plano. No se dispone de informacion publica sobre la arquitectura interna, la longitud de contexto o los idiomas del modelo base en la informacion proporcionada.
+El adaptador ocupa 0,2 GB en el repositorio y se carga directamente sobre el modelo base en Hugging Face. La licencia declarada es Apache 2.0. No se dispone de informacion sobre arquitectura interna del modelo base, idiomas soportados ni capacidades detalladas mas alla de lo indicado en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptador LoRA (r 16, alpha 32) sobre transformer multimodal Muse-Glimmer-30B; arquitectura interna del base no disponible |
-| Parametros totales | modelo base de 30B; tamano del adaptador no disponible (repo de 0,2 GB) |
-| Parametros activos | no disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (r=16, alpha=32) sobre proyecciones de atencion y MLP del modelo de lenguaje; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible para el adaptador; modelo base de 30B (30.000 millones) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
+| Libreria | peft |
+| Modelo base | `meta-models/Muse-Glimmer-30B` (revision `1297fd7dfeac4598948a5d15886968435c81c2b7`) |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA con rango 16 y alpha 32 sobre las proyecciones de atencion y de las capas MLP del modelo de lenguaje del base Muse-Glimmer-30B. El base es un modelo multimodal (la model card emplea `AutoModelForMultimodalLM` y `AutoProcessor`), aunque no se detalla en la informacion disponible su arquitectura interna, su ventana de contexto ni el volumen de datos con el que fue preentrenado.
+El adaptador aplica LoRA con rango 16 y alpha 32 sobre las proyecciones de atencion y MLP del modelo de lenguaje del backbone `Muse-Glimmer-30B`. El modelo base es multimodal (se carga con `AutoModelForMultimodalLM` y `AutoProcessor`) y tiene 30.000 millones de parametros, aunque la model card no detalla su arquitectura interna (transformer, MoE, hibrido, etc.).
 
-El entrenamiento consiste en un ajuste supervisado (SFT) sobre trazas de agente recogidas en el entorno de programacion de videojuegos tipo dungeon, usando el framework Halo del organizador de la competicion. Se trata del checkpoint 93 de la ejecucion sft-v2. La evaluacion se realizo sobre 100 tareas retenidas (50 monstruos y 50 armas nuevos), con una rollout por tarea y semillas 0, 1 y 2, en 2x H200 y con sandbox landlock. No se especifica en la informacion disponible si hubo RLHF, DPO ni tecnicas de decodificacion especulativa.
+El entrenamiento consistio en SFT supervisado sobre trazas de agente del entorno de programacion de videojuegos "dungeon", realizado con la herramienta Halo para la White Circle Halo Competition (track ft-meta). No se indica el numero de tokens de entrenamiento ni la composicion del dataset. Existe tambien una variante posterior con refuerzo (SFT + GRPO ck22) y una copia fusionada del adaptador (`halo-comp-umd/glimmer-30b-sft-v2-merged`). El adaptador puede fusionarse con `merge_and_unload()` para obtener un modelo plano.
 
 ## Capacidades
 
-- Generacion de codigo en el contexto de un entorno de juego tipo dungeon: el adaptador esta especializado en producir codigo que resuelve tareas del entorno de la competicion.
-- Razonamiento de agente multi-paso: el entrenamiento se basa en trazas de agente, por lo que el modelo aprende a encadenar acciones dentro de un bucle con herramientas.
-- Capacidades multimodales heredadas del base Muse-Glimmer-30B, segun indica el uso de `AutoModelForMultimodalLM` y `AutoProcessor` en la model card; el alcance concreto no esta detallado.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de codigo en el dominio de programacion de videojuegos (entorno dungeon).
+- Trazas de agente multi-paso para resolver tareas de codigo interactivo.
+- Capacidad multimodal heredada del modelo base (el adaptador se carga con `AutoModelForMultimodalLM` y `AutoProcessor`), aunque no se detallan modalidades concretas.
+- Integracion directa con el ecosistema Hugging Face Transformers + PEFT.
+- No se documenta soporte especifico de tool calling, function calling, modo de razonamiento ni capacidades multilingues.
 
 ## Casos de uso
 
-- Generacion de codigo para entornos de juego: el adaptador produce soluciones de codigo para tareas tipo dungeon, lo que lo hace adecuado para prototipar mecanicas de juego o sistemas de misiones generadas por el modelo.
-- Agentes autonomos en sandbox: al haberse entrenado sobre trazas de agente con sandbox landlock, encaja en pipelines donde el modelo ejecuta acciones en un entorno aislado y recibe retroalimentacion.
-- Investigacion en fine-tuning con LoRA: sirve como referencia reproducible de un SFT sobre un base de 30B con PEFT, util para estudiar el efecto del ajuste en tareas de codigo.
-- Evaluacion comparativa de checkpoints: el checkpoint 93 y su variante con GRPO (checkpoint 22) permiten analizar como evoluciona el rendimiento con el entrenamiento y el RL en la misma tarea.
-- Despliegue ligero sobre el base: al ser un adaptador de 0,2 GB, permite servir el modelo fusionado con `merge_and_unload` en infraestructura existente sin duplicar el coste de almacenamiento del base.
-- Reproduccion de competiciones de agentes: el adaptador documenta el flujo completo (entrenamiento, evaluacion con semillas y sandbox) y sirve como punto de partida para participantes en la White Circle Halo Competition.
+- Evaluacion de investigacion en agentes de codigo: el adaptador sirve como referencia reproducible para medir el efecto del SFT sobre un modelo base de 30B en tareas de resolucion de problemas de programacion, con una mejora documentada de 8,0 % a 39,7 % en el conjunto de evaluacion.
+- Programacion de mecanicas de juego en entornos tipo dungeon: el modelo puede generar y depurar codigo para monstruos y armas nuevos, que es precisamente la tarea sobre la que se entreno y evaluo.
+- Generacion de trazas de agente para imitacion: las trazas producidas pueden usarse como datos de entrenamiento para otros adaptadores o para destilar comportamiento en modelos menores.
+- Prototipado de pipelines de RL sobre agentes de codigo: la variante SFT + GRPO ck22 muestra la ruta para combinar SFT con refuerzo, y el adaptador SFT ck93 puede servir como inicializacion.
+- Investigacion en eficiencia de ajuste fino: el adaptador (0,2 GB, r=16) permite estudiar el impacto de LoRA sobre un modelo de 30B sin necesidad de reentrenar el backbone completo.
+- Comparacion de checkpoints en una campana de competicion: util para analizar la curva de aprendizaje entre checkpoints (ck93 frente a ck22 con GRPO) y validar configuraciones de evaluacion con semillas multiples.
 
 ## Benchmarks y rendimiento
 
-Evaluacion retenida de 100 tareas de dungeon (50 monstruos y 50 armas nuevos, 1 rollout por tarea, semillas 0/1/2, 2x H200, sandbox landlock):
+Evaluacion held-out sobre 100 tareas dungeon (50 monstruos nuevos, 50 armas nuevas), 1 rollout por tarea, semillas 0, 1 y 2, sobre 2x H200 con sandbox landlock. Tasa de resolucion media de las 3 semillas (tareas resueltas por semilla entre parentesis):
 
-| Modelo | Tasa de resolucion |
-|---|---|
-| Muse Glimmer 30B (base) | 8,0% |
-| SFT checkpoint 93 (este adaptador) | 39,7% |
-| SFT + GRPO checkpoint 22 | 36,0% |
+| Modelo | Monstruos nuevos (50) | Armas nuevas (50) | Global (100) |
+|---|---|---|---|
+| Base Muse Glimmer 30B | 0,0 % (0 / 0 / 0) | 16,0 % (10 / 5 / 9) | 8,0 % (10 / 5 / 9) |
+| SFT ck93 | 45,3 % (21 / 23 / 24) | 34,0 % (12 / 20 / 19) | 39,7 % (33 / 43 / 43) |
+| SFT + GRPO ck22 | 39,3 % (21 / 19 / 19) | 32,7 % (17 / 16 / 16) | 36,0 % (38 / 35 / 35) |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del base de 30B y de la cuantizacion elegida.
-- GPU recomendadas: la evaluacion se realizo en 2x H200; no se detallan otros perfiles.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: transformers con PEFT (`PeftModel.from_pretrained` y `merge_and_unload`), tal como indica la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El adaptador LoRA ocupa 0,2 GB; el modelo base de 30B debe cargarse ademas en precision bfloat16 (la model card usa `dtype=torch.bfloat16`), lo que implica del orden de 60 GB de VRAM solo para los pesos del backbone, mas overhead de activaciones y contexto.
+- La evaluacion publicada se realizo sobre 2x H200 con sandbox landlock, lo que sugiere un despliegue multi-GPU para inferencia de agente con contexto largo.
+- No cabe en GPU de consumo (RTX 4090, 24 GB) en bfloat16 sin cuantizacion; no se documentan opciones de cuantizacion del backbone.
+- Opciones de despliegue: Transformers + PEFT (carga directa del adaptador), fusion con `merge_and_unload()` para servir como modelo plano; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea dungeon (global) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Glimmer 30B SFT v2 ck93 LoRA | base de 30B + adaptador LoRA | no disponible | 39,7% en 100 tareas de dungeon | Apache 2.0 | Hugging Face |
-| Glimmer 30B SFT + GRPO ck22 | base de 30B + adaptador LoRA | no disponible | 36,0% en la misma evaluacion | no disponible | no disponible |
-| Muse-Glimmer-30B (base) | 30B | no disponible | 8,0% en la misma evaluacion | no disponible | Hugging Face |
+| Base Muse Glimmer 30B | 30B | No disponible | 8,0 % | No disponible | Hugging Face (meta-models) |
+| SFT ck93 (este adaptador) | 30B base + LoRA r=16 | No disponible | 39,7 % | Apache 2.0 | Hugging Face |
+| SFT + GRPO ck22 | 30B base + LoRA | No disponible | 36,0 % | Apache 2.0 | Hugging Face (mismo autor) |
+| SFT v2 merged | 30B (fusionado) | No disponible | No disponible | Apache 2.0 | Hugging Face (`halo-comp-umd/glimmer-30b-sft-v2-merged`) |
 
-No se dispone de informacion sobre otros adaptadores o modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de comparativas con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el adaptador esta entrenado exclusivamente sobre trazas de agente del entorno dungeon de la competicion; su rendimiento fuera de ese dominio no esta evaluado.
-- Rendimiento absoluto limitado: resuelve el 39,7% de las tareas retenidas, por lo que mas de la mitad de las tareas quedan sin resolver en la evaluacion reportada.
-- Sin datos sobre sesgos, alucinacion o comportamiento multilingue: no disponibles en la informacion proporcionada.
-- Dependencia del base: requiere cargar Muse-Glimmer-30B con la revision `1297fd7dfeac4598948a5d15886968435c81c2b7`; cambios en el base pueden romper la compatibilidad del adaptador.
-- Licencia: Apache 2.0 para el adaptador; la licencia del modelo base no se detalla en la informacion disponible y debe verificarse antes de un uso comercial.
-- Sin adopcion publica: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion externa.
-- Reproducibilidad de la evaluacion: los resultados se obtuvieron con una sola rollout por tarea y tres semillas, lo que limita la precision estadistica de la tasa reportada.
+- Especializacion muy estrecha: el adaptador esta entrenado exclusivamente sobre trazas de agente del entorno dungeon y su rendimiento fuera de ese dominio no esta documentado.
+- El modelo base resuelve el 0 % de las tareas de monstruos nuevos; el adaptador mejora hasta el 45,3 %, pero aun falla mas de la mitad de las tareas.
+- Riesgo de alucinacion no evaluado en la model card.
+- No hay informacion sobre sesgos, idiomas soportados ni comportamiento multilingue.
+- La licencia Apache 2.0 se declara para el adaptador; las condiciones del modelo base `meta-models/Muse-Glimmer-30B` no se detallan en la informacion disponible y deben verificarse antes de uso comercial.
+- Requiere cargar el backbone de 30B completo (del orden de 60 GB en bfloat16), lo que limita su despliegue a infraestructura multi-GPU o servidores con VRAM elevada.
+- El adaptador depende de una revision concreta del modelo base (`1297fd7dfeac4598948a5d15886968435c81c2b7`); usar otra revision puede romper la compatibilidad.
+- No se documentan opciones de cuantizacion ni soporte en motores de inferencia de alto rendimiento (vLLM, TGI, llama.cpp).
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/halo-comp-umd/glimmer-30b-sft-v2-ck93-lora
-- Copia fusionada: halo-comp-umd/glimmer-30b-sft-v2-merged (referenciada en la model card, sin URL verificada)
-- Modelo base: meta-models/Muse-Glimmer-30B (referenciado en la model card, sin URL verificada)
-- Framework de entrenamiento Halo: https://github.com/whitecircle/halo
+- Hugging Face (adaptador): https://huggingface.co/halo-comp-umd/glimmer-30b-sft-v2-ck93-lora
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Copia fusionada: https://huggingface.co/halo-comp-umd/glimmer-30b-sft-v2-merged
+- Herramienta Halo: https://github.com/whitecircle/halo

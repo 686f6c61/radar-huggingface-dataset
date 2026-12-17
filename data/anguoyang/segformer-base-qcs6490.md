@@ -2,92 +2,96 @@
 
 ## Resumen
 
-SegFormer Base es un modelo de segmentación semántica basado en transformer, originalmente desarrollado por NVIDIA, que en esta ficha aparece en su variante medida de forma independiente sobre el SoC Qualcomm QCS6490 (kit Dragonwing RB3 Gen 2). El repositorio `anguoyang/segformer-base-qcs6490` no publica pesos ni artefactos compilados: es una tarjeta de medición que documenta el rendimiento del modelo bajo un protocolo uniforme (ONNX en fp32, compilación por defecto de AI Hub, perfil de grafo único) para servir como punto de referencia frente a las variantes cuantizadas ya listadas en el `perf.yaml` de upstream.
+`anguoyang/segformer-base-qcs6490` es una ficha de medicion independiente, no un modelo entrenado por el autor. Reproduce el modelo SegFormer Base para segmentacion semantica de 150 clases (exportado a ONNX con 15.173.068 bytes de pesos) y publica el tiempo de inferencia medido en un dispositivo Qualcomm QCS6490 (Dragonwing RB3 Gen 2 Vision Kit) bajo un protocolo uniforme en fp32.
 
-La relevancia de esta entrada es de naturaleza empírica y de evaluación de despliegue en el borde: aporta un dato concreto de latencia (97,6 ms por imagen de 512×512) sobre hardware embebido Qualcomm, medido con el runtime QNN. No aporta información sobre arquitectura interna, datos de entrenamiento, licencia del modelo original más allá de mencionar Apache-2.0 upstream, ni capacidades más allá de la segmentación semántica de 150 clases.
+El aporte es la referencia fp32 bajo el protocolo del barrido: perfil de grafo unico mediante la API de Qualcomm AI Hub, con compilacion por defecto y sin cuantizacion explicita. El resultado es 97,6 ms (97.599 µs) para una entrada de 1 x 3 x 512 x 512 y una salida de logits de 1 x 150 x 128 x 128. La model card advierte que estas cifras no son directamente comparables con las entradas cuantizadas de `perf.yaml` (0.66.0) del repositorio `qai-hub-models`.
 
-Conviene subrayar que el modelo subyacente es SegFormer Base (segmentación semántica, 150 clases), mientras que el contenido del repositorio es una medición de terceros. Cualquier evaluación de calidad del modelo debe remitirse a la documentación original de SegFormer; esta ficha describe lo que el repositorio efectivamente contiene.
+El repositorio no contiene pesos ni artefactos compilados: solo numeros y metodo. La licencia del modelo original es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SegFormer (transformer de segmentación semántica); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | no disponible (el ONNX exportado ocupa 15.173.068 bytes) |
+| Arquitectura | SegFormer Base (transformer jerarquico para segmentacion semantica) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; entrada 1×3×512×512) |
-| Tipos de cuantizacion | la medición usa fp32 ONNX sin cuantización explícita; upstream lista variantes cuantizadas en `perf.yaml` 0.66.0 |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (licencia upstream del modelo); la tarjeta publica solo números y método, sin pesos |
-| Formato de pesos | no se publican pesos; el artefacto medido es ONNX exportado desde `qai-hub-models` 0.66.0 |
+| Longitud de contexto | no aplica (modelo de vision; entrada 512 x 512) |
+| Tipos de cuantizacion | fp32 ONNX (sin cuantizacion explicita en esta medicion) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (modelo original); la ficha no declara licencia propia |
+| Formato de pesos | ONNX (15.173.068 bytes); no se publican los pesos en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de identificarlo como SegFormer Base para segmentación semántica con 150 clases de salida. SegFormer es una familia de transformers jerárquicos con decoder ligero, pero esta ficha no puede confirmar detalles de capas, atención ni composición del dataset de entrenamiento a partir de la información proporcionada.
+SegFormer es un transformer jerarquico para segmentacion semantica que combina un encoder tipo Mix Transformer (MiT) con un decoder ligero basado en MLP. El modelo evaluado produce logits para 150 clases sobre una entrada de 512 x 512, con salida de 128 x 128.
 
-Lo que sí documenta el repositorio es el procedimiento de medición: exportación a ONNX desde la definición `segformer_base` de `qai-hub-models` 0.66.0, compilación con opciones por defecto de Qualcomm AI Hub (sin cuantización explícita) y perfilado de grafo único mediante `submit_inference_job(..., profile=True)`. El número reportado es `execution_summary.estimated_inference_time`, una estimación por grafo y no una latencia extremo a extremo de aplicación. Los identificadores de trabajo son `j578qmvqp` (compilación) y `j5mlj7vyg` (perfil).
+No se proporciona informacion sobre el entrenamiento del modelo original en la ficha: ni numero de tokens, ni composicion del dataset, ni si hubo ajuste con RLHF o DPO. El trabajo publicado consiste en la exportacion a ONNX desde la definicion `segformer_base` de `qai-hub-models` 0.66.0 y el perfilado en el dispositivo con QNN.
 
 ## Capacidades
 
-- Segmentación semántica densa con 150 clases de salida (forma de salida 1×150×128×128 para entrada 512×512).
-- Procesamiento de imágenes RGB de 512×512 píxeles.
-- Ejecución en hardware Qualcomm QCS6490 mediante el runtime QNN.
-- No se documentan capacidades de generación de texto, código, matemáticas, tool calling, agentes ni multimodalidad de lenguaje.
-- No se documentan capacidades multilingües.
+- Segmentacion semantica densa de imagenes con 150 clases.
+- Entrada de imagen RGB de 512 x 512 y salida de logits por pixel a 128 x 128.
+- Ejecucion en hardware Qualcomm QCS6490 mediante el runtime QNN.
+- Exportacion a ONNX para despliegue en edge.
+- No se documentan capacidades de generacion de texto, codigo, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Segmentación semántica en el borde: el modelo puede ejecutarse en el kit Dragonwing RB3 Gen 2 (QCS6490) con una latencia estimada de 97,6 ms por imagen de 512×512, adecuada para aplicaciones de visión embebida con requisitos de tiempo real moderados.
-- Referencia de rendimiento para cuantización: sirve como punto de comparación fp32 frente a las variantes cuantizadas de SegFormer Base listadas en `perf.yaml`, permitiendo cuantificar la ganancia de las versiones INT8/INT16 en el mismo SoC.
-- Validación de pipelines de despliegue: útil para verificar que una cadena de exportación ONNX → compilación AI Hub → perfil QNN produce resultados coherentes antes de pasar a producción.
-- Selección de hardware para visión embebida: el dato de latencia permite estimar si el QCS6490 cubre los requisitos de un caso de segmentación (por ejemplo, vehículos autónomos ligeros, robótica de bajo consumo o inspección industrial) frente a alternativas.
-- Reproducibilidad de benchmarks: al documentar jobs, fecha y método, permite a otros equipos replicar la medición y auditar la comparabilidad entre modelos del mismo barrido.
-- Evaluación comparativa entre modelos de segmentación: dentro del conjunto `qcs-model-zoo` (28 modelos, 14 categorías), esta entrada aporta el punto de referencia de SegFormer Base para decisiones de arquitectura en despliegues Qualcomm.
+- Segmentacion de escenas en dispositivos edge: el modelo procesa una imagen de 512 x 512 en 97,6 ms en un QCS6490, lo que permite clasificar regiones en tiempo casi interactivo en camaras o kits de vision integrados.
+- Vision por computador en robotica movil: la salida de 150 clases a 128 x 128 sirve para distinguir superficies, obstaculos y objetos en plataformas con presupuesto de computo limitado.
+- Analisis de imagenes en drones o dispositivos de campo: al ejecutarse con QNN sobre un SoC de bajo consumo, es adecuado para tareas de segmentacion donde no hay GPU dedicada.
+- Pipeline de preprocesado para modelos posteriores: los mapas de segmentacion pueden alimentar etapas de deteccion, conteo o medicion de areas en aplicaciones industriales.
+- Evaluacion comparativa de despliegue: la ficha sirve como referencia fp32 para comparar variantes cuantizadas del mismo modelo en el mismo dispositivo.
+- Prototipado de aplicaciones de vision en Qualcomm AI Hub: el flujo de compilacion y perfilado documentado permite reproducir la medicion y validar latencias antes de integrar el modelo en una aplicacion final.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
 | Tiempo de inferencia estimado | 97,6 ms (97.599 µs) |
-| Entrada | 1 × 3 × 512 × 512 |
-| Salida | logits de clase 1 × 150 × 128 × 128 |
+| Entrada | 1 x 3 x 512 x 512 |
+| Salida | logits de clase 1 x 150 x 128 x 128 |
 | Dispositivo | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
 | Runtime | QNN |
-| Precisión | fp32 ONNX, compilación por defecto de AI Hub (sin cuantización explícita) |
-| Fecha de medición | 2026-11-20 |
+| Precision | fp32 ONNX, compilacion por defecto de AI Hub |
+| Fecha de medicion | 2026-11-20 |
+| IDs de job | compilacion `j578qmvqp`, perfilado `j5mlj7vyg` |
 
-No se han publicado resultados de benchmarks de calidad (mIoU, precisión por clase, etc.) en la información disponible. El único dato de rendimiento es la latencia de inferencia anterior, que corresponde a una estimación por grafo y no a latencia extremo a extremo.
+La cifra corresponde a `execution_summary.estimated_inference_time` de un perfil de grafo unico, no a la latencia extremo a extremo de una aplicacion. No se publican resultados de benchmarks de calidad (mIoU, MMLU u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo medido: Qualcomm QCS6490 en el kit Dragonwing RB3 Gen 2 Vision Kit.
-- Runtime: QNN (Qualcomm Neural Network), a través de Qualcomm AI Hub.
-- Precisión medida: fp32 ONNX; no se reportan requisitos de VRAM (el destino es un SoC embebido, no una GPU de escritorio).
-- No se dispone de datos de VRAM, GPU recomendadas, latencia en GPU de consumo ni throughput para este repositorio.
-- Opciones de despliegue documentadas: exportación ONNX desde `qai-hub-models` y compilación/perfilado vía Qualcomm AI Hub; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión embebido en este contexto).
+- Dispositivo de referencia: Dragonwing RB3 Gen 2 Vision Kit con SoC Qualcomm QCS6490.
+- Runtime: QNN, con compilacion mediante la API de Qualcomm AI Hub.
+- Precision evaluada: fp32 ONNX sin cuantizacion explicita.
+- VRAM estimada: no disponible (el modelo se ejecuta en un SoC edge, no en GPU de escritorio).
+- GPU recomendadas: no disponible; el caso de uso documentado es el acelerador integrado del QCS6490.
+- Opciones de despliegue: Qualcomm AI Hub (compilacion y perfilado), runtime QNN; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 97,6 ms por imagen de 512 x 512 en el dispositivo de referencia. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SegFormer Base (esta medición, fp32) | no disponible | 512×512 | 97,6 ms en QCS6490 (QNN) | Apache-2.0 (upstream) | Solo números y método; sin pesos |
-| Variantes cuantizadas de SegFormer Base en `perf.yaml` 0.66.0 | no disponible | no disponible | entradas RB3 en `perf.yaml`; no comparables directamente según el autor | Apache-2.0 (upstream) | Listadas en `perf.yaml` upstream |
-| Otros modelos del barrido `qcs-model-zoo` (28 modelos, 14 categorías) | varía | varía | medidos con el mismo arnés uniforme | varía | Números y método en el repositorio del barrido |
+| SegFormer Base (esta medicion, fp32) | no disponible | imagen 512 x 512 | 97,6 ms en QCS6490 | Apache-2.0 | ficha de medicion, sin pesos |
+| SegFormer Base cuantizado (entradas de `perf.yaml` 0.66.0) | no disponible | imagen 512 x 512 | no disponible en esta ficha | Apache-2.0 | `qai-hub-models` |
+| Otras variantes de SegFormer (B0-B5) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face / `qai-hub-models` |
 
-No se dispone de datos suficientes para comparar con alternativas de segmentación fuera del conjunto medido por el autor.
+La model card indica que las entradas cuantizadas de `perf.yaml` no son directamente comparables con esta medicion fp32. No se dispone de cifras de otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no publica pesos ni artefactos compilados: es una tarjeta de medición, no un modelo distribuible.
-- El dato de latencia es una estimación por grafo (`estimated_inference_time`), no una latencia extremo a extremo de aplicación; no debe usarse como métrica de producción sin validación adicional.
-- El autor advierte explícitamente que la medición fp32 no es directamente comparable con las entradas cuantizadas de `perf.yaml`.
-- No se documentan sesgos, tasas de alucinación ni limitaciones de idioma; al ser un modelo de visión, el riesgo relevante es el sesgo del dataset de entrenamiento original de SegFormer, no descrito aquí.
-- No se dispone de información sobre restricciones adicionales de licencia para uso comercial más allá de la mención a Apache-2.0 upstream; conviene verificar la licencia del modelo original antes de un uso comercial.
-- No hay datos de calidad (mIoU, precisión) que permitan evaluar la idoneidad del modelo para una tarea concreta.
-- La fecha de creación del repositorio (2026-11-19) y la de medición (2026-11-20) figuran en la información proporcionada; verificar su coherencia con el calendario real antes de citarlas.
+- La ficha no publica pesos ni artefactos compilados; solo numeros y metodo.
+- La medicion es un perfil de grafo unico y no representa la latencia extremo a extremo de una aplicacion.
+- El resultado en fp32 no es comparable con las entradas cuantizadas de `perf.yaml`.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma.
+- La licencia Apache-2.0 corresponde al modelo original; la ficha no declara una licencia propia para los datos publicados.
+- El modelo esta orientado a segmentacion semantica de 150 clases; no cubre generacion de texto ni otras tareas.
+- El rendimiento depende del dispositivo y del runtime QNN; no se garantizan las mismas cifras en otro hardware.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anguoyang/segformer-base-qcs6490
-- Colección de mediciones `qcs-model-zoo`: https://github.com/anguoyang/qcs-model-zoo
-- Seguimiento del barrido `qcs-bench`: https://github.com/anguoyang/qcs-bench
+- Hugging Face: https://huggingface.co/anguoyang/segformer-base-qcs6490
+- Repositorio de la coleccion medida: https://github.com/anguoyang/qcs-model-zoo
+- Seguimiento del barrido: https://github.com/anguoyang/qcs-bench
+- Solicitudes de evaluacion: https://forwarddeployedge.com/solutions/evaluation/

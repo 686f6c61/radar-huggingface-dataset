@@ -2,102 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF es una cuantización GGUF publicada por DavidAU sobre el modelo base ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF, a su vez derivado de la familia Qwen3.8-Flash-Next. Se trata de un modelo de mezcla de expertos (MoE) con 120 000 millones de parámetros declarados en la model card y 176 943 899 520 parámetros según los metadatos del Hub, con 512 expertos y 10 activados por token. El repositorio ocupa 139,5 GB e incluye cuantizaciones de tipo Unsloth UD desde IQ1_S hasta BF16, además de una capa de personalización denominada Turbo Brilliance V2.0.
+Qwen3.8-Flash-Next-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF es una cuantizacion GGUF de un modelo de lenguaje y vision de tipo mixture-of-experts (MoE) de aproximadamente 120.000 millones de parametros, publicado por el usuario DavidAU sobre el modelo base ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF. El modelo combina una arquitectura MoE de 512 expertos con 10 activados por token, capacidades multimodales (image-text-to-text) y una capa de personalizacion propietaria denominada Turbo-Brilliance V2.0 que anade 27 modos de razonamiento, 27 modos instruct y 9 modos Xhigh, ademas de un sistema de "AI Constructs" seleccionables desde el prompt.
 
-El valor diferencial del modelo no está en la arquitectura base, sino en el sistema Turbo Brilliance: 27 modos de razonamiento, 27 modos de instrucción y 9 modos de razonamiento xhigh, junto con lo que el autor llama "AI Constructs" (15 en total, entre ellos Agent, Coder, Brainstorm, Business y Universal Teacher). Estos constructos se activan mediante palabras clave en el prompt o en la API y modifican el comportamiento del modelo antes de que empiece a generar, con el objetivo declarado de reducir tokens de pensamiento y mejorar la calidad de la respuesta.
+El modelo resuelve el problema de adaptar un modelo de gran escala a tareas concretas sin reentrenamiento: los modos y constructos se activan en tiempo de inferencia mediante palabras clave en el prompt o en la API, reduciendo tokens de razonamiento en modos instruct y aumentando el foco en tareas especificas (codigo, negocio, docencia, agentes). Su relevancia actual radica en que ofrece pesos cuantizados en un rango muy amplio (desde IQ1_S hasta BF16) con cuantizacion mixta GSQ-RCO de ISTA-DASLab, lo que permite ejecutarlo en GPUs de consumo desde 12 GB de VRAM y en configuraciones multigpu de mayor capacidad.
 
-Es relevante ahora porque combina un modelo MoE multimodal de gran escala con un sistema de control de comportamiento en tiempo de inferencia, empaquetado en GGUF para despliegue local. La licencia Apache 2.0 y la compatibilidad con endpoints estándar facilitan su evaluación en pipelines existentes, aunque conviene tratar con cautela las afirmaciones de rendimiento del autor, que no vienen acompañadas de benchmarks reproducibles en la información disponible.
+La licencia es Apache 2.0 y el modelo declara soporte para 16 idiomas, incluyendo espanol, con pipeline de imagen-texto a texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts), 512 expertos, 10 activos por token; multimodal image-text-to-text |
-| Parametros totales | 176 943 899 520 (metadatos Hub); la model card declara 120B |
-| Parametros activos | 10 de 512 expertos por token (número absoluto de parámetros activos no disponible) |
+| Arquitectura | Transformer MoE (mixture of experts), multimodal image-text-to-text |
+| Parametros totales | 176.943.899.520 (metadatos del Hub); la model card indica 120B con 512 expertos |
+| Parametros activos | 10 expertos activados por token (numero de parametros activos no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Unsloth UD desde IQ1_S hasta BF16; GSQ-RCO (mixed-precision, imatrix) |
+| Tipos de cuantizacion | GGUF: IQ1_S, IQ3_S, BF16 y cuantizaciones Unsloth UD intermedias (rango completo IQ1_S a BF16); cuantizacion mixta GSQ-RCO |
 | Idiomas soportados | ar, zh, en, fr, de, hi, id, it, ja, ko, pl, pt, ru, es, th, vi |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repo) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 139,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de mezcla de expertos con 512 expertos y 10 activados por token, según la model card. El pipeline declarado es image-text-to-text, lo que implica capacidad multimodal de entrada (visión). El modelo base es ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF, una cuantización mixta de precisión con GSQ-RCO (técnica de ISTA-DASLab) que, según el autor, alcanza rendimiento cercano a BF16 en el cuantizado IQ3_S, con un ajuste de cuantización que describe como más fuerte que QAT. El autor afirma que el modelo conserva "SOTA BF16 performance" en IQ3_S.
+El modelo base es un transformer de tipo mixture-of-experts con 512 expertos y 10 activados por token, segun la model card. La variante publicada por DavidAU es una cuantizacion GGUF realizada con el esquema GSQ-RCO de ISTA-DASLab, que la model card describe como una cuantizacion mixta de precision ajustada que, segun el autor, alcanza rendimiento cercano a BF16 en el cuant IQ3_S. El modelo conserva la torre de vision del modelo base para tareas image-text-to-text.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. La innovación destacable es el sistema Turbo Brilliance V2.0, que actúa en tiempo de inferencia: inyecta instrucciones de sistema específicas según palabras clave del prompt para enfocar el modelo hacia un tipo de tarea (razonamiento, instrucción, constructo AGI) y, según el autor, reduce los tokens de pensamiento en modos de instrucción hasta cero. El autor menciona también un sistema de ayuda interactiva activado escribiendo "help" en un chat nuevo, y soporte de "hot swap" entre cuantizaciones Unsloth UD.
+Sobre el modelo cuantizado se aplica la capa Turbo-Brilliance V2.0, un sistema de prompting estructurado que incluye 27 modos de razonamiento, 27 modos instruct, 9 modos Xhigh y 15 "AI Constructs" (entre ellos Brainstorm, Business, Universal Teacher, Agent y Coder). Estos constructos se activan mediante palabras clave en el prompt o en la API y modifican el comportamiento del modelo antes de que genere tokens. La model card menciona tambien un sistema de ayuda interactiva que se invoca escribiendo "help" en un chat nuevo. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en 16 idiomas declarados.
-- Razonamiento con modos explícitos de pensamiento (27 modos de razonamiento y 9 modos xhigh), activables por prompt o API.
-- Modos de instrucción sin tokens de pensamiento (27 modos), orientados a respuestas directas.
-- Capacidad multimodal de entrada: pipeline image-text-to-text, con soporte de visión e imágenes.
-- Constructos especializados ("AI Constructs"): Agent, Coder, Brainstorm, Brainstorm Business, Universal Teacher, entre otros, que preconfiguran el comportamiento del modelo.
-- Razonamiento multi-paso y uso como agente, según el constructo Agent declarado por el autor.
-- Generación de código a través del constructo Coder.
-- Compatibilidad con endpoints estándar (tag endpoints_compatible), lo que facilita su integración en APIs.
-- Sistema de ayuda interactiva integrado en el propio modelo.
+- Generacion de texto y razonamiento en modo extendido, con 27 modos de razonamiento y 9 modos Xhigh seleccionables.
+- Modos instruct con cero tokens de razonamiento, orientados a respuestas directas.
+- Capacidades multimodales de vision: pipeline image-text-to-text, con soporte de entrada de imagen y texto.
+- Generacion de codigo, potenciada por el constructo Coder.
+- Soporte de agentes y razonamiento multi-paso mediante el constructo Agent.
+- Capacidades multilingues en 16 idiomas, incluido el espanol.
+- Constructos especializados: Brainstorm, Brainstorm Business, Universal Teacher, Agent y Coder.
+- Sistema de ayuda interactiva integrado en el modelo (invocable con "help").
+- Compatibilidad con endpoints y protocolos de cambio de palabras clave de vLLM, segun la model card.
+- Intercambio en caliente de cuantizaciones (hot-swap) entre IQ1_S y BF16 en el ecosistema Unsloth UD.
 
 ## Casos de uso
 
-- Asistencia conversacional multi-turno: el modelo mantiene conversaciones largas en 16 idiomas y permite cambiar de modo (razonamiento o instrucción) según la fase de la conversación, lo que resulta útil en atención al cliente con mezcla de consultas simples y complejas.
-- Generación de código en pipelines de desarrollo: el constructo Coder y los modos de instrucción sin tokens de pensamiento permiten respuestas de código directas, integrables en asistentes de IDE o revisiones automatizadas.
-- Agentes autónomos de múltiples pasos: el constructo Agent y la compatibilidad con endpoints permiten orquestar tareas encadenadas (búsqueda, cálculo, redacción) con un solo modelo servido por API.
-- Análisis de documentos con imágenes: al ser image-text-to-text, puede procesar capturas, diagramas o formularios junto con texto, por ejemplo en extracción de datos de facturas o informes escaneados.
-- Docencia y explicaciones didácticas: el constructo Universal Teacher está pensado para generar explicaciones adaptadas a distintos niveles, útil en plataformas de formación.
-- Ideación y planes de negocio: los constructos Brainstorm y Brainstorm Business permiten generar borradores estructurados de planes, propuestas o lluvias de ideas con un formato preconfigurado.
-- Despliegue local en hardware de consumo: las cuantizaciones IQ1_S a IQ3_S permiten ejecutar el modelo en GPUs de 12 GB o más, según el autor, lo que habilita prototipos en estaciones de trabajo sin clúster.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en varios idiomas (16 declarados) y activar modos instruct para respuestas directas sin tokens de razonamiento, lo que reduce coste y latencia en produccion.
+- Generacion de codigo en produccion: el constructo Coder y los modos de razonamiento permiten integrar el modelo en pipelines de CI/CD para revision de codigo, generacion de tests y explicacion de errores, con la ventaja de poder ejecutarse en GPUs de 12 GB o mas segun la model card.
+- Analisis de documentos con imagenes: al ser un modelo image-text-to-text, puede procesar capturas, diagramas o documentos escaneados y extraer texto o responder preguntas sobre ellos.
+- Asistencia educativa: el constructo Universal Teacher esta disenado para explicar conceptos y guiar al usuario paso a paso, util en plataformas de formacion.
+- Automatizacion de agentes: el constructo Agent y los modos de razonamiento multi-paso permiten construir flujos con llamadas a herramientas y planificacion de tareas.
+- Generacion de planes de negocio y analisis: el constructo Business esta orientado a tareas de planificacion y analisis empresarial, segun los ejemplos de la model card.
+- Despliegue en entornos con VRAM limitada: las cuantizaciones IQ1_S e IQ3_S permiten ejecutar el modelo en GPUs de consumo desde 12 GB, con la posibilidad de hacer hot-swap a cuantizaciones mayores cuando haya mas memoria disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye únicamente cifras de velocidad declaradas por el autor, no verificables de forma independiente:
-
-| Escenario | Rendimiento declarado |
-|---|---|
-| 46 GB en 2 GPUs con offload a RAM | 17 t/s |
-| Offload completo a GPUs | 60-90 t/s (según configuración) |
-| RTX 6000 (96 GB VRAM) | 150 t/s (estimado por el autor) |
-| Preload de constructos | 1000+ t/s |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye estimaciones de velocidad: 17 t/s con 46 GB repartidos en 2 GPUs con offload a RAM, 60-90 t/s con offload completo a GPUs y aproximadamente 150 t/s estimados en una RTX 6000 de 96 GB de VRAM. No se proporcionan resultados de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo completo ocupa 139,5 GB; las cuantizaciones IQ1_S e IQ3_S reducen sustancialmente el peso, y el autor afirma que el modelo puede ejecutarse en GPUs de 12 GB en adelante con las cuantizaciones más agresivas.
-- GPUs recomendadas: RTX 6000 (96 GB) para rendimiento alto; configuraciones multi-GPU (por ejemplo, 2 GPUs con 46 GB en total y offload a RAM) para cuantizaciones intermedias; A100 y H100 para despliegue en servidor con cuantizaciones mayores o BF16.
-- GPU de consumo: sí, en tarjetas de 12 GB o más con cuantizaciones IQ1_S/IQ2/IQ3, según el autor; el rendimiento será limitado y dependerá del offload.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints (el autor menciona VLLM y protocolos de cambio de palabra clave); vLLM y TGI no están confirmados para este GGUF en la información disponible.
-- Latencia y throughput: ver tabla de la sección anterior; son cifras declaradas por el autor, no medidas independientes.
+- VRAM estimada: el repo completo ocupa 139,5 GB; la model card indica que el modelo puede ejecutarse en GPUs de 12 GB o superiores usando cuantizaciones bajas (IQ1_S, IQ3_S).
+- GPU recomendadas: RTX 6000 (96 GB) con aproximadamente 150 t/s estimados; configuraciones multigpu para cuantizaciones mayores; GPUs de consumo desde 12 GB para cuantizaciones bajas.
+- Cabe en GPU de consumo: si, segun la model card, desde 12 GB de VRAM con cuantizaciones IQ1_S o IQ3_S.
+- Opciones de despliegue: llama.cpp y derivados (formato GGUF), Ollama, vLLM (la model card menciona protocolos de cambio de palabras clave de vLLM), y endpoints compatibles.
+- Latencia y throughput: 17 t/s con 46 GB en 2 GPUs con offload a RAM; 60-90 t/s con offload completo a GPUs; aproximadamente 150 t/s estimados en RTX 6000 de 96 GB. Los valores dependen de la configuracion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Turbo-Brilliance-50x (este) | 176,9B (MoE, 10/512 expertos) | no disponible | Apache 2.0 | GGUF | Sistema Turbo Brilliance con 27+27+9 modos y 15 constructos |
-| Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-50x (DavidAU) | mismo base | no disponible | Apache 2.0 | GGUF | Variante "uncensored" del mismo autor |
-| Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct (DavidAU) | 27B | no disponible | Apache 2.0 | GGUF | Versión menor de la misma familia Turbo Brilliance |
-| Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO (DavidAU) | 35B (MoE, 3B activos) | no disponible | Apache 2.0 | GGUF | Generación posterior, más ligera |
+| Qwen3.8-Flash-Next-Turbo-Brilliance-50x (este) | 176.943.899.520 totales (model card: 120B, 512 expertos, 10 activos) | no disponible | apache-2.0 | GGUF | Multimodal, modos y constructos Turbo-Brilliance |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (base) | no disponible | no disponible | no disponible | GGUF | Modelo base cuantizado sin capa Turbo-Brilliance |
+| DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | GGUF | Variante "heretic" del mismo autor |
+| DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF | no disponible | no disponible | no disponible | GGUF | Variante de 27B del mismo autor, menor tamano |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes; la comparación se limita a parámetros, licencia y formato.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Las afirmaciones de rendimiento (SOTA en IQ3_S, velocidad de 150 t/s, reducción extrema de tokens) provienen del autor y no están respaldadas por benchmarks reproducibles en la información disponible.
-- Existe una discrepancia entre los 120B declarados en la model card y los 176,9B de los metadatos del Hub; conviene verificar el tamaño real antes de planificar el despliegue.
-- No se dispone de información sobre la longitud de contexto, lo que impide garantizar conversaciones largas o procesamiento de documentos extensos.
-- El sistema Turbo Brilliance depende de palabras clave y constructos definidos por el autor; su comportamiento puede ser inconsistente fuera de los casos documentados y requiere pruebas propias.
-- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; no se documentan medidas específicas de mitigación.
-- Los sesgos no están documentados en la información proporcionada; al ser un derivado de Qwen, pueden heredarse sesgos del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero las modificaciones del autor (constructos, modos) no cuentan con documentación técnica detallada que garantice su estabilidad en producción.
-- El tamaño del repo (139,5 GB) y la necesidad de offload en configuraciones modestas implican latencias altas y consumo elevado de RAM.
-- La fecha de creación (2026-10-13) y la nomenclatura "Qwen3.8-Flash-Next" no permiten confirmar la procedencia exacta del modelo base a partir de la información disponible.
+- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; el autor describe el modelo como "non-heretic" en la coleccion, pero no hay datos objetivos al respecto.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion.
+- Los modos y constructos Turbo-Brilliance son personalizaciones del autor sin evaluacion independiente publicada; su efecto real sobre la calidad no esta verificado.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que limita la planificacion de cargas con ventanas largas.
+- La licencia Apache 2.0 permite uso comercial, pero las modificaciones y constructos anadidos por el autor no tienen documentacion de procedencia ni de entrenamiento.
+- El modelo base es una cuantizacion GSQ-RCO; la model card afirma rendimiento cercano a BF16 en IQ3_S, pero no hay benchmarks que lo respalden.
+- El tamano del repo (139,5 GB) y las cuantizaciones bajas implican perdida de precision no cuantificada en la informacion disponible.
+- La model card contiene afirmaciones de marketing ("consciousness", "AGI Constructs") que no deben interpretarse como capacidades verificadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DavidAU/Qwen3.8-Flash-Next-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
 - Perfil del autor: https://huggingface.co/DavidAU
-- Colección Turbo Brilliance: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct
-- Variante uncensored: https://huggingface.co/DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF
-- Versión 27B no herética: https://huggingface.co/DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF
-- Versión 27B herética: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF
-- Qwen4-35B-A3B Turbo Brilliance V2.0: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF
+- Coleccion Turbo Brilliance: https://huggingface.co/collections/DavidAU/turbo-brilliance-ai-constructs-50x-reasoning-instruct
+- Variante Heretic 180B: https://huggingface.co/DavidAU/Qwen3.8-Flash-Next-Abliterated-Uncensored-Turbo-Brilliance-50x-Reasoning-Instruct-GSQ-RCO-GGUF
+- Variante 27B: https://huggingface.co/DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF
+- Variante Qwen4-35B-A3B: https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF
+- FAQs del autor: https://huggingface.co/DavidAU/support

@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Rethink-Model es un modelo publicado en Hugging Face por el usuario WeiChow bajo la identificacion `WeiChow/Rethink-Model`. La model card asociada contiene unicamente la declaracion de licencia (`apache-2.0`) y carece de cualquier descripcion funcional, arquitectonica o de entrenamiento. El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha (8 de octubre de 2026), lo que indica que no ha tenido difusion ni validacion por parte de la comunidad.
+Rethink-Model es un repositorio de checkpoints publicado por WeiChow que acompaña al artículo "Rethinking On-Policy Distillation in Diffusion Models: Phenomenology and Insights" (PrefixOPD). No es un modelo generativo independiente, sino una colección de 78 paquetes de adaptadores LoRA y edit-adapter (7,188 GB, 218 archivos) organizados por rol, backbone, ruta de tarea y variante de entrenamiento, pensados para reproducir experimentos de destilación on-policy en modelos de difusión.
 
-No es posible determinar a partir de la informacion disponible que problema resuelve el modelo, que arquitectura emplea, cual es su tamano, su longitud de contexto o sus idiomas de entrenamiento. La busqueda web realizada no ha devuelto ningun resultado relacionado con el modelo: los enlaces recuperados corresponden a medios de prensa italianos sin vinculacion alguna con el proyecto.
+Los adaptadores se montan sobre dos backbones fijados: SD3.5-Medium de Stability AI (44 checkpoints) y la versión original no-Turbo de Z-Image de Tongyi-MAI (34 checkpoints). Incluye profesores especialistas de SFT y de RL, estudiantes de destilación on-policy multi-profesor (DanceOPD, DiffusionOPD, Flow-OPD) y políticas de recompensa y RL conjunto dentro y entre interfaces.
 
-Por tanto, esta ficha se limita a documentar los pocos metadatos verificables del repositorio y a senalar explicitamente los campos que no pueden completarse. Cualquier evaluacion tecnica del modelo requiere que el autor publique la informacion ausente.
+Su relevancia radica en que PrefixOPD reduce el coste de entrenamiento entre un 40,8 % y un 44,5 % en GPU-horas frente a DanceOPD con rollout completo, manteniendo o mejorando las métricas de edición y texto-a-imagen en las 13 rutas del benchmark Rethink-Bench. Todo el material se publica bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-
-Otros metadatos verificables del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| Identificador | WeiChow/Rethink-Model |
-| Autor | WeiChow |
-| Fecha de creacion | 2026-10-08 |
-| Ultima actualizacion | 2026-10-08 |
-| Descargas | 0 |
-| Likes | 0 |
-| Pipeline declarado | no disponible |
-| Region declarada | us |
+| Arquitectura | Adaptadores LoRA y edit-adapter sobre modelos de difusión con flow matching (SD3.5-Medium y Z-Image) |
+| Parametros totales | No disponible (depende del backbone; los adaptadores son LoRA de rango 32, 64 o 96) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `pytorch_lora_weights.safetensors` y `EDIT_ADAPTER.safetensors` (safetensors); librería `diffusers` |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no incluye ninguna seccion descriptiva: no se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste (SFT, RLHF, DPO) ni ninguna innovacion tecnica asociada.
+El repositorio contiene 78 bundles descomprimidos de LoRA y edit-adapter. Cada bundle incluye `pytorch_lora_weights.safetensors`, un `TEACHER_CARD.json` y, en las rutas I2I y MI2I, un `EDIT_ADAPTER.safetensors`. Un `MODEL_INDEX.json` mapea identificadores de checkpoint a directorios y backbones, en correspondencia con `src/resources/model_registry.json` del repositorio de código.
 
-La unica informacion tecnica presente en el repositorio es la declaracion de licencia Apache 2.0 en el campo de metadatos YAML. No hay ficheros de pesos, tokenizador, configuracion ni documentacion adicional referenciados en la informacion proporcionada.
+La distribución por categoría es la siguiente: 26 profesores especialistas de SFT (2,66 GB, rango 32, 13 por backbone: `general-i2i`, `general-mi2i` y 11 especialistas de tarea); 22 profesores especialistas de RL (2,36 GB, rango 64, 11 por backbone repartidos en 5 rutas T2I, 3 I2I y 3 MI2I); 20 estudiantes OPD consolidados (1,05 GB, rango 32, con variantes `final` y `time-matched`); y 10 políticas de recompensa y RL conjunto (1,13 GB, incluyendo `e5/E5-B/UR2B/edit-r2` con rango 96).
+
+Los backbones están fijados a commits concretos: SD3.5-Medium en `b940f670` (40 pasos, CFG 4.5, 512×512) y Z-Image no-Turbo en `04cc4abb` (50 pasos, CFG 4.0, 512×512). El entrenamiento se realizó con 8 GPU NVIDIA H100-80GB y los datos de entrenamiento son 33.000 pares del dataset `WeiChow/Rethink-Train`. La innovación principal es PrefixOPD, una variante de destilación on-policy que reduce el coste de rollout completo manteniendo las métricas de edición y generación.
 
 ## Capacidades
 
-No disponible. La informacion proporcionada no permite confirmar ninguna capacidad concreta del modelo. No consta que soporte generacion de texto, razonamiento, generacion de codigo, matematicas, vision, tool calling, function calling, razonamiento multi-paso, modo de pensamiento o capacidades multilingues. Cualquier afirmacion al respecto seria especulativa.
+- Generación de texto a imagen (T2I) mediante adaptadores sobre SD3.5-Medium y Z-Image.
+- Edición de imagen (I2I) con edit-adapter dedicado.
+- Composición multi-imagen (MI2I) en las rutas específicas del repositorio.
+- Destilación on-policy multi-profesor con tres variantes de estudiante: DanceOPD, DiffusionOPD y Flow-OPD.
+- Mezclas de tareas `TI` y `TIM` para estudiantes consolidados.
+- Políticas de recompensa dentro de interfaz (E5-A: pickscore, clipscore, hpsv2.1, direct) y entre interfaces (E5-B: UR2B, EC4).
+- Soporte de flow matching como paradigma de difusión.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades de audio o vídeo.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer el tipo de modelo, su tamano, su contexto, sus idiomas y su formato de pesos. Los escenarios que se listan a continuacion son unicamente marcos de evaluacion que habria que validar empiricamente antes de considerar el modelo en produccion:
-
-- Generacion de texto asistida: solo aplicable si el modelo es un modelo de lenguaje; requiere verificar la coherencia y la tasa de alucinacion en texto largo antes de cualquier uso real.
-- Razonamiento multi-paso: habria que medir el rendimiento en tareas tipo GSM8K o MATH para confirmar que la capacidad existe.
-- Generacion de codigo: requiere comprobar la calidad de la salida en lenguajes como Python o TypeScript y la existencia de un tokenizador adecuado para codigo.
-- Integracion en pipelines RAG: depende de que el modelo exponga una API de inferencia y de cual sea su longitud de contexto efectiva.
-- Clasificacion o extraccion de informacion: exigiria un ajuste fino especifico, ya que no hay evidencia de que el modelo base tenga buen rendimiento zero-shot en estas tareas.
-- Despliegue en atencion al cliente: inviable de evaluar sin conocer licencia de uso comercial efectiva, idiomas soportados y coste de inferencia por token.
-
-En todos los casos, la ausencia de pesos publicados, de configuracion y de benchmarks hace que ninguno de estos escenarios pueda considerarse viable hoy.
+- Reproducción de experimentos de destilación on-policy: cargar los checkpoints de profesores SFT y RL junto con los estudiantes OPD para replicar las tablas del artículo PrefixOPD sobre Rethink-Bench, usando los backbones fijados a los commits indicados.
+- Investigación en destilación multi-profesor: combinar los 26 profesores SFT y 22 profesores RL por backbone para estudiar cómo afecta la mezcla de profesores al estudiante consolidado en las rutas TI y TIM.
+- Edición de imagen con adaptadores especializados: aplicar los bundles `general-i2i` o los 11 especialistas de tarea sobre SD3.5-Medium o Z-Image para tareas de edición concretas, con el edit-adapter incluido en cada bundle.
+- Composición multi-imagen: usar los bundles MI2I con `EDIT_ADAPTER.safetensors` para combinar varias imágenes de entrada en una salida coherente, evaluando con las métricas de estructura y edición mínima del benchmark.
+- Fine-tuning con recompensa: emplear las políticas E5-A (pickscore, clipscore, hpsv2.1, direct) como señal de recompensa dentro de interfaz para ajustar generadores T2I, o E5-B (UR2B, EC4) para recompensas entre interfaces.
+- Estudio de eficiencia computacional: comparar el coste en GPU-horas de PrefixOPD frente a DanceOPD con rollout completo usando los checkpoints `final` y `time-matched` de los estudiantes, con los datos de entrenamiento de 33.000 pares.
+- Base para desarrollo de pipelines de difusión personalizados: integrar los LoRA en `diffusers` sobre los backbones SD3.5-Medium o Z-Image para construir flujos de edición y generación reproducibles con versiones fijadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de la Tabla 3 del artículo (PrefixOPD), entrenados con 8 GPU H100-80GB y evaluados en `WeiChow/Rethink-Bench`:
+
+| Setting | Method | GPU-h ↓ | Edit (3-rt) ↑ | Structure ↑ | Edit Min ↑ | T2I Mean ↑ |
+|---|---:|---:|---:|---:|---:|---:|
+| SD3.5-M TI | DanceOPD (full rollout) | 15,5 | 1,811 | 1,423 | 0,870 | 0,694 |
+| SD3.5-M TI | PrefixOPD | 8,6 (−44,5 %) | 2,091 (+15,5 %) | 1,759 (+23,6 %) | 1,120 (+28,7 %) | 0,719 (+3,7 %) |
+| SD3.5-M TIM | DanceOPD (full rollout) | 23,3 | 3,191 | 2,864 | 1,790 | 0,722 |
+| SD3.5-M TIM | PrefixOPD | 13,8 (−40,8 %) | 3,512 (+10,1 %) | 3,248 (+13,4 %) | 2,090 (+16,8 %) | 0,741 (+2,6 %) |
+| Z-Image TI | DanceOPD (full rollout) | 17,8 | 3,623 | 3,184 | 2,110 | 0,978 |
+| Z-Image TI | PrefixOPD | 9,9 (−44,4 %) | 4,052 (+11,8 %) | 3,772 (+18,5 %) | 2,570 (+21,8 %) | 0,989 (+1,1 %) |
+
+Según la model card, en las 13 rutas de SD3.5-M TI, PrefixOPD eleva el T2I Mean un +3,7 %, el I2I Mean entrenado un +16,2 % y el Editing Mean global de ocho rutas un +9,3 %, superando hasta un +17,4 % a baselines con el mismo cómputo.
 
 ## Requisitos de hardware
 
-No es posible estimar requisitos de hardware sin conocer el numero de parametros, la precision de los pesos y la arquitectura del modelo. En concreto:
-
-- VRAM estimada para inferencia: no disponible, depende directamente del numero de parametros y de la cuantizacion.
-- GPU recomendadas (A100, H100, RTX 4090, etc.): no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el repositorio incluya pesos en formato GGUF, safetensors ni ningun otro formato compatible con estos motores.
-- Latencia y throughput estimados: no disponible.
+- No se indica VRAM específica para inferencia en la información disponible; depende del backbone (SD3.5-Medium o Z-Image) y del pipeline de difusión empleado.
+- Entrenamiento de referencia: 8 GPU NVIDIA H100-80GB.
+- No se especifican GPU consumer compatibles; el tamaño de los LoRA (rango 32 a 96) es reducido, pero la inferencia requiere cargar el backbone completo.
+- Despliegue: los pesos están en formato `safetensors` y la librería declarada es `diffusers`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables porque se desconoce la categoria del modelo (tamano, modalidad y tarea). La comparativa con alternativas de la misma familia requeriria, como minimo, conocer el numero de parametros y la longitud de contexto.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Rethink-Model (este) | Colección de LoRA y edit-adapter sobre SD3.5-M y Z-Image | No disponible (adaptadores rango 32-96) | No aplica | Apache 2.0 | Hugging Face |
+| SD3.5-Medium | Modelo de difusión texto-a-imagen | No disponible | No aplica | No disponible en la información | Hugging Face (`stabilityai/stable-diffusion-3.5-medium`) |
+| Z-Image | Modelo de difusión texto-a-imagen | No disponible | No aplica | No disponible en la información | Hugging Face (`Tongyi-MAI/Z-Image`) |
 
-| Modelo | Parametros | Contexto | Licencia | Estado de publicacion |
-|---|---|---|---|---|
-| WeiChow/Rethink-Model | no disponible | no disponible | apache-2.0 | repositorio sin pesos ni documentacion verificables |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos con otros modelos de destilación on-policy fuera de los proporcionados en la model card.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, datos ni capacidades.
-- Sin evidencia de pesos publicados: no consta que el repositorio contenga ficheros de pesos utilizables, lo que impide la descarga y el despliegue.
-- Cero traccion en la comunidad: 0 descargas y 0 likes en la fecha de consulta, sin issues ni discusiones asociadas.
-- Riesgo de alucinacion: indeterminable, ya que no se puede ejecutar el modelo ni consultar evaluaciones.
-- Sesgos: no evaluables sin informacion sobre la composicion del dataset de entrenamiento.
-- Idiomas: no se declara ningun idioma soportado en los metadatos.
-- Licencia: el repositorio declara Apache 2.0, una licencia permisiva que en principio permite uso comercial, pero esta declaracion no se acompana de informacion sobre el origen de los datos ni de los pesos, por lo que la trazabilidad de la licencia no esta garantizada.
-- Uso en produccion: desaconsejado. No existen datos de rendimiento, estabilidad ni seguridad que permitan justificar una integracion en sistemas reales.
-- Fechas de creacion y actualizacion identicas (2026-10-08), lo que sugiere un repositorio creado en un unico paso y no mantenido.
+- No es un modelo autónomo: requiere cargar el backbone SD3.5-Medium o Z-Image en los commits fijados; usar otras versiones puede romper la reproducibilidad.
+- Los backbones están fijados a commits concretos (`b940f670` y `04cc4abb`), lo que limita la actualización a versiones posteriores.
+- La model card solo declara inglés como idioma; no hay información sobre otros idiomas.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al tratarse de modelos de difusión, aplican los sesgos heredados de los backbones y de los datos de entrenamiento.
+- La licencia Apache 2.0 se declara para el repositorio, pero no se detallan restricciones adicionales de los backbones subyacentes en la información proporcionada.
+- Los resultados de benchmarks provienen del propio artículo de los autores; no hay evaluación independiente publicada en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/WeiChow/Rethink-Model
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Papers, blogs, repositorios o demos adicionales: no disponible. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo; los enlaces recuperados correspondian a medios de prensa generalistas sin vinculacion con el proyecto.
+- Hugging Face del modelo: https://huggingface.co/WeiChow/Rethink-Model
+- Artículo arXiv: https://arxiv.org/abs/2611.39838
+- Página del proyecto: https://worldbench.github.io/Rethinking-OPD-DM/
+- Código en GitHub: https://github.com/worldbench/Rethinking-OPD-DM
+- Dataset de entrenamiento: https://huggingface.co/datasets/WeiChow/Rethink-Train
+- Benchmark: https://huggingface.co/datasets/WeiChow/Rethink-Bench
+- Licencia: https://github.com/worldbench/Rethinking-OPD-DM/blob/main/LICENSE
+- Backbone SD3.5-Medium: https://huggingface.co/stabilityai/stable-diffusion-3.5-medium/tree/b940f670f0eda2d07fbb75229e779da1ad11eb80
+- Backbone Z-Image: https://huggingface.co/Tongyi-MAI/Z-Image/tree/04cc4abb7c5069926f75c9bfde9ef43d49423021

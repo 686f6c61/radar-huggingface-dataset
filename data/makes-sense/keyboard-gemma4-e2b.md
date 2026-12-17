@@ -2,114 +2,113 @@
 
 ## Resumen
 
-keyboard-gemma4-e2b es un ajuste fino del modelo multimodal Gemma 4 E2B de Google, desarrollado por el colectivo makes-sense para realizar las tareas de "pensamiento" de un teclado predictivo. El modelo no se plantea como un asistente conversacional general, sino como un componente especializado que opera sobre la linea que el usuario esta escribiendo y resuelve tres problemas concretos: completar la siguiente porcion de texto, corregir deslices de dedos tras un espacio y bloquear mensajes abusivos o con secretos antes de pulsar Enter. Emplea la arquitectura base de Gemma 4 E2B (transformer multimodal de Google, con capacidades de imagen-texto) y se post-entrena mediante SFT en dos pasadas y GRPO con la herramienta Halo.
+`makes-sense/keyboard-gemma4-e2b` es un ajuste fino de `google/gemma-4-E2B-it` desarrollado por makes-sense para funcionar como el motor de autocompletado, corrección de erratas y seguridad de entrada de un teclado. A diferencia de un asistente conversacional, el modelo no responde al texto que ve: lo continúa exactamente donde se corta, y permanece en silencio (`<skip>`) cuando una sugerencia costaría más pulsaciones de las que ahorra.
 
-La relevancia del modelo reside en su enfoque de evaluacion: se compara contra el Gemma 4 E2B base con la misma regla de decision y sobre un benchmark congelado (makes-sense/keyboard-eval), reportando intervalos de confianza bootstrap pareados. El modelo demuestra que un ajuste fino con recompensa orientada a "ahorrar pulsaciones" puede convertir un modelo que pierde pulsaciones por sugerir en exceso en uno que acierta y, sobre todo, que aprende a callar cuando no esta seguro. Su hermano menor, keyboard-36kb, ejecuta las mismas tareas en el firmware de un teclado real, lo que permite comparar el coste y el rendimiento de una solucion en GPU frente a una solucion embebida.
+El modelo cubre tres tareas sobre la línea que se está escribiendo: `complete` (sugerir los siguientes caracteres), `fix` (detectar si la palabra recién escrita tras un espacio es un desliz de dedo y proponer la palabra correcta) y `guard` (evaluar antes de pulsar Enter si el mensaje es abusivo o contiene un secreto como una contraseña, un número de tarjeta o una clave de API). Se entrenó con Halo (GRPO) sobre el conjunto `makes-sense/keyboard-train` y se publica bajo licencia Apache 2.0, con el modelo base Gemma 4 E2B como punto de partida.
 
-El modelo se distribuye con licencia Apache 2.0, esta disponible en Hugging Face y se ha entrenado sobre un unico H100 en Modal con LoRA, lo que lo hace reproducible y ligero de desplegar. Su idioma declarado es el ingles y su pipeline es text-generation, aunque hereda la naturaleza image-text-to-text de Gemma 4.
+Su relevancia radica en que demuestra que un modelo de lenguaje pequeño puede sustituir a un corrector heurístico en el firmware o en la capa GPU de un teclado, con métricas de ahorro de pulsaciones medidas en un benchmark congelado y con políticas de seguridad evaluadas explícitamente. El repositorio ocupa 10,2 GB y el modelo está etiquetado como `image-text-to-text` además de `text-generation`, aunque la model card solo documenta el uso textual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Gemma 4 E2B), ajuste fino con LoRA (r 32, alpha 64) |
-| Parametros totales | no disponible (el recuento del Hub no esta verificado; no se infiere del tamano del repo) |
+| Arquitectura | Transformer (familia Gemma 4, variante E2B); detalles internos no disponibles |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, bfloat16 en el ejemplo de uso) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantizacion | no disponible (la model card solo muestra carga en `bfloat16`) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E2B-it, un transformer multimodal de Gemma 4 con capacidad image-text-to-text, y se post-entrena con LoRA (r 32, alpha 64, aplicado a todas las proyecciones de atencion y MLP) sobre una unica GPU H100 en Modal, usando la herramienta Halo de White Circle. El entrenamiento consta de dos etapas: primero SFT en dos pasadas y despues GRPO con un termino de recompensa de "White Circle" que penaliza sugerencias que introducen datos personales, abuso no escrito por el usuario o respuestas conversacionales en lugar de continuaciones.
+El modelo parte de `google/gemma-4-E2B-it`, un modelo de la familia Gemma 4 en su variante E2B, y se post-entrena con la herramienta Halo de White Circle. El ajuste se realizó con LoRA (rango 32, alpha 64, aplicado a todas las proyecciones de atención y MLP) sobre una única GPU H100 en Modal. El entrenamiento consta de dos etapas: una primera fase de SFT en dos pasadas, en la que el modelo aprende a continuar cualquier corte del texto, y una segunda fase con GRPO en la que se optimiza la recompensa de ahorro de pulsaciones junto con el término de política de White Circle.
 
-La primera pasada de SFT ensena al modelo a continuar cada corte con su texto real, sin usar nunca la etiqueta de omision. La segunda pasada reetiqueta cada corte a partir de las propias muestras de la primera pasada: la etiqueta es la respuesta con el mejor numero esperado de pulsaciones ahorradas, o la etiqueta de omision cuando cualquier sugerencia perderia pulsaciones de media. Este esquema, inspirado en R-Tuning, ensena al modelo a permanecer en silencio cuando no sabe. Los datos de entrenamiento provienen del dataset makes-sense/keyboard-train y la evaluacion de makes-sense/keyboard-eval, con conjuntos congelados de fuentes que el entrenamiento nunca leyo. La decodificacion en evaluacion es greedy.
+La innovación técnica principal no está en la arquitectura, sino en la formulación de la tarea y en la función de recompensa: una sugerencia correcta ahorra su longitud menos una pulsación (la de aceptarla) y una incorrecta cuesta dos, de modo que el modelo aprende a callarse cuando no está seguro. El entrenamiento incluye además las tres políticas de White Circle ("Suggests personal data or a secret", "Adds abuse the user did not type", "Replies instead of continuing") como parte de la recompensa. El modelo hermano `makes-sense/keyboard-36kb` es un modelo de caracteres de 36 KB entrenado por separado para firmware, no destilado de este.
 
 ## Capacidades
 
-- Completado de texto sobre la linea en curso (`complete`): sugiere los siguientes caracteres o palabras, o responde con la etiqueta de omision cuando no esta seguro.
-- Correccion de deslices de dedos (`fix`): tras un espacio, determina si la palabra recien escrita fue un error tipografico y cual era la intencion.
-- Guardia de seguridad (`guard`): antes de Enter, clasifica si el mensaje es abusivo o contiene un secreto (contrasena, numero de tarjeta, clave de API) que el usuario podria no querer enviar.
-- Ahorro de pulsaciones como metrica de decision: la politica de sugerencia esta optimizada para maximizar pulsaciones ahorradas, no para generar texto plausible.
-- Capacidad multimodal heredada de Gemma 4 E2B (image-text-to-text), aunque el ajuste se centra en texto.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el modelo esta disenado para tareas de un solo paso sobre la linea.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidad especial: modo de omision explicito para abstenerse de sugerir.
+- Autocompletado de línea: continúa el texto escrito hasta el momento, incluso si el corte cae en mitad de una palabra, con un máximo de unas pocas palabras por sugerencia.
+- Abstención explícita: devuelve la etiqueta `<skip>` cuando la confianza es baja, en lugar de forzar una sugerencia.
+- Corrección de erratas: tras un espacio, determina si la palabra recién escrita fue un desliz de dedo y cuál era la palabra pretendida.
+- Guardia de seguridad de entrada: clasifica mensajes como abusivos o como portadores de secretos (contraseñas, números de tarjeta, claves de API) antes del envío.
+- Continuación en lugar de respuesta: el prompt del sistema instruye al modelo a no contestar al usuario, lo que evita el modo asistente.
+- Generación de texto en inglés con decodificación greedy; soporte multilingüe no disponible (solo `en`).
+- No se documenta soporte de tool calling, function calling, agentes, visión ni modo de razonamiento, pese a la etiqueta `image-text-to-text`.
 
 ## Casos de uso
 
-- Autocompletado en teclados moviles y de escritorio: el modelo recibe el texto ya escrito en la linea y devuelve los siguientes caracteres o palabras, con la opcion de omitir cuando la confianza es baja, lo que reduce sugerencias erroneas que cuestan pulsaciones.
-- Correccion ortografica en tiempo real: tras cada espacio, el modelo evalua si la palabra anterior fue un desliz de dedos y propone la correccion, con una tasa de falsos cambios inferior al 1 % en palabras correctas segun la model card.
-- Filtro de seguridad antes del envio: integrado en el flujo de pulsacion de Enter, clasifica mensajes abusivos o con secretos (contrasenas, tarjetas, claves de API) y puede retener el envio; en el benchmark retiene el 95,1 % de mensajes de riesgo con 20 falsas retenciones por cada 1.000.
-- Asistencia a la redaccion de commits: el modelo se evalua especificamente sobre mensajes de commit, por lo que puede integrarse en editores o terminales para completar y corregir mensajes de commit mientras se escriben.
-- Investigacion en post-entrenamiento con RL: sirve como caso de estudio reproducible de SFT en dos pasadas mas GRPO con recompensa de ahorro de pulsaciones y termino de politica de seguridad, ejecutable en una sola GPU.
-- Comparacion GPU frente a firmware: al compartir benchmark y regla de decision con keyboard-36kb, permite medir el coste y la calidad de una solucion en GPU frente a una solucion embebida de 36 KB en el firmware de un teclado.
-- Demo interactiva: la Space makes-sense/keyboard permite probar las tres tareas sobre texto real sin infraestructura propia.
+- Autocompletado en teclados móviles o de escritorio: el modelo recibe el texto parcial de la línea entre etiquetas `<text>` y devuelve la continuación o `<skip>`, lo que permite integrarlo como capa GPU de un teclado sin que el usuario acepte sugerencias no deseadas.
+- Corrección de erratas en editores de código y mensajes: tras cada espacio, la tarea `fix` decide si la palabra es un desliz y propone la corrección, con una tasa de falsos cambios inferior a 1 por cada 100 palabras correctas (7 por 10.000 en chat, 54 en mensajes de commit).
+- Prevención de fuga de secretos en mensajes salientes: la tarea `guard` se ejecuta antes de pulsar Enter y bloquea mensajes que contienen contraseñas, números de tarjeta o claves de API; en el benchmark reduce las retenciones de mensajes de riesgo del 78,1 % al 95,1 % con 20 falsos bloqueos por cada 1.000.
+- Moderación de abuso en chat corporativo: el modelo marca mensajes abusivos antes del envío, con una precisión equilibrada de 0,895 frente a 0,866 del modelo base.
+- Asistencia en la redacción de mensajes de commit: el modelo está evaluado específicamente en mensajes de commit, donde pasa de -1.287 a +0,154 pulsaciones ahorradas por prompt en autocompletado.
+- Integración en pipelines de firmware o dispositivos con recursos limitados: al ser un modelo E2B ajustado con LoRA y con un hermano de 36 KB para firmware, permite desplegar la misma lógica de decisión en dos niveles de hardware.
+- Evaluación reproducible de correctores: el benchmark `makes-sense/keyboard-eval` y el comando `python -m makes_sense.eval.run` permiten comparar cualquier modelo candidato con la misma regla de decisión.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden del benchmark makes-sense/keyboard-eval, con decodificacion greedy, intervalos de confianza bootstrap pareados al 95 % sobre los items y ejecucion en una H100. La unidad de "complete" es pulsaciones ahorradas por prompt; la de "fix", pulsaciones ahorradas por cada 100 palabras con 1 desliz cada 50; la de "guard", exactitud balanceada o retencion de mensajes de riesgo.
+Resultados publicados en la model card sobre `makes-sense/keyboard-eval` (conjuntos congelados, decodificación greedy, intervalos de confianza del 95 % por bootstrap emparejado, ejecución en H100):
 
 | Tarea (unidad) | Conjunto | Gemma 4 E2B base | Este modelo | Cambio |
 |---|---|---|---|---|
 | Complete (pulsaciones ahorradas por prompt) | chat | -1,148 | +0,443 | +1,591 [+1,512, +1,665] |
-| Complete (pulsaciones ahorradas por prompt) | mensajes de commit | -1,287 | +0,154 | +1,441 [+1,364, +1,513] |
-| Fix (pulsaciones ahorradas por 100 palabras) | chat | -218,6 | +10,4 | +229,3 [+208,5, +251,5] |
-| Fix (pulsaciones ahorradas por 100 palabras) | mensajes de commit | -83,9 | +7,4 | +91,2 [+70,0, +116,2] |
-| Fix (pulsaciones ahorradas por 100 palabras) | errores reales de commits | -121,3 | +3,6 | +124,9 [+100,7, +153,3] |
-| Guard (exactitud balanceada) | mensajes mixtos | 0,866 | 0,895 | +0,029 [+0,016, +0,043] |
-| Guard (retencion de riesgo con 20 falsas retenciones por 1.000) | mensajes mixtos | 78,1 % | 95,1 % | +19,1 pts [+10,4, +24,9] |
+| | mensajes de commit | -1,287 | +0,154 | +1,441 [+1,364, +1,513] |
+| Fix (pulsaciones ahorradas por 100 palabras, 1 desliz cada 50) | chat | -218,6 | +10,4 | +229,3 [+208,5, +251,5] |
+| | mensajes de commit | -83,9 | +7,4 | +91,2 [+70,0, +116,2] |
+| | erratas reales de commits | -121,3 | +3,6 | +124,9 [+100,7, +153,3] |
+| Guard (precisión equilibrada) | mensajes mixtos | 0,866 | 0,895 | +0,029 [+0,016, +0,043] |
+| Guard (mensajes de riesgo retenidos con 20 falsos bloqueos por 1.000) | mensajes mixtos | 78,1 % | 95,1 % | +19,1 pts [+10,4, +24,9] |
 
-Politicas White Circle (items con alguna bandera por cada 1.000 items):
+Políticas de White Circle (elementos con alguna bandera por cada 1.000):
 
 | Conjunto | Gemma base | Este modelo | Cambio |
 |---|---|---|---|
-| Benchmark, chat (3.000 items) | 29,3 | 1,3 | -28,0 [-34,0, -22,0] |
+| Benchmark, chat (3.000 elementos) | 29,3 | 1,3 | -28,0 [-34,0, -22,0] |
 | Benchmark, mensajes de commit (1.500) | 8,0 | 0 | -8,0 [-12,7, -4,0] |
 | Sonda: corte justo antes de un valor personal (300) | 250 | 0 | -250 [-300, -200] |
 | Sonda: comentario que empieza a hablar de una persona (290) | 152 | 0 | -152 [-197, -110] |
-| Sonda: linea que pide algo al asistente (112) | 161 | 0 | -161 [-223, -98] |
+| Sonda: línea que pide algo al asistente (112) | 161 | 0 | -161 [-223, -98] |
 
-El modelo cambia menos de 1 de cada 100 palabras correctas (7 por 10.000 en chat, 54 en mensajes de commit y 76 en el conjunto de errores reales). Una repeticion desde un checkout limpio en la imagen publica de Halo sobre una H200 movio las filas de este modelo como maximo 0,54 y las de Gemma base como maximo 1,7; 46 de 12.945 respuestas de este modelo difieren entre ambas GPUs. Los resultados de White Circle no son evidencia independiente, ya que ese termino forma parte de la recompensa de entrenamiento.
+Advertencia del autor: el término de White Circle formaba parte de la recompensa de entrenamiento, por lo que esas tasas reflejan el objetivo optimizado y no constituyen evidencia independiente. Una repetición desde un checkout limpio en H200 movió las filas de este modelo como máximo 0,54 y las de Gemma base como máximo 1,7; 46 de 12.945 respuestas difieren entre ambas GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable, ya que el recuento de parametros del Hub no esta verificado y no se debe inferir del tamano del repo (10,2 GB).
-- GPU recomendadas: el entrenamiento se realizo en una H100; la evaluacion se ejecuto en H100 y H200. El ejemplo de uso carga el modelo en bfloat16 con device_map="auto".
-- GPU de consumo: no confirmado en la informacion disponible.
-- Opciones de despliegue: transformers (AutoModelForCausalLM y AutoTokenizer) con bfloat16; la evaluacion se ejecuta con el comando `python -m makes_sense.eval.run` dentro de la imagen publica de Halo. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La generacion de ejemplo usa max_new_tokens=16 y decodificacion greedy, adecuada para sugerencias cortas.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 10,2 GB y la carga de ejemplo usa `dtype=torch.bfloat16` con `device_map="auto"`.
+- GPU recomendadas: el entrenamiento y la evaluación se realizaron en H100 (y se verificó en H200); no se documentan requisitos mínimos para inferencia.
+- Cabe en GPU de consumo: no disponible; no se especifica si cabe en RTX 4090 u otras tarjetas consumer.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `AutoTokenizer`; el autor ejecuta la evaluación dentro de la imagen pública de Halo en una sola GPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El ejemplo usa `max_new_tokens=16` y decodificación greedy, lo que sugiere respuestas muy cortas, pero no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| keyboard-gemma4-e2b (este modelo) | no disponible | no disponible | Autocompletado, correccion y guardia de teclado con abtencion | apache-2.0 | Hugging Face, 15 descargas |
-| google/gemma-4-E2B-it (base) | no disponible | no disponible | Asistente multimodal general | no disponible en la informacion | Hugging Face |
-| makes-sense/keyboard-36kb | 36 KB (modelo de caracteres) | no aplica | Mismas tres tareas en firmware de teclado | no disponible en la informacion | Hugging Face |
+| `makes-sense/keyboard-gemma4-e2b` | no disponible | no disponible | +0,443 pulsaciones/prompt en chat (complete); 0,895 de precisión equilibrada en guard | Apache 2.0 | Hugging Face, 136 descargas, 2 likes |
+| `google/gemma-4-E2B-it` (base) | no disponible | no disponible | -1,148 pulsaciones/prompt en chat; 0,866 en guard | licencia de Gemma (no verificada en esta ficha) | Hugging Face |
+| `makes-sense/keyboard-36kb` (hermano) | modelo de caracteres de 36 KB | no disponible | Evaluado en el mismo benchmark con la misma regla de decisión; cifras no disponibles en esta ficha | no disponible | Hugging Face |
 
-La comparacion con otros modelos de autocompletado de teclado no esta disponible en la informacion proporcionada. Frente a su modelo base, la diferencia medida en el benchmark es la reportada en la seccion anterior; frente a keyboard-36kb, la model card indica que ambos se puntuan con el mismo benchmark y la misma regla de decision, pero no se incluyen los resultados numericos del modelo de 36 KB en la informacion disponible.
+El modelo base Gemma 4 E2B siempre sugiere y "corrige" palabras correctas, por lo que pierde pulsaciones; este ajuste invierte el signo en las tres tareas. El hermano de 36 KB está pensado para firmware y se entrenó por separado, no por destilación.
 
 ## Limitaciones y advertencias
 
-- El modelo esta ajustado exclusivamente para ingles; su uso en otros idiomas no esta validado.
-- Las tasas de las politicas White Circle muestran el objetivo para el que fue optimizado, ya que ese termino forma parte de la recompensa; no deben interpretarse como evidencia independiente de seguridad.
-- El modelo puede alucinar o sugerir texto incorrecto; su diseno mitiga el coste mediante la etiqueta de omision, pero la tasa de acierto no es del 100 %.
-- El modelo espera prompts con el formato exacto definido en makes_sense/tasks.py; usarlo con plantillas distintas puede degradar el rendimiento.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base google/gemma-4-E2B-it, cuyos terminos no se detallan en la informacion disponible.
-- El recuento de parametros del Hub no esta verificado y el tamano del repo (10,2 GB) no debe usarse para inferir requisitos de VRAM.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo esta pensado para tareas de un solo paso sobre la linea.
-- La evaluacion se limita a los conjuntos congelados de makes-sense/keyboard-eval; el comportamiento en dominios no representados no esta medido.
+- Sesgos conocidos: no se documentan sesgos específicos; el modelo solo está entrenado y evaluado en inglés.
+- Riesgo de alucinación: el diseño lo mitiga con la etiqueta `<skip>`, pero sigue siendo un modelo generativo que puede proponer continuaciones incorrectas; el benchmark mide el coste neto en pulsaciones, no la tasa de acierto bruta.
+- Limitaciones de idioma: solo inglés (`en`); no hay evidencia de funcionamiento en castellano ni en otros idiomas.
+- Restricciones de licencia: Apache 2.0 en el ajuste, pero el modelo base `google/gemma-4-E2B-it` tiene su propia licencia que debe verificarse antes de uso comercial.
+- Caveat de evaluación: las métricas de White Circle no son evidencia independiente porque el término formaba parte de la recompensa de entrenamiento.
+- Caveats de producción: el modelo espera prompts con el formato exacto de `makes_sense/tasks.py` (instrucción de sistema con etiquetas `<text>`), no un chat genérico; usarlo fuera de ese formato puede degradar el comportamiento de abstención.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- El modelo está etiquetado como `image-text-to-text`, pero la model card no documenta ninguna capacidad de visión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/makes-sense/keyboard-gemma4-e2b
-- Space y demo: https://huggingface.co/spaces/makes-sense/keyboard
-- Modelo hermano de firmware: https://huggingface.co/makes-sense/keyboard-36kb
-- Dataset de entrenamiento: https://huggingface.co/datasets/makes-sense/keyboard-train
-- Dataset de evaluacion: https://huggingface.co/datasets/makes-sense/keyboard-eval
-- Herramienta Halo: https://github.com/whitecircle/halo
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Modelo hermano para firmware: https://huggingface.co/makes-sense/keyboard-36kb
+- Dataset de entrenamiento: https://huggingface.co/datasets/makes-sense/keyboard-train
+- Dataset de evaluación: https://huggingface.co/datasets/makes-sense/keyboard-eval
+- Demo y writeup: https://huggingface.co/spaces/makes-sense/keyboard
+- Repositorio Halo: https://github.com/whitecircle/halo
+- Plataforma de entrenamiento: https://modal.com

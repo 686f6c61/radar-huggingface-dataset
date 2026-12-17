@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Nava-gguf es la conversión al formato GGUF (cuantización Q8_0) del modelo Nimruz/Nava, un ajuste fino de OpenAI Whisper large-v3-turbo especializado en reconocimiento automático de voz en persa (farsi). Lo publica el usuario alirasoli y está pensado para transcripción y dictado completamente offline en máquinas locales, sin dependencia de Python, CUDA ni APIs en la nube. El modelo base fue entrenado por Nimruz sobre aproximadamente 579 horas de audio en persa.
+Nava-gguf es la conversion al formato GGUF (cuantizacion Q8_0) de Nimruz/Nava, un modelo de reconocimiento automatico del habla (ASR) especializado en persa (farsi) y derivado de OpenAI whisper-large-v3-turbo. Lo publica el usuario alirasoli en Hugging Face y esta pensado para transcripcion y dictado completamente offline en local, sin necesidad de entorno Python, CUDA ni API en la nube.
 
-El modelo conserva la arquitectura de Whisper large-v3-turbo: encoder de 32 capas, decoder de 4 capas, dimensión de modelo 1280 y 128 bins mel, con 809 millones de parámetros. Esta conversión Q8_0 ocupa 845 MB en disco y contiene 589 tensores (pesos Q8_0 más normas y embeddings F32 a precisión completa). El formato es GGUF específico de transcribe.cpp, no el formato .bin legado de whisper.cpp.
+El modelo conserva la arquitectura Whisper large-v3-turbo (encoder de 32 capas, decoder de 4 capas, d_model 1280) con 809 millones de parametros y un checkpoint cuantizado de 845 MB en disco. Su relevancia actual radica en que permite integrar ASR persa de calidad en aplicaciones de escritorio ligeras (como Hex de Anomaly) y en runtimes basados en transcribe.cpp sobre CPU, Apple Silicon (Metal), Windows y Linux.
 
-Su relevancia radica en que empaqueta un ASR especializado en persa en un formato ligero y portable que puede cargarse en aplicaciones de dictado local como Hex (Anomaly), en CPU y Apple Silicon con Metal, en macOS, Windows y Linux. Es una pieza práctica para desarrolladores que necesitan transcripción en persa sin infraestructura cloud.
+La ficha describe exclusivamente el artefacto GGUF; los datos de entrenamiento y evaluacion provienen del modelo base Nimruz/Nava, que fue ajustado con unas 579 horas de audio persa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper large-v3-turbo (encoder 32 capas, decoder 4 capas, d_model 1280, 128 bins mel) |
-| Parametros totales | 809M |
+| Arquitectura | Whisper large-v3-turbo (encoder 32 capas, decoder 4 capas, d_model 1280, 128 mel bins) |
+| Parametros totales | 809 M (808.904.208 segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper; decodificación por ventanas en transcribe.cpp) |
-| Tipos de cuantizacion | Q8_0 (pesos Q8_0, normas y embeddings en F32) |
-| Idiomas soportados | Persa (farsi) en la practica; cabecera hereda lista de ~100 idiomas con autodeteccion, pero los pesos estan especializados en persa |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por defecto en Whisper; decodificacion por ventanas en transcribe.cpp) |
+| Tipos de cuantizacion | Q8_0 (589 tensores; pesos Q8_0 y normas/embeddings en F32) |
+| Idiomas soportados | Persa (fa) en la practica; la cabecera GGUF hereda la lista de ~100 idiomas del modelo base con autodeteccion |
 | Licencia | MIT |
-| Formato de pesos | GGUF (transcribe.cpp), tamano 845 MB en disco |
+| Formato de pesos | GGUF (transcribe.cpp, `general.architecture=whisper`), 845 MB en disco; no es el formato `.bin` legacy de whisper.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder de tipo Whisper. El encoder tiene 32 capas y el decoder 4 capas, con d_model de 1280 y 128 bins mel de entrada, siguiendo la configuracion de whisper-large-v3-turbo de OpenAI (MIT). Nimruz realizo el ajuste fino sobre aproximadamente 579 horas de audio en persa, compuestas por PerSets (YouTube y Filimo Persian ASR), Mozilla Common Voice 25 Persian y el corpus Mana TTS.
+El modelo es un transformer encoder-decoder de la familia Whisper en su variante large-v3-turbo, con encoder de 32 capas, decoder reducido a 4 capas, dimension de modelo 1280 y 128 bins mel. El checkpoint original Nimruz/Nava fue ajustado por Nimruz sobre whisper-large-v3-turbo (MIT) con aproximadamente 579 horas de voz persa procedente de PerSets (YouTube y Filimo Persian ASR), Mozilla Common Voice 25 Persian y el corpus Mana TTS.
 
-La conversion a GGUF se realizo con scripts/convert-whisper.py de transcribe.cpp (variante `nava` registrada localmente) y posteriormente se cuantizo de F16 a Q8_0 con transcribe-quantize. No se reentreno ni altero ningun peso mas alla de la conversion de formato y la cuantizacion. El modelo se entreno sin tokens de timestamp y con texto normalizado (sin puntuacion, sin mayusculas, numeros escritos como palabras).
+La conversion a GGUF se realizo con `scripts/convert-whisper.py` de transcribe.cpp (variante `nava`) y posteriormente se cuantizo de F16 a Q8_0 con `transcribe-quantize`. No se reentrenaron pesos: la unica alteracion respecto al checkpoint safetensors es la cuantizacion con perdida, por lo que la precision esperada es equivalente hasta el ruido de cuantizacion. El modelo se entreno sin tokens de timestamp y sobre texto normalizado (sin puntuacion ni mayusculas, numeros escritos como palabras).
 
 ## Capacidades
 
-- Reconocimiento automatico de voz (ASR) en persa con salida en escritura persa.
-- Transcripcion de audio continuo mediante decodificacion por ventanas de transcribe.cpp.
-- Funcionamiento completamente offline en CPU y Apple Silicon (Metal), Windows y Linux.
-- Integracion como modelo de dictado en la aplicacion Hex (Anomaly).
-- Carga mediante cualquier runtime compatible con transcribe.cpp (CLI incluida).
-- Salida en flujo de palabras plano, sin puntuacion ni mayusculas, con numeros deletreados.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni agentes.
-- No soporta vision ni audio mas alla de la transcripcion.
-- Capacidad multilingue limitada en la practica: el audio en otros idiomas se transcribe como texto en persa.
+- Transcripcion de voz a texto en persa (farsi) en modo offline.
+- Dictado en tiempo real integrable en aplicaciones de escritorio mediante Hex (macOS, Windows y Linux).
+- Ejecucion en CPU y en Apple Silicon con Metal, sin CUDA ni dependencias de Python.
+- Entrada de audio en WAV mono a 16 kHz (requiere conversion previa con ffmpeg para otros formatos).
+- Decodificacion por ventanas para audio continuo mediante transcribe.cpp.
+- Autodeteccion de idioma presente en la cabecera (heredada del modelo base), aunque en la practica solo funciona bien forzando `fa`.
+- No dispone de puntuacion, mayusculas, formato numerico con digitos ni timestamps fiables.
 
 ## Casos de uso
 
-- Dictado local en persa: un usuario configura el archivo nava-Q8_0.gguf en Hex, selecciona persa explicitamente y dicta en cualquier aplicacion; el audio se transcribe en el dispositivo y se pega en el cursor, sin conexion ni cuenta.
-- Transcripcion por lotes desde linea de comandos: con transcribe-cli se convierte audio a WAV mono de 16 kHz con ffmpeg y se transcribe con `-l fa`, adecuado para procesar grabaciones archivadas en servidores sin GPU.
-- Subtitulado y documentacion de reuniones en persa: el modelo genera borradores de texto plano a partir de grabaciones largas, que despues se limpian y puntuan manualmente.
-- Herramientas de accesibilidad: integracion en aplicaciones de escritorio para dictado por voz en persa en macOS, Windows y Linux, aprovechando el bajo peso (845 MB) y la ejecucion en CPU.
-- Investigacion en ASR persa: punto de partida reproducible para comparar el ajuste fino de Nimruz frente a Whisper large-v3-turbo original, con la misma precision hasta el ruido de cuantizacion.
-- Prototipado de asistentes de voz offline: uso del modelo como componente de transcripcion en pipelines locales donde no se permite enviar audio a la nube por privacidad.
-- Transcripcion en dispositivos con recursos limitados: al ocupar 845 MB y ejecutarse en CPU, es viable en portatiles sin GPU dedicada.
+- Dictado offline en escritorio: con Hex, el usuario mantiene pulsado un atajo, habla en persa y el texto se pega en cualquier aplicacion; el modelo corre en local sin cuenta ni conexion, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Transcripcion de reuniones o entrevistas en persa: convertir grabaciones a WAV 16 kHz mono con ffmpeg y procesarlas por lotes con `transcribe-cli -l fa`; el tamano de 845 MB permite ejecutarlo en portatiles.
+- Subtitulado o indexacion de contenido en persa: generar transcripciones de videos de YouTube o Filimo para busqueda y archivado, asumiendo que habra que anadir puntuacion a posteriori.
+- Prototipado de asistentes de voz en persa: integrar el GGUF en un pipeline local con un runtime transcribe.cpp para alimentar un LLM con la transcripcion del usuario sin salir del dispositivo.
+- Aplicaciones de accesibilidad: dictado para usuarios con movilidad reducida en sistemas Windows, Linux o macOS donde no se quiere depender de servicios en la nube.
+- Investigacion en ASR persa: servir como referencia cuantizada y reproducible (SHA-256 publicado) para comparar el impacto de Q8_0 frente al checkpoint safetensors original.
 
 ## Benchmarks y rendimiento
 
-Los datos de precision reportados corresponden al modelo original Nimruz/Nava, no a esta conversion cuantizada; se espera una precision equivalente hasta el ruido de cuantizacion, segun el autor.
+Los unicos datos publicados corresponden al modelo base Nimruz/Nava, no al GGUF cuantizado. El autor indica que la precision esperada coincide con la del original hasta el ruido de cuantizacion.
 
-| Benchmark | Resultado (modelo original) |
-|---|---|
-| FLEURS fa_ir (CER) | 4,3 % |
-| Common Voice 25 Persian dev (CER) | 8,4 % |
+| Metrica | Nimruz/Nava (base) | Nava-gguf Q8_0 |
+|---|---|---|
+| CER en FLEURS fa_ir | 4,3 % | no disponible (esperado ~4,3 % + ruido de cuantizacion) |
+| CER en Common Voice 25 Persian dev | 8,4 % | no disponible (esperado ~8,4 % + ruido de cuantizacion) |
 
-No se han publicado resultados de benchmarks de esta conversion Q8_0 en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (WER, latencia o throughput) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el archivo ocupa 845 MB en disco y el modelo corre en CPU, por lo que la huella de memoria es del orden de 1 GB o algo superior en ejecucion.
-- GPU recomendadas: no se especifican; el autor indica ejecucion en CPU y Apple Silicon (Metal).
-- Cabe en GPU de consumo: si, dado el tamano reducido, aunque no se documentan requisitos de VRAM concretos.
-- Opciones de despliegue: transcribe.cpp (CLI y runtimes derivados) y la aplicacion Hex (Anomaly) en macOS, Windows y Linux. No es compatible con el formato .bin legado de whisper.cpp.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en Q8_0 (845 MB de pesos mas buffers de activacion y audio); en la practica cabe en cualquier GPU moderna y en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, Apple Silicon con Metal y GPU NVIDIA/AMD mediante runtimes compatibles con transcribe.cpp.
+- Cabe en GPU de consumo: si, en practicamente cualquier tarjeta (RTX 3060, RTX 4090, integradas) e incluso sin GPU.
+- Opciones de despliegue: Hex de Anomaly (aplicacion de dictado), CLI `transcribe-cli` de transcribe.cpp; no es compatible con whisper.cpp legacy ni con el formato `.bin` clasico.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / audio | Idioma principal | Licencia | Formato |
 |---|---|---|---|---|---|
-| Nava-gguf (esta ficha) | 809M | ventana de 30 s (Whisper) | persa en la practica | MIT | GGUF transcribe.cpp |
-| openai/whisper-large-v3-turbo | 809M | ventana de 30 s | ~100 idiomas | MIT | safetensors, .bin |
-| Nimruz/Nava | 809M | ventana de 30 s | persa especializado | MIT | safetensors |
+| Nava-gguf (este) | 809 M | ventana Whisper 30 s | Persa | MIT | GGUF Q8_0 (transcribe.cpp) |
+| Nimruz/Nava (original) | 809 M | ventana Whisper 30 s | Persa | MIT | safetensors |
+| openai/whisper-large-v3-turbo | 809 M | ventana Whisper 30 s | Multilingue (~100 idiomas) | MIT | safetensors / .bin whisper.cpp |
+| whisper-large-v3 | ~1.550 M | ventana Whisper 30 s | Multilingue | MIT | safetensors / .bin whisper.cpp |
 
-No se dispone de datos de benchmarks comparativos adicionales en la informacion proporcionada.
+Nava-gguf ofrece la misma arquitectura y tamano que whisper-large-v3-turbo, pero especializado en persa y empaquetado para runtimes ligeros offline. Frente al checkpoint original Nimruz/Nava, sacrifica algo de precision por cuantizacion a cambio de un unico fichero de 845 MB listo para ejecutar sin entorno Python.
 
 ## Limitaciones y advertencias
 
-- En la practica solo funciona en persa: la cabecera GGUF hereda ~100 idiomas con autodeteccion, pero los pesos estan especializados; debe seleccionarse persa (`fa`) explicitamente en lugar de Auto.
-- Salida en flujo de palabras plano: sin puntuacion, sin mayusculas y con numeros escritos como palabras; requiere limpieza posterior.
-- Entrenado sin tokens de timestamp: la transcripcion de audio continuo funciona con decodificacion por ventanas, pero los timestamps de segmento son aproximados.
-- El audio en ingles u otros idiomas se transcribe como texto en escritura persa; el modelo interpreta todo como persa.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero inherentes a los modelos ASR.
-- Licencia MIT: permite uso comercial, pero el autor pide acreditar a Nimruz por el ajuste fino original al redistribuir.
-- No es compatible con el formato .bin legado de whisper.cpp; requiere un runtime compatible con transcribe.cpp.
-- La entrada debe ser WAV mono de 16 kHz para la CLI.
+- Solo persa en la practica: aunque la cabecera declara ~100 idiomas y autodeteccion, los pesos estan especializados; hay que forzar `fa` en lugar de Auto.
+- Salida en flujo de palabras sin puntuacion, sin mayusculas y con numeros escritos como palabras (por ejemplo, «یک هزار و سیصد و نود و هشت» en lugar de digitos).
+- Entrenado sin tokens de timestamp: los timestamps por segmento deben considerarse aproximados.
+- El audio en ingles u otros idiomas se transcribe como texto en escritura persa; el modelo "oye" todo como persa.
+- La cuantizacion Q8_0 introduce ruido: la precision no es identica bit a bit al checkpoint safetensors original.
+- No es compatible con whisper.cpp legacy (`.bin`); requiere un runtime basado en transcribe.cpp como Hex.
+- Requiere audio de entrada en WAV mono a 16 kHz; otros formatos deben convertirse previamente con ffmpeg.
+- Licencia MIT: uso comercial permitido, pero el autor pide acreditar a Nimruz al redistribuir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/alirasoli/Nava-gguf
-- Modelo base: https://huggingface.co/Nimruz/Nava
-- Modelo original de OpenAI: https://huggingface.co/openai/whisper-large-v3-turbo
-- Repositorio transcribe.cpp: https://github.com/anomalyco/transcribe.cpp
-- Aplicacion Hex (Anomaly): https://anoma.ly/hex
+- Repositorio Hugging Face: https://huggingface.co/alirasoli/Nava-gguf
+- Modelo base Nimruz/Nava: https://huggingface.co/Nimruz/Nava
+- Modelo original OpenAI whisper-large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo
+- transcribe.cpp (runtime GGUF): https://github.com/anomalyco/transcribe.cpp
+- Hex de Anomaly (aplicacion de dictado offline): https://anoma.ly/hex
 - Hex para macOS: https://anoma.ly/hex/mac

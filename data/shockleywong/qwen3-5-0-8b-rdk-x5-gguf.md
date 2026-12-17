@@ -2,87 +2,87 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-RDK-X5-GGUF es una cuantización no oficial en formato GGUF del modelo Qwen/Qwen3.5-0.8B, publicada por el usuario ShockleyWong. El objetivo declarado es ejecutar el modelo en la placa D-Robotics RDK X5, un SoC con ocho núcleos Arm Cortex-A55, por lo que la inferencia se realiza íntegramente en CPU mediante llama.cpp (compilado con la release b13171). Se trata, por tanto, de un artefacto orientado al despliegue en hardware embebido de bajas prestaciones más que a un uso general en servidor.
+Qwen3.5-0.8B-RDK-X5-GGUF es una build no oficial del modelo Qwen/Qwen3.5-0.8B de Alibaba, publicada por el usuario ShockleyWong y adaptada especificamente para la placa D-Robotics RDK X5, un SoC con 8 nucleos Cortex-A55 y una NPU BPU (arquitectura Bayes-e). El paquete incluye el modelo de texto cuantizado en GGUF para ejecutarse con llama.cpp en la CPU y el codificador de vision compilado para la BPU, lo que permite inferencia multimodal imagen-texto en hardware embebido de bajos recursos.
 
-El modelo base es Qwen3.5-0.8B, de la familia Qwen, con aproximadamente 772,8 millones de parámetros según los metadatos del Hub. La quantización mantiene la cabeza MTP (multi-token prediction) del modelo original y aplica una mezcla de precisión: el tensor `ssm_out` se cuantiza a Q8_0 y el resto de tensores (incluido el embedding de tokens) a Q4_0. El repositorio ocupa unos 0,5 GB y se distribuye bajo licencia Apache 2.0.
+El modelo base tiene 772.845.888 parametros (aproximadamente 0,8B), lo que lo situa en la categoria de modelos pequenos orientados a despliegue en el borde. La build emplea cuantizacion mixta (Q8_0 en `ssm_out`, Q4_0 en el resto de tensores cuantizados) e incluye una matriz de importancia (imatrix) derivada de la cuantizacion de unsloth. Segun el autor, alcanza unos 14,9 tokens/s en la placa para texto y 0,91 s por imagen en la BPU.
 
-Su relevancia es acotada pero concreta: permite probar un modelo conversacional de menos de mil millones de parámetros en una placa SBC con aceleración puramente CPU, sin GPU ni NPU, usando una matriz de importancia (imatrix) derivada de la cuantización de Unsloth para preservar calidad en un presupuesto de bits muy ajustado.
+Su relevancia radica en demostrar que un modelo multimodal conversacional puede ejecutarse en una placa embebida de bajo coste combinando CPU y NPU, con licencia Apache 2.0 y un runtime parcheado de llama.cpp distribuido junto con los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer del modelo base Qwen3.5-0.8B (detalle no disponible en la informacion proporcionada); incluye tensor `ssm_out` y cabeza MTP |
-| Parametros totales | 772.845.888 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible como especificacion del modelo; el ejemplo de uso de llama.cpp emplea `-c 2048` |
-| Tipos de cuantizacion | Mezcla: `ssm_out` en Q8_0, resto de tensores (incluido token embedding) en Q4_0 |
+| Arquitectura | no disponible (modelo base Qwen3.5; la build usa llama.cpp con soporte BPU para vision) |
+| Parametros totales | 772.845.888 (~0,8B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 2048`) |
+| Tipos de cuantizacion | Q8_0 en `ssm_out`, Q4_0 en el resto de tensores cuantizados; vision encoder en int8/int16; `mmproj-F16.gguf` en F16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un unico fichero `qwen3.5-0.8b-x5-s8.gguf`) |
+| Formato de pesos | GGUF (texto y `mmproj`), binario compilado para BPU (vision) |
 
 ## Arquitectura y entrenamiento
 
-La ficha corresponde a una cuantización, no a un entrenamiento. Los pesos originales de Qwen/Qwen3.5-0.8B se convirtieron a GGUF y se cuantizaron sin más modificaciones, según declara el autor. La arquitectura subyacente es la del modelo base Qwen3.5-0.8B; la model card no detalla su configuración interna (número de capas, atención, etc.), aunque la presencia de un tensor `ssm_out` y de una cabeza MTP sugiere componentes híbridos de state space y decodificación multi-token en el diseño original. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del corpus ni procesos de alineación (RLHF/DPO) en la información proporcionada.
+No se dispone de informacion detallada sobre la arquitectura del modelo base Qwen3.5-0.8B en la informacion proporcionada. La build de ShockleyWong se apoya en llama.cpp (version b13171, licencia MIT) con un parche para descargar el codificador de vision en la BPU Bayes-e de la RDK X5. El modelo de texto conserva la cabeza MTP (multi-token prediction) y se cuantiza con una matriz de importancia procedente de unsloth/Qwen3.5-0.8B-GGUF, con entradas renombradas para coincidir con los nombres de tensores fusionados.
 
-La innovación técnica de esta publicación es la estrategia de cuantización mixta combinada con una importance matrix. El autor toma la imatrix de unsloth/Qwen3.5-0.8B-GGUF y renombra sus entradas para que coincidan con los nombres de tensores fusionados del GGUF resultante. Se preserva el tensor `ssm_out` en Q8_0 (mayor precisión) mientras el resto se comprime a Q4_0, un compromiso típico para hardware con poca memoria y ancho de banda limitado como el RDK X5.
+El codificador de vision se ha cuantizado a int8/int16 con un grafo reescrito y se distribuye en tres variantes segun el tamano de entrada (448x448, 576x352 y 352x576). La similitud coseno media frente a la salida original es de aproximadamente 0,94 a 0,95 en imagenes de validacion. El codificador produce 196 o 198 tokens en el formato de llama.cpp. Como alternativa se incluye `mmproj-F16.gguf` para ejecucion en CPU, copia sin modificar de unsloth/Qwen3.5-0.8B-GGUF. No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato GGUF compatible con llama.cpp.
-- Ejecución en CPU sin GPU, pensada para el SoC RDK X5 (8x Cortex-A55).
-- Soporte de modo razonamiento desactivable mediante la opción `--reasoning off` de llama.cpp (la model card menciona etiquetas think en el modelo base).
-- Cabeza MTP conservada en la cuantización, lo que permite, en principio, decodificación multi-token si el runtime la aprovecha.
-- Compatibilidad con endpoints (tag `endpoints_compatible` del Hub).
-- Capacidades multilingües: no disponible.
-- Tool calling, function calling, agentes y visión: no disponible en la información proporcionada.
+- Generacion de texto conversacional en llama.cpp (`--reasoning off` desactiva el modo de razonamiento en el ejemplo de ejecucion).
+- Procesamiento de imagenes (pipeline `image-text-to-text`) mediante el codificador de vision en BPU o en CPU como respaldo.
+- Ejecucion en hardware embebido: 8x Cortex-A55 para texto y BPU Bayes-e para vision.
+- Compatibilidad con llama.cpp estandar para el modelo de texto (sin el parche de BPU).
+- Soporte de cuantizacion mixta con imatrix para preservar calidad en un modelo de ~0,8B.
+- No se documentan capacidades de tool calling, agentes, multilingueismo ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado en robótica embebida: desplegar un asistente conversacional local en la placa RDK X5 para interacción básica por voz o texto, aprovechando que el modelo corre en CPU con llama.cpp y no requiere GPU.
-- Procesamiento de lenguaje en el borde (edge): resumir o clasificar texto de sensores y registros directamente en el dispositivo, sin enviar datos a la nube, con un presupuesto de memoria de unos 0,5 GB.
-- Pruebas de concepto de LLM en SBC: validar pipelines de inferencia con llama.cpp en hardware Arm de bajo consumo antes de escalar a plataformas mayores.
-- Asistente de línea de comandos local: usar `llama-cli` con contexto de 2048 tokens para tareas de ayuda interactiva en terminal dentro de entornos con recursos limitados.
-- Evaluación comparativa de cuantizaciones: servir como referencia para medir la pérdida de calidad de una mezcla Q4_0/Q8_0 con imatrix frente a cuantizaciones estándar del mismo modelo base.
-- Generación de texto offline en dispositivos aislados: escenarios sin conectividad donde se necesita un modelo pequeño y con licencia permisiva (Apache 2.0) para generar o reformular texto.
+- Asistente visual en el borde: el modelo puede describir o responder preguntas sobre imagenes capturadas por una camara conectada a la RDK X5, con 0,91 s por imagen en BPU y ~14,9 tokens/s de generacion de texto, adecuado para robots o dispositivos de inspeccion.
+- Clasificacion y etiquetado de imagenes en planta: integrado en un pipeline local sobre la placa, el codificador de vision en BPU procesa imagenes de 448x448 o resoluciones rectangulares (576x352, 352x576) sin depender de la nube.
+- Robotica educativa y prototipado: al ejecutarse en una placa de bajo coste con llama.cpp y runtime incluido, sirve para ensenar inferencia multimodal en hardware embebido con un modelo de 0,8B.
+- Asistencia conversacional offline: el modelo de texto corre en los 8 Cortex-A55 con contexto de 2048 tokens, util para interfaces de voz o chat en dispositivos sin conectividad.
+- Validacion de cuantizacion en produccion: la build sirve como referencia para evaluar el impacto de Q4_0/Q8_0 con imatrix en un modelo pequeno antes de desplegar variantes mayores.
+- Investigacion en aceleracion NPU: el parche de llama.cpp para BPU y los scripts de ejecucion permiten reproducir y extender el flujo de descarga del codificador de vision a otras arquitecturas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de ejecucion en la placa: aproximadamente 14,9 tokens/s para texto y 0,91 s por imagen en BPU, con similitud coseno media de 0,94 a 0,95 del codificador de vision cuantizado frente al original.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para inferencia en CPU. El repositorio ocupa 0,5 GB, por lo que la RAM necesaria para cargar los pesos ronda esa cifra más el overhead de llama.cpp y la caché KV.
-- GPU recomendadas: no disponible; el autor no menciona soporte GPU y el destino es la CPU del RDK X5.
-- Consumer GPU: no se documenta; al ser un GGUF de llama.cpp podría ejecutarse en CPU de escritorio, pero no hay datos de rendimiento en GPU.
-- Despliegue: llama.cpp (release b13171 según el autor), con el binario `llama-cli`. Ejemplo: `llama-cli -m qwen3.5-0.8b-x5-s8.gguf -t 8 -c 2048 --reasoning off`.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: el repo ocupa 1,1 GB; el modelo de texto en Q4_0/Q8_0 cabe en el espacio de memoria de la RDK X5 (8x Cortex-A55), sin GPU dedicada.
+- GPU recomendadas: no aplica para el despliegue objetivo; la build esta pensada para la NPU BPU Bayes-e de la RDK X5.
+- Compatibilidad con GPU consumer: el modelo de texto GGUF puede ejecutarse en llama.cpp sobre CPU o GPU consumer, pero no se proporcionan requisitos especificos.
+- Opciones de despliegue: llama.cpp b13171 con parche BPU (incluido en `qwen35-x5-runtime.tar.gz`); llama.cpp estandar para el texto (`llama-cli -m qwen3.5-0.8b-x5-s8.gguf -t 8 -c 2048 --reasoning off`); `mmproj-F16.gguf` como respaldo de vision en CPU.
+- Latencia y throughput: ~14,9 tokens/s en texto y 0,91 s por imagen en la RDK X5, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| ShockleyWong/Qwen3.5-0.8B-RDK-X5-GGUF | 772.845.888 | no disponible (ejemplo con 2048) | GGUF mixto Q4_0/Q8_0 | Apache 2.0 | Cuantización específica para RDK X5, CPU |
-| Qwen/Qwen3.5-0.8B (base) | 772.845.888 | no disponible | safetensors (original) | Apache 2.0 | Modelo original sin cuantizar |
-| unsloth/Qwen3.5-0.8B-GGUF | 772.845.888 | no disponible | GGUF | Apache 2.0 | Fuente de la imatrix usada; cuantizaciones estándar de Unsloth |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.5-0.8B-RDK-X5-GGUF (esta build) | ~0,8B (772.845.888) | no disponible | Apache 2.0 | GGUF + runtime BPU para RDK X5 |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8B | no disponible | Apache 2.0 | Pesos originales en Hugging Face |
+| unsloth/Qwen3.5-0.8B-GGUF | ~0,8B | no disponible | Apache 2.0 | GGUF con cuantizaciones e imatrix |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización no oficial: el autor no está afiliado a Qwen y no garantiza paridad con el modelo original.
-- La cuantización Q4_0 en la mayoría de tensores, incluido el embedding, puede degradar la calidad frente a precisiones mayores; no se aportan métricas de la pérdida.
-- El ejemplo de uso fija contexto de 2048 tokens; no se documenta la longitud máxima soportada por el modelo base en este formato.
-- El objetivo es la CPU del RDK X5; el rendimiento en otras plataformas no está caracterizado.
-- Idiomas soportados no especificados; no se puede asumir un rendimiento multilingüe concreto.
-- Riesgo de alucinación inherente a un modelo de menos de mil millones de parámetros; no apto para tareas de alta fiabilidad sin verificación.
-- Sesgos: no documentados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base enlazada por el autor.
-- La fecha de creación del repositorio (2026-12-14) y la ausencia de descargas o likes indican que es una publicación muy reciente y sin validación comunitaria.
+- Build no oficial: no esta mantenida por el equipo de Qwen; el autor es ShockleyWong.
+- El codificador de vision en BPU requiere el llama.cpp parcheado incluido en el paquete de runtime; no funciona con llama.cpp estandar.
+- La cuantizacion del codificador de vision introduce perdida de fidelidad (similitud coseno ~0,94-0,95), lo que puede afectar a tareas visuales finas.
+- El modelo base de 0,8B tiene capacidad limitada de razonamiento y conocimiento respecto a modelos mayores; no se han publicado benchmarks que cuantifiquen su rendimiento.
+- No se especifican idiomas soportados ni longitud de contexto oficial; el ejemplo usa 2048 tokens.
+- El ejemplo de ejecucion desactiva el razonamiento (`--reasoning off`); no se documenta el comportamiento con razonamiento activado en la placa.
+- Licencia Apache 2.0 permite uso comercial, pero el parche de BPU y los scripts del autor deben revisarse por separado (llama.cpp es MIT).
+- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ShockleyWong/Qwen3.5-0.8B-RDK-X5-GGUF
+- Hugging Face: https://huggingface.co/ShockleyWong/Qwen3.5-0.8B-RDK-X5-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE
-- Imatrix de referencia: https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF
+- Repositorio del autor (codigo, metodo y resultados): https://github.com/shockley6668/qwen3.5-rdk-x5
+- Script de instalacion: https://raw.githubusercontent.com/shockley6668/qwen3.5-rdk-x5/main/install.sh
+- Cuantizacion de referencia: https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF

@@ -2,93 +2,89 @@
 
 ## Resumen
 
-CAMeLBERT-MSA es un modelo de lenguaje enmascarado (MLM) basado en la arquitectura BERT-base, especializado en árabe estándar moderno (Modern Standard Arabic, MSA). Forma parte de la familia CAMeL (CAMeL Lab, Universidad de Nueva York de Abu Dabi), publicada originalmente en el artículo arXiv:2103.06678, y esta instancia concreta ha sido re-subida a Hugging Face por el usuario ExclusiveMoviesOfficial bajo licencia Apache 2.0. El modelo resuelve tareas de comprensión del lenguaje natural en árabe, como clasificación de texto, reconocimiento de entidades nombradas o respuesta a preguntas extractiva, sirviendo como base para fine-tuning.
+CAMeLBERT-MSA (`bert-base-arabic-camelbert-msa`) es un modelo de lenguaje enmascarado basado en la arquitectura BERT-base, preentrenado sobre texto en arabe estandar moderno (MSA) por el CAMeL Lab de la Universidad de Nueva York en Abu Dabi. Forma parte de la coleccion CAMeLBERT, que cubre arabe clasico (CA), arabe dialectal (DA), MSA y una mezcla de los tres, descrita en el articulo "The Interplay of Variant, Size, and Task Type in Arabic Pre-trained Language Models" (arXiv:2103.06678).
 
-Con 110 millones de parámetros aproximadamente (BERT-base), el modelo se entrenó sobre grandes volúmenes de texto en árabe estándar moderno, incluyendo corpus como Arabic Gigaword, OSIAN, Abu El-Khair y Arabic Wikipedia, según la documentación original de CAMeL. Su relevancia radica en que el árabe es un idioma morfológicamente rico y con escasez de recursos NLP de calidad; un encoder específico para MSA supera a los modelos multilingües genéricos en tareas downstream en árabe.
+El modelo se entrena con el objetivo original de BERT (masked language modeling y next sentence prediction) sobre 107 GB de texto y 12.600 millones de palabras procedentes de Arabic Gigaword, Abu El-Khair, OSIAN, Wikipedia en arabe y OSCAR. No es un modelo generativo: su uso principal es la extraccion de representaciones y el ajuste fino supervisado en tareas de PNL en arabe como NER, POS tagging, analisis de sentimiento, identificacion de dialecto o clasificacion de poesia.
 
-Esta copia concreta del repositorio presenta acceso restringido (gated) y un número muy bajo de descargas (51) y cero likes, lo que sugiere que se trata de un espejo no oficial del modelo original. Para uso en producción se recomienda acudir al repositorio oficial `CAMeL-Lab/bert-base-arabic-camelbert-msa`.
+La ficha corresponde a una copia republicada por ExclusiveMoviesOfficial de los pesos originales de `CAMeL-Lab/bert-base-arabic-camelbert-msa` (revision `277069fd3645fedb22b746caf38d111aadee0241`), con los archivos identicos byte a byte al repositorio fuente y licencia Apache 2.0. Es relevante porque ofrece una base solida y ligera para tareas discriminativas en arabe sin depender de modelos generativos de mayor coste.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT-base), bidirectional |
-| Parámetros totales | ~110 M (BERT-base) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (estándar BERT) |
-| Tipos de cuantización | no disponible (el repo solo incluye pesos PyTorch/TF/JAX en fp32; cuantización posible vía herramientas externas) |
-| Idiomas soportados | Árabe (árabe estándar moderno) |
+| Arquitectura | BERT-base (transformer encoder bidireccional) |
+| Parametros totales | no disponible (arquitectura BERT-base estandar, ~110 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (BERT-base estandar, 512 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | arabe (`ar`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (pytorch_model.bin), TensorFlow (tf_model.h5), JAX/Flax; safetensors no confirmado en esta copia |
+| Formato de pesos | PyTorch, TensorFlow y JAX (pesos en safetensors/binarios de Hugging Face; repo de 1,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura BERT-base estándar: 12 capas de transformer encoder, 12 cabezas de atención, dimensión oculta de 768 y 110 M de parámetros. Se entrena con el objetivo de modelado de lenguaje enmascarado (MLM) y predicción de siguiente frase (NSP), aunque la documentación de CAMeL indica que el entrenamiento se centra en MLM sobre texto en árabe estándar moderno.
+El modelo sigue la arquitectura BERT-base original de Google: encoder transformer bidireccional con atencion multi-cabeza y objetivos de masked language modeling y next sentence prediction. El preentrenamiento se realizo con la implementacion original de BERT y los hiperparametros del BERT-base en ingles, salvo indicacion contraria.
 
-Según el artículo CAMeL Tools (arXiv:2103.06678), la familia CAMeLBERT se preentrenó sobre una mezcla de corpus árabes de gran escala (Arabic Gigaword, OSIAN, Abu El-Khair, Arabic Wikipedia, entre otros), con un vocabulario específico para árabe construido con SentencePiece. No se dispone en la información proporcionada de detalles sobre número exacto de tokens, composición precisa del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a encoders MLM). No se reportan innovaciones técnicas adicionales más allá del preentrenamiento específico por variante dialectal (MSA, dialectal, mixto).
+Los datos de entrenamiento en MSA ascienden a 107 GB y 12.600 millones de palabras, compuestos por Arabic Gigaword Fifth Edition, Abu El-Khair Corpus, OSIAN, Wikipedia en arabe y la version no barajada del corpus OSCAR en arabe. El preprocesado incluye eliminacion de caracteres invalidos, normalizacion de espacios, filtrado de lineas sin caracteres arabes, eliminacion de diacriticos y kashida mediante CAMeL Tools, y segmentacion heuristica en frases. No se menciona uso de RLHF ni DPO, algo coherente con un modelo encoder de tipo MLM.
 
 ## Capacidades
 
-- Modelado de lenguaje enmascarado (rellenar huecos) en árabe estándar moderno.
-- Extracción de representaciones contextuales para tareas downstream (clasificación, NER, QA extractiva, análisis de sentimiento).
-- Fine-tuning supervisado para tareas de comprensión del lenguaje natural en árabe.
-- Generación de embeddings de frases y documentos para búsqueda semántica (con pooling adecuado).
-- No soporta generación de texto libre de forma nativa (es un encoder, no un decoder).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo thinking.
-- Capacidades multilingües limitadas al árabe; no se reporta transferencia a otros idiomas.
-- No incluye visión ni audio.
+- Masked language modeling: relleno de tokens enmascarados en texto en arabe (por ejemplo, `الهدف من الحياة هو [MASK] .`).
+- Next sentence prediction: clasificacion de si dos frases son consecutivas.
+- Extraccion de representaciones contextuales para embeddings de texto en arabe.
+- Ajuste fino supervisado en tareas de PNL: NER, POS tagging, analisis de sentimiento, identificacion de dialecto y clasificacion de poesia.
+- Soporte multilingue limitado: solo arabe (`ar`); no cubre otros idiomas.
+- No dispone de generacion autoregresiva, tool calling, modo agente ni capacidades multimodales.
 
 ## Casos de uso
 
-- Clasificación de noticias en árabe: fine-tuning de la cabeza de clasificación sobre el encoder para categorizar artículos por temática (política, deportes, economía), aprovechando las representaciones contextuales de 768 dimensiones y la ventana de 512 tokens.
-- Reconocimiento de entidades nombradas (NER) en textos administrativos árabes: ajuste fino con capas CRF o lineales sobre las salidas del encoder para extraer personas, organizaciones y localizaciones en documentos oficiales.
-- Análisis de sentimiento en redes sociales y reseñas: el modelo sirve como base para clasificar polaridad en comentarios en árabe estándar, con la advertencia de que el dialecto coloquial puede degradar el rendimiento (para ello existe la variante CAMeLBERT-DA).
-- Respuesta a preguntas extractiva: fine-tuning estilo SQuAD sobre corpus árabes (p. ej. ArabicQA) para localizar la respuesta dentro de un párrafo, limitado a contextos de hasta 512 tokens.
-- Búsqueda semántica y deduplicación de documentos: generar embeddings de pasajes árabes para indexación vectorial y recuperación de información en bases documentales.
-- Filtrado de contenido y moderación: clasificador binario o multiclase sobre el encoder para detectar spam, discurso de odio o contenido inapropiado en árabe.
-- Enriquecimiento de pipelines de datos: etiquetado automático de grandes volúmenes de texto árabe (topic tagging, POS, chunking) antes de alimentar otros sistemas.
+- Reconocimiento de entidades nombradas (NER) en arabe: ajuste fino sobre el encoder para detectar personas, organizaciones y lugares en noticias o documentos; adecuado por su preentrenamiento especifico en MSA y su tamano ligero.
+- Etiquetado morfosintactico (POS tagging): uso como backbone para clasificacion token a token en corpus arabes anotados, aprovechando la tokenizacion y normalizacion aplicadas durante el preentrenamiento.
+- Analisis de sentimiento en resenas y redes sociales en arabe estandar: ajuste fino con una cabeza de clasificacion sobre la representacion del token `[CLS]`.
+- Identificacion de dialecto arabe: clasificacion de texto segun variante regional, tarea para la que la coleccion CAMeLBERT ofrece modelos especificos complementarios (DA, CA, MSA).
+- Clasificacion de poesia arabe: uso como encoder para distinguir generos o autores en corpus literarios.
+- Busqueda semantica y similitud de documentos en arabe: generacion de embeddings de frase a partir de la salida del encoder para indexacion y recuperacion.
+- Filtrado y normalizacion de texto arabe en pipelines de datos: deteccion de texto valido y extraccion de caracteristicas para preprocesado a gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para esta copia concreta del repositorio. El artículo original CAMeL Tools (arXiv:2103.06678) reporta resultados en tareas como NER, POS tagging, sentimiento y QA para las variantes CAMeLBERT, pero no se incluyen cifras verificables en la información proporcionada, por lo que no se reproducen aquí.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card original remite al articulo arXiv:2103.06678 para las cifras de evaluacion, pero no se incluyen en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: ~0,5 GB (110 M parámetros × 4 bytes), más overhead de activaciones según batch y longitud de secuencia.
-- VRAM estimada en fp16: ~0,25 GB; en int8: ~0,12 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; para entrenamiento a gran escala se recomienda A100 o H100.
-- Cabe holgadamente en GPU consumer e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: Hugging Face Transformers (PyTorch/TF/Flax), ONNX Runtime, TorchScript, vLLM (soporte limitado para encoders), TGI (orientado a generativos, no ideal), llama.cpp/Ollama no aplican (no es un modelo GGUF generativo).
-- Latencia y throughput: no disponibles en la información proporcionada; para BERT-base en una RTX 4090 se esperan miles de secuencias por segundo en clasificación con batch grande, pero no se confirma con datos del repo.
+- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en fp32 para el modelo BERT-base (~110 M de parametros), y menos de 0,5 GB en fp16 o int8.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien funciona en CPU para inferencia por lotes pequenos.
+- Cabe en GPU consumer y en equipos sin GPU dedicada.
+- Opciones de despliegue: Hugging Face `transformers` (PyTorch, TensorFlow y JAX), exportacion a ONNX y servidores de inferencia compatibles con modelos encoder.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CAMeLBERT-MSA (esta copia) | ~110 M | 512 | Árabe MSA | Apache 2.0 | Gated, 51 descargas |
-| CAMeLBERT-MSA (oficial, CAMeL-Lab) | ~110 M | 512 | Árabe MSA | Apache 2.0 | Público en HF |
-| AraBERT v2 (aubmindlab) | ~110 M | 512 | Árabe | Apache 2.0 | Público en HF |
-| MARBERT (UBC-NLP) | ~110 M | 512 | Árabe (dialectal + MSA) | Apache 2.0 | Público en HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CAMeLBERT-MSA (este) | ~110 M (BERT-base) | no disponible (512 estandar) | Apache 2.0 | Hugging Face |
+| CAMeLBERT-DA | ~110 M (BERT-base) | no disponible | Apache 2.0 | Hugging Face (CAMeL-Lab) |
+| CAMeLBERT-CA | ~110 M (BERT-base) | no disponible | Apache 2.0 | Hugging Face (CAMeL-Lab) |
+| CAMeLBERT-Mix | ~110 M (BERT-base) | no disponible | Apache 2.0 | Hugging Face (CAMeL-Lab) |
 
-Los tres modelos comparten arquitectura BERT-base y ventana de 512 tokens; las diferencias radican en el corpus de preentrenamiento (AraBERT usa AraCorpus, MARBERT enfatiza dialectos, CAMeLBERT-MSA se centra en MSA). No se dispone de comparación cuantitativa de benchmarks en la información proporcionada.
+Las variantes de la misma coleccion se diferencian por el corpus de preentrenamiento (dialectal, clasico o mezcla) y por el numero de palabras (5.800 M para DA, 847 M para CA, 17.300 M para Mix). No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio no oficial: el autor `ExclusiveMoviesOfficial` no es el equipo CAMeL; se recomienda usar el repo oficial `CAMeL-Lab/bert-base-arabic-camelbert-msa` para garantizar integridad de pesos y trazabilidad.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
-- Es un encoder MLM, no un modelo generativo: no debe usarse para generación de texto libre ni chat.
-- Ventana de contexto limitada a 512 tokens: inadecuado para documentos largos sin truncado o segmentación previa.
-- Entrenado en árabe estándar moderno: rendimiento degradado en dialectos coloquiales (egipcio, marroquí, golfo) y en árabe clásico coránico; para esos casos existen variantes DA y CA.
-- Riesgo de sesgos presentes en los corpus de preentrenamiento (Gigaword, Wikipedia): pueden reflejar estereotipos de género, geográficos o políticos.
-- Riesgo de alucinación bajo en tareas de clasificación o extracción, pero presente si se usa de forma inadecuada como generador.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una copia no oficial no se garantiza que los pesos coincidan bit a bit con el modelo original.
-- No se reportan métricas de evaluación en esta copia, por lo que no se puede verificar su calidad frente al original.
+- Modelo solo para arabe; no soporta otros idiomas.
+- No es generativo: no puede usarse para chat, generacion de texto libre ni agentes.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si puede producir predicciones erroneas en tareas de clasificacion o relleno de mascaras.
+- Sesgos derivados de los corpus de entrenamiento (Gigaword, Wikipedia, OSCAR), con posible sobrerrepresentacion de registros periodisticos y enciclopedicos.
+- Licencia Apache 2.0 permite uso comercial con atribucion; la copia republicada mantiene la licencia del modelo fuente.
+- Esta ficha corresponde a una copia no oficial: los pesos son identicos al repositorio `CAMeL-Lab/bert-base-arabic-camelbert-msa`, pero se recomienda referenciar el repositorio original para trazabilidad y soporte.
+- Requiere `transformers>=3.5.0` para descarga automatica segun la model card original.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta copia): https://huggingface.co/ExclusiveMoviesOfficial/bert-base-arabic-camelbert-msa
-- Repositorio oficial CAMeL-Lab (referencia): https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-msa
-- Artículo CAMeL Tools: https://arxiv.org/abs/2103.06678
-- Repositorio GitHub CAMeL Tools: https://github.com/CAMeL-Lab/camel_tools
-- Web del CAMeL Lab (NYU Abu Dabi): https://camel.abudhabi.nyu.edu/
+- Hugging Face (copia republicada): https://huggingface.co/ExclusiveMoviesOfficial/bert-base-arabic-camelbert-msa
+- Hugging Face (modelo original): https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-msa
+- Articulo: https://arxiv.org/abs/2103.06678
+- Codigo de ajuste fino CAMeLBERT: https://github.com/CAMeL-Lab/CAMeLBERT
+- Implementacion original de BERT: https://github.com/google-research/bert
+- CAMeL Tools: https://github.com/CAMeL-Lab/camel_tools
+- Provenance file by file: https://huggingface.co/ExclusiveMoviesOfficial/bert-base-arabic-camelbert-msa/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md

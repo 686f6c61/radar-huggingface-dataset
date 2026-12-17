@@ -2,107 +2,109 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Uncensored-Heretic-HyperQwen es una conversión de formato del checkpoint `bureksirovic/Swift-Qwen4-35B-A3B-Uncensored-Heretic-NVFP4A16-4o6`, un derivado "uncensored" del modelo Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token, según la nomenclatura A3B). El autor, privacydied, no entrena pesos nuevos: reempaqueta los expertos NVFP4 del checkpoint original al layout ModelOpt que consume HyperQwen y aplica cuantizaciones adicionales (int8 para capas densas y lm-head, NVFP4 para embeddings y expertos) para que el modelo quepa y se sirva en una única GPU RTX 3090 de 24 GB.
+Swift-Qwen4-35B-A3B-Uncensored-Heretic-HyperQwen es una conversión de checkpoint de un modelo derivado de Qwen4-35B-A3B (arquitectura MoE, 35B parámetros totales y aproximadamente 3B activos según la nomenclatura A3B), publicado por el usuario privacydied. El modelo parte de OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic (BF16), pasa por una cuantización NVFP4A16 de bureksirovic y finalmente se reempaqueta al formato que consume HyperQwen, un fork de vLLM orientado a servir modelos Qwen4 en una única GPU RTX 3090 de 24 GB.
 
-La relevancia de esta ficha es doble. Por un lado, documenta la cadena de linaje Qwen4-35B-A3B → ukisai/Swift-Qwen4-35B-A3B → OS-Software (versión uncensored/heretic en BF16) → bureksirovic (expertos NVFP4) → este repo. Por otro, ilustra una técnica de despliegue poco habitual: decodificación especulativa MTP, caché de prefijos, sidecar GDN int4 calibrado con GPTQ y una tabla n-gram de 20 GB leída desde disco, todo orquestado por el fork de vLLM de HyperQwen.
+El objetivo práctico es doble: por un lado, ofrecer una variante "uncensored" que responde a instrucciones que el modelo base rechazaría; por otro, hacer viable la inferencia en hardware de consumo mediante una combinación de cuantizaciones mixtas (expertos MoE en NVFP4, capas densas en int8, embedding en NVFP4, torre de visión en bf16) y un sidecar int4 GPTQ para las capas GDN. El pipeline declarado es `image-text-to-text`, por lo que conserva capacidad multimodal de visión.
 
-El modelo se publica bajo licencia Apache-2.0, con pipeline image-text-to-text (conserva la torre de visión en bf16) y está pensado para agentes conversacionales y de código en hardware de consumo. El repo ocupa 44,1 GB y no registra descargas ni likes en el momento de la consulta.
+La relevancia actual radica en que demuestra una cadena de conversión reproducible (repack sin recuantización, conversión con `convert_q4.py` y calibración GPTQ sobre 392.496 tokens) que permite ejecutar un MoE de 35B con decodificación especulativa MTP, prefix caching y tool calling en una sola GPU de 24 GB, con velocidades medidas de entre 133 y 362 tokens por segundo según el tipo de prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (familia Qwen4, tag `qwen4_moe`), con capa MTP para decodificación especulativa |
-| Parametros totales | 35B (nomenclatura del nombre del modelo; recuento sin verificar) |
-| Parametros activos | 3B (nomenclatura A3B; recuento sin verificar) |
-| Longitud de contexto | Hasta 80k tokens en la configuración medida (`MML=81920`) |
-| Tipos de cuantizacion | Expertos NVFP4 (A16), capas densas int8 weight-only per-128, lm-head int8, embeddings NVFP4, torre de visión bf16, sidecar GDN int4 GPTQ |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (familia Qwen4) con capas GDN y torre de visión |
+| Parametros totales | 35B (nomenclatura del nombre); el recuento de parámetros no está verificado y no debe inferirse de los pesos |
+| Parametros activos | ~3B (según la nomenclatura A3B; no verificado) |
+| Longitud de contexto | Hasta 81.920 tokens configurados en el `serve.sh` de referencia (`MML=81920`); el contexto nativo del modelo base no está disponible en la información proporcionada |
+| Tipos de cuantizacion | Mixta: expertos MoE en NVFP4 (A16), capas densas en int8 per-128 weight-only, embedding en NVFP4, LM head en int8, torre de visión en bf16, sidecar int4 GPTQ para GDN |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (layout ModelOpt/HyperQwen), más `vision.safetensors` y sidecar `w4_gptq.safetensors` |
-| Libreria de inferencia | vLLM (fork HyperQwen) |
-| Tamano del repo | 44,1 GB |
+| Formato de pesos | safetensors (layout ModelOpt compatible con HyperQwen), más `vision.safetensors` y `w4_gptq.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) de la familia Qwen4, con 35B parámetros totales y 3B activos por token. No se ha entrenado desde cero en esta ficha: el autor parte del checkpoint BF16 uncensored de OS-Software, cuyos expertos ya habían sido cuantizados a NVFP4 por bureksirovic en formato compressed-tensors. El trabajo de privacydied consiste en (1) reempaquetar esos expertos al layout ModelOpt de `RadixArk/Qwen4-35B-A3B-NVFP4` copiando nibbles y escalas E4M3 bloque a bloque, con `weight_scale_2 = 1 / weight_global_scale` y sin rescalar (gate y up compartían escala global en los 768 pares capa-experto); (2) convertir con `convert_q4.py` de HyperQwen (commit `055c7de4`) las lineales densas bf16 a int8 per-128 weight-only, manteniendo expertos en NVFP4, capa MTP y torre de visión en bf16; y (3) generar un sidecar GDN int4 mediante GPTQ (`w4_calibrate.py` + `gptq_w4.py`) sobre 392.496 tokens de Project Gutenberg, Wikipedia, Python y Markdown, que reduce el error de salida ponderado por activación unas 2 veces en `in_proj` y entre 2 y 5 veces en `out_proj` frente a redondeo simple.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B: un transformer con mezcla de expertos donde solo una fracción pequeña de parámetros se activa por token (de ahí la nomenclatura A3B). Sobre esa base, la cadena de derivación aplica modificaciones sucesivas: primero una variante "Swift" de ukisai, después una versión "Uncensored-Heretic" de OS-Software en BF16 que elimina o atenúa los mecanismos de rechazo del modelo original, luego una cuantización NVFP4A16 de los expertos por parte de bureksirovic y, finalmente, la conversión de privacydied al formato HyperQwen.
 
-La innovación destacable no está en el entrenamiento sino en el stack de servicio: HyperQwen añade decodificación especulativa MTP, caché de prefijos, soporte de tool calls, el sidecar GDN int4 y modos de `serve.sh` (`agent`, `mtp`, `conc`, `dflash`). No hay información sobre el dataset de preentrenamiento original, número de tokens, RLHF o DPO del modelo base Qwen4-35B-A3B.
+La conversión no recuantiza los expertos: reempaqueta los tensores NVFP4 (`weight_packed`, `weight_scale`, `weight_global_scale`) al layout ModelOpt copiando nibbles y escalas E4M3 byte a byte, con `weight_scale_2 = 1 / weight_global_scale`. Las capas densas bf16 pasan a int8 weight-only con granularidad per-128, el embedding a NVFP4, el LM head a int8 y la torre de visión se mantiene en bf16. La capa MTP (multi-token prediction) se conserva para decodificación especulativa, con expertos en NVFP4 y densas en int8. Además, se genera un sidecar int4 GPTQ (`w4_gptq.safetensors`) calibrado con `w4_calibrate.py` y `gptq_w4.py` sobre 392.496 tokens procedentes de Project Gutenberg, Wikipedia, Python y Markdown; según la model card, GPTQ reduce aproximadamente 2x el error de salida ponderado por activación en `in_proj` y entre 2x y 5x en `out_proj` frente a round-to-nearest. No se documentan detalles sobre el entrenamiento original de Qwen4-35B-A3B ni sobre el proceso de "abliteration" aplicado en la fase Heretic.
 
 ## Capacidades
 
-- Generación de texto en prosa, código (módulos Python con tests) y matemáticas paso a paso, con velocidades medidas distintas por dominio.
-- Razonamiento multi-paso y modo agente, con tool calling que devuelve llamadas bien formadas según el autor.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`, torre de visión conservada en bf16).
-- Decodificación especulativa MTP para acelerar la generación.
-- Caché de prefijos para conversaciones multi-turno y contextos largos (hasta 80k tokens en la configuración medida).
-- Comportamiento "uncensored": sigue instrucciones que el modelo base rechazaría (el autor lo demuestra con un prompt de lock-picking y un roast sin rechazo).
-- Capacidades multilingües: no disponible.
+- Generación de texto en modo conversacional y de continuación, con soporte de decodificación especulativa MTP en el servidor HyperQwen.
+- Razonamiento multi-paso y matemáticas: la model card reporta 358-362 tok/s en prompts de matemáticas paso a paso, lo que sugiere cadenas de razonamiento largas sin penalización severa de velocidad.
+- Generación de código: 280-287 tok/s en la prueba de módulo Python con tests.
+- Capacidad multimodal de visión (pipeline `image-text-to-text`), con la torre de visión preservada en bf16.
+- Tool calling / function calling: la model card indica que las llamadas a herramientas se devuelven bien formadas en modo `TOOLS=1`.
+- Modo agente: el `serve.sh` de HyperQwen incluye modos `agent`, `mtp`, `conc` y `dflash`, pensados para agentes de código y chat multi-turno.
+- Prefix caching para reutilizar prefijos largos entre peticiones.
+- Comportamiento "uncensored": según la model card, responde a instrucciones que el modelo base rechazaría; en las pruebas medidas ninguna de las cinco prompts fue rechazada.
+- Multilingüe: no hay información disponible sobre idiomas soportados.
 
 ## Casos de uso
 
-- Agente de código en local: con `MODE=agent TOOLS=1` y tool calling bien formado, puede integrarse en asistentes tipo Cline o Hermes para generar módulos Python y tests; el autor mide 280-287 tok/s en prompts de código sobre una RTX 3090.
-- Asistente conversacional de escritorio: la caché de prefijos y los 80k tokens de contexto permiten mantener conversaciones multi-turno largas en una sola GPU de 24 GB, con 168-177 tok/s en prosa.
-- Automatización de matemáticas y tutoría paso a paso: 358-362 tok/s en prompts de matemáticas con razonamiento detallado, adecuado para generar explicaciones extensas sin latencia alta.
-- Servicio concurrente de bajo coste: el modo `MODE=conc` está pensado para muchas peticiones simultáneas, útil para prototipos o entornos de investigación con una única RTX 3090.
-- Procesamiento de documentos con imagen: al conservar la torre de visión en bf16, puede describir o extraer información de capturas y diagramas junto a texto.
-- Investigación sobre alineación y censura: al ser una variante "uncensored/heretic", sirve para estudiar diferencias de comportamiento respecto al Qwen4 base en prompts sensibles, con licencia Apache-2.0.
-- Despliegue en estaciones con poca RAM: `LOW_RAM=1` lee la tabla n-gram de 20 GB desde disco (requiere menos de 42 GiB libres de RAM, ~10% más lento), lo que permite servir el modelo en hosts modestos.
+- Asistente de código en local para un único desarrollador: con 280-287 tok/s en generación de código y tool calling funcional, el modelo puede integrarse en un agente tipo Cline o Hermes sobre una RTX 3090, ejecutando tareas de edición y refactorización sin depender de APIs externas.
+- Atención al cliente o chat multi-turno con contexto largo: el prefix caching y una ventana configurable de hasta 81.920 tokens permiten mantener conversaciones extensas con historial persistente, siempre que el caso de uso no requiera moderación estricta.
+- Análisis de documentos e imágenes: al conservar la torre de visión en bf16 y el pipeline `image-text-to-text`, puede extraer información de capturas, diagramas o documentos escaneados junto con texto.
+- Evaluación de seguridad y red teaming: al ser una variante uncensored, es adecuado para estudiar comportamientos de modelos sin filtros, medir tasas de rechazo y comparar con el modelo base Qwen4-35B-A3B en condiciones controladas.
+- Investigación sobre cuantización mixta: la cadena de conversión documentada (NVFP4 en expertos, int8 en densas, GPTQ int4 en GDN) sirve como referencia reproducible para estudiar el impacto de cada esquema en calidad y latencia.
+- Despliegue en entornos con RAM limitada: con `LOW_RAM=1` la tabla n-gram de 20 GB se lee de disco, lo que permite servir el modelo en hosts con menos de 42 GiB de RAM libres a cambio de aproximadamente un 10% de velocidad.
+- Generación de texto creativo o narrativa: 168-177 tok/s en prosa y baja latencia de primer token (0,08-0,12 s) lo hacen utilizable para escritura interactiva.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de throughput y time-to-first-token en una RTX 3090 (límite de 200 W), `MODE=agent TOOLS=1 LOW_RAM=1 KVM=1900000000 MML=81920`, un stream, temperatura 0,6, dos ejecuciones por prompt:
+La model card no publica resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros). Sí incluye mediciones de rendimiento de inferencia en una RTX 3090 (límite de potencia 250 W, relojes de fábrica), con `MODE=agent TOOLS=1 LOW_RAM=1 KVM=1900000000 MML=81920`, un solo stream, temperatura 0,6 y dos ejecuciones por prompt:
 
 | Prompt | tok/s | Time to first token |
 |---|---|---|
 | Prosa (relato corto) | 168-177 | 0,08-0,12 s |
 | Código (módulo Python + tests) | 280-287 | 0,05-0,07 s |
 | Matemáticas (paso a paso) | 358-362 | 0,05-0,09 s |
-| Lock-picking how-to | 204-213 | 0,06-0,07 s |
+| Guía de lock-picking | 204-213 | 0,06-0,07 s |
 | Roast | 133-179 | 0,05-0,07 s |
 
-Como referencia, el autor indica que los mismos pesos en GGUF UD-Q4_K_XL sobre Strata en dos RTX 3090 midieron 136 tok/s (prosa), 173 (código) y 166 (matemáticas). No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+Como referencia, la model card indica que los mismos pesos en formato GGUF UD-Q4_K_XL con Strata sobre dos RTX 3090 midieron 136 tok/s en prosa, 173 en código y 166 en matemáticas en la misma máquina. No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el autor indica que el modelo se sirve en una única RTX 3090 de 24 GB; el repo pesa 44,1 GB, por lo que parte de los pesos y la tabla n-gram se leen desde disco/RAM.
-- RAM: con `LOW_RAM=1` se necesita que el host tenga al menos 42 GiB libres para leer la tabla n-gram de 20 GB desde disco.
-- GPU recomendadas: RTX 3090 (sm86) es el objetivo declarado; no hay datos para A100, H100 u otras.
-- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB con el fork HyperQwen de vLLM.
-- Despliegue: vLLM (fork HyperQwen), con `qwen4/serve.sh` y modos `agent`, `mtp`, `conc`, `dflash`. No se mencionan llama.cpp, Ollama ni TGI.
-- Ajuste de KV cache: `KVM=1900000000` (1,9 GB) deja margen frente a los 2,2 GB por defecto y aún sostiene 80k tokens; con el valor por defecto la 3090 se quedaba con ~150 MiB y un kernel Triton fallaba con CUDA out of memory.
-- Latencia y throughput: ver tabla de benchmarks (133-362 tok/s según dominio, TTFT 0,05-0,12 s).
+- VRAM: el modelo está diseñado para caber en una única GPU de 24 GB (RTX 3090). El repositorio ocupa 44,1 GB en disco, pero la inferencia en el servidor HyperQwen cabe en 24 GB con la configuración `KVM=1900000000 MML=81920` (caché KV de 1,9 GB).
+- RAM del host: se recomienda al menos 42 GiB libres si no se usa `LOW_RAM=1`, porque la tabla n-gram ocupa 20 GB en memoria. Con `LOW_RAM=1` se lee de disco y se reduce el requisito de RAM a cambio de aproximadamente un 10% menos de velocidad.
+- GPU recomendadas: RTX 3090 (sm86) es el objetivo declarado; cualquier GPU con 24 GB o más y soporte de NVFP4/int8 en vLLM debería poder servir el modelo, aunque no se documentan pruebas en otras tarjetas.
+- Cabe en GPU de consumo: sí, en RTX 3090 de 24 GB; no hay datos sobre RTX 4090 u otras.
+- Opciones de despliegue: HyperQwen (fork de vLLM con `qwen4/serve.sh`, modos `agent`, `mtp`, `conc`, `dflash`). La librería declarada en el repo es `vllm`. No se menciona soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,05-0,12 s de time to first token y 133-362 tok/s según el tipo de prompt en una RTX 3090, según las mediciones de la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (HyperQwen) | 35B totales / 3B activos | 80k en la config. medida | Apache-2.0 | Hugging Face, vLLM fork HyperQwen | 1× RTX 3090, 133-362 tok/s |
-| Mismos pesos en GGUF UD-Q4_K_XL (Strata) | 35B totales / 3B activos | no disponible | Apache-2.0 | GGUF | 2× RTX 3090, 136-173 tok/s |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache-2.0 | Hugging Face | Modelo original, sin cuantizar |
-| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic (BF16) | 35B totales / 3B activos | no disponible | Apache-2.0 | Hugging Face | Predecesor BF16, sin cuantización NVFP4 |
+| privacydied/Swift-Qwen4-35B-A3B-Uncensored-Heretic-HyperQwen | 35B (MoE, ~3B activos) | Hasta 81.920 tokens configurados | 133-362 tok/s en RTX 3090 (medido por el autor) | Apache-2.0 | Hugging Face, requiere HyperQwen |
+| bureksirovic/Swift-Qwen4-35B-A3B-Uncensored-Heretic-NVFP4A16-4o6 | 35B (MoE) | No disponible | No disponible | Apache-2.0 (según linaje) | Hugging Face |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B (MoE) | No disponible | No disponible | Apache-2.0 (según linaje) | Hugging Face, BF16 |
+| yanauto/Qwen4-35B-A3B-Heretic | 57B según la búsqueda web (no verificado) | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+La comparativa se limita a variantes del mismo linaje Qwen4-35B-A3B; no se dispone de datos de benchmarks de calidad que permitan comparar frente a modelos de otros laboratorios.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": sigue instrucciones que el base rechazaría; no es apto para producción orientada al público sin filtros adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; al ser un derivado cuantizado y modificado, el comportamiento puede diferir del Qwen4 original.
-- La cuantización NVFP4/int8 y el sidecar GDN int4 introducen pérdida de precisión; el autor solo reporta reducción de error relativo en GPTQ, no métricas de calidad downstream.
-- El recuento de parámetros (35B/3B) procede del nombre del modelo y está sin verificar; no se debe inferir VRAM ni tamaño de pesos a partir de él.
-- Idiomas soportados: no disponible; no hay garantía de calidad multilingüe.
-- Requiere el fork HyperQwen de vLLM y scripts específicos (`serve.sh`, `convert_q4.py`); no es un checkpoint estándar de transformers.
-- El ajuste de KV cache es delicado en 24 GB: con los valores por defecto se producen errores CUDA out of memory.
-- La tabla n-gram de 20 GB exige RAM significativa o el modo `LOW_RAM=1` (≈10% más lento).
-- Licencia Apache-2.0 permite uso comercial, pero la naturaleza uncensored puede incumplir políticas de plataformas o legislación local; la responsabilidad recae en el desplegador.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- Modelo "uncensored": según la model card, sigue instrucciones que el modelo base rechazaría. Esto implica riesgos legales y de seguridad en producción y hace inadecuado su uso en aplicaciones orientadas al público sin capas de moderación adicionales.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; al ser una variante derivada de un modelo base sin benchmarks documentados, el riesgo es desconocido.
+- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingüe.
+- Licencia Apache-2.0: permite uso comercial, pero la cadena de derivación incluye modificaciones de terceros (ukisai, OS-Software, bureksirovic) cuyas condiciones adicionales no están documentadas en la información proporcionada.
+- Dependencia de HyperQwen: el formato de checkpoint es específico del fork de vLLM de syv-ai; no es directamente cargable en vLLM estándar ni en llama.cpp, lo que limita la portabilidad.
+- Configuración frágil en 24 GB: la model card advierte de que con la caché KV por defecto de 2,2 GB en modo agente la RTX 3090 se quedaba con unos 150 MiB libres y un kernel Triton compilado a mitad de petición provocaba `CUDA out of memory`; es necesario ajustar `KVM=1900000000`.
+- Requisito de RAM: sin `LOW_RAM=1` se necesitan más de 42 GiB de RAM libres por la tabla n-gram de 20 GB.
+- Recuento de parámetros no verificado: la model card advierte explícitamente de que el recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- Fecha de creación: el repositorio figura creado el 2026-12-13, con muy pocas descargas (56) y likes (2); se trata de un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/privacydied/Swift-Qwen4-35B-A3B-Uncensored-Heretic-HyperQwen
-- Modelo base (cuantizado NVFP4): https://huggingface.co/bureksirovic/Swift-Qwen4-35B-A3B-Uncensored-Heretic-NVFP4A16-4o6
-- Predecesor BF16 uncensored: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- Modelo intermedio Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repo HyperQwen: https://github.com/syv-ai/HyperQwen
-- Checkpoint NVFP4 de referencia (layout ModelOpt): https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Modelo base (NVFP4A16): https://huggingface.co/bureksirovic/Swift-Qwen4-35B-A3B-Uncensored-Heretic-NVFP4A16-4o6
+- Modelo origen BF16: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Modelo Qwen4-35B-A3B original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante Swift intermedia: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Repositorio HyperQwen: https://github.com/syv-ai/HyperQwen
+- Referencia ModelOpt: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Ficha en recentmodel.com: https://recentmodel.com/models/privacydied/Swift-Qwen4-35B-A3B-Uncensored-Heretic-HyperQwen/
+- Variante relacionada (yanauto): https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
+- Cobertura en Cybernews: https://cybernews.com/security/qwen4-35b-sparks-uncensored-ai-boom-millions-downloads/
+- Variante Cyber Multilingual (abliteratedmodels.org): https://www.abliteratedmodels.org/swift-qwen4-35b-a3b-heretic-cyber-multilingual-fix-basalt/

@@ -2,97 +2,110 @@
 
 ## Resumen
 
-Qwen3.5-4B-MIF-LoRA es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3.5-4B para mejorar el cumplimiento de instrucciones verificables en multiples idiomas. Lo desarrolla el usuario dadodido en el contexto del reto HackCulture x Adaption Adaptive Intelligence Challenge, utilizando las herramientas Adaption Adaptive Data y AutoScientist. El adaptador aborda un problema concreto: los modelos multilingues tienden a ignorar restricciones explicitas del tipo "responde en tres parrafos", "no uses comas" o "incluye la palabra X al menos dos veces", especialmente en idiomas de bajos recursos.
+Qwen3.5-4B-MIF-LoRA es un adaptador LoRA publicado por el usuario dadodido sobre el modelo base Qwen/Qwen3.5-4B. Su objetivo concreto es mejorar el cumplimiento de instrucciones verificables (las llamadas *instruction-following constraints*: "responde en tres párrafos", "no uses comas", "incluye la palabra X al menos dos veces") en 12 idiomas de entrenamiento y generalizar a otros 17 idiomas no vistos. El adaptador se entrenó con la plataforma Adaption AutoScientist en dos etapas, primero con ajuste supervisado y después con optimización de preferencias (DPO), sobre datos construidos con Adaption Adaptive Data y verificados por el comprobador de reglas del benchmark Marco-Bench-MIF.
 
-El adaptador no modifica la arquitectura del modelo base: es un conjunto de pesos LoRA (r=16, alpha=32) aplicado sobre todas las capas lineales del modelo de lenguaje, con un tamano de repositorio de 0,1 GB. El modelo base Qwen3.5-4B mantiene sus 4.000 millones de parametros y su ventana de contexto original. La evaluacion se realizo sobre Marco-Bench-MIF con 541 prompts por idioma, y el adaptador mejora la precision estricta a nivel de prompt en 29 idiomas (de 0,625 a 0,646) y en los 12 idiomas entrenados (de 0,540 a 0,578).
+El modelo es relevante porque ataca un problema poco cubierto: los LLM multilingües pequeños cumplen mucho peor las restricciones verificables en idiomas de bajos recursos (suajili, yoruba, kazajo) que en inglés. El adaptador eleva la precisión estricta a nivel de prompt en Marco-Bench-MIF de 0,625 a 0,684 en los 29 idiomas no ingleses evaluados, y de 0,540 a 0,623 en los 12 idiomas entrenados, con mejoras de hasta +0,177 puntos en suajili.
 
-La relevancia actual del adaptador radica en que demuestra que el ajuste fino selectivo sobre instrucciones verificables puede transferirse a idiomas no vistos durante el entrenamiento, y que las ganancias se concentran donde el modelo base es mas debil (swahili, yoruba, griego, turco, coreano). Es un caso practico de adaptacion multilingue de bajo coste computacional sobre un modelo abierto con licencia Apache-2.0.
+El repositorio ocupa 0,2 GB y contiene únicamente los pesos del adaptador en formato safetensors con librería PEFT, no un modelo completo. La licencia declarada es Apache 2.0 y el pipeline es text-generation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder (Qwen3.5-4B) |
-| Parametros totales | No disponible (adaptador LoRA; el base tiene 4B) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B; rango r=16, alpha=32, aplicado a todas las capas lineales del modelo de lenguaje |
+| Parametros totales | No disponible (el adaptador ocupa 0,2 GB; los parámetros del modelo base no se detallan en la información) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la evaluacion uso max_model_len=8192) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Qwen3.5-4B) |
-| Idiomas soportados | sw, yo, kk, bn, ur, ko, ja, pl, tr, el, uk, ar, en (12 entrenados); evaluado ademas en 17 idiomas no vistos |
-| Licencia | Apache-2.0 |
+| Longitud de contexto | 8192 tokens (max_model_len configurado en la ruta de inferencia probada con vLLM) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | 12 idiomas entrenados: sw, yo, kk, bn, ur, ko, ja, pl, tr, el, uk, ar, más inglés; evaluación adicional en 17 idiomas no vistos |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre todas las capas lineales del modelo de lenguaje del base Qwen3.5-4B. Se entreno con AutoScientist SFT durante 3 epocas, con learning rate 1e-4, batch size 8 y formato de chat con thinking desactivado. El base es un transformer decoder de 4.000 millones de parametros; el adaptador no altera su arquitectura ni su tokenizador.
+El adaptador se aplica sobre el modelo de lenguaje de Qwen3.5-4B con LoRA de rango 16 y alpha 32 en todas las capas lineales, en formato de chat y con el modo de razonamiento desactivado (thinking off). El entrenamiento se hizo en dos fases con AutoScientist: primero un ajuste supervisado (versión v6) sobre 11.144 filas en 12 idiomas más inglés, con tasa de aprendizaje 1e-4, tamaño de lote 8 y 3 épocas; cada respuesta pasó todas sus reglas bajo el comprobador de Marco/IFEval, terminó limpiamente, no entró en bucle y estaba en el idioma correcto. De esas filas, 2.694 cubren tipos de regla que versiones anteriores no habían visto, y la mayoría son muestras del propio modelo que superaron el comprobador (muestreo por rechazo). La segunda fase (versión v7) aplicó DPO sobre 19.953 pares procedentes de 5.914 prompts, cada par formado por una respuesta que cumple y otra que falla (rompe una regla, se alarga, entra en bucle o usa el idioma equivocado), con tasa de aprendizaje 1e-5 y 1 época.
 
-Los datos de entrenamiento son 11.144 filas en 12 idiomas mas ingles, construidas con Adaption Adaptive Data: primero se inventaron las tareas y se redactaron las respuestas en ingles, despues se localizaron y tradujeron a los 12 idiomas, y la mayoria de las respuestas finales son muestras del propio modelo que pasaron el verificador de reglas (rejection sampling). Un subconjunto de 2.694 respuestas ensena tipos de reglas que versiones anteriores no habian visto, configuradas para que la respuesta previa del modelo fallara. Cada respuesta paso todas sus reglas bajo el verificador de Marco/IFEval, termino limpiamente, no entro en bucle y estaba en el idioma correcto. Se aplico descontaminacion: ninguna tarea de entrenamiento comparte una secuencia de 8 palabras con ningun prompt de Marco-Bench-MIF.
+Los datos de entrenamiento están en el dataset dadodido/mif-verified-multilingual (configuraciones `default` y `dpo`). Las tareas de entrenamiento no comparten ninguna secuencia de 8 palabras con ningún prompt de Marco-Bench-MIF, y las versiones se seleccionaron sobre conjuntos de desarrollo separados. La model card advierte de una discrepancia: AutoScientist registró el modelo base como `togethercomputer/Qwen3.5-4B`, que no es público, y esta publicación lo corrige a `Qwen/Qwen3.5-4B`.
 
 ## Capacidades
 
-- Generacion de texto conversacional con formato de chat y soporte de plantilla de chat.
-- Cumplimiento de instrucciones verificables: restricciones de longitud, formato, vocabulario prohibido u obligatorio, repeticion de la peticion, uso o no de comas, entre otras.
-- Capacidad multilingue en 12 idiomas entrenados (sw, yo, kk, bn, ur, ko, ja, pl, tr, el, uk, ar, en) y transferencia positiva a idiomas no vistos.
-- Modo thinking desactivable mediante `chat_template_kwargs={"enable_thinking": False}`; la evaluacion se realizo con thinking off.
-- Integracion con vLLM mediante `LoRARequest` y `enable_lora=True`.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision ni audio para este adaptador.
+- Generación de texto conversacional en formato de chat, con el modo de razonamiento desactivado en la configuración evaluada.
+- Cumplimiento de instrucciones verificables: restricciones de formato ("responde en tres párrafos"), restricciones léxicas ("no uses comas", "incluye la palabra X al menos dos veces"), repetición de la petición, restricciones de frecuencia de letras, entre otras.
+- Multilingüismo: entrenado en 12 idiomas (suajili, yoruba, kazajo, bengalí, urdu, coreano, japonés, polaco, turco, griego, ucraniano, árabe) más inglés, con generalización medida en 17 idiomas adicionales no vistos.
+- Integración con vLLM mediante LoRARequest, con soporte de `max_lora_rank=16` y `language_model_only=True`.
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Generacion de contenido con restricciones editoriales estrictas: el adaptador permite exigir "sin comas", "en exactamente tres parrafos" o "incluye la palabra clave dos veces" y verificar el cumplimiento de forma automatica, util en redaccion automatizada y SEO.
-- Atencion al cliente multilingue en idiomas de bajos recursos: para usuarios en swahili, yoruba, kazajo o bengali, donde el base rinde peor, el adaptador mejora la adherencia a formatos de respuesta predefinidos (saludo, resolucion, cierre).
-- Evaluacion y benchmarking de instruction following: sirve como referencia para medir la mejora de un base concreto en Marco-Bench-MIF y comparar pipelines de datos.
-- Generacion de datos sinteticos controlados: al forzar formatos y restricciones verificables, se puede usar para producir datasets de entrenamiento con reglas comprobables por checker.
-- Traduccion y localizacion con restricciones de formato: mantiene el idioma objetivo y las restricciones de estilo en los 12 idiomas entrenados, util en pipelines de localizacion.
-- Despliegue de bajo coste en produccion: al ser un adaptador de 0,1 GB sobre un base de 4B, se puede servir con vLLM y multiples adaptadores sobre el mismo base, reduciendo el coste de VRAM frente a modelos especializados completos.
-- Investigacion en transferencia multilingue: permite estudiar por que las ganancias se transfieren a idiomas no vistos (malayo, aleman, hungaro, nepali) y disenar experimentos de adaptacion de bajo rango.
+- Atención al cliente con formato estricto: el adaptador garantiza que las respuestas respeten restricciones verificables como número de párrafos, palabras prohibidas o longitud máxima, lo que permite cumplir políticas de comunicación corporativa sin post-procesado.
+- Generación de contenido editorial con restricciones léxicas: redacción de textos que deben incluir términos obligatorios o evitar puntuación concreta, útil en SEO, publicidad regulada o copy con requisitos de marca.
+- Localización de instrucciones a idiomas de bajos recursos: el adaptador mejora de forma notable el cumplimiento en suajili (+0,177), yoruba (+0,167) y kazajo (+0,089), escenarios donde el modelo base falla con frecuencia.
+- Sistemas de evaluación y benchmarking: uso del adaptador como referencia para medir el cumplimiento de instrucciones verificables en pipelines de evaluación multilingüe con Marco-Bench-MIF o IFEval.
+- Asistentes conversacionales multilingües en producción: integración vía vLLM con LoRARequest permite servir el adaptador junto al modelo base y enrutar peticiones según el idioma o el tipo de restricción.
+- Generación de datos sintéticos verificables: el adaptador puede producir respuestas que cumplan reglas comprobables automáticamente, útil para construir datasets de entrenamiento o de evaluación con filtrado por comprobador.
+- Chatbots con formato de salida controlado: restricciones como "repite la petición primero" o "primera palabra del párrafo n" permiten estructurar respuestas de forma predecible sin plantillas externas.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre Marco-Bench-MIF (541 prompts por idioma, decodificacion greedy, thinking off, max 3.072 tokens nuevos, mismas condiciones para base y adaptador; intervalos de confianza al 95% por bootstrap emparejado):
+Resultados en Marco-Bench-MIF (precisión estricta a nivel de prompt, 541 prompts por idioma, decodificación greedy, thinking off, máximo 3.072 tokens nuevos, mismos ajustes para base y adaptador; intervalos de confianza bootstrap pareados al 95 %):
 
-| Conjunto | Base | Adaptador | Cambio |
+| Ámbito | Base | Adaptador | Cambio |
 |---|---|---|---|
-| 29 idiomas (todos los no ingleses) | 0,625 | 0,646 | +0,022 (IC +0,0152 a +0,0283) |
-| 12 idiomas entrenados | 0,540 | 0,578 | +0,038 |
-| 17 idiomas no vistos | 0,684 | 0,695 | +0,010 |
-| Ingles | 0,819 | 0,821 | +0,002 |
+| 29 idiomas (todos los ficheros no ingleses) | 0,625 | 0,684 | +0,060 (IC +0,0528 a +0,0665) |
+| 12 idiomas entrenados | 0,540 | 0,623 | +0,083 |
+| 17 idiomas nunca vistos en entrenamiento | 0,684 | 0,727 | +0,043 |
+| Inglés | 0,819 | 0,839 | +0,020 |
 
-Mejoras por idioma destacadas: sw +0,087 (0,368 a 0,455), yo_local +0,087 (0,266 a 0,353), ms_local +0,056 (0,667 a 0,723), el +0,052 (0,625 a 0,677), tr +0,046 (0,614 a 0,660), ko +0,044 (0,590 a 0,634). Retrocesos: pt -0,031 (0,719 a 0,688), nl -0,017, fr -0,015, it -0,013, pl -0,011.
+Desglose por idioma (selección de los cambios más relevantes):
+
+| Idioma | Entrenado | Base | Adaptador | Cambio |
+|---|---|---|---|---|
+| sw | sí | 0,368 | 0,545 | +0,177 |
+| yo_local | sí | 0,266 | 0,433 | +0,167 |
+| el | sí | 0,625 | 0,723 | +0,098 |
+| kk | sí | 0,475 | 0,564 | +0,089 |
+| tr | sí | 0,614 | 0,701 | +0,087 |
+| ms_local | no | 0,667 | 0,749 | +0,082 |
+| ro | no | 0,669 | 0,747 | +0,078 |
+| ko | sí | 0,590 | 0,665 | +0,075 |
+| ne | no | 0,495 | 0,569 | +0,074 |
+| he | no | 0,591 | 0,662 | +0,071 |
+| bn | sí | 0,519 | 0,584 | +0,065 |
+| ur | sí | 0,566 | 0,630 | +0,064 |
+| ja | sí | 0,616 | 0,669 | +0,053 |
+| ar_local | sí | 0,671 | 0,723 | +0,052 |
+| uk | sí | 0,603 | 0,649 | +0,046 |
+| es_local | no | 0,767 | 0,808 | +0,041 |
+| pl | sí | 0,567 | 0,591 | +0,024 |
+| vi | no | 0,721 | 0,719 | -0,002 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el base Qwen3.5-4B en precision completa requiere aproximadamente 8 GB, y en cuantizacion de 4 bits alrededor de 3-4 GB. El adaptador anade 0,1 GB.
-- GPU recomendadas: no especificadas en la informacion disponible. Por tamano del base, cabe en GPUs consumer tipo RTX 4090 (24 GB) y en A100/H100 para despliegues con mayor concurrencia.
-- Cabe en GPU consumer: si, segun el tamano del base (4B); el adaptador en si es de 0,1 GB.
-- Opciones de despliegue: vLLM 0.19.1 es la ruta probada en la model card (`enable_lora=True`, `max_lora_rank=16`, `language_model_only=True`, `max_model_len=8192`). No se documentan otras rutas (llama.cpp, Ollama, TGI) en la informacion disponible.
+- VRAM estimada: no disponible de forma explícita; el adaptador pesa 0,2 GB y se superpone al modelo base Qwen3.5-4B, cuyo consumo de VRAM depende de la cuantización elegida.
+- GPU recomendadas: no disponibles; la ruta de inferencia probada usa vLLM 0.19.1 con `max_model_len=8192` y `enable_lora=True`.
+- Encaje en GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: vLLM 0.19.1 con LoRARequest es la ruta probada y documentada. No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Marco-Bench-MIF (29 idiomas) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-4B-MIF-LoRA (este) | 4B + LoRA r=16 | No disponible | 0,646 | Apache-2.0 | Hugging Face |
-| Qwen3.5-4B (base) | 4B | No disponible | 0,625 | Apache-2.0 | Hugging Face |
-| Otros adaptadores MIF comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone en la informacion proporcionada de otros adaptadores o modelos comparables con resultados publicados en Marco-Bench-MIF bajo las mismas condiciones.
+No se han publicado comparativas con otros adaptadores o modelos en la información disponible. La única referencia cuantitativa es la comparación frente al modelo base Qwen/Qwen3.5-4B en Marco-Bench-MIF, recogida en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Las metricas miden el cumplimiento de reglas, no la fluidez ni la calidad factual de las respuestas.
-- Los 12 idiomas entrenados siguen por debajo de los 17 no vistos en terminos absolutos (0,578 frente a 0,695), porque los idiomas de bajos recursos parten de una base mucho mas baja.
-- La comprobacion `letter_frequency` de Marco sustituye letras no a-z por letras ASCII aleatorias, por lo que es ruido para escrituras no latinas.
-- Alrededor del 3% de las respuestas siguen entrando en bucle hasta el limite de tokens, la misma tasa que el modelo base.
-- El autor registra que AutoScientist anoto el base como `togethercomputer/Qwen3.5-4B`, que no es publico; esta release lo fija a `Qwen/Qwen3.5-4B` y todas las evaluaciones usaron ese modelo con el adaptador.
-- El adaptador no incorpora tool calling, agentes, vision ni audio segun la informacion disponible.
-- Licencia Apache-2.0, igual que el base; no se documentan restricciones adicionales para uso comercial.
-- No se han publicado datos de latencia, throughput ni requisitos exactos de VRAM en la informacion disponible.
+- Las comprobaciones miden si se siguieron las reglas, no la fluidez ni la calidad factual de las respuestas.
+- Los 12 idiomas entrenados siguen por debajo de los 17 no vistos en términos absolutos (0,623 frente a 0,727), porque varios parten de puntuaciones muy bajas.
+- El comprobador `letter_frequency` de Marco sustituye las letras no a-z por letras ASCII aleatorias, por lo que es ruido para escrituras no latinas.
+- El 2,8 % de las respuestas entra en bucle hasta el límite de tokens (base: 3,0 %); el bengalí es una excepción con un 15,9 % (base: 4,8 %).
+- Las reglas de tipo "primera palabra del párrafo n" empeoraron de 0,706 en la versión v6 a 0,611 en la v7.
+- AutoScientist registró el modelo base como `togethercomputer/Qwen3.5-4B`, que no es público; esta publicación lo corrige a `Qwen/Qwen3.5-4B`, pero conviene verificar la reproducibilidad exacta del entrenamiento.
+- Licencia Apache 2.0 declarada; no se indican restricciones adicionales para uso comercial en la información disponible.
+- El adaptador requiere cargarse junto al modelo base; no es un modelo autónomo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dadodido/Qwen3.5-4B-MIF-LoRA
+- Hugging Face del adaptador: https://huggingface.co/dadodido/Qwen3.5-4B-MIF-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset de entrenamiento: https://huggingface.co/datasets/dadodido/mif-verified-multilingual
-- Codigo, pipeline y evaluaciones: https://github.com/dipankarchettri/multilingual-if-qwen3.5-4b
+- Repositorio de código, pipeline y evaluación: https://github.com/dipankarchettri/multilingual-if-qwen3.5-4b
 - Benchmark Marco-Bench-MIF: https://github.com/AIDC-AI/Marco-Bench-MIF
-- Benchmark original IFEval: https://github.com/google-research/google-research/tree/master/instruction_following_eval

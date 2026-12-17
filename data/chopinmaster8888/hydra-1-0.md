@@ -1,91 +1,84 @@
 # ChopinMaster8888/Hydra-1.0
 
 ## Resumen
+Hydra-1.0 es un modelo de lenguaje causal de 361,8 millones de parámetros desarrollado por ChopinMaster8888 (identificado en la model card como Matterhorn3838) y publicado en Hugging Face. Se trata de un fine-tuning de HuggingFaceTB/SmolLM2-360M sobre un subconjunto filtrado y ordenado por currículum de open-thoughts/OpenThoughts-114k, orientado a generar trazas de razonamiento encadenado (chain-of-thought) estructuradas antes de emitir una respuesta final.
 
-Hydra-1.0 es un modelo de lenguaje causal de 360 millones de parámetros desarrollado por ChopinMaster8888 (identificado en la model card como Matterhorn3838), obtenido mediante ajuste fino supervisado de HuggingFaceTB/SmolLM2-360M sobre un subconjunto curado de trazas de razonamiento chain-of-thought del dataset open-thoughts/OpenThoughts-114k. Su propósito es descomponer problemas de matemáticas, ciencia y lógica en bloques estructurados de pensamiento y solución antes de emitir una respuesta final, empleando tokens especiales dedicados para delimitar cada fase.
+El modelo emplea delimitadores de turno ChatML y tokens especiales dedicados para separar el bloque de pensamiento del bloque de solución, lo que permite extraer la respuesta final de forma programática mediante la convención `\boxed{}`. Su interés radica en que ofrece capacidades de razonamiento paso a paso en un tamaño apto para ejecución local o en dispositivos de borde, con licencia Apache 2.0 y un coste de entrenamiento muy bajo (153 pasos, aproximadamente 2 horas en 2 GPU NVIDIA T4).
 
-El modelo se posiciona como una alternativa ligera para razonamiento paso a paso en entornos locales o de borde, donde el coste computacional y la huella de memoria son críticos. Con un checkpoint de aproximadamente 725 MB en fp16, puede ejecutarse en GPUs de consumo e incluso en CPU con cuantización adecuada. La ventana de contexto está limitada a 2.048 tokens, lo que restringe su uso a problemas de extensión moderada.
+La ventana de contexto operativa es de 2.048 tokens, y el modelo está entrenado únicamente en inglés. Es relevante ahora porque demuestra que el patrón de destilación de trazas CoT desde datasets abiertos como OpenThoughts puede trasladarse a modelos sub-500M con recursos mínimos, aunque con las limitaciones de capacidad factual propias de su escala.
 
-Es relevante ahora porque demuestra que el paradigma de razonamiento estructurado con etiquetas dedicadas puede transferirse a modelos de escala reducida mediante ajuste fino selectivo: el entrenamiento se realizó sobre solo 3.243 ejemplos filtrados de un total de 18.992 candidatos, en 153 pasos y aproximadamente dos horas sobre 2 GPUs T4. La licencia Apache 2.0 facilita su reutilización comercial y su empleo como punto de partida para etapas posteriores de post-entrenamiento.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (derivada de SmolLM2-360M) |
-| Parámetros totales | 361.824.960 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer causal (derivado de SmolLM2-360M) |
+| Parametros totales | 361.824.960 |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantización | No especificados en la model card; al ser safetensors fp16/fp32 es compatible con cuantización estándar (GGUF, bitsandbytes) mediante herramientas externas |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el autor documenta fp16 y fp32) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); checkpoint ~725 MB fp16 / ~1,45 GB fp32 |
+| Formato de pesos | safetensors (también compatible con text-generation-inference y transformers) |
 
 ## Arquitectura y entrenamiento
+Hydra-1.0 es un transformer causal denso de 361,8M de parámetros construido por fine-tuning de SmolLM2-360M. El autor añadió seis tokens especiales: `<|im_start|>`, `<|im_end|>`, `<|begin_of_thought|>`, `<|end_of_thought|>`, `<|begin_of_solution|>` y `<|end_of_solution|>`, y formateó las conversaciones como pares prompt/completion en estilo ChatML. Las secuencias se filtraron al rango de 256 a 2.048 tokens para evitar truncar las soluciones finales en `\boxed{}`, y se ordenaron de menor a mayor longitud para aplicar aprendizaje por currículum. El enmascaramiento de pérdida se aplicó solo a los tokens del asistente (razonamiento y solución), de modo que los gradientes no actualizan sobre el prompt.
 
-Hydra-1.0 hereda la arquitectura transformer causal de SmolLM2-360M, sin modificaciones estructurales en el backbone. La innovación reside en la capa de formato y en el ajuste fino: se añadieron seis tokens especiales (delimitadores ChatML `im_start`/`im_end` y los pares `begin_of_thought`/`end_of_thought` y `begin_of_solution`/`end_of_solution`) que estructuran la salida en un bloque de razonamiento explícito seguido de un bloque de solución con la respuesta final dentro de `\boxed{}`.
-
-El entrenamiento se realizó sobre un subconjunto filtrado y ordenado curricularmente de OpenThoughts-114k: 3.243 ejemplos de alta señal seleccionados de 18.992 conversaciones candidatas, con longitudes entre 256 y 2.048 tokens para evitar truncar las soluciones finales. Se aplicó enmascaramiento de pérdida solo sobre los tokens del asistente (completion-only loss masking), 3 épocas, batch efectivo de 64 (batch 1 × acumulación 32 en 2 GPUs), learning rate 4e-5 con scheduler coseno y 10 pasos de calentamiento, optimizador adamw_bnb_8bit, precisión mixta fp16 con pesos maestros fp32 y ruido NEFTune con alpha 5.0. El total fue de 153 pasos de entrenamiento, aproximadamente 2 horas en 2× NVIDIA T4.
+El conjunto de entrenamiento es un subconjunto de 3.243 ejemplos de alta señal seleccionados de 18.992 conversaciones candidatas de open-thoughts/OpenThoughts-114k. Se entrenó en precisión mixta fp16 con pesos maestros en float32, 3 épocas, batch efectivo de 64 (batch por dispositivo 1 y 32 pasos de acumulación de gradiente en 2 GPU), tasa de aprendizaje 4e-5 con scheduler coseno y 10 pasos de calentamiento, optimizador adamw_bnb_8bit y ruido NEFTune con alpha 5,0. El total fue de 153 pasos de entrenamiento, aproximadamente 2 horas en 2 GPU NVIDIA T4. El checkpoint ocupa unos 725 MB en fp16 y unos 1,45 GB en fp32. No se documenta ninguna innovación arquitectónica más allá del fine-tuning supervisado con tokens de razonamiento dedicados.
 
 ## Capacidades
-
-- Generación de texto y razonamiento paso a paso estructurado mediante bloques de pensamiento y solución delimitados por tokens especiales.
-- Resolución de problemas matemáticos de nivel escolar y álgebra introductoria de competición, con extracción de respuesta final vía `\boxed{}`.
-- Razonamiento científico y lógico de múltiples pasos sobre preguntas de opción múltiple (ARC, MMLU, HellaSwag, WinoGrande, entre otros).
-- Seguimiento de instrucciones en formato ChatML con roles system/user/assistant.
-- Capacidad de servir como checkpoint base para SFT adicional, Rejection Sampling Fine-Tuning (RFT), DPO o alineamiento específico de dominio.
-- No dispone de soporte documentado de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking nativo más allá del formato de etiquetas descrito.
-- Capacidades multilingües limitadas al inglés.
+- Generación de texto en inglés con razonamiento paso a paso estructurado en bloques de pensamiento y solución.
+- Resolución de problemas de matemáticas de primaria y álgebra introductoria de competición mediante trazas CoT.
+- Razonamiento lógico y científico de varios pasos, con respuesta final extraíble mediante `\boxed{}`.
+- Seguimiento de instrucciones básico (evaluado con IFEval según la model card).
+- Soporte de conversaciones multi-turno mediante delimitadores ChatML.
+- Compatibilidad con text-generation-inference y transformers.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de pensamiento nativo más allá de los tokens de razonamiento propios.
 
 ## Casos de uso
-
-- Tutoría educativa de matemáticas: el modelo descompone problemas de aritmética y álgebra en pasos intermedios visibles, lo que permite mostrar al estudiante el razonamiento y no solo la respuesta; su tamaño reducido permite desplegarlo en dispositivos locales sin conexión.
-- Experimentación académica en chain-of-thought: sirve como banco de pruebas de bajo coste para investigar formatos de razonamiento estructurado, ablaciones de tokens especiales o estrategias de voto mayoritario, gracias a su entrenamiento reproducible en 2 GPUs T4.
-- Generación de datos sintéticos de razonamiento: puede producir trazas CoT que, filtradas programáticamente por corrección del resultado en `\boxed{}`, alimenten pipelines de destilación hacia modelos mayores o de aumento de dataset.
-- Evaluación de pipelines de verificación: su tendencia documentada a errores aritméticos lo convierte en un caso útil para probar sistemas de extracción de respuestas, majority voting y validación automática antes de integrar modelos mayores.
-- Prototipado en entornos de borde: con 725 MB en fp16 y contexto de 2.048 tokens, cabe en GPUs de consumo y en CPUs con cuantización, lo que permite validar productos de razonamiento asistido en hardware limitado antes de escalar.
-- Punto de partida para post-entrenamiento de dominio: al ser Apache 2.0 y estar disponible en safetensors, puede ajustarse con DPO o RFT sobre datos propios (por ejemplo, preguntas de ciencia de un currículo concreto) sin restricciones de licencia.
-- Clasificación y respuesta de opción múltiple: su evaluación con scoring de log-verosimilitud en ARC, MMLU y HellaSwag lo hace adecuado para tareas de selección de respuesta en cuestionarios educativos automatizados.
+- Experimentación local con razonamiento CoT: el modelo cabe en una GPU de consumo y permite estudiar cómo un modelo de 360M descompone problemas en bloques de pensamiento y solución sin infraestructura de servidor.
+- Tutoring de matemáticas de primaria: puede generar explicaciones paso a paso de problemas aritméticos y de álgebra introductoria, con la respuesta final aislada en `\boxed{}` para verificación automática.
+- Generación de datos sintéticos de razonamiento: sirve como checkpoint base SFT para posteriores etapas de Rejection Sampling Fine-Tuning (RFT) o DPO, según indica el autor.
+- Evaluación de pipelines de extracción de respuestas: su formato estructurado facilita probar parsers de `\boxed{}` y estrategias de majority voting en entornos de investigación.
+- Prototipado en dispositivos de borde: con 725 MB en fp16 y una ventana de 2.048 tokens, es viable en equipos con recursos limitados para tareas de razonamiento acotadas.
+- Alineamiento con dominios específicos: puede usarse como punto de partida para fine-tuning en tareas de opción múltiple (por ejemplo, razonamiento científico tipo ARC) con presupuesto de cómputo reducido.
+- Docencia e investigación sobre currículum learning: el ordenamiento por longitud y el enmascaramiento de pérdida solo en el asistente lo convierten en un caso de estudio reproducible de estas técnicas.
 
 ## Benchmarks y rendimiento
+La model card menciona que el modelo se evaluó con `lighteval` en GSM8K (0-shot), MATH-500 (0-shot), IFEval (0-shot), ARC-Challenge, ARC-Easy, MMLU, MMLU-Pro, HellaSwag, WinoGrande, TruthfulQA (MC), BBH, GPQA-Diamond y MuSR, con decodificación greedy (`temperature=0.0`, `max_new_tokens=1024`) para tareas generativas y scoring de verosimilitud para opción múltiple. Sin embargo, la información proporcionada se interrumpe en la sección de factores de evaluación y no incluye los resultados numéricos.
 
-La model card describe la evaluación con `lighteval` sobre GSM8K (0-shot), MATH-500 (0-shot), IFEval (0-shot), ARC-Challenge, ARC-Easy, MMLU, MMLU-Pro, HellaSwag, WinoGrande, TruthfulQA (MC), BBH, GPQA-Diamond y MuSR, empleando decodificación greedy (temperatura 0,0, max_new_tokens 1024) para tareas generativas y scoring de log-verosimilitud para opción múltiple. Sin embargo, los resultados numéricos no están disponibles en la información proporcionada (la sección de evaluación aparece truncada).
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: ~1,5 GB en fp16; ~0,8-1 GB con cuantización de 8 bits; ~0,4-0,5 GB en 4 bits (estimación a partir de los 361,8 M de parámetros).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; el entrenamiento original se ejecutó en 2× NVIDIA T4.
-- Cabe en GPU de consumo: sí, en GTX 1650, RTX 3050, RTX 4060 y superiores; también en iGPU recientes con suficiente memoria compartida.
-- Opciones de despliegue: transformers (referencia oficial), text-generation-inference (etiqueta del repo), llama.cpp/Ollama y vLLM previa conversión a los formatos correspondientes (no se proporcionan artefactos GGUF en el repo).
-- Latencia y throughput: no disponibles en la información proporcionada; el entrenamiento completo de 153 pasos requirió ~2 horas en 2× T4, lo que sugiere una inferencia muy rápida en hardware moderno, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: aproximadamente 1,5 GB en fp16 (725 MB de pesos más caché KV y activaciones) y alrededor de 3 GB en fp32.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el autor entrenó en 2x NVIDIA T4, y el modelo es apto para GPU de consumo como RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer modernas, e incluso en CPU con cuantización adecuada.
+- Opciones de despliegue: transformers, text-generation-inference (etiqueta `text-generation-inference` en el Hub) y, por el formato de pesos y la arquitectura SmolLM2, es previsible su conversión a GGUF para llama.cpp u Ollama, aunque el autor no lo documenta explícitamente.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Tamaño del repositorio en el Hub: 1,4 GB.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hydra-1.0 | 361,8 M | 2.048 | CoT estructurado con tokens dedicados | Apache 2.0 | Hugging Face |
-| SmolLM2-360M (base) | 361,8 M | 8.192 (según model card del base) | Modelo generalista preentrenado | Apache 2.0 | Hugging Face |
-| SmolLM2-1.7B | ~1,7 B | 8.192 (según model card del base) | Modelo generalista de mayor escala | Apache 2.0 | Hugging Face |
+| Hydra-1.0 | 361,8M | 2.048 tokens | Razonamiento CoT (fine-tuning de SmolLM2-360M) | Apache 2.0 | Hugging Face |
+| HuggingFaceTB/SmolLM2-360M | 361,8M | No disponible en la información | Modelo base de propósito general | Apache 2.0 | Hugging Face |
+| SmolLM2-1.7B | 1.700M | No disponible en la información | Modelo base de propósito general, mayor escala | Apache 2.0 | Hugging Face |
 
-Hydra-1.0 sacrifica ventana de contexto frente a su modelo base (2.048 frente a 8.192 tokens) a cambio de especialización en razonamiento estructurado. Frente a SmolLM2-1.7B, ofrece una huella de memoria cinco veces menor pero con menor capacidad de recuerdo factual y mayor riesgo de errores aritméticos. No se dispone de datos de benchmarks comparativos publicados en la información proporcionada para cuantificar la diferencia de rendimiento.
+La comparación se limita al modelo base declarado y a la variante de mayor tamaño de la misma familia; no se dispone de datos de benchmarks que permitan comparar rendimiento numérico entre ellos. Frente a SmolLM2-360M, Hydra-1.0 añade tokens de razonamiento y un formato estructurado de pensamiento/solución, a costa de un entrenamiento especializado en inglés y una ventana de contexto declarada de 2.048 tokens.
 
 ## Limitaciones y advertencias
-
-- Capacidad de parámetros limitada: con 360 M de parámetros el recuerdo factual es reducido y puede cometer fallos aritméticos o lógicos en problemas de varios pasos.
-- Riesgo de alucinación y sobre-razonamiento: al generar bloques de pensamiento extensos puede producir pasos intermedios plausibles pero incorrectos, o entrar en bucles con prompts ambiguos.
-- Sesgos heredados del corpus de preentrenamiento de SmolLM2-360M y de los datos de destilación de OpenThoughts-114k.
-- Contexto máximo de 2.048 tokens: las entradas más largas quedan fuera de alcance y no deben usarse.
-- Solo inglés: no hay soporte documentado de otros idiomas.
-- Uso fuera de alcance: decisiones médicas, legales, financieras o de seguridad crítica; recuperación de conocimiento abierto actualizado.
-- Recomendación del autor: verificar programáticamente las salidas matemáticas y lógicas (extracción de `\boxed{}`, voto mayoritario) y no desplegar sin supervisión humana en flujos críticos.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero no exime de las obligaciones de verificación anteriores.
+- Capacidad factual limitada: con 360M de parámetros, el recuerdo de conocimiento del mundo es reducido y puede cometer errores aritméticos o lógicos en problemas complejos de varios pasos.
+- Alucinación y sobre-razonamiento: al estar entrenado para generar bloques de pensamiento extensos, puede producir pasos intermedios plausibles pero incorrectos o entrar en bucles con prompts ambiguos.
+- Sesgos heredados: refleja los sesgos sociales y lingüísticos presentes en el corpus de preentrenamiento de SmolLM2-360M y en los datos de destilación de OpenThoughts-114k.
+- Idioma: entrenado únicamente en inglés; no hay soporte documentado para castellano ni otros idiomas.
+- Contexto: los autores declaran fuera de alcance las entradas que superen los 2.048 tokens.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero el autor recomienda verificar las salidas matemáticas y lógicas de forma programática (extracción de `\boxed{}` o majority voting) y no desplegar el modelo sin supervisión humana en flujos críticos.
+- Fuera de alcance: decisiones médicas, legales, financieras o de seguridad crítica, y tareas de recuperación de conocimiento abierto que requieran información actualizada.
+- Datos de evaluación incompletos: la model card no incluye los resultados numéricos de los benchmarks mencionados, por lo que no es posible validar su rendimiento real.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/ChopinMaster8888/Hydra-1.0
-- Modelo base SmolLM2-360M: https://huggingface.co/HuggingFaceTB/SmolLM2-360M
-- Dataset OpenThoughts-114k: https://huggingface.co/datasets/open-thoughts/OpenThoughts-114k
-- Paper de referencia citado (arXiv:1910.09700): https://arxiv.org/abs/1910.09700
-- DOI del modelo: https://doi.org/10.57967/hf/12297
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M
+- Dataset de entrenamiento: https://huggingface.co/datasets/open-thoughts/OpenThoughts-114k
+- DOI asociado: https://doi.org/10.57967/hf/12297
+- Referencia arXiv citada en los tags: https://arxiv.org/abs/1910.09700

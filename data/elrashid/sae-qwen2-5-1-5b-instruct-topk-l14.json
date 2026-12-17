@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/sae-qwen2.5-1.5b-instruct-topk-l14 · Hugging Face",
-      "url": "https://huggingface.co/elrashid/sae-qwen2.5-1.5b-instruct-topk-l14",
-      "snippet": "sae-qwen2.5-1.5b-instruct-topk-l14 A TopK sparse autoencoder for Qwen/Qwen2.5-1.5B-Instruct, residual-stream layer 14 (d_in=1536, d_sae=24576, k=64, FVU=0.2908). Trained with the v2 recipe (BOS-drop + per-dim standardization) for The Refusal Slope: A Mechanistic Taxonomy of Feature Fate in Quantized Edge Intelligence (M. Elrashid, BUiD)."
-    },
-    {
-      "title": "Qwen/Qwen2.5-1.5B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct",
-      "snippet": "Text Generation model with 2B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "m5-docs",
-      "url": "https://docs.m5stack.com/en/stackflow/models/qwen2.5-1.5b-instruct",
-      "snippet": "Introduction Qwen2.5-1.5B-Instruct is an instruction-tuned language model in the Qwen2.5 series, with approximately 1.54 billion parameters. The main features of this model include:"
-    },
-    {
-      "title": "Qwen2.5-1.5B-Instruct: Efficient Open-Source LLM for Chat",
-      "url": "https://dev.co/ai/llms/qwen2-5-1-5b-instruct",
-      "snippet": "Qwen2.5-1.5B-Instruct Qwen2.5-1.5B-Instruct is a 1.5-billion-parameter instruction-tuned language model from Alibaba's Qwen team. It is designed for efficient on-device or self-hosted deployment, supporting chat/conversational tasks with improvements in coding, math, instruction following, and structured output (JSON). It supports 29+ languages and context windows up to 32K tokens with 8K ..."
-    },
-    {
-      "title": "Qwen2.5-1.5B-Instruct Open Source Model - A Great Assistant for ...",
-      "url": "https://model.aibase.com/models/details/1924737578683338752",
-      "snippet": "🚀 Qwen2.5-1.5B-Instruct This model is designed for use in the Gensyn RL Swarm, enabling local fine - tuning via peer - to - peer reinforcement learning after training."
-    }
-  ]
+  "sources": []
 }

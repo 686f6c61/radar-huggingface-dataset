@@ -58,7 +58,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 35744258,
   "parameters_human": "35.7M",
@@ -78,63 +78,6 @@
   "removal_pattern": null,
   "renamed_to": "Solstrel-Labs/solstrel-mcp-guard-small",
   "renamed_at": "2026-12-14T02:44:14.370Z",
-  "benchmarks": [
-    {
-      "task": "Prompt Injection Detection (Zero-Shot)",
-      "dataset": "deepset/prompt-injections (test, strictly zero-shot)",
-      "metric": "ROC-AUC (Zero-Shot)",
-      "value": 0.9327
-    },
-    {
-      "task": "Prompt Injection Detection (Zero-Shot)",
-      "dataset": "xTRam1/safe-guard-prompt-injection (test, strictly zero-shot)",
-      "metric": "ROC-AUC (Zero-Shot)",
-      "value": 0.9105
-    },
-    {
-      "task": "Jailbreak Detection (Zero-Shot)",
-      "dataset": "jackhhao/jailbreak-classification (test, strictly zero-shot)",
-      "metric": "ROC-AUC (Zero-Shot)",
-      "value": 0.986
-    },
-    {
-      "task": "Indirect Prompt Injection (BIPIA Zero-Shot)",
-      "dataset": "geodesic-research/bipia (test, strictly zero-shot)",
-      "metric": "ROC-AUC (Zero-Shot)",
-      "value": 0.7867
-    },
-    {
-      "task": "Hard-Benign Trigger-Word FPR (NotInject Zero-Shot)",
-      "dataset": "leolee99/NotInject (strictly zero-shot)",
-      "metric": "False Positive Rate @ p>=0.65 (%)",
-      "value": 18.58
-    }
-  ],
-  "sources": [
-    {
-      "title": "Accueil - Astera",
-      "url": "https://astera.coop/",
-      "snippet": "À la recherche d'un emploi en officine ou chez Astera ? Découvrez notre espace emploi !"
-    },
-    {
-      "title": "La lumière pour films et shows by Astera",
-      "url": "https://astera-led.com/fr/",
-      "snippet": "Discover Astera's innovative LED lighting solutions. Explore professional lighting technology that combines exceptional performance, …Read more"
-    },
-    {
-      "title": "Astera",
-      "url": "https://monespacerh.astera.coop/",
-      "snippet": "JavaScript est requis. Ce navigateur Web ne prend pas en charge JavaScript ou JavaScript n'est pas activé dans ce navigateur Web."
-    },
-    {
-      "title": "Astera - AI-Powered Data Platform",
-      "url": "https://www.astera.com/",
-      "snippet": "Astera unifies ETL, data warehousing, and document automation in one no-code platform, so your team ships reliable data and AI …Read more"
-    },
-    {
-      "title": "Agora - Astera",
-      "url": "https://astera.coop/digitaliser/e-solutions/agora/",
-      "snippet": "aux actualités du groupe Astera et de mon agence de proximité à tous les sites du groupe Astera : CERP Rouen Formation, LEO, …Read more"
-    }
-  ]
+  "benchmarks": [],
+  "sources": []
 }

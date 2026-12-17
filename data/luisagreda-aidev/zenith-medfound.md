@@ -2,108 +2,94 @@
 
 ## Resumen
 
-Zenith-MedFound es una familia de modelos fundacionales de visión para imagen médica desarrollada por Luis Eduardo Agreda Gonzalez (1Quant Labs, Caracas, Venezuela). Su propuesta central es radical: modelos de clasificación de imagen médica con menos de un megabyte de parámetros (desde 250.716 hasta 1.231.007) que alcanzan un AUC competitivo frente a arquitecturas convencionales tres órdenes de magnitud mayores, como MedViTV2-L (162,9M de parámetros). El modelo se distribuye como pesos preentrenados en PyTorch (safetensors y .pt) y como exportaciones ONNX optimizadas para inferencia en CPU sin GPU.
+Zenith-MedFound es una familia de modelos fundacionales de visión artificial para imagen médica desarrollada por Luis Eduardo Agreda González (1Quant Labs, Caracas, Venezuela). Su propuesta central es radical: modelos de clasificación de imagen médica con menos de un megabyte de parámetros (entre 250.716 y 1.231.007 parámetros) que cubren las 12 modalidades del benchmark MedMNIST+ (blood, derma, retina, entre otras) con un backbone compartido de resolución continua y arquitectura de "celdas neuronales algebraicas con bucles" (looped algebraic neural cells).
 
-La arquitectura abandona los bloques Transformer de rejilla fija en favor de una jerarquía multigrid de cuatro etapas con "células neuronales algebraicas" verificadas formalmente: pooling de órbitas del grupo diédrico D4, rotores geométricos de Clifford, morfología tropical, SelectiveScan2D y osciladores de sincronización de fase de Kuramoto. Cada checkpoint incluye un backbone compartido más 12 cabeceras de clasificación clínica sobre MedMNIST+, preentrenadas exclusivamente con los splits oficiales de entrenamiento (518.175 imágenes a resoluciones de 28², 64², 128² y 224²).
+El modelo resuelve el problema del despliegue de IA médica en entornos con recursos muy limitados (edge, CPU sin GPU, dispositivos de bajo consumo), ofreciendo checkpoints en `.safetensors` y `.pt`, además de 36 modelos ONNX independientes en FP32, INT8 dinámico y `.onnx.gz` para actualizaciones OTA. La compresión declarada frente a MedViTV2-L (162,9 M de parámetros) llega a 548x en el checkpoint `v5` de 297K y a 1.352x en el artefacto ONNX INT8 de 470,6 KB.
 
-La relevancia actual del modelo reside en su orientación a despliegue en el borde: los artefactos ONNX INT8 ocupan 317 KB de pesos y alcanzan 22-31 FPS en una CPU de portátil de 12 núcleos lógicos, sin GPU. La licencia MIT y las 66 demostraciones en Lean 4 (sin `sorry` ni axiomas personalizados) apuntan a un nicho de aplicaciones médicas con requisitos estrictos de trazabilidad formal y recursos de cómputo limitados.
+Es relevante porque combina una huella mínima con verificación formal en Lean 4 (66 teoremas, 0 `sorry`) y benchmarks de inferencia en CPU (30,93 FPS con batch 1 para `Zenith v5` FP32 en ONNX Runtime), lo que lo sitúa en una categoría poco habitual: modelos fundacionales médicos diseñados explícitamente para hardware sin acelerador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ZenithMedFoundV5 (jerarquía multigrid de 4 etapas con células neuronales algebraicas: D4 orbit pooling, Clifford Cl(2,0), morfología tropical, SelectiveScan2D, Kuramoto S1); variante ConvNeXtMedFound como ablación |
-| Parametros totales | 296.487 (v5), 1.231.007 (v5.5 con DomainRand), 250.716 (ConvNeXt-MF); exportación ONNX BloodMNIST: 297.327 |
+| Arquitectura | Red neuronal de bucles con celdas algebraicas (looped algebraic neural cells); backbone multigrid de resolución continua; variante alternativa ConvNeXtMedFound |
+| Parametros totales | 250.716 (`convnext_medfound_251k`), 296.487 (`zenith_medfound_v5_297k`), 1.231.007 (`zenith_medfound_v55_1m2_dr`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de clasificación de imagen, no de texto) |
-| Tipos de cuantizacion | FP32, INT8 dinámica (ONNX), INT8 QDQ (ONNX) |
-| Idiomas soportados | Inglés (etiqueta de idioma del repositorio) |
+| Longitud de contexto | No disponible (modelo de clasificación de imagen; entrada 224x224 en los ONNX) |
+| Tipos de cuantizacion | FP32, INT8 dinámico (ONNX Runtime); pesos PyTorch en `.safetensors` y `.pt` |
+| Idiomas soportados | Ingles (etiqueta `en`; el modelo no procesa texto, solo imagen) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, PyTorch .pt, ONNX (opset-17), ONNX gzip para OTA |
+| Formato de pesos | `.safetensors`, `.pt`, `.onnx`, `.onnx.gz` |
 
 ## Arquitectura y entrenamiento
 
-Zenith Frontier v5/v5.5 sustituye los bloques Transformer de rejilla fija por una jerarquía de cuatro etapas con resolución continua. La etapa 1 aplica pooling de órbitas del grupo diédrico D4 nativo de ONNX y difusión anisotrópica de PDE preservadora de bordes (2 bucles). La etapa 2 combina rotores geométricos Clifford Cl(2,0) con morfología tropical de desplegado cero exacto (3 bucles). La etapa 3 integra SelectiveScan2D en cuatro direcciones con osciladores de sincronización de fase Kuramoto S1 (4 bucles). La etapa 4 añade SelectiveScan2D, memoria asociativa FastWeightDelta y Kuramoto S1 con mezcla de cola por entropía inversa sin parámetros (4+2 bucles). El backbone compartido se acopla a 12 cabeceras de clasificación clínica MedMNIST+.
+Zenith-MedFound se basa en un backbone multigrid de resolución continua compartido entre las 12 modalidades de MedMNIST+, con cabeceras de clasificación específicas por conjunto de datos. La variante principal, `ZenithMedFoundV5`, emplea celdas neuronales algebraicas con bucles (15 capas de evaluación en `base_dim=26`), mientras que `ConvNeXtMedFound` sirve como ablación emparejada con `base_dim=20`. Los modelos ONNX exportan los kernels D4 plegados con una diferencia máxima absoluta inferior a 5e-5 respecto al FP32 de PyTorch.
 
-El preentrenamiento utiliza el 100% de los splits oficiales `train` de MedMNIST+ (518.175 imágenes) en cuatro resoluciones progresivas (28², 64², 128², 224²), sin fuga de datos de validación ni de test. La variante v5.5 incorpora DomainRand (aleatorización de dominio acotada, verificada formalmente) para mejorar la generalización. La innovación técnica más destacable es la certificación formal: 66 teoremas comprobados por máquina en Lean 4.36.0 (0 `sorry`, 0 axiomas personalizados) que demuestran ausencia de singularidades, acotación uniforme de Lyapunov para profundidad de bucle K arbitraria, contracción de punto fijo de Banach geométrica (decaimiento residual empírico de 6,32x) y ratios de compresión exactos.
+El entrenamiento se realizó estrictamente sobre el 100 % de las particiones oficiales `train` de MedMNIST+, con 518.175 imágenes en resoluciones de 28², 64², 128² y 224², sin fuga de `val` ni `test`. La model card distingue dos fases: una Fase 1 de preentrenamiento conjunto de 12 modalidades (checkpoints publicados en este repositorio, con AUC medio de validación de 0,9227 a 0,9279 en zero-shot) y una Fase 2 de especialización por dataset que debe reproducirse ejecutando `finetune_assault.py --save_ckpt` desde el repositorio de GitHub. La variante `v5.5` incorpora Domain Randomization (+DR). La verificación formal en Lean 4 cubre 66 teoremas sin `sorry`, según los badges del repositorio.
 
 ## Capacidades
 
-- Clasificación de imágenes médicas en 12 modalidades MedMNIST+ (incluye BloodMNIST, entre otras) a resolución 224×224.
-- Extracción de características mediante backbone fundacional compartido reutilizable para nuevas cabeceras clínicas.
-- Inferencia en CPU sin GPU mediante exportaciones ONNX (FP32, INT8 dinámica, INT8 QDQ).
-- Cuantización INT8 con fidelidad verificada: coseno 0,9977 y 93,75% de Top-1 frente a FP32 en BloodMNIST.
-- Despliegue en el borde con artefactos comprimidos para actualización OTA (470,6 KB gzip).
-- Verificación formal de propiedades matemáticas del modelo (66 teoremas en Lean 4).
-- Soporte de tool calling / function calling: no disponible (modelo de visión, no de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (etiqueta de idioma inglés, sin tareas de texto).
-- Modo thinking, visión generativa o audio: no disponible.
+- Clasificación de imágenes médicas en 12 modalidades de MedMNIST+: `bloodmnist` (8 clases), `dermamnist` (7 clases), `retinamnist` (5 clases) y el resto de conjuntos del benchmark.
+- Inferencia en CPU sin GPU mediante ONNX Runtime (30,93 FPS con batch 1 y 35,56 FPS con batch 8 para `Zenith v5` FP32).
+- Cuantización INT8 dinámica para despliegue OTA con artefactos de 470,6 KB (v5) y 1.254,3 KB (v5.5).
+- Verificación formal de propiedades matemáticas en Lean 4 (66 teoremas).
+- No dispone de generación de texto, razonamiento lingüístico, tool calling, capacidades de agente ni procesamiento de audio o vídeo.
 
 ## Casos de uso
 
-- Triaje de frotis sanguíneos en dispositivos de borde: la exportación ONNX INT8 de BloodMNIST (317 KB) permite clasificar muestras en una CPU de portátil a 22 FPS, adecuada para laboratorios con hardware limitado o entornos sin GPU.
-- Detección precoz en clínicas rurales: el checkpoint v5 (296K parámetros, 1,2 MB en safetensors) cabe en dispositivos de memoria restringida y puede ejecutarse sobre imágenes de 224×224 sin infraestructura de cómputo dedicada.
-- Actualización remota de modelos diagnósticos: el artefacto INT8 comprimido en gzip (470,6 KB) permite distribuir nuevas versiones por OTA a flotas de dispositivos médicos con ancho de banda reducido.
-- Investigación en modelos fundacionales eficientes: el backbone compartido con 12 cabeceras sirve como base para experimentos de transferencia a nuevas modalidades con presupuestos de parámetros por debajo del megabyte.
-- Validación regulatoria con trazabilidad formal: las 66 pruebas en Lean 4 aportan garantías matemáticas de estabilidad y acotación que pueden documentarse en expedientes de certificación de software médico.
-- Prototipado rápido en entornos de investigación: la licencia MIT y los formatos safetensors/ONNX facilitan la integración en pipelines de PyTorch, ONNX Runtime y herramientas de experimentación sin restricciones de uso comercial.
-- Ablación arquitectónica controlada: la variante ConvNeXtMedFound (250.716 parámetros) permite comparar el diseño algebraico frente a una referencia convolucional con presupuesto de parámetros equivalente.
+- Triaje dermatológico en dispositivos de bajo coste: el modelo `dermamnist` (7 clases, 470,5 KB en INT8) puede ejecutarse en CPU de un dispositivo portátil para preclasificar lesiones cutáneas antes de derivar a especialista, gracias a su huella inferior a 1 MB.
+- Análisis de frotis sanguíneos en laboratorios rurales: la cabecera `bloodmnist` (8 clases) permite clasificar células sanguíneas en equipos sin GPU, con un throughput de 30,93 FPS que soporta procesamiento por lotes en tiempo casi real.
+- Cribado de retinopatía en entornos con conectividad intermitente: el artefacto ONNX INT8 de 470,3 KB para `retinamnist` (5 clases) se actualiza por OTA y funciona sin conexión persistente.
+- Investigación reproducible en IA médica: los checkpoints `.safetensors` verificados bit a bit (`max_abs_diff = 0.0`) frente a los `.pt` originales permiten reproducir los resultados de la Fase 1 y ejecutar la Fase 2 de especialización con `finetune_assault.py --save_ckpt`.
+- Validación formal de propiedades de red: los 66 teoremas en Lean 4 permiten auditar propiedades algebraicas del modelo en contextos regulados donde se exige verificación formal.
+- Despliegue en pipelines de CI/CD de modelos médicos: los 36 ONNX independientes (3 arquitecturas x 12 modalidades) con verificación en ONNX Runtime CPU facilitan pruebas automatizadas de regresión numérica antes de publicar actualizaciones.
+- Benchmarking de eficiencia en el borde: la frontera de Pareto declarada frente a MedViTV2-L (hasta 1.352x de compresión) sirve como referencia para comparar alternativas en dispositivos de recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados de test retenidos sobre 12 conjuntos MedMNIST+ a 224×224 (AUC):
+| Modelo | Parametros | AUC Val Fase 1 (12 datasets) | AUC Test Fase 2 (single / Ens3) | Compresion vs MedViTV2-L |
+|---|---:|---:|---:|---:|
+| `zenith_medfound_v5_297k` | 296.487 | 0,9227 | 0,9355 / 0,9394 | 548x |
+| `zenith_medfound_v55_1m2_dr` | 1.231.007 | 0,9279 | 0,9454 / 0,9462 | 132x |
+| `convnext_medfound_251k` | 250.716 | 0,9278 | 0,9392 / 0,9400 | 648x |
 
-| Modelo | Parametros | AUC medio test (single / Ens3) |
-|---|---:|---:|
-| Zenith v5 | 297K | 0,9355 / 0,9394 |
-| Zenith v5.5 (+DR) | 1,23M | 0,9454 / 0,9462 |
-| ConvNeXt-MF | 251K | 0,9392 / 0,9400 |
-
-Resultados de validación de fase 1 (12 conjuntos): 0,9227 (v5), 0,9279 (v5.5), 0,9278 (ConvNeXt-MF).
-
-Rendimiento en CPU (Intel de 12 núcleos lógicos, sin GPU, lote 1 / lote 8):
-
-| Artefacto | Tamano pesos | Latencia (B=1) | Throughput (B=1 / B=8) | Fidelidad |
-|---|---:|---:|---:|---|
-| ONNX FP32 | 1.152,9 KB | 32,33 ms | 30,93 / 35,56 FPS | max_diff 1,29e-5; 100% Top-1 |
-| ONNX INT8 dinámica | 317,0 KB | 45,38 ms | 22,04 / 23,16 FPS | cos 0,9977; 93,75% Top-1 |
-| ONNX INT8 gzip (OTA) | 470,6 KB | 45,38 ms | 22,04 / 23,16 FPS | bit-exact vs INT8 |
-
-En BloodMNIST, Zenith v5 (297K) alcanza AUC 0,9994 en single y 0,9995 en Ens3, frente a 0,999 de MedViTV2-L (162,9M) y 0,998 del mejor oficial v2. La comparativa completa por dataset figura en la model card; los datos de los 11 conjuntos restantes no se reproducen íntegramente en la información disponible.
+Rendimiento de inferencia declarado en ONNX Runtime CPU: 30,93 FPS con batch 1 y 35,56 FPS con batch 8 para `Zenith v5` FP32. La model card cita resultados de especialización de la Fase 2 como `RetinaMNIST 0,8051` y `DermaMNIST 0,9563`, reproducibles solo ejecutando el script de fine-tuning desde el repositorio de GitHub.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para las exportaciones ONNX, diseñadas para CPU; para los checkpoints PyTorch, el tamaño (1,2-4,9 MB en safetensors) permite inferencia en cualquier GPU con más de 1 GB de VRAM.
-- GPU recomendadas: no se especifican; el modelo está optimizado para CPU. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) puede ejecutar los checkpoints PyTorch sin problemas de memoria.
-- Cabe en GPU consumer: sí, holgadamente, dado el rango de 250K a 1,23M de parámetros.
-- Opciones de despliegue: ONNX Runtime (FP32, INT8 dinámica, INT8 QDQ), PyTorch nativo con safetensors o .pt.
-- Latencia y throughput: 32,33 ms y 30,93 FPS (FP32) o 45,38 ms y 22,04 FPS (INT8) en CPU Intel de 12 núcleos lógicos con lote 1; 35,56 FPS (FP32) y 23,16 FPS (INT8) con lote 8.
+- VRAM estimada: inferior a 10 MB en FP32 para los checkpoints de 250K-297K parámetros; alrededor de 5 MB para el checkpoint de 1,23 M. No requiere GPU.
+- GPU recomendadas: ninguna; el modelo está diseñado para CPU. Cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja relevante.
+- Cabe en cualquier GPU de consumo y en CPU de dispositivos embebidos; el artefacto ONNX INT8 de 470,6 KB cabe en microcontroladores con memoria suficiente.
+- Opciones de despliegue: ONNX Runtime (CPU, verificado), PyTorch nativo, y carga de `.safetensors` mediante la librería `safetensors`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 30,93 FPS (batch 1) y 35,56 FPS (batch 8) en CPU para `Zenith v5` FP32 en ONNX Runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | AUC medio test | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Zenith v5 | 297K | Imagen 224×224 | 0,9355 | MIT | Hugging Face, ONNX, PyTorch |
-| Zenith v5.5 (+DR) | 1,23M | Imagen 224×224 | 0,9454 | MIT | Hugging Face, PyTorch |
-| MedViTV2-L | 162,9M | Imagen 224×224 | 0,999 en BloodMNIST (referencia) | No disponible en la información | Referencia comparativa en la model card |
-| ResNet-50 | 25,6M | Imagen 224×224 | 0,997 en BloodMNIST (referencia) | No disponible en la información | Referencia comparativa en la model card |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Zenith-MedFound v5 | 296.487 | Imagen 224x224 | AUC Val 0,9227 (12 datasets) | MIT | Hugging Face, GitHub |
+| Zenith-MedFound v5.5 | 1.231.007 | Imagen 224x224 | AUC Val 0,9279 (12 datasets) | MIT | Hugging Face, GitHub |
+| ConvNeXt-MedFound | 250.716 | Imagen 224x224 | AUC Val 0,9278 (12 datasets) | MIT | Hugging Face, GitHub |
+| MedViTV2-L (referencia citada) | 162.900.000 | Imagen médica | No disponible en la informacion | No disponible | No disponible |
 
-La comparación directa con MedViTV2-L y ResNet-50 solo está documentada para BloodMNIST en la información proporcionada; los valores del resto de conjuntos no se detallan. La ventaja de Zenith es la compresión de huella (548x frente a MedViTV2-L en el caso v5) a costa de un AUC ligeramente inferior en el conjunto sanguíneo.
+La comparativa con MedViTV2-L se limita al dato de compresión de huella (548x a 1.352x); no se han publicado en la información disponible resultados de AUC de MedViTV2-L sobre MedMNIST+ para una comparación directa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el preentrenamiento se limita a MedMNIST+, un conjunto de imágenes médicas de baja resolución y dominios acotados; la generalización a imágenes clínicas reales de alta resolución o a poblaciones no representadas no está validada.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y negativos en clasificación; el AUC de 0,9355-0,9454 implica una tasa de error no despreciable para uso diagnóstico directo.
-- Limitaciones de contexto o idioma: el modelo no procesa texto; la etiqueta de idioma inglés es informativa y no implica capacidades lingüísticas.
-- Restricciones de licencia: MIT permite uso comercial, pero la ausencia de validación clínica externa y de certificación regulatoria (CE, FDA) impide su uso como dispositivo médico sin evaluación adicional.
-- Caveats para producción: el rendimiento INT8 (93,75% Top-1 en BloodMNIST) degrada la precisión frente a FP32; la cuantización debe validarse por modalidad. El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de validación comunitaria independiente. La fecha de creación (2026-12-14) y el tamaño del repo (0,0 GB) deben verificarse contra los artefactos reales antes de desplegar.
+- Modelo exclusivamente de clasificación de imagen médica: no genera texto, no razona lingüísticamente y no soporta tool calling ni agentes.
+- Los checkpoints publicados corresponden a la Fase 1 (preentrenamiento conjunto); los pesos especializados de la Fase 2 con mejores AUC por dataset deben reproducirse ejecutando el script de fine-tuning, no están incluidos directamente.
+- Entrenado únicamente sobre MedMNIST+ (518.175 imágenes); la generalización a imágenes clínicas fuera de esa distribución no está documentada.
+- Etiqueta de idioma `en`: aunque el modelo no procesa texto, la documentación y metadatos están en inglés.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea en imágenes fuera de dominio; no se documentan métricas de calibración ni intervalos de confianza.
+- Uso clínico: no se declara validación regulatoria (CE, FDA) ni ensayos clínicos; el uso en diagnóstico real requiere validación adicional.
+- Licencia MIT permite uso comercial sin restricciones declaradas, pero la responsabilidad sobre decisiones clínicas recae en el integrador.
+- La verificación formal en Lean 4 cubre propiedades matemáticas del modelo, no la corrección clínica de las predicciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/luisagreda-aidev/zenith-medfound
-- DOI (Zenodo): https://doi.org/10.5281/zenodo.25131443
-- GitHub (código y pruebas Lean 4): https://github.com/luisagreda-aidev/zenith
-- Verificación formal Lean 4: https://github.com/luisagreda-aidev/zenith/blob/master/formal_lean/ZenithMath/Verification.lean
-- Benchmark ONNX CPU: onnx/edge_cpu_onnx_benchmark.json (dentro del repositorio)
+- Preprint (Zenodo DOI): https://doi.org/10.5281/zenodo.25131443
+- Repositorio GitHub: https://github.com/luisagreda-aidev/zenith
+- Pruebas Lean 4: https://github.com/luisagreda-aidev/zenith/blob/master/formal_lean/ZenithMath/Verification.lean
+- Benchmark ONNX CPU: `onnx/edge_cpu_onnx_benchmark.json` (en el repositorio de Hugging Face)
 - ORCID del autor: https://orcid.org/0009-0005-0761-9337

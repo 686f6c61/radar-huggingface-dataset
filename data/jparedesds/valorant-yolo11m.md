@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`jparedesDS/valorant-yolo11m` es un modelo de deteccion de objetos basado en la arquitectura YOLO11 en su variante "m" (medium), entrenado especificamente para identificar elementos visuales del videojuego Valorant. Lo desarrolla el usuario jparedesDS y se publica en Hugging Face bajo el pipeline de `object-detection`. No se trata de un modelo de lenguaje, sino de un detector visual: recibe imagenes (presumiblemente fotogramas de partidas) y devuelve cajas delimitadoras con clases asociadas a objetos del juego.
+`jparedesDS/valorant-yolo11m` es un modelo de deteccion de objetos basado en la arquitectura YOLO11 en su variante "m" (medium), publicado por el usuario jparedesDS en Hugging Face y especializado en la deteccion de elementos del videojuego Valorant. El repositorio esta etiquetado con los terminos `yolo11`, `valorant`, `object-detection` y `tensorboard`, lo que indica que se trata de un detector entrenado sobre imagenes del juego y no de un modelo de lenguaje.
 
-El modelo parte de los pesos preentrenados de Ultralytics YOLO11m, una familia de detectores convolucionales de una sola etapa conocida por su buena relacion entre precision y velocidad en GPU de consumo. El ajuste fino sobre imagenes de Valorant sugiere aplicaciones de analitica de partidas, herramientas de entrenamiento o sistemas de asistencia en tiempo real, aunque la informacion publica disponible es muy limitada.
+El modelo se distribuye bajo acceso restringido (gated), por lo que es necesario aceptar las condiciones del repositorio en Hugging Face antes de descargarlo. El pipeline declarado es `object-detection`, y el repositorio no ocupa espacio destacable (0.0 GB reportados), lo que sugiere que los pesos pueden no estar subidos en el momento de la consulta o que el tamano es muy reducido.
 
-La relevancia de esta ficha es acotada: se trata de un modelo de nicho, con cero descargas registradas, acceso restringido (gated) y sin documentacion tecnica publica sobre el dataset, las clases o las metricas. Aun asi, sirve como ejemplo de adaptacion de YOLO11 a un dominio visual concreto y conviene documentar sus caracteristicas conocidas y sus carencias de informacion.
+Su relevancia es acotada: se trata de un proyecto comunitario de vision por computador aplicada a videojuegos, util como base para tareas de analisis de partidas, automatizacion de overlays o investigacion sobre deteccion en entornos sinteticos. No es un modelo de proposito general ni compite con los grandes modelos de lenguaje o de vision generalistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (variante medium, detector convolucional de una etapa) |
-| Parametros totales | no disponible (la variante YOLO11m de Ultralytics ronda los 20 M, pero no se confirma en la ficha) |
+| Arquitectura | YOLO11 (variante medium, "m") |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de texto) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0.0 GB; probablemente `.pt` de PyTorch, sin confirmar) |
+| Formato de pesos | no disponible (el repo reporta 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a YOLO11 en su escala "m", un detector de objetos de una sola etapa que combina un backbone convolucional con un cuello de agregacion de caracteristicas y una cabeza de prediccion densa (clases + cajas). YOLO11, desarrollado por Ultralytics, es la evolucion de la familia YOLOv8 e incorpora mejoras en los bloques C3k2 y en el modulo de atencion espacial C2PSA, orientadas a mejorar la precision sin disparar el coste computacional.
+El modelo se basa en YOLO11, la familia de detectores de objetos de un solo paso desarrollada por Ultralytics. La variante "m" (medium) es una red convolucional con backbone y cuello tipo CSP y una cabeza de deteccion anclaje-libre, disenada para un equilibrio entre precision y coste computacional. Al tratarse de un detector de objetos, la salida son cajas delimitadoras con clase y puntuacion de confianza, no texto.
 
-No se dispone de informacion sobre el dataset de ajuste fino: se desconoce el numero de imagenes, la procedencia (capturas propias, streams, replays), el numero y nombre de las clases, si hubo aumento de datos o si se partio de los pesos COCO de Ultralytics. Los tags del repositorio (`tensorboard`, `valorant`, `object`, `detection`) indican que el entrenamiento se monitorizo con TensorBoard y que el dominio es el videojuego Valorant, pero no hay mas detalle. Tampoco se documenta si se aplicaron tecnicas de destilacion, pruning o entrenamiento con pseudoetiquetado.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes, las clases concretas detectadas (mas alla del contexto "valorant" que sugiere elementos del juego), ni sobre si se aplicaron tecnicas de aumento de datos o ajuste fino. El tag `tensorboard` indica que el autor registro curvas de entrenamiento, pero no se han publicado detalles en la informacion disponible.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes del videojuego Valorant (clases concretas no documentadas).
-- Salida estandar de deteccion: cajas delimitadoras, etiquetas de clase y puntuaciones de confianza.
-- Inferencia sobre imagenes individuales o flujos de video, segun el pipeline de Ultralytics.
-- Entrenamiento registrado con TensorBoard, lo que sugiere curvas de perdida y metricas disponibles en el repo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un modelo puramente visual.
-- Capacidades multilingues: no aplica.
-- No se documentan capacidades especiales (segmentacion, pose, tracking); solo deteccion.
+- Deteccion de objetos en imagenes del videojuego Valorant (clases concretas no especificadas).
+- Salida en formato de cajas delimitadoras con etiqueta de clase y confianza, compatible con el pipeline `object-detection` de Hugging Face.
+- Inferencia sobre imagenes individuales o fotogramas de video, segun el uso tipico de YOLO11.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas ni capacidades multilingues.
+- No soporta tool calling ni comportamiento de agente.
+- No se ha documentado soporte de modos especiales (thinking, vision generalista, audio).
 
 ## Casos de uso
 
-- Analitica de partidas: procesar fotogramas de grabaciones de Valorant para extraer la posicion de elementos del HUD y objetos del mapa, y construir estadisticas agregadas por ronda.
-- Herramientas de coaching automatico: detectar la presencia de enemigos o utilidades en pantalla para generar avisos o resumenes post-partida al jugador.
-- Investigacion en vision por computador aplicada a videojuegos: usar el modelo como baseline para experimentos de deteccion en dominios sinteticos con estetica de videojuego.
-- Automatizacion de anotacion: emplear el detector como preetiquetador en un pipeline de anotacion semi-automatica de nuevas capturas, reduciendo el trabajo manual.
-- Sistemas de overlay en tiempo real: integrar el modelo en una aplicacion de escritorio que resalte elementos detectados sobre la captura de pantalla, siempre que la latencia de YOLO11m lo permita en GPU de consumo.
-- Educacion y demos: ejemplo didactico de fine-tuning de YOLO11 sobre un dataset propio, util para talleres de vision artificial.
+- Analisis de partidas de Valorant: el detector puede procesar fotogramas de grabaciones para localizar enemigos, marcadores o elementos de la interfaz, y alimentar estadisticas posteriores sobre posiciones y momentos de aparicion.
+- Automatizacion de overlays en streaming: integrado en un pipeline de captura de pantalla, permite resaltar en tiempo real objetos detectados sobre la imagen del juego para creadores de contenido.
+- Investigacion sobre deteccion en entornos sinteticos: sirve como punto de partida para estudiar el rendimiento de YOLO11 en dominios graficos con texturas y condiciones de iluminacion controladas.
+- Generacion de datasets etiquetados: las detecciones pueden usarse como preetiquetado semi-automatico para construir conjuntos de datos mayores del mismo dominio.
+- Control de calidad de grabaciones: permite verificar automaticamente si una partida contiene ciertos eventos visuales antes de su publicacion o indexado.
+- Prototipado de herramientas de asistencia en entrenamiento: al detectar elementos del juego en pantalla, puede alimentar sistemas de aviso o analisis tactico en tiempo real, siempre dentro de los limites de los terminos de uso del juego.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +51,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; para una variante YOLO11m en FP16 se suele requerir del orden de 1-2 GB en inferencia, pero no se confirma para este checkpoint.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA (RTX 3060 en adelante) es suficiente para inferencia en tiempo real de un detector de esta escala; A100/H100 no son necesarias.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM, aunque el dato no esta verificado en la ficha.
-- Opciones de despliegue: Ultralytics Python API, exportacion a ONNX, TensorRT o OpenVINO (sujeto a que los pesos esten en formato compatible), y servicios de inferencia propios.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por la variante "m" de YOLO11, es razonable esperar un consumo moderado (del orden de 1-2 GB en FP16), aunque no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible; cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia poder ejecutar un detector YOLO11m, pero no hay datos oficiales del autor.
+- Cabe en GPU consumer: previsiblemente si, aunque no confirmado.
+- Opciones de despliegue: Ultralytics (framework nativo de YOLO11), exportacion a ONNX o TensorRT si el autor la habilita; no se documentan en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jparedesDS/valorant-yolo11m | Detector YOLO11m ajustado a Valorant | no disponible | no aplica | no disponible | Gated en HF |
-| Ultralytics YOLO11m (COCO) | Detector generico | ~20 M (referencia publica) | no aplica | AGPL-3.0 (uso comercial bajo condiciones) | Publico |
-| YOLOv8m (COCO) | Detector generico previo | ~25 M (referencia publica) | no aplica | AGPL-3.0 | Publico |
-| RT-DETR (variantes) | Detector transformer | variable | no aplica | Apache-2.0 en algunas variantes | Publico |
+| jparedesDS/valorant-yolo11m | YOLO11m | no disponible | no aplica | no disponible | Gated en Hugging Face |
+| Ultralytics YOLO11m (base) | YOLO11m | no disponible en la informacion | no aplica | AGPL-3.0 / comercial Ultralytics | Publico en Ultralytics |
+| Otros detectores YOLO comunitarios para videojuegos | YOLO (varias versiones) | no disponible | no aplica | variable | variable en Hugging Face |
 
-La comparacion directa de rendimiento no es posible: no hay metricas publicadas para el modelo de Valorant, y los modelos genericos estan entrenados sobre COCO, un dominio distinto.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no se conocen clases, dataset, metricas ni procedimiento de entrenamiento, lo que impide evaluar su calidad de forma objetiva.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que anade friccion a cualquier integracion.
-- Licencia no especificada: no se puede asumir uso comercial; hay que contactar con el autor o revisar el repo antes de desplegarlo en produccion.
-- Riesgo de sobreajuste al dominio: al estar entrenado solo con imagenes de Valorant, es probable que falle en otros juegos, en capturas con distinta resolucion o en condiciones de iluminacion no vistas.
-- Sesgos desconocidos: sin informacion sobre la distribucion del dataset (mapas, agentes, rangos de jugadores), no se puede descartar un sesgo hacia ciertos escenarios.
-- Posible dependencia de versiones concretas de Ultralytics: los checkpoints `.pt` pueden requerir versiones especificas de la libreria para cargarse correctamente.
-- Sin garantias de mantenimiento: el repo tiene 0 descargas y actualizacion reciente pero sin comunidad; el soporte es incierto.
-- Uso en produccion: conviene validar el modelo con un conjunto propio antes de integrarlo, dado que no hay benchmarks publicos.
+- Sesgos conocidos: no disponible; al entrenarse sobre imagenes de un videojuego concreto, el detector probablemente generaliza mal fuera de ese dominio visual.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos y falsos negativos propios de cualquier detector de objetos.
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto.
+- Restricciones de licencia: la licencia no esta declarada en la informacion disponible, lo que impide confirmar si el uso comercial esta permitido. Ademas, el acceso es restringido (gated), por lo que es obligatorio aceptar condiciones en Hugging Face.
+- Caveats para produccion: el repositorio reporta 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles o que el autor no los ha subido; el pipeline de Ultralytics YOLO11 tiene su propia licencia (AGPL-3.0 o comercial) que puede afectar al uso derivado. No hay documentacion sobre clases, metricas ni proceso de entrenamiento, lo que dificulta su validacion en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jparedesDS/valorant-yolo11m
-- Repositorio de Ultralytics YOLO11 (arquitectura base): https://github.com/ultralytics/ultralytics
-- Documentacion de Ultralytics: https://docs.ultralytics.com/
+- Ultralytics YOLO11 (documentacion de la arquitectura base): https://docs.ultralytics.com/models/yolo11/
+- Repositorio Ultralytics: https://github.com/ultralytics/ultralytics

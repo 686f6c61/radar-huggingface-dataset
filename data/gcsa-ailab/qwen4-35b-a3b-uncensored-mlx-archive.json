@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored-MLX-Archive",
   "created_at": "2026-12-11T07:41:53.000Z",
-  "updated_at": "2026-12-16T09:41:45.000Z",
+  "updated_at": "2026-12-16T12:04:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,8 +25,8 @@
     "text-generation",
     "en",
     "zh",
-    "base_model:GCSA-AiLab/Qwen4-35B-A3B-Uncensored",
-    "base_model:finetune:GCSA-AiLab/Qwen4-35B-A3B-Uncensored",
+    "base_model:GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive",
+    "base_model:finetune:GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive",
     "license:apache-2.0",
     "region:us"
   ],
@@ -38,7 +38,7 @@
   "storage_bytes": 141398863828,
   "storage_human": "141.4 GB",
   "context_length": null,
-  "base_model": "GCSA-AiLab/Qwen4-35B-A3B-Uncensored",
+  "base_model": "GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive",
   "formats": [
     "safetensors"
   ],

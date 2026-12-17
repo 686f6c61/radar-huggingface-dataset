@@ -1,69 +1,81 @@
 # chq1155/CyclicPE
 
 ## Resumen
-CyclicPE es un modelo publicado en Hugging Face por el usuario chq1155 bajo licencia MIT, orientado al modelado estructural de peptidos ciclicos. Por las etiquetas asociadas (cyclic-peptides, structural-biology, positional-encoding, protein-folding) se trata de un componente de codificacion posicional disenado especificamente para representar la topologia cerrada de los peptidos ciclicos, un problema que las codificaciones posicionales convencionales (absolutas o relativas lineales) no resuelven de forma natural.
 
-El modelo se distribuye como pesos de PyTorch y esta pensado para integrarse en pipelines de prediccion estructural o de diseno de peptidos, donde la naturaleza ciclica de la cadena (un enlace peptidico adicional que cierra el anillo) rompe la nocion lineal de secuencia. Una codificacion posicional adaptada a esa topologia permite que los mecanismos de atencion capturen correctamente las distancias a lo largo del anillo y no solo a lo largo de la secuencia escrita.
+CyclicPE es un modelo publicado por el usuario chq1155 en Hugging Face, etiquetado como pytorch y orientado a biología estructural, péptidos cíclicos, codificación posicional (positional encoding) y plegamiento de proteínas. El repositorio ocupa 0,3 GB y se distribuye bajo licencia MIT, con acceso restringido (gated) que exige aceptar condiciones en la plataforma antes de la descarga.
 
-La informacion publica disponible es muy limitada: no se han publicado resultados de benchmarks, no consta el numero de parametros, la longitud de contexto ni los idiomas soportados, y el repositorio esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face para acceder a los pesos. Cualquier evaluacion en produccion deberia hacerse tras inspeccionar la model card completa una vez concedido el acceso.
+El modelo no dispone de pipeline declarado, ni de idiomas soportados, ni de métricas de descargas o likes que permitan inferir su adopción. La información pública disponible se limita a las etiquetas del repositorio y a los metadatos básicos, por lo que no es posible confirmar arquitectura concreta, número de parámetros ni longitud de contexto.
+
+Su relevancia radica en la temática: el diseño y modelado computacional de péptidos cíclicos es un área activa en descubrimiento de fármacos peptídicos, donde la codificación posicional adaptada a topologías cíclicas es un problema técnico específico. No obstante, al tratarse de un repositorio sin documentación asociada en la información proporcionada, debe evaluarse con cautela antes de cualquier uso en producción o investigación.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetas sugieren codificacion posicional para peptidos ciclicos; probablemente transformer con positional encoding adaptado) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo orientado a estructuras proteicas, no a texto) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | pesos PyTorch (checkpoint nativo de la libreria pytorch; no consta GGUF ni safetensors) |
+| Formato de pesos | pytorch (formato concreto no disponible) |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion detallada sobre la arquitectura interna. Las etiquetas del repositorio (cyclic-peptides, structural-biology, positional-encoding, protein-folding) indican que el modelo implementa o incorpora una codificacion posicional especifica para peptidos ciclicos, probablemente pensada para sustituir o complementar las codificaciones posicionales estandar en un transformer aplicado a coordenadas o secuencias de residuos. La finalidad seria que el modelo represente correctamente la simetria y las distancias topologicas de una cadena cerrada.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, estructuras PDB utilizadas), ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o fine-tuning supervisado. No consta ninguna innovacion adicional documentada (decodificacion especulativa, atencion lineal, etc.) mas alla del propio esquema de codificacion posicional ciclica que da nombre al modelo.
+No se ha proporcionado información sobre la arquitectura interna del modelo. Las etiquetas del repositorio sugieren el uso de mecanismos de codificación posicional aplicados a péptidos cíclicos y a tareas de plegamiento de proteínas, pero no se especifica si se trata de un transformer, una red gráfica, un modelo de difusión o una combinación híbrida.
+
+Tampoco hay datos sobre el conjunto de entrenamiento, el número de tokens o estructuras procesadas, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa.
 
 ## Capacidades
-- Modelado de estructuras de peptidos ciclicos mediante una codificacion posicional adaptada a topologias cerradas.
-- Representacion de relaciones de distancia a lo largo del anillo peptidico, no solo a lo largo de la secuencia lineal.
-- Potencial integracion en pipelines de prediccion estructural (protein-folding) como modulo de encoding.
-- Aplicable a tareas de diseno y analisis de peptidos macrociclicos.
-- Soporte de tool calling / function calling: no disponible.
+
+- Modelado estructural de péptidos cíclicos, según las etiquetas del repositorio.
+- Plegamiento de proteínas como dominio declarado.
+- Codificación posicional adaptada a topologías cíclicas (inferido de la etiqueta "positional-encoding").
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica; el modelo opera sobre representaciones estructurales, no sobre texto natural.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Capacidades multilingües: no disponibles (el modelo parece orientado a datos estructurales, no a texto).
+- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
-- Prediccion de estructura de peptidos ciclicos: el modelo puede actuar como modulo de encoding en un pipeline de prediccion estructural, aportando una representacion posicional coherente con la topologia cerrada del anillo y reduciendo errores en la asignacion de distancias entre residuos alejados en la secuencia pero proximos en el espacio.
-- Diseno de farmacos peptidicos macrociclicos: en el cribado de candidatos terapeuticos, la codificacion ciclica permite evaluar la coherencia estructural de secuencias cerradas antes de sintetizarlas, lo que resulta util en programas de descubrimiento de peptidos con alta estabilidad metabolica.
-- Modelado de peptidos antimicrobianos ciclicos: muchos peptidos antimicrobianos adoptan conformaciones ciclicas; el modelo facilitaria la caracterizacion de su plegamiento y la generacion de variantes con propiedades estructurales controladas.
-- Investigacion en plegamiento proteico: como componente de un pipeline de protein-folding, permite experimentar con variantes de codificacion posicional y medir su impacto en la calidad de las estructuras generadas para topologias no lineales.
-- Analisis de restricciones topologicas: en estudios de dinamica estructural, el modelo puede emplearse para generar representaciones que respeten las restricciones de cierre del anillo, sirviendo como punto de partida para simulaciones o refinamiento.
-- Docencia y prototipado en bioinformatica estructural: al ser un componente pequeno y de licencia MIT, es adecuado para experimentos academicos sobre codificaciones posicionales alternativas sin las restricciones de licencias mas restrictivas de otros modelos de plegamiento.
+
+- Diseño de péptidos cíclicos terapéuticos: el modelo podría emplearse para generar o puntuar candidatos peptídicos con topología cíclica, un formato relevante por su mayor estabilidad proteolítica frente a péptidos lineales.
+- Predicción de estructura de péptidos cíclicos: integrado en pipelines de biología estructural para estimar conformaciones plausibles antes de validación experimental.
+- Filtrado en cribado virtual: uso como modelo de puntuación para priorizar bibliotecas de péptidos cíclicos generadas por otros métodos.
+- Investigación en codificación posicional: el repositorio puede servir como referencia para estudiar cómo adaptar positional encodings a grafos cíclicos en lugar de secuencias lineales.
+- Desarrollo de pipelines de plegamiento de proteínas: incorporación como componente en flujos que combinan múltiples predictores estructurales.
+- Experimentación académica reproducible: al estar bajo licencia MIT, puede utilizarse como base para comparativas en investigación sobre modelado de péptidos.
+- Prototipado de herramientas internas de quimioinformática: el tamaño del repositorio (0,3 GB) permite desplegarlo en entornos de desarrollo modestos, siempre que se acepten las condiciones de acceso.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible (no consta el numero de parametros ni el tamano del checkpoint).
-- GPU recomendadas: no disponible; al tratarse de un modelo de investigacion de autor individual, es probable que quepa en GPU consumer, pero no hay datos que lo confirmen.
-- Compatibilidad con GPU consumer: no confirmada.
-- Opciones de despliegue: el modelo se distribuye como pesos PyTorch, por lo que el despliegue natural es via scripts propios de PyTorch o integracion en un pipeline Python. No consta soporte para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje y no a modulos estructurales.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,3 GB) sugiere un modelo pequeño, pero no se confirma el número de parámetros ni el formato de pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del repositorio es plausible que quepa en GPUs de consumo, pero no hay datos que lo verifiquen.
+- Opciones de despliegue: no se especifican; al ser un repositorio pytorch, el despliegue requeriría cargar los pesos con PyTorch. No hay evidencia de soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de codificacion posicional para peptidos ciclicos, ni se dispone de datos de parametros, contexto o rendimiento de CyclicPE que permitan una comparacion cuantitativa con alternativas como AlphaFold, ESMFold u otros modelos de plegamiento.
+
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (modelado de péptidos cíclicos con codificación posicional) con los que establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
-- Informacion publica muy escasa: no constan parametros, contexto, datos de entrenamiento ni benchmarks, lo que impide evaluar su calidad de forma objetiva.
-- Repositorio restringido (gated): es necesario aceptar condiciones en Hugging Face para acceder a los pesos, lo que anade friccion a la evaluacion y al uso en produccion.
-- Riesgo de alucinacion estructural: como cualquier modelo generativo de estructuras, puede producir conformaciones fisicamente implausibles si se usa fuera de su dominio de entrenamiento.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos hacia familias concretas de peptidos o sesgos derivados de la sobrerrepresentacion de ciertas estructuras en las bases de datos publicas.
-- Limitaciones de idioma: no aplica a texto, pero si a la cobertura de tipos de peptidos ciclicos (tamano de anillo, enlaces disulfuro, modificaciones no canonicas) que el modelo pueda representar.
-- Licencia MIT: permite uso comercial, pero al no haber documentacion sobre el origen de los datos de entrenamiento, conviene verificar que las estructuras utilizadas no arrastren restricciones de terceros.
-- Madurez: con cero descargas y cero likes en el momento de la consulta, no hay evidencia de uso comunitario ni de validacion independiente.
+
+- Ausencia total de documentación técnica: no hay model card detallada, paper asociado ni descripción de la arquitectura en la información disponible.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad inmediata.
+- Sin métricas de adopción: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
+- Riesgo de sobreinterpretación: las etiquetas del repositorio no equivalen a capacidades verificadas; cualquier uso en producción debería ir precedido de una evaluación propia.
+- Licencia MIT: permite uso comercial y modificación, pero conviene verificar que las condiciones de acceso gated no añadan restricciones adicionales.
+- Sesgos conocidos: no disponibles; en modelos de biología estructural los sesgos suelen estar ligados a la composición del dataset de entrenamiento, que aquí se desconoce.
+- Riesgo de alucinación estructural: no evaluable sin benchmarks ni documentación.
+- Limitaciones de contexto o idioma: no aplicables o no disponibles según el caso.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/chq1155/CyclicPE
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados al modelo.
+
+- Hugging Face: https://huggingface.co/chq1155/CyclicPE
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

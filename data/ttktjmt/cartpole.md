@@ -2,87 +2,79 @@
 
 ## Resumen
 
-`ttktjmt/cartpole` es un repositorio de la Phi Registry que contiene una tarea de entrenamiento de mjlab (el framework de aprendizaje por refuerzo construido sobre MuJoCo) junto con la politica entrenada sobre ella. No es un modelo de lenguaje: es una politica de control entrenada mediante aprendizaje por refuerzo para resolver el problema clasico de equilibrio de un cartpole (carro con pendulo invertido). El autor es ttktjmt y el repositorio se publico el 28 de noviembre de 2026.
+`ttktjmt/cartpole` es un repositorio de Phi Registry que empaqueta una tarea de simulación y la política entrenada sobre ella para [mjlab](https://github.com/mujocolab/mjlab), un framework de aprendizaje por refuerzo para robótica basado en MuJoCo. El identificador de la tarea es `Mjlab-Cartpole-Balance`, es decir, la tarea clásica de equilibrio de péndulo invertido sobre un carro, incluida como tarea integrada en mjlab.
 
-El modelo resuelve una tarea de control continuo de baja dimensionalidad: mantener un pendulo invertido en equilibrio sobre un carro aplicando fuerzas horizontales. Es relevante como ejemplo reproducible de un pipeline completo de RL con mjlab (definicion de tarea, entrenamiento y exportacion de la politica) y como referencia minima para validar instalaciones del stack phiregistry/mjlab antes de escalar a tareas roboticas mas complejas.
+El repositorio no contiene un modelo de lenguaje sino una política de control entrenada mediante aprendizaje por refuerzo, distribuida con la librería `phiregistry` y pesos en formatos ONNX y safetensors. El entrenamiento reportado es corto: 200 iteraciones y 1.638.400 pasos de entorno, lo que corresponde a un ejemplo de referencia o tutorial más que a una política de producción.
 
-El modelo es extremadamente pequeno (9219 parametros segun los safetensors) y esta entrenado durante solo 150 iteraciones y 1 228 800 pasos de entorno. No dispone de model card con especificaciones detalladas de arquitectura, licencia o idiomas; toda la informacion disponible se limita a los metadatos del repositorio y a la descripcion de la tarea.
+Su relevancia es acotada: sirve como punto de partida reproducible para entender el flujo de trabajo de mjlab (definición de tarea, entrenamiento RL, exportación y publicación en Phi Registry), no como un componente listo para uso industrial. No se dispone de información sobre licencia, idiomas ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (politica de RL; probablemente MLP, sin confirmar) |
-| Parametros totales | 9219 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada de estado de control) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria | phiregistry |
-| Pipeline | reinforcement-learning |
-| Entorno de entrenamiento | mjlab (MuJoCo), tarea `Mjlab-Cartpole-Balance` |
+| Arquitectura | No disponible (política de control entrenada con RL; no se describe la red) |
+| Parametros totales | No disponible (el recuento no está verificado y no debe inferirse el tamaño) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (política de control, no modelo de secuencia) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura de la politica mas alla de que se trata de una politica de RL exportada desde mjlab y almacenada en safetensors con 9219 parametros. Por el tamano y la tarea (observacion de estado de baja dimension y accion continua), es consistente con una red neuronal pequena del tipo perceptron multicapa, pero la model card no confirma capas, funciones de activacion ni dimensiones de entrada/salida.
+La información disponible no detalla la arquitectura de la red neuronal de la política: la model card solo indica que procede de la tarea `Mjlab-Cartpole-Balance` de mjlab y que se exporta como política junto a la definición de la tarea. Los tags del repositorio apuntan a `reinforcement-learning`, `robotics` y `mjlab`, y los formatos de pesos son ONNX y safetensors, lo que sugiere una política de inferencia ligera orientada a simulación física.
 
-El entrenamiento se realizo sobre la tarea integrada `Mjlab-Cartpole-Balance` con 150 iteraciones y 1 228 800 pasos de entorno en total. No se documenta el algoritmo de RL empleado (PPO, SAC, etc.), la composicion del dataset (aqui generado por simulacion), ni si hubo etapas de ajuste fino o recompensas adicionales. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal, que no aplican a este tipo de modelo.
+El entrenamiento reportado en la model card es de 200 iteraciones y 1.638.400 pasos de entorno. No se especifica el algoritmo de RL (PPO u otro), la composición de los datos (en RL se generan por interacción con el simulador), ni si hubo fases adicionales de ajuste. Tampoco se documentan innovaciones técnicas como decodificación especulativa o mecanismos de atención, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Control de equilibrio de un pendulo invertido sobre un carro en el entorno mjlab/MuJoCo.
-- Generacion de acciones continuas a partir del estado del sistema (politica determinista o estocastica, no especificado).
-- Reproduccion de un pipeline completo de RL: definicion de tarea, entrenamiento y exportacion en phiregistry.
-- Integracion con el ecosistema mjlab mediante `phi pull <repo id>`.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene capacidades multilingues, de vision ni de audio.
-- No dispone de modo thinking ni de generacion de texto.
+- Control de una política de equilibrio para la tarea cartpole de mjlab, es decir, generar acciones de control del carro a partir de observaciones del entorno simulado.
+- Inferencia dentro del simulador mjlab/MuJoCo; no está documentado el uso fuera de ese entorno.
+- Exportación en ONNX y safetensors, lo que permite cargar la política en runtimes compatibles.
+- Distribución mediante `phiregistry` (`pip install phiregistry` y `phi pull <repo id>`).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo, que no corresponden a este tipo de artefacto.
+- No se menciona ningún modo especial (thinking, visión, audio) en la información disponible.
 
 ## Casos de uso
 
-- Validacion de instalacion de mjlab y phiregistry: descargar la politica con `phi pull ttktjmt/cartpole` y ejecutarla en la tarea `Mjlab-Cartpole-Balance` para comprobar que el stack de simulacion y RL funciona de extremo a extremo.
-- Docencia y tutoriales de aprendizaje por refuerzo: ejemplo minimo y reproducible de una politica entrenada, util para explicar el ciclo observacion-accion-recompensa en un entorno de control clasico.
-- Benchmark de referencia para nuevas politicas: servir como linea base de rendimiento (con 1 228 800 pasos de entrenamiento) frente a politicas propias en la misma tarea de cartpole.
-- Pruebas de integracion en pipelines de robotica simulada: verificar el flujo de exportacion/importacion de politicas antes de abordar tareas de mayor dimension como locomotion o manipulacion.
-- Experimentos de comparacion de algoritmos de RL: reentrenar la tarea con distintos hiperparametros y comparar frente a esta politica de referencia.
-- Demostraciones de simulacion fisica: usar la politica para animaciones o validaciones de estabilidad en MuJoCo sin necesidad de entrenar desde cero.
+- Reproducción de un ejemplo de referencia de mjlab: cargar la tarea `Mjlab-Cartpole-Balance` y su política para verificar que el pipeline de entrenamiento e inferencia funciona antes de abordar tareas más complejas.
+- Docencia y formación en aprendizaje por refuerzo: el cartpole es el entorno canónico para explicar políticas de control y el ciclo entrenamiento-evaluación, y este repositorio lo empaqueta de forma reproducible.
+- Pruebas de integración de Phi Registry: sirve para validar el flujo `phi pull` y la carga de políticas exportadas en ONNX/safetensors dentro de una infraestructura propia.
+- Benchmark de infraestructura de simulación: al ser una política pequeña y de entrenamiento corto, permite medir latencia de inferencia y throughput de pasos de entorno en una máquina concreta sin que el coste del modelo domine la medición.
+- Base para experimentos de comparación de algoritmos: partir de esta tarea y política y sustituir el algoritmo o los hiperparámetros para comparar curvas de recompensa con una línea base conocida.
+- Validación de exportación ONNX: comprobar que la política exportada produce las mismas acciones que la versión en safetensors, como test de paridad entre formatos en un pipeline de despliegue.
+- Prototipado de control en robótica: usar la política como punto de partida para tareas de equilibrio más realistas dentro de mjlab, aunque requerirá reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica el coste de entrenamiento (150 iteraciones, 1 228 800 pasos de entorno) y no reporta recompensa final, tasa de exito ni curvas de aprendizaje.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente despreciable; con 9219 parametros el modelo ocupa del orden de decenas de kilobytes en precision completa.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU sin problema.
-- Cabe en cualquier GPU consumer, incluida una GTX 1050 o una iGPU moderna, e incluso en CPU.
-- Opciones de despliegue: el flujo documentado es `pip install phiregistry` seguido de `phi pull <repo id>`; la inferencia se realiza dentro de mjlab/MuJoCo. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; dependen principalmente del paso de simulacion de MuJoCo, no del tamano de la politica.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0,0 GB y el recuento de parámetros no está verificado, por lo que no se puede estimar con rigor.
+- GPU recomendadas: no disponible. Al tratarse de una política de control para simulación, es probable que la inferencia sea viable en CPU, pero no hay datos que lo confirmen.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante `phiregistry` (`phi pull`) y ejecución en mjlab/MuJoCo; los pesos en ONNX permiten usar runtimes ONNX compatibles. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ttktjmt/cartpole | 9219 | Cartpole balance (mjlab) | no aplica | no disponible | Hugging Face (phiregistry) |
-| Politicas integradas de mjlab | no disponible | Tareas mjlab (varias) | no aplica | no disponible | Repositorio mjlab |
-| Politicas RL de referencia de Gymnasium/CartPole | no disponible | Cartpole clasico (discreto) | no aplica | no disponible | Ecosistema Gymnasium |
-
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No disponible. No se han proporcionado alternativas comparables en la información recibida; el único marco de referencia mencionado es el propio conjunto de tareas integradas de mjlab, del que esta política forma parte.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, codigo ni respuestas conversacionales; cualquier uso fuera de control de cartpole en mjlab no esta soportado.
-- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial; conviene contactar con el autor antes de reutilizarlo en produccion.
-- Entrenamiento muy corto (150 iteraciones): no se documenta la tasa de exito ni la robustez de la politica ante perturbaciones o cambios de parametros fisicos.
-- Especificidad total a la tarea `Mjlab-Cartpole-Balance`; no generaliza a otras tareas de control sin reentrenamiento.
-- Ausencia de model card detallada: se desconocen arquitectura exacta, algoritmo de RL, semillas y criterios de evaluacion, lo que dificulta la reproducibilidad.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Riesgo de dependencia de versiones concretas de mjlab y phiregistry; cambios en el entorno pueden alterar el comportamiento de la politica.
+- Licencia no disponible: no se puede determinar si el uso comercial está permitido; conviene contactar con el autor antes de reutilizar la política o los pesos.
+- Entrenamiento muy corto (200 iteraciones, 1.638.400 pasos de entorno): la política puede no estar convergida y no debe asumirse robustez fuera de las condiciones de la tarea de entrenamiento.
+- Alcance limitado a la tarea cartpole de mjlab: no es un modelo general y no se documenta su comportamiento en otros entornos.
+- Recuento de parámetros sin verificar: no se debe inferir el tamaño de los pesos ni los requisitos de memoria a partir de él.
+- Sin benchmarks ni métricas de recompensa publicadas: no hay evidencia cuantitativa del rendimiento de la política.
+- Sin información sobre sesgos, alucinación o limitaciones de idioma, que no aplican a una política de control pero tampoco están evaluadas.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay señal de uso comunitario ni de mantenimiento.
+- Dependencia de la librería `phiregistry` y del entorno mjlab/MuJoCo para su ejecución; no se documentan versiones mínimas compatibles.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ttktjmt/cartpole
-- mjlab (framework de entrenamiento): https://github.com/mujocolab/mjlab
-- Paquete phiregistry (instalacion via pip): no disponible como enlace directo en la informacion proporcionada.
+- mjlab (framework de referencia): https://github.com/mujocolab/mjlab
+- Librería phiregistry: no disponible (solo se menciona `pip install phiregistry` en la model card)

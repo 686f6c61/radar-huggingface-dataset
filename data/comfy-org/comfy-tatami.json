@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Comfy-Org/Comfy-Tatami",
+  "slug": "comfy-org-comfy-tatami",
+  "author": "Comfy-Org",
+  "url": "https://huggingface.co/Comfy-Org/Comfy-Tatami",
+  "created_at": "2026-12-07T01:45:05.000Z",
+  "updated_at": "2026-12-16T01:43:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "diffusion-single-file",
+  "languages": [],
+  "tags": [
+    "diffusion-single-file",
+    "comfyui",
+    "base_model:Qwen/Qwen-Image-Edit-2509",
+    "base_model:finetune:Qwen/Qwen-Image-Edit-2509",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 27,
+  "downloads_30d": 109,
+  "trending_score": 26,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29873558436,
+  "storage_human": "29.9 GB",
+  "context_length": null,
+  "base_model": "huawei-bayerlab/marigold-v2-0, Qwen/Qwen-Image-Edit-2509",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Comfy - Professional Control of Visual AI",
+      "url": "https://comfy.org/",
+      "snippet": "Comfy is the AI creation engine for visual professionals who demand control over every model, every parameter, and every output."
+    },
+    {
+      "title": "Download Comfy Desktop - Run AI on Your Hardware",
+      "url": "https://comfy.org/download",
+      "snippet": "Why would I pay for Comfy Cloud if Desktop is free? + Your machine or ours. Cloud gives you powerful GPUs on demand, pre …Read more"
+    },
+    {
+      "title": "ComfyUI France - La communauté francophone de génération IA",
+      "url": "https://comfyui.fr/",
+      "snippet": "Comfy Registry 800+ custom nodes vérifiés. Trouvez les extensions parfaites pour votre workflow."
+    },
+    {
+      "title": "ComfyUI Official Documentation - ComfyUI",
+      "url": "https://docs.comfy.org/",
+      "snippet": "Comfy Desktop: the app for Windows, macOS, and Linux that installs ComfyUI and opens it on your computer or on Comfy Cloud. …Read more"
+    },
+    {
+      "title": "ComfyUI Portable for Windows - ComfyUI",
+      "url": "https://docs.comfy.org/installation/comfyui_portable_windows",
+      "snippet": "Download, extract, and run ComfyUI Portable on Windows, for advanced users who want the latest commits. New to ComfyUI? …Read more"
+    }
+  ]
+}

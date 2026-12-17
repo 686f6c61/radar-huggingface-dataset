@@ -2,86 +2,99 @@
 
 ## Resumen
 
-SONAPSE-PICO2 es una colección piloto de políticas de refuerzo (reinforcement learning) de tamano minimo basadas en una red GRU de 64 unidades ocultas, cuantizadas a INT4 por filas, con un peso de 14.300 bytes por fichero. El modelo lo desarrolla el autor independiente Kai9987kai y resuelve una tarea concreta: navegar un mundo de rejilla de 13x13 con vista egocéntrica binaria de 5x5 para recoger recursos. No es un modelo de lenguaje ni un transformer generativo, sino un agente de control compacto empaquetado en un formato propio (`.pico2`) con un runtime en C99 y WASM sin dependencias.
+SONAPSE-PICO2 es un conjunto de políticas de reinforcement learning basadas en GRU (GRU-64) cuantizadas a INT4 por fila, con un tamaño de 14.300 bytes cada una, diseñadas para un entorno de rejilla de 13x13 con recolección de recursos y una vista egocéntrica binaria de 5x5. Lo desarrolla Kai9987kai y se publica bajo licencia MIT en un repositorio de Hugging Face con formato propietario `.pico2` y runtime en C99/WASM sin dependencias.
 
-La relevancia de esta ficha es acotada: se trata de un experimento de política neuronal ultraligera orientada a despliegue en entornos restringidos (por ejemplo, microcontroladores o navegador vía WASM), no de un modelo de propósito general. La model card es explícita en sus limitaciones: una sola semilla de entrenamiento, validación de 500 episodios por celda, ningún modelo evaluado sobre el split de test bloqueado y ausencia de evidencia de capacidades fuera del benchmark sintético.
-
-El autor publica tres finalistas: una política puramente neuronal entrenada con DAgger y currículo de ruido, una política híbrida con cabezas de creencia que requiere un filtro externo VoteMap de 292 bytes, y variantes de diagnóstico con cabezas de creencia solo para visualización. Los resultados de validación oscilan entre el 74,4 % y el 18,8 % de éxito según el nivel de ruido de flip, lo que da una idea de la fragilidad del sistema bajo perturbaciones.
+El modelo no es un LLM ni un modelo de lenguaje: se trata de un piloto experimental de políticas tiny para un benchmark sintético concreto. Su relevancia radica en la cuantización agresiva (INT4 per-row) y en el enfoque de robustez frente a ruido en observaciones (5% flip), con un resultado de 62,1% de éxito en el split de test bloqueado cuando se combina la política híbrida con el filtro VoteMap, frente al 10,8% de PICO1 GRU-256 INT4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GRU de 64 unidades ocultas (política de reinforcement learning) |
-| Parametros totales | no disponible (peso INT4 de 14.300 bytes por fichero) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada: vista egocéntrica binaria de 5x5 sobre rejilla 13x13) |
-| Tipos de cuantizacion | INT4 por filas (per-row quantised) |
+| Arquitectura | GRU (GRU-64) |
+| Parametros totales | no disponible (tamaño de fichero 14.300 bytes en INT4) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (vista egocéntrica 5x5 binaria; entorno 13x13) |
+| Tipos de cuantizacion | INT4 per-row |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `.pico2` (especificación en `docs/PICO2_FORMAT_SPEC.md`); runtime C99 / WASM |
+| Formato de pesos | `.pico2` (spec en `docs/PICO2_FORMAT_SPEC.md`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una GRU de 64 unidades ocultas que actúa como política de control sobre un mundo de rejilla de 13x13 con observación egocéntrica binaria de 5x5. Los pesos se cuantizan a INT4 por filas, lo que da un fichero de 14.300 bytes por política. El formato `.pico2` está especificado en `docs/PICO2_FORMAT_SPEC.md` y se ejecuta con un runtime en C99 y WASM sin dependencias, lo que permite desplegarlo en entornos con recursos muy limitados.
+La arquitectura es una GRU-64 (64 unidades recurrentes) que opera sobre una observación egocéntrica binaria de 5x5 en un mundo de rejilla 13x13. Los pesos se cuantizan a INT4 por fila, lo que reduce cada política a 14.300 bytes. El runtime es C99/WASM sin dependencias, orientado a despliegue embebido o en navegador.
 
-El entrenamiento combina reinforcement learning con DAgger y un currículo de ruido (noise-curriculum DAgger) para la variante neuronal. La variante híbrida añade cabezas de creencia (belief heads) que modelan el estado del mundo y se usan junto con un filtro VoteMap de 292 bytes que asume un mundo estático. No se especifican en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO; se trata de entrenamiento por refuerzo sobre una tarea sintética, no de un modelo preentrenado sobre corpus de texto.
+El entrenamiento combina reinforcement learning con DAgger y un currículo de ruido (noise-curriculum) para mejorar la robustez ante perturbaciones en las observaciones. Existen dos variantes: una política neural (`pico2_neural_C_noise_h64_int4.pico2`) y una política híbrida con cabezas de creencia (`pico2_hybrid_B_belief_h64_int4.pico2`) que debe usarse junto con el filtro VoteMap de 292 bytes. También hay versiones `_diag` con cabezas de creencia para visualización. Se probó además una GRU-128 (40.284 bytes, seed 0) con resultados de 77,4% / 43,2% / 58,8% en validación.
 
 ## Capacidades
 
-- Control de agente en un mundo de rejilla 13x13 con observación egocéntrica binaria de 5x5.
-- Recogida de recursos como tarea objetivo del benchmark sintético.
-- Política neuronal pura (variante `pico2_neural_C_noise_h64_int4.pico2`) entrenada con DAgger y currículo de ruido.
-- Política híbrida con cabezas de creencia (variante `pico2_hybrid_B_belief_h64_int4.pico2`), pensada para usarse junto con el filtro VoteMap.
-- Variantes de diagnóstico (`*_diag.pico2`) con cabezas de creencia adicionales solo para visualización.
-- Ejecución en runtime C99 y WASM sin dependencias, apta para entornos embebidos.
-- No dispone de generación de texto, razonamiento simbólico, código, matemáticas, visión general, tool calling, agentes multi-paso ni capacidades multilingües.
+- Control de agente en un entorno de rejilla 13x13 con recolección de recursos y observación egocéntrica 5x5 binaria.
+- Política reactiva basada en estado parcial (vista local), no en mapa completo.
+- Robustez frente a ruido de observación (5% flip) mediante currículo de ruido y, en la variante híbrida, con filtro VoteMap.
+- Variante híbrida con cabezas de creencia para filtrar observaciones (asume mundo estático).
+- Formato compacto INT4 con runtime C99/WASM sin dependencias.
+- No soporta tool calling, ni agentes multi-paso, ni capacidades multilingües, ni visión, ni audio.
 
 ## Casos de uso
 
-- Despliegue en microcontroladores o sistemas embebidos: el peso de 14.300 bytes y el runtime C99 sin dependencias permiten ejecutar la política en dispositivos con memoria muy limitada, donde un transformer no cabría.
-- Inferencia en navegador vía WASM: el runtime WASM permite integrar el agente en una demo web interactiva del mundo de rejilla sin servidor backend.
-- Investigación en políticas ultraligeras: sirve como línea base reproducible para comparar técnicas de cuantización INT4 y currículos de ruido en tareas de control sintéticas.
-- Estudio de robustez frente a ruido de observación: las métricas con 5 % y 10 % de flip permiten analizar la degradación de una política GRU pequeña bajo perturbaciones.
-- Comparación de enfoques neuronal puro frente a híbrido con creencias: los dos finalistas permiten contrastar empíricamente ambas aproximaciones en el mismo entorno.
-- Docencia y prototipado de RL: el formato `.pico2` y el repositorio de tests y protocolo facilitan reproducir el experimento en cursos o talleres.
-- Validación de pipelines de cuantización: el fichero de 14.300 bytes sirve para probar herramientas de cuantización por filas y verificar la paridad entre el runtime C99 y el WASM.
+- Investigación en robustez de políticas tiny: usar el benchmark y las recetas de noise-curriculum DAgger para estudiar cómo el ruido en observaciones degrada el éxito y cómo mitigarlo con filtros de creencia.
+- Despliegue en entornos embebidos o WASM: el runtime C99/WASM sin dependencias y los 14.300 bytes por política permiten ejecutar el agente en navegador o microcontrolador para demos de RL.
+- Comparación de cuantización INT4 per-row: evaluar la pérdida de rendimiento frente a GRU-256 INT4 (PICO1) en el mismo entorno y split de test.
+- Estudio de filtros de creencia (VoteMap): analizar cuándo un filtro de 292 bytes mejora la robustez (62,1% vs 35,1% en 5% flip) y sus supuestos (mundo estático).
+- Reproducción de resultados negativos: el repositorio incluye protocolo, tests y resultados negativos, útil para metodología de evaluación con split bloqueado (n=2.000).
+- Docencia en RL: ejemplo minimalista de GRU-64 con DAgger y currículo de ruido para explicar robustez y evaluación estadística (Wilson, Holm).
 
 ## Benchmarks y rendimiento
 
-Resultados de validación publicados en la model card (split de validación, una sola semilla, n=500 episodios por celda, semiancho de Wilson aproximado de 4 pp). Ningún modelo se ha evaluado sobre el split de test bloqueado.
+Resultados en validación (n=500 episodios por celda, semilla única para los finalistas):
 
-| Modelo | Éxito limpio | 5 % flip | 5 % flip + VoteMap |
-|---|---|---|---|
-| pico2_neural_C_noise_h64_int4.pico2 | 74,4 % | 34,4 % | 62,4 % |
-| pico2_hybrid_B_belief_h64_int4.pico2 | 74,2 % | 18,8 % | 64,0 % |
+| Modelo | Clean | 5% flip | 5% flip + VoteMap |
+|---|---:|---:|---:|
+| PICO2 neural (14,3 KB) | 74,4% | 34,4% | 62,4% |
+| PICO2 hybrid (14,3 KB) | 74,2% | 18,8% | 64,0% |
+| GRU-128 seed 0 (40.284 B) | 77,4% | 43,2% | 58,8% |
 
-La model card indica además que la robustez de la variante neuronal con un 10 % de ruido de flip sigue siendo pobre (aproximadamente 17 % de éxito). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es un modelo de lenguaje.
+Replicación con 3 semillas (validación): receta noise-curriculum 72,4% clean / 32,1% a 5% flip, frente a 76,1% / 11,5% de la receta simple. La ventaja de las cabezas de creencia de la híbrida no se replicó (A_base+VoteMap 65,7% vs B 64,3% a 5% flip).
+
+Split de test bloqueado (n=2.000, evaluado una vez):
+
+| Modelo | Clean | 5% flip |
+|---|---:|---:|
+| PICO1 GRU-256 INT4 (126,5 KB) | 80,7% | 10,8% |
+| PICO2 neural (14,3 KB) | 72,1% | 35,1% |
+| PICO2 hybrid + VoteMap | 73,2% | 62,1% |
+
+Mejora de robustez a 5% de ruido: +24,3 pp neural (Holm p<1e-80). No inferioridad en clean frente a PICO1 (margen 3 pp) falló (-8,7 pp).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB; el fichero de pesos ocupa 14.300 bytes en INT4.
-- GPU recomendadas: no requiere GPU; el runtime C99 y WASM está pensado para CPU y entornos embebidos.
-- Cabe en cualquier GPU de consumo e incluso en microcontroladores; no se especifican modelos concretos porque el despliegue objetivo no es GPU.
-- Opciones de despliegue: runtime propio en C99 y WASM incluido en el repositorio del autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM: no disponible; el tamaño de la política es de 14.300 bytes, por lo que la inferencia cabe en cualquier dispositivo con runtime C99/WASM.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en consumer GPU: sí, y también en CPU, microcontrolador o navegador vía WASM.
+- Opciones de despliegue: runtime C99/WASM sin dependencias proporcionado por el autor; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no es un LLM).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas GRU ultraligeras cuantizadas a INT4 para mundos de rejilla) ni datos de rendimiento de alternativas.
+| Modelo | Arquitectura | Tamaño | Clean | 5% flip | Licencia |
+|---|---|---:|---:|---:|---|
+| PICO2 neural | GRU-64 INT4 | 14,3 KB | 72,1% (test) | 35,1% | MIT |
+| PICO2 hybrid + VoteMap | GRU-64 INT4 + filtro | 14,3 KB + 292 B | 73,2% (test) | 62,1% | MIT |
+| PICO1 GRU-256 INT4 | GRU-256 INT4 | 126,5 KB | 80,7% (test) | 10,8% | no disponible |
+| PICO2 GRU-128 (seed 0) | GRU-128 | 40.284 B | 77,4% (val) | 43,2% (val) | MIT |
 
 ## Limitaciones y advertencias
 
-- Validación sobre una sola semilla de entrenamiento y n=500 episodios por celda (semiancho de Wilson aproximado de 4 pp); los intervalos de confianza son amplios.
-- Ningún modelo PICO2 se ha evaluado sobre el split de test bloqueado; los números publicados son de validación.
-- El resultado de la variante híbrida depende del filtro VoteMap de 292 bytes, que asume un mundo estático; la comparación con la variante neuronal no es equivalente porque son sistemas distintos.
-- Una sola tarea sintética: no hay evidencia de inteligencia general ni de capacidades fuera de este benchmark.
-- Robustez pobre de la variante neuronal con un 10 % de ruido de flip (aproximadamente 17 % de éxito).
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes multi-paso, y no tiene capacidades multilingües.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento fuera del entorno sintético descrito.
-- Riesgo de alucinación no aplica en el sentido habitual; el riesgo equivalente es que la política tome decisiones erróneas bajo distribución desplazada.
+- Los números de validación corresponden a modelos de una sola semilla; las semillas 1-2 se ejecutaron solo para comparación.
+- n=500 episodios por celda en validación (semiancho de Wilson ~4 pp).
+- El resultado híbrido depende del filtro VoteMap de 292 bytes y asume un mundo estático; neural e híbrido son sistemas distintos.
+- Una única tarea sintética; no es evidencia de inteligencia general ni de nada fuera de este benchmark.
+- La robustez neural a 10% de ruido flip sigue siendo pobre (~17% de éxito).
+- No inferioridad en clean frente a PICO1 falló (-8,7 pp).
+- La receta de entrenamiento no está confirmada (dos modelos concretos, una semilla cada uno).
+- Licencia MIT: permite uso comercial, pero el modelo solo sirve para el benchmark descrito.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Kai9987kai/SONAPSE-PICO2
-- Repositorio con código, tests, protocolo y resultados negativos: https://github.com/kai9987kai/SONAPSE-PICO2-Lab
+- Repositorio de código, tests, protocolo y resultados negativos: https://github.com/kai9987kai/SONAPSE-PICO2-Lab
+- Especificación del formato: `docs/PICO2_FORMAT_SPEC.md` (dentro del repositorio de GitHub)

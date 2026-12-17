@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Nemotron 3 Diarization ONNX es una compilación cuantizada a int8 del modelo de diarización de hablantes Nemotron 3 Diarization (Streaming Sortformer v3) de NVIDIA, publicada por el usuario jparedesDS. El modelo original resuelve el problema de la diarización de hablantes en streaming, es decir, identificar quién habla en cada momento de un flujo de audio continuo, con soporte para hasta 8 hablantes simultáneos. Esta versión está pensada para ejecutarse en el navegador mediante onnxruntime-web (WASM), y es la que utiliza el proyecto subany para separar hablantes en subtítulos en directo.
+`jparedesDS/nemotron-3-diarization-onnx` es una exportación ONNX con cuantización dinámica a int8 del modelo Nemotron 3 Diarization de NVIDIA (Streaming Sortformer v3), orientada a la diarización de hablantes en streaming con hasta 8 interlocutores. El modelo original es de NVIDIA; esta variante es una conversión no oficial mantenida por el desarrollador jparedesDS, pensada para ejecutarse en el navegador mediante onnxruntime-web (WASM).
 
-La aportación de esta ficha no es un modelo nuevo, sino un artefacto de despliegue: un único fichero ONNX de 107 MB con cuantización dinámica int8 aplicada solo a las operaciones MatMul, manteniendo las mismas entradas, salidas y metadatos que el export fp32 del que procede. Según el autor, la precisión medida es idéntica a la del modelo fp32 en los conjuntos de evaluación AMI y VoxConverse, lo que la convierte en una opción atractiva para inferencia en cliente sin GPU.
+La ficha corresponde a la tarea de diarización de hablantes y detección de actividad de voz, no a un modelo generativo de texto: no tiene ventana de contexto lingüístico ni parámetros en el sentido de un LLM, sino un pipeline de audio que segmenta y atribuye turnos de voz. Su relevancia radica en que reduce el peso del export fp32 a un único archivo ONNX de 107 MB, manteniendo la misma precisión medida y permitiendo inferencia en cliente sin servidor, lo que habilita subtítulos en directo con identificación de hablante en aplicaciones web.
 
-Es relevante ahora porque demuestra que la diarización de hablantes de calidad puede ejecutarse íntegramente en el navegador con un consumo de memoria inferior a 1 GB y a una velocidad varias veces superior al tiempo real, algo que hasta hace poco requería infraestructura de servidor. No es, sin embargo, un lanzamiento oficial de NVIDIA.
+La cuantización se aplica solo a operadores MatMul con `QInt8` dinámico, y el archivo conserva las mismas entradas, salidas y metadatos ONNX (valores por defecto de streaming y el embedding de silencio aprendido) que el export fp32 del que procede.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Streaming Sortformer v3 (transformer de diarización en streaming) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de streaming sobre audio continuo) |
-| Tipos de cuantización | int8 dinámica (QInt8 sobre operaciones MatMul); existe export fp32 de origen |
-| Idiomas soportados | no disponible (la diarización es independiente del idioma) |
+| Arquitectura | Streaming Sortformer v3 (diarización de hablantes en streaming, hasta 8 hablantes) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de audio en streaming; no disponible la ventana exacta) |
+| Tipos de cuantizacion | int8 dinámico (QInt8) sobre operadores MatMul |
+| Idiomas soportados | no disponible |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | ONNX (fichero `nemotron3_diar_v3_int8.onnx`, 107 MB) |
+| Formato de pesos | ONNX (archivo único `nemotron3_diar_v3_int8.onnx`, 107 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Streaming Sortformer v3 de NVIDIA, una arquitectura de diarización de hablantes diseñada para operar sobre flujos de audio continuos y resolver la asignación de hablantes en línea, con capacidad para hasta 8 hablantes. Esta ficha no dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO; esa información corresponde a la model card oficial de NVIDIA, que el autor remite explícitamente.
+El modelo subyacente es Streaming Sortformer v3 de NVIDIA, una arquitectura de diarización de hablantes diseñada para operar en flujo continuo y separar hasta 8 hablantes simultáneos. Esta ficha no documenta la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste con RLHF o DPO; esa información remite a la model card oficial de NVIDIA, que el autor cita explícitamente como fuente.
 
-La innovación de esta publicación es puramente de despliegue. El proceso de conversión parte del checkpoint original de NVIDIA, pasa por un export fp32 a ONNX realizado por el proyecto altunenes/parakeet-rs y aplica `onnxruntime.quantization.quantize_dynamic` con `weight_type=QuantType.QInt8` y `op_types_to_quantize=['MatMul']`. El resultado conserva los metadatos ONNX del export original, incluidos los valores por defecto de streaming y el embedding de silencio aprendido, de modo que puede sustituir al fp32 sin cambios en el código de integración. El fichero tiene SHA-256 `62936c5aa9d7175d707bffd75fe010bf9c79d86e9cb0abcfbca361b66b74873d`.
+La innovación técnica de esta variante es la cadena de conversión: checkpoint original de NVIDIA, export fp32 a ONNX (procedente del proyecto `altunenes/parakeet-rs`), y cuantización dinámica mediante `onnxruntime.quantization.quantize_dynamic(..., weight_type=QuantType.QInt8, op_types_to_quantize=['MatMul'])`. El resultado conserva los metadatos ONNX del export fp32, incluidos los valores por defecto de streaming y el embedding de silencio aprendido, lo que permite sustituir el modelo fp32 por el int8 sin cambiar la interfaz de inferencia.
 
 ## Capacidades
 
-- Diarización de hablantes en streaming sobre audio continuo, con hasta 8 hablantes diferenciados.
-- Detección de actividad de voz (el pipeline declarado en Hugging Face es `voice-activity-detection`).
-- Asignación de tramos de habla a hablantes, adecuada para etiquetar subtítulos en directo.
-- Ejecución en navegador mediante onnxruntime-web con backend WASM y multihilo (hasta 16 hilos WASM en la medición del autor).
-- Inferencia en cliente sin GPU, con un consumo de memoria de aproximadamente 0,9 GB.
+- Diarización de hablantes en streaming con atribución de turnos de voz.
+- Soporte de hasta 8 hablantes simultáneos.
+- Detección de actividad de voz (voice activity detection) como pipeline declarado.
+- Ejecución en navegador mediante onnxruntime-web (WASM), sin backend servidor.
 - Compatibilidad de interfaz con el export fp32: mismas entradas, salidas y metadatos ONNX.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni razonamiento multi-paso; es un modelo especializado exclusivamente en audio.
+- No es un modelo de generación de texto: no ofrece razonamiento, código, matemáticas, tool calling ni capacidades multilingües de lenguaje natural.
 
 ## Casos de uso
 
-- Subtitulado en directo con etiquetas de hablante: el modelo permite atribuir cada fragmento de subtítulo a la persona que habla, que es exactamente el uso que le da subany en producción. Su naturaleza de streaming encaja con audio que llega de forma continua.
-- Transcripción de reuniones con separación de participantes: integrado en una aplicación web, puede procesar el audio de una videollamada y generar un acta donde cada intervención queda atribuida a su autor, sin enviar el audio a un servidor.
-- Herramientas de accesibilidad en el navegador: aplicaciones que muestran quién habla en una conversación o en un vídeo pueden ejecutar el modelo localmente, lo que reduce la latencia y evita transmitir datos de voz a terceros.
-- Análisis de entrevistas y podcasts: permite segmentar grabaciones por interlocutor antes de pasarlas a un sistema de transcripción, facilitando la revisión y el etiquetado posterior.
-- Investigación en procesamiento de voz: sirve como referencia de diarización en streaming cuantizada para comparar precisión y coste frente a versiones fp32 o a modelos ejecutados en servidor.
-- Prototipado rápido sin infraestructura: al caber en un único fichero ONNX de 107 MB y ejecutarse con onnxruntime-web, permite validar flujos de diarización en una demo web antes de invertir en despliegue con GPU.
-- Aplicaciones de privacidad por diseño: al ejecutarse en el cliente, encaja en escenarios donde el audio no puede salir del dispositivo, como entornos sanitarios o legalmente sensibles.
+- Subtítulos en directo con identificación de hablante: el modelo atribuye cada segmento de voz a un hablante (hasta 8) en streaming, lo que permite etiquetar subtítulos en tiempo real en aplicaciones web; es el uso declarado por el autor en subany.video.
+- Transcripción de reuniones y actas: al separar turnos de voz, facilita la generación de actas con intervenciones atribuidas, útil en herramientas de videoconferencia o grabación de clases.
+- Procesado de audio en el cliente sin servidor: al ejecutarse con onnxruntime-web (WASM) en el navegador, permite diarizar grabaciones o flujos de micrófono sin enviar audio a infraestructura externa, lo que reduce costes y exposición de datos.
+- Indexación y búsqueda de archivos de audio: la separación por hablante permite construir índices por interlocutor en archivos de entrevistas, podcast o llamadas, habilitando búsquedas del tipo "qué dijo el hablante 2".
+- Análisis de llamadas y atención al cliente: la diarización previa a la transcripción permite distinguir agente y cliente en grabaciones de soporte, mejorando métricas de tiempo de habla y detección de turnos.
+- Segmentación previa para pipelines de ASR: al marcar actividad de voz y hablante, el modelo puede alimentar un sistema de reconocimiento de voz posterior con segmentos ya separados, reduciendo errores de mezcla de interlocutores.
+- Aplicaciones de accesibilidad: identificación de quién habla en tiempo real en entornos con varios interlocutores, mostrando etiquetas visuales sobre el audio capturado.
 
 ## Benchmarks y rendimiento
 
-El autor publica una métrica de precisión propia: porcentaje de tiempo de subtítulo atribuido al hablante correcto, con el habla segmentada por hablante.
+| Conjunto de evaluación | Métrica | Resultado int8 |
+|---|---|---|
+| AMI test set (16 reuniones) | Porcentaje de tiempo de subtítulo atribuido al hablante correcto | 98,2 % |
+| VoxConverse test set (43 grabaciones) | Porcentaje de tiempo de subtítulo atribuido al hablante correcto | 96,7 % |
 
-| Conjunto de evaluación | Métrica | Resultado int8 | Comparación fp32 |
-|---|---|---|---|
-| AMI test (16 reuniones) | Tiempo de subtítulo atribuido al hablante correcto | 98,2 % | Igual que fp32 según el autor |
-| VoxConverse test (43 grabaciones) | Tiempo de subtítulo atribuido al hablante correcto | 96,7 % | Igual que fp32 según el autor |
-
-| Entorno de medida | Throughput | Memoria | Hilos |
-|---|---|---|---|
-| Chrome, AMD Ryzen 7 4800H | ~6,3× tiempo real | ~0,9 GB | 16 hilos WASM |
-
-No se han publicado en la información disponible resultados de benchmarks estándar de diarización (por ejemplo, DER) ni comparaciones numéricas con otros modelos.
+El autor indica que la versión int8 obtiene la misma puntuación que la versión fp32 en estos conjuntos. En Chrome sobre un AMD Ryzen 7 4800H, con 16 hilos WASM, el modelo se ejecuta a aproximadamente 6,3 veces el tiempo real y con un consumo de memoria de unos 0,9 GB.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el caso de uso principal, que es CPU mediante WASM; el consumo medido es de ~0,9 GB de memoria en el navegador.
-- GPU: no se documentan requisitos de GPU. El modelo está pensado para ejecutarse sin GPU; para despliegue en servidor con onnxruntime se puede usar CPU o GPU, pero no hay cifras publicadas.
-- GPU de consumo: irrelevante para el escenario objetivo; el modelo cabe en cualquier equipo que pueda ejecutar un navegador con 1 GB de memoria disponible para WASM.
-- Opciones de despliegue: onnxruntime-web (WASM) es el entorno validado por el autor; onnxruntime nativo (Python, C++, etc.) es compatible por formato, aunque no se han publicado medidas en ese entorno.
-- Latencia y throughput: ~6,3× tiempo real en Chrome sobre un AMD Ryzen 7 4800H con 16 hilos WASM. No hay datos de latencia por fragmento ni de rendimiento en otros procesadores.
+- Inferencia en navegador: onnxruntime-web (WASM); el autor reporta unos 0,9 GB de memoria y unas 6,3 veces el tiempo real en Chrome con 16 hilos WASM sobre AMD Ryzen 7 4800H.
+- VRAM estimada: no disponible para GPU; al ejecutarse en WASM en el cliente no requiere VRAM dedicada en ese escenario.
+- GPU recomendadas: no disponibles en la información proporcionada; el modelo está orientado a ejecución en CPU/navegador.
+- Cabe en GPU de consumo: no disponible; el despliegue documentado es en navegador vía WASM.
+- Opciones de despliegue: onnxruntime-web (WASM) en navegador; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: aproximadamente 6,3 veces el tiempo real en el hardware y configuración citados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Cuantización | Hablantes | Ejecución en navegador | Licencia |
+| Modelo | Tipo | Hablantes | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron 3 Diarization ONNX (esta ficha) | ONNX | int8 dinámica | Hasta 8 | Sí, onnxruntime-web WASM | OpenMDW-1.1 |
-| Nemotron 3 Diarization (NVIDIA, original) | Pesos originales / export fp32 | fp32 | Hasta 8 | No documentado | OpenMDW-1.1 |
-| Export fp32 de altunenes/parakeet-rs | ONNX | fp32 | Hasta 8 | No documentado | OpenMDW-1.1 (modelo base) |
+| jparedesDS/nemotron-3-diarization-onnx | Diarización streaming (Sortformer v3), int8 | Hasta 8 | ONNX (107 MB) | OpenMDW-1.1 | Hugging Face |
+| nvidia/Nemotron-3-Diarization | Diarización streaming (Sortformer v3), original | Hasta 8 | Checkpoint original de NVIDIA | OpenMDW-1.1 | Hugging Face |
+| Export fp32 de altunenes/parakeet-rs | Diarización streaming, fp32 ONNX | Hasta 8 | ONNX fp32 | OpenMDW-1.1 (modelo base) | Hugging Face |
 
-No se dispone de información sobre otros modelos de diarización comparables en la documentación proporcionada; los datos de precisión y velocidad de las alternativas fp32 no se han publicado en esta ficha.
+No se dispone de datos de otros modelos comparables en la información proporcionada; la comparativa se limita a las tres variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- No es un lanzamiento oficial de NVIDIA: el autor lo indica explícitamente y remite a la model card original para sesgos, explicabilidad, seguridad y privacidad.
-- La información sobre sesgos conocidos, riesgo de alucinación y limitaciones idiomáticas no está disponible en esta ficha; debe consultarse la documentación de NVIDIA.
-- El límite de 8 hablantes es una restricción dura del modelo; escenarios con más participantes no están cubiertos.
-- La cuantización se aplica solo a MatMul; no se han publicado evaluaciones de robustez de la versión int8 fuera de AMI y VoxConverse.
-- La licencia OpenMDW-1.1 impone sus propios términos; deben revisarse antes de cualquier uso comercial, y esta ficha no interpreta dichos términos.
-- El rendimiento medido corresponde a un único equipo y navegador (Chrome sobre Ryzen 7 4800H); en dispositivos móviles o navegadores sin soporte multihilo WASM el throughput puede ser muy inferior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso más allá del proyecto del autor.
-- Al ser un artefacto derivado, cualquier corrección o actualización del modelo base requeriría una nueva exportación y cuantización por parte del autor.
+- No es una versión oficial de NVIDIA: el modelo, los pesos y la licencia son de NVIDIA, pero la conversión ONNX int8 la mantiene jparedesDS y no cuenta con respaldo oficial.
+- La model card remite a la documentación de NVIDIA para las notas de sesgo, explicabilidad, seguridad y privacidad; esta ficha no las reproduce.
+- El límite de hablantes es de 8; no se documenta el comportamiento con más interlocutores.
+- Los idiomas soportados no están disponibles en la información proporcionada.
+- El rendimiento medido (6,3 veces el tiempo real, 0,9 GB) corresponde a un hardware y navegador concretos; no hay garantía de que se mantenga en otros equipos o navegadores.
+- La licencia OpenMDW-1.1 debe consultarse antes de uso comercial; no se detallan aquí sus restricciones.
+- No se documentan requisitos de GPU ni latencias en otros backends distintos de onnxruntime-web.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jparedesDS/nemotron-3-diarization-onnx
-- Modelo base de NVIDIA: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Export fp32 de origen (altunenes/parakeet-rs): https://huggingface.co/altunenes/parakeet-rs
-- Proyecto que lo utiliza (subany): https://subany.video
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Hugging Face: https://huggingface.co/jparedesDS/nemotron-3-diarization-onnx
+- Modelo base: https://huggingface.co/nvidia/Nemotron-3-Diarization
+- Export fp32 de referencia: https://huggingface.co/altunenes/parakeet-rs
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Aplicación del autor: https://subany.video
+- Sitio del autor: https://jparedesds.com/
+- Perfil de Hugging Face: https://huggingface.co/jparedesDS
+- GitHub: https://github.com/jparedesDS

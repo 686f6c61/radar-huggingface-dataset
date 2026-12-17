@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - y0urOy/Video-Mirai",
-      "url": "https://github.com/y0urOy/Video-Mirai",
-      "snippet": "video-mirai.mp4 This is the official PyTorch implementation of the paper \"Video-Mirai: Autoregressive Video Diffusion Models Need Foresight\". Causal video generators are under-constrained at the segment level: many hidden states can decode the same plausible current segment, but only some retain the identity, layout, and motion cues that future segments will need. Video-Mirai closes this ..."
-    },
-    {
-      "title": "y0urOy/Video-Mirai · Hugging Face",
-      "url": "https://huggingface.co/y0urOy/Video-Mirai",
-      "snippet": "Video-Mirai closes the representation-level planning gap of causal video generators by letting future segments supervise the current causal state, only at training time. At inference the foresight encoder and predictor are discarded; the deployed generator keeps its causal architecture, FLOPs, and ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,104 +2,107 @@
 
 ## Resumen
 
-AmphionLive-1.0-9B-FP8 es la version cuantizada en FP8 del modelo de interaccion por voz full-duplex AmphionLive-1.0-9B, desarrollado por el equipo AmphionLive. Se trata de un modelo audio-a-audio que procesa el audio entrante en tramas de 80 ms mientras sigue hablando, lo que permite conversaciones habladas naturales con solapamiento entre turnos, a diferencia de los pipelines clasicos de tipo escucha-espera-responde.
+AmphionLive-1.0-9B-FP8 es la version cuantizada en FP8 del modelo de interaccion de voz full-duplex AmphionLive-1.0-9B, desarrollado por AmphionLive sobre el backbone Xiaomi MiMo-V2.6-Distill-Qwen-9B. Procesa audio entrante en tramas de 80 ms mientras habla, lo que permite conversacion simultanea (full-duplex) en lugar del esquema tradicional de turnos con deteccion de fin de habla.
 
-El modelo se apoya en un backbone de 9B parametros (8.953.803.264 parametros reales) derivado del Xiaomi MiMo-V2.6-Distill-Qwen-9B, organizado en tres etapas: Perception (encoder de audio en streaming), Thinker (razonamiento sobre el texto) y Talker (sintesis de voz). Esta release empaqueta unicamente los pesos del Thinker en FP8 E4M3FN, reduciendo los shards de 16,68 GiB en BF16 a 10,23 GiB, con el objetivo de permitir el despliegue en una sola GPU de 24 GiB.
+La arquitectura se organiza en tres etapas (Perception, Thinker y Talker) y la ficha empaqueta solo el Thinker de 9B en precision FP8 E4M3FN con escalas FP32 por matriz, reduciendo los tensores del backbone de 16,68 GiB en BF16 a 10,23 GiB. El modelo base tiene 8.953.803.264 parametros y el repositorio ocupa 11,5 GB.
 
-Es relevante ahora porque demuestra que un agente conversacional de voz full-duplex de 9B puede servirse en hardware de gama alta consumer o en una A100 con un pico medido de 22,83 GiB, algo que la version BF16 no consigue en ese presupuesto de memoria. La licencia Apache 2.0 (con el backbone MiMo bajo MIT) facilita su adopcion comercial.
+Su relevancia practica es que permite servir una sesion completa de voz en una unica GPU de 24 GiB: la medicion publicada reporta 22,83 GiB de pico en una A100-SXM4-80GB con presupuesto de 24 GiB, mientras que la misma configuracion con cuantizacion al vuelo desde BF16 agota la memoria. La licencia es Apache 2.0 para las contribuciones de AmphionLive, con los terminos MIT del backbone MiMo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de tres etapas (Perception encoder de audio en streaming, Thinker de 9B, Talker de sintesis de voz); backbone tipo Qwen (qwen3_5_text) derivado de Xiaomi MiMo-V2.6-Distill-Qwen-9B |
-| Parametros totales | 8.953.803.264 (9B, segun safetensors) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Backbone transformer Qwen3.5/MiMo (tag `qwen3_5_text`) con etapas Perception, Thinker y Talker para voz full-duplex |
+| Parametros totales | 8.953.803.264 (Thinker 9B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 E4M3FN con una escala FP32 por matriz (248 matrices de proyeccion); embeddings, cabeza de salida y pesos especificos de voz en precision original; existe variante MLX 4-bit del 9B |
-| Idiomas soportados | no disponible (la model card lo describe como multilingue sin enumerar idiomas) |
-| Licencia | Apache 2.0 (backbone Xiaomi MiMo y chat template bajo MIT) |
-| Formato de pesos | safetensors (FP8); repo de 11,5 GB |
+| Tipos de cuantizacion | FP8 E4M3FN con una escala FP32 por matriz (248 matrices de proyeccion); embeddings, cabeza de salida y pesos especificos de voz en precision original |
+| Idiomas soportados | no disponible (el modelo base se describe como multilingue) |
+| Licencia | Apache 2.0 (contribuciones AmphionLive); MIT para el backbone Xiaomi MiMo y su plantilla de chat |
+| Formato de pesos | safetensors (bundle SGLang-Omni) |
 
 ## Arquitectura y entrenamiento
 
-AmphionLive-1.0 es un modelo de interaccion por voz full-duplex que procesa audio entrante en tramas de 80 ms mientras genera su propia respuesta hablada. La arquitectura se divide en tres etapas que se ejecutan sobre la misma GPU: Perception, que codifica el audio en streaming; Thinker, el backbone de 9B que razona sobre la representacion textual; y Talker, que sintetiza la voz mediante pasos ODE (10 pasos en la configuracion de prueba) y produce PCM a 48 kHz. El backbone del Thinker procede de Xiaomi MiMo-V2.6-Distill-Qwen-9B, por lo que hereda su plantilla de chat.
+El modelo es un sistema de interaccion de voz full-duplex compuesto por tres etapas que se ejecutan en la misma GPU: Perception (codificador de audio en streaming), Thinker (backbone de 9B derivado de Xiaomi MiMo-V2.6-Distill-Qwen-9B) y Talker (sintesis de voz con decodificacion ODE, 10 pasos en la medicion publicada). La entrada se procesa en tramas de 80 ms de forma continua, de modo que el modelo puede escuchar y hablar a la vez. La salida de audio se entrega como PCM a 48 kHz.
 
-Esta release concreta es una cuantizacion post-entrenamiento: 248 matrices de proyeccion del Thinker se almacenan en FP8 E4M3FN con una escala FP32 cada una, mientras que embeddings, cabeza de salida y pesos especificos de voz conservan la precision del modelo fuente BF16. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La model card menciona el dataset EmiliaDuplex como recurso asociado al proyecto. El despliegue se realiza mediante la integracion de AmphionLive en SGLang-Omni, con pesos FP8 weight-only y kernels Marlin en Ampere.
+Esta revision no reentrena el modelo: cuantiza el Thinker del checkpoint BF16 a FP8 E4M3FN. Las 248 matrices de proyeccion cuantizadas almacenan un unico tensor de escala FP32 cada una; embeddings, cabeza de salida y pesos especificos de voz mantienen su precision de origen. La cuantizacion se probo con Marlin weight-only FP8 en Ampere. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO; el dataset asociado publicado es EmiliaDuplex (y su edicion compacta EmiliaDuplex-Compact).
 
 ## Capacidades
 
-- Interaccion por voz full-duplex: escucha y habla simultaneamente con tramas de audio de 80 ms, permitiendo solapamiento natural entre turnos.
-- Razonamiento sobre preguntas habladas: en la prueba documentada responde correctamente a una pregunta aritmetica hablada ("dos mas tres son cinco").
-- Sintesis de voz a 48 kHz como salida del Talker.
-- Procesamiento audio-a-audio (pipeline_tag: audio-to-audio) sin necesidad de transcripcion intermedia explicita.
-- Multilingue segun la model card (idiomas concretos no disponibles).
-- Servicio en tiempo real mediante el endpoint `/v1/realtime` de SGLang-Omni, con endpoint de salud `/health`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Interaccion de voz full-duplex: procesa audio entrante en tramas de 80 ms mientras genera respuesta hablada.
+- Audio-to-audio: entrada de voz y salida de voz (PCM 48 kHz en la medicion publicada).
+- Razonamiento y calculo sencillo en dominio hablado: en la prueba publicada, una pregunta aritmetica hablada de 3,33 s produjo la respuesta "Two plus three equals five." y 1,92 s de audio.
+- Multilingue segun la descripcion del modelo base; la lista concreta de idiomas no esta disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Vision o audio de entrada distinto de voz: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente por voz: el modelo puede mantener conversaciones habladas con interrupciones y solapamiento gracias al procesamiento full-duplex en tramas de 80 ms, lo que se acerca mas a una llamada telefonica real que a un bot por turnos.
-- Asistentes de voz en tiempo real para dispositivos: al caber en una GPU de 24 GiB, puede desplegarse en servidores con A100 o GPUs consumer de gama alta para asistentes de baja latencia.
-- Respuesta a preguntas habladas simples: la prueba documentada (aritmetica hablada con respuesta de 1,92 s de PCM) muestra su idoneidad para consultas cortas con respuesta inmediata.
-- Interaccion accesible: conversacion por voz natural para usuarios con dificultades de teclado o pantalla, aprovechando el solapamiento de turnos.
-- Prototipado de agentes conversacionales de voz: la licencia Apache 2.0 y la integracion con SGLang-Omni permiten experimentar con un agente full-duplex sin coste de licencia.
-- Demos y evaluacion de investigacion: el checkpoint FP8 facilita reproducir el sistema en una sola GPU, util para comparar latencia y calidad frente a la version BF16.
-- Despliegue en Apple Silicon: existe un bundle MLX 4-bit del mismo 9B para entornos de desarrollo en Mac.
+- Asistente de voz en tiempo real para atencion al cliente: el procesamiento en tramas de 80 ms permite detectar y responder sin esperar a que el usuario termine de hablar, lo que reduce la latencia percibida en conversaciones multi-turno.
+- Agente telefonico o de call center en una unica GPU de 24 GiB: el checkpoint FP8 cabe con 22,83 GiB de pico medidos, lo que habilita despliegues en tarjetas de gama profesional de 24 GB sin recurrir a BF16.
+- Interaccion por voz en dispositivos o entornos con presupuesto de memoria ajustado: la reduccion de 16,68 GiB a 10,23 GiB en los tensores del backbone libera margen para el codificador de streaming y el Talker en la misma tarjeta.
+- Prototipos de investigacion sobre dialogo full-duplex: el modelo y el dataset EmiliaDuplex permiten reproducir experimentos de interaccion simultanea y evaluar tecnicas de barge-in.
+- Tutoria o asistencia educativa hablada: la prueba publicada con una pregunta aritmetica muestra que el modelo puede resolver y verbalizar operaciones sencillas en una conversacion natural.
+- Evaluacion de pipelines de sintesis de voz en streaming: la etapa Talker con 10 pasos ODE y salida PCM a 48 kHz sirve para medir latencia extremo a extremo en entornos de servidor.
+- Integracion en aplicaciones de voz con SGLang-Omni: el endpoint `/v1/realtime` y el endpoint `/health` permiten conectar el modelo a clientes de audio en tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta mediciones de memoria GPU:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica medicion publicada es de memoria y latitud de una llamada:
 
-| Configuracion | Memoria pico | Notas |
-|---|---|---|
-| Este checkpoint FP8, orden de etapas por defecto, 24 GiB disponibles | 22,83 GiB | 1.195 MiB libres en el pico; una sesion; A100-SXM4-80GB; Marlin weight-only FP8; 10 pasos ODE del Talker |
-| Export BF16 cuantizado a FP8 durante la carga, 24 GiB disponibles | Out of memory al cargar el Thinker | Misma configuracion |
-| Export BF16 cuantizado a FP8 durante la carga, A100 sin restriccion | 28,09 GiB | Misma configuracion |
+| Configuracion | Memoria / resultado |
+|---|---|
+| Checkpoint FP8, orden de etapas por defecto, 24 GiB disponibles | 22,83 GiB de pico, 1.195 MiB libres en el pico |
+| BF16 cuantizado a FP8 al cargar, 24 GiB disponibles | Sin memoria al cargar el Thinker |
+| BF16 cuantizado a FP8 al cargar, A100 sin limite | 28,09 GiB de pico |
 
-La prueba prequantizada genero 1,92 s de PCM a 48 kHz para una pregunta aritmetica hablada de 3,33 s. No se han evaluado el computo FP8 nativo en otras arquitecturas, las llamadas concurrentes ni benchmarks de calidad mas amplios.
+La prueba se realizo en una A100-SXM4-80GB con Marlin weight-only FP8, una sesion, las tres etapas en la misma GPU y 10 pasos ODE del Talker. Las fracciones de memoria asignadas a Perception, Thinker y Talker fueron 0,03028251, 0,16655382 y 0,07570628 para respetar presupuestos de 24 GiB por etapa. La VRAM se muestreo cada 100 ms y se resto la linea base previa al lanzamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 22,83 GiB de pico en la configuracion de una sesion con las tres etapas en la misma GPU; el repo pesa 11,5 GB pero el pico incluye encoder, Thinker, Talker y referencias de voz.
-- GPU recomendadas: A100-SXM4-80GB (configuracion medida); cualquier GPU con al menos 24 GiB libres para una sesion.
-- Cabe en GPU consumer: si, en modelos con 24 GiB o mas (por ejemplo, RTX 4090), siempre que se respete el presupuesto de 24 GiB y una sola sesion.
-- Opciones de despliegue: SGLang-Omni con la integracion de AmphionLive (repositorio de acceso controlado, probado en el commit `a48a2b53db40fb77bf0d20a98ff03752a4e71fa3`); runtime Apple MLX para el bundle 4-bit; el servidor BF16 nativo usa otro loader.
-- Latencia y throughput: la prueba devolvio 1,92 s de audio para una pregunta de 3,33 s; no hay datos de throughput ni de latencia con llamadas concurrentes.
-- Notas de despliegue: `max_sessions: 1`, `quantization: fp8`, las tres etapas en GPU 0, timeout de arranque ampliado (`SGLANG_OMNI_STARTUP_TIMEOUT=2400`) por la compilacion de Marlin en el primer uso.
+- VRAM estimada: 22,83 GiB de pico medidos para una sesion completa con las tres etapas en GPU y 10 pasos ODE del Talker, con 24 GiB disponibles.
+- GPU recomendadas: A100-SXM4-80GB es la plataforma validada; cualquier GPU con al menos 24 GiB de VRAM deberia poder alojar la configuracion medida, aunque no se han publicado pruebas en otras arquitecturas.
+- GPU de consumo: no hay datos publicados sobre RTX 4090 u otras tarjetas consumer; el limite de 24 GiB medido deja poco margen en tarjetas de 24 GB.
+- Despliegue: integracion de AmphionLive para SGLang-Omni (probada en el commit `a48a2b53db40fb77bf0d20a98ff03752a4e71fa3`), con `sgl-omni serve --enable-realtime` y configuracion `quantization: fp8`, `max_sessions: 1`. El servidor nativo BF16 de AmphionLive y el runtime Apple MLX usan cargadores distintos.
+- Preparacion: es necesario un export completo 9B de SGLang-Omni con codificador de streaming, Talker y referencias de voz; el script `prepare_sglang_bundle.py` enlaza esos activos y los shards FP8 por symlink.
+- Latencia y throughput: no se han publicado cifras de latencia ni de throughput; el arranque en frio en A100 requiere compilacion de kernels Marlin en el primer uso, con un timeout de arranque de 2400 s en el ejemplo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Full-duplex | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AmphionLive-1.0-9B-FP8 | 9B | no disponible | Si (tramas de 80 ms) | Apache 2.0 (backbone MIT) | Hugging Face, requiere integracion SGLang-Omni de acceso controlado |
-| AmphionLive-1.0-9B (BF16) | 9B | no disponible | Si | Apache 2.0 (backbone MIT) | Hugging Face |
-| AmphionLive-1.0-9B-MLX-4bit | 9B | no disponible | Si | Apache 2.0 (backbone MIT) | Hugging Face, orientado a Apple Silicon |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AmphionLive-1.0-9B-FP8 | 8.953.803.264 (Thinker) | no disponible | Apache 2.0 + MIT (backbone) | Hugging Face, bundle SGLang-Omni |
+| AmphionLive-1.0-9B (BF16) | 9B | no disponible | Apache 2.0 + MIT | Hugging Face |
+| AmphionLive-1.0-9B-MLX-4bit | 9B | no disponible | Apache 2.0 + MIT | Hugging Face, Apple Silicon |
+| Xiaomi MiMo-V2.6-Distill-Qwen-9B | 9B | no disponible | MIT | Hugging Face |
 
-No se dispone en la informacion proporcionada de datos de benchmarks ni de modelos comparables de otros autores para una comparacion cuantitativa.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluacion publicada cubre una sola utterance en Ampere; no hay datos sobre computo FP8 nativo en otras arquitecturas ni sobre llamadas concurrentes.
-- La integracion de AmphionLive para SGLang-Omni esta en un repositorio de acceso controlado, lo que limita la reproducibilidad fuera del equipo autorizado.
-- El despliegue requiere un export completo previo de SGLang-Omni (encoder en streaming, Talker y referencias de voz); este checkpoint solo contiene los pesos del Thinker.
-- Solo se soporta una sesion por defecto (`max_sessions: 1`); no hay datos de escalado a multiples sesiones.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas soportados no enumerados; la model card solo indica "multilingue".
-- La licencia Apache 2.0 aplica a las contribuciones de AmphionLive; el backbone Xiaomi MiMo y la plantilla de chat conservan terminos MIT, que deben respetarse.
-- El primer arranque requiere compilacion de kernels Marlin en A100, con timeouts de hasta 2400 s.
+- La cuantizacion FP8 solo se ha validado en Ampere con Marlin weight-only FP8; el rendimiento con computo FP8 nativo en otras arquitecturas no se ha evaluado.
+- Las pruebas cubren una unica llamada y una sesion; no se han evaluado llamadas concurrentes ni benchmarks de calidad mas amplios.
+- La integracion de AmphionLive para SGLang-Omni usada en la prueba esta en un repositorio con acceso controlado, lo que limita la reproducibilidad directa.
+- El despliegue exige un export completo 9B de SGLang-Omni con codificador de streaming, Talker y referencias de voz; ambos directorios deben permanecer disponibles durante toda la vida del servicio.
+- La compilacion de kernels Marlin en el primer uso alarga el arranque; el ejemplo recomienda un timeout de 2400 s.
+- La lista de idiomas soportados no esta disponible, por lo que no se puede garantizar cobertura multilingue concreta.
+- Riesgo de alucinacion en respuestas habladas: no se han publicado evaluaciones de fidelidad o de tasas de error.
+- Sesgos conocidos: no disponible.
+- Restricciones de licencia: las contribuciones de AmphionLive son Apache 2.0, pero el backbone Xiaomi MiMo y la plantilla de chat mantienen terminos MIT; deben conservarse los archivos de licencia y aviso originales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AmphionLive/AmphionLive-1.0-9B-FP8
+- Hugging Face: https://huggingface.co/AmphionLive/AmphionLive-1.0-9B-FP8
 - Modelo base BF16: https://huggingface.co/AmphionLive/AmphionLive-1.0-9B
-- Bundle Apple Silicon 4-bit: https://huggingface.co/AmphionLive/AmphionLive-1.0-9B-MLX-4bit
+- Bundle Apple Silicon: https://huggingface.co/AmphionLive/AmphionLive-1.0-9B-MLX-4bit
 - Talker compartido: https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker
-- Repositorio y documentacion: https://github.com/AmphionTeam/AmphionLive
+- Repositorio GitHub: https://github.com/AmphionTeam/AmphionLive
 - Pagina del proyecto: https://amphionlive.github.io/
+- Demo EmiliaDuplex: https://emiliaduplex.github.io/
 - Dataset EmiliaDuplex: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex
-- Todos los checkpoints: https://huggingface.co/AmphionLive
-- Paper (arXiv 2612.13684): https://arxiv.org/abs/2612.13684
-- Modelo fuente del backbone: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Demo en video: https://github.com/user-attachments/assets/015eff0a-51cc-449b-afa2-a86dda7dd1e7?raw=1
+- Dataset EmiliaDuplex-Compact: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex-Compact
+- Paper (arXiv): https://arxiv.org/abs/2612.13684
+- Paper en Hugging Face: https://huggingface.co/papers/2612.13684
+- Modelo fuente Xiaomi MiMo: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B

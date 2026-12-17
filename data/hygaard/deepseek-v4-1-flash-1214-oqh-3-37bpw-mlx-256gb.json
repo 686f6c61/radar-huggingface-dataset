@@ -5,7 +5,7 @@
   "author": "Hygaard",
   "url": "https://huggingface.co/Hygaard/DeepSeek-V4.1-Flash-1214-oQh-3.37bpw-MLX-256GB",
   "created_at": "2026-12-15T23:58:46.000Z",
-  "updated_at": "2026-12-16T09:29:59.000Z",
+  "updated_at": "2026-12-16T16:30:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 2,
+  "likes": 3,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 258314847266,

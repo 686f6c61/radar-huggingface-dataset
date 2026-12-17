@@ -2,98 +2,96 @@
 
 ## Resumen
 
-Discovered es un modelo de lenguaje publicado en Hugging Face por el usuario reaperdoesntknow, vinculado al portfolio de Convergent Intelligence LLC: Research Division. Se distribuye como un modelo de tipo transformers con pesos en formato safetensors y un total de 54.657.008 parametros, lo que lo situa en la categoria de modelos pequenos (aproximadamente 55 millones de parametros). El repositorio ocupa 0,7 GB y registra 298 descargas desde su creacion en marzo de 2026.
+`reaperdoesntknow/Discovered` es un checkpoint de la librería `transformers` publicado por el usuario `reaperdoesntknow` (Convergent Intelligence LLC: Research Division) el 9 de marzo de 2026 y actualizado el 16 de diciembre de 2026. Los metadatos del Hub indican 54.657.008 parámetros totales y un tamaño de repositorio de 0,7 GB, lo que sitúa al modelo en la franja de los 50-60 millones de parámetros, típica de modelos pequeños ajustados para tareas concretas o de investigación.
 
-La model card es una plantilla auto-generada sin contenido sustantivo: no documenta el tipo de modelo, los idiomas, la licencia, los datos de entrenamiento ni los resultados de evaluacion. La unica informacion tecnica relevante procede de los metadatos del Hub (tags como trl, sft y convergentintel, que sugieren un ajuste supervisado mediante la libreria TRL) y de una seccion final sobre el marco teorico "Discrepancy Calculus" (DISC) que el autor asocia a todos sus modelos.
+La model card es la plantilla automática de Hugging Face sin rellenar: la práctica totalidad de los campos (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) figuran como "[More Information Needed]". Los únicos indicios técnicos son las etiquetas del repositorio: `trl`, `sft` y `convergentintel`, que apuntan a un ajuste supervisado (SFT) realizado con la librería TRL sobre un modelo base no identificado.
 
-Por tanto, esta ficha debe leerse como una evaluacion de un artefacto escasamente documentado. No hay evidencia publicada de capacidades, benchmarks ni condiciones de uso, y la licencia no esta declarada, lo que impide recomendar su uso en produccion sin una verificacion previa por parte del equipo que lo adopte.
+El interés del checkpoint es, por tanto, limitado y fundamentalmente documental: forma parte de una colección de modelos asociados a un marco teórico propio denominado "Discrepancy Calculus (DISC)", descrito en la propia model card, más que a un modelo con prestaciones verificadas. No hay información pública sobre su arquitectura interna, su ventana de contexto ni sus capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se deduce familia transformer por la libreria transformers, sin confirmar) |
-| Parametros totales | 54.657.008 |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
+| Arquitectura | no disponible (etiqueta `transformers`; arquitectura concreta no declarada) |
+| Parametros totales | 54.657.008 (según metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria de inferencia | transformers |
-| Tamano del repositorio | 0,7 GB |
-| Tags del Hub | transformers, safetensors, moa_metric, trl, sft, convergentintel, arxiv:1910.09700, endpoints_compatible, region:us |
-| Descargas / likes | 298 / 0 |
-| Fecha de creacion | 2026-03-09 |
-| Ultima actualizacion | 2026-12-13 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. Los metadatos indican la libreria transformers y los tags trl y sft, lo que sugiere que el checkpoint se genero o ajusto mediante Supervised Fine-Tuning con la libreria TRL, pero no se especifica el modelo base, el numero de capas, la dimension oculta, el mecanismo de atencion ni la funcion de perdida. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni hiperparametros de entrenamiento: la model card deja todas estas secciones como "More Information Needed".
+No se ha publicado información sobre la arquitectura del modelo. Las etiquetas del repositorio (`transformers`, `safetensors`) confirman únicamente que se distribuye en formato compatible con la librería de Hugging Face y con pesos en safetensors. El tamaño de 54,7 millones de parámetros es coherente con un transformer pequeño, pero no hay confirmación explícita de que se trate de un transformer denso ni de su configuración de capas, dimensiones o cabezas de atención.
 
-La unica aportacion conceptual es la seccion sobre Discrepancy Calculus (DISC), un marco teorico del autor que describe un operador de discrepancia, conjuntos de salto y "ghost imprinting" como herramientas para analizar la transferencia de conocimiento entre modelos docente y estudiante. Se trata de una descripcion teorica sin resultados empiricos asociados al checkpoint Discovered, por lo que no permite inferir caracteristicas concretas de arquitectura o entrenamiento.
+Respecto al entrenamiento, las etiquetas `trl` y `sft` indican que el checkpoint se ha obtenido mediante ajuste supervisado (supervised fine-tuning) con la librería TRL. No se especifica el modelo base del que parte, el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases adicionales de RLHF, DPO u optimización por preferencias. La model card menciona el marco "Discrepancy Calculus (DISC)" de Convergent Intelligence LLC, que describe conceptos como operador de discrepancia, conjuntos de salto y "ghost imprinting", pero no aporta detalles verificables sobre el procedimiento de entrenamiento aplicado a este checkpoint concreto.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada documentalmente; el modelo es compatible con la libreria transformers y, por tanto, tecnicamente ejecutable para tareas de modelado de lenguaje.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- El tag moa_metric sugiere algun tipo de evaluacion con metricas de mixture-of-agents, pero no se documenta su significado ni los resultados.
+- No hay información publicada sobre las capacidades del modelo.
+- No se documenta soporte de generación de texto, razonamiento, código, matemáticas ni visión.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües ni idiomas concretos.
+- No se documenta ningún modo especial (modo de pensamiento, etiquetas think, audio, etc.).
 
 ## Casos de uso
 
-Dado que no hay documentacion sobre capacidades, contexto ni licencia, los casos de uso solo pueden plantearse como escenarios de evaluacion o experimentacion, nunca como despliegues de produccion sin validacion previa.
+Dado que no hay documentación sobre capacidades, contexto ni calidad de salida, no es posible recomendar casos de uso concretos con base técnica. A continuación se enumeran escenarios que un modelo de ~55 millones de parámetros ajustado por SFT podría cubrir en principio, siempre que se validase empíricamente su comportamiento, algo que no consta en la información disponible:
 
-- Evaluacion interna de checkpoints pequenos: un equipo puede cargar el modelo con transformers para inspeccionar sus pesos, verificar que la inferencia funciona y medir perplejidad en un corpus propio antes de considerar cualquier uso.
-- Investigacion sobre el marco DISC: el modelo sirve como artefacto de referencia para estudiar las ideas de discrepancia y transferencia descritas por el autor, comparando su comportamiento con el de otros checkpoints del mismo portfolio.
-- Pruebas de pipeline de fine-tuning con TRL: al estar etiquetado como sft, puede utilizarse como ejemplo de checkpoint generado con TRL en entornos de formacion o validacion de tooling.
-- Experimentos de destilacion a pequena escala: con 55 millones de parametros, es manejable en una sola GPU consumer para probar tecnicas de destilacion o ajuste supervisado sobre datos propios.
-- Prototipado de servidores compatibles con OpenAI: el tag endpoints_compatible sugiere que puede desplegarse detras de una API compatible, util para probar infraestructura de serving sin coste de modelos grandes.
-- Docencia y demostraciones: su tamano reducido permite ejecutarlo en portatiles con GPU modesta para ilustrar el ciclo completo de carga, inferencia y evaluacion de un modelo del Hub.
+- Clasificación o etiquetado de texto en dominios acotados: un modelo de este tamaño puede ajustarse para tareas de clasificación con vocabulario cerrado, pero se requeriría evaluar el checkpoint antes de usarlo en producción.
+- Extracción de entidades o campos estructurados: sería plausible para esquemas simples, sin garantía de precisión al no existir benchmarks publicados.
+- Prototipado de investigación sobre el marco DISC: el checkpoint puede servir para reproducir o inspeccionar los experimentos descritos en la colección de Convergent Intelligence LLC.
+- Experimentos de ajuste adicional (fine-tuning): su tamaño reducido permite iterar en GPU de consumo, aunque se desconoce el modelo base y, por tanto, el punto de partida real.
+- Evaluación comparativa de metodologías SFT con TRL: útil como caso de estudio de pipelines de ajuste supervisado.
+- Docencia y formación: puede emplearse como ejemplo de checkpoint publicado con model card incompleta para ilustrar buenas y malas prácticas de documentación.
+
+En ningún caso estos escenarios deben interpretarse como usos validados: la ausencia de licencia, de idiomas declarados y de evaluación impide recomendar su despliegue en entornos reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 54,7 millones de parametros, los pesos en fp32 ocupan aproximadamente 219 MB; en fp16, unos 109 MB; en int8, unos 55 MB. El repositorio de 0,7 GB incluye probablemente el optimizador u otros artefactos de entrenamiento ademas de los pesos.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4060, RTX 4090); tambien es viable en CPU para inferencia de baja carga.
-- Cabe en GPU consumer: si, con amplio margen, incluidas GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: transformers de forma nativa; llama.cpp u Ollama solo si se generan conversiones GGUF, que no se distribuyen en el repositorio; vLLM y TGI son tecnicamente posibles pero desproporcionados para este tamano.
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera latencia de milisegundos por token en GPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada únicamente en el número de parámetros (54,7 M), en FP16 los pesos ocuparían aproximadamente 110 MB, y en cuantización de 8 bits unos 55 MB; a ello habría que sumar el coste de activaciones y caché KV, que depende de una longitud de contexto desconocida.
+- GPU recomendadas: no disponible. Por tamaño, el modelo cabría con holgura en cualquier GPU de consumo moderna (por ejemplo, RTX 3060, RTX 4060 o RTX 4090), pero no hay datos publicados que lo confirmen.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de pesos, aunque no está verificado.
+- Opciones de despliegue: al distribuirse en `safetensors` y etiquetarse con `transformers`, el despliegue estándar sería mediante la librería `transformers`. No consta soporte verificado de vLLM, llama.cpp, Ollama ni TGI, ni la existencia de pesos GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay informacion suficiente para establecer una comparativa rigurosa: se desconoce la arquitectura, el modelo base y las capacidades. A modo de referencia por tamano, se incluyen alternativas de la misma escala, aunque la comparacion de rendimiento no puede realizarse.
+No hay información suficiente para establecer una comparativa rigurosa: se desconoce la arquitectura, el modelo base, el contexto y el rendimiento. A modo de referencia estructural, se comparan modelos de tamaño comparable en la franja de 50-70 millones de parámetros, aunque la comparación no implica equivalencia funcional:
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Discovered (reaperdoesntknow) | 54,7 M | no disponible | no disponible | Hugging Face, 298 descargas |
-| GPT-2 small (OpenAI) | 124 M | 1024 tokens | MIT | Hugging Face, ampliamente usado |
-| DistilGPT-2 (Hugging Face) | 82 M | 1024 tokens | Apache 2.0 | Hugging Face |
-| Pythia-70M (EleutherAI) | 70 M | 2048 tokens | Apache 2.0 | Hugging Face |
+| reaperdoesntknow/Discovered | 54,7 M | no disponible | no disponible | Hugging Face (306 descargas) |
+| GPT-2 (small) | 124 M | 1024 tokens | MIT | Hugging Face |
+| DistilGPT-2 | 82 M | 1024 tokens | Apache 2.0 | Hugging Face |
+| SmolLM-135M | 135 M | 2048 tokens | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a parametros y licencia: no existen datos de rendimiento de Discovered que permitan contrastarlo con estas alternativas, y su licencia sin declarar es una desventaja objetiva frente a las licencias permisivas de los modelos citados.
+La comparación pone de manifiesto la falta de datos clave del checkpoint analizado: frente a alternativas con licencia explícita, contexto declarado y documentación de entrenamiento, `Discovered` no ofrece ninguno de esos elementos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card es una plantilla sin rellenar; no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni evaluacion.
-- Licencia no declarada: no puede asumirse permiso para uso comercial; cualquier adopcion requiere contactar con el autor o verificar los terminos en el repositorio.
-- Riesgo de alucinacion: desconocido y no evaluado; sin benchmarks ni evaluaciones de seguridad, no hay garantia de calidad en ningun dominio.
-- Sesgos conocidos: no documentados; al desconocerse el corpus de entrenamiento, no es posible estimar sesgos de genero, idioma o dominio.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan declarados, por lo que no puede planificarse su uso en tareas multi-turno o multilingues.
-- Trazabilidad del autor: el modelo pertenece a un portfolio con marco teorico propio y sin publicaciones revisadas por pares indexadas en la informacion disponible; conviene tratar las afirmaciones de la model card con cautela.
-- Idoneidad para produccion: no recomendable sin una evaluacion independiente previa que cubra calidad, seguridad y licencia.
+- Model card sin completar: todos los campos relevantes (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) figuran como "[More Information Needed]".
+- Licencia no disponible: la ausencia de licencia explícita impide determinar si se permite uso comercial, modificación o redistribución. En la práctica, debe tratarse como no apto para producción hasta que el autor la declare.
+- Idiomas no declarados: no es posible saber qué lenguas cubre el modelo ni su calidad en castellano.
+- Sesgos desconocidos: sin información sobre el dataset de entrenamiento no se pueden evaluar sesgos.
+- Riesgo de alucinación: no evaluado; no hay benchmarks ni pruebas publicadas.
+- Contexto desconocido: se desconoce la longitud máxima de secuencia soportada.
+- Modelo base no identificado: las etiquetas `trl` y `sft` sugieren ajuste supervisado, pero no se indica sobre qué modelo, lo que dificulta evaluar su linaje y sus restricciones heredadas.
+- Marco teórico propietario: la model card remite al marco "Discrepancy Calculus" y a una cadena de citas internas del autor; estos materiales no han sido validados de forma independiente en la información disponible.
+- Uso en producción desaconsejado: sin licencia, sin evaluación y sin documentación técnica, el checkpoint no debería desplegarse en entornos reales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Discovered
-- Perfil del autor en Hugging Face: https://huggingface.co/reaperdoesntknow
-- Documento del marco Discrepancy Calculus: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
-- Documento Structure Over Scale: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
-- Referencia citada en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental ML: https://mlco2.github.io/impact#compute
+- Perfil del autor: https://huggingface.co/reaperdoesntknow
+- Documento del marco DISC citado en la model card: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
+- Documento "Structure Over Scale" citado en la model card: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
+- Documento "Three Teachers to Dual Cognition" citado en la model card: https://huggingface.co/reaperdoesntknow/DualMind_Me (URL truncada en la información disponible)
+- Referencia metodológica citada en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental citada: https://mlco2.github.io/impact#compute

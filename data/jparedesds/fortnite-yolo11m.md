@@ -2,87 +2,85 @@
 
 ## Resumen
 
-`jparedesDS/fortnite-yolo11m` es un modelo de detección de objetos basado en la arquitectura YOLO11 en su variante "m" (medium), entrenado por el usuario jparedesDS para la detección de elementos relacionados con el videojuego Fortnite. El identificador del repositorio y las etiquetas (`fortnite`, `object-detection`, `yolo`, `tensorboard`) indican que se trata de un fine-tuning de un checkpoint YOLO11m sobre un dataset específico del dominio del juego, no de un modelo de lenguaje.
+`fortnite-yolo11m` es un modelo de deteccion de objetos basado en la arquitectura YOLO11 en su variante "m" (medium), publicado por el usuario jparedesDS en Hugging Face. El modelo esta especializado en la deteccion de objetos dentro del videojuego Fortnite, segun indican las etiquetas del repositorio (`fortnite`, `object-detection`, `yolo`).
 
-El modelo se publica a través de Hugging Face con pipeline `object-detection`, un tamaño de repositorio de aproximadamente 0,1 GB (compatible con pesos de un YOLO11m en formato PyTorch) y acceso restringido (gated), lo que obliga a aceptar condiciones en la plataforma antes de descargarlo. Aunque acumula 75 "likes", no registra descargas, lo que sugiere que el acceso restringido ha limitado su distribución.
+Se trata de un modelo de vision por computador orientado a inferencia en tiempo real, con un pipeline declarado de `object-detection`. El repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un checkpoint de YOLO11m en formato de pesos de PyTorch. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargarlo.
 
-La relevancia de esta ficha es acotada: no hay información publicada sobre el dataset de entrenamiento, métricas, licencia ni idiomas. Se documenta lo que puede inferirse del identificador, las etiquetas y el tamaño del repositorio, marcando explícitamente como "no disponible" todo aquello que no consta en la información proporcionada.
+Su relevancia es acotada: no es un modelo de proposito general, sino un detector de dominio especifico para un videojuego concreto, probablemente entrenado para tareas de analisis de gameplay, automatizacion o investigacion sobre vision en entornos sinteticos. No se dispone de informacion publica sobre el dataset de entrenamiento, la licencia ni los resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (variante "m", medium) según el identificador del repositorio; no confirmado en la model card |
-| Parametros totales | no disponible (la variante YOLO11m de Ultralytics tiene del orden de 20 M de parámetros, dato no verificado en este repositorio) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión para detección de objetos) |
-| Tipos de cuantizacion | no disponible (no se documentan exportaciones ONNX, TensorRT, OpenVINO ni cuantizaciones INT8/FP16) |
-| Idiomas soportados | no disponible (no aplica en sentido estricto; las clases detectadas dependen del dataset, sin información) |
+| Arquitectura | YOLO11 (variante medium, "m") |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el tamaño de 0,1 GB es compatible con pesos PyTorch `.pt` de un YOLO11m, pero no se confirma) |
+| Formato de pesos | no disponible (repo de 0,1 GB, compatible con pesos PyTorch/Ultralytics) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del repositorio apunta a YOLO11m, la variante media de la familia YOLO11 de Ultralytics, una arquitectura de detección de objetos de una sola etapa (single-stage) basada en CNN con un backbone de extracción de características, un cuello de agregación multiescala y una cabeza de predicción densa. Las etiquetas del repositorio (`yolo`, `object-detection`, `tensorboard`) son coherentes con un flujo de entrenamiento estándar de Ultralytics con registro de métricas en TensorBoard.
+YOLO11 es la generacion de detectores de objetos de Ultralytics, sucesora de YOLOv8. La variante "m" (medium) es un modelo convolutional de una sola etapa (single-stage detector) que equilibra precision y coste computacional, pensado para inferencia en tiempo real. La arquitectura emplea un backbone con bloques C3k2 y un cuello de agregacion de caracteristicas tipo PAN-FPN, con cabeceras de deteccion ancorless.
 
-No se dispone de información sobre el dataset de entrenamiento: ni número de imágenes, ni composición de clases, ni resolución, ni técnicas de aumento de datos, ni si se partió de pesos preentrenados en COCO. Tampoco consta si se aplicaron estrategias de destilación, poda o ajuste fino parcial. Toda la información sobre el proceso de entrenamiento debe considerarse no disponible.
+No se dispone de informacion sobre el dataset de entrenamiento: no se indica el numero de imagenes, las clases detectadas, el proceso de anotacion ni si se partio de pesos preentrenados en COCO. Tampoco hay datos sobre tecnicas de aumento de datos, hiperparametros o metricas de validacion. El tag `tensorboard` sugiere que el autor registro curvas de entrenamiento, pero no se han publicado los resultados.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: el pipeline declarado es `object-detection`, por lo que el modelo devuelve cajas delimitadoras y etiquetas de clase sobre imágenes de entrada.
-- Dominio específico de Fortnite: las etiquetas indican un entrenamiento orientado a elementos del videojuego, aunque no se detalla qué clases concretas detecta.
-- Registro de métricas de entrenamiento: la etiqueta `tensorboard` sugiere que el autor registró curvas de pérdida y métricas de validación, aunque no se publican resultados.
-- No consta soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües, visión-lenguaje, audio ni modo "thinking": es un detector de objetos puro.
-- No consta soporte de segmentación, pose estimation ni tracking; solo detección.
+- Deteccion de objetos en imagenes y fotogramas de video de Fortnite.
+- Inferencia en tiempo real, adecuada para procesar streams de gameplay.
+- Localizacion con cajas delimitadoras (bounding boxes) y clasificacion de clases.
+- Integracion con el ecosistema Ultralytics (entrenamiento, validacion, exportacion a ONNX, TensorRT, etc.).
+- No soporta generacion de texto, razonamiento, codigo ni capacidades multimodales de lenguaje.
+- No dispone de tool calling ni soporte de agentes.
+- Capacidades multilingues: no aplica.
 
 ## Casos de uso
 
-- Análisis de partidas de Fortnite: el modelo puede procesar fotogramas capturados de una partida para localizar elementos del juego y generar estadísticas automáticas (por ejemplo, conteo de objetos por fotograma), siempre que las clases entrenadas coincidan con los elementos de interés.
-- Herramientas de asistencia para creadores de contenido: integración en pipelines de edición que detecten elementos del juego en clips grabados para aplicar overlays o recortes automáticos.
-- Investigación sobre detección de objetos en dominios sintéticos: útil como punto de partida para estudiar el comportamiento de YOLO11m fine-tuneado sobre imágenes de videojuego frente a imágenes naturales.
-- Automatización de pruebas de QA en mods o mapas personalizados: un detector entrenado sobre elementos de Fortnite puede emplearse para verificar la presencia o ausencia de objetos en capturas de pantalla durante pruebas.
-- Etiquetado asistido (pre-anotación): el modelo puede generar cajas candidatas que un anotador humano revise, acelerando la construcción de nuevos datasets del dominio.
-- Demostraciones educativas de fine-tuning de YOLO: sirve como ejemplo reproducible de entrenamiento de un detector sobre un dominio concreto, con registro en TensorBoard.
-- En todos los casos, el acceso restringido y la ausencia de licencia documentada condicionan el uso comercial y la redistribución.
+- Analisis de gameplay automatizado: el modelo puede procesar fotogramas de partidas de Fortnite para detectar entidades relevantes (jugadores, objetos, estructuras) y generar estadisticas o resumenes de la partida.
+- Investigacion en vision por computador sobre entornos sinteticos: sirve como caso de estudio de deteccion de objetos en dominios con renderizado 3D y condiciones de iluminacion variables.
+- Automatizacion de tareas de anotacion: puede usarse como preanotador para acelerar el etiquetado de nuevos fotogramas de Fortnite antes de una revision humana.
+- Sistemas de asistencia o accesibilidad: integrado en una aplicacion que resalte elementos del juego en pantalla para jugadores con dificultades visuales.
+- Monitorizacion de contenido en plataformas de streaming: deteccion automatica de escenas de Fortnite para clasificar o indexar clips.
+- Deteccion de eventos en directo: combinado con un pipeline de video, permite disparar alertas o clips cuando aparece un objeto o situacion concreta.
+- Desarrollo de herramientas de analisis tactico para equipos o creadores de contenido que quieran revisar partidas con marcas visuales automaticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de mAP, precision, recall, latencia ni comparaciones con otros detectores en la ficha del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y la variante YOLO11m, la inferencia en FP32 requiere del orden de 1-2 GB de VRAM, y en FP16 alrededor de 0,5-1 GB, estimación orientativa no confirmada por el autor.
-- GPU recomendadas: no disponible. Por el tamaño del modelo, cualquier GPU consumer reciente (RTX 3060 o superior) sería suficiente para inferencia en tiempo real, pero no hay datos publicados.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del repositorio, aunque no se confirma.
-- Opciones de despliegue: no disponible. No se documentan exportaciones a ONNX, TensorRT, OpenVINO, ni integración con frameworks de serving. El flujo natural sería Ultralytics (`ultralytics` Python package) si los pesos están en formato `.pt`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del repo (0,1 GB) y la variante medium de YOLO11, es esperable que quepa en GPUs consumer con 4-8 GB de VRAM en FP16, aunque no hay confirmacion del autor.
+- GPU recomendadas: no disponible. Por la arquitectura, cabria esperar buen rendimiento en RTX 3060, RTX 4060, RTX 4090, A100 o H100, pero son estimaciones no verificadas.
+- Compatibilidad con GPU consumer: probable, dado el tamano del checkpoint, pero no confirmada.
+- Opciones de despliegue: el ecosistema Ultralytics permite exportar a ONNX, TensorRT, OpenVINO y TFLite; no se documenta en el repo que exportaciones estan disponibles.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jparedesDS/fortnite-yolo11m | no disponible (repo 0,1 GB) | Detección de objetos (dominio Fortnite) | Imágenes; resolución no disponible | no disponible | Gated en Hugging Face |
-| YOLO11m (Ultralytics, oficial) | ~20 M (dato de la familia YOLO11, no verificado aquí) | Detección de objetos genérica (COCO) | Imágenes; 640 px por defecto | AGPL-3.0 / Enterprise | Pública |
-| YOLOv8m (Ultralytics) | ~25 M (dato de la familia YOLOv8, no verificado aquí) | Detección de objetos genérica (COCO) | Imágenes; 640 px por defecto | AGPL-3.0 / Enterprise | Pública |
-| Faster R-CNN ResNet-50 (torchvision) | ~41 M | Detección de objetos genérica | Imágenes | BSD-3-Clause | Pública |
+| jparedesDS/fortnite-yolo11m | no disponible | no aplica | no disponible | no disponible | Gated en Hugging Face |
+| YOLO11m (Ultralytics, COCO) | no disponible en la informacion | no aplica | no disponible en la informacion | AGPL-3.0 / comercial Ultralytics | Publico |
+| YOLOv8m (Ultralytics, COCO) | no disponible en la informacion | no aplica | no disponible en la informacion | AGPL-3.0 / comercial Ultralytics | Publico |
 
-La comparación con los modelos oficiales de Ultralytics se basa en características generales de la familia, no en datos verificados de este repositorio concreto; los valores de parámetros de las alternativas son aproximados y deben contrastarse con las fuentes oficiales.
+La comparativa con modelos de proposito general no es directa, porque `fortnite-yolo11m` esta especializado en un dominio concreto (Fortnite) y no se han publicado metricas que permitan contrastar su rendimiento frente a los checkpoints genericos de Ultralytics.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción del dataset, clases, métricas ni proceso de entrenamiento, lo que impide evaluar su calidad de forma objetiva.
-- Licencia no disponible: no puede asumirse uso comercial ni redistribución; además, si deriva de YOLO11 de Ultralytics, podría estar sujeta a AGPL-3.0, pero esto no se confirma.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la integración automatizada.
-- Cero descargas registradas: no hay evidencia de uso ni de validación por parte de la comunidad.
-- Riesgo de sobreajuste al dominio: al ser un fine-tuning específico de Fortnite, es probable que generalice mal fuera de ese dominio, aunque no se dispone de datos que lo confirmen.
-- Posibles sesgos derivados del dataset: si las imágenes de entrenamiento proceden de capturas de un único mapa, modo de juego o resolución, el detector podría fallar ante variaciones de iluminación, ángulo o versión del juego.
-- Sin información sobre clases: no puede garantizarse qué objetos detecta ni con qué precisión.
-- No apto para tareas de lenguaje, razonamiento, código o multimodalidad texto-imagen: es exclusivamente un detector de objetos.
-- Fecha de actualización (2026-11-23) posterior a la de creación (2024-12-09): no consta qué cambios se introdujeron en las revisiones.
+- No se ha publicado la licencia: no se puede asumir uso comercial sin consultar al autor.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
+- No hay informacion sobre el dataset de entrenamiento, las clases detectadas ni el numero de ejemplos, lo que impide evaluar su robustez y posibles sesgos.
+- El dominio es muy especifico (Fortnite): es previsible un rendimiento pobre fuera de ese videojuego o de condiciones visuales similares.
+- Riesgo de falsos positivos y negativos desconocido al no haber metricas publicadas.
+- No se documenta el preprocesado esperado (resolucion de entrada, normalizacion), lo que puede afectar a la reproducibilidad.
+- No apto para tareas de lenguaje, razonamiento o agentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jparedesDS/fortnite-yolo11m
-- Repositorio oficial de Ultralytics YOLO (referencia de la arquitectura): https://github.com/ultralytics/ultralytics
-- Documentación de YOLO11 de Ultralytics: https://docs.ultralytics.com/models/yolo11/
-- No se han encontrado en la búsqueda web papers, blogs, demos ni repositorios adicionales asociados a este modelo concreto.
+- Ultralytics YOLO (documentacion de la arquitectura base): https://docs.ultralytics.com/models/yolo11/
+- Repositorio Ultralytics: https://github.com/ultralytics/ultralytics

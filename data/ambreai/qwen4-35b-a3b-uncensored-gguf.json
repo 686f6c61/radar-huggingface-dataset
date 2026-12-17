@@ -25,13 +25,10 @@
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:quantized:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
-    "endpoints_compatible",
-    "region:us",
-    "imatrix",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2226,
+  "downloads_30d": 2391,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -42,9 +39,9 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
-  "disabled": false,
+  "disabled": true,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,

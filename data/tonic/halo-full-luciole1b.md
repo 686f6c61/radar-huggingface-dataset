@@ -2,92 +2,120 @@
 
 ## Resumen
 
-Halo-full-luciole1b es un modelo de lenguaje de 1.319.309.312 parametros (aproximadamente 1,32 mil millones) publicado en Hugging Face por el usuario Tonic bajo el identificador `Tonic/halo-full-luciole1b`. Se distribuye en formato transformers con pesos safetensors y esta etiquetado para generacion de texto y uso conversacional, ademas de incluir la etiqueta `nemotron`, lo que sugiere un posible linaje o inspiracion en la familia Nemotron de NVIDIA. El repositorio ocupa 2,6 GB, coherente con un modelo de este tamano en precision de 16 bits.
+`Tonic/halo-full-luciole1b` es un checkpoint de 1.319.309.312 parametros derivado de `OpenLLM-France/Luciole-1B-Instruct-1.1`, publicado por el usuario Tonic en el marco de la competicion Halo (pista `ft-hf`, espacio de pesos). Su particularidad no es arquitectonica sino metodologica: los 1.282 bloques de pesos del modelo fueron emitidos token a token por un adaptador LoRA escritor de pesos (`Tonic/halo-ws-f-sft-luciole1b`) en modo "stats prompt", a lo largo de 192 shards reanudables, y despues ensamblados en un checkpoint autonomo. Es, segun la model card, el primer modelo materializado integramente de forma no determinista.
 
-La model card es una plantilla autogenerada por Hugging Face sin contenido sustantivo: no documenta autor, datos de entrenamiento, licencia, idiomas ni resultados de evaluacion. El nombre incluye "luciole1b", que apunta a un posible fine-tune sobre Luciole, un modelo francofono de ~1B parametros, aunque esta relacion no se confirma en la informacion disponible. Tampoco hay resultados de busqueda web relevantes: las coincidencias encontradas corresponden a la bebida "tonic water" y a una aplicacion medica homonima, sin relacion con el modelo.
+La relevancia es experimental: demuestra que un adaptador pequeno puede regenerar el 100 % de los pesos de un modelo de 1B en aproximadamente 12 horas sobre pods de 8x RTX 4090 (coste estimado de 60-90 USD), en lugar de entrenar desde cero. El modelo conserva la forma del ancestro (24 capas x 2048 de dimension oculta, fichero de pesos de 2,639 GB) y la model card reporta mejoras frente al original en perplejidad (1,2224 frente a 1,4418, ratio 0,848) y en MMLU val QA con n=300 y 0-shot (0,183 frente a 0,120).
 
-Por tanto, esta ficha se limita a los datos verificables del Hub (tamano, formato, pipeline y tags) y marca explicitamente como "no disponible" todo aquello que la documentacion no cubre. Es un modelo de nicho, sin descargas ni likes en el momento de la consulta, lo que desaconseja su uso en produccion sin una evaluacion propia previa.
+Se distribuye en formato `safetensors` bajo licencia Apache 2.0, con 154 descargas y 0 likes en el momento de la consulta. No es un modelo pensado para produccion generalista, sino un artefacto de investigacion sobre generacion de pesos y destilacion en espacio de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `nemotron`; presumiblemente transformer decoder-only) |
-| Parametros totales | 1.319.309.312 (~1,32 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (herencia de Luciole-1B-Instruct-1.1): 24 capas x 2048 de dimension oculta |
+| Parametros totales | 1.319.309.312 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizacion GGUF/AWQ no confirmada) |
-| Idiomas soportados | no disponible (el nombre sugiere enfoque frances por "luciole", sin confirmar) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en safetensors sin cuantizar) |
+| Idiomas soportados | no disponible en metadatos del Hub; el modelo base es de OpenLLM-France y esta orientado a frances |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 2,6 GB; fichero de pesos de 2,639 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna. La etiqueta `nemotron` en el Hub sugiere una posible relacion con la familia de modelos Nemotron de NVIDIA, pero no hay confirmacion en la model card ni en la informacion proporcionada. El numero de parametros (1.319.309.312) es consistente con un transformer decoder-only de aproximadamente 1,3B, y el tamano del repositorio (2,6 GB) encaja con pesos en bf16/fp16.
+La arquitectura es la del modelo base `OpenLLM-France/Luciole-1B-Instruct-1.1`: un transformer decoder-only de 24 capas y 2048 de dimension oculta, con 1.319.309.312 parametros. No se ha modificado la forma del modelo; la model card indica que el tamano del fichero de pesos es identico al del ancestro (2,639 GB).
 
-No hay datos sobre volumen de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas (atencion lineal, decodificacion especulativa, mezcla de expertos). Tampoco se documenta si deriva de un modelo base conocido; el sufijo "luciole1b" podria indicar un fine-tune sobre Luciole, pero es una hipotesis no verificada.
+El proceso de creacion no es un entrenamiento clasico. Se entrenaron dos adaptadores LoRA sobre el modelo base con Halo SFT sobre trayectorias generadas: **W** (kernel-writer), que emite kernels CUDA para primitivas de GPU a partir de pares (prompt, kernel de referencia + benchmark), y **F** (weight-bit-writer), que recibe coordenadas de bloque y estadisticas y emite los bits crudos de un bloque de pesos. En modo stats-prompt la tasa de parseo es cercana al 100 %. Los 1.282 bloques de pesos se generaron en 192 shards reanudables (24 packs x 8 motores sobre pods de 8x RTX 4090), con 4.129.320 emisiones contando reintentos, a unas 62 bloques/s por shard y subida cada 400 bloques con reanudacion por `block_id`. El dataset asociado es `Tonic/halo-full-luciole1b` (6,1 GB). El coste total de materializacion se estima en 60-90 USD a ~0,30 USD/GPU/h.
 
 ## Capacidades
 
-- Generacion de texto y uso conversacional segun el pipeline declarado (`text-generation`) y la etiqueta `conversational`.
-- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`).
-- Razonamiento, codigo, matematicas, vision, audio o modo thinking: no disponible.
+- Generacion de texto conversacional, heredada del modelo base instruct (tag `conversational`).
+- Razonamiento y respuesta a preguntas de cultura general: la model card reporta MMLU val QA 0-shot con n=300.
+- Capacidad de escritura de kernels CUDA por parte del adaptador W asociado (no del checkpoint en si): pass@1 de 1,000 y speedup medio de 3,21x en 24 casos y 6 semillas sobre un benchmark held-out, frente a pass@1 de 0,375 y 0,99x del modelo base.
+- Generacion de bits de pesos por parte del adaptador F asociado, con materializacion completa de checkpoints.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking): no disponible.
+- Capacidades multilingues: no disponibles en los metadatos; el modelo base es de origen frances.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-Dado que la documentacion no describe el modelo, los casos siguientes son escenarios plausibles para un modelo conversacional de ~1,3B, no usos validados por el autor:
-
-- Prototipado rapido de chatbots: un modelo de 1,3B puede desplegarse en una sola GPU consumer para iterar sobre prompts y flujos conversacionales antes de pasar a un modelo mayor.
-- Generacion de texto asistida en local: util para entornos sin conectividad o con requisitos de privacidad, siempre que se valide la calidad en el idioma objetivo.
-- Fine-tuning especifico de dominio: el tamano permite ajustar el modelo completo en una GPU de 24 GB con tecnicas de bajo rango, partiendo de un checkpoint pequeno.
-- Clasificacion y extraccion de informacion: uso como base para tareas de etiquetado o extraccion tras un ajuste supervisado.
-- Filtrado y resumen de documentos: generacion de resumenes cortos en pipelines de preprocesado, con verificacion posterior.
-- Experimentacion academica: modelo de referencia para comparativas de eficiencia y estudios de alineacion a baja escala.
-- Evaluacion de sesgos y robustez: banco de pruebas para metodologias de auditoria en modelos pequenos.
-
-En todos los casos es imprescindible una evaluacion propia previa, dado que no hay benchmarks ni documentacion de calidad.
+- Investigacion sobre generacion de pesos: reproducir el experimento completo a partir de los shards publicos en `Tonic/halo-full-luciole1b` y comparar la perplejidad y el MMLU del checkpoint materializado frente al ancestro, usando el harness de `daytona_eval_h2h.py`.
+- Creacion de variantes de modelo con coste reducido: cargar el adaptador F con `peft` sobre el modelo base y materializar variantes propias mediante el Space EuskalQuant, con un coste estimado de decenas de dolares en GPUs de consumo en lugar de millones por entrenamiento desde cero.
+- Estudio de destilacion en espacio de pesos: analizar por que el checkpoint materializado mejora la perplejidad un 15,2 % respecto al ancestro (ratio 0,848) y anade +0,063 en MMLU, y si ese efecto se replica en otros modelos base.
+- Generacion de kernels CUDA para primitivas de GPU: usar el adaptador W para producir kernels de softmax, atencion, GELU, layernorm, matmul tiled y reduccion, con validacion en benchmark held-out; el caso softmax_rows alcanza 5,73x de speedup con pass@1 de 1,00.
+- Experimentos de conversacion en frances: el checkpoint puede cargarse con `transformers` (`AutoModelForCausalLM` y `AutoTokenizer` con `device_map="auto"`) para probar el comportamiento instruct heredado de Luciole-1B, aunque sin garantias de calidad en produccion.
+- Evaluacion de robustez de pipelines de materializacion: comprobar la reanudacion por `block_id`, la tasa de parseo en modo stats-prompt y la integridad de los 1.282 bloques frente a los ficheros del ancestro.
+- Docencia y divulgacion sobre espacio de pesos: el Space `Tonic/halo-weightspace` incluye un explicador desplazable y un video conceptual de 18 segundos que puede usarse como material de apoyo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card, comparados cara a cara con el ancestro `OpenLLM-France/Luciole-1B-Instruct-1.1` bajo el mismo harness:
+
+| Metrica | Materializado | Ancestro | Delta |
+|---|---|---|---|
+| Perplejidad | 1,2224 | 1,4418 | ratio 0,848 (-15,2 %) |
+| MMLU val QA (n=300, 0-shot) | 0,183 | 0,120 | +0,063 |
+| Bloques generados | 1.282 escritos (4,13 M emitidos con reintentos) | n/a (pesos entrenados) | 100 % del modelo |
+| Tamano del fichero de pesos | 2,639 GB | 2,639 GB | identico |
+
+Rendimiento del adaptador W en generacion de kernels (benchmark held-out, compilado y cronometrado en GPU, 24 casos y 6 semillas):
+
+| Familia de kernel | W: pass@1 / speedup | Modelo base: pass@1 / speedup |
+|---|---|---|
+| softmax_rows | 1,00 / 5,73x | 0,00 / 6,10x (falla correccion) |
+| attention_head | 1,00 / 1,31x | 1,00 / 0,99x |
+| gelu_activation | 1,00 / 1,00x | 0,00 / 0,43x (falla correccion) |
+| layernorm | 1,00 / 1,00x | 1,00 / 1,00x |
+| matmul_tiled | 1,00 / 1,00x | 1,00 / 1,00x |
+| sum_reduce_2d | 1,00 / 0,99x | 1,00 / 1,00x |
+| Global (24 casos, 6 semillas) | 1,000 / 3,21x medio | 0,375 / 0,99x medio |
+
+Fuentes citadas en la model card: `h2h_full-luciole1b*.json` y `ab-eval-w-fast.json` en los datasets `Tonic/halo-demo-v1` y `Tonic/halo-kernel-mt-data`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,6-3 GB en fp16/bf16; en torno a 1,4-1,6 GB en cuantizacion de 8 bits y 0,8-1 GB en 4 bits (estimaciones teoricas segun el numero de parametros, no verificadas).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para fp16 (GTX 1650, RTX 3050, RTX 4060, etc.); para fine-tuning completo se recomienda una GPU de 24 GB o superior (RTX 3090/4090, A100, H100).
-- Cabe en GPU consumer: si, en la mayoria de tarjetas modernas con 4 GB o mas.
-- Opciones de despliegue: transformers (confirmado); llama.cpp, Ollama, vLLM o TGI solo si existen conversiones a GGUF u otros formatos, no confirmadas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 1.319.309.312 parametros, en FP16/BF16 el peso ocupa unos 2,64 GB, por lo que se necesitan aproximadamente 3-4 GB de VRAM contando activaciones y cache KV; en cuantizaciones de 8 bits o 4 bits el requisito baja, pero no se publican ficheros cuantizados.
+- GPU recomendadas: el proceso de materializacion se ejecuto en pods de 8x RTX 4090; para inferencia el modelo cabe en GPUs de consumo como RTX 4090, RTX 3090 o RTX 4080.
+- Cabe en GPU de consumo: si, con holgura en tarjetas de 8 GB o mas en precision completa y en tarjetas de 4-6 GB si se cuantiza.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM.from_pretrained(..., device_map="auto")` y `AutoTokenizer`; los adaptadores LoRA se cargan con `peft` sobre el modelo base. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible para inferencia del checkpoint. Para la generacion de pesos se reportan unas 62 bloques/s por shard y un total de ~12 h para los 1.282 bloques con 192 shards.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales. Las alternativas citadas son modelos publicos de tamano comparable, pero sus cifras no se han verificado contra la informacion proporcionada y deben contrastarse en sus respectivas fichas.
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tonic/halo-full-luciole1b | 1.319.309.312 | no disponible | PPL 1,2224; MMLU 0,183 (n=300, 0-shot) | apache-2.0 | Hugging Face, 154 descargas |
+| OpenLLM-France/Luciole-1B-Instruct-1.1 (ancestro) | ~1,3 B | no disponible | PPL 1,4418; MMLU 0,120 (n=300, 0-shot) | no disponible en la informacion | Hugging Face |
+| Tonic/halo-ws-f-sft-luciole1b (adaptador F) | LoRA sobre Luciole-1B | no disponible | genera bloques de pesos; no es un modelo autonomo | no disponible en la informacion | Hugging Face |
+| Qwen3-4B (mencionado como base de otro experimento) | ~4 B | no disponible | delta MMLU +0,040 con W+F | no disponible en la informacion | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Tonic/halo-full-luciole1b | ~1,32B | no disponible | no disponible | Hugging Face |
-| Modelos ~1B de proposito general (p. ej. Llama 3.2 1B, Qwen2.5 1.5B) | ~1-1,5B | 128K / 32K segun modelo | licencias abiertas con condiciones | Hugging Face, amplia comunidad |
-| Luciole (modelo francofono de ~1B) | ~1B | no disponible | no disponible | Hugging Face |
-
-La comparativa de rendimiento no esta disponible.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoria (modelos de ~1B orientados a frances o a generacion de kernels CUDA); los unicos puntos de comparacion publicados son el ancestro directo y el resultado agregado del experimento sobre Qwen3-4B.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: sin model card sustantiva, no es posible conocer datos de entrenamiento, sesgos ni comportamiento esperado.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas no confirmados: el nombre sugiere frances, pero no hay garantia de calidad en castellano ni en otros idiomas.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano, agravado por la falta de evaluacion publicada.
-- Sesgos desconocidos: sin informacion sobre el corpus de entrenamiento no es posible anticipar sesgos de genero, raza, idioma o dominio.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo.
-- Sin traccion en la comunidad: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que existan conversiones, issues o soporte.
-- No apto para produccion sin evaluacion propia: se recomienda auditar el modelo en el dominio objetivo antes de cualquier uso real.
+- Es un artefacto de investigacion, no un modelo validado para produccion: la model card no documenta evaluaciones de seguridad, sesgos ni robustez conversacional.
+- Calidad absoluta baja: MMLU val QA 0-shot de 0,183 sobre n=300, muy por debajo de modelos instruct de su tamano; la mejora frente al ancestro (+0,063) no implica un rendimiento util en tareas reales.
+- Riesgo de alucinacion: no se han publicado mediciones de factualidad ni de tasas de alucinacion; el modelo base es instruct y puede generar contenido plausible pero incorrecto.
+- Longitud de contexto no documentada: se desconoce la ventana efectiva y si la materializacion de pesos preserva el comportamiento en contextos largos.
+- Idiomas no declarados en los metadatos del Hub; el modelo base es de origen frances, por lo que el soporte de castellano no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia y condiciones del modelo base `OpenLLM-France/Luciole-1B-Instruct-1.1` no se detallan en la informacion disponible y deben verificarse antes de un uso comercial.
+- Proceso no determinista: los pesos se generaron token a token; la reproducibilidad exacta depende de los shards publicos y del harness, no de una semilla unica.
+- Las cifras de perplejidad y MMLU provienen del propio autor y del harness del proyecto Halo; no hay replicacion independiente documentada.
+- El adaptador W, que produce los kernels CUDA, es un componente separado y no forma parte de este checkpoint; no debe asumirse que el modelo materializado escriba kernels por si mismo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tonic/halo-full-luciole1b
-- Paper de referencia citado en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact#compute
+- Modelo base: https://huggingface.co/OpenLLM-France/Luciole-1B-Instruct-1.1
+- Adaptador F: https://huggingface.co/Tonic/halo-ws-f-sft-luciole1b
+- Dataset del modelo: https://huggingface.co/datasets/Tonic/halo-full-luciole1b
+- Dataset de evaluacion: https://huggingface.co/datasets/Tonic/halo-demo-v1
+- Dataset de kernels: https://huggingface.co/datasets/Tonic/halo-kernel-mt-data
+- Space EuskalQuant: https://huggingface.co/spaces/Tonic/euskalquant
+- Space explicador: https://huggingface.co/spaces/Tonic/halo-weightspace
+- Coleccion EuskalQuant: https://huggingface.co/collections/Tonic/euskalquant-halo-weight-space-assets
+- Codigo del proyecto: https://github.com/Josephrp/halo-1/tree/submission
+- Explicacion narrativa: https://github.com/Josephrp/halo-1/tree/submission/EXPLAINER.md
+- Grafico de perplejidad: https://huggingface.co/datasets/Tonic/halo-demo-v1/resolve/main/charts/ppl_comparison.png
+- Grafico de delta MMLU: https://huggingface.co/datasets/Tonic/halo-demo-v1/resolve/main/charts/mmlu_delta.png

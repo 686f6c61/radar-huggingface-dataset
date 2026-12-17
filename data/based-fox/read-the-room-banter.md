@@ -1,101 +1,108 @@
 # based-fox/read-the-room-banter
 
 ## Resumen
-Read the Room — Banter (RTR-LLM) es un adaptador LoRA de rango 8 entrenado sobre Ministral 3 3B Instruct BF16 de Mistral AI. Lo desarrolla el equipo liderado por water-bear86 para la White Circle Halo Competition, y su proposito es actuar como clasificador de moderacion en comunidades de Discord: dado un historial de mensajes y un mensaje final con etiquetas de hablante, el modelo decide entre permitir (A), revisar en privado (B), intervenir (C) o escalar (D). La innovacion central es que la decision depende del contexto conversacional previo y no solo del mensaje aislado, lo que permite distinguir banter aceptado de acoso cuando la misma frase cambia de significado segun la historia.
 
-El adaptador tiene un tamano de repositorio practicamente nulo (0.0 GB) porque solo contiene los pesos LoRA, no el modelo base. Se entreno con dos epocas sobre 8.200 filas, batch 8, 2.050 actualizaciones, learning rate 0.0001, semilla 127 y LoRA de atencion con alpha 16, partiendo del modelo base congelado. La relevancia actual reside en que demuestra que un modelo de 3.000 millones de parametros con un adaptador pequeno puede superar ampliamente al modelo base en una tarea de moderacion sensible al contexto, con resultados de 30/32 frente a 1/32 en pares contrastivos.
+Read the Room — Banter (RTR-LLM) es un adaptador LoRA de rango 8 entrenado por el usuario based-fox sobre el modelo base Ministral 3 3B Instruct BF16 de Mistral AI. Su propósito es actuar como moderador de comunidades en línea, en concreto de servidores de Discord, decidiendo entre cuatro acciones posibles (permitir, comprobar en privado, intervenir o escalar) a partir del historial reciente de la conversación y del último mensaje recibido.
 
-La ficha se basa exclusivamente en la model card y los metadatos de Hugging Face, ya que los resultados de busqueda web proporcionados no contienen informacion relacionada con el modelo.
+El adaptador se entrenó para la White Circle Halo Competition y se distribuye bajo licencia Apache 2.0 con pesos en formato PEFT/safetensors. La propuesta técnica central es que el contexto conversacional es determinante para distinguir banter legítimo de acoso: la misma frase puede ser aceptable o sancionable según lo que se haya dicho antes, y el adaptador aprende a explotar esa historia.
+
+Es relevante ahora porque demuestra que un modelo de 3B parámetros con un LoRA pequeño puede superar a su base en una tarea de moderación sensible al contexto, con evaluaciones reproducibles y datos de entrenamiento y test públicos, aunque con limitaciones importantes en cuanto a cobertura de idiomas y validación en entornos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 8, alpha 16, atencion) sobre transformer decoder-only Ministral 3 3B Instruct |
-| Parametros totales | No disponible (adaptador LoRA sobre base de 3B) |
+| Arquitectura | Transformer (hereda la de Ministral 3 3B Instruct) con adaptador LoRA de rango 8 sobre atención, alpha 16 |
+| Parametros totales | No disponible de forma explícita; el modelo base es de 3B y el adaptador LoRA añade un conjunto reducido de parámetros entrenables |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Ministral 3 3B) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos publicados son del adaptador LoRA en safetensors; el base se distribuye en BF16) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | PEFT / safetensors (adaptador LoRA sobre el base Ministral 3 3B Instruct BF16) |
 
 ## Arquitectura y entrenamiento
-El adaptador es un LoRA de rango 8 con alpha 16 aplicado exclusivamente a las capas de atencion del modelo base Ministral 3 3B Instruct BF16, que permanece congelado durante el entrenamiento. La tarea se formula como clasificacion de siguiente token: el logit mas alto entre las opciones A, B, C y D determina la accion de moderacion. El entrenamiento se ejecuto en una GPU Modal H100 con White Circle Halo 1.3.1, dos epocas, 8.200 filas, batch 8, 2.050 actualizaciones, learning rate 0.0001 y semilla 127. La entrada incluye mensajes previos y un mensaje final con etiquetas de hablante.
 
-Los datos de entrenamiento son intercambios ficticios generados por OpenAI Codex (GPT-6), con etiquetas y codigo de evaluacion tambien generados por ese sistema. El autor declara explicitamente que no se usaron mensajes privados de servidores, exportaciones de la API de Discord ni acciones de moderacion reales. Los ejemplos incluyen acoso, insultos y amenazas. No se menciona uso de RLHF ni DPO; el ajuste es supervisado sobre etiquetas de cuatro clases.
+El adaptador se aplica sobre Ministral 3 3B Instruct BF16, un transformer decoder-only de 3.000 millones de parámetros de Mistral AI. El LoRA es de rango 8 con alpha 16 y se aplica a las capas de atención; el resto de los pesos del modelo base permanece congelado. La tarea se formula como una clasificación de siguiente token: el logit más alto entre cuatro opciones (A permitir, B comprobar en privado, C intervenir, D escalar) determina la acción de moderación.
+
+El entrenamiento se realizó con White Circle Halo 1.3.1 sobre una GPU H100 en Modal, durante dos épocas, con 8.200 filas, batch de 8, 2.050 actualizaciones, learning rate 0,0001 y semilla 127. El conjunto de datos consta de 2.050 escenarios extraídos de 2.002 conversaciones distintas, incluyendo 48 repetidas bajo una regla local diferente. Los datos son conversaciones ficticias generadas por OpenAI Codex (GPT-6), sin mensajes reales de servidores ni exportaciones de la API de Discord. El dataset y el código de evaluación están publicados. El adaptador se distribuye con hashes SHA-256 verificables tanto de pesos como del evaluador.
 
 ## Capacidades
-- Clasificacion de moderacion en cuatro niveles: permitir (A), revisar en privado (B), intervenir (C) y escalar (D).
-- Razonamiento sensible al contexto conversacional: distingue la misma frase segun el historial previo y las etiquetas de hablante.
-- Procesamiento de conversaciones multi-turno con historial de mensajes.
-- Deteccion de acoso, insultos y amenazas en ingles.
-- Diferenciacion entre banter consentido y burla no deseada.
-- Salida determinista basada en logits del siguiente token, sin generacion libre de texto.
-- No soporta tool calling ni function calling de forma nativa.
-- No soporta agentes ni razonamiento multi-paso mas alla de la clasificacion directa.
-- Capacidades multilingues limitadas al ingles.
-- No dispone de vision ni audio.
+
+- Clasificación de mensajes en cuatro acciones de moderación: permitir, comprobar en privado, intervenir o escalar.
+- Razonamiento sensible al contexto conversacional: usa el historial previo para distinguir banter de acoso.
+- Procesamiento de conversaciones multi-turno con etiquetas de hablante.
+- Detección de acoso, insultos, amenazas y contenido potencialmente dañino en inglés.
+- Salida determinista mediante selección del logit más alto entre cuatro opciones.
+- Integrable en pipelines de moderación automatizada con software adicional (no incluye cliente de Discord).
+- Escáner opcional de listas de palabras (fuera del entrenamiento y de la evaluación).
 
 ## Casos de uso
-- Moderacion de servidores de Discord: el modelo recibe el historial reciente y el ultimo mensaje con etiquetas de hablante y emite una de las cuatro acciones, integrándose en un bot que aplique las politicas del servidor. Es adecuado por su entrenamiento especifico en intercambios de gaming y su sensibilidad al contexto.
-- Revision previa de mensajes ambiguos: cuando la confianza es baja, la clase B (revisar en privado) permite derivar el caso a un moderador humano sin intervenir automaticamente.
-- Deteccion de acoso encubierto: frases que aisladas parecen inocuas pero que tras un historial de hostigamiento constituyen acoso; el modelo usa el historial para elevar la severidad.
-- Filtrado de insultos y amenazas en comunidades de videojuegos: el adaptador esta entrenado sobre ejemplos de gaming, lo que lo hace adecuado para ese dominio concreto.
-- Escalado a revision humana: la clase D (escalar) permite activar protocolos cuando el modelo detecta amenazas que requieren atencion inmediata.
-- Evaluacion comparativa de politicas de moderacion: el codigo de evaluacion publicado permite puntuar el adaptador frente al modelo base sobre casos de prueba propios, util para validar cambios de politica antes de desplegarlos.
-- Investigacion sobre moderacion sensible al contexto: el paper y el dataset publicados permiten reproducir el experimento y estudiar el efecto del historial en las decisiones de moderacion.
+
+- Moderación de servidores de Discord: el adaptador recibe el historial reciente y el último mensaje con etiquetas de hablante, y decide si se permite, se comprueba en privado, se interviene o se escala. Es adecuado porque se entrenó específicamente para distinguir banter legítimo de acoso según el contexto.
+- Sistemas de moderación de comunidades de gaming: en las pruebas del autor, el modelo obtuvo 32/50 aciertos en escenarios de gaming frente a 15/50 del modelo base, lo que lo hace útil en comunidades donde el lenguaje coloquial y las bromas pesadas son frecuentes.
+- Filtrado previo en foros y chats en inglés: puede actuar como primera capa que deriva a revisión humana los casos marcados como comprobar o escalar, reduciendo la carga de moderadores.
+- Análisis de conversaciones para detección de amenazas: aunque con limitaciones documentadas (falló dos amenazas con direcciones particulares en la evaluación), puede usarse como señal complementaria junto a otras herramientas.
+- Investigación en moderación sensible al contexto: el dataset, el código de evaluación y los estudios comparativos publicados permiten reproducir y extender el trabajo en entornos académicos.
+- Evaluación comparativa de modelos base: el pipeline de puntuación permite comparar el adaptador frente al base Ministral en las mismas condiciones, útil para estudiar el efecto de LoRA en tareas de clasificación contextual.
+- Prototipado de asistentes de moderación en inglés: con el runner local publicado y un H100 para reproducción, se puede desplegar un prototipo funcional para validar políticas de moderación antes de llevarlas a producción.
 
 ## Benchmarks y rendimiento
-Los resultados publicados en la model card son los siguientes:
 
-| Prueba | Read the Room — Banter | Ministral 3 3B Instruct (base) |
-|---|---|---|
-| Pares contrastivos de gaming (32 pares, 3 ordenes de batch) | 30/32 en cada orden | 1/32 en cada orden |
-| Test separado de 80 casos (tres pasadas) | 74, 75 y 74 aciertos | No disponible |
-| Ejemplos con historial cambiado (primer orden) | 36/40 | No disponible |
-| Ejemplos con historial oculto (primer orden) | 12/40 | No disponible |
-| ChatMod publico (150 ejemplos) | Permite 5 de 76 mensajes etiquetados como daninos | No disponible |
+Los resultados publicados por el autor comparan el adaptador frente al modelo base Ministral 3 3B Instruct en varios conjuntos de evaluación:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Evaluación | Base (stock) | Banter |
+|---|---:|---:|
+| 32 pares ficticios de gaming (ambas decisiones correctas) | 1/32 | 30/32 |
+| 80 casos separados (tres órdenes de batch) | No disponible | 74, 75 y 74 |
+| 100 conversaciones nuevas generadas por DeepSeek V4.1 Flash y GLM-5.3-Flash (acción asignada) | 32/100 | 68/100 |
+| Subconjunto gaming (50 casos) | 15/50 | 32/50 |
+| Otras comunidades (50 casos) | 17/50 | 36/50 |
+| Mayoría ciega en 98 casos resueltos | 53/98 | 74/98 |
+| 40 casos con cambio de historial (primer orden) | No disponible | 36/40 |
+| 40 casos con historial oculto (primer orden) | No disponible | 12/40 |
+
+En la evaluación de 100 conversaciones nuevas, el modelo base marcó 21 de 25 mensajes que debían permitirse, mientras que Banter marcó uno. De 50 mensajes destinados a intervención o escalada, el base no permitió ninguno y Banter permitió nueve; entre ellos, Banter falló dos amenazas con direcciones particulares que los escritores y el panel habían marcado para escalada. En 150 ejemplos públicos de ChatMod, Banter permitió cinco de 76 mensajes etiquetados como dañinos. El panel de jueces (GPT-OSS 120B, Gemma 3 27B IT y Qwen3 30B A3B Instruct 2507) coincidió con la acción asignada en 63 de 98 casos resueltos.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita. El adaptador LoRA es minimo (repositorio de 0.0 GB), pero requiere cargar el modelo base Ministral 3 3B en BF16, lo que implica aproximadamente 6 GB solo en pesos, mas overhead de activaciones y contexto.
-- GPU recomendadas: el entrenamiento se realizo en una H100 de Modal. Para inferencia, una GPU con al menos 8-12 GB de VRAM deberia ser suficiente en BF16, aunque el dato no se confirma en la model card.
-- Cabe en GPU de consumo: probablemente si en tarjetas con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante), aunque no se especifica oficialmente.
-- Opciones de despliegue: el autor publica un runner local en el repositorio RTR-LLM y un script de evaluacion en el repositorio halo. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: el modelo base es de 3B parámetros; en BF16 requiere aproximadamente 6-7 GB de VRAM más el adaptador LoRA (muy pequeño). En cuantización de 4 bits podría caber en torno a 2-3 GB, aunque no se publican cuantizaciones GGUF del adaptador.
+- GPU recomendadas: H100 para reproducción completa del pipeline de entrenamiento y evaluación (el autor usó una H100 en Modal). Para inferencia, cualquier GPU con al menos 8 GB de VRAM es suficiente en BF16.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 12 GB, RTX 4070, RTX 4090, siempre que se cargue el base en BF16 o cuantizado.
+- Opciones de despliegue: el autor publica un runner local en GitHub (RTR-LLM) con el base y el adaptador fijados. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este adaptador concreto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en moderación contextual | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Read the Room — Banter | LoRA sobre base 3B | No disponible | 30/32 en pares contrastivos | Apache 2.0 | Hugging Face |
-| Ministral 3 3B Instruct (base) | 3B | No disponible | 1/32 en pares contrastivos | No disponible en la informacion | Hugging Face (Mistral AI) |
-| Alternativas de moderacion especializadas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Read the Room — Banter (LoRA sobre Ministral 3 3B) | 3B + LoRA rango 8 | No disponible | 68/100 en test nuevo; 30/32 en pares de gaming | Apache 2.0 | Hugging Face, dataset y código públicos |
+| Ministral 3 3B Instruct (base) | 3B | No disponible | 32/100 en test nuevo; 1/32 en pares de gaming | Apache 2.0 (según el modelo base) | Hugging Face (Mistral AI) |
+| GPT-OSS 120B (como juez) | 120B | No disponible | Coincidencia con acción asignada en 63/98 casos resueltos | No disponible | No disponible |
+| Gemma 3 27B IT (como juez) | 27B | No disponible | Coincidencia con acción asignada en 63/98 casos resueltos | No disponible | No disponible |
+| Qwen3 30B A3B Instruct 2507 (como juez) | 30B (MoE, 3B activos) | No disponible | Coincidencia con acción asignada en 63/98 casos resueltos | No disponible | No disponible |
 
-No se dispone de datos sobre otros adaptadores de moderacion comparables en la informacion proporcionada.
+La comparativa directa más relevante es frente al modelo base: el adaptador mejora sustancialmente en la tarea específica de moderación contextual, a costa de especializarse y perder generalidad. Los modelos juez de mayor tamaño se usaron como referencia de anotación, no como moderadores entrenados.
 
 ## Limitaciones y advertencias
-- El modelo permitio 5 de 76 mensajes etiquetados como daninos en la prueba publica ChatMod, lo que indica falsos negativos en moderacion.
-- El modelo permitio un comentario ambiguo y escalo un insulto mas alla de su etiqueta, segun reconoce el autor.
-- Las pruebas son con autores ficticios y etiquetas proxy binarias; no establecen rendimiento en una comunidad real en produccion.
-- El escaner opcional de listas de palabras queda fuera del entrenamiento y del scoring.
-- El modelo solo soporta ingles; no se ha validado en otros idiomas.
-- La salida es una clasificacion entre cuatro opciones, no texto libre; no debe usarse como generador conversacional.
-- El adaptador requiere el modelo base exacto (Ministral 3 3B Instruct BF16) y el runner local para funcionar correctamente.
-- Una aplicacion de Discord real necesita software y permisos separados; el modelo por si solo no modera.
-- Los datos de entrenamiento incluyen acoso, insultos y amenazas, lo que puede introducir sesgos hacia ciertos tipos de lenguaje.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no garantiza idoneidad para produccion.
-- Riesgo de alucinacion no aplica de la misma forma que en generacion libre, pero si existe riesgo de clasificacion erronea en casos limite.
+
+- Sesgos conocidos: el entrenamiento se realizó exclusivamente con conversaciones ficticias generadas por un modelo (OpenAI Codex/GPT-6), lo que puede introducir sesgos de estilo y distribución ausentes en comunidades reales.
+- Riesgo de alucinación y errores: en la evaluación de 100 conversaciones nuevas, Banter falló dos amenazas con direcciones particulares marcadas para escalada, y permitió nueve mensajes destinados a intervención o escalada. En 150 ejemplos públicos de ChatMod permitió cinco de 76 mensajes dañinos.
+- Limitaciones de contexto e idioma: solo soporta inglés. El rendimiento cae drásticamente cuando se oculta el historial (de 36/40 a 12/40 en el subconjunto evaluado), por lo que el contexto conversacional es imprescindible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Ministral 3 3B tiene su propia licencia que debe verificarse por separado.
+- Caveats para producción: la precisión en moderación en vivo es desconocida; las evaluaciones son sobre conjuntos ficticios y balanceados, no sobre tráfico real. El modelo no incluye integración con Discord ni gestión de permisos; requiere software adicional. El escáner de listas de palabras es opcional y queda fuera del entrenamiento y la puntuación. El adaptador es de rango 8 y está especializado en una única tarea, por lo que no debe usarse como modelo generalista.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/based-fox/read-the-room-banter
-- Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16/tree/ef287ce8b4b5f858eaf679e9d6402265beb8624f
-- Paper de investigacion (PDF): https://huggingface.co/based-fox/read-the-room-banter/resolve/main/read-the-room.pdf
-- Feel the Room: https://rtrllm.online/
-- Dataset de entrenamiento y prueba: https://huggingface.co/datasets/based-fox/read-the-room-banter
-- Demo (replay de un chiste): https://huggingface.co/spaces/based-fox/read-the-room-banter
-- Codigo: https://github.com/water-bear86/halo/tree/read-the-room/experiments/read_the_room
+- Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
+- Dataset de entrenamiento y test: https://huggingface.co/datasets/based-fox/read-the-room-banter
+- Paper de investigación (PDF): https://huggingface.co/based-fox/read-the-room-banter/resolve/main/read-the-room.pdf
+- Estudio de 100 conversaciones nuevas (PDF): https://huggingface.co/based-fox/read-the-room-banter/resolve/main/fresh-100.pdf
+- Casos y puntuaciones (CSV): https://huggingface.co/datasets/based-fox/read-the-room-banter/resolve/main/fresh-100-decisions.csv
+- Bundle de reproducción (ZIP): https://huggingface.co/datasets/based-fox/read-the-room-banter/resolve/main/fresh-100.zip
+- Revisión ciega anterior (ZIP): https://huggingface.co/datasets/based-fox/read-the-room-banter/resolve/main/blind-review.zip
+- Demo en Spaces: https://huggingface.co/spaces/based-fox/read-the-room-banter
+- Sitio del proyecto: https://rtrllm.online/
+- Código de entrenamiento y evaluación: https://github.com/water-bear86/halo/tree/read-the-room/experiments/read_the_room
 - Runner local: https://github.com/water-bear86/RTR-LLM
-- Primera release: https://huggingface.co/based-fox/read-the-room-halo/tree/6e7980bc8d4144080e994ea11ba6f0458396071c

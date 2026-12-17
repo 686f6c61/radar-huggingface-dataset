@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "igorxvx/pofiq-DeepSeek-V4.1-Flash-1214-RTX5060Ti-Config",
+  "slug": "igorxvx-pofiq-deepseek-v4-1-flash-1214-rtx5060ti-config",
+  "author": "igorxvx",
+  "url": "https://huggingface.co/igorxvx/pofiq-DeepSeek-V4.1-Flash-1214-RTX5060Ti-Config",
+  "created_at": "2026-12-17T01:00:04.000Z",
+  "updated_at": "2026-12-17T01:01:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "local-inference",
+    "xolotl",
+    "gguf",
+    "experimental",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 122880,
+  "storage_human": "122880 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

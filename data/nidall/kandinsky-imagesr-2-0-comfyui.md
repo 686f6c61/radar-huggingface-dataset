@@ -2,93 +2,89 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-ComfyUI es un conjunto de checkpoints de superresolucion de imagen empaquetados como ficheros unicos `.safetensors` para su uso nativo en ComfyUI. Lo publica el usuario NidAll y deriva del modelo original `kandinskylab/Kandinsky-ImageSR-2.0` de Kandinsky Lab (revision `7d5b5ed7`). No es un modelo nuevo entrenado desde cero, sino una conversion optimizada del modelo base para despliegue en produccion dentro del ecosistema ComfyUI mediante el nodo personalizado ComfyUI-Kandinsky-ImageSR2 y la libreria `comfy-kitchen` (version minima 0.2.36).
+Kandinsky-ImageSR-2.0-ComfyUI es un repositorio de checkpoints nativos de ComfyUI derivados del modelo de superresolucion de imagen `kandinskylab/Kandinsky-ImageSR-2.0`. Lo publica el usuario NidAll y su proposito es ofrecer variantes cuantizadas y empaquetadas en un unico fichero `.safetensors` listo para cargar con el nodo personalizado ComfyUI-Kandinsky-ImageSR2 y `comfy-kitchen >= 0.2.36`.
 
-El paquete ofrece tres variantes de pesos: BF16 sin perdida, INT8 ConvRot-256 (recomendada) y W4A8 con cuantizacion de 4 bits en pesos y 8 bits en activaciones. La optimizacion principal consiste en el plegado bit-exacto de las proyecciones FP32 de `visual_modulation` (de 2,36 GB a 58,8 MB) y la fusion de las proyecciones `to_qkv` (de 2560 a 7680) para reducir el coste de cuantizacion dinamica por bloque. El resultado es un paquete de 14,2 GB en total que incluye las tres variantes, con la INT8 ocupando solo 3,73 GB.
+El modelo resuelve tareas de superresolucion y mejora de imagen en modo image-to-image, con factores de escala x1 (mejora a resolucion nativa), x2 y x4, usando 26 pasos temporales precalculados. Se distribuyen tres variantes: BF16 sin perdida (7,41 GB), INT8 ConvRot-256 recomendada (3,76 GB) y W4A8 para VRAM muy baja (2,15 GB). La licencia del transformer es MIT y el VAE compatible (FLUX.1 AutoencoderKL) es Apache-2.0 y no viene incluido.
 
-Es relevante ahora porque permite ejecutar superresolucion de imagen de alta calidad en GPUs de consumo, incluida la variante W4A8 que cabe integramente en 4 GB de VRAM. La licencia del transformador es MIT, lo que facilita su uso comercial, y el VAE compatible (FLUX.1 AutoencoderKL) es Apache-2.0 de Black Forest Labs, aunque no se incluye en estos ficheros.
+Es relevante para desarrolladores que trabajan con pipelines de generacion de imagen en ComfyUI y necesitan ejecutar superresolucion de alta calidad en GPUs de consumo, ya que la variante W4A8 cabe completamente en 4 GB de VRAM y la INT8 ofrece un equilibrio calidad/velocidad sobre Turing, Ampere, Ada, Hopper, Blackwell y ROCm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para superresolucion de imagen (basado en Kandinsky-ImageSR-2.0); no se detalla la arquitectura interna en la informacion disponible |
+| Arquitectura | Modelo de difusion para superresolucion de imagen (image-to-image); no se detalla la arquitectura interna en la informacion disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | BF16 (sin perdida), INT8 ConvRot-256, W4A8 (grupo de 16, ConvRot-256) |
-| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
-| Licencia | MIT (transformador); VAE FLUX.1 compatible bajo Apache-2.0 |
-| Formato de pesos | safetensors (fichero unico por variante) |
-| Tamano BF16 | 7,39 GB |
-| Tamano INT8 ConvRot-256 | 3,73 GB |
-| Tamano W4A8 | 2,13 GB |
-| Tamano total del repo | 14,2 GB |
-| Modelo base | kandinskylab/Kandinsky-ImageSR-2.0 (revision 7d5b5ed7def0b45b98f398c0b295a6b1658863db) |
-| Pipeline | image-to-image |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no aplica a modelo de imagen) |
+| Tipos de cuantizacion | BF16, INT8 ConvRot-256, W4A8 (grupo G=16, ConvRot-256) |
+| Idiomas soportados | no disponible (modelo de imagen) |
+| Licencia | MIT (transformer); VAE compatible Apache-2.0 |
+| Formato de pesos | safetensors (fichero unico nativo de ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un modelo de difusion para superresolucion de imagen. La informacion disponible no detalla el numero de parametros, la composicion del dataset de entrenamiento ni si se emplearon tecnicas de RLHF o DPO, por lo que esos datos deben consultarse en la model card del repositorio original de Kandinsky Lab.
+El repositorio no documenta la arquitectura interna del transformer ni los datos de entrenamiento del modelo original. Lo que si se detalla es el proceso de conversion y optimizacion aplicado sobre el checkpoint base `kandinskylab/Kandinsky-ImageSR-2.0` (revision `3dd0e6aefb1e86b2af95f01f0599195d68e610cd`).
 
-Las innovaciones tecnicas documentadas en esta conversion son de optimizacion e inferencia, no de entrenamiento. En primer lugar, el plegado bit-exacto de las 50 proyecciones FP32 de `visual_modulation` sobre las 19 filas fijas de `time_embed_table`, que reduce ese bloque de 2,36 GB a 58,8 MB y elimina 786 MB de pesos de modulacion de atencion cruzada no utilizados. En segundo lugar, la fusion de las proyecciones `to_qkv` (de 2560 a 7680), que reduce la rotacion de activaciones ConvRot-256 y la cuantizacion dinamica INT8 de tres veces a una por bloque, con escalas FP32 por fila para INT8 y por fila mas grupo de 16 para W4A8, sin contaminacion de escalas entre filas. Las capas protegidas (`visual_embeddings`, `out_layer`, `modulation_table` FP32, `xattn_bias_table` FP32, QK `RMSNorm` y todos los sesgos) se mantienen en la precision exacta del modelo fuente.
+Las optimizaciones tecnicas documentadas son: tablas de modulacion en FP32 exactas para los 26 pasos temporales (reconstruidas desde las proyecciones `visual_modulation` en FP32 de la primera release, ya que el lanzamiento upstream las entrega en BF16); fusion sin perdida de `to_qkv` (2560 -> 7680), que reduce la rotacion de activaciones ConvRot-256 y la cuantizacion dinamica INT8 de 3x a 1x por bloque con escalas FP32 por fila (y por fila mas grupo de 16 para W4A8); y preservacion intacta de capas protegidas (`visual_embeddings`, `out_layer`, `modulation_table` en FP32, `xattn_bias_table` en FP32, RMSNorm de QK y todos los sesgos). La variante BF16 es sin perdida (Rel-L2 = 0.0) y 2,31 GB mas pequena que los shards originales de Hugging Face.
 
 ## Capacidades
 
-- Superresolucion de imagen: aumenta la resolucion de imagenes de entrada mediante un pipeline image-to-image.
-- Tres niveles de fidelidad: BF16 sin perdida (error L2 relativo 0,0), INT8 con error L2 relativo medio de 0,00862, y W4A8 con error L2 relativo medio de 0,07304.
-- Integracion nativa en ComfyUI mediante el nodo Kandinsky ImageSR 2.0 Model y Kandinsky ImageSR 2.0 Upscale.
-- Compatibilidad con backends de atencion de ComfyUI (INT8, Sage, Flash attention) a traves del nodo Model Attention Backend.
-- Uso del VAE estandar FLUX.1 (`ae.safetensors` o `ae-bf16.safetensors`).
-- No se documentan capacidades de texto, codigo, tool calling, agentes ni multilingues, por tratarse de un modelo de imagen.
+- Superresolucion de imagen con factores x1 (mejora a resolucion nativa), x2 y x4.
+- 26 pasos temporales precalculados (requiere una version de ComfyUI-Kandinsky-ImageSR2 con soporte x1; versiones antiguas solo leen ficheros de 19 pasos).
+- Pipeline image-to-image integrado en ComfyUI mediante el nodo Kandinsky ImageSR 2.0 Model + Upscale.
+- Tres niveles de cuantizacion para adaptar calidad y consumo de VRAM.
+- Compatibilidad con backends de atencion de ComfyUI (INT8, Sage, Flash attention).
+- No se documentan capacidades de generacion de texto, codigo, tool calling, agentes ni multilingues (es un modelo de imagen).
 
 ## Casos de uso
 
-- Restauracion y ampliacion de fotografias en flujos de trabajo ComfyUI: el modelo se carga como nodo de upscale y procesa la imagen de entrada con el VAE FLUX.1, permitiendo integrar la superresolucion en un grafo mayor de edicion de imagen.
-- Despliegue en GPUs de consumo con poca VRAM: la variante W4A8 (2,13 GB) cabe integramente en GPUs de 4 GB, lo que permite superresolucion local en equipos modestos sin depender de servicios en la nube.
-- Produccion con equilibrio calidad/velocidad: la variante INT8 ConvRot-256 (3,73 GB) es la recomendada por el autor para Turing, Ampere, Ada, Hopper, Blackwell y ROCm, con un error L2 relativo inferior al 1 %.
-- Referencia de maxima fidelidad: la variante BF16 (7,39 GB) sirve como linea base sin perdida para validar resultados o para tareas donde cualquier degradacion por cuantizacion sea inaceptable.
-- Pipeline de mejora de assets en videojuegos o contenido digital: ampliar texturas e imagenes de baja resolucion antes de integrarlas en un flujo de produccion dentro de ComfyUI.
-- Preprocesado para modelos de vision posteriores: aumentar la resolucion de imagenes de entrada antes de pasarlas a detectores, segmentadores u otros modelos que se beneficien de mayor detalle.
-- Automatizacion por lotes en servidores con ROCm: la compatibilidad declarada con ROCm permite desplegar la variante INT8 en infraestructura AMD.
+- Restauracion y ampliacion de fotografias en ComfyUI: cargar la variante INT8 ConvRot-256 y aplicar x2 o x4 sobre imagenes de baja resolucion para obtener salidas de mayor calidad con un equilibrio razonable de velocidad y VRAM.
+- Upscaling en equipos con 4 GB de VRAM: usar la variante W4A8 (2,15 GB) para ejecutar superresolucion completamente residente en GPUs de gama baja.
+- Flujos de trabajo de produccion grafica: integrar el nodo Kandinsky ImageSR 2.0 Upscale en pipelines de ComfyUI que ya generan imagenes y necesitan un paso final de mejora a resolucion nativa (x1) sin reescalado.
+- Referencia de maxima calidad: emplear la variante BF16 sin perdida cuando el objetivo es validar resultados o comparar contra las cuantizadas en entornos con VRAM suficiente.
+- Procesado por lotes de imagenes: automatizar la mejora de lotes de imagenes mediante scripts que invocan ComfyUI con el modelo cargado y los pasos temporales precalculados.
+- Evaluacion de cuantizacion: comparar las tres variantes (BF16, INT8, W4A8) con las metricas Rel-L2 documentadas (0.0, 0.00862 y 0.07304) para decidir el compromiso calidad/VRAM en un despliegue concreto.
 
 ## Benchmarks y rendimiento
 
-La informacion disponible no incluye benchmarks estandar (PSNR, SSIM, LPIPS u otros) frente a modelos similares. El unico dato cuantitativo publicado es el error L2 relativo de los pesos respecto al modelo BF16 de referencia:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de fidelidad de pesos frente al modelo original (Weight Rel-L2):
 
-| Variante | Tamano | Error L2 relativo (media) | Error L2 relativo (maximo) |
+| Variante | Tamano | Rel-L2 medio | Rel-L2 maximo |
 |---|---:|---:|---:|
-| BF16 (Folded + Fused-QKV) | 7,39 GB | 0,0 (sin perdida) | 0,0 |
-| INT8 ConvRot-256 | 3,73 GB | 0,00862 | 0,00956 |
-| W4A8 (G=16, ConvRot-256) | 2,13 GB | 0,07304 | 0,07315 |
-
-No se han publicado resultados de benchmarks de calidad de imagen en la informacion disponible.
+| BF16 (Folded + Fused-QKV) | 7,41 GB | 0.0 (sin perdida) | 0.0 |
+| INT8 ConvRot-256 | 3,76 GB | 0.00862 | 0.00956 |
+| W4A8 (G=16, ConvRot-256) | 2,15 GB | 0.07304 | 0.07315 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante W4A8 (2,13 GB de pesos) cabe integramente en GPUs de 4 GB de VRAM, segun el autor. La INT8 (3,73 GB) requiere mas margen para activaciones y el VAE; la BF16 (7,39 GB) exige al menos 8 GB en la practica, aunque el autor no especifica cifras exactas de VRAM total.
-- GPUs recomendadas: el autor cita compatibilidad con Turing, Ampere, Ada, Hopper, Blackwell y ROCm para la variante INT8. No se detallan modelos concretos como A100, H100 o RTX 4090.
-- GPU de consumo: si, la variante W4A8 esta disenada para GPUs de 4 GB; la INT8 es viable en GPUs consumer de gama media y alta con suficiente VRAM.
-- Opciones de despliegue: ComfyUI con el nodo personalizado ComfyUI-Kandinsky-ImageSR2 y `comfy-kitchen >= 0.2.36`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagen en este formato).
+- VRAM estimada: W4A8 cabe 100% residente en GPUs de 4 GB; INT8 ConvRot-256 es la opcion recomendada para equilibrio calidad/velocidad; BF16 requiere mas VRAM (tamano de fichero 7,41 GB).
+- GPUs recomendadas: la variante INT8 se indica como valida en Turing, Ampere, Ada, Hopper, Blackwell y ROCm.
+- GPU de consumo: la W4A8 esta disenada para GPUs de 4 GB de VRAM; la INT8 es adecuada para GPUs de consumo con mas memoria.
+- Despliegue: ComfyUI con el nodo personalizado ComfyUI-Kandinsky-ImageSR2 y `comfy-kitchen >= 0.2.36`; los ficheros van en `ComfyUI/models/diffusion_models/` y el VAE FLUX.1 (`ae.safetensors` / `ae-bf16.safetensors`) en `ComfyUI/models/vae/`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos alternativos de superresolucion en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A nivel de empaquetado, las tres variantes de este repositorio se comparan entre si en la tabla de benchmarks anterior: la INT8 reduce el tamano un 49,5 % respecto a BF16 con un error L2 por debajo del 1 %, y la W4A8 reduce el tamano un 71,2 % con un error L2 de aproximadamente el 7,3 %.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna, las tres variantes del propio repositorio se diferencian asi:
+
+| Variante | Tamano | Rel-L2 medio | Hardware recomendado |
+|---|---:|---:|---|
+| BF16 | 7,41 GB | 0.0 | Referencia sin perdida |
+| INT8 ConvRot-256 | 3,76 GB | 0.00862 | Mejor equilibrio calidad/velocidad |
+| W4A8 | 2,15 GB | 0.07304 | VRAM muy baja (4 GB) |
 
 ## Limitaciones y advertencias
 
-- El error L2 relativo de la variante W4A8 (0,07304) es notablemente superior al de INT8 (0,00862); puede producir artefactos visibles en imagenes con detalle fino, por lo que conviene validar la calidad antes de usarla en produccion.
-- El modelo depende de un nodo personalizado de terceros (ComfyUI-Kandinsky-ImageSR2) y de una version minima de `comfy-kitchen` (0.2.36); cambios en esas dependencias pueden romper la compatibilidad.
-- Requiere descargar por separado el VAE FLUX.1 (`ae.safetensors`), que no se incluye en estos ficheros y tiene su propia licencia Apache-2.0.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma porque es un modelo de imagen; la evaluacion de sesgos visuales debe hacerse sobre el modelo base original.
-- La licencia MIT del transformador permite uso comercial, pero debe respetarse la atribucion a Kandinsky Lab y las licencias del VAE y del codigo de cuantizacion (`comfyui-native-quantizer`, Apache-2.0).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de comunidad ni validacion externa del empaquetado.
-- La fecha de creacion indicada (2026-11-26) es posterior a la fecha actual; conviene verificar la integridad y procedencia de los ficheros antes de usarlos.
+- El repositorio no documenta sesgos del modelo original; al ser un modelo de imagen, los sesgos dependen del dataset de entrenamiento upstream, no detallado aqui.
+- La cuantizacion W4A8 introduce una desviacion de pesos notable (Rel-L2 medio 0.07304) frente a BF16; puede afectar a la fidelidad de la salida en casos exigentes.
+- Requiere una version de ComfyUI-Kandinsky-ImageSR2 con soporte x1; versiones antiguas solo leen ficheros de 19 pasos y no cargaran correctamente los de 26 pasos.
+- El VAE FLUX.1 compatible no esta incluido en estos ficheros y debe descargarse por separado (licencia Apache-2.0 de Black Forest Labs).
+- La licencia MIT cubre los pesos del transformer; el codigo de cuantizacion (`comfyui-native-quantizer`) es Apache-2.0 y el VAE es Apache-2.0, por lo que hay que respetar cada licencia por separado.
+- El repositorio tiene 0 descargas y 27 likes en el momento de la consulta; es una conversion de terceros, no una release oficial de Kandinsky Lab.
+- No hay informacion sobre idiomas, contexto ni benchmarks de calidad de imagen (PSNR, SSIM, LPIPS) en la documentacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/NidAll/Kandinsky-ImageSR-2.0-ComfyUI
-- Modelo base original: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
-- Nodo personalizado ComfyUI: https://github.com/NidAll/ComfyUI-Kandinsky-ImageSR2
+- Hugging Face: https://huggingface.co/NidAll/Kandinsky-ImageSR-2.0-ComfyUI
+- Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
 - Codigo de cuantizacion: https://github.com/NidAll/comfyui-native-quantizer

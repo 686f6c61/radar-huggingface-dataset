@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Video-Mirai es un modelo de generación de vídeo texto-a-vídeo de tipo autorregresivo con difusión causal, presentado en el artículo "Video-Mirai: Autoregressive Video Diffusion Models Need Foresight" (NeurIPS 2026) por Yonghao Yu, Lang Huang, Runyi Li, Zerun Wang y Toshihiko Yamasaki. El modelo aborda un problema concreto de los generadores de vídeo causales: la falta de planificación a nivel de representación, donde múltiples estados ocultos pueden decodificar un segmento actual plausible pero no todos conservan las señales de identidad, composición y movimiento que necesitarán los segmentos futuros.
+Video-Mirai es un generador de vídeo texto-a-vídeo autorregresivo y causal desarrollado por y0urOy (Yonghao Yu, Lang Huang, Runyi Li, Zerun Wang y Toshihiko Yamasaki), presentado en NeurIPS 2026 bajo el título "Autoregressive Video Diffusion Models Need Foresight". El modelo parte del backbone Wan2.1-T2V-1.3B de Wan-AI y lo entrena con un objetivo de anticipación de segmentos futuros, de modo que el generador causal predice lo que vendrá en lugar de limitarse a reproducir el pasado. Resuelve el problema de la degradación de consistencia cuando se generan vídeos largos de forma autorregresiva.
 
-La propuesta técnica consiste en permitir que los segmentos futuros supervisen el estado causal actual únicamente durante el entrenamiento. Para ello se emplea un codificador de previsión congelado (el mismo Wan2.1-14B que actúa como profesor de puntuación DMD) que lee el rollout completo, incluidos los segmentos futuros, y genera objetivos de características conscientes del futuro; un predictor ligero mapea cada estado oculto causal a su objetivo fusionado mediante una pérdida coseno. En inferencia, tanto el codificador de previsión como el predictor se descartan, de modo que el generador desplegado mantiene su arquitectura causal, sus FLOPs y el comportamiento de la caché KV idénticos a la línea base.
-
-El repositorio de Hugging Face (6,0 GB) contiene un único checkpoint `model.pt` con los pesos del generador estudiante, los pesos EMA y el estado del entrenador. El modelo depende del backbone Wan2.1 (versiones T2V-1.3B y T2V-14B) publicado por Wan-AI, cuyos pesos se rigen por su propia licencia. La licencia del checkpoint Video-Mirai es Apache 2.0.
+Se publican dos checkpoints de 1.3B parámetros que comparten arquitectura y difieren solo en cuántos fotogramas latentes generan por paso autorregresivo: la variante chunk-wise (3 fotogramas latentes por paso) y la frame-wise (1 fotograma latente por paso). Ambos producen clips de 5 s (81 fotogramas) y de 30 s (489 fotogramas) a 832 × 480 y 16 fps con el mismo checkpoint descargado. La relevancia actual está en que demuestra que una estrategia de entrenamiento con "foresight" permite mantener coherencia de sujeto y fondo durante 30 s con un modelo de solo 1.3B parámetros, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Generador de vídeo autorregresivo con difusión causal (rollout por segmentos con máscara causal y caché KV); codificador de previsión congelado basado en Wan2.1-14B solo en entrenamiento |
-| Parametros totales | no disponible |
+| Arquitectura | Generador de vídeo difusivo causal autorregresivo sobre backbone Wan2.1-T2V-1.3B |
+| Parametros totales | 1.3B (generador Causal-Forcing) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (generación por segmentos con caché KV; número de segmentos no especificado) |
+| Longitud de contexto | no disponible en tokens; genera clips de 5 s (81 fotogramas) y 30 s (489 fotogramas) a 16 fps |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (los pesos del backbone Wan2.1 dependen de la licencia de Wan-AI) |
-| Formato de pesos | `model.pt` (checkpoint PyTorch cargado con `torch.load`; claves `generator`, `generator_ema` y estado de optimizador/scheduler) |
+| Idiomas soportados | no disponible (la model card no declara idiomas; los prompts del ejemplo están en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (`model.pt`) más fichero de configuración `inference.yaml` |
 
 ## Arquitectura y entrenamiento
 
-El generador es un modelo de difusión causal para vídeo que ejecuta un rollout autorregresivo por segmentos bajo la misma máscara que se utiliza en inferencia, manteniendo una caché KV de los segmentos ya generados. Sobre esta base, el entrenamiento añade una señal de previsión: un codificador de previsión congelado (Wan2.1-14B, el mismo que actúa como profesor de puntuación en la destilación DMD) procesa el rollout completado, incluidos los segmentos futuros, y produce objetivos de características que incorporan información del futuro. Un predictor ligero transforma cada estado oculto causal en su objetivo fusionado y se optimiza con una pérdida coseno.
+Video-Mirai es un modelo de difusión para vídeo de tipo causal y autorregresivo construido sobre el generador Wan2.1-T2V-1.3B. La innovación principal es el entrenamiento con "foresight": el generador causal se entrena para anticipar segmentos futuros del vídeo, lo que mitiga el error acumulado típico de la generación autorregresiva de vídeo largo. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible en el material proporcionado.
 
-El entrenamiento combina tres componentes: Causal-Forcing por fragmentos, destilación DMD y la pérdida de previsión. El checkpoint publicado contiene los pesos del estudiante, los pesos EMA y el estado del entrenador, y la inferencia selecciona `generator_ema` cuando se lanza con `--use_ema`. La innovación clave es que la supervisión con información del futuro no altera el grafo de inferencia: el codificador de previsión y el predictor se eliminan tras el entrenamiento, por lo que el coste computacional, los FLOPs y el comportamiento de la caché KV del modelo desplegado coinciden con los de la línea base causal. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
+Los dos checkpoints publicados difieren en la granularidad del paso autorregresivo. La variante chunk-wise genera 3 fotogramas latentes por paso y la frame-wise genera 1 fotograma latente por paso. Para la variante frame-wise, la clave `generator` del checkpoint contiene los pesos EMA usados en la evaluación de 5 s. El repositorio ocupa 11.6 GB e incluye los pesos de ambas variantes junto con sus ficheros `inference.yaml`.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (pipeline `text-to-video`).
-- Generación autorregresiva por segmentos con caché KV, lo que permite rollouts de duración extensible por segmentos.
-- Planificación implícita a nivel de representación: el estado causal retiene señales de identidad, composición y movimiento necesarias para los segmentos futuros, gracias a la supervisión de previsión durante el entrenamiento.
-- Compatibilidad con el ecosistema Wan2.1: requiere descargar los backbones `Wan-AI/Wan2.1-T2V-1.3B` y `Wan-AI/Wan2.1-T2V-14B` para ejecutar la inferencia.
-- Soporte de pesos EMA para inferencia (`--use_ema`).
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Generación de vídeo texto-a-vídeo de forma autorregresiva y causal.
+- Generación de clips de 5 s (81 fotogramas) y de 30 s (489 fotogramas) a 832 × 480 y 16 fps.
+- Coherencia de sujeto y de fondo a lo largo de 30 s, medida con las métricas de consistencia de VBench.
+- Dos modos de generación: chunk-wise (3 fotogramas latentes por paso) y frame-wise (1 fotograma latente por paso).
+- Evaluación reproducible con VBench (16 dimensiones a 5 s; 3 métricas de consistencia a 30 s sobre 200 prompts de MovieGen).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Generación de clips publicitarios cortos: el modelo produce vídeo a partir de descripciones textuales y su naturaleza causal por segmentos permite encadenar segmentos manteniendo coherencia de identidad y composición entre ellos, algo crítico en piezas de marca donde el producto debe permanecer consistente.
-- Previsualización de storyboards: un equipo de producción puede convertir descripciones de escenas en vídeo preliminar para validar encuadres y movimiento antes de rodar, aprovechando la planificación de previsión para que la continuidad entre planos sea plausible.
-- Creación de contenido para redes sociales: generación de vídeo vertical u horizontal a partir de prompts, con la ventaja de que el modelo desplegado conserva los FLOPs de la línea base causal, lo que abarata el coste por clip frente a alternativas con planificación explícita en inferencia.
-- Investigación en generación de vídeo causal: el checkpoint y el código permiten reproducir el método, hacer ablaciones sobre la pérdida de previsión y comparar el comportamiento de la caché KV con generadores causales sin previsión.
-- Prototipado de pipelines texto-a-vídeo en producción: al mantener la arquitectura causal intacta, el modelo puede integrarse en servicios de inferencia diseñados para generadores causales con caché KV sin rediseñar el motor de serving.
-- Docencia y divulgación técnica: el par código + checkpoint + paper facilita explicar en cursos y talleres cómo se entrena un generador causal con supervisión de futuro y por qué el coste en inferencia no aumenta.
+- Publicidad y contenido para redes sociales: generar clips de 5 s de producto o paisaje a partir de un prompt de texto, usando la variante chunk-wise por su mayor puntuación VBench (84.62) y su menor coste de pasos autorregresivos.
+- Vídeo de formato largo para fondos y cabeceras: producir clips de 30 s a 832 × 480 con consistencia de sujeto y fondo, adecuados como fondo animado en webs o presentaciones.
+- Prototipado rápido de ideas audiovisuales: iterar prompts en inglés con la variante frame-wise (83.60 en VBench 5 s) para explorar conceptos antes de una producción mayor.
+- Investigación en generación de vídeo autorregresiva: reproducir los experimentos de VBench con los scripts `scripts/benchmark.py` para comparar estrategias de foresight frente a generadores causales sin anticipación.
+- Generación de material sintético para entrenamiento de modelos de visión: crear clips controlados de 5 s y 30 s con prompts específicos para aumentar datasets de vídeo.
+- Demostraciones y evaluación de calidad: usar los 200 prompts fijos de MovieGen para medir consistencia a 30 s y comparar variantes chunk-wise y frame-wise en un entorno controlado.
+- Integración en pipelines de creación de contenido: descargar el checkpoint y el backbone Wan2.1-T2V-1.3B, ejecutar `scripts/inference.sh` con `DURATION=5s` o `30s` y recoger los resultados en `samples/$VARIANT/`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card (tablas 5 y 7 del paper):
+
+| Modelo | Fotogramas latentes por paso | VBench 5 s (Total) | VBench 30 s Consistencia Sujeto / Fondo / Global |
+|---|---|---|---|
+| Chunk-wise | 3 | 84.62 | 88.47 / 91.94 / 25.03 |
+| Frame-wise | 1 | 83.60 | 76.90 / 85.07 / 23.66 |
+
+En los mismos 200 prompts de MovieGen, el checkpoint frame-wise publicado obtiene 79.37 / 86.28 / 23.96 a 30 s. La puntuación total de 5 s combina calidad (80 %) y semántica (20 %). La evaluación de 5 s cubre las 16 dimensiones de VBench con cinco semillas; la de 30 s evalúa las tres métricas de consistencia con una semilla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 6,0 GB, pero el requisito real depende del backbone Wan2.1 seleccionado (1.3B o 14B) y de la resolución y duración del vídeo generado.
-- GPU recomendadas: no disponibles de forma explícita. Por el tamaño del backbone de 14B empleado en el ecosistema Wan2.1, se requerirían GPU de centro de datos (A100, H100) para esa variante; la variante de 1.3B podría caber en GPU de consumo de gama alta, pero este dato no se confirma en la información disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el repositorio oficial proporciona `inference.py` y `scripts/inference.sh` sobre PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo pesa 11.6 GB y el backbone es de 1.3B parámetros, pero no se declara el pico de memoria.
+- GPU recomendadas: no disponible en la model card; el setup requiere entorno CUDA según el repositorio de código.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: inferencia mediante el repositorio oficial (`scripts/inference.sh`, `inference.py`) con entorno CUDA; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / duración | VBench 5 s | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Video-Mirai | Difusión causal autorregresiva con previsión en entrenamiento | no disponible (depende del backbone Wan2.1) | no disponible | Apache 2.0 (backbone Wan2.1 con su propia licencia) | Checkpoint `model.pt` en Hugging Face + código en GitHub |
-| Wan2.1-T2V-1.3B | Difusión texto-a-vídeo (backbone base) | 1,3 B | no disponible | Licencia de Wan-AI | Pesos en Hugging Face (`Wan-AI/Wan2.1-T2V-1.3B`) |
-| Wan2.1-T2V-14B | Difusión texto-a-vídeo (backbone base) | 14 B | no disponible | Licencia de Wan-AI | Pesos en Hugging Face (`Wan-AI/Wan2.1-T2V-14B`) |
+| Video-Mirai (chunk-wise) | 1.3B | 5 s y 30 s | 84.62 | Apache 2.0 | Hugging Face y GitHub |
+| Video-Mirai (frame-wise) | 1.3B | 5 s y 30 s | 83.60 | Apache 2.0 | Hugging Face y GitHub |
+| Wan2.1-T2V-1.3B | 1.3B | no disponible en la información | no disponible | no disponible en la información | Hugging Face (Wan-AI) |
 
-No se dispone de datos de benchmarks ni de otros generadores causales comparables en la información proporcionada.
+No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado en la información disponible datos sobre sesgos del modelo; al ser un generador de vídeo entrenado sobre datos no especificados, es esperable que reproduzca sesgos presentes en ellos, pero no se cuantifican.
-- Riesgo de alucinación visual: como todo modelo generativo de vídeo, puede producir contenido incoherente con el prompt, artefactos temporales o inconsistencias de identidad entre segmentos; no se documentan tasas concretas.
-- Dependencia obligatoria del backbone Wan2.1: el modelo no funciona de forma autónoma y requiere descargar `Wan-AI/Wan2.1-T2V-1.3B` y `Wan-AI/Wan2.1-T2V-14B`, cuyos términos de licencia deben revisarse y cumplirse al redistribuir.
-- La licencia Apache 2.0 del checkpoint no exime del cumplimiento de la licencia de los pesos del backbone Wan2.1.
-- No se especifican idiomas soportados para los prompts; la información disponible no permite confirmar cobertura multilingüe.
-- No se documentan limitaciones de longitud de contexto ni duración máxima de vídeo generado.
-- El checkpoint contiene estado del entrenador (optimizador y scheduler), lo que incrementa el tamaño del archivo y requiere cargarlo con `torch.load`; no se ofrece una versión solo de inferencia.
-- Al ser un modelo de investigación presentado en NeurIPS 2026, no se documentan garantías de soporte, mantenimiento ni estabilidad de API para producción.
+- La model card no documenta sesgos conocidos ni evaluación de sesgos; se desconoce su comportamiento en prompts sensibles.
+- Riesgo de alucinación visual y de deriva semántica en generaciones largas: la métrica global de consistencia a 30 s es baja (25.03 en chunk-wise y 23.66 en frame-wise), lo que indica que la coherencia global con el prompt se degrada con la duración.
+- Los idiomas soportados no están declarados; los ejemplos de la model card usan prompts en inglés.
+- La licencia Apache 2.0 permite uso comercial, pero el backbone Wan2.1-T2V-1.3B se distribuye por Wan-AI y sus términos deben verificarse por separado.
+- El repositorio pesa 11.6 GB y requiere descargar además el backbone Wan2.1-T2V-1.3B; no se documentan requisitos de VRAM ni latencias, por lo que el coste de despliegue debe medirse en el entorno objetivo.
+- No se documentan cuantizaciones ni formatos alternativos a `model.pt`; no hay soporte declarado para motores de inferencia estándar como vLLM u Ollama.
+- La evaluación de 30 s usa una sola semilla sobre 200 prompts fijos, por lo que la variabilidad entre ejecuciones no está caracterizada en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/y0urOy/Video-Mirai
-- Paper en Hugging Face: https://huggingface.co/papers/2606.03971
-- arXiv: https://arxiv.org/abs/2606.03971
-- Código en GitHub: https://github.com/y0urOy/Video-Mirai
-- Página del proyecto: https://y0urOy.github.io/Video-Mirai/
-- Script de inferencia: https://github.com/y0urOy/Video-Mirai/blob/main/inference.py
-- Script de shell de inferencia: https://github.com/y0urOy/Video-Mirai/blob/main/scripts/inference.sh
+- Paper (arXiv): https://arxiv.org/abs/2606.03971
+- Código: https://github.com/y0urOy/Video-Mirai
+- Página del proyecto y demos: https://y0uroy.github.io/Video-Mirai/
+- Checkpoint chunk-wise: https://huggingface.co/y0urOy/Video-Mirai/blob/main/chunkwise/model.pt
+- Checkpoint frame-wise: https://huggingface.co/y0urOy/Video-Mirai/blob/main/framewise/model.pt
 - Backbone Wan2.1-T2V-1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
-- Backbone Wan2.1-T2V-14B: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B

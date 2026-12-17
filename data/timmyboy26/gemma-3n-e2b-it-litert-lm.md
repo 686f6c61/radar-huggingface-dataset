@@ -2,46 +2,50 @@
 
 ## Resumen
 
-`gemma-3n-E2B-it-litert-lm` es una copia sin modificar de una selección de ficheros del modelo oficial `google/gemma-3n-E2B-it-litert-lm`, publicada por el usuario `timmyboy26` en Hugging Face. El modelo original pertenece a la familia Gemma 3n de Google, disenada para ejecucion en dispositivos con recursos limitados (moviles, portatiles y hardware de gama baja) mediante el runtime LiteRT-LM. La variante "E2B" hace referencia a un tamano efectivo de aproximadamente 2 mil millones de parametros, aunque el modelo emplea tecnicas de reduccion de memoria para operar con una huella inferior.
+`timmyboy26/gemma-3n-E2B-it-litert-lm` es un espejo (copia sin modificar) del fichero `gemma-3n-E2B-it-int4.litertlm` publicado originalmente por Google en el repositorio `google/gemma-3n-E2B-it-litert-lm`, correspondiente a la revision `c03b6f60b8da6c5400b6838a2cf26420f80c0a01`. El autor del repositorio, `timmyboy26`, lo aloja unicamente para que la aplicacion LLM Hub (`github.com/timmyy123/LLM-Hub`) pueda descargarlo. No se trata de un fine-tuning ni de una modificacion: los pesos son identicos a los de Google.
 
-El repositorio no aporta informacion tecnica adicional sobre arquitectura, entrenamiento o rendimiento: se limita a replicar ficheros del modelo base para su uso en la aplicacion LLM Hub. Por tanto, los datos disponibles sobre el modelo deben consultarse en la model card oficial de Google. La licencia es la Gemma Terms of Use, que impone restricciones especificas de uso comercial y una politica de usos prohibidos.
+El modelo subyacente es Gemma 3n E2B en su variante instruct (`-it`), cuantizada a 4 bits y empaquetada en el formato `.litertlm` de LiteRT-LM, el runtime de Google para ejecucion en dispositivo (movil, escritorio, edge). El sufijo `E2B` hace referencia a la clase de modelos Gemma 3n "effective 2B", disenados para ejecutarse con huella de memoria reducida mediante tecnicas de memoria selectiva, aunque la ficha disponible no detalla la arquitectura interna ni el numero exacto de parametros.
 
-La relevancia de esta ficha radica en documentar una variante de distribucion (no un fine-tune) de Gemma 3n, una familia orientada a inferencia en el borde (edge inference) con soporte multimodal. Cualquier evaluacion de capacidades, benchmarks o requisitos de hardware debe remitirse al modelo base oficial, dado que este repositorio no introduce cambios en los pesos.
+La relevancia de este repositorio es limitada: al ser un espejo de terceros con 0 descargas y 0 likes, no aporta informacion tecnica adicional a la del repositorio oficial de Google. Para cualquier evaluacion seria conviene consultar directamente la model card y los pesos de `google/gemma-3n-E2B-it-litert-lm`. El tamano del repositorio es de 7,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Gemma 3n; arquitectura no detallada en la informacion proporcionada) |
-| Parametros totales | no disponible (la nomenclatura "E2B" sugiere ~2B efectivos, sin confirmacion en la informacion disponible) |
+| Arquitectura | no disponible (modelo Gemma 3n de Google; detalles no incluidos en la informacion proporcionada) |
+| Parametros totales | no disponible (la nomenclatura "E2B" indica clase "effective 2B", sin cifra exacta publicada en la ficha) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | int4 (fichero `gemma-3n-E2B-it-int4.litertlm`) |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma Terms of Use (identificador `gemma`) |
-| Formato de pesos | no disponible (repositorio LiteRT-LM; ficheros seleccionados del modelo base) |
+| Licencia | Gemma Terms of Use (etiqueta `gemma`) |
+| Formato de pesos | LiteRT-LM (`.litertlm`) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles de arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion (RLHF/DPO) en la informacion disponible. El repositorio es una copia de ficheros del modelo `google/gemma-3n-E2B-it-litert-lm` en la revision `73b019b63436d346f68dd9c1dbfd117eb264d888`, sin modificaciones. La unica innovacion tecnica implicita es el formato LiteRT-LM, orientado a ejecucion eficiente en dispositivos, pero sus caracteristicas concretas no estan documentadas en esta ficha.
+La informacion proporcionada no incluye detalles sobre la arquitectura del modelo (tipo de transformer, mecanismos de atencion, capas, etc.), el volumen o composicion de los datos de entrenamiento, ni si se aplicaron tecnicas de RLHF, DPO u otras. La model card del repositorio es minima: se limita a declarar que es una copia sin modificar del fichero `gemma-3n-E2B-it-int4.litertlm` de Google y a remitir a los terminos de uso de Gemma.
 
-Cualquier analisis de arquitectura (transformer, MoE, hibrido, attention lineal, decodificacion especulativa) debe realizarse sobre la documentacion oficial de Gemma 3n, que no forma parte de la informacion proporcionada.
+El unico dato tecnico relevante es el formato de empaquetado: `.litertlm`, asociado al runtime LiteRT-LM de Google para inferencia en dispositivo. La cuantizacion es de 4 bits (`int4`), lo que sugiere un objetivo de despliegue con requisitos de memoria reducidos en hardware consumer o movil. No se dispone de informacion sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, memoria selectiva, etc.) en la documentacion facilitada.
 
 ## Capacidades
 
-- No se dispone de una lista verificada de capacidades en la informacion proporcionada.
-- El sufijo "it" en el nombre indica una variante instruida (instruction-tuned) del modelo base, segun la convencion de la familia Gemma.
-- El sufijo "litert-lm" indica que los pesos estan preparados para el runtime LiteRT-LM, orientado a inferencia en dispositivos.
-- Soporte de tool calling, agentes, vision, audio o thinking mode: no disponible en la informacion proporcionada.
+La informacion disponible no permite confirmar capacidades concretas del modelo. A partir de la nomenclatura y del formato se puede inferir lo siguiente, siempre con cautela:
+
+- Generacion de texto en modo instruct (`-it`), segun la convencion de nombres de Gemma.
+- Ejecucion en dispositivo mediante el runtime LiteRT-LM (`.litertlm`).
+- Cuantizacion int4 para reducir huella de memoria.
+- No hay informacion en la ficha sobre soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Inferencia en dispositivos moviles: el formato LiteRT-LM y el tamano efectivo reducido permiten ejecutar el modelo en telefonos y tablets sin depender de servidores remotos, lo que resulta adecuado para aplicaciones con requisitos de privacidad o conectividad intermitente.
-- Asistentes locales sin conexion: integracion en aplicaciones de escritorio o moviles que necesitan generacion de texto y respuestas conversacionales sin enviar datos a la nube.
-- Prototipado rapido en el borde: uso del modelo como base para experimentos de aplicaciones LLM Hub, dado que el repositorio esta pensado para ese fin segun la model card.
-- Evaluacion comparativa de Gemma 3n: servir como referencia de distribucion para medir diferencias entre el repositorio oficial y copias de terceros.
-- Educacion y demos: ejecucion de un modelo de tamano contenido en portatiles de gama media para talleres o demostraciones tecnicas.
-- Pruebas de integracion con LiteRT-LM: validacion de pipelines de despliegue en dispositivos usando los ficheros seleccionados del repositorio.
+Dado que la ficha no documenta capacidades especificas, los casos de uso se plantean como escenarios plausibles para un modelo Gemma 3n instruct cuantizado a int4 en formato LiteRT-LM, no como capacidades verificadas:
+
+- Inferencia en dispositivo movil: el formato `.litertlm` y la cuantizacion int4 apuntan a despliegue en telefonos o dispositivos edge con memoria limitada, donde el modelo podria atender consultas de texto sin conexion.
+- Asistente local de escritorio: integracion en aplicaciones de escritorio que requieran un modelo instruct ligero sin depender de la nube, usando el runtime LiteRT-LM.
+- Prototipado rapido en aplicaciones Android: LiteRT-LM esta orientado al ecosistema de Google, por lo que el modelo encaja en pruebas de concepto de asistentes embebidos en apps Android.
+- Clasificacion y resumen de texto en local: tareas de procesamiento de lenguaje natural de baja latencia que no requieran contexto muy largo, siempre que el modelo las soporte (no confirmado en la ficha).
+- Evaluacion comparativa de runtimes: util para comparar el rendimiento de LiteRT-LM frente a otros runtimes (llama.cpp, ONNX Runtime) con un mismo modelo cuantizado.
+- Uso como dependencia de LLM Hub: el proposito declarado del repositorio es servir de fuente de descarga para la aplicacion LLM Hub, por lo que su caso de uso principal es el consumo desde esa app.
 
 ## Benchmarks y rendimiento
 
@@ -49,35 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. La familia Gemma 3n esta orientada a ejecucion en dispositivos, pero no se especifican cifras concretas en la informacion proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: runtime LiteRT-LM (segun el nombre del repositorio). Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan confirmadas en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: no disponible de forma oficial. El repositorio ocupa 7,0 GB, aunque el fichero cuantizado int4 puede ser menor; no se especifica el tamano exacto del `.litertlm` en la ficha.
+- GPU recomendadas: no disponible. El formato LiteRT-LM esta orientado a ejecucion en dispositivo (movil, edge, escritorio), no necesariamente a GPU de datacenter.
+- Compatibilidad con GPU consumer: no confirmada en la informacion proporcionada.
+- Opciones de despliegue: LiteRT-LM (formato nativo `.litertlm`). No hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gemma-3n-E2B-it-litert-lm (este repositorio) | no disponible (~2B efectivos por nomenclatura) | no disponible | Gemma Terms of Use | Hugging Face (copia de terceros) |
-| google/gemma-3n-E2B-it-litert-lm (original) | no disponible (~2B efectivos por nomenclatura) | no disponible | Gemma Terms of Use | Hugging Face (oficial) |
-| Otras variantes Gemma 3n | no disponible | no disponible | Gemma Terms of Use | Hugging Face |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `timmyboy26/gemma-3n-E2B-it-litert-lm` (este repo) | no disponible (clase E2B) | no disponible | LiteRT-LM int4 | Gemma Terms of Use | Espejo de terceros, 0 descargas |
+| `google/gemma-3n-E2B-it-litert-lm` (original) | no disponible (clase E2B) | no disponible | LiteRT-LM int4 | Gemma Terms of Use | Repositorio oficial de Google |
+| `google/gemma-3n-E2B-it` (variante instruct estandar) | no disponible (clase E2B) | no disponible | safetensors (segun convencion de Gemma) | Gemma Terms of Use | Repositorio oficial de Google |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparativa mas relevante es con el repositorio oficial de Google, del que este es copia literal. Cualquier diferencia en descargas, visibilidad o soporte es atribuible al espejo, no al modelo.
 
 ## Limitaciones y advertencias
 
-- Repositorio de terceros: no es una publicacion oficial de Google; la unica garantia es que se trata de una copia sin modificar de ficheros del modelo base en una revision concreta.
-- Sin garantias de integridad: al ser una copia, conviene verificar los hashes frente al repositorio oficial antes de usarla en produccion.
-- Licencia restrictiva: la Gemma Terms of Use incluye una politica de usos prohibidos y condiciones especificas para uso comercial; es obligatorio revisarlas antes de desplegar.
-- Sesgos y alucinaciones: no se documentan en la informacion disponible; deben evaluarse sobre el modelo base oficial.
-- Idiomas y contexto: no disponibles; no se puede confirmar cobertura multilingue ni longitud de ventana.
-- Ausencia de benchmarks: no hay evidencia publicada de rendimiento en este repositorio.
-- Fecha de creacion futura (2026-11-16) en los metadatos: puede indicar un error de registro o una fecha programada; conviene verificar la procedencia antes de confiar en los metadatos.
+- Es un espejo de terceros: no hay garantia de que el contenido se mantenga sincronizado con el repositorio oficial de Google ni de que no se modifique en el futuro.
+- La model card no documenta arquitectura, contexto, idiomas ni capacidades; cualquier evaluacion tecnica requiere consultar el repositorio oficial.
+- Licencia Gemma Terms of Use: el uso comercial esta sujeto a dichos terminos y a la Gemma Prohibited Use Policy; es obligatorio revisarlos antes de desplegar en produccion.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al ser un modelo de 4 bits, cabe esperar degradacion respecto a versiones de mayor precision, aunque no hay datos que lo confirmen.
+- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
+- El formato `.litertlm` limita el despliegue a runtimes compatibles con LiteRT-LM; no se documenta compatibilidad con otros ecosistemas de inferencia.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/timmyboy26/gemma-3n-E2B-it-litert-lm
-- Modelo base oficial: https://huggingface.co/google/gemma-3n-E2B-it-litert-lm
+- Repositorio oficial del modelo base: https://huggingface.co/google/gemma-3n-E2B-it-litert-lm
+- Aplicacion LLM Hub: https://github.com/timmyy123/LLM-Hub
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Politica de usos prohibidos de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy

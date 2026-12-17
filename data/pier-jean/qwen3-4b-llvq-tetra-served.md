@@ -2,110 +2,114 @@
 
 ## Resumen
 
-Qwen3-4B-LLVQ-Tetra-served es una cuantización extrema del modelo Qwen3-4B de Alibaba, publicada por el desarrollador independiente Pier-Jean bajo licencia Apache 2.0. El modelo comprime los pesos de Qwen3-4B a 2,73 bits por parámetro mediante cuantización vectorial sobre la retícula de Leech (Λ₂₄), almacenando bloques de 24 pesos en 48 bits. El resultado es un fichero de 1,38 GB que se decodifica y multiplica directamente en un kernel CUDA fusionado, sin materializar nunca los pesos en precisión completa.
+Qwen3-4B-LLVQ-Tetra-served es una cuantizacion extrema de 2,73 bits por parametro del modelo Qwen3-4B (Qwen), publicada por el usuario Pier-Jean dentro del proyecto LLVQ. La mayor parte de las matrices de pesos se codifica sobre la red de Leech Λ₂₄ (48 bits por bloque de 24 pesos) mediante cuantizacion vectorial, y se decodifica y multiplica en un unico kernel CUDA fusionado sin materializar los pesos en memoria. El resultado es un fichero de 1,38 GB de pesos (1,4 GB de repositorio) frente a los 8,04 GB del original en FP16.
 
-La relevancia de esta ficha reside en su enfoque: no es una cuantización convencional (GPTQ, AWQ o GGUF), sino un formato propietario denominado LLVQ (Leech Lattice Vector Quantization) que requiere un motor de inferencia propio escrito en Rust. El repositorio incluye dos configuraciones de servicio sobre el mismo fichero de pesos: una "shipped" con la que se midieron todos los benchmarks publicados, y una "grouped" que acelera la decodificación en contextos largos a costa de desviaciones numéricas acotadas.
+La relevancia de esta ficha no esta en el modelo base, sino en la tecnica de compresion y en la infraestructura de servicio: el repositorio incluye dos configuraciones de atencion (`qwen3-4b-tetra-e4.json` y `qwen3-4b-tetra-e4-grouped.json`) que decodifican el mismo fichero byte a byte, con la variante agrupada un 10 % mas rapida tras un prompt corto y 2,33 veces mas rapida a 8.192 tokens de contexto. Es un caso de estudio de cuantizacion sub-3-bit con calidad medida frente a FP16, AWQ e IQ2_XXS.
 
-El modelo conserva capacidades notables para su nivel de compresión: 63,37 en MMLU (5-shot) y 82,49 en GSM8K (zero-shot), frente a 70,14 y 92,12 del original en FP16. Es, por tanto, un objeto de interés para investigación en cuantización extrema y para despliegues con restricciones severas de VRAM, no para producción generalista.
+El modelo esta pensado para inferencia en una sola GPU NVIDIA con el motor propio `llvq` (Rust + CUDA). La model card advierte explicitamente que no es compatible con motores genericos como vLLM o llama.cpp, que la variante agrupada no es bit a bit identica y que no se han ejecutado benchmarks de tarea bajo esa configuracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), pesos cuantizados con retícula de Leech Λ₂₄ |
-| Parametros totales | 4 mil millones (modelo base Qwen3-4B) |
+| Arquitectura | Transformer decoder-only (Qwen3), pesos cuantizados con red de Leech Λ₂₄ y cuantizacion vectorial LLVQ |
+| Parametros totales | 4B (heredados de Qwen/Qwen3-4B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens medidos en las pruebas de velocidad; contexto nativo de Qwen3-4B no confirmado en la información disponible |
-| Tipos de cuantizacion | LLVQ a 2,73 bits por parámetro (48 bits por bloque de 24 pesos); dos configuraciones de servicio (shipped y grouped) |
-| Idiomas soportados | en (según model card); el modelo base Qwen3-4B es multilingüe, pero la cuantización solo declara inglés |
+| Longitud de contexto | 8.192 tokens medidos en la model card; no se especifica el maximo soportado |
+| Tipos de cuantizacion | 2,73 bits por parametro, 48 bits por bloque de 24 pesos (Leech lattice); sin otras variantes publicadas |
+| Idiomas soportados | en (segun la model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | binario propietario `qwen3-4b-sealed.bin` (1,38 GB), servido por el motor LLVQ; no es safetensors ni GGUF |
+| Formato de pesos | binario propietario `qwen3-4b-sealed.bin` (1,38 GB) para el motor `llvq`; no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-4B, un transformer decoder-only de 4 mil millones de parámetros. Sobre él se aplica LLVQ, una cuantización vectorial que agrupa los pesos en bloques de 24 y los codifica como puntos de la retícula de Leech Λ₂₄, almacenando 48 bits por bloque. La decodificación se realiza mediante un kernel CUDA fusionado que multiplica directamente desde la representación comprimida, evitando la reconstrucción densa de los pesos en memoria. La model card no detalla el proceso de calibración ni el dataset empleado para ajustar la cuantización.
+El modelo no se entrena desde cero: es una cuantizacion post-entrenamiento de Qwen/Qwen3-4B. La innovacion esta en el esquema de compresion. La mayoria de las matrices de pesos se proyecta sobre la red de Leech Λ₂₄, que empaqueta 24 pesos en 48 bits (2 bits efectivos por peso en esos bloques), y el resto de componentes queda en precision superior hasta promediar 2,73 bits por parametro en el conjunto del modelo. La decodificacion y la multiplicacion se fusionan en un unico kernel CUDA, de modo que los pesos reconstruidos nunca se escriben completos en memoria.
 
-La innovación técnica principal documentada es la configuración "grouped" del mecanismo de atención. La ruta "shipped" concatena todo el historial en cada paso y copia cada una de las 8 cabezas key/value a las 4 cabezas query que las leen, moviendo unos 17 GB de caché KV por token a 8.192 posiciones. La ruta "grouped" apila las cabezas query de una misma cabeza key como filas de un único matmul y lee cada byte de caché una sola vez, sobre un búfer que crece por bloques y se escribe in situ. Esto introduce diferencias numéricas por redondeo de cuBLAS (hasta 6,6e-2 en un logit), acotadas mediante tolerancia: +0,0095 % de perplejidad en WikiText-2 en decodificación teacher-forced y 99,788 % de acuerdo top-1 sobre 49.140 pasos. No se documenta RLHF ni DPO específico para esta cuantización.
+El repositorio sirve dos configuraciones que solo difieren en el campo `attention`. La configuracion `shipped` concatena todo el historial en cada paso y copia cada una de las 8 cabezas de clave/valor a las 4 cabezas de consulta que las leen, lo que a 8.192 posiciones mueve unos 17 GB de cache por token frente a 1,38 GB de pesos. La configuracion `grouped` apila las cabezas de consulta de una misma cabeza de clave como filas de un unico matmul y lee cada byte de cache una sola vez, sobre un buffer que crece por bloques y se escribe in situ. No hay informacion disponible sobre datos de entrenamiento, RLHF o DPO porque el modelo no pasa por esas etapas: hereda el comportamiento del Qwen3-4B original.
 
 ## Capacidades
 
-- Generación de texto en inglés con calidad degradada respecto al modelo base (6,77 puntos MMLU y 9,63 puntos GSM8K por debajo de FP16).
-- Razonamiento aritmético de varios pasos, con 82,49 en GSM8K zero-shot.
-- Conocimiento general evaluado en MMLU 5-shot (63,37 sobre 14.042 preguntas).
-- Inferencia con contexto largo: se han medido velocidades hasta 8.192 tokens de prompt.
-- Dos modos de servicio intercambiables sobre el mismo fichero de pesos: "shipped" (bit a bit, con todos los benchmarks publicados) y "grouped" (más rápido en contexto largo, con tolerancia numérica acotada).
-- Tool calling, function calling y capacidades de agente: no documentadas en la información disponible para esta cuantización.
-- Capacidades multimodales, de audio o modo thinking explícito: no documentadas en la información disponible.
+- Generacion de texto autoregresiva en ingles, con las capacidades heredadas de Qwen3-4B.
+- Razonamiento y matematicas: la model card reporta 82,49 en GSM8K zero-shot bajo la configuracion `shipped`.
+- Conocimiento general: 63,37 en MMLU 5-shot sobre 14.042 preguntas bajo la configuracion `shipped`.
+- Decodificacion de contexto largo: hasta 8.192 tokens medidos, con throughput decreciente segun la configuracion.
+- Dos rutas de atencion intercambiables (`shipped` y `grouped`) sobre el mismo fichero de pesos.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
+- Multilingue: la model card declara unicamente `en`.
 
 ## Casos de uso
 
-- Investigación en cuantización extrema: reproducir las mediciones del paper asociado (arXiv:2603.11021) sobre el repositorio "sealed", que contiene los bytes exactos bajo los que se tomaron los resultados. Adecuado porque el autor separa deliberadamente un repositorio inmutable (sealed) de otro que actualiza cifras (served).
-- Despliegue en GPUs con VRAM muy limitada: el fichero de 1,38 GB cabe holgadamente en tarjetas de 8 GB, permitiendo servir un modelo de 4B en hardware donde FP16 (8,04 GB) no cabría. Adecuado por la relación calidad/tamaño medida (63,37 MMLU a 2,73 bits).
-- Evaluación comparativa de formatos de compresión: emplear el modelo como referencia frente a AWQ w4g128 (5,30 bits, 68,14 MMLU) o IQ2_XXS (2,48 bits, 39,78 MMLU) en estudios de compromiso bits/calidad.
-- Generación de texto en inglés con latencia interactiva en batch 1: la configuración grouped alcanza 133,3 tok/s tras un prompt de 5 tokens en una L40S, útil para asistentes de texto corto donde la VRAM es el cuello de botella.
-- Procesamiento de documentos largos en inglés: con 77,5 tok/s de decodificación a 8.192 tokens de contexto (configuración grouped), es viable resumir o extraer información de textos extensos, aceptando que el prefill de 35 s domina la latencia inicial.
-- Estudio del impacto del redondeo en atención GQA: la comparación shipped/grouped con intervalos de confianza publicados sirve como caso práctico para analizar cómo variaciones numéricas en el matmul de atención afectan a la perplejidad y al acuerdo top-1.
+- Despliegue en GPU de gama media con restriccion de VRAM: con 1,38 GB de pesos, el modelo cabe holgadamente en tarjetas de 8 GB y deja espacio para cache KV de contexto largo, algo imposible con el FP16 de 8,04 GB.
+- Evaluacion de tecnicas de cuantizacion sub-3-bit: el repositorio publica comparativas pareadas con intervalos de confianza frente a FP16, AWQ w4g128 e IQ2_XXS, lo que lo convierte en una referencia reproducible para investigacion en compresion de modelos.
+- Servicio de generacion de texto en ingles con latencia controlada: la configuracion `grouped` alcanza 133,3 tok/s tras un prompt corto y 77,5 tok/s a 8.192 tokens de contexto en una L40S con batch 1.
+- Prototipado de motores de inferencia: el par de configuraciones permite medir el efecto de la ruta de atencion sobre la perplejidad y la velocidad sin cambiar los pesos.
+- Analisis de tolerancia numerica: la model card documenta el efecto de agrupar cabezas GQA sobre los logits (hasta 6,6e-2) y la concordancia top-1 (99,788 % sobre 49.140 pasos), util para disenar pruebas de regresion en kernels CUDA.
+- Escenarios educativos o de demostracion en una sola GPU consumer: el binario y el motor `llvq` permiten ejecutar un 4B cuantizado a 2,73 bits sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-| Metrica | LLVQ 2,73 bits | FP16 | AWQ w4g128 | IQ2_XXS |
+Resultados de calidad bajo la configuracion `shipped` (la variante `grouped` no tiene benchmarks de tarea ejecutados):
+
+| Metrica | Este fichero | FP16 | AWQ w4g128 | IQ2_XXS |
 |---|---|---|---|---|
-| Bits por parámetro (modelo completo) | 2,73 | 16,00 | 5,30 | 2,48 |
+| Bits por parametro (modelo completo) | 2,73 | 16,00 | 5,30 | 2,48 |
 | Bytes de pesos | 1,38 GB | 8,04 GB | 2,67 GB | 1,25 GB |
 | MMLU 5-shot (14.042 preguntas) | 63,37 | 70,14 | 68,14 | 39,78 |
-| GSM8K zero-shot (1.319 problemas) | 82,49 | 92,12 | 89,01 | no evaluado |
-| Perplejidad WikiText-2 | 12,58 | 12,24 | 13,52 | no evaluado |
+| GSM8K zero-shot (1.319 problemas) | 82,49 | 92,12 | 89,01 | no puntuado |
+| Perplejidad WikiText-2 | 12,58 | 12,24 | 13,52 | no puntuado |
 
-Diferencias pareadas con intervalos de confianza del 95 %: 6,77 puntos MMLU [6,05; 7,50] y 9,63 puntos GSM8K [7,69; 11,57] por debajo de FP16; 4,76 [4,02; 5,49] y 6,52 [4,39; 8,65] por debajo de AWQ.
+Diferencias pareadas con intervalos de confianza del 95 %: 6,77 puntos de MMLU [6,05; 7,50] y 9,63 de GSM8K [7,69; 11,57] por debajo de FP16; 4,76 [4,02; 5,49] y 6,52 [4,39; 8,65] por debajo de AWQ.
 
-Velocidad en una NVIDIA L40S, batch 1, mediana de cinco rondas:
+Rendimiento en una NVIDIA L40S, batch 1, mismo fichero:
 
-| Prompt | Config. shipped (tok/s) | Config. grouped (tok/s) |
+| Prompt | `qwen3-4b-tetra-e4.json` | `qwen3-4b-tetra-e4-grouped.json` |
 |---|---|---|
-| 256 tokens tras prompt de 5 | 121,5 | 133,3 |
-| Decode tras 2.048 tokens de contexto | 82,7 | 113,8 |
-| Decode tras 4.096 tokens | 61,4 | 98,0 |
-| Decode tras 8.192 tokens | 33,2 | 77,5 |
+| 256 tokens tras prompt de 5 tokens | 121,5 tok/s | 133,3 tok/s |
+| Decode tras 2.048 tokens de contexto | 82,7 tok/s | 113,8 tok/s |
+| Decode tras 4.096 tokens | 61,4 tok/s | 98,0 tok/s |
+| Decode tras 8.192 tokens | 33,2 tok/s | 77,5 tok/s |
+| Tiempo al primer token a 8.192 | 35,0 s | 34,8 s |
 
-Tiempo hasta el primer token a 8.192 de prompt: 35,0 s (shipped) frente a 34,8 s (grouped).
+Control de tolerancia de la configuracion `grouped` frente a la `shipped`: perplejidad WikiText-2 en prefill identica bit a bit (+0,0000 %, 12 ventanas de 4.096); en decode teacher-forced +0,0095 % [−0,0048; +0,0238] dentro de una banda de ±0,12 %; concordancia top-1 del 99,788 % sobre 49.140 pasos. Se reporta un caso aislado en el que un logit se desplaza hasta 13,13 sin explicacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,38 GB de pesos más caché KV y búferes; holgado en GPUs de 8 GB.
-- GPU recomendadas: NVIDIA L40S es la única plataforma medida. El kernel requiere CUDA; el motor es Rust con feature `cuda`.
-- En GPU consumer: el tamaño permite GPUs de gama media con 8 GB o más, pero no hay mediciones publicadas en RTX 4090, RTX 3090 u otras.
-- Apple Silicon: solo funciona la configuración shipped, como reconstrucción densa; la configuración grouped se rechaza por nombre al no haberse medido en Metal.
-- Opciones de despliegue: exclusivamente el motor LLVQ (`cargo run --release -p llvq-llm --features cuda --bin chat`). No hay soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato de pesos es propietario.
-- Latencia y throughput: 133,3 tok/s tras prompt corto y 77,5 tok/s a 8.192 tokens de contexto en L40S con la configuración grouped; el prefill de 8.192 tokens ronda los 35 s.
+- VRAM estimada: 1,38 GB de pesos mas cache KV. A 8.192 tokens, la ruta `shipped` mueve unos 17 GB de cache por token, lo que domina el consumo de ancho de banda; la ruta `grouped` lee cada byte una sola vez.
+- GPU recomendada: NVIDIA L40S, la unica tarjeta con mediciones publicadas.
+- GPU consumer: cabe por memoria en tarjetas de 8 GB o superiores, pero no hay mediciones publicadas en RTX 4090, 3090 u otras.
+- Apple silicon: la configuracion `grouped` se rechaza explicitamente por nombre; la `shipped` funciona en Metal como reconstruccion densa.
+- Despliegue: motor propio `llvq` (Rust + CUDA) mediante `cargo run --release -p llvq-llm --features cuda --bin chat`. No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 133,3 tok/s tras prompt corto y 77,5 tok/s a 8.192 tokens con la configuracion `grouped`; 35,0 s de tiempo al primer token a 8.192, que la model card identifica como el cuello de botella pendiente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | GSM8K | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Qwen3-4B-LLVQ-Tetra (este) | 4B, 2,73 bits | 8.192 medidos | 63,37 | 82,49 | Apache 2.0 | LLVQ propietario |
-| Qwen3-4B AWQ w4g128 | 4B, 5,30 bits | no disponible | 68,14 | 89,01 | Apache 2.0 | safetensors/AWQ |
-| Qwen3-4B IQ2_XXS | 4B, 2,48 bits | no disponible | 39,78 | no evaluado | Apache 2.0 | GGUF |
-| Qwen3-4B FP16 | 4B, 16 bits | no disponible | 70,14 | 92,12 | Apache 2.0 | safetensors |
+| Modelo | Parametros | Bits/param | Bytes de pesos | MMLU | GSM8K | Licencia | Motor |
+|---|---|---|---|---|---|---|---|
+| Qwen3-4B-LLVQ-Tetra-served | 4B | 2,73 | 1,38 GB | 63,37 | 82,49 | apache-2.0 | llvq |
+| Qwen3-4B FP16 | 4B | 16,00 | 8,04 GB | 70,14 | 92,12 | apache-2.0 | vLLM y otros |
+| Qwen3-4B AWQ w4g128 | 4B | 5,30 | 2,67 GB | 68,14 | 89,01 | apache-2.0 | vLLM y otros |
+| Qwen3-4B IQ2_XXS | 4B | 2,48 | 1,25 GB | 39,78 | no puntuado | apache-2.0 | llama.cpp |
 
-Frente a IQ2_XXS, este formato gana 23,59 puntos de MMLU con solo 0,25 bits más por parámetro, a costa de requerir un motor dedicado. Frente a AWQ, pierde 4,76 puntos MMLU y 6,52 GSM8K, pero ocupa la mitad de espacio y no depende de ecosistemas estándar.
+La comparativa es interna al mismo modelo base: todas las filas parten de Qwen3-4B. Frente a IQ2_XXS, el esquema LLVQ obtiene 23,59 puntos mas de MMLU con 0,13 GB adicionales de pesos. Frente a AWQ, pierde 4,77 puntos de MMLU y 6,52 de GSM8K a cambio de reducir el peso un 48 %. La model card senala que vLLM sirve FP16 mas rapido que el motor `llvq`, por lo que la ventaja de esta cuantizacion es la huella de memoria, no la velocidad absoluta.
 
 ## Limitaciones y advertencias
 
-- La configuración grouped no es bit a bit: mueve los logits hasta 6,6e-2 y hay pasos aislados con desviaciones de hasta 13,13 en un logit sin explicación documentada.
-- Ningún benchmark de tarea (MMLU, GSM8K) se ha ejecutado bajo la configuración grouped; solo bajo la shipped.
-- El modelo solo declara inglés, aunque el base Qwen3-4B es multilingüe; no hay garantía de calidad en otros idiomas.
-- Riesgo de alucinación no cuantificado en la información disponible; la degradación de 6,77 puntos MMLU y 9,63 GSM8K respecto a FP16 sugiere mayor propensión a errores factuales y aritméticos.
-- Dependencia total del motor LLVQ: no hay integración con vLLM, llama.cpp, Ollama ni TGI, lo que limita el despliegue en infraestructuras estándar.
-- Las velocidades son de una única NVIDIA L40S en batch 1; no se han medido otros tamaños de batch ni otras GPUs.
-- En Apple Silicon solo funciona la configuración shipped, y como reconstrucción densa (sin la ventaja de memoria del formato comprimido).
-- El prefill de contextos largos (~35 s a 8.192 tokens) domina la latencia de la primera respuesta.
-- Licencia Apache 2.0 permite uso comercial, pero la viabilidad práctica depende de mantener un motor Rust/CUDA propio.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
+- La configuracion `grouped` no es bit a bit identica a la `shipped`: a partir de cinco tokens de contexto mueve los logits hasta 6,6e-2, con un caso aislado de 13,13 sin explicar.
+- No se ha ejecutado ningun benchmark de tarea bajo la configuracion `grouped`; los valores de MMLU y GSM8K corresponden a la configuracion `shipped`.
+- El modelo solo declara ingles; no hay evaluacion multilingue.
+- La cuantizacion a 2,73 bits degrada calidad de forma medible: 6,77 puntos de MMLU y 9,63 de GSM8K por debajo de FP16.
+- La licencia apache-2.0 cubre los pesos, pero el motor `llvq` es un proyecto separado en GitHub cuya licencia no se detalla en la informacion disponible.
+- El formato de pesos es propietario: no hay conversion a GGUF ni safetensors, lo que bloquea el uso en el ecosistema estandar.
+- La configuracion `grouped` solo se ha medido en una NVIDIA L40S con batch 1; no hay datos de batch mayor ni de otras GPU.
+- El tiempo al primer token a 8.192 tokens es de unos 35 s, lo que hace inviable el uso interactivo con contextos largos.
+- El repositorio se describe como "el que se mueve": la model card se reescribe cuando cambian las mediciones, por lo que las cifras pueden variar; el repositorio `sealed` es la referencia fija para reproducir resultados.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica; el comportamiento es el heredado de Qwen3-4B con la degradacion propia de la cuantizacion.
 
 ## Enlaces
 
-- Hugging Face (repositorio served): https://huggingface.co/Pier-Jean/Qwen3-4B-LLVQ-Tetra-served
-- Hugging Face (repositorio sealed, referencia de benchmarks): https://huggingface.co/Pier-Jean/Qwen3-4B-LLVQ-Tetra-sealed
+- Repositorio Hugging Face: https://huggingface.co/Pier-Jean/Qwen3-4B-LLVQ-Tetra-served
+- Repositorio sealed (referencia fija para reproducir mediciones): https://huggingface.co/Pier-Jean/Qwen3-4B-LLVQ-Tetra-sealed
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio del motor LLVQ: https://github.com/pjmalandrino/llvq
-- Paper referenciado: arXiv:2603.11021
+- Motor LLVQ en GitHub: https://github.com/pjmalandrino/llvq
+- Paper 1 (arXiv:2609.35465): https://arxiv.org/abs/2609.35465
+- Paper 2 (arXiv:2603.11021): https://arxiv.org/abs/2603.11021

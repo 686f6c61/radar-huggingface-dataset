@@ -2,96 +2,94 @@
 
 ## Resumen
 
-StrategicTechAI/madlad400-3b-mt-ct2-int8 es una conversion a CTranslate2 con cuantizacion int8 del modelo google/madlad400-3b-mt, un transformer encoder-decoder de tipo T5 desarrollado por Google Research para traduccion automatica multilingue. El modelo original forma parte de la familia MADLAD-400, entrenada sobre un corpus auditado de nivel documento que cubre aproximadamente 400 idiomas, y se publica bajo licencia Apache-2.0. Esta version concreta no modifica los pesos: solo cambia el formato de almacenamiento para reducir el tamano de 11 GB a unos 2,8 GB y permitir inferencia sin PyTorch, tanto en CPU como en GPU NVIDIA.
+MADLAD-400 3B MT es un modelo de traducción automática multilingüe desarrollado por Google, basado en la arquitectura T5 y entrenado para traducir entre aproximadamente 400 idiomas sin necesidad de especificar el idioma de origen. Este repositorio concreto, publicado por StrategicTechAI, contiene una conversión del modelo original a formato CTranslate2 con cuantización int8, reduciendo el tamaño de los pesos de unos 11 GB a aproximadamente 2,8 GB.
 
-La relevancia practica de esta ficha radica en el empaquetado: CTranslate2 ofrece un motor de inferencia optimizado que, segun el autor, alcanza unas 6,5 frases por segundo en texto periodistico con lotes de 8 sobre una RTX 3500 Ada (12 GB) usando int8_float16, frente a 2,4 frases por segundo del modelo original en bfloat16 con Transformers. El consumo de memoria se situa en torno a 4 GB en CPU o GPU.
+La relevancia de esta versión radica en que permite ejecutar un modelo de traducción de 3.000 millones de parámetros en CPU o en GPU NVIDIA sin necesidad de PyTorch, con un consumo de memoria de unos 3,5 GB en GPU (lote de 8) o 2,9 GB en RAM, y con una velocidad de entre 6,5 y 7,9 frases por segundo en GPU frente a 2,4-3,1 del modelo original en bfloat16. La calidad se mantiene muy cercana al original, con una pérdida media de 0,2 a 0,3 puntos COMET-22.
 
-El modelo traduce a unos 400 idiomas y no requiere declarar el idioma de origen: basta con anteponer una etiqueta de destino como `<2de>` o `<2ja>` al texto y cerrar la secuencia con `</s>`. Esta version esta pensada como motor "MADLAD-400 3B Lite" dentro del Universal Translator de StrategicTech.AI, pero los pesos y la licencia son de Google.
+El modelo se distribuye bajo licencia Apache-2.0, la misma del modelo base de Google, y está pensado para despliegues de traducción en producción donde el coste computacional y la huella de memoria sean críticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder tipo T5 (MADLAD-400) |
-| Parametros totales | 3B (aproximadamente, segun el modelo base google/madlad400-3b-mt) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el autor recomienda entradas de menos de unas 500 piezas y dividir textos largos por frases) |
-| Tipos de cuantizacion | int8 (pesos); en ejecucion admite int8 y int8_float16 |
-| Idiomas soportados | unos 400 idiomas en el modelo base; la model card declara en, ja, pt, es, fr, de, zh, ko y multilingual |
+| Parametros totales | 3B (aproximadamente 3.000 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la model card recomienda entradas de pocas frases, menos de ~500 piezas) |
+| Tipos de cuantizacion | int8 (pesos int8; compute_type int8_float16 en GPU, int8 en CPU) |
+| Idiomas soportados | Multilingüe, aproximadamente 400 idiomas; tags listados: en, ja, pt, es, fr, de, zh, ko |
 | Licencia | Apache-2.0 |
-| Formato de pesos | CTranslate2 (directorio con modelo convertido); incluye spiece.model, tokenizer.json, tokenizer_config.json, special_tokens_map.json, added_tokens.json y generation_config.json |
+| Formato de pesos | CTranslate2 (int8), con tokenizador SentencePiece (spiece.model) y tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer encoder-decoder con arquitectura T5, entrenado por Google Research sobre el corpus MADLAD-400, un dataset multilingue auditado de nivel documento que cubre aproximadamente 400 idiomas y que se describe en el paper arXiv:2309.04662. La model card de esta conversion no detalla el numero exacto de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; esa informacion corresponde al modelo original de Google y no se reproduce aqui.
+El modelo base MADLAD-400 3B MT de Google emplea una arquitectura Transformer encoder-decoder de tipo T5, entrenada sobre datos web multilingües auditados (MADLAD-400, arXiv:2309.04662). El modelo original está entrenado para traducción multilingüe con etiquetas de idioma destino en el formato `<2xx>` (código ISO 639-1), sin requerir la identificación explícita del idioma fuente.
 
-La innovacion de esta publicacion es exclusivamente de despliegue: la conversion a CTranslate2 con cuantizacion int8 reduce el peso en disco de unos 11 GB a unos 2,8 GB y elimina la dependencia de PyTorch en inferencia. El autor indica que la decodificacion voraz (`beam_size=1`) coincide con el comportamiento por defecto del modelo original. No se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Esta versión de StrategicTechAI no ha sido reentrenada: es una conversión directa del modelo original a CTranslate2 con cuantización int8, realizada con la herramienta `ctranslate2.converters.transformers` (CTranslate2 4.7.1, Transformers 4.57.6, PyTorch 2.8.0). No se han publicado detalles adicionales sobre el proceso de entrenamiento del modelo base en la información disponible (número exacto de tokens, composición del dataset, uso de RLHF/DPO), más allá de la referencia al paper de MADLAD-400.
 
 ## Capacidades
 
-- Traduccion automatica multilingue hacia aproximadamente 400 idiomas, con el idioma de destino indicado mediante una etiqueta `<2xx>` (codigo ISO 639-1) antepuesta al texto.
-- Deteccion implicita del idioma de origen: no es necesario declararlo en la entrada.
-- Traduccion entre pares de idiomas no ingleses (por ejemplo, es a de o en a ja), segun la cobertura del modelo base.
-- Procesamiento por frases y parrafos cortos; el autor recomienda entradas de menos de unas 500 piezas y dividir textos largos.
-- Decodificacion configurable: voraz (`beam_size=1`) o con haz (`beam_size` mayor), y longitud maxima de decodificacion ajustable (por defecto en el ejemplo, 512).
-- Ejecucion en CPU o GPU NVIDIA sin PyTorch, mediante CTranslate2.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito; es un modelo exclusivamente de traduccion.
+- Traducción automática multilingüe entre aproximadamente 400 idiomas, con etiqueta de idioma destino `<2xx>` y sin necesidad de indicar el idioma origen.
+- Traducción en ambos sentidos entre inglés y japonés, portugués, español, francés, alemán, chino y coreano (14 direcciones evaluadas).
+- Decodificación greedy (`beam_size=1`) como configuración por defecto, coincidiendo con el comportamiento del modelo original.
+- Procesamiento por lotes (`translate_batch`) para throughput elevado.
+- Ejecución en CPU o GPU NVIDIA sin dependencia de PyTorch.
+- No se mencionan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica: el modelo puede traducir parrafos y secciones de manuales a decenas de idiomas partiendo el texto por frases, lo que encaja con su recomendacion de entradas cortas y su licencia Apache-2.0 para uso comercial.
-- Localizacion de interfaces y cadenas de producto: al aceptar etiquetas de destino por segmento, se puede procesar un lote de cadenas cortas en una sola pasada con `translate_batch`, reduciendo coste frente a llamadas individuales.
-- Atencion al cliente multilingue: integrado en un backend de traduccion, permite responder en el idioma del usuario traduciendo mensajes de entrada y salida, con un consumo de unos 4 GB de memoria que cabe en servidores modestos.
-- Traduccion en entornos sin GPU: la version int8 funciona en CPU, lo que la hace adecuada para despliegues en contenedores ligeros o en el borde de la red donde no hay acelerador disponible.
-- Procesamiento por lotes de corpus: para traducir grandes volumenes de texto (por ejemplo, resenas o articulos) en pipelines offline, el rendimiento medido de unas 6,5 frases por segundo en una GPU de 12 GB permite estimar el throughput y planificar la capacidad.
-- Traduccion de contenido editorial y noticias: el ejemplo de la model card usa texto periodistico, y el modelo base esta entrenado con datos web de nivel documento, lo que lo hace apropiado para articulos y parrafos completos.
-- Traduccion multilingue en herramientas internas: al cubrir unos 400 idiomas con una sola etiqueta de destino, simplifica la logica de enrutamiento en aplicaciones que antes requeririan varios modelos por par de idiomas.
+- Traducción de noticias en tiempo real: el modelo procesa frases de noticias a 6,5-7,9 frases por segundo en GPU con int8, lo que permite alimentar pipelines de traducción de medios con latencia baja y sin infraestructura de GPU de gama alta.
+- Localización de documentación técnica: con soporte para más de 400 idiomas y etiquetas `<2xx>`, se puede traducir documentación de producto a múltiples idiomas destino dividiendo el texto por frases (entradas menores de ~500 piezas).
+- Subtitulado y transcripción multilingüe: la model card evalúa el modelo sobre transcripciones de Whisper medium (FLEURS), por lo que es adecuado para traducir transcripciones de audio en pipelines de subtitulado.
+- Atención al cliente multilingüe: integrado en un servicio backend CTranslate2, traduce mensajes entrantes y salientes en conversaciones con usuarios de distintos idiomas sin requerir detección previa del idioma origen.
+- Traducción en dispositivos con recursos limitados: al ejecutarse en CPU con ~2,9 GB de RAM y ~2 frases por segundo, es viable en servidores sin GPU o en entornos edge para volúmenes moderados.
+- Procesamiento por lotes de corpus: con `translate_batch` y lotes de 8, se pueden traducir grandes volúmenes de texto (por ejemplo, datasets de evaluación o contenidos de e-commerce) con un coste de memoria de ~3,5 GB en GPU.
+- Traducción de contenido generado por usuarios en plataformas: el modelo admite entradas cortas y decodificación greedy, adecuado para moderación o publicación multilingüe en foros y redes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la calidad se midio con el Translation Scorecard (COMET-22, chrF++, spBLEU) sobre NTREX-128, FLORES+ devtest y FLEURS en 14 direcciones entre ingles y japones, portugues, espanol, frances, aleman, chino y coreano, pero los resultados "se anadiran aqui" y no se incluyen.
+Resultados de la Translation Scorecard (COMET-22 / chrF++ / spBLEU) en 14 direcciones entre inglés y japonés, portugués, español, francés, alemán, chino y coreano, decodificación greedy, lote de 8:
 
-Los unicos datos de rendimiento disponibles son de velocidad y memoria, medidos por el autor en una RTX 3500 Ada (12 GB) con int8_float16:
+| Test set | Metrica | Original (bf16) | Este modelo (int8) | Frases/s, original → int8 |
+|---|---|---|---|---|
+| NTREX-128 | COMET-22 / chrF++ / spBLEU | 85,7 / 52,1 / 36,1 | 85,5 / 51,8 / 35,6 | 2,4 → 6,9 |
+| FLORES+ devtest | COMET-22 / chrF++ / spBLEU | 88,1 / 55,2 / 39,9 | 87,8 / 54,8 / 39,3 | 3,1 → 7,9 |
+| FLEURS (transcripciones Whisper medium) | COMET-22 / chrF++ / spBLEU | 85,2 / 51,7 / 34,6 | 85,0 / 51,5 / 34,2 | 3,1 → 7,3 |
 
-| Metrica | Esta version (CTranslate2 int8) | Modelo original (Transformers bfloat16) |
-|---|---|---|
-| Frases por segundo (texto periodistico, lotes de 8) | 6,5 | 2,4 |
-| Memoria necesaria | unos 4 GB (CPU o GPU) | no disponible |
-| Tamano en disco | unos 2,8 GB | unos 11 GB |
+La caída media de calidad es de 0,2 a 0,3 puntos COMET-22, con un máximo de 0,9 puntos en una sola dirección, dentro del ruido del test según el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 4 GB de memoria en GPU (int8_float16) segun el autor; en CPU, un consumo similar de RAM.
-- GPU recomendadas: cualquier GPU NVIDIA compatible con CTranslate2; el autor midio sobre una RTX 3500 Ada de 12 GB. No se especifican requisitos para A100 o H100.
-- Cabe en GPU de consumo: si, con 4 GB de memoria es viable en tarjetas de gama media con al menos esa VRAM; la model card no enumera modelos concretos.
-- Opciones de despliegue: CTranslate2 (libreria Python `ctranslate2`), con `device="auto"` y `compute_type` ajustable (`int8` en CPU, `int8_float16` en GPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: aproximadamente 6,5 frases por segundo en lotes de 8 sobre RTX 3500 Ada con int8_float16; no se publican latencias por frase ni datos en CPU.
+- VRAM estimada: ~3,5 GB en GPU con lote de 8 y `compute_type="int8_float16"`.
+- RAM en CPU: ~2,9 GB con cuantización int8.
+- GPU recomendadas: cualquier NVIDIA con al menos 4 GB de VRAM; mediciones realizadas en una NVIDIA RTX 3500 Ada laptop GPU (12 GB). No se han publicado mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM.
+- Opciones de despliegue: CTranslate2 (librería nativa del formato); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~6,5-7,9 frases/s en GPU (lote de 8, texto de noticias) y ~2 frases/s en CPU; el original en bfloat16 con Transformers rinde 2,4-3,1 frases/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Calidad (COMET-22, FLORES+ devtest) | Licencia | Formato |
 |---|---|---|---|---|---|
-| StrategicTechAI/madlad400-3b-mt-ct2-int8 | 3B | no disponible | unos 400 | Apache-2.0 | CTranslate2 int8 |
-| google/madlad400-3b-mt | 3B | no disponible | unos 400 | Apache-2.0 | Transformers (safetensors) |
-| Alternativas de traduccion de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| StrategicTechAI/madlad400-3b-mt-ct2-int8 | 3B | No disponible | 87,8 (media 14 direcciones) | Apache-2.0 | CTranslate2 int8 |
+| google/madlad400-3b-mt (original) | 3B | No disponible | 88,1 (media 14 direcciones) | Apache-2.0 | Safetensors / Transformers |
+| Otros modelos de traducción de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La unica comparacion con datos concretos es frente al modelo base original: misma arquitectura y pesos, pero esta version ocupa unos 2,8 GB frente a 11 GB y ejecuta 6,5 frente a 2,4 frases por segundo en la configuracion medida. No se dispone de informacion sobre otros modelos comparables en la documentacion proporcionada.
+La comparativa directa con el modelo original muestra una pérdida de 0,3 puntos COMET-22 en FLORES+ devtest a cambio de una reducción de tamaño de 11 GB a ~2,8 GB y una mejora de throughput de 2,5x a 3x. No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base se entreno con datos web; la propia model card remite a la ficha de google/madlad400-3b-mt para revisar sesgos y usos previstos antes de utilizarlo.
-- Riesgo de alucinacion y de traducciones incorrectas en idiomas con pocos recursos o en dominios especializados; no se han publicado metricas de calidad que permitan acotarlo.
-- Limitacion de longitud: el autor recomienda entradas de menos de unas 500 piezas y dividir textos largos por frases, lo que puede degradar la coherencia en documentos largos.
-- La model card declara solo ocho idiomas en el campo `language` (en, ja, pt, es, fr, de, zh, ko) aunque el modelo base cubre unos 400; la cobertura real fuera de esos idiomas no esta verificada en esta publicacion.
-- Requiere anteponer la etiqueta de destino `<2xx>` y cerrar la entrada con `</s>`; un uso incorrecto del formato produce salidas erroneas.
-- Licencia Apache-2.0, que permite uso comercial, pero los pesos son de Google y cualquier obligacion de atribucion debe respetarse segun la licencia original.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el mismo dia: no hay evidencia de uso en produccion ni validacion independiente de la conversion.
-- No se publican resultados de calidad (COMET, chrF++, spBLEU) pese a que la model card anuncia su publicacion futura.
+- Sesgos conocidos: el modelo base fue entrenado con datos web; la model card original de Google debe consultarse para usos previstos y limitaciones. No se detallan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no se han publicado datos específicos sobre alucinación en traducción para este modelo.
+- Limitaciones de contexto: la model card recomienda mantener las entradas en pocas frases (menos de ~500 piezas) y dividir textos largos por frases; no se especifica una longitud máxima de contexto.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se recomienda revisar la model card del modelo base de Google.
+- Caveats para producción: la cuantización int8 introduce una pérdida media de 0,2-0,3 puntos COMET-22 (máximo 0,9 en una dirección); el formato CTranslate2 requiere usar la librería CTranslate2 y no es directamente compatible con frameworks como vLLM o TGI.
+- El repositorio tiene muy pocas descargas (36) y ningún like, lo que indica un uso comunitario limitado y poca validación externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/StrategicTechAI/madlad400-3b-mt-ct2-int8
+- Repositorio Hugging Face: https://huggingface.co/StrategicTechAI/madlad400-3b-mt-ct2-int8
 - Modelo base: https://huggingface.co/google/madlad400-3b-mt
-- Paper MADLAD-400: https://arxiv.org/abs/2309.04662
-- CTranslate2: https://github.com/OpenNMT/CTranslate2
+- Paper MADLAD-400 (arXiv:2309.04662): https://arxiv.org/abs/2309.04662
+- CTranslate2 (GitHub): https://github.com/OpenNMT/CTranslate2
 - StrategicTech.AI: https://www.strategictech.ai

@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Michael-Lorenz es un repositorio publicado en Hugging Face por el usuario ML-The-AI-Engineer que, a pesar de estar etiquetado con términos propios de modelos de IA (agent-architecture, knowledge-graph, digital-twin, human-ai-collaboration), no contiene pesos de un modelo de lenguaje entrenado. La model card consiste en un perfil profesional de Michael Lorenz, M.Sc. en Energy & Environment Technology por el KIT, con enlaces a sus perfiles en GitHub, GitLab, Kaggle, LinkedIn, ORCID y otras plataformas, junto con material promocional sobre su posicionamiento en rankings de Crunchbase.
+Michael-Lorenz es un repositorio publicado en Hugging Face por el usuario ML-The-AI-Engineer que, segun su model card, funciona como perfil profesional y corpus de identidad digital de Michael Lorenz, ingeniero diplomado por el KIT con enfoque en tecnologia energetica y ambiental, IA y gemelos digitales. El repositorio no describe un modelo de lenguaje entrenado con pesos, arquitectura o datos de entrenamiento, sino un espacio de metadatos y documentacion personal con etiquetas relacionadas con baterias, sistemas cognitivos, arquitectura de agentes y ciencia abierta.
 
-El repositorio tiene un tamaño de 0.0 GB, cero descargas y un único "like", lo que confirma que no aloja artefactos de inferencia (safetensors, GGUF ni ningún otro formato de pesos). Se trata, por tanto, de un espacio de identidad digital y no de un modelo ejecutable. La licencia declarada es creativeml-openrail-m y el único idioma indicado es el inglés.
+El tamano del repositorio es de 0.0 GB y no se declara pipeline, arquitectura ni parametros, por lo que no es posible evaluarlo como modelo de IA en el sentido habitual. Su relevancia es limitada para desarrolladores e investigadores que buscan un modelo desplegable: se trata de un artefacto de identidad y documentacion, no de un checkpoint utilizable para inferencia.
 
-Desde el punto de vista de un desarrollador o investigador que evalúa modelos, este repositorio no es utilizable como modelo: no hay arquitectura, no hay tokenizador, no hay pipeline declarado y no hay benchmarks. La ficha que sigue documenta lo que sí está disponible y marca explícitamente como "no disponible" todo aquello que la información proporcionada no cubre.
+La licencia declarada es CreativeML OpenRAIL-M y el unico idioma indicado es ingles. El repositorio incluye un DOI (10.57967/hf/5836) y enlaces a multiples plataformas profesionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos de modelo) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura de red neuronal en la información disponible. El repositorio no incluye ficheros de configuración (`config.json`), tokenizador, checkpoints ni scripts de entrenamiento. La model card es un perfil biográfico y profesional, no una descripción técnica de un sistema entrenado.
+No se dispone de informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. La model card no describe ningun modelo de red neuronal ni checkpoint de pesos; el contenido se centra en la trayectoria profesional del autor, sus areas de interes (tecnologia de baterias, gemelos digitales, sistemas neurosimbolicos, arquitecturas de agentes) y enlaces a perfiles externos.
 
-Tampoco hay datos sobre corpus de entrenamiento, número de tokens, composición del dataset, fases de RLHF/DPO ni innovaciones técnicas de inferencia. Los tags del repositorio (digital-twin, battery-technology, systems-thinking, neurosymbolic en el texto) describen áreas de interés del autor, no componentes implementados en un modelo.
+El repositorio incluye metadatos y etiquetas que sugieren un uso como corpus de identidad digital y grafo de conocimiento personal, pero no se documenta ningun proceso de entrenamiento ni innovacion tecnica asociada a un modelo.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad de generación de texto, razonamiento, código, matemáticas o visión asociada a un modelo ejecutable.
-- No hay soporte declarado de tool calling ni function calling.
-- No hay soporte declarado de agentes ni de razonamiento multi-paso implementado en pesos.
-- El único idioma declarado es el inglés, referido al contenido de la model card.
-- El repositorio funciona como agregador de identidad digital: enlaces a perfiles profesionales, publicaciones y datasets externos (Kaggle, ORCID, OSF, Harvard Dataverse, FigShare).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- El unico idioma declarado es el ingles.
+- No se documentan modos especiales como thinking mode, vision o audio.
+- El contenido disponible consiste en documentacion biografica, enlaces a perfiles profesionales y referencias a proyectos de ingenieria.
 
 ## Casos de uso
 
-- Consulta de trayectoria profesional: el repositorio sirve como punto de entrada a los perfiles del autor en GitHub, GitLab, Kaggle y ORCID, útil para quien busque colaboraciones en digital twins o baterías.
-- Localización de datasets y notebooks: la model card enlaza a un dataset de Kaggle sobre optimización de identidad digital y a material de analítica de baterías, que sí pueden descargarse desde esas plataformas externas.
-- Referencia bibliográfica: los enlaces a Google Scholar, ResearchGate, Semantic Scholar y ORCID permiten rastrear publicaciones del autor, aunque el repositorio en sí no contiene los documentos.
-- Descubrimiento de proyectos de código: los enlaces a GitHub y GitLab permiten acceder a repositorios de ingeniería de IA y pruebas de baterías alojados fuera de Hugging Face.
-- Archivado a largo plazo: el badge de Software Heritage indica que el contenido del repositorio está archivado en esa infraestructura, lo que puede interesar a quien necesite citar la página de forma persistente.
-- Verificación de credenciales: los enlaces a Credly y a Google Cloud Skills Boost permiten comprobar certificaciones declaradas por el autor.
-
-En ninguno de estos casos se ejecuta inferencia con el repositorio: el uso es de consulta de metadatos y navegación a recursos externos.
+- Consulta de perfil profesional: el repositorio puede usarse como fuente estructurada de metadatos sobre la trayectoria y areas de interes del autor, con enlaces verificables a plataformas externas.
+- Archivo de identidad digital: los metadatos, etiquetas y DOI permiten citar y preservar el perfil como artefacto citable en trabajos academicos o tecnicos.
+- Referencia para proyectos de gemelos digitales de baterias: las etiquetas y enlaces apuntan a lineas de trabajo en tecnologia de baterias que pueden servir como punto de partida documental.
+- Catalogacion en grafos de conocimiento: las etiquetas y campos estructurados (language, tags, license, DOI) permiten indexar el repositorio en sistemas de gestion de conocimiento.
+- Trazabilidad de autor en ciencia abierta: el DOI y los enlaces a ORCID, OSF, OpenAlex y Software Heritage facilitan la verificacion de atribucion.
+- Documentacion de portafolio para colaboraciones: el repositorio agrupa enlaces a GitHub, GitLab, Kaggle y otras plataformas utiles para evaluar colaboraciones tecnicas.
 
 ## Benchmarks y rendimiento
 
@@ -52,48 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica, el repositorio no contiene pesos.
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica, no hay artefactos desplegables.
-- Latencia y throughput: no disponible.
+- No aplica: el repositorio no contiene pesos ni checkpoint de modelo, por lo que no requiere VRAM para inferencia.
+- No se identifican GPU recomendadas ni opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) porque no hay artefacto de modelo que servir.
+- No se dispone de datos de latencia ni throughput.
+- El tamano del repositorio es de 0.0 GB, coherente con la ausencia de pesos.
 
 ## Comparativa con modelos similares
 
-No procede una comparativa técnica con modelos de lenguaje, ya que el repositorio no es un modelo. A modo de contexto, se compara con otros tipos de artefacto que sí se publican en Hugging Face:
-
-| Aspecto | Michael-Lorenz | Modelo de lenguaje típico (p. ej. familia Llama/Qwen) | Dataset en Hugging Face |
-|---|---|---|---|
-| Contenido | Perfil profesional y enlaces | Pesos, config y tokenizador | Ficheros de datos y scripts de carga |
-| Ejecutable en inferencia | No | Sí | No (se usa para entrenamiento/evaluación) |
-| Tamano del repo | 0.0 GB | Decenas a cientos de GB | Variable |
-| Licencia | creativeml-openrail-m | Variable (Llama, Apache-2.0, etc.) | Variable |
-| Benchmarks publicados | No | Habitualmente sí | No aplica |
+No disponible. El repositorio no es un modelo de lenguaje comparable con checkpoints de la misma categoria; no se identifican alternativas equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo ejecutable: no puede cargarse con `transformers`, `vLLM`, `llama.cpp` ni `Ollama`.
-- Las etiquetas del repositorio (agent-architecture, knowledge-graph, artificial-intelligence) pueden inducir a error en búsquedas automáticas, ya que sugieren un modelo de IA que no existe en el contenido.
-- La model card incluye afirmaciones promocionales sobre rankings (por ejemplo, "Global Rank #125" en Crunchbase) que no son verificables desde el propio repositorio y que no constituyen métricas técnicas.
-- La licencia creativeml-openrail-m está pensada para modelos generativos; su aplicación a un perfil de identidad digital es atípica y conviene revisar sus términos antes de cualquier reutilización comercial del contenido.
-- El único idioma declarado es el inglés; no hay evidencia de capacidades multilingües.
-- No hay información sobre sesgos, alucinación o comportamiento en producción porque no hay sistema que evaluar.
-- Para uso en producción, este repositorio debe descartarse como componente de software y tratarse únicamente como fuente de metadatos y enlaces externos.
+- No es un modelo de IA desplegable: no contiene arquitectura, pesos ni pipeline declarados.
+- La model card incluye afirmaciones de posicionamiento (por ejemplo, un ranking global en Crunchbase) que no son verificables con los datos tecnicos del repositorio y deben tratarse con cautela.
+- El contenido mezcla documentacion profesional con afirmaciones promocionales, lo que reduce su valor como ficha tecnica de un modelo.
+- La licencia CreativeML OpenRAIL-M impone restricciones de uso derivadas de su clausula de uso responsable; conviene revisarlas antes de cualquier reutilizacion comercial.
+- El idioma declarado es unicamente ingles; no hay soporte multilingue documentado.
+- No hay evidencia de evaluacion tecnica, benchmarks ni validacion por terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ML-The-AI-Engineer/Michael-Lorenz
-- Software Heritage (archivo del repositorio): https://archive.softwareheritage.org/browse/origin/directory/?origin_url=https://huggingface.co/ML-The-AI-Engineer/Michael-Lorenz
-- Kaggle (dataset citado en la model card): https://www.kaggle.com/writeups/mltheaiengineer/digital-id-optimization-crunchbase-global-top-500
+- DOI: https://doi.org/10.57967/hf/5836
+- Software Heritage: https://archive.softwareheritage.org/browse/origin/directory/?origin_url=https://huggingface.co/ML-The-AI-Engineer/Michael-Lorenz
 - Crunchbase: https://www.crunchbase.com/person/michael-lorenz-6fb0
 - GitHub personal: https://github.com/MICHAEL-L0RENZ
-- GitHub organización: https://github.com/ML-The-AI-Engineer
+- GitHub organizacion: https://github.com/ML-The-AI-Engineer
 - GitLab: https://gitlab.com/MichaelLorenz
 - GitLab Pages: https://michael-lorenz.gitlab.io/
 - GitLab Forum: https://forum.gitlab.com/u/michaellorenz/
 - Kaggle: https://www.kaggle.com/mltheaiengineer
+- Kaggle writeup: https://www.kaggle.com/writeups/mltheaiengineer/digital-id-optimization-crunchbase-global-top-500
 - Lovable: https://lovable.dev/@michaellorenz
-- Lovable (producto): https://lovable.dev/products/michaellorenz
+- Lovable producto: https://lovable.dev/products/michaellorenz
 - Google Developer Profile: https://developers.google.com/profile/u/michaellorenz
 - Google Cloud Skills Boost: https://www.cloudskillsboost.google/public_profiles/ad995a21-5bb3-4e9a-9a07-f2f22fe4c0fa
 - Microsoft Learn: https://learn.microsoft.com/de-de/users/artificial-intelligence
@@ -110,5 +100,5 @@ No procede una comparativa técnica con modelos de lenguaje, ya que el repositor
 - Harvard Dataverse: https://dataverse.harvard.edu/dataverse/michaellorenz
 - FigShare: https://figshare.com/authors/Michael_Lorenz/22965043
 - Open Science Framework: https://osf.io/wnxq9/
-- Credly: https://www.credly.com/users/michaellorenz
-- LinkedIn: https://www.linkedin.com/in/michael-lorenz-battery-and-ai/
+- OpenAlex: https://openalex.org/authors/A5122386195
+- EUPONS: https://eupons.eu/experten/lorenz/

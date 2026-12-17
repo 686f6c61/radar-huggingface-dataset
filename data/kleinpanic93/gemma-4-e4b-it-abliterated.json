@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "kleinpanic93/Gemma-4-E4B-IT-Abliterated",
+  "slug": "kleinpanic93-gemma-4-e4b-it-abliterated",
+  "author": "kleinpanic93",
+  "url": "https://huggingface.co/kleinpanic93/Gemma-4-E4B-IT-Abliterated",
+  "created_at": "2026-12-17T03:05:58.000Z",
+  "updated_at": "2026-12-17T03:16:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "e4b",
+    "abliterated",
+    "uncensored",
+    "not-for-all-audiences",
+    "bf16",
+    "conversational",
+    "base_model:google/gemma-4-E4B-it",
+    "base_model:finetune:google/gemma-4-E4B-it",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7996156490,
+  "parameters_human": "8.00B",
+  "storage_bytes": 16024752280,
+  "storage_human": "16.0 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E4B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K (1319 questions)",
+      "metric": "Accuracy (original 88.5)",
+      "value": 89
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (541 questions)",
+      "metric": "Strict prompt accuracy (original 85.6)",
+      "value": 84.8
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (1400 questions)",
+      "metric": "Accuracy (original 66.6)",
+      "value": 65.4
+    }
+  ],
+  "sources": []
+}

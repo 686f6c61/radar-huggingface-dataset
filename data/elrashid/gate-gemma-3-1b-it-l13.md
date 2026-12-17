@@ -2,85 +2,85 @@
 
 ## Resumen
 
-`elrashid/gate-gemma-3-1b-it-l13` es un clasificador de seguridad (guardrail) construido sobre el modelo base `google/gemma-3-1b-it`. No es un modelo generativo autónomo, sino una "puerta" (gate) que evalúa la probabilidad de que un prompt sea dañino a partir exclusivamente del texto de entrada, antes de que el modelo generativo produzca ninguna respuesta. El autor es elrashid y el artefacto se publica bajo licencia MIT, con acceso restringido (gated) en Hugging Face.
+`elrashid/gate-gemma-3-1b-it-l13` es un modelo derivado de `google/gemma-3-1b-it` por el usuario elrashid, orientado a tareas de guardrail y clasificacion de prompts mediante tecnicas de interpretabilidad (sparse autoencoder) y cuantizacion. Segun las etiquetas del repositorio, se trata de un ajuste fino del modelo base de Gemma 3 con 1.000 millones de parametros, especializado en seguridad de IA y clasificacion de entradas.
 
-La técnica subyacente combina un autoencoder disperso (sparse autoencoder, SAE) entrenado sobre el flujo residual (residual stream) de la capa 13 de Gemma 3 1B IT con una regresión logística que opera sobre las características del SAE. El resultado es una puntuación P(harmful) calculada únicamente a partir del prompt, lo que permite filtrar entradas antes de la inferencia generativa. El modelo base es un transformer de 1.000 millones de parámetros de Google con ventana de contexto de 32.000 tokens.
+El modelo se distribuye como un repositorio restringido (gated) en Hugging Face bajo un acuerdo de acceso para uso en investigacion (`research-use-access-agreement`), lo que limita su uso comercial sin autorizacion explicita. El repositorio figura con un tamano de 0,0 GB y sin descargas ni likes, lo que sugiere un proyecto de investigacion incipiente o de publicacion minima.
 
-Su relevancia radica en el enfoque de interpretabilidad aplicada a seguridad: en lugar de un clasificador opaco de extremo a extremo, usa representaciones internas del modelo (features del SAE) como señal de clasificación, lo que facilita el análisis de qué activaciones se asocian a contenido dañino. Es un componente de pipeline, no un sustituto del modelo generativo.
+Su relevancia radica en el enfoque: aplicar interpretabilidad mecanica (sparse autoencoders sobre capas intermedias, presumiblemente la capa 13 por el sufijo `l13`) para construir un mecanismo de control de prompts sobre un modelo pequeno y desplegable en hardware modesto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador logístico sobre features de sparse autoencoder del residual stream de la capa 13 de Gemma 3 1B IT |
-| Parámetros totales | No disponible (el artefacto es un clasificador sobre un modelo base de 1B; el repo ocupa 0.0 GB) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.000 tokens (heredada del modelo base Gemma 3 1B IT) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | No disponible |
+| Arquitectura | Transformer derivado de Gemma 3 (no se detalla configuracion interna) |
+| Parametros totales | 1.000 millones (heredados de `google/gemma-3-1b-it`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Cuantizacion mencionada en tags; no se especifican formatos ni bit-width |
+| Idiomas soportados | No disponibles |
+| Licencia | research-use-access-agreement (acceso restringido) |
+| Formato de pesos | No disponible (tamano del repo: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El componente central es un sparse autoencoder entrenado sobre las activaciones del flujo residual de la capa 13 de `google/gemma-3-1b-it`. El SAE descompone esas activaciones en un conjunto disperso de características interpretables. Sobre esas características se ajusta una regresión logística que produce la probabilidad de que el prompt sea dañino. La decisión se toma solo con el prompt, sin generar respuesta, lo que reduce coste y latencia frente a guardrails basados en generación.
+El modelo parte de `google/gemma-3-1b-it`, un transformer decoder-only de 1.000 millones de parametros ajustado para instrucciones. Sobre esa base, el autor aplica un ajuste fino orientado a clasificacion de prompts y funciones de guardrail, segun las etiquetas `ai-safety`, `guardrail` y `prompt-classification`.
 
-No se dispone de información sobre el número de tokens de entrenamiento del SAE ni del clasificador, la composición del dataset de prompts etiquetados como dañinos/benignos, ni si se aplicaron técnicas de calibración o regularización específicas. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal; el interés técnico está en el uso de features de SAE como espacio de representación para clasificación de seguridad.
+Las etiquetas `sparse-autoencoder` e `interpretability` indican que el entrenamiento o la construccion del gate se apoya en autoencoders dispersos para identificar y controlar caracteristicas internas del modelo, probablemente en la capa 13 (sufijo `l13`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detalla si el gate opera como clasificador binario de seguridad o como mecanismo de filtrado a nivel de activaciones.
 
 ## Capacidades
 
-- Clasificación de prompts en dañino/benigno mediante puntuación P(harmful) calculada solo a partir de la entrada.
-- Funciona como guardrail de entrada (input filter) previo a la generación del modelo base.
-- Aprovecha features interpretables del SAE, lo que permite inspeccionar qué activaciones contribuyen a la decisión.
-- Compatible con el modelo base Gemma 3 1B IT, que aporta soporte multilingüe y contexto de 32.000 tokens.
-- No genera texto: no tiene capacidad de razonamiento, código, matemáticas ni tool calling por sí mismo.
-- No soporta agentes ni multi-step reasoning de forma nativa; es un componente de decisión puntual.
+- Clasificacion de prompts con fines de seguridad (guardrail) segun las etiquetas del repositorio.
+- Generacion de texto y seguimiento de instrucciones heredados del modelo base Gemma 3 1B IT.
+- Analisis de caracteristicas internas mediante sparse autoencoders (interpretabilidad mecanica).
+- Soporte de cuantizacion para reducir huella de memoria (mencionado en tags, sin detalles).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling, agentes y modo de razonamiento extendido: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Filtrado previo en pipelines de atención al cliente: evaluar cada mensaje entrante con el gate antes de pasarlo al modelo generativo, bloqueando prompts dañinos sin coste de generación.
-- Moderación de contenido en aplicaciones de chat: integrar el clasificador como paso previo en la API para rechazar entradas tóxicas o de jailbreak con una puntuación numérica auditable.
-- Investigación en interpretabilidad de seguridad: analizar qué features del SAE de la capa 13 correlacionan con contenido dañino y publicar mapas de activación.
-- Evaluación comparativa de guardrails: usar el gate como baseline interpretable frente a clasificadores opacos en experimentos de robustez.
-- Protección de sistemas de agentes: colocar el gate en la entrada de un orquestador de agentes para descartar instrucciones maliciosas antes de que lleguen a herramientas externas.
-- Docencia y formación en AI safety: ilustrar cómo un SAE y una regresión logística simple pueden construir un clasificador de seguridad sobre representaciones internas de un LLM pequeño.
+- Filtrado de prompts en pipelines de LLM: el modelo puede actuar como primera capa de un sistema de moderacion, clasificando entradas antes de enviarlas a un modelo mayor y reduciendo coste y riesgo.
+- Investigacion en interpretabilidad mecanica: permite estudiar caracteristicas activadas en la capa 13 mediante sparse autoencoders sobre un modelo pequeno y reproducible.
+- Evaluacion de tecnicas de guardrail basadas en activaciones: util como banco de pruebas para comparar gates construidos con SAE frente a clasificadores tradicionales.
+- Despliegue en entornos con recursos limitados: al derivar de un modelo de 1B, puede ejecutarse en GPU de consumo para tareas de clasificacion en tiempo real.
+- Auditoria de seguridad de aplicaciones conversacionales: integrado como paso previo a un chatbot, permite registrar y bloquear prompts con patrones de riesgo.
+- Docencia y formacion en seguridad de IA: sirve como ejemplo practico de como combinar cuantizacion, SAE y ajuste fino para construir un guardrail.
+- Prototipado de politicas de contenido: permite iterar sobre criterios de aceptacion o rechazo de prompts sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El clasificador en sí es una regresión logística sobre features de SAE: requisitos mínimos de cómputo, apto para CPU.
-- Para extraer las activaciones de la capa 13 se necesita ejecutar hacia delante el modelo base Gemma 3 1B IT: aproximadamente 2-3 GB de VRAM en fp16, menos con cuantización de 8 o 4 bits.
-- Cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4090; también en CPU con latencia mayor.
-- Opciones de despliegue: transformers para la extracción de activaciones; el clasificador puede servirse con cualquier framework de inferencia ligera (scikit-learn, ONNX Runtime) una vez extraídas las features.
-- Latencia y throughput: no disponibles en la documentación publicada.
+- VRAM estimada para inferencia: alrededor de 2-3 GB en FP16 para un modelo de 1B; aproximadamente 1 GB o menos con cuantizacion de 4 bits (estimacion general, no confirmada en la ficha).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090 o superiores son suficientes.
+- Cabe en GPU de consumo: si, previsiblemente en la mayoria de GPU consumer con 4 GB o mas.
+- Opciones de despliegue: no se especifican en la informacion proporcionada; al derivar de Gemma 3, cabria esperar compatibilidad con llama.cpp, Ollama, vLLM y TGI, pero no esta confirmado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| elrashid/gate-gemma-3-1b-it-l13 | Guardrail sobre SAE de capa 13 | Clasificador + base 1B | 32.000 | MIT | Gated en HF |
-| Llama Guard (Meta) | Clasificador de seguridad generativo | 8B (variantes) | 4.096-8.192 | Llama license | Abierto en HF |
-| ShieldGemma (Google) | Clasificador de seguridad generativo | 2B, 9B, 27B | 8.192 | Gemma license | Abierto en HF |
-| google/gemma-3-1b-it | LLM generativo base | 1B | 32.000 | Gemma license | Abierto en HF |
+| elrashid/gate-gemma-3-1b-it-l13 | 1B | No disponible | Guardrail + SAE | research-use-access-agreement | Gated en HF |
+| google/gemma-3-1b-it | 1B | No disponible en esta ficha | Modelo base instruccional | Gemma Terms of Use | Abierto en HF |
+| Llama Guard (familia) | 1B-8B segun version | No disponible | Guardrail de prompts y respuestas | Llama Community License | Abierto en HF |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La comparativa se limita a modelos de la misma categoria (guardrails pequenos o base de 1B). No se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Solo evalúa el prompt: no inspecciona la respuesta generada, por lo que no cubre salidas dañinas producidas por el modelo.
-- La calidad del gate depende del SAE y del dataset de entrenamiento del clasificador, cuyos detalles no están documentados.
-- No hay información sobre sesgos, tasas de falsos positivos/negativos ni robustez frente a ataques de jailbreak.
-- Idiomas soportados no especificados; el comportamiento en castellano u otros idiomas distintos del inglés no está garantizado.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la integración automatizada.
-- Licencia MIT para el artefacto, pero el modelo base Gemma 3 1B IT está sujeto a la licencia de Gemma, con sus propias restricciones de uso comercial.
-- Repo de 0.0 GB: conviene verificar que los pesos y artefactos estén efectivamente disponibles antes de desplegar en producción.
-- Sin benchmarks publicados: no se puede avalar su eficacia frente a alternativas establecidas como Llama Guard o ShieldGemma.
+- Licencia restrictiva: `research-use-access-agreement` implica que el uso comercial requiere autorizacion; no es apto para produccion sin revisar los terminos.
+- Acceso gated: requiere solicitar acceso y aceptar condiciones en Hugging Face, lo que complica la integracion automatizada.
+- Repositorio sin pesos publicados visibles (tamano 0,0 GB): no se puede verificar la disponibilidad real de los archivos de modelo.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de eficacia como guardrail.
+- Riesgo de alucinacion y falsos positivos/negativos en clasificacion: al derivar de un modelo de 1B, la precision en tareas de seguridad puede ser limitada.
+- Idiomas soportados no documentados: no se garantiza cobertura multilingue.
+- Proyecto de autor individual sin validacion externa conocida: conviene tratarlo como prototipo de investigacion.
+- No se detalla el mecanismo exacto del gate ni como se integra en un pipeline, lo que dificulta su evaluacion tecnica.
 
 ## Enlaces
 
-- [Hugging Face: elrashid/gate-gemma-3-1b-it-l13](https://huggingface.co/elrashid/gate-gemma-3-1b-it-l13)
-- [Hugging Face: google/gemma-3-1b-it](https://huggingface.co/google/gemma-3-1b-it)
-- DOI: 10.57967/hf/9435
+- Hugging Face: https://huggingface.co/elrashid/gate-gemma-3-1b-it-l13
+- DOI asociado: doi:10.57967/hf/9435
+- Modelo base: https://huggingface.co/google/gemma-3-1b-it

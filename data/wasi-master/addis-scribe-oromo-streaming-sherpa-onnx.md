@@ -2,49 +2,47 @@
 
 ## Resumen
 
-Addisscribe Oromo Streaming para sherpa-onnx es un artefacto de despliegue derivado de `addisai/addis-scribe-oromo-streaming`, un modelo de reconocimiento automatico del habla (ASR) en modo streaming para el idioma oromo. Lo publica el usuario `wasi-master` y no es un modelo entrenado de cero, sino una exportacion del modelo base de Addis AI realizada con el exportador Nemotron 3.5 de sherpa-onnx, con cuantizacion int8 y un tamano de chunk de 320 ms, pensada para integrarse en el teclado offline WM Keyboard.
+`addis-scribe-oromo-streaming-sherpa-onnx` es una exportación a ONNX del modelo de reconocimiento automático del habla (ASR) `addisai/addis-scribe-oromo-streaming`, orientado al idioma oromo (Oromiffa). El modelo original ha sido desarrollado por Addis AI y esta versión ha sido convertida por el usuario `wasi-master` mediante el exportador Nemotron 3.5 de sherpa-onnx, con cuantización int8 y un tamaño de fragmento (chunk) de 320 ms.
 
-El problema que resuelve es concreto: permitir dictado por voz en oromo sin conexion y con baja latencia, empaquetando el modelo en un formato que la libreria sherpa-onnx puede consumir directamente (ONNX con metadatos de streaming). Al estar cuantizado a int8 y segmentado en chunks de 320 ms, esta pensado para ejecucion en dispositivos con recursos limitados, no para servidores de altas prestaciones.
+La exportación está pensada para su uso en WM Keyboard con la variante Offline Sherpa, es decir, para reconocimiento de voz en streaming sin conexión a red. El prompt propio del modelo (índice 59) actúa como `auto_prompt_id` del encoder, de modo que no es necesario configurar el idioma en el flujo de audio.
 
-La relevancia es doble: por un lado, cubre una lengua de bajos recursos (oromo) con un modelo de reconocimiento en streaming, un caso poco frecuente en el ecosistema open source; por otro, demuestra el flujo de exportacion de modelos ASR a sherpa-onnx como via practica para llevar investigacion a produccion en el borde. La informacion publica disponible sobre arquitectura interna, datos de entrenamiento y metricas es muy escasa: la model card se limita a describir el proceso de exportacion.
+Su relevancia radica en que cubre un idioma de bajos recursos (oromo) con un formato ONNX ligero (0,7 GB de repositorio) y cuantización int8, lo que facilita el despliegue en dispositivos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: addisai/addis-scribe-oromo-streaming; exportado con el exportador Nemotron 3.5 de sherpa-onnx) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (procesa audio en chunks de 320 ms) |
+| Arquitectura | No disponible (modelo ASR de streaming exportado con el exportador Nemotron 3.5 de sherpa-onnx) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (ventana de audio en streaming con fragmentos de 320 ms) |
 | Tipos de cuantizacion | int8 |
-| Idiomas soportados | oromo (el prompt propio del modelo, indice 59, actua como `auto_prompt_id` del encoder; no requiere fijar idioma en el stream) |
-| Licencia | openmdw-1.1 (etiquetada como `other` en el repo, con enlace a https://openmdw.ai/license/1-1/) |
-| Formato de pesos | ONNX (formato nativo de sherpa-onnx) |
+| Idiomas soportados | Oromo (Oromiffa) |
+| Licencia | openmdw-1.1 (etiquetada como `other` en el repo) |
+| Formato de pesos | ONNX (librería sherpa-onnx) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura interna del modelo base `addisai/addis-scribe-oromo-streaming` en la documentacion proporcionada. Por el nombre y el uso del exportador Nemotron 3.5 de sherpa-onnx, se trata de un modelo ASR de tipo streaming con encoder y decoder, pero no se confirman detalles como el numero de capas, la dimension de los embeddings, el tipo de atencion ni el mecanismo exacto de streaming.
+No se dispone de información detallada sobre la arquitectura interna del modelo base `addisai/addis-scribe-oromo-streaming`. La model card indica únicamente que se ha exportado con el exportador Nemotron 3.5 de sherpa-onnx, lo que sugiere una arquitectura de encoder-decoder o similar compatible con dicho exportador, pero no se especifica el tipo exacto (transformer, conformer, etc.).
 
-Respecto al entrenamiento, la model card indica unicamente que todo el entrenamiento fue realizado por Addis AI. No se especifican el volumen de horas de audio, la composicion del dataset, si hubo aumentacion de datos ni si se aplicaron tecnicas de ajuste fino supervisado o alineacion. La aportacion de esta publicacion es la exportacion: se tomo el checkpoint `75d604dfd2cd4e9b03665e017a9126112881cd4d` del modelo base y se convirtio a ONNX con cuantizacion int8 y chunk de 320 ms mediante el exportador Nemotron 3.5 de sherpa-onnx, dejando fijado el prompt propio del modelo (indice 59) como `auto_prompt_id` del encoder para que no sea necesario seleccionar idioma en cada stream.
+El entrenamiento original fue realizado íntegramente por Addis AI. No se proporcionan datos sobre el número de tokens de audio, la composición del dataset, técnicas de aumento de datos ni si se aplicó algún tipo de ajuste posterior. La exportación se realizó en el commit `75d604dfd2cd4e9b03665e017a9126112881cd4d` del modelo base, con cuantización int8 y fragmentos de 320 ms, y con el prompt del modelo (índice 59) configurado como `auto_prompt_id` del encoder.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en oromo en modo streaming, con procesamiento por chunks de 320 ms.
-- Funcionamiento offline: al estar empaquetado para sherpa-onnx, no requiere servicios en la nube.
-- Inferencia cuantizada a int8, orientada a dispositivos con recursos limitados.
-- Seleccion de idioma implicita: el prompt propio del modelo (indice 59) se usa como `auto_prompt_id`, por lo que no hay que configurar el idioma en cada stream.
-- Integracion directa con la libreria sherpa-onnx y con aplicaciones que la embeben, como el teclado WM Keyboard en su modo Offline Sherpa.
-- No se documentan capacidades de traduccion, diarizacion de hablantes, deteccion de palabras clave, puntuacion automatica ni salida con marcas de tiempo.
+- Reconocimiento automático del habla (ASR) en streaming para el idioma oromo.
+- Procesamiento de audio por fragmentos de 320 ms, adecuado para transcripción en tiempo real.
+- Funcionamiento offline (sin conexión a red), según la integración con WM Keyboard Offline Sherpa.
+- Selección automática de idioma mediante el prompt interno del encoder (`auto_prompt_id` en el índice 59), sin necesidad de configurar el idioma en el flujo.
+- No se documentan capacidades de traducción, diarización, puntuación, marcas de tiempo ni tool calling.
 
 ## Casos de uso
 
-- Dictado por voz offline en el teclado WM Keyboard: el modelo se carga en la app y transcribe el audio del microfono en streaming con chunks de 320 ms, permitiendo escribir en oromo sin conexion a internet ni enviar audio a servidores externos.
-- Aplicaciones de notas de voz en oromo para moviles de gama baja: la cuantizacion int8 y el formato ONNX reducen el peso del modelo (repo de 0,7 GB) y el consumo de memoria, lo que facilita su ejecucion en dispositivos modestos.
-- Subtitulado en directo de reuniones o clases en oromo: el modo streaming permite ir emitiendo transcripciones parciales a medida que se habla, con una latencia acotada por el tamano de chunk.
-- Asistentes de voz embebidos: al integrarse en sherpa-onnx, puede formar parte de un pipeline local de reconocimiento de comandos o de entrada de texto por voz en aplicaciones de escritorio y moviles.
-- Investigacion en ASR de bajos recursos: sirve como referencia reproducible para estudiar el comportamiento de un modelo de oromo en streaming y comparar variantes de cuantizacion y chunk.
-- Prototipos de accesibilidad: transcripcion en tiempo real de conversaciones para personas con dificultades auditivas en entornos sin conectividad, siempre que el dispositivo pueda ejecutar el modelo.
-- Evaluacion de pipelines de despliegue en el borde: util para medir latencia y consumo en distintas plataformas (Android, Linux embebido) antes de adoptar el modelo base en un producto.
+- Dictado por voz en teclados móviles: el modelo está específicamente exportado para WM Keyboard con Offline Sherpa, de modo que se puede integrar en un teclado para transcribir dictado en oromo sin conexión.
+- Transcripción offline en dispositivos sin conectividad: al ser un modelo ONNX cuantizado a int8 y de tamaño reducido (0,7 GB de repositorio), es adecuado para aplicaciones de campo o zonas con cobertura limitada.
+- Subtitulado o transcripción de audio en tiempo real: los fragmentos de 320 ms permiten emitir texto parcial conforme llega el audio.
+- Aplicaciones de accesibilidad: transcripción de voz a texto para usuarios con dificultades de escritura en oromo.
+- Procesamiento de audio en el borde (edge computing): el formato ONNX permite ejecutar el modelo en dispositivos con CPU sin GPU dedicada.
+- Investigación lingüística en idiomas de bajos recursos: sirve como punto de partida para experimentos de ASR en oromo y para comparar con otros modelos del mismo idioma.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +50,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 0,7 GB y los pesos estan cuantizados a int8, por lo que la huella de memoria deberia ser del orden de cientos de MB, pero no se confirma el consumo real en ejecucion.
-- GPU recomendadas: no disponibles. El modelo esta pensado para sherpa-onnx, que prioriza ejecucion en CPU y en dispositivos embebidos; no se documenta soporte ni rendimiento en GPU.
-- Compatibilidad con GPU de consumo: no confirmada. El caso de uso declarado (teclado offline) sugiere ejecucion en CPU de moviles y equipos de escritorio.
-- Opciones de despliegue: sherpa-onnx es la via documentada (libreria `sherpa-onnx` y aplicaciones que la integran, como WM Keyboard). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que ademas no son herramientas orientadas a ASR.
-- Latencia y throughput estimados: no disponibles. El unico dato objetivo es el tamano de chunk de 320 ms, que condiciona la granularidad de la salida en streaming.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,7 GB y los pesos están cuantizados a int8, por lo que el consumo de memoria debería ser inferior a 1 GB.
+- GPU recomendadas: no disponible; el modelo está orientado a ejecución en CPU mediante sherpa-onnx.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño reducido y la cuantización int8, aunque no se especifican modelos concretos.
+- Opciones de despliegue: sherpa-onnx (librería principal), con integración en WM Keyboard Offline Sherpa; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones internas suficientes para establecer una comparativa rigurosa con otros modelos ASR en oromo o con otras exportaciones de sherpa-onnx. Como referencia de categoria, se indica lo siguiente:
-
-| Modelo | Tipo | Idioma | Formato | Licencia | Datos de rendimiento |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| addis-scribe-oromo-streaming-sherpa-onnx (este) | ASR streaming, int8 | oromo | ONNX (sherpa-onnx) | openmdw-1.1 | no disponibles |
-| addisai/addis-scribe-oromo-streaming (modelo base) | ASR streaming | oromo | no disponible | no disponible en la informacion proporcionada | no disponibles |
-| Otros modelos ASR multilingues de sherpa-onnx | ASR streaming | varios | ONNX | variable | no comparados por falta de datos |
+| addis-scribe-oromo-streaming-sherpa-onnx | No disponible | No disponible | Oromo | openmdw-1.1 | Hugging Face (ONNX) |
+| addisai/addis-scribe-oromo-streaming | No disponible | No disponible | Oromo | No disponible | Hugging Face (modelo base) |
+| Otros modelos ASR para oromo | No disponible | No disponible | Oromo | No disponible | No disponible |
 
-No disponible una comparativa cuantitativa con alternativas.
+No se dispone de información sobre modelos comparables de la misma categoría (ASR en streaming para oromo) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La informacion publica es minima: no hay datos de arquitectura, parametros, dataset de entrenamiento ni metricas, lo que impide evaluar su calidad de forma objetiva antes de desplegarlo.
-- Riesgo de alucinacion y de errores de transcripcion: como todo modelo ASR, puede producir palabras plausibles que no se han dicho, especialmente con ruido de fondo, acentos no representados en el entrenamiento o audio de baja calidad.
-- Cobertura limitada a oromo: el prompt propio del modelo esta fijado como `auto_prompt_id`, de modo que no se debe esperar un comportamiento multilingue ni cambiar de idioma en el stream.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos dialectales, de genero o de edad en el reconocimiento.
-- Licencia openmdw-1.1: es una licencia con condiciones propias; antes de un uso comercial es necesario revisar el texto en https://openmdw.ai/license/1-1/ y confirmar que el uso previsto esta permitido.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de adopcion ni de validacion por parte de la comunidad.
-- Dependencia de sherpa-onnx: el artefacto esta atado a esa libreria y a su version del exportador Nemotron 3.5; cambios de version pueden afectar a la compatibilidad.
-- No se documentan mecanismos de puntuacion, mayusculas, marcas de tiempo ni diarizacion, por lo que la salida puede requerir postprocesado.
+- Sesgos conocidos: no disponible; al ser un modelo para un idioma de bajos recursos, es probable que el rendimiento varíe según el dialecto y la calidad del audio, pero no se documenta.
+- Riesgo de alucinación: no se documenta; en ASR, los errores de transcripción pueden producir texto incorrecto, especialmente con ruido o acentos no representados en el entrenamiento.
+- Limitaciones de contexto o idioma: el modelo está orientado exclusivamente al oromo; no se indica soporte multilingüe.
+- Restricciones de licencia: la licencia es openmdw-1.1 (etiquetada como `other`); es necesario revisar el archivo LICENSE del repositorio para conocer las condiciones exactas de uso comercial.
+- Caveats para producción: el modelo está exportado específicamente para sherpa-onnx y WM Keyboard Offline Sherpa; su uso fuera de ese ecosistema puede requerir conversiones adicionales. No se han publicado métricas de precisión (WER) ni benchmarks.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/wasi-master/addis-scribe-oromo-streaming-sherpa-onnx
+- Repositorio Hugging Face: https://huggingface.co/wasi-master/addis-scribe-oromo-streaming-sherpa-onnx
 - Modelo base: https://huggingface.co/addisai/addis-scribe-oromo-streaming
-- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
-- sherpa-onnx (libreria de despliegue): no se ha incluido un enlace en la informacion proporcionada
-- Paper, blog o demo del modelo base: no disponibles en la informacion proporcionada
+- Licencia (archivo LICENSE del repositorio): https://huggingface.co/wasi-master/addis-scribe-oromo-streaming-sherpa-onnx/blob/main/LICENSE

@@ -2,88 +2,99 @@
 
 ## Resumen
 
-MimicScribe Action Item Detector (Core ML) es un clasificador binario de frases entrenado para detectar elementos de acción y tareas de seguimiento en transcripciones de reuniones. Lo desarrolla MimicScribe y deriva de `FacebookAI/xlm-roberta-base` mediante fine-tuning, para después compilarse como binario Core ML con pesos int8 y una longitud de secuencia fija de 128 tokens. Su propósito es ejecutarse en local dentro de la aplicación MimicScribe sobre hardware Apple Silicon, sin depender de servicios en la nube.
+MimicScribe Action Item Detector (Core ML) es un clasificador binario compilado en formato Core ML, obtenido mediante fine-tuning de FacebookAI/xlm-roberta-base, orientado a la deteccion en dispositivo de compromisos y tareas de seguimiento en reuniones. Lo desarrolla MimicScribe y se distribuye como parte de su asistente de reuniones para Apple Silicon. El artefacto principal es `detector_int8_len128.mlmodelc`, con pesos cuantizados a INT8 y una longitud de secuencia fija de 128 tokens, repartido en nueve archivos de runtime que suman aproximadamente 126 MB.
 
-El modelo no es generativo: recibe una frase y devuelve un logit que, comparado con umbrales preconfigurados, indica si esa frase contiene un compromiso, una tarea asignada o un follow-up. La arquitectura subyacente es la de XLM-RoBERTa base (transformer encoder multilingüe), reutilizada como cabecera de clasificación.
+El modelo resuelve un problema acotado pero critico en productividad: identificar en transcripciones de reuniones multiparticipante que frases contienen compromisos accionables, con latencia de milisegundos sobre la Neural Engine. Su relevancia radica en que demuestra un flujo completo de compresion y despliegue de un transformer multilingue (XLM-RoBERTa) en hardware de consumo, con metricas publicadas sobre reuniones reales (ICSI y AMI) en lugar de solo benchmarks sinteticos.
 
-Su relevancia actual reside en el despliegue on-device: cuantización int8, vocabulario podado y empaquetado Core ML permiten inferencia de baja latencia en portátiles y equipos de sobremesa de Apple sin conexión. El repositorio es pequeño (0,1 GB) y la licencia MIT, aunque la documentación pública es escasa y no incluye métricas de evaluación.
+Al ser un clasificador derivado de XLM-RoBERTa-base, hereda la arquitectura transformer encoder del modelo base, pero no se publica como modelo generativo: no produce texto, solo una puntuacion logit por ventana de entrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabecera de clasificación binaria |
-| Parametros totales | No disponible (deriva de XLM-RoBERTa base, aproximadamente 278 M, no confirmado en la model card) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa-base), clasificador binario compilado en Core ML |
+| Parametros totales | No disponible (derivado de XLM-RoBERTa-base, ~278 M en el modelo base; el bundle cuantizado ocupa ~126 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud fija de entrada) |
-| Tipos de cuantizacion | int8 (pesos cuantizados en el binario Core ML) |
-| Idiomas soportados | No disponible (el modelo base XLM-RoBERTa es multilingüe; no se documenta el alcance efectivo tras el fine-tuning) |
+| Longitud de contexto | 128 tokens (longitud de secuencia fija) |
+| Tipos de cuantizacion | INT8 (pesos cuantizados en el `.mlmodelc`) |
+| Idiomas soportados | No disponible explicitamente; el modelo base XLM-RoBERTa es multilingue (100 idiomas) |
 | Licencia | MIT |
-| Formato de pesos | Core ML compilado (`.mlmodelc`), tokenizador SentencePiece (`.bpe.model`) y tablas auxiliares JSON/bin |
+| Formato de pesos | Core ML compilado (`.mlmodelc`), con tokenizer SentencePiece (`sentencepiece.bpe.model`) y mapas auxiliares (`vocab_map.json`, `token_remap.bin`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `FacebookAI/xlm-roberta-base`, un encoder transformer multilingüe basado en RoBERTa con tokenizador SentencePiece. Sobre esa base se añade una cabeza de clasificación binaria y se realiza fine-tuning para la tarea de detección de frases con elementos de acción. El resultado se convierte a Core ML con pesos int8 y una entrada de longitud fija de 128 tokens, lo que simplifica el grafo y reduce el coste de inferencia en Apple Silicon.
+El modelo parte de FacebookAI/xlm-roberta-base, un transformer encoder de tipo RoBERTa entrenado de forma multilingue sobre datos de Common Crawl en 100 idiomas. Sobre esa base se ha realizado un fine-tuning supervisado para una tarea de clasificacion binaria: determinar si una ventana de texto (hasta 128 tokens) contiene un compromiso o accion de seguimiento. El resultado se compila a Core ML con cuantizacion INT8 y se acompaña de un vocabulario podado mediante `vocab_map.json` y `token_remap.bin`, lo que reduce el tamano del bundle y acelera la inferencia en Apple Silicon.
 
-La model card no detalla el volumen de datos de entrenamiento, la composición del corpus, el idioma de las anotaciones ni si se aplicaron técnicas de ajuste adicionales (RLHF, DPO u otras). Tampoco se documentan estrategias de aumento de datos ni el proceso de calibración de la cuantización. Sí se incluye un vocabulario podado (`vocab_map.json`, `token_remap.bin`) que reduce el tamaño del embedding respecto al vocabulario original de XLM-RoBERTa, y un fichero `detector_config.json` con los umbrales de operación por defecto en espacio de logits (claves `sxlm` y `1pass`).
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de fine-tuning, ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en un clasificador binario). Tampoco se detalla si el entrenamiento uso aumentacion de datos o tecnicas especificas de destilacion. La innovacion tecnica destacable es el propio pipeline de despliegue: cuantizacion INT8, poda de vocabulario y compilacion a Core ML para ejecucion en la Neural Engine (ANE) con latencias de milisegundos.
 
 ## Capacidades
 
-- Clasificación binaria de frases: determina si una oración contiene un elemento de acción o follow-up.
-- Procesamiento de reuniones: pensado para fragmentos de transcripción de hasta 128 tokens.
-- Inferencia on-device: ejecución local en Apple Silicon mediante Core ML, sin llamadas a API.
-- Multilingüe potencial: hereda el tokenizador y la representación de XLM-RoBERTa, aunque no se documenta el rendimiento por idioma.
-- Integración con tokenizador SentencePiece estándar y tablas de remapeo de vocabulario incluidas.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Clasificacion binaria de texto: detecta si una ventana de hasta 128 tokens contiene un compromiso o accion de seguimiento.
+- Inferencia en dispositivo sobre Apple Silicon mediante Core ML y la Neural Engine.
+- Procesamiento multilingue potencial, heredado del tokenizer y del modelo base XLM-RoBERTa (no confirmado en la model card para la tarea especifica).
+- Baja latencia: p50 de 4,68 ms y p95 de 5,07 ms en builds de release sobre Apple Silicon.
+- Deteccion con ventana temporal: el sistema asociado reporta compromisos capturados en un margen de 5 segundos.
+- No soporta generacion de texto, tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Detección de tareas en actas de reuniones: la aplicación procesa cada frase de la transcripción y marca las que contienen compromisos o asignaciones, usando el umbral configurado en `detector_config.json`.
-- Resumen de follow-ups en herramientas de notas: se filtran las oraciones candidatas antes de generar un listado de acciones pendientes, reduciendo el ruido frente a un resumen genérico.
-- Asistentes de productividad locales: al ejecutarse en Core ML, permite clasificar en tiempo real mientras el usuario revisa la transcripción, sin enviar datos a servidores externos.
-- Gestión de correo y mensajes: aplicado a hilos de conversación, identifica frases con peticiones o compromisos para sugerir recordatorios.
-- Cumplimiento y privacidad: en entornos donde no se permite enviar transcripciones a la nube, el modelo ofrece clasificación local con un binario de 0,1 GB.
-- Prefiltrado en pipelines de NLP: como etapa previa barata antes de un modelo generativo mayor, selecciona las frases relevantes y reduce el coste computacional del resto del pipeline.
-- Investigación sobre detección de acciones: sirve como punto de partida reproducible (licencia MIT) para fine-tuning sobre XLM-RoBERTa en tareas de extracción de compromisos.
+- Asistente de reuniones en dispositivo: el modelo clasifica cada ventana de transcripcion en tiempo real para marcar compromisos y tareas de seguimiento sin enviar datos a la nube, gracias a su ejecucion local en Core ML y su latencia inferior a 6 ms.
+- Extraccion de action items en notas de reunion: integrado en una app macOS o iOS, permite generar listas de tareas a partir de transcripciones de reuniones multiparticipante con un recall del 66,5% en ventanas de 5 segundos sobre 39,3 horas de reuniones reales.
+- Filtrado previo en pipelines de resumen: al ser un clasificador ligero, puede actuar como primera etapa que descarta fragmentos sin compromisos antes de pasar el resto a un LLM generativo, reduciendo coste y consumo.
+- Cumplimiento y privacidad en entornos regulados: al ejecutarse localmente en Apple Silicon, es adecuado para reuniones con datos sensibles donde no se permite enviar audio o transcripciones a servidores externos.
+- Seguimiento post-reunion automatizado: el detector alimenta un sistema que enlaza compromisos detectados con recordatorios o tareas en herramientas de gestion, usando los umbrales configurables de `detector_config.json`.
+- Analisis offline de grabaciones: procesado por lotes de transcripciones almacenadas (por ejemplo, reuniones de ICSI o AMI) para auditar la cobertura de action items con las metricas publicadas.
+- Integracion en apps de terceros para Apple: al distribuirse bajo licencia MIT y en formato Core ML, cualquier desarrollador puede incorporar el detector en una app macOS/iOS sin dependencias de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor | Ambito |
+|---|---:|---|
+| Compromisos capturados en <= 5 s (global) | 66,5% | 39,3 h de reuniones reales (421 items) |
+| Reuniones reales selladas ICSI (<= 5 s) | 67,7% | 15 reuniones |
+| Reuniones reales de test AMI (<= 5 s) | 62,5% | 46 reuniones |
+| Proporcion de eco en la frase siguiente | 14,3% | Reuniones reales |
+| Latencia en ANE en dispositivo (p50 / p95) | 4,68 ms / 5,07 ms | Build de release, Apple Silicon |
+
+Los resultados se evaluaron en builds de release sobre Apple Silicon contra reuniones multiparticipante reales. La metodologia completa y las tablas del asistente en vivo y post-reunion estan en el repositorio `MimicScribe/benchmarks`.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en Core ML sobre CPU/GPU/Neural Engine de Apple, no en CUDA.
-- Huella en disco: repositorio de 0,1 GB, con pesos int8 y vocabulario podado.
-- Hardware recomendado: equipos Apple Silicon (serie M1 en adelante) con macOS compatible con Core ML; el Neural Engine acelera la inferencia.
-- GPU NVIDIA: no soportadas por el binario Core ML publicado; para CUDA habría que reconvertir desde el modelo base.
-- Opciones de despliegue: Core ML (`.mlmodelc`) en aplicaciones macOS/iOS; no se distribuyen pesos en safetensors ni GGUF, por lo que vLLM, llama.cpp, Ollama o TGI no son aplicables directamente.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un encoder de 128 tokens con pesos int8, se espera latencia de milisegundos por frase en Apple Silicon, pero no hay cifras publicadas.
+- VRAM/espacio en disco: bundle de aproximadamente 126 MB repartido en 9 archivos de runtime; no requiere VRAM dedicada al ejecutarse en Apple Silicon.
+- GPU recomendadas: Apple Silicon con Neural Engine (series M1, M2, M3, M4 y posteriores). No se especifican requisitos para GPU NVIDIA o AMD.
+- Cabe en hardware de consumo: si, en cualquier Mac o dispositivo Apple con Neural Engine; no se documenta soporte para GPU de consumo de otras plataformas.
+- Opciones de despliegue: Core ML (`.mlmodelc`) sobre Apple Silicon; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: p50 de 4,68 ms y p95 de 5,07 ms por inferencia en ANE en builds de release; el throughput no se especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
-|---|---|---|---|---|---|
-| MimicScribe Action Item Detector (Core ML) | No disponible (base XLM-RoBERTa ~278 M) | 128 tokens fijos | Clasificación binaria de action items | MIT | Core ML int8 |
-| FacebookAI/xlm-roberta-base | ~278 M | 512 tokens | Encoder multilingüe de propósito general | MIT | safetensors, PyTorch |
-| Modelos NER/clasificación de reuniones basados en BERT | Variable (110 M-340 M) | 512 tokens | Clasificación y extracción de entidades | Variable | PyTorch, ONNX |
+No se han publicado comparativas con modelos equivalentes en la informacion disponible. Como referencia estructural, el modelo deriva de FacebookAI/xlm-roberta-base (transformer encoder multilingue de ~278 M de parametros, licencia MIT), pero no se dispone de datos de rendimiento de otros clasificadores de action items para establecer una comparacion cuantitativa.
 
-La comparación directa con alternativas especializadas en detección de action items no está disponible en la información proporcionada; no se han localizado métricas ni modelos equivalentes publicados con los que contrastar.
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento en la tarea |
+|---|---|---|---|---|---|
+| MimicScribe Action Item Detector (Core ML) | No disponible (base ~278 M) | 128 tokens | MIT | Core ML INT8 | 66,5% recall <= 5 s en reuniones reales |
+| FacebookAI/xlm-roberta-base | ~278 M | 512 tokens | MIT | PyTorch/safetensors | No aplica (modelo base, sin fine-tuning para la tarea) |
+| Alternativas de clasificacion de action items | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ventana de 128 tokens: frases o fragmentos más largos se truncan, lo que puede perder el contexto necesario para clasificar correctamente.
-- Sin métricas publicadas: no hay precisión, recall ni F1 documentados, lo que impide evaluar su fiabilidad antes de desplegarlo.
-- Idiomas no documentados: aunque el modelo base es multilingüe, se desconoce el rendimiento real tras el fine-tuning y la poda de vocabulario.
-- Especialización estrecha: solo clasifica frases; no genera texto, no extrae la tarea concreta ni identifica responsables o fechas.
-- Riesgo de falsos positivos y negativos: al ser un clasificador binario con umbral fijo, la calibración en el dominio de destino es imprescindible.
-- Dependencia de plataforma: el binario Core ML solo se ejecuta en el ecosistema Apple; no hay pesos portables a otros runtimes.
-- Sesgos: no documentados; al derivar de XLM-RoBERTa, puede heredar sesgos del corpus original, pero no se detalla el dataset de fine-tuning.
-- Licencia MIT: permite uso comercial y modificación, pero conviene conservar la atribución a XLM-RoBERTa y a SentencePiece indicada por el autor.
-- Madurez: repositorio con cero descargas y cero likes en el momento de la consulta; sin comunidad ni soporte documentado.
+- Es un clasificador binario, no un modelo generativo: no produce texto, resumen ni extraccion estructurada; solo una puntuacion de presencia de compromiso.
+- Ventana de contexto fija de 128 tokens: los compromisos que dependen de contexto mas alla de esa ventana pueden no detectarse.
+- Recall limitado: el 66,5% global implica que aproximadamente un tercio de los compromisos no se capturan dentro de los 5 segundos.
+- Tasa de eco del 14,3% en la frase siguiente: puede generar detecciones duplicadas o redundantes que requieran post-procesado.
+- Sesgos conocidos: no se documentan en la informacion disponible; al heredar XLM-RoBERTa-base, son posibles sesgos de idioma y dominio presentes en los datos de entrenamiento del modelo base.
+- Riesgo de falsos positivos y negativos en dominios distintos al de reuniones (por ejemplo, conversaciones informales o textos tecnicos), ya que las metricas publicadas provienen de reuniones ICSI y AMI.
+- Restricciones de licencia: MIT, permisiva para uso comercial, con atribucion al modelo base y al tokenizer SentencePiece (Apache-2.0).
+- Dependencia de plataforma: el formato Core ML limita el despliegue a ecosistema Apple; no es portable directamente a servidores Linux o GPU NVIDIA sin reconversion.
+- No se especifican idiomas soportados para la tarea fine-tuned; el rendimiento multilingue no esta validado en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MimicScribe/action-item-detector-coreml
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Tokenizador SentencePiece: https://github.com/google/sentencepiece
-- Aplicación MimicScribe: https://mimicscribe.app
+- Benchmarks publicos: https://github.com/MimicScribe/benchmarks/blob/main/meeting-assistant/results/RESULTS.md
+- Documentacion de rendimiento y memoria: https://mimicscribe.app/docs/performance
+- Documentacion de privacidad y limites de datos: https://mimicscribe.app/docs/privacy-data
+- Sitio del producto: https://mimicscribe.app
+- Tokenizer SentencePiece: https://github.com/google/sentencepiece

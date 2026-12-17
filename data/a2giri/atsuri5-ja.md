@@ -2,50 +2,48 @@
 
 ## Resumen
 
-`a2giri/atsuri5-ja` es un modelo publicado en Hugging Face por el usuario `a2giri` bajo licencia MIT. El repositorio tiene un tamano de 0,1 GB y no cuenta con pipeline declarado ni etiquetas de idioma en sus metadatos, aunque el sufijo `-ja` del identificador sugiere un enfoque hacia el japones. La model card publicada se limita a la declaracion de licencia, sin descripcion tecnica, arquitectura ni datos de entrenamiento.
+atsuri5-ja es un modelo de lenguaje en japones de pequeno tamano (aproximadamente 20 millones de parametros) publicado por el usuario a2giri en Hugging Face bajo licencia MIT. Segun la model card, se trata de un modelo "para aprender japones" disenado como base para fine-tuning: el autor indica que, tras ajustarlo, se puede obtener un asistente que ya ha aprendido japones y personalizarlo segun preferencias.
 
-En el momento de redactar esta ficha, el modelo acumula 0 descargas y 0 likes, y fue creado y actualizado el 27 de noviembre de 2026 con apenas unos segundos de diferencia entre ambos eventos, lo que apunta a una publicacion reciente sin iteraciones posteriores documentadas. No hay informacion publica sobre el proceso de entrenamiento, el dataset utilizado ni los resultados de evaluacion.
+El modelo ocupa un repositorio de 0,1 GB, lo que es coherente con un checkpoint de ~20M de parametros en precision de 16 bits. No se proporciona informacion sobre arquitectura, tokenizador, datos de entrenamiento ni longitud de contexto en la informacion disponible, por lo que la evaluacion tecnica queda muy limitada.
 
-Dado que el tamano del repositorio es de aproximadamente 0,1 GB, es plausible que se trate de un modelo de pequena escala o de pesos cuantizados, pero no se dispone de datos confirmados sobre parametros, contexto o formato de pesos. Esta ficha recoge exclusivamente la informacion verificable disponible y marca como "no disponible" todo aquello que el autor no ha documentado.
+Su relevancia es acotada: se trata de un experimento personal de bajo perfil (0 descargas, 0 likes en el momento de la consulta) orientado a servir como punto de partida para fine-tuning en japones, no como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros totales | aproximadamente 20M (segun la model card) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el sufijo `-ja` sugiere japones, sin confirmar) |
+| Idiomas soportados | japones (segun la model card); no se detalla cobertura |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (el repositorio ocupa 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si emplea un transformer denso, una arquitectura MoE, un modelo de estado espacial o una combinacion hibrida. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion.
+No se ha publicado informacion sobre la arquitectura del modelo (tipo de transformer, numero de capas, dimensiones de atencion, mecanismo de atencion, etc.). La model card solo indica que es un modelo de aprendizaje de japones de unos 20M de parametros, lo que sugiere una arquitectura tipo transformer pequena o un modelo compacto orientado a experimentacion.
 
-El unico dato estructural disponible es el tamano del repositorio, aproximadamente 0,1 GB, que resulta coherente con un modelo de parametros reducidos o con pesos almacenados en precision reducida, pero esta inferencia no puede confirmarse sin acceso a los archivos de pesos.
+Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. No se mencionan innovaciones tecnicas como decodificacion especulativa, atencion lineal u otras.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingue, mas alla de la posible orientacion al japones sugerida por el nombre.
-- No se documentan modos especiales como thinking mode, vision o audio.
+- Generacion de texto en japones, presumiblemente limitada por el tamano de 20M de parametros.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingue: solo se menciona japones; no se especifica si maneja otros idiomas.
+- No se documentan capacidades especiales (modo thinking, vision, audio, etc.).
+- Uso previsto segun el autor: base para fine-tuning y personalizacion en japones.
 
 ## Casos de uso
 
-- Evaluacion experimental en entornos de investigacion: el modelo puede emplearse como base para pruebas controladas de generacion de texto en japones, siempre que se valide previamente su comportamiento real, dado que no hay documentacion de capacidades.
-- Prototipado rapido en local: con un repositorio de 0,1 GB, es viable descargarlo y probarlo en una maquina de desarrollo para comprobar su comportamiento antes de comprometerse con un uso mayor.
-- Fine-tuning como punto de partida: al estar bajo licencia MIT, puede servir como base para ajuste fino en tareas especificas de procesamiento de lenguaje natural en japones, aunque se desconoce su calidad inicial.
-- Pruebas de integracion en pipelines de inferencia: util para verificar la compatibilidad con herramientas como transformers o llama.cpp, sin garantias de rendimiento.
-- Investigacion sobre modelos de autoria individual: sirve como caso de estudio de publicaciones de modelos sin documentacion tecnica asociada.
-- Uso educativo: para ilustrar la importancia de la model card y de los metadatos en la evaluacion de modelos open source.
-
-En todos los casos, la ausencia de benchmarks y de documentacion obliga a realizar una evaluacion empirica propia antes de cualquier despliegue.
+- Fine-tuning para un asistente personal en japones: el modelo esta pensado explicitamente como punto de partida; un desarrollador puede ajustarlo con datos propios para obtener un chatbot japones pequeno y desplegable en entornos con recursos muy limitados.
+- Experimentacion educativa: por su tamano de ~20M de parametros, es adecuado para aprender el flujo completo de entrenamiento, ajuste y despliegue de un modelo de lenguaje sin necesidad de GPU de gama alta.
+- Prototipado rapido de tareas de generacion de texto en japones: puede servir para validar pipelines de inferencia (tokenizacion, generacion, evaluacion) antes de escalar a modelos mayores.
+- Generacion de texto en dispositivos con restricciones de memoria: un modelo de este tamano puede ejecutarse en CPU o en GPUs de consumo muy basicas, util para demos locales.
+- Base para investigacion sobre eficiencia en modelos pequenos: permite estudiar tecnicas de cuantizacion o destilacion en un checkpoint manejable.
+- Integracion en herramientas de ensenanza de japones: tras fine-tuning, podria emplearse en ejercicios de practica de escritura o conversacion, siempre con supervision humana.
 
 ## Benchmarks y rendimiento
 
@@ -53,28 +51,25 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamano de 0,1 GB sugiere que podria caber en GPU de consumo, pero es una inferencia no verificada.
-- Opciones de despliegue: no documentadas; se desconoce si los pesos estan en safetensors, GGUF u otro formato, lo que condiciona el uso de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano (~20M de parametros), en FP16 rondaria decenas de MB y en cuantizacion de 8 o 4 bits seria aun menor, aunque no se confirma el formato de pesos.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU de consumo moderna (por ejemplo, RTX 3060 o superior) seria mas que suficiente, e incluso CPU.
+- Cabe en GPU de consumo: si, previsiblemente en practicamente cualquier GPU de consumo, aunque no hay datos oficiales.
+- Opciones de despliegue: no se documentan; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo (parametros, contexto, rendimiento) para establecer una comparacion fundamentada con alternativas de la misma categoria.
+No se dispone de datos de rendimiento ni de especificaciones detalladas que permitan una comparativa rigurosa con alternativas de la misma categoria (modelos japoneses pequenos para fine-tuning). Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos de entrenamiento ni evaluacion.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no conocerse el proceso de alineacion.
-- Sesgos desconocidos: sin informacion sobre la composicion del dataset, no es posible evaluar sesgos de genero, etnicos o culturales.
-- Idiomas no confirmados: el sufijo `-ja` sugiere japones, pero no hay verificacion oficial.
-- Sin datos de contexto: se desconoce la ventana maxima, lo que impide planificar usos con documentos largos.
-- Licencia MIT: permite uso comercial y modificacion, pero no exime de validar la calidad y seguridad del modelo en produccion.
-- Cero descargas y cero likes: no existe evidencia de uso comunitario ni de validacion por terceros.
-- Publicacion muy reciente: creado y actualizado el mismo dia, sin historial de versiones.
+- Sesgos conocidos: no documentados; al ser un modelo japones de 20M de parametros, es probable que presente sesgos derivados de sus datos de entrenamiento, que no se detallan.
+- Riesgo de alucinacion: alto en modelos de este tamano; no hay evaluaciones publicadas que lo cuantifiquen.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni la cobertura idiomatica; solo se menciona japones.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero sin garantias ni soporte del autor.
+- Caveats para produccion: no hay informacion sobre calidad, seguridad, tokenizador, formato de pesos ni mantenimiento; el modelo tiene 0 descargas y 0 likes en el momento de la consulta y no se recomienda su uso directo en produccion sin evaluacion previa y fine-tuning.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/a2giri/atsuri5-ja
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

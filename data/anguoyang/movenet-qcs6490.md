@@ -2,94 +2,99 @@
 
 ## Resumen
 
-MoveNet es un modelo de estimación de pose humana (detección de un único esqueleto de 17 keypoints con confianza asociada) originalmente desarrollado por Google para TensorFlow Hub. Esta ficha concreta, publicada por el usuario anguoyang, no contiene pesos ni artefactos compilados: es una medición independiente de terceros del rendimiento de MoveNet sobre el SoC Qualcomm QCS6490, ejecutado en el kit Dragonwing RB3 Gen 2 Vision Kit.
+MoveNet es un modelo de estimacion de pose humana (single-pose) que predice 17 keypoints con su confianza a partir de una imagen RGB de 192x192 pixeles. Esta ficha no documenta el modelo original de Google, sino una medicion independiente de terceros publicada por el usuario anguoyang en Hugging Face, que reporta el rendimiento de MoveNet en el SoC Qualcomm QCS6490 (plataforma Dragonwing RB3 Gen 2 Vision Kit) bajo un protocolo uniforme de fp32 ONNX sin cuantizacion explicita.
 
-El interés del artefacto es metodológico y de referencia para despliegues en el borde. Bajo un protocolo uniforme (ONNX en fp32, compilación por defecto de Qualcomm AI Hub, perfilado de un único grafo), el modelo reporta un tiempo de inferencia estimado de 17,7 ms (17.733 µs) para una entrada de 1 × 3 × 192 × 192. El autor forma parte de un barrido de 28 modelos en 14 categorías, con el objetivo de ofrecer puntos de referencia comparables entre modelos en el mismo hardware.
+El interes de esta publicacion es de caracter comparativo y de despliegue en edge: el autor forma parte de un barrido de 28 modelos en 14 categorias ejecutado con un mismo harness, lo que permite contrastar el punto de referencia fp32 con las entradas cuantizadas que ya existian en el `perf.yaml` de `qai-hub-models` 0.66.0 para RB3. El resultado medido es un tiempo de inferencia estimado de 17,7 ms por grafo, con entrada 1x3x192x192 y salida 1x1x17x3.
 
-La relevancia es acotada pero útil para quien evalúe visión en el borde: el dato fp32 sirve como referencia frente a las variantes cuantizadas que ya aparecen en el `perf.yaml` upstream (0.66.0) para RB3, y advierte de una trampa de exportación: el primer intento falló por alimentar las entradas en formato NHWC y solo funcionó solicitando NCHW.
+No se publican pesos ni artefactos compilados en esta ficha: unicamente numeros medidos y metodologia. El modelo upstream es MoveNet, con licencia Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoveNet (CNN de estimación de pose, top-down single-pose, 17 keypoints); detalles internos de capas no disponibles en la información proporcionada |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 1 × 3 × 192 × 192) |
-| Tipos de cuantizacion | Medición en fp32 ONNX sin cuantización explícita; upstream `perf.yaml` lista variantes cuantizadas para RB3, sin detalle disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (licencia del modelo upstream); la tarjeta publica solo mediciones, sin pesos |
-| Formato de pesos | No se publican pesos. Origen: ONNX exportado desde `qai-hub-models` 0.66.0 (9.397.194 bytes); despliegue vía QNN en el dispositivo |
+| Arquitectura | Red neuronal de estimacion de pose (single-pose, 17 keypoints); arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | No disponible (tamano del ONNX exportado: 9.397.194 bytes) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | fp32 ONNX en esta medicion; el `perf.yaml` upstream lista variantes cuantizadas para RB3 |
+| Idiomas soportados | No disponible (no aplica) |
+| Licencia | Apache-2.0 (upstream); la ficha de medicion no publica pesos |
+| Formato de pesos | ONNX exportado con `qai-hub-models` 0.66.0; compilado a QNN para QCS6490 |
 
 ## Arquitectura y entrenamiento
 
-MoveNet es un modelo de estimación de pose de una sola persona que predice 17 keypoints (formato COCO) junto con su confianza. La salida medida es 1 × 1 × 17 × 3. La arquitectura interna, el número de parámetros, los datos de entrenamiento y si hubo ajuste fino con RLHF/DPO no están disponibles en la información proporcionada.
+La informacion disponible no detalla la arquitectura interna de MoveNet ni su proceso de entrenamiento: no se especifica si emplea un backbone tipo MobileNet, un diseno multi-resolucion con heatmaps, ni el numero de tokens o imagenes de entrenamiento. Lo que si se documenta es el formato de entrada y salida en el despliegue medido: entrada 1x3x192x192 en formato NCHW y salida 1x1x17x3 correspondiente a 17 keypoints con coordenadas y confianza.
 
-La innovación técnica destacable de esta tarjeta no está en el modelo sino en el procedimiento de medición: exportación a ONNX desde la definición `movenet` de `qai-hub-models` 0.66.0, compilación con opciones por defecto de Qualcomm AI Hub y perfilado de un único grafo mediante `submit_inference_job(..., profile=True)`, tomando `execution_summary.estimated_inference_time`. El autor subraya que es una estimación por grafo, no una latencia extremo a extremo de aplicación, y que la exportación exige entradas en NCHW (el primer intento con NHWC falló). Los IDs de trabajo son `j5ml7lx9g` (compilación) y `jgnw4wvqg` (perfilado).
+El detalle tecnico relevante de esta publicacion es el flujo de exportacion y perfilado: el ONNX se exporto desde la definicion `movenet` de `qai-hub-models` 0.66.0 y se compilo con las opciones por defecto de AI Hub (sin cuantizacion explicita). El primer intento de exportacion fallo porque las entradas de muestra se suministraban en formato channel-last (NHWC); se corrigio solicitando channel-first (NCHW), tras lo cual la exportacion se completo sin cambios adicionales. El perfilado se realizo con la API de Qualcomm AI Hub (`submit_inference_job(..., profile=True)`), tomando `execution_summary.estimated_inference_time` del job de perfilado.
 
 ## Capacidades
 
-- Estimación de pose de una sola persona con 17 keypoints y puntuación de confianza por keypoint.
-- Entrada de imagen RGB de 192 × 192 píxeles en formato NCHW.
-- Salida estructurada 1 × 1 × 17 × 3 apta para post-proceso de esqueleto.
-- Ejecución en el borde sobre acelerador NPU vía runtime QNN en QCS6490.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Estimacion de pose humana single-pose con 17 keypoints y puntuacion de confianza por keypoint.
+- Procesamiento de imagenes RGB de 192x192 pixeles en formato NCHW.
+- Inferencia en dispositivos edge con aceleracion QNN sobre Qualcomm QCS6490.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, audio, tool calling ni agentes.
+- No es un modelo multilingue ni soporta conversacion multi-turno.
+- No incluye modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Análisis de postura en tiempo real en dispositivos de borde: con 17,7 ms por inferencia en el QCS6490, el modelo permite procesar a decenas de FPS sobre vídeo de cámara sin depender de la nube, adecuado para kits de visión integrados.
-- Gimnasia y fitness asistido: detección de keypoints para corregir la forma de un ejercicio en una aplicación empotrada, usando la confianza por keypoint para descartar articulaciones ocluidas.
-- Seguridad laboral en entornos industriales: monitorización de posturas de riesgo (levantamiento de cargas, ergonomía) en cámaras fijas con procesamiento local, evitando enviar vídeo de trabajadores a servidores externos.
-- Interacción persona-máquina sin contacto: control gestual o activación por pose en paneles y quioscos, donde la latencia de 17,7 ms permite respuesta percibida como inmediata.
-- Telemetría deportiva en dispositivos portátiles: extracción de esqueletos por fotograma para métricas de movimiento, con el modelo ejecutándose en el propio dispositivo y solo transmitiendo las coordenadas.
-- Validación de pipelines de despliegue en el borde: uso del dato fp32 como referencia para comparar contra variantes cuantizadas en el mismo QCS6490, y como caso de prueba de exportación ONNX con formato NCHW en flujos de Qualcomm AI Hub.
+- Seguimiento de ejercicio en dispositivos vestibles o kioscos: el modelo estima 17 keypoints con un tiempo de inferencia estimado de 17,7 ms en QCS6490, lo que permite procesar video en tiempo real a tasas de 30 fps o superiores en el propio dispositivo sin enviar imagenes a la nube.
+- Control por gestos en interfaces industriales o de realidad aumentada: la salida de keypoints con confianza permite mapear posturas de brazos y manos a comandos, con baja latencia en edge.
+- Analisis ergonomico en puestos de trabajo: integrado en una camara IP con QCS6490, el modelo puede estimar posturas de forma continua y local, reduciendo el ancho de banda frente a transmitir video bruto.
+- Monitorizacion de pacientes o personas mayores: deteccion de caidas y posturas anomalas mediante inferencia local, con la ventaja de privacidad de no salir del dispositivo.
+- Deportes y biomecanica: captura de poses en entrenamientos con hardware embebido, usando los 17 keypoints como entrada para calculo de angulos articulares.
+- Prototipado y benchmarking de despliegue edge: esta ficha sirve como referencia fp32 medible para comparar con variantes cuantizadas en el mismo SoC y bajo el mismo harness.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Tiempo de inferencia estimado | 17,7 ms (17.733 µs) |
-| Entrada | 1 × 3 × 192 × 192 |
-| Salida | 1 × 1 × 17 × 3 keypoints con confianza |
+| Tiempo de inferencia estimado | 17,7 ms (17.733 us) |
+| Entrada | 1 x 3 x 192 x 192 imagen |
+| Salida | 1 x 1 x 17 x 3 keypoints con confianza |
 | Dispositivo | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
 | Runtime | QNN |
-| Precisión | fp32 ONNX, compilación por defecto de AI Hub (sin cuantización explícita) |
-| Fecha de medición | 2026-11-19 |
+| Precision | fp32 ONNX, opciones por defecto de AI Hub (sin cuantizacion explicita) |
+| Fecha de medicion | 2026-11-19 |
+| Job IDs | compile `j5ml7lx9g`, profile `jgnw4wvqg` |
 
-No se han publicado resultados de benchmarks de precisión (PCK, mAP, OKS) en la información disponible. El autor advierte que este punto fp32 no es directamente comparable con las entradas cuantizadas del `perf.yaml` upstream.
+No se han publicado resultados de benchmarks de precision (por ejemplo, mAP sobre COCO) en la informacion disponible. La cifra de 17,7 ms es una estimacion de perfil por grafo, no una latencia extremo a extremo de aplicacion.
 
 ## Requisitos de hardware
 
-- Hardware de referencia: Qualcomm QCS6490 en el kit Dragonwing RB3 Gen 2 Vision Kit, con aceleración NPU vía QNN.
-- VRAM: no aplica; el despliegue es en SoC con memoria unificada. Consumo de memoria no disponible.
-- GPU de escritorio: no disponible; el artefacto está orientado a NPU Qualcomm, no a CUDA.
-- Inferencia en GPU de consumo: no disponible para este artefacto; el modelo upstream MoveNet puede ejecutarse en otras plataformas, pero no se aportan datos en esta tarjeta.
-- Opciones de despliegue: Qualcomm AI Hub (compilación y perfilado), runtime QNN en dispositivo; exportación desde `qai-hub-models` 0.66.0 a ONNX.
-- Latencia: 17,7 ms por grafo (estimación de perfilado, no extremo a extremo). Throughput no disponible.
+- Dispositivo de referencia: Qualcomm QCS6490 en la Dragonwing RB3 Gen 2 Vision Kit.
+- Runtime: QNN, con compilacion via Qualcomm AI Hub.
+- Tamano del modelo exportado: 9.397.194 bytes en ONNX fp32.
+- VRAM estimada para inferencia: no disponible; el despliegue es sobre SoC edge, no sobre GPU de escritorio.
+- GPU recomendadas: no aplica; el modelo esta orientado a NPU/DSP de Qualcomm. No se documenta ejecucion en A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: QNN sobre QCS6490 mediante AI Hub; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- Latencia y throughput estimados: 17,7 ms por inferencia estimada en el perfilado; el throughput no se reporta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Contexto | Rendimiento en QCS6490 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MoveNet (esta medición) | Pose single-person, 17 keypoints | 192 × 192 NCHW | no aplica | 17,7 ms fp32 (estimado) | Apache-2.0 (upstream) | Solo mediciones; sin pesos en esta tarjeta |
-| Variantes cuantizadas de MoveNet en `perf.yaml` 0.66.0 | Pose single-person | no disponible | no aplica | Listadas para RB3, valores no disponibles aquí | Apache-2.0 (upstream) | Referenciadas en el `perf.yaml` upstream |
-| Otros modelos del barrido qcs-model-zoo | 14 categorías (28 modelos) | no disponible | no aplica | Medidos con el mismo protocolo | no disponible | Repositorio `qcs-model-zoo` |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MoveNet (esta medicion, fp32 en QCS6490) | No disponible (ONNX de 9,4 MB) | No aplica | 17,7 ms estimados en QCS6490 | Apache-2.0 (upstream) | Medicion publicada; sin pesos en esta ficha |
+| MoveNet cuantizado (entradas RB3 en `perf.yaml` 0.66.0) | No disponible | No aplica | No disponible en esta informacion | Apache-2.0 | Referenciado en `qai-hub-models` |
+| Otras variantes de estimacion de pose en el barrido qcs-model-zoo | No disponible | No aplica | No disponible en esta informacion | No disponible | Repositorio del autor |
 
-No se dispone de datos de otros modelos de pose comparables (por ejemplo, BlazePose o RTMPose) en la información proporcionada.
+La comparativa directa con otros modelos de estimacion de pose (por ejemplo, BlazePose o RTMPose) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La tarjeta no publica pesos ni artefactos compilados; solo números y método. No es utilizable directamente como modelo descargable.
-- El dato de 17,7 ms es una estimación de perfilado por grafo, no una latencia extremo a extremo de aplicación; no debe usarse para dimensionar un producto sin medir el pipeline completo.
-- El resultado es fp32 sin cuantización explícita y no es directamente comparable con las entradas cuantizadas del `perf.yaml` upstream para RB3.
-- MoveNet es single-pose: no maneja múltiples personas en escena sin un detector previo.
-- La exportación exige entradas NCHW; alimentar NHWC provoca fallo de exportación, según documenta el autor.
-- Sesgos, riesgo de alucinación y limitaciones idiomáticas no aplican o no están documentados; el modelo puede fallar en poses extremas, oclusiones u orientaciones poco representadas en sus datos de entrenamiento, pero no se aportan datos concretos.
-- Restricciones comerciales: la licencia upstream es Apache-2.0, pero esta tarjeta no otorga derechos sobre pesos que no distribuye; verificar la licencia del modelo original antes de uso comercial.
+- La medicion es de un unico grafo en un unico dispositivo; no representa latencia extremo a extremo de una aplicacion real.
+- El resultado es fp32 sin cuantizacion explicita y, segun el propio autor, no es directamente comparable con las entradas cuantizadas del `perf.yaml` upstream.
+- No se publican pesos ni artefactos compilados en esta ficha; solo numeros y metodologia.
+- No se reportan metricas de precision (mAP, PCK) sobre datasets de referencia, por lo que no se puede evaluar la calidad de la estimacion de keypoints a partir de esta informacion.
+- No se detalla la arquitectura interna ni el proceso de entrenamiento del modelo upstream.
+- La licencia Apache-2.0 corresponde al modelo upstream; el uso comercial de los artefactos derivados debe verificarse contra la licencia de MoveNet y de `qai-hub-models`.
+- El modelo es single-pose: no maneja multiples personas en la misma imagen.
+- La entrada esta fijada a 192x192 en NCHW; el autor documenta que el formato NHWC provoca fallo de exportacion.
 
 ## Enlaces
 
-- Tarjeta en Hugging Face: https://huggingface.co/anguoyang/movenet-qcs6490
-- Repositorio de la colección medida: https://github.com/anguoyang/qcs-model-zoo
-- Seguimiento del barrido completo: https://github.com/anguoyang/qcs-bench
+- Ficha en Hugging Face: https://huggingface.co/anguoyang/movenet-qcs6490
+- Repositorio de la coleccion medida: https://github.com/anguoyang/qcs-model-zoo
+- Repositorio del barrido de benchmarks: https://github.com/anguoyang/qcs-bench
+- Solicitudes de evaluacion e integracion: https://forwarddeployedge.com/solutions/evaluation/

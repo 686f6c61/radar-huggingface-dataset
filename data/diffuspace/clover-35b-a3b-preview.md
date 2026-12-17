@@ -1,155 +1,91 @@
 # Diffuspace/Clover-35B-A3B-Preview
 
-bias), agentic benchmarks (blog mentions agentic), 128K context, block diffusion parallel decoding, self-speculative decoding, expert routing coreset. Tool calling: not stated → "no disponible / no se documenta". Languages: no disponible.
+## Resumen
+Clover-35B-A3B-Preview es el primer modelo publicado por DiffuSpace y se presenta como un modelo de lenguaje de difusion (diffusion language model) de codigo abierto con un backbone de mezcla de expertos (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token. Deriva de Qwen3.6-35B-A3B, del que conserva la arquitectura hibrida Gated DeltaNet (GDN) y atencion completa, con 40 capas, 256 expertos enrutados, enrutamiento top-8 y un experto compartido por capa.
 
-Let's write it. Use Spanish from Spain, no emojis, only first word of headings capitalized ("Resumen", "Especificaciones tecnicas" — note the prompt's headings lack accents; I'll follow with proper accents? The prompt uses "Especificaciones tecnicas" without accent. Rules say no spelling errors — "técnicas" with accent is correct. But structure is mandatory with those heading names. I'll use accents: "Especificaciones técnicas", "Arquitectura y entrenamiento", "Capacidades", "Casos de uso", "Benchmarks y rendimiento", "Requisitos de hardware", "Comparativa con modelos similares", "Limitaciones y advertencias", "Enlaces". Hmm, deviating from given heading text slightly but with correct orthography. The rules say only first word capitalized — that conflicts with "Especificaciones técnicas" (both words... "técnicas" is lowercase adjective, fine). OK.
+Su rasgo diferencial es la generacion por difusion en bloques: en lugar de decodificar token a token de forma autorregresiva, parte de bloques con tokens enmascarados y resuelve en paralelo las posiciones de mayor confianza mediante decodificacion LowConfidence, con valores por defecto de `block_size=32` y `threshold=0.95`. Ademas incorpora atencion bidireccional dentro del bloque ruidoso manteniendo el prefijo causal, y una ventana de contexto de 128K tokens (131.072).
 
-Titles capitalization: "## Resumen" fine.
-
-Write the ficha.
-
-Details on params: totales 34.661.350.848 (~34,7B). Activos ~3B per token.
-
-Weights format: safetensors, BF16, custom code (trust_remote_code=True), clover_moe architecture.
-
-Transformers 5.19.0, PyTorch 2.10+.
-
-Context: 131.072 tokens including prompt+response; requests exceeding rejected including space for final block.
-
-Decoding: block diffusion with LowConfidence decoding, block_size 32, threshold 0.95, do_sample=False example.
-
-Generation controls table could be included in architecture or hardware—maybe a small table in "Arquitectura y entrenamiento"? Better: include the controls in Capacidades or a subsection. Tables where possible. I could add a table in "Arquitectura y entrenamiento" listing decoding parameters. But structure is obligatory: headings and content. Adding a table within a section is fine.
-
-Hardware: 
-- BF16 weights ~69 GB → needs ≥80 GB VRAM plus estado de inferencia → A100 80GB, H100 80GB, o reparto multi-GPU (2×RTX 4090 24GB = 48GB insuficiente para BF16). Mention device_map="cuda:0" single GPU in example, but requires ~69GB → H100/A100 80GB.
-- Consumer GPU: no en BF16; con cuantizacion 4-bit (~18-20 GB estimado) cabria en RTX 4090/3090, pero no hay cuantizaciones oficiales publicadas; llama.cpp backend existe en el repo de codigo.
-- Deployment: transformers (referencia), SGLang y llama.cpp (self-speculative decoding) via repo oficial, vLLM/TGI: no documentado.
-- Latency/throughput: no disponible; block diffusion resolves block_size=32 tokens in parallel per step.
-
-Licence: apache-2.0 → commercial use permitted; caveat: base model Qwen3.6-35B-A3B license to check (unknown in the info) — mention as caveat that the base model's licence terms should be verified; apache-2.0 declared. Hmm base is Qwen which is usually Apache-2.0. Say "no disponible en la informacion" for base licence but note it should be verified.
-
-Limitations: repetition in very long generations (documented), soft length/think controls may truncate reasoning, threshold decoding may vary quality, block diffusion non-determinism with sampling, no language list, no published benchmarks numbers, preview model (name Preview) → API/config may change, requires trust_remote_code (security risk), custom code + specific transformers version 5.19.0 and PyTorch 2.10 → compatibility constraints, thinking mode must be closed (</think> bias) — risk of unterminated thinking, hallucinations inherent, biases not documented, unknown safety alignment/training data.
-
-Enlaces: HF, blog, github, diffuspace.ai, base model HF.
-
-Write now.## Resumen
-
-Clover-35B-A3B-Preview es el primer modelo publicado por DiffuSpace y se presenta como un modelo de lenguaje de difusión (diffusion language model) de código abierto con un backbone de mezcla de expertos (MoE) de aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token. Deriva del Qwen3.6-35B-A3B, del que conserva la arquitectura híbrida Gated DeltaNet (GDN) y atención completa, con 40 capas, 256 expertos enrutados, enrutamiento top-8 y un experto compartido por capa.
-
-Su rasgo diferencial es el mecanismo de generación: decodificación por bloques mediante difusión (block diffusion) con una estrategia denominada LowConfidence decoding, en la que cada bloque arranca con tokens enmascarados y las posiciones de mayor confianza se resuelven en paralelo, no estrictamente de izquierda a derecha. El modelo incorpora además atención bidireccional dentro del bloque ruidoso manteniendo un prefijo causal, y una ventana de contexto de 128K tokens (131.072 en total, prompt más respuesta).
-
-Es relevante ahora porque, según el autor, ofrece resultados de referencia entre los modelos de difusión de código abierto en las evaluaciones publicadas en su blog de lanzamiento, y porque su licencia Apache 2.0 y su integración con Transformers, SGLang y llama.cpp lo sitúan como una alternativa práctica a los modelos autorregresivos equivalentes para experimentación en decodificación paralela y razonamiento agéntico. Se trata de una versión Preview, publicada en octubre de 2026 y con un único checkpoint en BF16.
+Es relevante porque combina un backbone MoE de ultima generacion con un paradigma de decodificacion no autorregresivo y soporte de decodificacion autoespeculativa en backends como SGLang y llama.cpp, lo que lo sitúa como una alternativa experimental de alto rendimiento dentro de los modelos de difusion open source, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido Gated DeltaNet (GDN) + atención completa, con generación por difusión de bloques (block diffusion); arquitectura declarada en el repo como `clover_moe` |
-| Parametros totales | 34.661.350.848 (~34,7 B) |
-| Parametros activos | ~3 B por token (enrutamiento top-8 sobre 256 expertos enrutados + 1 experto compartido por capa) |
-| Capas | 40 |
-| Longitud de contexto | 131.072 tokens (prompt + respuesta); las peticiones que exceden el límite se rechazan, incluido el espacio necesario para resolver el bloque final |
-| Tipos de cuantizacion | No se han publicado cuantizaciones oficiales; el repo solo distribuye pesos BF16 (safetensors). El repositorio de código incluye un backend para llama.cpp, pero no se detallan artefactos GGUF publicados |
-| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
+| Arquitectura | Transformer hibrido Gated DeltaNet (GDN) / atencion completa con mezcla de expertos (MoE) y difusion en bloques |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | 128K (131.072 tokens, prompt y respuesta juntos) |
+| Tipos de cuantizacion | No disponible (la model card solo menciona pesos en BF16; la implementacion oficial en llama.cpp sugiere soporte de cuantizacion, pero no se detalla) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), requiere `trust_remote_code=True` (código personalizado) |
-| Libreria y versiones | Transformers 5.19.0 y PyTorch 2.10 o superior |
-| Modelo base | Qwen/Qwen3.6-35B-A3B (fine-tune) |
-| Tamano del repositorio | 69,3 GB |
+| Formato de pesos | safetensors (repo de 69,3 GB, pesos BF16) |
 
 ## Arquitectura y entrenamiento
+Clover es un modelo solo de texto derivado de Qwen3.6-35B-A3B. Retiene el backbone MoE hibrido con Gated DeltaNet y atencion completa: 40 capas, 256 expertos enrutados, enrutamiento top-8 por token y un experto compartido por capa. Sobre esa base se anaden parametros GDN aprendidos para atencion bidireccional en bloque, incluidos pesos de convolucion por la derecha y controles softmax, que permiten a los tokens atender dentro del bloque ruidoso conservando el prefijo causal.
 
-Clover parte del checkpoint Qwen3.6-35B-A3B y conserva su columna vertebral híbrida: 40 capas que combinan capas Gated DeltaNet (atención lineal recurrente con compuertas) y capas de atención completa, junto con una capa MoE de 256 expertos enrutados, selección top-8 por token y un experto compartido por capa. Sobre esa base, DiffuSpace añade parámetros GDN aprendidos para atención bidireccional de bloque, incluidos pesos de convolución por la derecha y controles softmax, de forma que los tokens pueden atenderse entre sí dentro de un bloque ruidoso sin romper el prefijo causal ya resuelto. El resultado es un modelo de texto que genera mediante difusión por bloques en lugar de decodificación autorregresiva pura.
+El mecanismo de generacion es difusion en bloques con decodificacion LowConfidence: cada bloque arranca con tokens enmascarados y se resuelven en paralelo las posiciones cuya confianza supera el umbral (`threshold=0.95`); si ninguna lo supera, se rellena la posicion mas confiable para garantizar progreso. Al resolverse, el bloque pasa a formar parte del prefijo del siguiente. La implementacion oficial incluye decodificacion autoespeculativa en SGLang y llama.cpp. Durante el denoising por bloques se puede restringir el enrutamiento a un subconjunto compartido de expertos (`moe_block_coreset_enabled=true`, `moe_block_coreset_top_p=0.9`), lo que reduce el numero de expertos distintos usados por bloque.
 
-La decodificación implementada en Hugging Face es block diffusion con LowConfidence decoding: cada bloque comienza con tokens enmascarados y se resuelven en paralelo las posiciones cuya confianza supera el umbral; si ninguna lo supera, se rellena la posición más confiable para garantizar el avance, y el bloque resuelto pasa a formar parte del prefijo del siguiente. Los valores por defecto son `block_size=32` y `threshold=0.95`. El repositorio oficial de código añade decodificación auto-especulativa (self-speculative decoding) mediante implementaciones en SGLang y llama.cpp.
-
-El modelo incluye un mecanismo de selección de expertos a nivel de bloque durante el denoising (`moe_block_coreset_enabled=true`): agrega las puntuaciones de enrutamiento de los top-8 candidatos de cada token a lo largo del bloque, ordena los expertos por puntuación agregada y restringe el enrutamiento a un subconjunto según un umbral de masa acumulada (`moe_block_coreset_top_p=0.9`), reduciendo el número de expertos distintos activados por bloque. También incorpora controles de generación con valores por defecto ya configurados, que se aplican incluso en decodificación voraz:
-
-| Parametro | Valor por defecto | Funcion |
-|---|---|---|
-| `presence_penalty` | 0.9 | Penaliza tokens ya aparecidos en la respuesta generada |
-| `frequency_penalty` | 0.0 | Penaliza proporcionalmente a la frecuencia; desactivado |
-| `repetition_penalty` | 1.05 | Reduce la preferencia por tokens ya generados (1.0 lo desactiva) |
-| `dllm_length_penalty` | 10.0 | Aumenta gradualmente la preferencia por tokens de fin de respuesta |
-| `dllm_think_end_bias` | 10.0 | Favorece gradualmente el cierre de la fase de razonamiento con `</think>` |
-| `dllm_length_penalty_start` / `_window` | 8192 / 8192 | La penalización de longitud empieza a los 8192 tokens de respuesta y alcanza su fuerza máxima 8192 tokens después |
-| `dllm_think_end_start` / `_window` | 4096 / 4096 | El sesgo de cierre de razonamiento empieza a los 4096 tokens y se completa 4096 tokens después |
-
-No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF, DPO u otras técnicas de alineación.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto conversacional en formato chat mediante `apply_chat_template`, con soporte de plantilla de chat y modo de razonamiento activable (`enable_thinking=True`).
-- Razonamiento multi-paso con fase de pensamiento explícita, cerrada mediante la etiqueta `</think>`, con sesgos configurables para forzar su finalización en generaciones largas.
-- Generación por difusión de bloques con resolución paralela de tokens, incluyendo control explícito de `block_size` y `threshold` en cada llamada a `generate()`.
-- Decodificación auto-especulativa documentada para los backends SGLang y llama.cpp del repositorio oficial.
-- Contexto largo de hasta 131.072 tokens compartidos entre prompt y respuesta.
-- Capacidades agénticas: la model card publica resultados de benchmarks agénticos en su blog, aunque sin cifras en el texto de la ficha.
-- Control de repetición, control de longitud de respuesta y control de cierre del razonamiento integrados y activos por defecto.
-- Selección de expertos por bloque para reducir el conjunto de expertos activados durante el denoising.
-- No se documentan en la información disponible capacidades de visión, audio, tool calling o function calling explícito.
-- No se declara lista de idiomas soportados.
+- Generacion de texto conversacional (pipeline `text-generation`, etiqueta `conversational`) con plantilla de chat y modo de pensamiento activable (`enable_thinking=True`).
+- Razonamiento en modo thinking, con controles especificos para cerrar la fase de pensamiento (`dllm_think_end_bias`).
+- Evaluaciones de tipo agente: la model card publica resultados en benchmarks agenticos (enlazados en el blog de lanzamiento).
+- Contexto largo de 128K tokens para prompt y respuesta combinados.
+- Generacion por difusion en bloques con resolucion paralela de tokens de alta confianza.
+- Decodificacion autoespeculativa mediante implementaciones oficiales en SGLang y llama.cpp.
+- Controles de generacion integrados contra repeticiones en salidas largas (penalizacion de presencia 0.9, penalizacion de repeticion 1.05, penalizacion de longitud y sesgo de fin de thinking).
+- Seleccion de expertos a nivel de bloque durante el denoising para reducir el conjunto de expertos activos.
+- Modelo solo de texto: no se indica soporte de vision ni audio.
+- No se indica de forma explicita soporte de tool calling o function calling en la informacion disponible.
 
 ## Casos de uso
-
-- Razonamiento con contexto largo en documentación técnica: con 131.072 tokens de ventana, el modelo puede ingerir especificaciones completas, varios ficheros de código o actas de reuniones y responder sobre ellos sin trocear el material, algo útil en auditorías y revisiones de diseño.
-- Experimentación en decodificación por difusión: al exponer `block_size` y `threshold` como argumentos de `generate()`, permite medir el compromiso entre paralelismo por bloque, calidad y latencia en comparación con la decodificación autorregresiva del modelo base.
-- Evaluación de agentes multi-paso: los benchmarks agénticos publicados por el autor lo sitúan como candidato para pipelines de agentes donde el modelo debe encadenar razonamiento, planificación y respuesta final, siempre que se valide el soporte real de herramientas en el entorno concreto.
-- Generación de documentación y contenido largo con control de repetición: los valores por defecto de `presence_penalty=0.9` y `repetition_penalty=1.05`, junto con la penalización progresiva de longitud, están pensados para respuestas extensas donde los modelos de difusión tienden a repetirse.
-- Asistencia conversacional multi-turno: la plantilla de chat y el modo de razonamiento permiten construir asistentes que separan fase de pensamiento y respuesta visible, útil en atención al cliente o soporte interno con trazas auditables.
-- Serving experimental con llama.cpp o SGLang: el repositorio oficial incluye backends con decodificación auto-especulativa, lo que facilita desplegar el modelo en entornos de investigación y comparar throughput frente a servicios autorregresivos.
-- Investigación sobre eficiencia de MoE en difusión: los ajustes `moe_block_coreset_enabled` y `moe_block_coreset_top_p` permiten estudiar el impacto de restringir el conjunto de expertos activos por bloque en memoria y calidad.
+- Generacion de texto conversacional de contexto largo: el modelo admite hasta 131.072 tokens entre prompt y respuesta, lo que permite mantener conversaciones multi-turno o resumir documentos extensos sin truncar el historial.
+- Razonamiento con modo thinking: la plantilla de chat con `enable_thinking=True` y los controles de cierre de fase de pensamiento permiten usarlo en tareas de razonamiento complejo donde interesa separar el borrador interno de la respuesta final.
+- Flujos agenticos: la model card reporta resultados en benchmarks agenticos, por lo que es candidato para pipelines de agentes multi-paso, siempre que se valide el soporte real de tool calling en la implementacion elegida.
+- Investigacion en modelos de difusion: al ser un modelo de difusion open source con backbone MoE, sirve como banco de pruebas para estudiar decodificacion LowConfidence, atencion bidireccional en bloque y politicas de seleccion de expertos.
+- Evaluacion de decodificacion autoespeculativa: las implementaciones oficiales en SGLang y llama.cpp permiten medir aceleraciones frente a la decodificacion en bloques estandar en entornos de investigacion.
+- Generacion de respuestas largas controladas: los controles de penalizacion de longitud y de fin de thinking, activados por defecto, estan pensados para evitar repeticiones en salidas muy largas, utiles en tareas de redaccion extensa.
+- Despliegue experimental en produccion con llama.cpp o SGLang: al contar con codigo e implementaciones de inferencia publicados, puede integrarse en entornos que ya usen esos backends, con la cautela de que es una version Preview.
 
 ## Benchmarks y rendimiento
+La model card afirma un rendimiento de ultima generacion entre los modelos de difusion open source en los benchmarks publicados en su blog de lanzamiento, pero los resultados numericos no estan incluidos en la informacion proporcionada (se enlazan como imagenes y secciones del blog).
 
-No se han publicado resultados numéricos de benchmarks en la información disponible. La model card referencia resultados de benchmarks agénticos en imágenes y enlaces al blog de lanzamiento (`https://diffuspace.ai/blog/clover-35b/#agentic-benchmarks`), pero no incluye cifras, configuraciones de evaluación ni comparaciones con otros modelos en el texto proporcionado.
-
-| Benchmark | Clover-35B-A3B-Preview | Notas |
-|---|---|---|
-| MMLU | No disponible | No se reporta en la información |
-| HumanEval | No disponible | No se reporta en la información |
-| GSM8K | No disponible | No se reporta en la información |
-| Benchmarks agénticos | No disponible (solo referencia gráfica al blog) | El autor publica resultados y ajustes de evaluación en el blog de lanzamiento |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Pesos en BF16: aproximadamente 69 GB, según la propia model card; a ello hay que sumar el estado de inferencia (cachés y buffers del denoising por bloques).
-- GPU recomendadas para BF16: A100 80 GB o H100 80 GB en una sola tarjeta; el ejemplo oficial usa `device_map="cuda:0"`. En configuraciones multi-GPU el peso debe repartirse con suficiente memoria agregada por encima de los 69 GB.
-- GPU de consumo: no cabe en BF16 en tarjetas de 24 GB (RTX 4090, RTX 3090) ni en 48 GB agregados de dos tarjetas. Con cuantización a 8 bits (estimación ~35 GB) seguiría sin caber en una sola GPU de consumo; con 4 bits (estimación ~18-20 GB) podría caber en una RTX 4090 o 3090, pero no hay cuantizaciones oficiales publicadas y estas cifras son estimaciones, no datos del autor.
-- Opciones de despliegue: Transformers 5.19.0 con `trust_remote_code=True` (implementación de referencia), SGLang y llama.cpp mediante el repositorio oficial de código con decodificación auto-especulativa. No se documenta soporte de vLLM ni de TGI en la información disponible.
-- Memoria y contexto: el límite de 131.072 tokens se aplica a prompt más respuesta, incluido el espacio necesario para resolver el bloque final; las peticiones que lo exceden se rechazan en lugar de truncarse.
-- Latencia y throughput: no disponibles. Cualitativamente, la decodificación resuelve bloques de 32 tokens de forma paralela según confianza, por lo que el coste por token depende de `block_size`, `threshold` y del backend empleado.
-- Requisito de software: PyTorch 2.10 o superior con CUDA y Transformers 5.19.0; el código es personalizado, por lo que hay que fijar versiones para reproducibilidad.
+- VRAM estimada para inferencia en BF16: aproximadamente 69 GB para los pesos, mas el estado de inferencia (la propia model card indica usar una GPU con memoria suficiente para los pesos BF16 de unos 69 GB).
+- GPU recomendadas: no se especifican; por el volumen de pesos en BF16 encaja en GPU de centro de datos con 80 GB o mas (por ejemplo A100 80GB o H100), y en configuraciones multi-GPU mediante `device_map`.
+- GPU de consumo: no es viable en BF16 en GPUs de consumo; la model card no detalla opciones cuantizadas, aunque la existencia de implementacion en llama.cpp sugiere que podria ejecutarse con cuantizacion, sin datos confirmados de VRAM resultante.
+- Opciones de despliegue: Transformers 5.19.0 con PyTorch 2.10 o superior y `trust_remote_code=True`; implementaciones oficiales en SGLang y llama.cpp con decodificacion autoespeculativa.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Tipo de generacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Clover-35B-A3B-Preview | ~34,7 B | ~3 B | 131.072 | Difusion por bloques (MoE hibrido GDN + atencion completa) | Apache 2.0 | Pesos safetensors BF16 en Hugging Face |
-| Qwen3.6-35B-A3B (modelo base) | ~35 B (segun denominacion) | ~3 B (segun denominacion) | No disponible en la informacion | Autorregresiva | No disponible en la informacion | Hugging Face |
-| Otros modelos de difusion de texto abiertos | No disponible | No disponible | No disponible | Difusion | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Paradigma | Licencia |
+|---|---|---|---|---|
+| Clover-35B-A3B-Preview | 35B totales / ~3B activos (MoE) | 128K | Difusion en bloques + MoE | Apache 2.0 |
+| Qwen3.6-35B-A3B (modelo base) | 35B totales / ~3B activos (MoE) | No disponible en la informacion proporcionada | Autorregresivo | No disponible en la informacion proporcionada |
+| Otros modelos de difusion open source | No disponible | No disponible | Difusion | No disponible |
 
-La informacion proporcionada solo permite comparar con el modelo base, del que se conocen la denominacion y la arquitectura heredada, pero no sus resultados de benchmarks, contexto exacto ni condiciones de licencia. No se aportan datos numericos que permitan una comparacion de rendimiento con alternativas de la misma categoria.
+La comparativa con el modelo base es directa porque Clover deriva de Qwen3.6-35B-A3B y conserva su backbone MoE hibrido GDN / atencion completa; la diferencia principal es el paradigma de generacion (difusion en bloques con atencion bidireccional y decodificacion LowConfidence frente a generacion autorregresiva). No se dispone de datos numericos de benchmarks ni de especificaciones de terceros modelos de difusion en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo en version Preview: la model card advierte de que es el primer lanzamiento de DiffuSpace y de que la implementacion de decodificacion es específica, por lo que la API, los valores por defecto y el comportamiento pueden cambiar en versiones posteriores.
-- Repeticion en generaciones muy largas: el propio autor documenta que las generaciones muy extensas pueden volverse repetitivas, de ahi los controles de repeticion y los sesgos graduales hacia el cierre; siguen siendo controles blandos y `max_new_tokens` es el unico limite duro.
-- Riesgo de truncamiento del razonamiento: el sesgo `dllm_think_end_bias` fuerza el cierre de la fase de pensamiento a partir de 4096 tokens, lo que puede cortar cadenas de razonamiento largas antes de que concluyan.
-- Dependencia de codigo personalizado: requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar el repositorio y fijar la revision antes de usarlo en produccion.
-- Restricciones de version: exige Transformers 5.19.0 y PyTorch 2.10 o superior; versiones distintas pueden romper la carga o la decodificacion.
-- Idiomas: no se declara lista de idiomas soportados, por lo que el rendimiento multilingue no esta garantizado ni documentado.
-- Sesgos y alineacion: no se documentan datos de entrenamiento, composicion del corpus ni etapas de RLHF/DPO, lo que impide evaluar sesgos conocidos o el grado de alineacion de seguridad.
-- Alucinacion: no se publican tasas de alucinacion ni evaluaciones de veracidad; como en cualquier modelo generativo, el riesgo persiste y debe mitigarse con verificacion externa.
-- Benchmarks: no hay cifras verificables en la informacion disponible; los resultados solo se referencian graficamente en el blog del autor, sin detallar en la ficha ajustes de evaluacion ni comparaciones numericas.
-- Licencia: el modelo se declara Apache 2.0, lo que permite uso comercial, pero no se detallan en la informacion las condiciones de licencia del modelo base Qwen3.6-35B-A3B, que conviene verificar antes de un despliegue comercial.
-- Memoria: los 69 GB en BF16 obligan a hardware de centro de datos; no hay cuantizaciones oficiales que faciliten el despliegue en GPU de consumo.
+- Es una version Preview: el autor no garantiza estabilidad de la API ni del comportamiento en produccion.
+- Riesgo de repeticion en generaciones muy largas: la propia model card reconoce que las salidas largas pueden volverse repetitivas y requiere controles especificos activados por defecto (`presence_penalty=0.9`, `repetition_penalty=1.05`, `dllm_length_penalty=10.0`).
+- Requiere codigo personalizado: hay que usar `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio del modelo.
+- Dependencias de version estrictas: Transformers 5.19.0 y PyTorch 2.10 o superior segun la model card.
+- Contexto limitado a 128K: las peticiones que excedan el limite se rechazan, incluido el espacio necesario para resolver el ultimo bloque completo.
+- Idiomas soportados no disponibles: no se puede asumir cobertura multilingue.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no se reportan evaluaciones de fiabilidad; al ser un modelo de difusion, la generacion paralela por bloques puede introducir artefactos propios del paradigma.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.6-35B-A3B, cuya licencia no se detalla en la informacion disponible.
+- No se indica soporte explicito de tool calling, vision ni audio, por lo que no deben asumirse en produccion sin validacion.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Diffuspace/Clover-35B-A3B-Preview
-- Blog de lanzamiento y benchmarks: https://diffuspace.ai/blog/clover-35b/
-- Seccion de benchmarks agenticos del blog: https://diffuspace.ai/blog/clover-35b/#agentic-benchmarks
-- Repositorio de codigo y backends de inferencia: https://github.com/DiffuSpace/Clover-35B-A3B-Preview
-- Sitio del autor: https://diffuspace.ai/
+- Hugging Face: https://huggingface.co/Diffuspace/Clover-35B-A3B-Preview
+- Informe tecnico (arXiv): https://arxiv.org/abs/2611.24636
+- Blog de lanzamiento: https://diffuspace.ai/blog/clover-35b/
+- Repositorio de codigo e implementaciones de inferencia: https://github.com/DiffuSpace/Clover-35B-A3B-Preview
+- Sitio de DiffuSpace: https://diffuspace.ai/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B

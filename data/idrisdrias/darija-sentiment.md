@@ -2,96 +2,100 @@
 
 ## Resumen
 
-Darija sentiment es un modelo de clasificación de sentimiento en dialecto árabe argelino (darija) desarrollado por el usuario idrisdrias. Se trata de un ajuste fino (fine-tuning) del modelo base DziriBERT (alger-ia/dziribert), un BERT preentrenado específicamente para el dialecto argelino, sobre el que se ha entrenado una cabeza de clasificación para etiquetar comentarios como negativos, neutros o positivos. El modelo resuelve un problema concreto: el análisis de opinión en textos de redes sociales escritos en darija, un dialecto con escasa cobertura en los modelos multilingües convencionales.
+`idrisdrias/darija-sentiment` es un modelo de clasificacion de sentimiento en tres clases (negativo, neutro, positivo) para darija argelina, es decir, arabe dialectal de Argelia. Lo desarrolla el usuario de Hugging Face idrisdrias y se obtiene mediante fine-tuning de `alger-ia/dziribert`, un BERT preentrenado especificamente para dialecto argelino, sobre comentarios de YouTube en escritura arabe.
 
-Con 124 millones de parámetros y una arquitectura transformer de tipo BERT (encoder), el modelo se distribuye en formato safetensors con un tamaño de repositorio de 0,5 GB. Está etiquetado para los idiomas árabe (ar) y árabe argelino (arq), y su pipeline es text-classification. Es relevante para investigadores y desarrolladores que necesiten procesar opiniones en dialecto magrebí, un ámbito donde los modelos árabes estándar como AraBERT rinden peor, según los propios resultados reportados por el autor.
+El modelo resuelve una tarea de nicho: el analisis de sentimiento en un dialecto arabe con escasa cobertura en los modelos multilingues generalistas. Con 124,4 millones de parametros, una ventana de contexto tipica de BERT y pesos disponibles en safetensors, ONNX y una version cuantizada de 8 bits, puede ejecutarse en navegador con Transformers.js, lo que facilita su integracion en demos y aplicaciones web ligeras.
 
-El modelo se publicó en diciembre de 2026 y no cuenta con descargas ni likes en el momento de la consulta. La licencia no está especificada en la información disponible, lo que supone una limitación importante para su adopción en producción.
+Su relevancia actual radica en que demuestra que un modelo pequeño y especializado supera a alternativas genericas como AraBERT o a clasicos TF-IDF + regresion logistica en el dominio argelino, con un macro-F1 de 0,7970 en su conjunto de test interno y de 0,5845 en el conjunto externo AfriSenti.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (fine-tune de DziriBERT) |
+| Arquitectura | BERT (encoder transformer), fine-tuning de `alger-ia/dziribert` |
 | Parametros totales | 124.443.651 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos safetensors en precisión original) |
-| Idiomas soportados | ar (árabe), arq (árabe argelino / darija) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors |
-| Tarea | Clasificación de texto (3 clases: negativo, neutro, positivo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no especificada en la model card; corresponde a la del modelo base DziriBERT) |
+| Tipos de cuantizacion | ONNX cuantizado de 8 bits (`onnx/model_quantized.onnx`); pesos completos en safetensors |
+| Idiomas soportados | ar (arabe), arq (darija argelina) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors, ONNX (incluida version cuantizada de 8 bits) |
+| Libreria | transformers.js |
+| Tarea | text-classification (sentiment-analysis) |
+| Tamano del repositorio | 2,7 GB |
 | Modelo base | alger-ia/dziribert |
-| Tamaño del repositorio | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DziriBERT, un encoder transformer basado en la arquitectura BERT preentrenado sobre texto en dialecto argelino. Sobre esa base se ha añadido una cabeza de clasificación de secuencias con tres etiquetas de salida (negativo, neutro, positivo). No se dispone de información sobre el número de tokens de entrenamiento del preentrenamiento original ni sobre detalles de la cabeza de clasificación (dimensión, dropout, etc.).
+El modelo es un encoder BERT de 124,4 millones de parametros obtenido por fine-tuning de `alger-ia/dziribert`, un modelo preentrenado sobre texto en dialecto argelino. La cabeza de clasificacion produce tres etiquetas: negativo, neutro y positivo. No se trata de un modelo generativo ni de un MoE: es un clasificador de secuencia completo, con la longitud de contexto heredada del modelo base (no detallada en la informacion disponible).
 
-El ajuste fino se realizó sobre el conjunto de datos *Algerian Dialect* de Z. Benmounah y A. Boulesnane (Mendeley Data, doi:10.17632/zzwg3nnhsz.2, licencia CC BY 4.0), que originalmente contiene cinco clases mapeadas a tres (muy negativo y negativo a negativo; positivo y muy positivo a positivo). El conjunto de evaluación externa es el test de árabe argelino de AfriSenti (SemEval-2023 Task 12), con 958 tuits argelinos, también bajo CC BY 4.0. El autor indica que el test interno proviene del 10 % de los comentarios, extraídos de vídeos nunca vistos en entrenamiento. No se menciona el uso de RLHF, DPO ni técnicas de decodificación especulativa, algo esperable en un modelo de clasificación.
+Los datos de entrenamiento proceden del conjunto *Algerian Dialect* de Z. Benmounah y A. Boulesnane (Mendeley Data, doi:10.17632/zzwg3nnhsz.2, CC BY 4.0), que originalmente tiene cinco clases y se remapea a tres: muy negativo y negativo pasan a negativo, positivo y muy positivo pasan a positivo. El test interno corresponde al 10 % de los comentarios, extraidos de videos nunca vistos en entrenamiento. Como evaluacion externa se emplea el conjunto de test de darija argelina de AfriSenti (SemEval-2023 Task 12, CC BY 4.0), con 958 tuits. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un clasificador.
 
 ## Capacidades
 
-- Clasificación de sentimiento en tres clases (negativo, neutro, positivo) para texto en darija argelino.
-- Procesamiento de texto en escritura árabe, principalmente comentarios de YouTube bajo vídeos de noticias.
-- Soporte de los códigos de idioma ar y arq según los metadatos del Hub.
-- No dispone de generación de texto, razonamiento multi-paso, tool calling ni capacidades de agente.
-- No dispone de capacidades de visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada: entrenado para árabe argelino, con posible transferencia parcial a árabe estándar pero sin garantías.
+- Clasificacion de sentimiento en tres clases (negativo, neutro, positivo) sobre texto en darija argelina.
+- Procesamiento de texto en escritura arabe, principalmente comentarios de YouTube bajo videos de noticias.
+- Ejecucion en navegador mediante Transformers.js con el modelo ONNX cuantizado de 8 bits.
+- Inferencia local en CPU o GPU sin dependencia de APIs externas.
+- Integracion sencilla con las pipelines de Hugging Face (`pipeline("text-classification", ...)`).
+- No dispone de generacion de texto, razonamiento multi-paso, tool calling, vision ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Análisis de opinión en redes sociales magrebíes: el modelo permite clasificar comentarios de YouTube y otras plataformas escritos en darija, un nicho donde los modelos árabes estándar tienen cobertura limitada. Adecuado para monitorización de reputación de marca en Argelia.
-- Moderación de comunidades online: clasificación automática de comentarios negativos en foros y canales de noticias en árabe argelino, para priorizar la revisión humana de contenido tóxico.
-- Investigación sociolingüística: análisis a escala de actitudes y opiniones en corpus de dialecto argelino, aprovechando que el modelo fue entrenado sobre un dataset académico con licencia CC BY 4.0.
-- Monitorización de percepción de medios: procesamiento de comentarios bajo vídeos de noticias para medir el tono de la audiencia hacia temas de actualidad en Argelia.
-- Enriquecimiento de datasets: etiquetado automático de sentimiento como paso previo a anotación humana en proyectos de creación de corpus en darija.
-- Análisis de campañas de marketing regional: evaluación del sentimiento de respuestas de usuarios argelinos en escritura árabe, con la cautela de que el modelo no cubre arabizi (escritura latina).
+- Moderacion de comentarios en plataformas de video: el modelo permite filtrar automaticamente comentarios negativos en darija argelina bajo videos de noticias, aprovechando que fue entrenado precisamente con ese tipo de texto.
+- Analisis de opinion en redes sociales argelinas: clasificacion de tuits y comentarios para medir la percepcion publica de marcas, eventos o figuras politicas, con la advertencia de que el rendimiento cae en dominios distintos al de entrenamiento (macro-F1 de 0,5845 en AfriSenti).
+- Demo interactiva en navegador: la version ONNX de 8 bits permite ofrecer un analizador de sentimiento en una pagina web sin servidor, como el Space publicado por el autor.
+- Enriquecimiento de datasets de investigacion: etiquetado automatico de grandes volumenes de comentarios en darija para construir corpus anotados o prefiltrar datos antes de una revision humana.
+- Monitorizacion de campanas de marketing en Argelia: seguimiento de la reaccion del publico a lanzamientos o promociones en canales donde predomina la escritura arabe.
+- Sistemas de atencion al cliente con enrutamiento por sentimiento: deteccion de clientes insatisfechos en conversaciones en darija para priorizar su atencion, siempre que el texto use escritura arabe y no Arabizi.
+- Investigacion en PLN de dialectos arabes: linea base reproducible para comparar con AraBERT, DziriBERT o clasificadores clasicos en tareas de sentimiento argelino.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card:
+Resultados publicados en la model card. Test interno: 10 % de los comentarios, de videos no vistos en entrenamiento. AfriSenti: 958 tuits argelinos de un conjunto externo.
 
-| Modelo | Validación macro-F1 | Test macro-F1 | Test accuracy | AfriSenti macro-F1 |
+| Modelo | Validation macro-F1 | Test macro-F1 | Test accuracy | AfriSenti macro-F1 |
 |---|---|---|---|---|
-| TF-IDF + regresión logística | 0,7614 | 0,7598 | 0,7795 | 0,4584 |
-| DziriBERT (este modelo) | 0,8045 | 0,7967 | 0,8163 | 0,5854 |
-| AraBERT | 0,7917 | 0,7777 | 0,8015 | 0,5796 |
+| TF-IDF + regresion logistica | 0,7614 | 0,7598 | 0,7795 | 0,4584 |
+| DziriBERT (este modelo) | 0,8045 | 0,7970 | 0,8166 | 0,5845 |
+| AraBERT | 0,7927 | 0,7776 | 0,8012 | 0,5760 |
 
-El modelo supera a la línea base TF-IDF y a AraBERT en todas las métricas reportadas, con una ventaja de aproximadamente 2 puntos de macro-F1 en test interno y de 0,6 puntos en el test externo AfriSenti. La caída de rendimiento en AfriSenti (0,5854 frente a 0,7967 en test interno) indica una brecha de generalización entre dominios.
+La version cuantizada de 8 bits obtiene 0,5876 de macro-F1 en AfriSenti, ligeramente por encima del modelo completo (0,5845) segun la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (124 M de parámetros), aproximadamente 0,5 GB en fp16 y menos de 0,3 GB en cuantización int8.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior permite inferencia con lotes grandes. Para entrenamiento o fine-tuning, se recomienda una RTX 4090, A100 o H100.
-- Cabe holgadamente en GPU consumer, e incluso en CPU para inferencia por lotes con latencia aceptable.
-- Opciones de despliegue: transformers con PyTorch, ONNX Runtime, TGI (Text Generation Inference no aplica a clasificación, pero sí un servidor de inferencia genérico), y exportación a GGUF para llama.cpp en caso de conversión manual.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU (miles de secuencias por segundo en lote) y latencia de milisegundos por secuencia.
+- VRAM estimada para inferencia: en torno a 0,5 GB en fp32 para los 124,4 millones de parametros, y aproximadamente 0,15 GB con la version ONNX cuantizada de 8 bits.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) ejecuta la inferencia con holgura. En entornos de servidor, A100 o H100 son innecesarias para este tamano.
+- Cabe en GPU consumer y tambien en CPU, e incluso en navegador mediante Transformers.js.
+- Opciones de despliegue: Transformers.js (navegador y Node.js), pipeline de Hugging Face con PyTorch, ONNX Runtime. No se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI, que no son adecuadas para un clasificador BERT de este tamano.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Macro-F1 test | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Darija sentiment (este) | 124 M | No disponible | 0,7967 | No disponible | Hugging Face |
-| DziriBERT base | 124 M | No disponible | No aplica (preentrenado) | No disponible | Hugging Face |
-| AraBERT | ~136 M (base) | 512 tokens (típico) | 0,7777 | No disponible en esta ficha | Hugging Face |
-| TF-IDF + regresión logística | No aplica | No aplica | 0,7598 | No aplica | Implementación propia |
+| Modelo | Parametros | Contexto | Test macro-F1 (interno) | AfriSenti macro-F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| idrisdrias/darija-sentiment | 124,4 M | no disponible | 0,7970 | 0,5845 | no disponible | Hugging Face, ONNX, Transformers.js |
+| AraBERT (fine-tuned) | no disponible | no disponible | 0,7776 | 0,5760 | no disponible | Hugging Face |
+| TF-IDF + regresion logistica | no aplica | no aplica | 0,7598 | 0,4584 | no disponible | implementacion propia |
+| DziriBERT (base sin fine-tuning de sentimiento) | no disponible | no disponible | no aplica | no aplica | no disponible | Hugging Face (`alger-ia/dziribert`) |
 
-La comparativa se limita a los modelos evaluados por el autor. No se dispone de datos de otros clasificadores de sentimiento en darija para una comparación más amplia.
+El modelo supera a AraBERT y al clasificador clasico tanto en el test interno como en el conjunto externo AfriSenti, con una ventaja mas marcada en el dominio externo (0,5845 frente a 0,5760 y 0,4584).
 
 ## Limitaciones y advertencias
 
-- Entrenado mayoritariamente sobre comentarios de YouTube en escritura árabe bajo vídeos de noticias; se espera un rendimiento inferior en darija escrita en caracteres latinos (arabizi), en sarcasmo y en temáticas muy distintas.
-- La licencia no está especificada, lo que impide confirmar si el uso comercial está permitido; es un riesgo legal relevante para producción.
-- Brecha de generalización notable: el macro-F1 cae de 0,7967 en test interno a 0,5854 en el test externo AfriSenti.
-- No está destinado a la toma de decisiones sobre personas individuales, según advierte el propio autor.
-- Riesgo de sesgo derivado del dominio de entrenamiento (noticias y comentarios políticos), que puede infrarrepresentar otros registros del dialecto.
-- El modelo base DziriBERT tiene una ventana de contexto no documentada en esta ficha; para textos largos conviene truncar o dividir en segmentos.
-- No se han publicado datos sobre calibración de probabilidades ni sobre el equilibrio de clases del dataset de entrenamiento.
+- Entrenado mayoritariamente con comentarios de YouTube en escritura arabe bajo videos de noticias; se espera un rendimiento inferior en darija escrita en caracteres latinos (Arabizi).
+- Peor desempeno en sarcasmo y en temas muy distintos a los del entrenamiento, como refleja la caida de macro-F1 de 0,7970 a 0,5845 al pasar al conjunto externo AfriSenti.
+- No debe usarse para tomar decisiones sobre personas individuales, segun advierte la propia model card.
+- La licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar si el uso comercial esta permitido; conviene verificarla antes de desplegarlo en produccion.
+- La longitud de contexto no esta documentada en la ficha; depende del modelo base DziriBERT.
+- El modelo solo cubre tres clases de sentimiento y no ofrece puntuaciones de confianza calibradas ni explicaciones.
+- No se han documentado sesgos especificos, pero al entrenarse con comentarios de noticias puede heredar el sesgo tematico y editorial de esa fuente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/idrisdrias/darija-sentiment
 - Modelo base DziriBERT: https://huggingface.co/alger-ia/dziribert
-- Dataset Algerian Dialect (Mendeley Data): doi:10.17632/zzwg3nnhsz.2
-- AfriSenti / SemEval-2023 Task 12: no disponible enlace directo en la información proporcionada
+- Demo en navegador (Space): https://huggingface.co/spaces/idrisdrias/darija-sentiment-analyzer
+- Documentacion de Transformers.js: https://huggingface.co/docs/transformers.js
+- Dataset *Algerian Dialect* (Benmounah y Boulesnane, Mendeley Data): doi:10.17632/zzwg3nnhsz.2
+- AfriSenti, SemEval-2023 Task 12: no se proporciona URL directa en la informacion disponible

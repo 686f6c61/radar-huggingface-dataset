@@ -1,0 +1,355 @@
+{
+  "schema": 2,
+  "id": "strangelab/Llama-JoyCaption-Beta-One-mmproj-Q5_0-GGUF",
+  "slug": "strangelab-llama-joycaption-beta-one-mmproj-q5_0-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Llama-JoyCaption-Beta-One-mmproj-Q5_0-GGUF",
+  "created_at": "2026-12-17T02:52:47.000Z",
+  "updated_at": "2026-12-17T03:03:12.000Z",
+  "license": "llama3.1",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "joycaption",
+    "mmproj",
+    "image-captioning",
+    "captioning",
+    "image-to-text",
+    "image-text-to-text",
+    "en",
+    "base_model:fancyfeast/llama-joycaption-beta-one-hf-llava",
+    "base_model:quantized:fancyfeast/llama-joycaption-beta-one-hf-llava",
+    "license:llama3.1",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 434487792,
+  "parameters_human": "434.5M",
+  "storage_bytes": 477781568,
+  "storage_human": "478 MB",
+  "context_length": null,
+  "base_model": "fancyfeast/llama-joycaption-beta-one-hf-llava",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix projector bytes",
+      "value": 477781568
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix combined bytes",
+      "value": 5398517504
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix photos matching the main term",
+      "value": 30
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix photos with another unannotated term",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix responses at token cap",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix captions identical to F16",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix majority terms matched out of 31",
+      "value": 31
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix median seconds per request",
+      "value": 6.446
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix ROUGE-L",
+      "value": 0.2631338
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix CIDEr",
+      "value": 0.0000486
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 projector bytes",
+      "value": 592822880
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 combined bytes",
+      "value": 5513558816
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 photos matching the main term",
+      "value": 30
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 photos with another unannotated term",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 responses at token cap",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 captions identical to F16",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 majority terms matched out of 31",
+      "value": 31
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 median seconds per request",
+      "value": 6.377
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 ROUGE-L",
+      "value": 0.2688161
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 CIDEr",
+      "value": 0.0001221
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 projector bytes",
+      "value": 877771808
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 combined bytes",
+      "value": 5798507744
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 photos matching the main term",
+      "value": 28
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 photos with another unannotated term",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 responses at token cap",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 captions identical to F16",
+      "value": 30
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 majority terms matched out of 31",
+      "value": 29
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 median seconds per request",
+      "value": 6.363
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 ROUGE-L",
+      "value": 0.2723314
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 new test on 30 photos, JoyCaption Q4_K",
+      "metric": "Concedo F16 CIDEr",
+      "value": 0.000086
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix projector bytes",
+      "value": 477781568
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix combined bytes",
+      "value": 5398517504
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix photos matching the main term",
+      "value": 45
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix photos with another unannotated term",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix responses at token cap",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix captions identical to F16",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix majority terms matched out of 47",
+      "value": 47
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix median seconds per request",
+      "value": 6.427
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix ROUGE-L",
+      "value": 0.2891208
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "This Q5_0 mix CIDEr",
+      "value": 0.0010714
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 projector bytes",
+      "value": 592822880
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 combined bytes",
+      "value": 5513558816
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 photos matching the main term",
+      "value": 45
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 photos with another unannotated term",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 responses at token cap",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 captions identical to F16",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 majority terms matched out of 47",
+      "value": 46
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 median seconds per request",
+      "value": 6.446
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 ROUGE-L",
+      "value": 0.2911531
+    },
+    {
+      "task": null,
+      "dataset": "COCO val2017 development comparison on 48 photos, JoyCaption Q4_K",
+      "metric": "Filvyb Q8_0 CIDEr",
+      "value": 0.0010562
+    }
+  ],
+  "sources": []
+}

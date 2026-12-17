@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`Nudheeraj/test-gated-model` es un repositorio publicado en Hugging Face que, segun su propia model card, no contiene un modelo real: se describe explicitamente como "a fake model used to test the license watcher" (un modelo ficticio empleado para probar el sistema de seguimiento de licencias de la plataforma). No se trata, por tanto, de un modelo entrenado con pesos utilizables, sino de un artefacto de prueba creado por el usuario Nudheeraj para validar el comportamiento de las herramientas de Hugging Face en torno a metadatos de licencia.
+`test-gated-model` es un repositorio publicado en Hugging Face por el usuario Nudheeraj bajo el identificador `Nudheeraj/test-gated-model`. Segun la propia model card, se trata de un modelo ficticio creado para probar un sistema de vigilancia de licencias ("A fake model used to test the license watcher"), por lo que no debe considerarse un modelo entrenado ni utilizable en produccion.
 
-La relevancia de esta ficha es, en consecuencia, limitada: sirve para documentar el repositorio y evitar confusiones a quien lo encuentre en busquedas o pipelines automatizados. El unico dato tecnico verificable es la licencia declarada, Apache-2.0, y la region de despliegue (US). No hay informacion sobre arquitectura, tamano, contexto, datos de entrenamiento ni capacidades, y el propio autor no declara pipeline ni idiomas soportados.
+La informacion disponible es minima: no se declara arquitectura, tamano de parametros, longitud de contexto, idiomas soportados ni pipeline de inferencia. La licencia declarada es una licencia personalizada denominada `acme-custom-license`, referenciada mediante un fichero `LICENSE` en el propio repositorio, con el campo `license: other` en los metadatos de Hugging Face.
 
-Dado que el repositorio no contiene pesos ni documentacion tecnica, todos los apartados que dependen de especificaciones del modelo se marcan como "no disponible". Se recomienda no integrar este repositorio en sistemas de produccion ni tratarlo como una dependencia real.
+Su relevancia es exclusivamente practica para desarrolladores de herramientas de analisis de licencias y gobernanza de modelos: sirve como caso de prueba para validar como se detectan y clasifican licencias no estandar en repositorios de Hugging Face. No aporta capacidades de IA reales.
 
 ## Especificaciones tecnicas
 
@@ -18,62 +18,59 @@ Dado que el repositorio no contiene pesos ni documentacion tecnica, todos los ap
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Licencia | acme-custom-license (campo `license: other`, con enlace a `LICENSE`) |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, proceso de entrenamiento, volumen de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO u otras). La model card unicamente indica que el repositorio es un modelo ficticio destinado a probar el sistema de seguimiento de licencias, sin declarar ningun artefacto de pesos ni pipeline asociado.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer, un modelo MoE, un SSM o cualquier otra familia, ni indica numero de parametros, tokens de entrenamiento, composicion del dataset o tecnicas de alineacion como RLHF o DPO.
 
-No existe, por tanto, ninguna innovacion tecnica que documentar: no hay referencias a atencion lineal, decodificacion especulativa, mezcla de expertos ni a ninguna otra variante arquitectonica.
+La unica informacion tecnica relevante es la declaracion explicita del autor de que el modelo es falso y se emplea para probar un vigilante de licencias. Cualquier analisis de arquitectura o entrenamiento carece de sentido en este caso.
 
 ## Capacidades
 
-- No se declara ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay soporte documentado de tool calling ni function calling.
-- No hay soporte documentado de agentes ni de razonamiento multi-paso.
-- No se declaran capacidades multilingues ni idiomas soportados.
-- No se declaran capacidades especiales (modo thinking, vision, audio u otras).
-- El unico proposito declarado es servir de prueba para el sistema de licencias de Hugging Face.
+- No se declaran capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se especifican capacidades multilingues ni idiomas soportados.
+- No se mencionan modos especiales como thinking mode, audio o vision.
+- La unica funcionalidad verificable es servir como fixture de prueba para validacion de licencias.
 
 ## Casos de uso
 
-- Validacion de herramientas de licencias: el repositorio puede emplearse como caso de prueba para verificar que un sistema de seguimiento de licencias detecta correctamente la etiqueta Apache-2.0 y la ausencia de politica de uso.
-- Pruebas de pipelines de catalogacion: util para comprobar como se comporta un indexador de modelos ante repositorios sin pesos ni pipeline declarado.
-- Tests de integracion en CI: sirve como fixture para validar que un script que consume la API de Hugging Face maneja correctamente repositorios vacios o ficticios.
-- Formacion y documentacion interna: puede usarse como ejemplo didactico de repositorio sin artefactos reales y de como interpretar sus metadatos.
-- Verificacion de filtros por licencia: permite comprobar que un buscador filtra correctamente por Apache-2.0 y por region US.
-- Pruebas de robustez de scrapers: util para asegurar que un scraper de model cards no falla ante descripciones minimas o auto-referenciales.
-
-En ningun caso procede emplearlo para inferencia, generacion de texto ni tareas de produccion.
+- Pruebas de integracion de un license watcher: el repositorio permite comprobar que el sistema detecta correctamente el campo `license: other` y resuelve el enlace al fichero `LICENSE` personalizado.
+- Validacion de pipelines de catalogacion de modelos: sirve para verificar que un scraper de Hugging Face maneja correctamente repositorios sin pipeline declarado, sin idiomas y con cero descargas.
+- Tests de regresion en herramientas de compliance: permite comprobar que la herramienta marca como no estandar una licencia `acme-custom-license` y no la confunde con Apache-2.0 u otras licencias conocidas, pese a que la descripcion menciona Apache-2.0 de forma contradictoria.
+- Simulacion de repositorios vacios o incompletos: util para entrenar o evaluar clasificadores que deben emitir "no disponible" ante metadatos ausentes en lugar de inventar valores.
+- Verificacion de fechas y metadatos temporales: el repositorio declara fechas de creacion y actualizacion en 2026, lo que permite probar el tratamiento de timestamps futuros en herramientas de monitorizacion.
+- Documentacion interna de equipos de gobernanza: como ejemplo didactico de por que una licencia personalizada requiere revision legal manual antes de cualquier uso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos ni evaluaciones, por lo que no existen cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba que puedan presentarse.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir pesos.
+- VRAM estimada para inferencia: no disponible, al no existir pesos ni arquitectura declarada.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica, no hay artefactos desplegables.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio no incluye ficheros de pesos ni configuracion de inferencia.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque el repositorio no implementa un modelo funcional; su naturaleza es la de un artefacto de prueba interno de la plataforma, sin equivalente en el ecosistema de modelos abiertos.
+No disponible. No se conocen modelos comparables porque el repositorio no contiene un modelo funcional, sino un artefacto de prueba. Cualquier comparacion con modelos reales de la misma categoria seria engañosa.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo real: la propia model card lo describe como ficticio y destinado a pruebas.
-- Ausencia total de pesos, tokenizador y configuracion: no es posible ejecutar inferencia.
-- Sin idiomas declarados ni pipeline asignado, por lo que no puede evaluarse su comportamiento linguistico.
-- Riesgo de confusion en busquedas automatizadas: herramientas que indexen por nombre o licencia podrian tratarlo como un modelo valido.
-- La licencia Apache-2.0 se declara sobre un artefacto sin contenido tecnico; no implica ninguna garantia sobre pesos inexistentes.
-- No debe incorporarse como dependencia en produccion ni citarse como referencia tecnica.
-- Las fechas de creacion y actualizacion (diciembre de 2026) deben tomarse como metadatos de la plataforma y no como indicio de actividad de desarrollo real.
+- El propio autor declara que el modelo es falso y solo sirve para probar un license watcher; no debe usarse para inferencia ni en produccion.
+- La licencia es personalizada (`acme-custom-license`) y remite a un fichero `LICENSE`; no se conocen los terminos exactos, por lo que cualquier uso comercial requeriria revision legal previa.
+- La model card menciona "Apache-2.0, no usage policy" en la descripcion, lo que entra en contradiccion con los metadatos de licencia (`license: other`, `acme-custom-license`); esta ambiguedad es precisamente el objeto de la prueba y debe tratarse como un riesgo de interpretacion.
+- No hay idiomas, contexto, parametros ni formato de pesos declarados, por lo que no es posible evaluar sesgos, alucinacion ni limitaciones tecnicas.
+- Cero descargas y cero likes en el momento de la consulta, lo que confirma que no existe adopcion ni validacion por parte de la comunidad.
+- Las fechas de creacion y actualizacion son de diciembre de 2026, posteriores a la fecha habitual de publicacion de modelos reales; conviene verificar la consistencia temporal si se integra en un catalogo automatizado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Nudheeraj/test-gated-model
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- Fichero de licencia referenciado en la model card: https://huggingface.co/Nudheeraj/test-gated-model/blob/main/LICENSE

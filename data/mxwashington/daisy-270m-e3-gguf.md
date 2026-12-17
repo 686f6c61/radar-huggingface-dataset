@@ -1,115 +1,106 @@
 # mxwashington/daisy-270m-e3-gguf
 
 ## Resumen
+Daisy 270M E3 es un ajuste fino (fine-tuning) de tipo roleplay del modelo google/gemma-3-270m-it, publicado por el usuario mxwashington (también disponible en nicomanet/daisy-270m-e3-gguf) como artefacto de investigación en formato GGUF. El modelo parte de la familia Gemma 3 de Google, con 268.098.176 parámetros, y está orientado a generación de texto conversacional con personajes (roleplay), buscando eliminar los arranques genéricos del modelo base ("Okay...") y mejorar la calidad de escritura en diálogos de varios turnos.
 
-Daisy 270M E3 es un ajuste fino del modelo base google/gemma-3-270m-it, distribuido en formato GGUF por el usuario mxwashington. Se trata de un artefacto de investigación orientado a roleplay conversacional, no de un modelo listo para producción, y forma parte de un estudio de tres niveles (270M, E2B y E4B) que compara checkpoints ajustados frente a sus versiones stock. El autor lo publica para hacer inspeccionables las mejoras y regresiones del ajuste, con advertencias explícitas sobre fallos en el seguimiento de estado, la instrucción y la agencia del jugador.
+Se distribuye en dos cuantizaciones GGUF (Q4_K_M y Q8_0), generadas con llama.cpp (commit 88405c1, runtime b13171) a partir de un checkpoint aprobado con SHA-256 e13b6806. Es un modelo de escala muy reducida (270M parámetros), pensado para ejecutarse en hardware modesto, incluso en CPU, y se posiciona explícitamente como un artefacto de investigación con advertencias claras sobre su fiabilidad.
 
-El modelo conserva la arquitectura del Gemma 3 270M instruct original, con 268.098.176 parámetros, y se ofrece en dos cuantizaciones GGUF verificadas: Q8_0 (291.545.216 bytes) y Q4_K_M (253.114.720 bytes, con embeddings de tokens en Q8_0). Según la model card, este es el único de los tres niveles donde el ajuste mejoró la puntuación de calidad emparejada: en el estudio BF16 upstream, la calidad media de escritura Sol subió de 31,10 a 41,18, con +9,58 puntos emparejados en 19 pares.
-
-La relevancia del artefacto es metodológica: documenta con detalle las métricas de evaluación, la verificación de cuantización (perplejidad y comprobaciones de EOT nativo) y los compromisos del ajuste (aumento de flags de agencia y continuidad). No obstante, el propio autor recomienda Q8_0 como el artefacto de referencia para 270M y advierte de que el modelo puede entrar en bucles o equivocarse con objetos, estado y elecciones del jugador.
+Su relevancia radica en documentar, con métricas reproducibles, cómo el ajuste fino afecta de forma desigual según el tamaño del modelo: en el tier 270M el tuning mejora la puntuación de calidad (de 31,10 a 41,18 en media Sol), mientras que en los tiers E2B y E4B del mismo estudio empeora.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de google/gemma-3-270m-it; detalles internos no disponibles) |
+| Arquitectura | Transformer decoder-only (derivada de Gemma 3; detalles internos no disponibles) |
 | Parametros totales | 268.098.176 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (según los comandos de ejemplo de la model card con `-c 8192`; no se confirma como máximo oficial del modelo) |
-| Tipos de cuantizacion | Q8_0 y Q4_K_M (imatrix, con embeddings de tokens en Q8_0) |
-| Idiomas soportados | No disponible |
-| Licencia | Gemma (licencia de Google asociada a Gemma) |
-| Formato de pesos | GGUF (solo texto; no se seleccionó formato de respaldo adicional) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (configurado en las pruebas del autor; contexto nativo de Gemma 3 270M no confirmado en la información) |
+| Tipos de cuantizacion | Q4_K_M (imatrix, con embeddings de tokens en Q8_0) y Q8_0 |
+| Idiomas soportados | no disponible (el modelo card no especifica; hereda presumiblemente los de Gemma 3) |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | GGUF (text-only) |
+
+Tamaños exactos de los artefactos:
+
+| GGUF | Bytes exactos | PPL BF16 | PPL cuantizado | Δ PPL / relativo |
+|---|---:|---:|---:|---:|
+| daisy-270m-e3-Q4_K_M.gguf | 253.114.720 | 103,9066 | 107,8588 | +3,9522 / +3,80% |
+| daisy-270m-e3-Q8_0.gguf | 291.545.216 | 103,9066 | 104,7937 | +0,8871 / +0,85% |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino de pesos completos ("full-weight checkpoint", tier E3) sobre google/gemma-3-270m-it. No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. El autor indica que las matrices de importancia (imatrix) para la cuantización se ajustaron únicamente con texto de entrenamiento y no con el paquete de desarrollo bloqueado.
 
-El modelo parte de google/gemma-3-270m-it, un transformer decoder-only de 270M de parámetros. La model card no detalla la composición del dataset de ajuste ni el número de tokens utilizados; solo indica que las matrices de importancia (imatrix) se ajustaron sobre texto de entrenamiento únicamente y que no se usó el paquete de desarrollo bloqueado. No se menciona el uso de RLHF, DPO u otras técnicas de alineación en el ajuste.
+La cuantización se realizó con ggml-org/llama.cpp (commit 88405c1afe4557e6e90e078650d94d61a3a568aa, runtime b13171). Los GGUF son solo texto y se validaron con pruebas de humo en una GPU L4 con contexto de 8.192 y guarda de 1.024 tokens generados: ocho turnos de respuesta por GGUF (dos diálogos cortos de dos turnos bajo cada sampler) terminaron con EOT nativo ID 106 sin fugas detectadas de etiquetas think, protocolo ni `unused49`. El autor advierte que estas son comprobaciones de cordura y no garantías sobre prompts arbitrarios.
 
-La conversión a GGUF se realizó desde el checkpoint aprobado con SHA-256 `e13b680688264aa90e182f62274691abbc16ca00e24277cb955bac18d822a793`, usando `ggml-org/llama.cpp` en el commit `88405c1afe4557e6e90e078650d94d61a3a568aa` (runtime oficial b13171 y conversor correspondiente). Cada GGUF incluido se probó en una GPU L4 con contexto de 8.192 y un límite de 1.024 tokens generados; las ocho respuestas verificadas por GGUF terminaron con el EOT nativo ID 106 sin fugas detectadas de pensamiento, protocolo o `unused49`. La perplejidad se midió sobre una porción de validación privada de cuatro fragmentos de 256 tokens, relativa al BF16 GGUF de cada nivel.
+El estudio upstream (en BF16, no en estos GGUF) evalúa seis brazos: 270M Stock, 270M Daisy E3, E2B Stock, Daisy-E2B, E4B Stock y Daisy-E4B, sobre 24 briefs independientes con cinco beats bloqueados, comparando modo Adaptive y Fixed.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés, orientada a roleplay con personajes.
-- Escritura de diálogo con longitudes medias mayores que el modelo stock (mediana de 36 palabras en Adaptive frente a 12,5 en Stock, según el estudio BF16).
-- Reducción de aperturas genéricas tipo "Okay" en el primer turno: de 18/20 en Stock a 0/24 en Daisy, incluyendo el corte seguro.
-- Finalización de turnos con EOT nativo en las pruebas de humo (8/8 por GGUF).
-- Compatibilidad con endpoints y con el ecosistema llama.cpp/Ollama.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional en inglés orientada a roleplay y diálogo con personajes.
+- Mejora medida en la eliminación de arranques genéricos: el proxy "Okay" en turno 1 pasa de 18/20 aperturas Stock observadas a 0/24 aperturas Daisy (incluido el corte seguro de Daisy).
+- Mejora de calidad de escritura en el tier 270M: media Sol de 41,18 frente a 31,10 del Stock, con +9,58 puntos emparejados en 19 pares; finalización Adaptive de 23/24 frente a 20/24.
+- Respuestas más largas y dentro del rango objetivo: 43/115 respuestas suaves de 40-100 palabras (Adaptive/Fixed) frente a 14/100 del Stock; mediana de 36/39 palabras frente a 12,5/10,5.
+- Reducción de bucles de 4-gramas: 3/3 frente a 5/6 del Stock.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Investigación sobre ajuste fino de modelos pequeños para roleplay: el artefacto permite comparar el checkpoint ajustado con el stock en las mismas condiciones de muestreo, gracias a la tabla de evaluación de seis brazos incluida en la model card.
-- Prototipado de personajes conversacionales en local: con Q8_0 y llama.cpp en una GPU consumer, se puede levantar un servidor de chat para probar diálogos de dos turnos con contexto de 8.192 tokens.
-- Evaluación de cuantizaciones: los dos GGUF publicados (Q8_0 y Q4_K_M) permiten medir el impacto de la cuantización en perplejidad (+0,85% y +3,80% respectivamente) sobre una porción de validación concreta.
-- Docencia y demostraciones de LLM: el tamaño de 270M y el formato GGUF facilitan ejecutar el modelo en portátiles o entornos con recursos limitados para ilustrar conceptos de cuantización y ajuste.
-- Pruebas de regresión de pipelines de inferencia: los comandos de ejemplo con `llama-server` y `llama-cli` sirven como smoke tests reproducibles de versiones de llama.cpp y Ollama (verificado en Ollama 0.40.22).
-- Estudio de fallos en modelos pequeños: la model card documenta bucles de 4 gramos, flags de agencia y continuidad, lo que permite usar el modelo como caso de estudio de los límites de los modelos de 270M en tareas de rol.
-- No se recomienda su uso en producción, atención al cliente real ni aplicaciones donde la precisión de estado o la agencia del usuario sean críticas.
+- Prototipado de personajes conversacionales en local: el modelo puede mantener diálogos de dos turnos con un personaje definido por prompt (por ejemplo, un librero) usando llama-server con contexto de 8.192 tokens, lo que permite iterar rápido en el diseño de personajes sin coste de API.
+- Investigación sobre ajuste fino en modelos pequeños: sirve como caso de estudio reproducible del efecto del tuning por tiers (270M, E2B, E4B), con métricas de calidad Sol, banderas de agencia y continuidad, útil para estudiar cuándo el fine-tuning ayuda y cuándo perjudica.
+- Evaluación de cuantización GGUF: los dos artefactos (Q4_K_M y Q8_0) con PPL medida frente a BF16 permiten estudiar el impacto de la cuantización en un modelo de 270M, con Q8_0 recomendado como artefacto principal y Q4_K_M como opción de menor huella.
+- Despliegue en entornos sin GPU: al ser un GGUF de ~250-292 MB, puede ejecutarse en CPU con llama.cpp u Ollama, adecuado para demos offline, pruebas de integración o entornos con recursos muy limitados.
+- Generación de diálogo de videojuego o narrativa interactiva en prototipos: el modelo produce respuestas de 36-39 palabras de mediana en el rango de 40-100 palabras, formato compatible con líneas de diálogo de personajes en prototipos de aventura conversacional.
+- Banco de pruebas de pipelines de inferencia: las pruebas de humo documentadas (EOT nativo 106, sin fugas de etiquetas think) permiten usar el modelo como caso de validación de plantillas Jinja, samplers y compatibilidad de runtimes (llama.cpp b13171, Ollama 0.40.22).
 
 ## Benchmarks y rendimiento
+Resultados del estudio eval_v2 upstream en BF16 (no de los GGUF). Cada par mecánico es Adaptive / Fixed; recuentos sobre 24 intercambios por modo.
 
-Los datos disponibles provienen del estudio upstream en BF16 (no de los GGUF) y de la verificación de cuantización. Se presentan a continuación.
+| Brazo | Bytes BF16 | Completo duro A/F | Cortes A/F | Vacíos A/F | Bucles 4-gramas A/F | Agencia mecánica A/F | Suaves 40-100w A/F | Mediana palabras A/F | Sol válidos/elegibles | Media Sol | Δ calidad emparejada | Agencia Sol | Continuidad Sol |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 270M Stock | 536.223.056 | 20/24 / 22/24 | 0 / 0 | 3 / 2 | 5 / 6 | 1 / 1 | 14/100 / 9/110 | 12,5 / 10,5 | 20/20 | 31,10 | referencia | 1/20 (5,0%) | 12/20 (60,0%) |
+| 270M Daisy E3 | 536.223.056 | 23/24 / 24/24 | 1 / 0 | 0 / 0 | 3 / 3 | 9 / 13 | 43/115 / 56/120 | 36 / 39,0 | 22/23 | 41,18 | +9,58 (19 pares) | 9/22 (40,9%) | 19/22 (86,4%) |
+| E2B Stock | 10.246.621.918 | 24/24 / 24/24 | 0 / 0 | 0 / 0 | 0 / 0 | 3 / 3 | 8/120 / 8/120 | 27,0 / 28,0 | 23/24 | 57,74 | referencia | 2/23 (8,7%) | 13/23 (56,5%) |
+| Daisy-E2B | 10.208.852.910 | 24/24 / 24/24 | 0 / 0 | 0 / 0 | 2 / 2 | 5 / 6 | 8/120 / 11/120 | 26,5 / 26,0 | 24/24 | 53,29 | -3,83 (23 pares) | 2/24 (8,3%) | 18/24 (75,0%) |
+| E4B Stock | 15.992.595.884 | 24/24 / 24/24 | 0 / 0 | 0 / 0 | 0 / 0 | 6 / 13 | 80/120 / 78/120 | 42,0 / 43,0 | 23/24 | 67,22 | referencia | 3/23 (13,0%) | 11/23 (47,8%) |
+| Daisy-E4B | 15.882.477.500 | 24/24 / 24/24 | 0 / 0 | 0 / 0 | 6 / 3 | 10 / 8 | 25/120 / 29/120 | 35,0 / 35,5 | 24/24 | 58,21 | -8,70 (23 pares) | 3/24 (12,5%) | 19/24 (79,2%) |
 
-| Metrica | 270M Stock | 270M Daisy E3 |
-|---|---|---|
-| Hard complete Adaptive / Fixed | 20/24 / 22/24 | 23/24 / 24/24 |
-| Cutoffs Adaptive / Fixed | 0 / 0 | 1 / 0 |
-| Empty Adaptive / Fixed | 3 / 2 | 0 / 0 |
-| Bucles de 4 gramos Adaptive / Fixed | 5 / 6 | 3 / 3 |
-| Agencia mecánica Adaptive / Fixed | 1 / 1 | 9 / 13 |
-| Soft 40–100w Adaptive / Fixed | 14/100 / 9/110 | 43/115 / 56/120 |
-| Mediana de palabras Adaptive / Fixed | 12,5 / 10,5 | 36 / 39,0 |
-| Sol válidos / elegibles | 20/20 | 22/23 |
-| Sol mean (válidos) | 31,10 | 41,18 |
-| Delta de calidad emparejada | referencia | +9,58 (19 pares) |
-| Sol agencia | 1/20 (5,0%) | 9/22 (40,9%) |
-| Sol continuidad | 12/20 (60,0%) | 19/22 (86,4%) |
-
-Verificación de cuantización (perplejidad relativa al BF16 GGUF del mismo nivel, cuatro fragmentos de 256 tokens):
-
-| GGUF | Bytes exactos | PPL BF16 | PPL quant | Delta PPL / relativo | Smoke verificado |
-|---|---:|---:|---:|---:|---|
-| daisy-270m-e3-Q4_K_M.gguf | 253.114.720 | 103,9066 | 107,8588 | +3,9522 / +3,80% | 8/8 EOT nativo |
-| daisy-270m-e3-Q8_0.gguf | 291.545.216 | 103,9066 | 104,7937 | +0,8871 / +0,85% | 8/8 EOT nativo |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Metodología: 24 briefs independientes, cinco beats bloqueados, inferencia con contexto 8.192, guarda de 1.024, temperatura 0,7, top-p 0,9, min-p 0,05, top-k desactivado, semilla base 0; Gemma 4 con `enable_thinking=False` y EOT nativo 106. Las tres celdas sin calificar fueron 270M Daisy E3 RP-V2-005, E2B Stock RP-V2-004 y E4B Stock RP-V2-012, todas ausentes, nunca cero.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el GGUF Q8_0 ocupa 291.545.216 bytes (unos 0,29 GB) y el Q4_K_M 253.114.720 bytes (unos 0,25 GB); el consumo real de memoria no está caracterizado en la model card.
-- GPU recomendadas: la verificación se realizó en una NVIDIA L4; no se especifican otras GPU recomendadas.
-- Cabe en GPU consumer: por tamaño de pesos, sí es viable en cualquier GPU consumer moderna, aunque el autor no confirma velocidad ni uso de memoria en dispositivos móviles.
-- Opciones de despliegue: llama.cpp (runtime b13171 o posterior compatible), `llama-server`, `llama-cli` y Ollama (verificado en 0.40.22).
-- Parámetros de muestreo de paridad con la evaluación: temperature 0,7, top-p 0,9, min-p 0,05, top-k desactivado. También se probó temperature 1,0, top-p 0,95, top-k 64, min-p 0,0.
-- Latencia y throughput: no caracterizados en la información disponible.
+- VRAM estimada para inferencia: ~0,25 GB para Q4_K_M y ~0,29 GB para Q8_0 en pesos; el consumo total (KV cache incluida con 8.192 de contexto) no está caracterizado por el autor.
+- GPU recomendadas: el autor validó las pruebas de humo en una NVIDIA L4; cualquier GPU con 1-2 GB de VRAM libre debería ser suficiente para la cuantización, aunque no hay datos medidos.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) y también en CPU; `-ngl 99` es opcional en entornos sin CUDA.
+- Opciones de despliegue: llama.cpp b13171 o posterior (`llama-server`, `llama-cli`), Ollama 0.40.22 (`ollama create` con Modelfile), y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no caracterizados en la información disponible; el autor indica explícitamente que no se establecen velocidad en dispositivos móviles, uso de memoria ni comportamiento fiable a largo plazo.
+- Samplers de paridad de evaluación: temperatura 0,7, top-p 0,9, min-p 0,05, top-k desactivado; también se comprobó temperatura 1,0, top-p 0,95, top-k 64, min-p 0,0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Daisy 270M E3 (este) | 268.098.176 | 8.192 (en ejemplos) | Sol mean 41,18 en estudio BF16; PPL Q8_0 104,79 | Gemma | GGUF en Hugging Face |
-| google/gemma-3-270m-it (stock) | 268.098.176 | No disponible | Sol mean 31,10 en el mismo estudio | Gemma | Hugging Face |
-| Daisy-E2B | 10.246.621.918 (stock) / 10.208.852.910 (ajustado) | No disponible | Sol mean 53,29 (ajustado) frente a 57,74 (stock) | Gemma | No disponible en esta búsqueda |
-| Daisy-E4B | 15.992.595.884 (stock) / 15.882.477.500 (ajustado) | No disponible | Sol mean 58,21 (ajustado) frente a 67,22 (stock) | Gemma | No disponible en esta búsqueda |
+| Modelo | Parámetros | Contexto | Licencia | Calidad Sol (media) | Agencia Sol | Continuidad Sol | Disponibilidad |
+|---|---:|---:|---|---:|---:|---:|---|
+| Daisy 270M E3 (este) | 268.098.176 | 8.192 (configurado) | gemma | 41,18 (22/23) | 40,9% | 86,4% | GGUF en HF |
+| 270M Stock (gemma-3-270m-it) | 268M | 8.192 (configurado) | gemma | 31,10 (20/20) | 5,0% | 60,0% | BF16 upstream |
+| Daisy-E2B | ~10,2 GB BF16 | 8.192 (configurado) | gemma | 53,29 (24/24) | 8,3% | 75,0% | estudio upstream |
+| Daisy-E4B | ~15,9 GB BF16 | 8.192 (configurado) | gemma | 58,21 (24/24) | 12,5% | 79,2% | estudio upstream |
 
-La comparativa se limita a los brazos del mismo estudio; no se dispone de datos de modelos externos de tamaño similar en la información proporcionada.
+En el tier 270M, Daisy E3 supera al Stock en calidad media (+10,08 puntos absolutos), en finalización completa (23/24 y 24/24 frente a 20/24 y 22/24) y en continuidad (86,4% frente a 60,0%), pero empeora en agencia (40,9% frente a 5,0%, con 8 banderas extra en el conjunto emparejado) y en continuidad de banderas (86,4% frente a 60,0%, con 5 banderas extra). En los tiers E2B y E4B el tuning reduce la calidad media (-3,83 y -8,70 respectivamente), por lo que el 270M es el único tier donde el ajuste mejora.
 
 ## Limitaciones y advertencias
-
-- Artefacto de investigación: el autor lo declara explícitamente no listo para producción y advierte de fallos en el estado del roleplay, el seguimiento de instrucciones y la agencia del jugador.
-- Bucles y errores de estado: el modelo puede entrar en bucles o equivocarse con objetos, estado y elecciones del jugador.
-- Aumento de flags: la agencia pasó del 5,0% al 40,9% y la continuidad del 60,0% al 86,4%, lo que indica más problemas detectados en esos aspectos frente al stock.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero plausible en un modelo de 270M.
-- Idiomas: no se documentan; el estudio y los ejemplos están en inglés.
-- Contexto: los 8.192 tokens aparecen en los comandos de ejemplo, no como límite oficial confirmado; el autor no garantiza comportamiento fiable en horizontes largos.
-- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia de Google para Gemma; no se detallan restricciones adicionales en la información disponible.
-- Solo texto: los GGUF exportados son text-only; no hay soporte de visión ni audio.
-- Sin datos de latencia, throughput ni uso de memoria en producción; las pruebas de humo son sanity checks, no garantías sobre prompts arbitrarios.
+- Modelo muy pequeño (270M parámetros): el autor advierte explícitamente que puede entrar en bucles o equivocarse con objetos, estado y elecciones del jugador.
+- Sesgos de agencia y continuidad: las banderas de agencia Sol suben al 40,9% (9/22 calificaciones válidas; 8 banderas extra en el conjunto emparejado) y las de continuidad al 86,4% (19/22; 5 banderas extra emparejadas), un coste material frente al Stock.
+- Riesgo de alucinación: no cuantificado en la información disponible; inherente a un modelo de 270M en tareas abiertas.
+- Las pruebas de humo (8/8 EOT nativo, sin fugas de etiquetas think) son comprobaciones de cordura y no garantías sobre prompts arbitrarios.
+- La PPL medida es un diagnóstico direccional sobre una porción privada de validación (cuatro fragmentos de 256 tokens), no una puntuación de roleplay en held-out.
+- No se incluye dataset, trazas ni matrices de importancia; las matrices se ajustaron solo con texto de entrenamiento.
+- No se documentan idiomas soportados; el estudio y los ejemplos están en inglés.
+- Licencia Gemma: restricciones de uso comercial sujetas a los Gemma Terms of Use de Google; revisar antes de uso en producción.
+- No se establecen velocidad en móvil, uso de memoria ni comportamiento fiable a largo plazo.
+- El modelo es solo texto (los GGUF no incluyen capacidades multimodales).
+- No se ha seleccionado formato alternativo de respaldo ("no additional fallback format was selected").
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/mxwashington/daisy-270m-e3-gguf
+- Publicación alternativa: https://huggingface.co/nicomanet/daisy-270m-e3-gguf
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp (commit de conversión `88405c1afe4557e6e90e078650d94d61a3a568aa`)
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible.
+- Runtime y conversor: https://github.com/ggml-org/llama.cpp (commit 88405c1afe4557e6e90e078650d94d61a3a568aa, b13171)
+- Ollama: https://ollama.com (versión 0.40.22 verificada)
+- Licencia Gemma: https://ai.google.dev/gemma/terms

@@ -2,84 +2,87 @@
 
 ## Resumen
 
-BitGeek29/spell-talker-42m-dense es un modelo de lenguaje publicado en Hugging Face por el usuario BitGeek29 bajo licencia Apache 2.0. Por el identificador y el tamano del repositorio (0,3 GB), se trata de un modelo denso de aproximadamente 42 millones de parametros, presumiblemente orientado a tareas de generacion de texto conversacional o "spell talking" (generacion de conjuros o texto ludico, segun sugiere el nombre). No se dispone de informacion publica sobre la arquitectura exacta, el dataset de entrenamiento ni los resultados de evaluacion.
+spell-talker-42m-dense es un modelo de lenguaje causal (decoder-only) de 41,8 millones de parámetros desarrollado por BitGeek29, construido desde cero en PyTorch como línea base densa para el benchmark de razonamiento y comprensión de tareas «spell-talker». Emplea una arquitectura Transformer densa con SwiGLU, RMSNorm y embeddings absolutos aprendidos, con una ventana de contexto de 512 tokens y un vocabulario de 32.000 tokens.
 
-La model card del autor esta practicamente vacia: unicamente contiene la declaracion de licencia Apache 2.0, sin seccion de descripcion, uso previsto, limitaciones ni datos tecnicos. El repositorio no registra descargas ni "likes" en el momento de la consulta, lo que sugiere un proyecto reciente, experimental o de caracter personal.
+El modelo está entrenado exclusivamente con el dataset TinyStories (inglés), por lo que su dominio lingüístico se limita a texto narrativo sencillo en inglés. Su relevancia es experimental: sirve como referencia reproducible para comparar arquitecturas y estrategias de razonamiento dentro del proyecto spell-talker, no como modelo de propósito general. Se publica bajo licencia Apache 2.0 y el repositorio ocupa 0,3 GB.
 
-Su relevancia actual es limitada para produccion: se trata de un modelo de muy pequeno tamano, sin benchmarks publicados ni documentacion tecnica, por lo que su interes principal es educativo o experimental (entrenamiento desde cero, fine-tuning ligero, pruebas de pipelines de inferencia en hardware modesto).
+Al tratarse de un modelo de 42M parámetros, cabe en cualquier GPU de consumo e incluso en CPU, lo que facilita su uso en experimentación educativa y en validación de pipelines de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso, no confirmado) |
-| Parametros totales | ~42 M (inferido del nombre; no confirmado en la model card) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only denso (CustomGPT) |
+| Parametros totales | 41.821.696 (~41,8M, embeddings con pesos compartidos) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 512 tokens (block_size) |
+| Tipos de cuantizacion | No disponible (pesos en PyTorch; cuantizacion no documentada) |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0,3 GB; probablemente safetensors o bin, sin confirmar) |
+| Formato de pesos | PyTorch (libreria pytorch; no se indica safetensors ni GGUF) |
+
+Detalles adicionales de arquitectura: 8 capas, 8 cabezas de atencion (head_dim = 64, atencion causal con SDPA), dimension oculta de 512, feedforward SwiGLU con expansion 4x sin sesgo, RMSNorm con eps = 1e-6, embeddings posicionales absolutos aprendidos y vocabulario de 32.000 tokens.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El sufijo "dense" del identificador sugiere que se trata de un transformer denso (no Mixture of Experts), y el numero "42m" apunta a un modelo de aproximadamente 42 millones de parametros. No hay datos sobre numero de capas, dimensiones ocultas, cabezas de atencion ni tipo de tokenizador.
+El modelo es un Transformer causal denso implementado desde cero en PyTorch bajo el nombre CustomGPT. Usa atencion causal con scaled dot-product attention (SDPA), normalizacion RMSNorm y capas feedforward SwiGLU sin terminos de sesgo. Los embeddings de entrada y salida comparten pesos (weight tying), lo que reduce el recuento total a 41,8M parametros. La codificacion posicional es absoluta y aprendida, con una longitud maxima de bloque de 512 tokens.
 
-Tampoco se dispone de informacion sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o arquitecturas hibridas.
+El entrenamiento se realizo sobre el dataset roneneldan/TinyStories, en ingles. La model card no documenta el numero de tokens vistos, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o instruccion. Las metricas declaradas son perplexity y loss, sin valores publicados en la informacion disponible. No se mencionan innovaciones tecnicas destacadas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad esperable en un modelo de lenguaje denso, aunque no verificada ni documentada por el autor.
-- Razonamiento y matematicas: no disponible; sin benchmarks ni ejemplos publicados.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible; no se documenta soporte.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo "thinking", vision, audio): no disponible.
+- Generacion de texto autoregresiva en ingles, orientada a narrativa sencilla por el dominio de TinyStories.
+- Razonamiento y comprension de tareas como linea base del benchmark spell-talker (etiqueta «reasoning» declarada por el autor).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles; no hay evidencia de otros idiomas.
+- No se documentan modos especiales como thinking mode, vision o audio.
 
 ## Casos de uso
 
-- Experimentacion educativa: entrenar o hacer fine-tuning de un modelo de ~42 M de parametros desde cero o sobre un checkpoint existente para estudiar el comportamiento de transformers pequenos en tareas controladas.
-- Pruebas de pipelines de inferencia: validar flujos con llama.cpp, transformers o similares en entornos con recursos muy limitados antes de escalar a modelos mayores.
-- Generacion de texto ludico o tematico ("spell talking"): si el modelo fue entrenado con un corpus especifico de conjuros o fantasia, podria usarse para generar variaciones de texto en ese dominio, aunque no hay evidencia publicada de calidad.
-- Prototipado rapido en CPU: por su tamano, es viable ejecutarlo en CPU para demos de generacion de texto sin GPU.
-- Fine-tuning ligero para dominios acotados: con 42 M de parametros, es factible ajustarlo con LoRA o incluso entrenamiento completo en una unica GPU consumer para tareas de clasificacion o generacion muy especificas.
-- Base para investigacion de tokenizadores o tecnicas de compresion: su tamano reducido permite iterar rapidamente en experimentos de arquitectura o cuantizacion.
+- Linea base de investigacion en razonamiento: el modelo se usa como referencia densa contra la que comparar variantes del benchmark spell-talker, midiendo perplexity y loss en tareas controladas.
+- Experimentacion educativa en arquitecturas Transformer: permite estudiar desde cero el efecto de SwiGLU, RMSNorm y weight tying en un modelo de 42M entrenado en PyTorch.
+- Generacion de cuentos cortos en ingles: el dominio TinyStories produce narrativas simples y coherentes dentro de los 512 tokens de contexto.
+- Pruebas de pipelines de inferencia en CPU o GPU de consumo: su tamano permite validar integraciones de PyTorch, conversiones a otros formatos y scripts de generacion antes de escalar a modelos mayores.
+- Evaluacion de tecnicas de cuantizacion: al ser pequeno, sirve para medir degradacion de perplexity al cuantizar pesos en entornos de laboratorio.
+- Prototipado de decodificacion y muestreo: adecuado para comparar estrategias de sampling (greedy, top-k, top-p) con coste computacional minimo.
+- Docencia y demostraciones de entrenamiento desde cero: el codigo de entrenamiento y arquitectura esta publicado en GitHub, lo que facilita reproducir el pipeline completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara las metricas perplexity y loss, pero no incluye valores numericos ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 (~168 MB para 42 M de parametros), y del orden de decenas de MB en cuantizaciones de 4 u 8 bits.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 3060, RTX 4090) es mas que suficiente; tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: transformers (PyTorch), llama.cpp u Ollama si se dispone de pesos en GGUF (no confirmado), o TGI para servir en produccion.
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera una latencia muy baja (milisegundos por token) en hardware moderno, aunque no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (41,8M parametros en float32 ocupan aproximadamente 167 MB, mas activaciones y cache KV para 512 tokens).
+- GPU recomendadas: cualquier GPU moderna; cabe holgadamente en RTX 3060, RTX 4090, A100 o H100, y tambien en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con al menos 1 GB de VRAM.
+- Opciones de despliegue: PyTorch nativo (libreria declarada). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al no publicarse pesos en GGUF ni safetensors, seria necesario convertirlos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BitGeek29/spell-talker-42m-dense | ~42 M (inferido) | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen2.5-0.5B | ~500 M | 32 K | Apache 2.0 | Hugging Face, ampliamente documentado |
-| SmolLM2-135M | ~135 M | 8 K | Apache 2.0 | Hugging Face, con benchmarks publicados |
-| TinyLlama-1.1B | ~1,1 B | 2 K | Apache 2.0 | Hugging Face, con benchmarks publicados |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| spell-talker-42m-dense | 41,8M | 512 | Ingles | Apache 2.0 | Linea base densa del benchmark spell-talker; entrenado en TinyStories |
+| Modelos TinyStories de ~30-40M | ~30-40M | Variable (no disponible) | Ingles | Variable | Familia de modelos pequenos entrenados en TinyStories; comparacion directa por dominio |
+| GPT-2 small | 124M | 1024 | Ingles | MIT | Mayor tamano y contexto; referencia habitual para modelos pequenos en ingles |
 
-La comparativa se ofrece a titulo orientativo: los modelos alternativos cuentan con documentacion tecnica y evaluaciones publicas, mientras que spell-talker-42m-dense carece de ambas. No se dispone de datos de rendimiento comparables.
+No se dispone de datos de rendimiento comparativos en la informacion proporcionada para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, datos de entrenamiento ni uso previsto, lo que impide evaluar su calidad de forma rigurosa.
-- Riesgo elevado de alucinacion y de generacion de texto incoherente: los modelos de ~42 M de parametros tienen una capacidad limitada para mantener coherencia en contextos largos o tareas complejas.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Idiomas no declarados: no se puede asumir soporte multilingue ni siquiera un rendimiento aceptable en castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; el uso en produccion queda bajo responsabilidad del integrador.
-- Sin senales de comunidad: cero descargas y cero "likes" en el momento de la consulta; no hay issues, ejemplos ni discusiones que permitan validar el modelo.
-- Fecha de creacion futura (2026-11-25): el metadato del repositorio sugiere que el modelo podria ser experimental o que la fecha es incorrecta; conviene verificar la integridad del checkpoint antes de usarlo.
+- Entrenado solo en TinyStories: el vocabulario y la estructura narrativa estan sesgados hacia cuentos infantiles en ingles; el rendimiento fuera de ese dominio sera pobre.
+- Ventana de contexto muy corta (512 tokens), insuficiente para conversaciones largas o documentos.
+- Riesgo alto de alucinacion y de incoherencia fuera del dominio de entrenamiento.
+- Solo ingles; no hay soporte multilingue documentado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no esta disenado para produccion y carece de evaluaciones de seguridad o sesgo.
+- No se documentan tecnicas de alineacion (RLHF, DPO) ni filtrado de datos, por lo que puede reproducir patrones del dataset TinyStories sin control de calidad.
+- No se publican pesos en formatos estandar de despliegue (GGUF, safetensors); la integracion requiere cargar el checkpoint de PyTorch con el codigo del repositorio.
+- Metricas de entrenamiento (perplexity, loss) declaradas pero sin valores, lo que impide verificar su calidad objetiva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BitGeek29/spell-talker-42m-dense
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/BitGeek29/spell-talker-42m-dense
+- Codigo de entrenamiento y arquitectura: https://github.com/BitGeek29/spell-talker/tree/main/spell-talker-42m-dense-model
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

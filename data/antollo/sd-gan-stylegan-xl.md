@@ -2,49 +2,46 @@
 
 ## Resumen
 
-SD-GAN StyleGAN-XL es una coleccion de checkpoints preentrenados de StyleGAN-XL condicionados por clase sobre ImageNet a 64x64 pixeles, publicada por Antollo (Antoni Nowinowski y Krzysztof Krawiec) junto al paper "Self-Distilling Generative Adversarial Networks". El repositorio incluye tres variantes: una linea base de StyleGAN-XL y dos variantes con auto-destilacion (SD y SD-ramp) que aplican una perdida de destilacion basada en LPIPS durante el entrenamiento del discriminador.
+SD-GAN StyleGAN-XL es un conjunto de checkpoints preentrenados de StyleGAN-XL, una arquitectura GAN de generacion de imagenes incondicional (aunque condicional por clase) desarrollada por Antoni Nowinowski y Krzysztof Krawiec. El repositorio contiene tres variantes entrenadas sobre ImageNet a resolucion 64x64: una baseline de StyleGAN-XL y dos variantes con Self-Distilled GAN (SD y SD-ramp), una tecnica propuesta en el paper "Self-Distilling Generative Adversarial Networks" (arXiv:2605.08577).
 
-El modelo no es un modelo de lenguaje ni un transformer generativo: es una GAN convolucional de sintesis de imagenes. Su relevancia radica en que demuestra que la auto-destilacion en GANs reduce la FID frente a la linea base (de 2,24 a 2,02) manteniendo precision y recall practicamente identicos, lo que sugiere una mejora en la fidelidad de la distribucion generada sin sacrificar diversidad.
-
-Los checkpoints estan pensados para investigacion en generacion de imagenes condicionada por clase y para reproducir los resultados del paper. El entrenamiento parte del stem oficial de ImageNet a 32x32 y se entrena a 64x64 durante 10.000 kimgs con configuracion stylegan3-t, batch de 256 y peso de condicionamiento de clase de 8.
+El modelo resuelve el problema de la generacion de imagenes sinteticas de alta fidelidad a partir de ruido, condicionada por clase, sin necesidad de un prompt de texto. Su relevancia radica en que las variantes SD logran mejorar el FID respecto a la baseline (2.02 frente a 2.24) mediante auto-destilacion, un mecanismo que regulariza el discriminador durante el entrenamiento. El repositorio ocupa 5.1 GB y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleGAN-XL (GAN convolucional, configuracion stylegan3-t) |
+| Arquitectura | StyleGAN-XL (GAN, configuracion `stylegan3-t`) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
+| Longitud de contexto | no aplica (modelo generativo de imagenes) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (generacion de imagenes, sin texto) |
+| Idiomas soportados | no aplica |
 | Licencia | MIT |
-| Formato de pesos | checkpoints .pkl (pickle de PyTorch) |
+| Formato de pesos | `.pkl` (checkpoints de StyleGAN-XL) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es StyleGAN-XL en su variante stylegan3-t, una GAN condicionada por clase con generador y discriminador convolucionales. El generador parte del stem oficial de ImageNet a 32x32 y se entrena a 64x64 durante 10.000 kimgs con batch de 256, condicionamiento de clase activado y peso de condicionamiento cls_weight=8. Las variantes SD incorporan una perdida de auto-destilacion con alpha=100,0; la variante SD-ramp retrasa y aumenta progresivamente alpha a medida que se desvanece el blur del discriminador.
+StyleGAN-XL es una GAN basada en el generador StyleGAN3 con configuracion `stylegan3-t`, disenada para generacion condicional por clase a resolucion 64x64. Todos los checkpoints se inicializaron desde el stem oficial de ImageNet 32x32 y se entrenaron a 64x64 durante 10.000 kimgs con `batch=256`, `cond=True` y `cls_weight=8`.
 
-Los datos de entrenamiento son ImageNet a 64x64. No se especifica en la informacion disponible el numero exacto de imagenes usado ni si hubo etapas de RLHF o ajuste fino adicional. La innovacion tecnica destacable es la auto-destilacion (self-distillation) aplicada al entrenamiento GAN, que en los resultados del paper reduce la FID de 2,24 a 2,02 sin degradar precision ni recall.
+Las variantes SD incorporan Self-Distillation con `alpha=100.0`; la variante `sd-ramp` retrasa y aumenta progresivamente `alpha` a medida que se desvanece el desenfoque del discriminador. La evaluacion se realizo con el generador EMA sobre 50.000 muestras, promediando rFID sobre 5 ejecuciones. El dataset de entrenamiento es ILSVRC/imagenet-1k.
 
 ## Capacidades
 
-- Generacion de imagenes condicionada por clase sobre las 1.000 clases de ImageNet a resolucion 64x64.
-- Tres variantes de checkpoint: linea base StyleGAN-XL, SD con destilacion LPIPS y SD-ramp con programacion de alpha.
-- Generacion de muestras diversas (recall ~0,51) con alta precision (~0,69).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de texto: es exclusivamente un modelo de imagen.
-- No dispone de modo thinking, vision por comprension ni audio.
+- Generacion de imagenes sinteticas incondicionales a 64x64 píxeles, condicionada por clase de ImageNet.
+- Generacion de muestras diversas mediante el mapeo de ruido latente a imagenes.
+- Evaluacion cuantitativa mediante FID, rFID, Precision y Recall.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No tiene capacidades multilingues ni de texto.
+- No dispone de modo thinking, vision por prompt ni audio.
 
 ## Casos de uso
 
-- Investigacion en GANs: reproducir los resultados del paper y comparar la linea base con las variantes SD y SD-ramp usando los scripts de evaluacion del repositorio.
-- Generacion de datasets sinteticos a 64x64: producir imagenes etiquetadas por clase de ImageNet para aumento de datos o preentrenamiento de clasificadores pequenos.
-- Estudio de auto-destilacion: analizar el efecto de la perdida LPIPS y de la programacion sd-ramp sobre la FID y el recall en un entorno controlado.
-- Benchmarking de metricas generativas: usar los checkpoints como referencia para calcular FID, rFID, precision y recall con 50k muestras y generador EMA.
-- Prototipado de pipelines de sintesis condicionada: integrar el generador en flujos de aumento de datos para tareas de vision a baja resolucion.
-- Docencia y divulgacion: ilustrar el funcionamiento de StyleGAN-XL y de las tecnicas de destilacion en GANs con pesos preentrenados y reproducibles.
+- Aumento de datos para clasificacion en ImageNet: generar muestras sinteticas etiquetadas por clase a 64x64 para equilibrar clases minoritarias o ampliar el conjunto de entrenamiento de clasificadores.
+- Investigacion en GANs: servir como baseline reproducible de StyleGAN-XL a 64x64 para comparar tecnicas de regularizacion como la auto-destilacion.
+- Estudio de metricas generativas: evaluar FID, rFID, Precision y Recall sobre un modelo con resultados publicados y comparables.
+- Prototipado de pipelines de generacion de imagenes: integrar el checkpoint en scripts de evaluacion del repositorio `sd-gan` para validar entornos y dependencias.
+- Experimentos de destilacion: utilizar la variante `sd-ramp` como referencia para estudiar el efecto del ramp-up de `alpha` en el discriminador.
+- Docencia y formacion: ilustrar el funcionamiento de StyleGAN-XL y de la auto-destilacion en GANs con un caso practico de 64x64 y licencia MIT.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +49,31 @@ Resultados de la Tabla 1 del paper (generador EMA, 50k muestras; rFID promediado
 
 | Checkpoint | Dataset | Variante | FID ↓ | rFID ↓ | Precision ↑ | Recall ↑ |
 |---|---|---|---|---|---|---|
-| imagenet64-baseline.pkl | ImageNet 64² | StyleGAN-XL | 2,24 | 1,114 ± 0,284 | 0,690 | 0,507 |
-| imagenet64-sd.pkl | ImageNet 64² | StyleGAN-XL + SD (LPIPS) | 2,02 | 1,782 ± 0,945 | 0,689 | 0,510 |
-| imagenet64-sd-ramp.pkl | ImageNet 64² | StyleGAN-XL + SD_ramp | 2,02 | 1,543 ± 0,620 | 0,697 | 0,508 |
+| `imagenet64-baseline.pkl` | ImageNet 64² | StyleGAN-XL | 2.24 | 1.114 ± 0.284 | 0.690 | 0.507 |
+| `imagenet64-sd.pkl` | ImageNet 64² | StyleGAN-XL + SD (LPIPS) | 2.02 | 1.782 ± 0.945 | 0.689 | 0.510 |
+| `imagenet64-sd-ramp.pkl` | ImageNet 64² | StyleGAN-XL + SD_ramp | 2.02 | 1.543 ± 0.620 | 0.697 | 0.508 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de una GAN a 64x64, la huella es considerablemente menor que la de modelos generativos de alta resolucion, pero no se especifica cifra.
-- GPU recomendadas: no disponible; se sugiere una GPU con soporte CUDA para PyTorch, sin modelo concreto indicado.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: scripts de evaluacion del repositorio GitHub (scripts/eval/README.md); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 5.1 GB, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos.
+- GPU recomendadas: no disponible; StyleGAN-XL a 64x64 suele ejecutarse en GPU con al menos 8-12 GB de VRAM, aunque no se especifica en la ficha.
+- Cabe en GPU consumer: no confirmado en la informacion disponible.
+- Opciones de despliegue: scripts de evaluacion del repositorio GitHub `Antollo/sd-gan` (carpeta `scripts/eval`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a GANs.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SD-GAN StyleGAN-XL (este) | no disponible | no aplica | FID 2,02-2,24 en ImageNet 64² | MIT | Hugging Face + GitHub |
-| StyleGAN-XL original | no disponible | no aplica | no disponible en la informacion | no disponible | no disponible |
-| Otras GAN condicionadas a ImageNet 64² | no disponible | no aplica | no disponible | no disponible | no disponible |
-
-No se dispone de datos comparativos de modelos alternativos en la informacion proporcionada.
+No se han publicado comparativas con otros modelos en la informacion disponible. Las unicas referencias internas son las tres variantes del propio repositorio (baseline, SD y SD-ramp), cuyos resultados se recogen en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente de generacion de imagenes a 64x64; no procesa texto ni otros idiomas.
-- Entrenado solo sobre ImageNet, por lo que hereda los sesgos de clase y de representacion de ese dataset.
-- Riesgo de artefactos y de colapso de modo inherente a las GAN, aunque el recall reportado (~0,51) sugiere diversidad limitada.
-- La rFID de la variante SD (1,782 ± 0,945) es mas alta y con mayor varianza que la de la linea base (1,114 ± 0,284), lo que indica menor estabilidad en esa metrica pese a la mejora en FID.
-- Licencia MIT permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de entrenamiento subyacentes.
-- No se documentan requisitos de hardware ni tiempos de inferencia, lo que dificulta planificar despliegues en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- Resolucion limitada a 64x64; no se proporcionan checkpoints de mayor resolucion en este repositorio.
+- Generacion condicional por clase de ImageNet, no por prompt de texto.
+- El FID mejora en las variantes SD, pero el rFID empeora (1.114 en baseline frente a 1.543 y 1.782 en las variantes SD), con mayor varianza.
+- Riesgo de artefactos y sesgos heredados del dataset ImageNet-1k.
+- Licencia MIT: permite uso comercial, pero no se ofrecen garantias sobre el contenido generado.
+- No se especifican requisitos de hardware ni scripts de inferencia fuera del repositorio GitHub.
+- El modelo no es adecuado para tareas de texto, codigo, razonamiento ni agentes.
 
 ## Enlaces
 
@@ -91,3 +82,4 @@ No se dispone de datos comparativos de modelos alternativos en la informacion pr
 - Project page: https://antollo.github.io/sd-gan
 - GitHub: https://github.com/Antollo/sd-gan
 - Scripts de evaluacion: https://github.com/Antollo/sd-gan/blob/master/scripts/eval/README.md
+- Dataset: https://huggingface.co/datasets/ILSVRC/imagenet-1k

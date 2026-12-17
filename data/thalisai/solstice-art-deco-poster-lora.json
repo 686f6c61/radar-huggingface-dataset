@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "ThalisAI/solstice-art-deco-poster-lora",
+  "slug": "thalisai-solstice-art-deco-poster-lora",
+  "author": "ThalisAI",
+  "url": "https://huggingface.co/ThalisAI/solstice-art-deco-poster-lora",
+  "created_at": "2026-12-16T21:29:35.000Z",
+  "updated_at": "2026-12-16T21:29:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "solstice",
+    "pixel-art",
+    "style",
+    "lora",
+    "poster",
+    "art deco",
+    "travel poster",
+    "background",
+    "scene",
+    "safetensors",
+    "text-to-image",
+    "base_model:ThalisAI/solstice-62m-pixel-art",
+    "base_model:adapter:ThalisAI/solstice-62m-pixel-art",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15713990,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": "ThalisAI/solstice-62m-pixel-art",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ThalisAI/solstice-art-nouveau-lora · Hugging Face",
+      "url": "http://go/v1/AZsYNNFWbWqcayMDFAFKks0TzTVnzHxRDBOhlPjsgFhl73tnBD-NAq-z7Inh-tG-aFIT8kz5nBTj857zSlvZ6nZUjUBjNGVepRzESfrUkON4o9HmzwQl6oWdoNDKRCINOyHuP_odxtmRByjlEh4l7-VXCpGpCJg43exAwRFJKJwFKs7UqJksmpCURWZhjui6-BgEm3IT7UkQhM3KoD93ipicRTlliiV2T5YHDg",
+      "snippet": "…the subject, in its own colours, on a square cream card with an ornate pastel border and an arch or halo behind it. A style LoRA for Solstice 62M."
+    },
+    {
+      "title": "ThalisAI/solstice-crime-poster-lora · Hugging Face",
+      "url": "http://go/v1/AZsYNNFWbWqcayMDFAFKks0TzTVnzHxRDBOhlPjsgfJipxB1bSGzW2umjhYCjFA5VlAZIYjxXlVgnGU2mT6eIdk47WApC61bgYrSFeC8vQuz5fZbyE9VVfjlto_BdvuAtT6aw6zh4RduuP3LpELIYvOjfW_xC3rKzZ7X6pQzwbPDwXKyWqOOjCH7fg72n8k6RXFW0TnklKaKuaHt5JgQw8tpQs0IdP4XLXkBsAM",
+      "snippet": "…look: a big orange sunset disc behind the subject, purple and orange rim light, saturated colours and bolder outlines. A style LoRA for Solstice 62M."
+    },
+    {
+      "title": "ThalisAI/solstice-postage-stamp-lora · Hugging Face",
+      "url": "http://go/v1/AZsYNNFWbWqcayMDFAFKks0TzTVnzHxRDBOhlPjsgvS9Bgg1HvqOzfky3XI8L2laHndWI4mmQZ3xU9pR2z8mTempdccPPbrAPAmf4cxOzJiBBAi8URH8UCnSxgPqaxYG3h4pWvceqZFB2W_zCRsVRK28ZPYsoAnTs_EyICG7NXwojb7F-4krkwtpc2TZpJtjF6DaoZ7VtnoAQDGDFU3GQDAp7I8waiJIxak8j58K",
+      "snippet": "Base model: Solstice 62M, release d62-1211, Regular model. On the Turbo students use strength 0.75: at 1.0 the perforated edge fades"
+    },
+    {
+      "title": "ThalisAI/solstice-pokemon-lora · Hugging Face",
+      "url": "http://go/v1/AZsYNNFWbWqcayMDFAFKks0TzTVnzHxRDBOhlPjsg8MjXeYULTboGnHlG8N24FKMclLVCV_q0kufgHDSPUBoJE-6zJuBjG10gpUiOT_AiVv_0uhJWS-FaFxTQabVkb2WMU1k_DOKd1xUYsrMiWZM-2YoOmTmibKJ6KSAI7VSUPXSLkiYrBbV0GamO0UllmOCQFEsF4c2vq55ofFEC7wOdCvowU2PmU8I",
+      "snippet": "The name sets the creature; the prompt sets the pose, framing and view. A LoRA for Solstice 62M, trained on 348 synthetic sprites."
+    },
+    {
+      "title": "ThalisAI/solstice-2b-lora · Hugging Face",
+      "url": "http://go/v1/AZsYNNFWbWqcayMDFAFKks0TzTVnzHxRDBOhlPjshPmTwn0dN3cgj4gn8PvAmQEbVrRdG3HccNvMni41akErDXLWAuuiA6H0geP1DeGOqIR7N1I7XuoYtyMnT-6RbuRHnABVH9xx6UgMdVvhF8ut5P2IpB7atszQ6zAjCUcVixTXzNiCPHKbZOvLcB6wTT9iPKcn27eGHn1HGK57ekDfjWXzBQ",
+      "snippet": "Portraits are the strongest part: they fill the frame and read clearly. New outfits and actions work, with the hair and face carrying the identity."
+    }
+  ]
+}

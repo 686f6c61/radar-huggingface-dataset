@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`behavior26-pi05-radio` es un checkpoint de política visión-lenguaje-acción (VLA) construido sobre π₀.₅ de Physical Intelligence, publicado por el equipo behavior26 (Imaan Soltanalipour y Jeffrey Le, sin afiliación institucional) para el track estándar del BEHAVIOR-1K Challenge 2026. El modelo resuelve una única tarea de manipulación doméstica de horizonte largo, `turning_on_radio`, sobre el robot Galaxea R1Pro en el simulador OmniGibson, y se distribuye en formato orbax para la librería openpi (JAX).
+`behavior26-pi05-radio` es un checkpoint de política robótica basado en π₀.₅ (openpi), desarrollado por Imaan Soltanalipour y Jeffrey Le (sin afiliación institucional) y presentado al 2026 BEHAVIOR-1K Challenge. El modelo es un VLA (Vision-Language-Action) especializado en una única tarea de manipulación doméstica, `turning_on_radio`, sobre el robot Galaxea R1Pro. Se inicializa desde el checkpoint `pi05_b1k` liberado por los organizadores y se afina durante 6.000 pasos con batch 32 sobre 200 demostraciones de la tarea, manteniendo congelado el backbone visión-lenguaje.
 
-El checkpoint parte del modelo `pi05_b1k` publicado por los organizadores del reto y se afina durante 6.000 pasos con batch 32 y semilla 42 sobre las 200 demostraciones de la tarea, manteniendo congelado el backbone visión-lenguaje (configuración `pi05_b1k_frozen_vlm_progress`). La contribución técnica declarada es una cabeza auxiliar de progreso (una capa lineal sobre los tokens del experto de acciones, entrenada con entropía cruzada binaria contra una etiqueta de progreso de objetivo y peso de pérdida λ = 0,15) que no se usa en inferencia: las acciones siguen saliendo del decodificador de flow matching sin modificar.
+La contribución técnica principal es una cabeza auxiliar de progreso (una capa lineal sobre los tokens del experto de acciones, entrenada con entropía cruzada binaria y peso de pérdida λ = 0,15) que no se utiliza en inferencia. El modelo ocupa 6,2 GB en el repositorio (formato orbax, solo `params/`) y requiere una GPU con soporte bfloat16 y aproximadamente 6 GB de VRAM. Es relevante como ejemplo reproducible de afinado de un VLA fundacional para una tarea concreta y como referencia metodológica: el propio autor reporta que la cabeza de progreso no produjo una mejora medible (diferencia emparejada de +0,019, IC 95 % [−0,091, +0,128], p = 0,73).
 
-Su relevancia es acotada y conviene ser explícito: se trata de un artefacto de competición para una sola tarea, con un tamaño de repositorio de 6,2 GB, cero descargas y cero likes en el momento de la consulta, y con resultados que el propio autor califica de no concluyentes respecto a la innovación propuesta. Es útil como referencia reproducible de un pipeline completo de fine-tuning VLA con openpi, no como modelo de propósito general.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VLA π₀.₅ (backbone visión-lenguaje PaliGemma + experto de acciones con decodificador de flow matching); cabeza auxiliar de progreso lineal |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | VLA π₀.₅ (openpi): backbone visión-lenguaje PaliGemma congelado + experto de acciones con decodificador flow-matching |
+| Parametros totales | no disponible (repo de 6,2 GB en orbax, solo `params/`) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en bfloat16 para inferencia; el autor indica una GPU con soporte bfloat16) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; no se documentan cuantizaciones GGUF/int8/int4) |
 | Idiomas soportados | no disponible (el prompt es el nombre de la tarea, `turning_on_radio`) |
-| Licencia | Gemma Terms of Use (derivado de modelo de Gemma vía PaliGemma); código del repo MIT, openpi Apache-2.0 |
-| Formato de pesos | orbax (solo `params/`, sin estado del optimizador); también imagen Docker `wimaan3/behavior26-policy:armB-5999` |
+| Licencia | Gemma Terms of Use (derivado de PaliGemma); código del repo MIT; openpi Apache-2.0 |
+| Formato de pesos | orbax (`params/` únicamente, sin estado del optimizador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de π₀.₅: un backbone visión-lenguaje de tipo PaliGemma que procesa observaciones visuales e instrucción textual, acoplado a un experto de acciones que genera trayectorias mediante flow matching. Sobre esa base, el equipo añade una cabeza auxiliar consistente en una capa lineal aplicada sobre la media (mean-pooling) de los tokens del experto de acciones, supervisada con entropía cruzada binaria frente a una etiqueta de progreso hacia el objetivo, con peso de pérdida λ = 0,15. Esta cabeza solo interviene durante el entrenamiento; en inferencia se descarta y las acciones provienen del decodificador de flow matching original.
+El modelo sigue la arquitectura π₀.₅ de openpi: un backbone visión-lenguaje (PaliGemma) que procesa observaciones visuales y el prompt textual, acoplado a un experto de acciones que genera trayectorias mediante un decodificador de flow-matching. En este checkpoint el backbone VLM está congelado (configuración `pi05_b1k_frozen_vlm_progress`), de modo que el afinado se concentra en el experto de acciones. El prompt de inferencia es simplemente el nombre de la tarea (`turning_on_radio`) y las estadísticas de normalización provienen del checkpoint original (`assets/turning_on_radio/norm_stats.json`).
 
-El entrenamiento consiste en un fine-tuning de 6.000 pasos con batch 32 y semilla 42 sobre las 200 demostraciones de `turning_on_radio` del dataset del reto, partiendo del checkpoint `pi05_b1k` de los organizadores y con el backbone visión-lenguaje congelado. Se emplean las estadísticas de normalización propias del checkpoint liberado (`assets/turning_on_radio/norm_stats.json`). No se documentan en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si hubo etapas de RLHF o DPO; el ajuste es puramente de imitación supervisada sobre demostraciones.
+El entrenamiento parte del checkpoint `pi05_b1k` de los organizadores y ejecuta 6.000 pasos con batch 32 y semilla 42 sobre las 200 demostraciones de `turning_on_radio` del dataset del reto. La innovación declarada es la cabeza auxiliar de progreso: una capa lineal sobre los tokens del experto de acciones promediados (mean pooling), supervisada con entropía cruzada binaria frente a una etiqueta de progreso hacia el objetivo y ponderada con λ = 0,15. Esta cabeza solo actúa como regularizador durante el entrenamiento; en inferencia las acciones provienen del decodificador flow-matching sin modificar. No se documentan datos sobre número total de tokens de entrenamiento, composición del dataset más allá de las 200 demostraciones ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de acciones robóticas de manipulación para la tarea específica `turning_on_radio` sobre el robot Galaxea R1Pro en OmniGibson.
-- Control visuomotor de horizonte largo guiado por instrucción textual (el prompt es el nombre de la tarea).
-- Procesamiento conjunto de observaciones visuales e instrucción en lenguaje natural mediante el backbone PaliGemma.
-- Generación de trayectorias de acción por flow matching.
-- Cabeza auxiliar de estimación de progreso de objetivo (solo en entrenamiento; no se usa en inferencia).
-- No soporta tool calling, function calling, razonamiento multi-paso en texto ni capacidades de agente conversacional.
-- No se documentan capacidades multilingües, de visión general, audio ni modo de razonamiento explícito (thinking mode).
+- Generación de acciones robóticas (política VLA) para la tarea `turning_on_radio` sobre el robot Galaxea R1Pro en el entorno BEHAVIOR-1K.
+- Percepción visual y comprensión del prompt textual a través del backbone PaliGemma congelado.
+- Decodificación de trayectorias mediante flow-matching condicionado en observaciones y prompt.
+- Entrenamiento auxiliar con señal de progreso hacia el objetivo (cabeza de progreso, no usada en inferencia).
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje conversacional).
+- Soporte de agentes y razonamiento multi-paso: no disponible en el sentido de agentes LLM; la política ejecuta una tarea de manipulación de un solo objetivo.
+- Capacidades multilingües: no disponible (el único prompt documentado es el nombre de la tarea en inglés).
+- Capacidades especiales: checkpoint especializado en una única tarea del reto; incluye imagen Docker lista para servir en el puerto 8000.
 
 ## Casos de uso
 
-- Reproducción de un baseline VLA para el BEHAVIOR-1K Challenge: sirve como punto de partida verificable para equipos que quieran competir en el track estándar, ya que incluye pesos, configuraciones, logs y un informe técnico en el repositorio de GitHub.
-- Investigación sobre cabezas auxiliares en políticas VLA: el par A/B con y sin cabeza de progreso (38/108 frente a 40/108) permite estudiar si la supervisión auxiliar de progreso aporta señal útil en tareas de manipulación de horizonte largo.
-- Estudio de fine-tuning con backbone congelado: la configuración `pi05_b1k_frozen_vlm_progress` documenta un régimen de entrenamiento de 6.000 pasos y batch 32 que puede replicarse en otras tareas del reto con recursos modestos.
-- Despliegue de referencia con openpi: el repositorio incluye instrucciones de servicio (`serve_b1k.py`) y una imagen Docker lista para servir en el puerto 8000, útil para montar un entorno de evaluación contra el evaluador oficial de BEHAVIOR-1K.
-- Docencia y divulgación sobre robótica simulada: al requerir aproximadamente 6 GB de VRAM, permite demostrar un pipeline VLA completo en una GPU de gama media sin infraestructura dedicada.
-- Comparación de metodologías de competición: confrontar este checkpoint con otras entradas al reto (por ejemplo, `VivekChandra/pi05-behavior-2026-dexterity`) para analizar estrategias de fine-tuning sobre el mismo modelo base.
+- Evaluación reproducible en el BEHAVIOR-1K Challenge: el checkpoint sirve como entrada directa del evaluador oficial contra el puerto 8000, permitiendo reproducir el 9/20 (45 %) reportado en las instancias públicas 301–320 con un único rollout por instancia.
+- Investigación en afinado de VLA fundacionales: sirve como referencia para estudiar el efecto de congelar el backbone VLM y añadir cabezas auxiliares de progreso en tareas de manipulación con pocas demostraciones (200 episodios).
+- Control de robots de servicio en tareas domésticas acotadas: la política puede desplegarse sobre el Galaxea R1Pro para ejecutar `turning_on_radio` en entornos BEHAVIOR-1K, con ~6 GB de VRAM en una GPU Ampere o superior.
+- Servicio de política remoto: la imagen Docker `wimaan3/behavior26-policy:armB-5999` expone la política en el puerto 8000, lo que permite integrarla en un bucle de control cliente-servidor sin reinstalar dependencias.
+- Estudio de A/B testing metodológico: el par fine-tune con y sin cabeza de progreso (40/108 frente a 38/108 en las instancias 10–36) documenta un caso real de comparación estadística con intervalos de confianza en robótica.
+- Línea base para transferencia a otras tareas del reto: el pipeline de parches sobre openpi (`apply_openpi_patches.sh`) y la configuración `pi05_b1k_frozen_vlm_progress` pueden reutilizarse para afinar el mismo checkpoint en las 99 tareas restantes.
 
 ## Benchmarks y rendimiento
 
@@ -52,50 +51,47 @@ El entrenamiento consiste en un fine-tuning de 6.000 pasos con batch 32 y semill
 |---|---|
 | Instancias públicas de test 301–320, 1 rollout cada una (entrada enviada) | 9/20 (45 %) |
 | Instancias de entrenamiento 10–36, 4 rollouts cada una | 40/108 (37,0 %) |
-| Mismo fine-tuning sin cabeza de progreso (control), instancias 10–36 | 38/108 (35,2 %) |
-| Diferencia A/B pareada | +0,019 (IC 95 % [−0,091, +0,128], p = 0,73) |
-| Puntuación global del reto (1 de 100 tareas) | ≈ 0,0045 |
+| Mismo fine-tune sin cabeza de progreso (control), instancias 10–36 | 38/108 (35,2 %) |
+| Diferencia emparejada A/B (con vs. sin cabeza) | +0,019, IC 95 % [−0,091, +0,128], p = 0,73 |
+| Puntuación global estimada del reto (1 de 100 tareas) | ≈ 0,0045 |
 
-El autor concluye que la cabeza de progreso no produjo una diferencia medible en esta tarea; el control también obtuvo 9/20 en las instancias 301–320. No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni métricas estándar de lenguaje, que además no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible; el modelo no es un LLM de propósito general y la única evaluación reportada es la del reto BEHAVIOR-1K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6 GB de memoria de GPU en bfloat16, según el autor.
-- GPU recomendadas: cualquier GPU con soporte bfloat16, es decir, arquitectura Ampere o posterior (A100, H100, RTX 3090, RTX 4090, etc.).
-- Cabe en GPU de consumo: sí, en tarjetas Ampere o más recientes con al menos 6 GB de VRAM.
-- Opciones de despliegue: openpi parcheado (JAX) mediante `scripts/b1k/serve_b1k.py`, o la imagen Docker `wimaan3/behavior26-policy:armB-5999` ejecutada con `docker run --gpus all -p 8000:8000`.
-- Requisito de software: es imprescindible aplicar los parches de openpi del repositorio, porque la cabeza de progreso añade parámetros que el openpi estándar no reconoce; el commit de referencia es `0cc8e355f7bac0976db1cc3139b1ff0379feea60`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 6 GB en bfloat16, según la model card.
+- GPU recomendadas: una GPU con soporte bfloat16 (Ampere o más nueva); no se especifican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, en cualquier GPU Ampere o posterior con al menos ~6 GB de VRAM (por ejemplo, RTX 3060 12 GB o superiores), siempre que soporte bfloat16.
+- Opciones de despliegue: servidor `scripts/b1k/serve_b1k.py` de openpi parcheado (puerto 8000) o la imagen Docker `wimaan3/behavior26-policy:armB-5999` con `docker run --gpus all -p 8000:8000`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tareas cubiertas | Contexto | Resultado declarado | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño / repo | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `naami3/behavior26-pi05-radio` | π₀.₅ (`pi05_b1k`) | 1 de 100 (`turning_on_radio`) | no disponible | 9/20 en test público; ≈ 0,0045 global | Gemma Terms of Use | Pesos orbax + Docker, 0 descargas |
-| `VivekChandra/pi05-behavior-2026-dexterity` (equipo Dexterity) | π₀.₅ (openpi, JAX) | 100 tareas de horizonte largo | no disponible | no disponible | no disponible | Checkpoint paso 135.199 en Hugging Face |
-| `pi05_b1k` (organizadores del reto) | π₀.₅ | Tareas del BEHAVIOR-1K Challenge | no disponible | no disponible | no disponible | Checkpoint de referencia liberado por la organización |
+| behavior26-pi05-radio | VLA π₀.₅ afinado (1 tarea) | 6,2 GB (orbax) | no disponible | 9/20 (45 %) en test público 301–320 | Gemma Terms of Use | Hugging Face + Docker |
+| π₀.₅ `pi05_b1k` (organizadores) | VLA π₀.₅ base del reto | no disponible | no disponible | no disponible | Gemma Terms of Use | Checkpoint de los organizadores |
+| Control sin cabeza de progreso | VLA π₀.₅ afinado (1 tarea) | no disponible | no disponible | 38/108 (35,2 %) en instancias 10–36; 9/20 en 301–320 | Gemma Terms of Use | No publicado como checkpoint independiente |
 
-La diferencia principal frente a la entrada del equipo Dexterity es la cobertura: behavior26 aborda una sola tarea y declara explícitamente que su puntuación global es marginal, mientras que la propuesta de Dexterity se entrena sobre las 100 tareas del reto. Frente al checkpoint original `pi05_b1k`, la aportación es el fine-tuning específico más la cabeza auxiliar, cuyo efecto medido es indistinguible del control según el propio análisis estadístico del autor.
+No se dispone de datos de otros VLA comparables (por ejemplo, RT-2, OpenVLA u Octo) en la información proporcionada; la comparativa se limita a las variantes del propio reto.
 
 ## Limitaciones y advertencias
 
-- Modelo de tarea única: solo ejecuta `turning_on_radio`; no generaliza a otras tareas del reto ni a entornos distintos de OmniGibson con el robot Galaxea R1Pro.
-- La innovación principal (cabeza de progreso) no mostró efecto medible: p = 0,73 e intervalo de confianza que cruza cero; no debe presentarse como una mejora validada.
-- El prompt debe ser exactamente el nombre de la tarea (`turning_on_radio`); no se documenta robustez ante variaciones de instrucción ni capacidades multilingües.
-- Riesgo de sobreajuste a las 200 demostraciones de entrenamiento y a la semilla 42; no se reportan evaluaciones con múltiples semillas.
-- Requiere openpi parcheado: el openpi estándar fallará al cargar los parámetros adicionales de la cabeza de progreso.
-- Licencia Gemma Terms of Use y Gemma Prohibited Use Policy: es un derivado de modelo de Gemma vía PaliGemma, con las restricciones de uso comercial y de uso aceptable que ello implica; el código del repositorio es MIT y openpi es Apache-2.0, pero los pesos no.
-- Estado de adopción nulo en el momento de la consulta (0 descargas, 0 likes) y ausencia de revisión por terceros; tratarlo como artefacto de investigación, no como componente listo para producción.
-- No se documentan sesgos, tasas de alucinación en el sentido lingüístico ni comportamiento fuera de distribución; en robótica, el fallo se manifiesta como acciones inválidas o tareas incompletas (55 % de fallo en el test público).
+- Especialización extrema: solo se ha entrenado y evaluado la tarea `turning_on_radio` de las 100 del reto; la puntuación global estimada es ≈ 0,0045.
+- La cabeza auxiliar de progreso no aporta mejora medible (p = 0,73); no debe asumirse que el mecanismo sea efectivo en esta tarea.
+- Tasa de éxito moderada: 45 % en las instancias públicas 301–320 y 37,0 % en las de entrenamiento 10–36, con 4 rollouts por instancia.
+- Riesgo de sobreajuste a las 200 demostraciones de entrenamiento y al robot Galaxea R1Pro concreto; no hay evidencia de generalización a otras plataformas o variaciones de la tarea.
+- Requiere openpi parcheado: la cabeza de progreso añade parámetros que la versión estándar de openpi no reconoce; es necesario aplicar los parches del repositorio GitHub o usar la imagen Docker.
+- Restricciones de licencia: los pesos son un derivado de Gemma y se rigen por los Gemma Terms of Use y la Gemma Prohibited Use Policy; el uso comercial está sujeto a dichas condiciones. El código del repositorio es MIT y openpi es Apache-2.0.
+- No se documentan sesgos, comportamiento multilingüe ni evaluación de alucinación; el prompt está restringido al nombre de la tarea.
+- No se proporcionan datos de latencia, throughput ni cuantizaciones alternativas para despliegue en hardware limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/naami3/behavior26-pi05-radio
-- Repositorio de código, configuraciones y logs: https://github.com/wimaan3/behavior26
-- Informe técnico: `report/behavior26_report.pdf` dentro del repositorio anterior
-- openpi (librería base): https://github.com/wensi-ai/openpi
+- Hugging Face: https://huggingface.co/naami3/behavior26-pi05-radio
+- Repositorio GitHub (código, configs, logs y technical report `report/behavior26_report.pdf`): https://github.com/wimaan3/behavior26
+- openpi (base del framework): https://github.com/wensi-ai/openpi
 - BEHAVIOR-1K Challenge 2026: https://behavior.stanford.edu/challenge/index.html
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms
 - Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy
-- Entrada comparable del equipo Dexterity: https://huggingface.co/VivekChandra/pi05-behavior-2026-dexterity
-- Configuración de referencia `pi05_turning_on_radio.yaml`: https://github.com/ganstadao/BEHAVIOR-1K-challenge-2026/blob/main/configs/pi05_turning_on_radio.yaml
+- Imagen Docker: `wimaan3/behavior26-policy:armB-5999@sha256:84f7bd76d2edc28eeb88c4a16dd119d7c6fd3d5de55d77b85a46bd3ba904a73e`

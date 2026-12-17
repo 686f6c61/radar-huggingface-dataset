@@ -2,107 +2,107 @@
 
 ## Resumen
 
-AesCode-32B-MLX-bf16 es una conversión a formato MLX en precisión completa (bfloat16) del modelo microsoft/AesCode-32B, desarrollada por el usuario divinetribe para su ejecución nativa en Apple Silicon. AesCode-32B es a su vez un finetune de Qwen3-VL-32B-Instruct, orientado a la generación de artefactos visuales (presentaciones, pósters, dashboards, páginas de producto) en HTML y CSS a partir de una imagen de referencia y un prompt. El modelo es multimodal: recibe imagen y texto y produce código.
+AesCode-32B-MLX-bf16 es una conversion a formato MLX en precision completa (bfloat16) del modelo microsoft/AesCode-32B, realizada por el usuario divinetribe para ejecucion nativa en Apple Silicon. AesCode-32B es a su vez un finetune de Qwen/Qwen3-VL-32B-Instruct orientado a la generacion de artefactos visuales ricos en informacion (diapositivas, posters, dashboards, paginas de producto) en HTML y CSS a partir de un prompt y una imagen de referencia. El modelo ve una captura de pantalla y escribe el codigo correspondiente.
 
-La relevancia de esta conversión concreta reside en que preserva el vision tower completo (351 tensores `vision_tower.*`, junto con `vision_config` y los procesadores), algo que muchas conversiones MLX de modelos visión-lenguaje descuidan, dejando el modelo incapaz de procesar imágenes. El resultado es un paquete de aproximadamente 62 GB en disco que se ejecuta con mlx-vlm sobre Macs de la serie M, sin PyTorch ni servicios en la nube.
+La relevancia de esta conversion reside en que preserva intacta la torre de vision (351 tensores `vision_tower.*`, `vision_config` y configuraciones del procesador), algo que muchas conversiones MLX de modelos vision-lenguaje omiten al no soportar la mitad visual. Con 33.357.390.064 parametros en bf16 y aproximadamente 62 GB en disco, permite inferencia multimodal local sin PyTorch, sin claves de API y sin telemetria en equipos Mac con chip de la serie M.
 
-El modelo cuenta con 33.357.390.064 parámetros en pesos completos, licencia Apache 2.0 y está pensado para flujos de generación de código visual y auditoría de interfaces. La conversión no altera el comportamiento del modelo original: son los mismos pesos bf16 re-troceados al formato MLX.
+El modelo esta publicado bajo licencia Apache 2.0 y su unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3VLForConditionalGeneration (transformer multimodal visión-lenguaje) |
-| Parametros totales | 33.357.390.064 |
+| Arquitectura | Qwen3VLForConditionalGeneration (transformer multimodal vision-lenguaje) |
+| Parametros totales | 33.357.390.064 (33,4B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (esta build); existen variantes MLX 8-bit y 4-bit en la misma familia |
+| Tipos de cuantizacion | bf16 sin cuantizar en este repo; la familia ofrece variantes 8-bit y 4-bit |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors en formato MLX |
+| Formato de pesos | MLX (safetensors), bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un finetune de Qwen3-VL-32B-Instruct, un transformer multimodal de la familia Qwen3-VL que combina un codificador visual con un decodificador de lenguaje. AesCode-32B se entrena específicamente para la tarea de "aesthetic code generation": dado un prompt y una imagen de referencia, generar HTML y CSS que reproduzcan o materialicen artefactos visuales ricos en información. El vision tower se mantiene íntegro en esta conversión (351 tensores), junto con `vision_config` y los configs del procesador.
+La arquitectura es la de Qwen3-VL, un transformer multimodal de tipo vision-lenguaje con torre de vision y modelo de lenguaje acoplados. AesCode-32B es un finetune de Qwen3-VL-32B-Instruct realizado por el equipo de AesCode en Microsoft, orientado especificamente a la generacion de codigo estetico (HTML/CSS) condicionada por imagen de referencia. El paper asociado, "AesCode: Aesthetic Code Generation with Decoupled Cross-Modal Rewards" (arXiv:2610.18860), describe el metodo de entrenamiento basado en recompensas cross-modales desacopladas.
 
-El paper asociado, "AesCode: Aesthetic Code Generation with Decoupled Cross-Modal Rewards" (arXiv:2610.18860), describe el enfoque de entrenamiento con recompensas desacopladas entre modalidades. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición exacta del dataset ni detalles sobre RLHF/DPO más allá de lo que sugiere el título del paper. La conversión MLX en sí no modifica los pesos ni el comportamiento: únicamente re-trocea los tensores bf16 para su carga nativa en Apple Silicon mediante mlx-vlm.
+Esta conversion MLX no modifica el comportamiento del modelo: son los mismos pesos bf16 de 33,4B re-fragmentados en formato MLX para cargarse y ejecutarse nativamente en un Mac de la serie M. Se conservan los 351 tensores de la torre de vision y las configuraciones del procesador. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de código HTML y CSS a partir de una imagen de referencia y un prompt (image-text-to-text).
-- Comprensión visual: lectura de capturas de pantalla, páginas de producto, elementos de interfaz, precios, breadcrumbs, ratings y botones.
-- Generación de artefactos visuales ricos: slides, pósters, dashboards y páginas de producto.
-- Auditoría de interfaces: análisis SEO, marketing/conversión y accesibilidad sobre capturas reales.
-- Generación de textos alternativos (alt-text) para imágenes de producto.
-- Seguimiento de instrucciones de formato (salida en un único archivo HTML con CSS inline, por ejemplo).
-- Capacidades multilingües: limitadas al inglés según los metadatos del modelo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, audio: no disponible en la información proporcionada.
+- Generacion de codigo HTML y CSS a partir de una imagen de referencia (capturas de pantalla, disenos, paginas de producto).
+- Comprension de imagenes y texto (pipeline image-text-to-text).
+- Generacion de texto conversacional en ingles.
+- Auditorias visuales sobre capturas de pantalla: el autor reporta pruebas reales de auditoria SEO, marketing y accesibilidad, ademas de generacion de texto alternativo (alt-text) para imagenes.
+- Generacion de artefactos visuales: diapositivas, posters, dashboards y paginas de producto.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Recreación de capturas de pantalla en HTML/CSS: se introduce una screenshot y el modelo genera un único archivo HTML con CSS inline que reproduce el diseño; útil para prototipado rápido de interfaces a partir de referencias visuales.
-- Generación de páginas de producto: a partir de una imagen de referencia y un prompt, el modelo produce el markup completo de una página de producto con estructura, estilos y jerarquía visual.
-- Auditoría SEO y de accesibilidad de páginas existentes: se alimenta una captura de la página y el modelo devuelve recomendaciones sobre title tags, meta descripciones, schema markup, jerarquía de encabezados y alt-text para cada imagen.
-- Creación de dashboards y slides: el modelo transforma una referencia visual en HTML/CSS estructurado, adecuado para informes y presentaciones generadas programáticamente.
-- Análisis de conversión y marketing: el modelo identifica CTAs, rangos de precio, ratings y elementos visuales enterrados, aportando recomendaciones de mejora sobre la captura.
-- Generación de alt-text a escala: procesamiento por lotes de imágenes de producto para producir descripciones accesibles, ejecutado localmente en Mac sin enviar datos a la nube.
-- Flujos de desarrollo locales y privados: integración en herramientas tipo Claude Code Local para generar y auditar código visual de forma offline, sin API keys ni telemetría.
+- Recreacion de interfaces a partir de capturas: dado un screenshot de una pagina web o aplicacion, el modelo genera un unico archivo HTML con CSS en linea que reproduce el diseno. Es adecuado por su entrenamiento especifico en generacion de codigo estetico condicionada por imagen.
+- Prototipado rapido de paginas de producto: a partir de una imagen de referencia (mockup o captura de competidor) el modelo produce el HTML/CSS de la pagina, acelerando el ciclo de diseno a implementacion.
+- Auditoria de accesibilidad y SEO sobre capturas: el modelo puede analizar una captura de pantalla y devolver observaciones sobre title tags, meta descripciones, marcado schema, jerarquia de encabezados y texto alternativo de imagenes, como demuestra la prueba del autor sobre una pagina de producto real.
+- Generacion de dashboards y posters informativos: el modelo transforma una imagen de referencia o un brief visual en artefactos HTML con datos y estilos, util para equipos de marketing y business intelligence.
+- Asistente de codigo local en Mac: ejecutado con mlx-vlm dentro de Claude Code Local, permite generacion y edicion de codigo offline y privada, sin enviar codigo a la nube.
+- Generacion de texto alternativo para catalogos de producto: el modelo describe imagenes de producto con frases utilizables como alt-text, integrable en pipelines de publicacion de e-commerce.
+- Conversion de disenos a diapositivas: a partir de una imagen de referencia de una presentacion, el modelo genera el HTML/CSS de las diapositivas, util para equipos que producen contenido visual recurrente.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen del paper de AesCode y del model card del modelo base, sobre un benchmark de 300 muestras de estilo infográfico, puntuadas por seguimiento de reglas y calidad visual.
+Los datos disponibles provienen del paper de AesCode y de la model card del modelo base microsoft/AesCode-32B. La evaluacion se realizo sobre 300 muestras de estilo infografico, puntuando correccion de seguimiento de reglas y calidad visual. No existe un leaderboard publico independiente que liste AesCode especificamente.
 
 | Modelo (con imagen de referencia) | Overall | Visual |
 |---|---|---|
-| AesCode-32B | 85.89 | 77.44 |
-| Claude Opus 4.8 (sin referencia) | 76.78 | no disponible |
-| GPT-5.5 (sin referencia) | 76.31 | no disponible |
-| Qwen3-VL-32B base (con referencia) | 61.10 | no disponible |
+| AesCode-32B | 85,89 | 77,44 |
+| Claude Opus 4.8 (sin referencia) | 76,78 | no disponible |
+| GPT-5.5 (sin referencia) | 76,31 | no disponible |
+| Qwen3-VL-32B base (con referencia) | 61,10 | no disponible |
 
-AesCode-32B supera al baseline Qwen3-VL-32B del mismo tamaño en 22,4 puntos de calidad visual. No existe un leaderboard público independiente que liste AesCode específicamente. Para evaluaciones generales de visión del backbone, deben consultarse las del Qwen3-VL-32B-Instruct oficial.
+Segun el autor, AesCode-32B mejora la calidad visual respecto al baseline Qwen3-VL del mismo tamano en 22,4 puntos. Para evaluaciones generales de vision del backbone, deben consultarse las evaluaciones oficiales de Qwen3-VL-32B-Instruct, que no corresponden a AesCode. No se han publicado resultados de benchmarks independientes de esta conversion MLX en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: aproximadamente 62 GB en disco para la build bf16; se requiere memoria unificada suficiente para cargar los pesos completos más el contexto.
-- GPU recomendadas: Apple Silicon de la serie M con memoria unificada amplia (M-series Mac); no está pensado para GPUs NVIDIA.
-- Cabe en consumer GPU: no aplica en el sentido habitual; requiere un Mac con memoria unificada suficiente. Para máquinas más pequeñas existen las variantes MLX 8-bit (mitad de tamaño) y 4-bit (cuarto de tamaño).
-- Opciones de despliegue: mlx-vlm (`python -m mlx_vlm.generate`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta build.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM/unified memory estimada para inferencia en bf16: aproximadamente 62 GB en disco; en memoria unificada de Apple Silicon se requiere un Mac con al menos 64 GB (idealmente 96 GB o mas para margen de contexto y KV cache).
+- Variantes de menor tamano: la familia ofrece AesCode-32B-MLX-8bit (aproximadamente la mitad de tamano) y AesCode-32B-MLX-4bit (aproximadamente un cuarto), pensadas para maquinas mas pequenas.
+- GPU recomendadas: chips de Apple de la serie M con memoria unificada suficiente (M2 Ultra, M3 Max, M4 Max con 64 GB o mas). No esta pensado para GPU NVIDIA; para esas plataformas debe usarse el modelo base en PyTorch.
+- Cabe en consumer GPU: no en GPU de consumo NVIDIA por el tamano en bf16; en Apple Silicon de gama alta si.
+- Opciones de despliegue: mlx-vlm en Apple Silicon; el modelo base microsoft/AesCode-32B puede desplegarse con frameworks PyTorch habituales (vLLM, TGI) aunque no se detallan en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Benchmark (Overall) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (Overall en benchmark AesCode) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AesCode-32B-MLX-bf16 | 33,4B | no disponible | 85.89 (AesCode bench) | apache-2.0 | Hugging Face (MLX) |
-| Qwen3-VL-32B-Instruct | 32B (aprox.) | no disponible | 61.10 (mismo bench, con referencia) | no disponible en la información | Hugging Face |
-| Claude Opus 4.8 | no disponible | no disponible | 76.78 (sin referencia) | propietaria | API |
-| GPT-5.5 | no disponible | no disponible | 76.31 (sin referencia) | propietaria | API |
+| AesCode-32B-MLX-bf16 | 33,4B | no disponible | 85,89 (heredado del base) | Apache 2.0 | MLX, Apple Silicon |
+| microsoft/AesCode-32B | 33,4B | no disponible | 85,89 | Apache 2.0 | PyTorch, multi-plataforma |
+| Qwen/Qwen3-VL-32B-Instruct | 32B | no disponible | 61,10 (con referencia) | no disponible en la informacion | PyTorch y conversiones |
+| Claude Opus 4.8 | no disponible | no disponible | 76,78 (sin referencia) | propietaria | API en la nube |
+| GPT-5.5 | no disponible | no disponible | 76,31 (sin referencia) | propietaria | API en la nube |
 
-La comparación con los modelos propietarios no es estrictamente equivalente, ya que estos se evaluaron sin imagen de referencia.
+La comparativa con modelos propietarios no es homogenea: AesCode y Qwen3-VL se evaluaron con imagen de referencia, mientras que Claude Opus 4.8 y GPT-5.5 se evaluaron sin referencia.
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo está etiquetado únicamente para inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Riesgo de alucinación: como modelo generativo de código y descripciones visuales, puede producir markup o textos que no correspondan fielmente a la imagen de entrada.
-- Sesgos: no se documentan sesgos específicos en la información proporcionada; aplican los del backbone Qwen3-VL y los datos de entrenamiento de AesCode.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del backbone Qwen3-VL.
-- Restricción de plataforma: esta build está pensada exclusivamente para Apple Silicon vía mlx-vlm; no es directamente portable a otros runtimes sin conversión.
-- Tamaño: 62 GB en bf16 limita su ejecución a máquinas con memoria unificada amplia; para equipos menores deben usarse las variantes 8-bit o 4-bit, con posible pérdida de calidad.
-- Contexto: la longitud de contexto no está documentada en la información disponible, lo que impide planificar despliegues con ventanas largas.
-- Benchmarks: los resultados provienen del propio autor del modelo base, no de una evaluación independiente.
+- Idioma: el modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada.
+- Riesgo de alucinacion: como todo modelo generativo de codigo y texto, puede producir HTML/CSS incorrecto o descripciones inexactas de imagenes; requiere validacion en produccion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia del modelo base Qwen3-VL-32B-Instruct, cuya licencia no se detalla en la informacion disponible.
+- Plataforma: esta conversion es exclusiva de Apple Silicon (MLX); no funciona en GPU NVIDIA ni en CPU x86 sin reconvertir los pesos.
+- La evaluacion reportada proviene del propio equipo autor del modelo (benchmark de 300 muestras); no hay validacion independiente en leaderboards publicos.
+- El modelo esta orientado a generacion de codigo estetico y artefactos visuales; su rendimiento en tareas generales de razonamiento o matematicas no esta documentado en la informacion disponible.
+- Variantes "abliterated" (sin censura) existen en la misma familia y no deben confundirse con esta build.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/divinetribe/AesCode-32B-MLX-bf16
+- Repositorio Hugging Face: https://huggingface.co/divinetribe/AesCode-32B-MLX-bf16
 - Modelo base: https://huggingface.co/microsoft/AesCode-32B
 - Backbone: https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct
 - Paper: https://arxiv.org/abs/2610.18860
 - Variante 8-bit: https://huggingface.co/divinetribe/AesCode-32B-MLX-8bit
 - Variante 4-bit: https://huggingface.co/divinetribe/AesCode-32B-MLX-4bit
 - Variante abliterated: https://huggingface.co/divinetribe/AesCode-32B-abliterated-MLX-bf16
-- mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
-- Perfil del autor en GitHub: https://github.com/nicedreamzapp
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
+- Perfil del autor en GitHub: https://github.com/nicedreamzapp
+- Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
+- mlx-vlm: https://github.com/Blaizzy/mlx-vlm

@@ -2,83 +2,96 @@
 
 ## Resumen
 
-El modelo identificado como `Xeiron/qwen3-4b-vl-krea-2-turbo-textencoder-xeiron` es un artefacto publicado en Hugging Face por el usuario Xeiron bajo licencia Apache 2.0. Por la nomenclatura del identificador se deduce que se trata de un componente derivado de la familia Qwen3, concretamente un text encoder de 4 mil millones de parametros asociado a un pipeline de vision-lenguaje (VL) y a un supuesto proyecto denominado "krea-2-turbo". El nombre sugiere una extraccion o reempaquetado del codificador de texto de un modelo multimodal mayor, no un modelo generativo completo.
+`Xeiron/qwen3-4b-vl-krea-2-turbo-textencoder-xeiron` es una cuantizacion del modelo Qwen3-VL-4B de Alibaba, distribuida por el autor independiente Xeiron (Axel Rocholl Gullon) como text encoder para el pipeline de generacion de imagenes Krea 2 Turbo. El modelo original es un transformer multimodal de 4.440 millones de parametros (4.020 millones en la parte de texto) que Krea 2 Turbo emplea para codificar los prompts, por lo que esta version se publica en dos variantes: solo texto (suficiente para generar imagenes) y completa con la torre de vision.
 
-La model card publicada no contiene informacion tecnica sustantiva: unicamente la declaracion de licencia. No hay descripcion de arquitectura, datos de entrenamiento, capacidades, idiomas ni instrucciones de uso. El repositorio registra cero descargas y cero "likes" en el momento de la consulta, y fue creado y actualizado en la misma fecha (13 de diciembre de 2026), lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad.
+La particularidad del repositorio no es el modelo en si, sino el metodo de compresion: cuantizacion polar sobre el toro de Clifford con angulos, almacenada en un formato binario propio `.xeiron`. El autor publica un preprint en Zenodo (DOI 10.5281/zenodo.24864290) describiendo el metodo y su implementacion en GitHub. Los ficheros cubren un rango de 3,44 a 8,26 bits por peso, con tamanos de 1,75 GB a 4,60 GB, lo que permite ejecutar el text encoder en GPUs de consumo.
 
-Por tanto, esta ficha debe leerse como una evaluacion de un artefacto con documentacion practicamente inexistente. Cualquier dato que no figure en la informacion disponible se marca explicitamente como no disponible, y se advierte de que el uso en produccion de este repositorio requiere inspeccion directa de los pesos y del codigo de configuracion antes de asumir ninguna capacidad.
+Es relevante porque demuestra una via alternativa a GGUF o bitsandbytes para comprimir encoders multimodales de 4B y porque el propio autor publica material de evaluacion comparativo (imagenes generadas, mapas de diferencia y un informe en castellano). Ahora bien, es una primera version experimental: los `.xeiron` no funcionan con `transformers` por si solos y requieren el codigo de XEIRON y una GPU NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por nomenclatura, derivada de Qwen3; no confirmado en la model card) |
-| Parametros totales | 4B (inferido del identificador; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (Qwen3-VL-4B); parte de texto y torre de vision |
+| Parametros totales | 4.440 millones (variante completa con vision); 4.020 millones (variante solo texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Cuantizacion polar sobre el toro de Clifford (formato `.xeiron`); variantes de 3,44 / 3,77 / 3,81 / 4,35 / 4,66 / 4,69 / 6,25 / 6,26 / 8,25 / 8,26 bits por peso |
+| Idiomas soportados | Ingles y espanol (segun etiquetas de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.xeiron` (formato binario propietario de XEIRON) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura. El identificador del repositorio indica "qwen3-4b-vl", lo que sugiere que los pesos corresponden al codificador de texto de un modelo Qwen3 de 4B parametros integrado en una variante de vision-lenguaje. Sin embargo, no se especifica si se trata de los pesos originales de Qwen3, de una version fine-tuneada, de una extraccion parcial o de un componente intermedio de un pipeline mayor.
+El modelo base es Qwen3-VL-4B-Instruct, un transformer multimodal de la familia Qwen3-VL con una torre de vision acoplada al modelo de lenguaje. La parte de texto concentra 4.020 millones de parametros y la torre de vision anade unos 420 millones adicionales hasta los 4.440 millones de la variante completa. El repositorio no documenta datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponde al modelo original de Qwen y no se reproduce aqui.
 
-Tampoco hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. El termino "textencoder" en el nombre apunta a un uso como codificador de prompts de texto dentro de un sistema de generacion multimodal, y "turbo" podria indicar una variante optimizada para inferencia rapida, pero ninguna de estas hipotesis esta confirmada por el autor. No se dispone de detalles sobre innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento.
+La innovacion tecnica de esta ficha es el esquema de cuantizacion XEIRON: representacion polar de los tensores en el toro de Clifford con angulos, almacenada en un contenedor binario `.xeiron`. El nombre de cada fichero (`A<n>-<S|L>`) codifica los bits por peso reales, donde `n` es la parte entera y `S`/`L` la mitad inferior o superior de la parte decimal; los bits por peso son el promedio almacenado en la cabecera del fichero. El autor menciona ademas un mecanismo de fusion especifico para Qwen3 que se desactiva con versiones de `transformers` distintas de la fijada (5.14.1), con una advertencia y decodificacion mas lenta.
 
 ## Capacidades
 
-- No hay capacidades documentadas en la model card.
-- Por la nomenclatura, cabe esperar capacidad de codificacion de texto para condicionar un modelo generativo multimodal, pero no esta verificado.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modos especiales (thinking, vision, audio): no disponible.
+- Codificacion de prompts de texto para el pipeline de generacion de imagenes Krea 2 Turbo (funcion principal).
+- Codificacion de imagenes y descripcion visual en la variante completa con torre de vision (`Krea-2-Turbo-TextEncoder-VL-...`).
+- Generacion de texto y respuesta a prompts conversacionales, ya que es el modelo Qwen3-VL-4B completo; el autor lo describe como comprobacion funcional, no como via rapida.
+- Capacidades multilingues limitadas a ingles y espanol segun la model card.
+- No hay soporte documentado de tool calling, function calling ni modo agente en la informacion disponible.
+- No hay modo thinking documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion de componentes multimodales: el artefacto puede inspeccionarse para determinar si los pesos corresponden realmente a un text encoder de Qwen3-4B y reutilizarse en un pipeline propio de vision-lenguaje, siempre tras verificar la configuracion y las dimensiones de las capas.
-- Investigacion de reproducibilidad: util para comparar los pesos publicados con los del modelo Qwen3 original y detectar posibles modificaciones, recortes o cuantizaciones no documentadas.
-- Prototipado de sistemas de generacion condicionada por texto: si los pesos son compatibles con el pipeline "krea-2-turbo", podrian emplearse como codificador de prompts en experimentos de generacion de imagen o video, previa validacion empirica.
-- Base para fine-tuning experimental: al estar bajo Apache 2.0, un equipo podria partir de estos pesos para ajustar un codificador de texto a un dominio concreto, asumiendo el riesgo de que el artefacto no este completo.
-- Auditoria de licencias y procedencia: caso de uso interno para verificar que la publicacion cumple las obligaciones de la licencia Apache 2.0 y que no incorpora pesos con restricciones adicionales.
-- Docencia y formacion: ejemplo practico de repositorio con documentacion insuficiente, util para ensenar buenas practicas de publicacion de modelos (model cards completas, versionado, ejemplos de uso).
+- Generacion de imagenes con Krea 2 Turbo en GPU de consumo: sustituir el text encoder original por una variante `.xeiron` de 3,44 o 4,35 bits por peso reduce el peso a 1,75-2,37 GB (solo texto) y permite ejecutar el pipeline completo en tarjetas de 8-12 GB de VRAM.
+- Evaluacion de metodos de cuantizacion: el repositorio incluye la carpeta `evaluation/` con imagenes, mapas de diferencia y graficos por variante, lo que permite comparar objetivamente el impacto de cada nivel de bits por peso sobre la calidad de generacion.
+- Investigacion sobre cuantizacion polar: el preprint de Zenodo y el codigo en GitHub permiten reproducir el metodo y aplicarlo a otros tensores, no solo a este encoder.
+- Despliegue de un encoder multimodal ligero en pipelines de difusion personalizados: la variante VL de 4,35 bits por peso (2,43 GB) anade descripcion de imagenes al pipeline sin superar los 3 GB de pesos.
+- Pruebas de concepto de inferencia multimodal en local: el autor documenta que el modelo puede responder prompts de texto y describir imagenes con el codigo XEIRON, a unos 1-4 tokens/s, util para validar integraciones antes de escalar.
+- Comparacion de formatos de compresion frente a GGUF o bitsandbytes: el mismo modelo base en distintos esquemas permite medir degradacion de calidad frente a tamano en un caso real de produccion (text encoder de difusion).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye una evaluacion cualitativa y comparativa en `evaluation/` (imagenes generadas, mapas de diferencia y graficos por variante) y un informe en Markdown en `report/`, pero no se proporcionan cifras de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa para un transformer denso de 4B parametros, en FP16 se situaria en torno a 8 GB de pesos mas overhead de activaciones y cache KV; en cuantizacion de 8 bits, unos 4-5 GB; en 4 bits, unos 2,5-3 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este artefacto.
-- GPU recomendadas: no disponible. Para un modelo de 4B en FP16 bastaria una GPU con 16 GB o mas (RTX 4080/4090, A10, L4); para cuantizaciones de 4 bits podria caber en GPUs de 8 GB.
-- Compatibilidad con GPU de consumo: probable en cuantizacion baja si los pesos son un transformer estandar, pero no verificado.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre 1,75 GB (variante solo texto A3-S) y 4,60 GB (variante VL A8-S) solo en pesos; hay que sumar el resto del pipeline de Krea 2 Turbo (transformer, tokenizer y VAE) para la generacion de imagenes.
+- GPU recomendadas: el autor indica que se necesita una GPU NVIDIA; no especifica modelos concretos.
+- Cabe en GPU de consumo: si, las variantes de 3,44 a 4,69 bits por peso (1,75-2,60 GB) estan pensadas explicitamente para GPUs de consumo.
+- Opciones de despliegue: exclusivamente el codigo de XEIRON de GitHub con el formato `.xeiron`; no es compatible con `transformers` por si solo, ni con vLLM, llama.cpp, Ollama o TGI. El servidor local de XEIRON y ComfyUI no soportan el uso como modelo de lenguaje.
+- Latencia y throughput: en modo lenguaje, unos 1-4 tokens/s segun el autor. Para la generacion de imagenes no se dan cifras.
+- Requisito de version: `transformers==5.14.1` fijada; con otra version el mecanismo de fusion de Qwen3 se desactiva con advertencia y la decodificacion es mas lenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Documentacion |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xeiron/qwen3-4b-vl-krea-2-turbo-textencoder-xeiron | 4B (inferido) | no disponible | Apache 2.0 | Hugging Face, 0 descargas | Solo licencia |
-| Qwen3-4B (familia original) | 4B | no disponible en esta ficha | Apache 2.0 | Ampliamente distribuido | Model card completa |
-| Otros text encoders de pipelines VL | variable | variable | variable | variable | variable |
+| Xeiron/qwen3-4b-vl-krea-2-turbo-textencoder-xeiron | 4,02B (texto) / 4,44B (VL) | no disponible | `.xeiron` | Apache 2.0 | Hugging Face, 41 descargas |
+| Qwen/Qwen3-VL-4B-Instruct (modelo base) | 4,44B | no disponible | safetensors | Apache 2.0 | Hugging Face, oficial |
+| krea/Krea-2-Turbo | no disponible | no disponible | no disponible | no disponible | Hugging Face, oficial |
 
-La comparativa es limitada porque no se dispone de datos verificados del artefacto evaluado. La familia Qwen3 se cita como referencia por la nomenclatura del identificador, no porque el autor confirme la relacion.
+El modelo base Qwen3-VL-4B-Instruct es la alternativa directa y oficial, con soporte nativo en `transformers` y sin dependencia del codigo de XEIRON; a cambio, ocupa bastante mas que las variantes cuantizadas de 1,75-4,60 GB. Krea 2 Turbo es el pipeline para el que se construye este encoder, no un modelo comparable en la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica: no se puede verificar arquitectura, tamano real, contexto ni idiomas.
-- El repositorio registra cero descargas y cero "likes", lo que indica ausencia de validacion por parte de la comunidad.
-- Riesgo de que los pesos esten incompletos, recortados o no sean funcionales como modelo autonomo al tratarse, presumiblemente, de un componente de un pipeline mayor.
-- No se documenta el proceso de entrenamiento ni la procedencia de los datos, por lo que no se pueden evaluar sesgos.
-- Riesgo de alucinacion y de comportamiento impredecible: no evaluable sin pruebas empiricas.
-- Aunque la licencia declarada es Apache 2.0, no se puede confirmar que los pesos subyacentes (posiblemente derivados de Qwen3) mantengan esa misma licencia; conviene verificar la procedencia antes de un uso comercial.
-- No apto para produccion sin una auditoria previa del contenido del repositorio y de la configuracion del modelo.
-- Fecha de creacion y actualizacion identicas (13 de diciembre de 2026), sin historial de versiones.
+- Primera version experimental: el propio autor la califica como tal.
+- Los ficheros `.xeiron` no funcionan con `transformers` por si solos; requieren el codigo de XEIRON y una GPU NVIDIA.
+- No es un producto oficial de Qwen ni de Krea, y no esta respaldado por ellos.
+- En modo lenguaje rinde a 1-4 tokens/s, por lo que no es apto para produccion conversacional.
+- No es compatible con el servidor local de XEIRON ni con ComfyUI en modo lenguaje.
+- Requiere `transformers==5.14.1`; otras versiones degradan el rendimiento de decodificacion.
+- Las variantes solo texto no pueden describir imagenes; para eso hace falta la variante VL completa.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no documentado en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0, sin restricciones adicionales documentadas para uso comercial.
+- El repositorio incluye carpetas de evaluacion y un informe que no son necesarios para usar el modelo, pero el informe esta solo en castellano.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xeiron/qwen3-4b-vl-krea-2-turbo-textencoder-xeiron
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este artefacto.
+- Modelo en Hugging Face: https://huggingface.co/Xeiron/qwen3-4b-vl-krea-2-turbo-textencoder-xeiron
+- Organizacion Xeiron: https://huggingface.co/Xeiron
+- Codigo XEIRON en GitHub: https://github.com/Aishor/xeiron
+- Web del autor: https://xeiron.dev
+- Evaluacion del text encoder: https://llm.xeiron.dev/krea/
+- Krea 2 Turbo: https://huggingface.co/krea/Krea-2-Turbo
+- Transformer de Krea 2 Turbo cuantizado: https://huggingface.co/Xeiron/krea2-turbo-xeiron
+- Modelo base Qwen3-VL-4B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Preprint XEIRON (DOI): https://doi.org/10.5281/zenodo.24864290
+- Preprint en ingles (PDF): https://zenodo.org/records/24864290/files/xeiron-paper-v1-en.pdf
+- Preprint en espanol (PDF): https://zenodo.org/records/24864290/files/xeiron-paper-v1-es.pdf

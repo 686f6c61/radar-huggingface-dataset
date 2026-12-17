@@ -2,84 +2,86 @@
 
 ## Resumen
 
-`rss-bookpair-r12a` es un repositorio de checkpoints de robótica publicado por el usuario Soumojit048 en Hugging Face, no un modelo de lenguaje general. Contiene fine-tunes del modelo `pi05_droid`, la variante de política visión-lenguaje-acción (VLA) de openpi entrenada sobre el dataset DROID, aplicada a un conjunto reducido de seis tareas de manipulación con objetos (bolsa de papel y libro) en distintos escenarios de recogida.
+`Soumojit048/rss-bookpair-r12a` es un repositorio de checkpoints de robótica que contiene diez fine-tunes del modelo de politica visuomotora `pi05_droid` (familia openpi), desarrollados por el usuario Soumojit048. El objetivo es comparar dos estrategias de generacion de datos de entrenamiento —un brazo "planner" con episodios generados por un planificador y un brazo "steered" con episodios guiados— sobre las mismas seis tareas de manipulacion de libros y bolsas de papel, con 12 episodios por celda.
 
-El repositorio forma parte de un experimento comparativo entre dos ramas de entrenamiento —denominadas `planner` y `steered`— que comparten tareas, celdas y número de episodios (12 por celda). Cada brazo se entrena con un tronco de learning rate constante y genera ramas de "cooldown" bifurcadas en el paso N y entrenadas hasta 1,2 N con decaimiento del LR a cero. El objetivo es comparar ambas ramas en el mismo punto N.
+Cada brazo se entrena con un tronco de learning rate constante y despues se bifurca en ramas de cooldown que decaen el LR hasta cero entre el paso N y el paso 1,2N, con N en {4000, 8000, 12000, 16000, 20000}. El repositorio ocupa 71,6 GB y esta pensado para evaluacion en simulacion mediante el framework openpi, no para despliegue generico de texto.
 
-La relevancia es acotada y experimental: se trata de un artefacto de investigación privado, con 0 descargas y 0 likes en el momento de la consulta, cuyo interés reside en la receta de fine-tuning (VLM en LoRA, experto de acción completo, mezcla 90 % simulación / 10 % real) y en la metodología de comparación de brazos. No es un modelo para uso general ni para producción.
+Su relevancia es metodologica: permite estudiar el efecto del tipo de datos (planner frente a steered) y del momento de cooldown sobre el rendimiento de una politica de imitacion basada en VLM, manteniendo constantes el resto de hiperparametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA basada en pi0.5 (pi05_droid): VLM PaliGemma con variante LoRA (`gemma_2b_lora`) + experto de acción (`gemma_300m`) fully fine-tuned |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en precisión de entrenamiento, sin versiones cuantizadas publicadas) |
-| Idiomas soportados | no disponible (prompts de tarea en inglés) |
+| Arquitectura | Politica visuomotora pi0.5 (VLM PaliGemma + action expert), configuracion `pi05_droid` |
+| Parametros totales | No disponible (VLM `gemma_2b_lora` + action expert `gemma_300m`; el total exacto no se indica) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos EMA en `params/`, sin cuantizaciones publicadas) |
+| Idiomas soportados | No disponible (prompts de tarea en ingles) |
 | Licencia | other |
-| Formato de pesos | `params/` con pesos EMA (formato nativo de openpi, no safetensors/GGUF declarado) |
+| Formato de pesos | Estructura openpi (`params/` con pesos EMA, `assets/droid/norm_stats.json`, `_CHECKPOINT_METADATA`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura pi0.5 de openpi: un modelo visión-lenguaje-acción compuesto por un VLM PaliGemma que procesa observaciones visuales e instrucciones en lenguaje natural, y un experto de acción que genera las acciones motoras. En esta configuración concreta, el VLM se entrena con LoRA (`gemma_2b_lora`) mientras que el experto de acción (`gemma_300m`) se ajusta completamente. El horizonte de acción es 15 pasos.
+El modelo sigue la arquitectura pi0.5 de openpi: un VLM PaliGemma de aproximadamente 2B parametros adaptado con LoRA (`gemma_2b_lora`) que procesa la observacion visual y el prompt de tarea, acoplado a un action expert de aproximadamente 300M parametros (`gemma_300m`) completamente fine-tuneado que genera secuencias de acciones. El horizonte de accion es de 15 pasos.
 
-La receta de entrenamiento emplea una mezcla de 90 % simulación y 10 % datos reales de DROID, batch de 32, EMA de 0,999 y learning rate constante de 5e-5 en el tronco. Sobre ese tronco se generan ramas de cooldown: se bifurca en el paso N y se entrena hasta 1,2 N con el LR decaído a cero. El experimento compara dos brazos (`planner` y `steered`) con 12 episodios por celda en seis tareas. En el momento de la consulta solo está subido el checkpoint `P_cd4000_step4800` (brazo planner, tronco en 4000, final en 4800); el resto figura como "not yet".
+El entrenamiento parte de `pi05_droid` y se realiza sobre una mezcla de 90 % simulacion y 10 % datos reales de DROID, con batch de 32, EMA de 0,999 y learning rate constante de 5e-5 en el tronco. Se cubren seis tareas: `bag_pick`, `book_pick`, `book_box_1`, `book_box_2`, `book_platform_1` y `book_platform_2`, cada una con 12 episodios por celda y dos brazos (planner y steered). Las ramas de cooldown se bifurcan del tronco en el paso N y se entrenan hasta 1,2N con el LR decayendo a cero, lo que permite comparar ambos brazos en el mismo N y estudiar el efecto del cooldown.
 
 ## Capacidades
 
-- Control robótico de manipulación: recogida de una bolsa de papel (`bag_pick`) y de un libro (`book_pick`).
-- Manipulación compuesta: deslizar o empujar un libro hasta el borde de una caja o plataforma y agarrarlo (`book_box_1`, `book_box_2`, `book_platform_1`, `book_platform_2`).
-- Seguimiento de instrucciones en lenguaje natural mediante prompts de tarea fijos en inglés.
-- Percepción visual integrada a través del VLM PaliGemma.
-- Generación de acciones con horizonte de 15 pasos.
-- No se documentan capacidades de tool calling, agentes multi-paso, matemáticas, código ni multilingüismo.
+- Control roboticos visuomotor: genera acciones de manipulacion (pick, slide, push, grasp) condicionadas a observacion visual y prompt textual.
+- Ejecucion de tareas de picking y desplazamiento de objetos rigidos (libros, bolsas de papel) sobre superficies (caja, plataforma).
+- Seguimiento de instrucciones en lenguaje natural en ingles mediante prompts de tarea predefinidos.
+- Integracion con el pipeline de openpi (`policy_config.create_trained_policy`) para evaluacion en simulacion.
+- No soporta generacion de texto libre, razonamiento conversacional, tool calling, agentes multi-paso ni capacidades multilingues: es una politica de accion, no un LLM de proposito general.
+- No dispone de modo thinking, vision general ni audio fuera del uso previsto como entrada visual para la politica.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación: comparar el efecto de episodios generados por planner frente a episodios guiados (steered) sobre el rendimiento en las mismas tareas, usando los checkpoints emparejados en el mismo paso N.
-- Estudio de schedules de learning rate: analizar el impacto de ramas de cooldown (LR decaído a cero) frente al tronco de LR constante en políticas VLA.
-- Evaluación de mezclas sim/real: reproducir la receta 90 % simulación / 10 % DROID real para medir transferencia al dominio real en tareas de pick-and-place.
-- Benchmark de manipulación de objetos deformables y rígidos: usar las seis tareas (bolsa, libro, caja, plataforma) como suite controlada de evaluación en simulación.
-- Fine-tuning sobre DROID: servir como punto de partida para adaptar `pi05_droid` a nuevas tareas de recogida con pocos episodios por celda.
-- Reproducibilidad de experimentos: el repo incluye `norm_stats.json` y metadatos de checkpoint para replicar exactamente las condiciones de entrenamiento y evaluación.
+- Evaluacion comparativa de estrategias de datos en robotica: cargar los pares planner/steered en el mismo paso N y medir tasas de exito en simulacion para decidir que tipo de episodios genera mejores politicas.
+- Estudio del efecto del cooldown de learning rate: comparar el checkpoint en el paso N con su rama de cooldown en 1,2N para determinar si el decaimiento mejora la estabilidad de la politica.
+- Investigacion en imitacion visuomotora sobre DROID: usar los checkpoints como punto de partida o referencia para experimentos de fine-tuning con mezclas sim/real (90/10).
+- Benchmark interno de tareas de manipulacion de libros: reproducir las seis tareas (`book_box_1`, `book_platform_2`, etc.) con los prompts documentados para comparar configuraciones.
+- Desarrollo de pipelines de evaluacion en openpi: los checkpoints incluyen `norm_stats.json` y metadatos, lo que facilita montar harnesses de evaluacion reproducibles en simulacion.
+- Analisis de escalado de pasos de entrenamiento: la rejilla N = 4000, 8000, 12000, 16000 y 20000 permite trazar curvas de rendimiento frente a pasos de tronco.
+- Docencia y prototipado en robotica: ejemplo completo de como se estructura un checkpoint openpi (params, assets, metadatos) y como se carga con la variante LoRA del VLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones en simulacion pero no reporta tasas de exito ni metricas numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo ocupa 21,5 GB, lo que da una cota superior del tamaño de los artefactos almacenados.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: openpi (`policy_config.create_trained_policy`), con la configuración `pi05_droid` y las variantes `paligemma_variant="gemma_2b_lora"` y `action_expert_variant="gemma_300m"`. El script estándar `serve_policy.py --policy.config=pi05_droid` no funciona tal cual porque el árbol de parámetros no coincide sin la variante LoRA.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con un VLM de ~2B en LoRA y un action expert de ~300M, la inferencia en precision completa requiere del orden de varios GB, pero no se documenta la cifra exacta.
+- GPU recomendadas: no disponible; el entrenamiento con batch 32 sobre un VLM de 2B sugiere GPUs de datacenter (A100/H100) o, como minimo, GPUs consumer de gama alta con suficiente VRAM.
+- Cabe en GPU consumer: no confirmado en la informacion proporcionada.
+- Opciones de despliegue: openpi (`policy_config.create_trained_policy` con `paligemma_variant="gemma_2b_lora"` y `action_expert_variant="gemma_300m"`). El script `serve_policy.py` con `--policy.config=pi05_droid` no funciona tal cual porque el arbol de parametros no coincide sin la variante LoRA.
+- Latencia y throughput: no disponibles.
+- Nota de almacenamiento: el repositorio completo ocupa 71,6 GB; la descarga selectiva de un checkpoint se hace con `huggingface-cli download ... --include "<carpeta>/*"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `rss-bookpair-r12a` (este repo) | no disponible | no disponible | Manipulación robótica (6 tareas) | other | Público en HF, 0 descargas |
-| `pi05_droid` (openpi base) | no disponible | no disponible | Política VLA general sobre DROID | no disponible | Público en openpi |
-| `pi0` (openpi) | no disponible | no disponible | Política VLA general | no disponible | Público en openpi |
+| `Soumojit048/rss-bookpair-r12a` | VLM ~2B (LoRA) + action expert ~300M | No disponible | Sin metricas publicadas | other | Hugging Face (10 checkpoints) |
+| `pi05_droid` (openpi, base) | VLM ~2B + action expert ~300M | No disponible | No disponible en esta ficha | No disponible | openpi / Hugging Face |
+| `pi0` (openpi) | No disponible | No disponible | No disponible en esta ficha | No disponible | openpi |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: es un conjunto de checkpoints de un experimento de investigación, no un modelo listo para producción.
-- Solo un checkpoint subido: de los diez previstos, únicamente `P_cd4000_step4800` está disponible; el resto figura como "not yet", lo que impide completar la comparación entre brazos.
-- Dominio muy restringido: seis tareas concretas de manipulación con prompts fijos en inglés; no generaliza a otras instrucciones ni objetos.
-- Dependencia de openpi: requiere la configuración `pi05_droid` con variantes LoRA; el script de servicio estándar falla sin los ajustes indicados.
-- Licencia "other": no se especifican términos de uso comercial; debe consultarse la licencia del modelo base `pi05_droid` y de DROID antes de cualquier uso.
-- Idiomas: prompts de tarea únicamente en inglés; no hay soporte multilingüe documentado.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; en robótica, el riesgo principal es la ejecución de acciones incorrectas fuera de las condiciones de entrenamiento.
-- Sin métricas publicadas: no hay benchmarks ni tasas de éxito reportadas, por lo que no es posible evaluar su rendimiento sin ejecutar las evaluaciones de simulación.
+- Es una politica de accion especifica para seis tareas de manipulacion; no generaliza a texto, codigo ni otras tareas fuera de su distribucion de entrenamiento.
+- Entrenada mayoritariamente en simulacion (90 %) con solo un 10 % de datos reales DROID, lo que puede limitar la transferencia a robot real.
+- La licencia es "other" sin texto de licencia incluido en la informacion disponible; es necesario consultar el repositorio antes de cualquier uso comercial.
+- Los prompts de tarea estan en ingles y son fijos; no hay soporte multilingue documentado.
+- La carga requiere la configuracion exacta (`paligemma_variant="gemma_2b_lora"`, `action_expert_variant="gemma_300m"`); usar la configuracion por defecto de `pi05_droid` provoca desajuste del arbol de parametros.
+- Riesgo de sobreajuste a las seis tareas y celdas concretas (12 episodios por celda), con posible sensibilidad a variaciones de posicion, iluminacion o tipo de objeto.
+- El repositorio es grande (71,6 GB) y contiene diez checkpoints; conviene descargar solo la carpeta necesaria.
+- No hay resultados de benchmarks publicados que permitan estimar fiabilidad en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Soumojit048/rss-bookpair-r12a
-- openpi (framework): https://github.com/Physical-Intelligence/openpi
-- Dataset DROID: https://droid-dataset.github.io/
+- Repositorio en Hugging Face: https://huggingface.co/Soumojit048/rss-bookpair-r12a
+- Framework openpi (referenciado en la model card): no se proporciona URL en la informacion disponible.
+- Paper de pi0.5 / DROID: no se proporciona URL en la informacion disponible.

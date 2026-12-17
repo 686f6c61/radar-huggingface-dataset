@@ -2,106 +2,93 @@
 
 ## Resumen
 
-LePRWM (LeWM extended with PRH rotation) es un conjunto de checkpoints para el entorno PushT, publicado por el usuario ahitagnied en Hugging Face. Se trata de un world model construido sobre la arquitectura JEPA (Joint Embedding Predictive Architecture), con un brazo de imagen basado en ViT-tiny y un brazo de texto, unidos mediante una rotación PRH (Procrustes Rotation for Heterogeneous modalities) que alinea los embeddings de ambas modalidades. El modelo se entrena en cinco etapas secuenciales sobre el dataset PushT, un benchmark de manipulación robótica 2D.
+LePRWM — PushT es un conjunto de checkpoints de investigación publicados por el usuario ahitagnied en Hugging Face, orientados a modelos del mundo (world models) para el entorno de control robótico PushT. El proyecto extiende LeWM (un world model basado en JEPA) a nuevas modalidades mediante una rotación PRH (Procrustes Rotation Head), combinando brazos de imagen (ViT-tiny) y texto (GPT-2) con un predictor autorregresivo congelado. El repositorio ocupa 14,4 GB e incluye seis etapas de entrenamiento con sus configuraciones Hydra, logs y resultados de alineación.
 
-La relevancia del modelo es experimental: explora cómo extender un world model visual a una nueva modalidad (texto) mediante una transformación lineal aprendida (rotación PRH) en lugar de reentrenar el codificador congelado. El repositorio incluye los checkpoints de cada etapa, los resultados de alineación entre modalidades y los registros de entrenamiento, lo que lo convierte en un artefacto de investigación reproducible más que en un modelo listo para producción.
+El modelo resuelve el problema de alinear representaciones multimodales (imagen y texto) dentro de un world model JEPA para planificación y predicción en PushT. Es relevante como artefacto de investigación reproducible: documenta comandos exactos, jobs de clúster (H200/H100), tiempos de pared y métricas de recuperación texto→imagen por número de pares de ajuste (K). No es un modelo de lenguaje generativo ni un modelo listo para producción: no hay evaluación en bucle cerrado (`eval.py`) sobre los modelos combinados.
 
-El tamaño del repositorio es de 3,3 GB y todos los entrenamientos se ejecutaron en una GPU H200 del cluster Rice NOTS en noviembre de 2026. No se dispone de información sobre licencia, idiomas soportados ni pipeline de uso en la model card.
+La información disponible es escasa en cuanto a arquitectura detallada, licencia e idiomas; se indica "no disponible" en los campos no documentados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA (world model) con brazo de imagen ViT-tiny, predictor autorregresivo y brazo de texto; alineación mediante rotación PRH |
+| Arquitectura | World model JEPA con brazos de imagen (ViT-tiny) y texto (GPT-2) más predictor autorregresivo congelado; rotación PRH para alineación multimodal |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | checkpoints PyTorch (`.ckpt`, `.pt`) y export LeWM en `lewm_init/` |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`, `.pt`) y exportación en formato LeWM (`lewm_init/`) |
 
 ## Arquitectura y entrenamiento
 
-LePRWM se construye en cinco etapas sobre el código del commit `6d61cc6`. La etapa 1 entrena un brazo de imagen (ViT-tiny) durante 50 épocas en una H200 (16 h 52 min), con pérdida de entrenamiento que baja de 0,247 a aproximadamente 0,083. La etapa 2 entrena el world model completo (codificador de imagen congelado más predictor autorregresivo) durante 18 épocas (12 h 32 min), con pérdida de validación que baja de 1,124 a 0,0130 y se estabiliza a partir de la época 15. La etapa 3 entrena un brazo de texto durante 50 épocas (16 h), con pérdida de entrenamiento que baja de 1,04 a aproximadamente 0,90 y se estanca a partir de la época 5.
+LePRWM extiende LeWM (world model basado en JEPA) a nuevas modalidades mediante una rotación PRH. El pipeline consta de seis etapas entrenadas desde el commit `6d61cc6`: (1) brazo de imagen ViT-tiny, 50 épocas, pérdida de entrenamiento de 0,247 a ~0,083; (2) world model con encoder de imagen congelado y predictor autorregresivo, 18 épocas, pérdida de validación de 1,124 a 0,0130; (3) brazo de texto, 50 épocas, pérdida de 1,04 a ~0,90 con plateau en la época ~5; (4a/4b) ajuste de rotación PRH texto→imagen sobre el encoder de imagen y a través del world model (idéntico porque el encoder está congelado); (5) decoder de texto entrenado sobre embeddings rotados (K=2505), 40 épocas, pérdida de validación de 10,44 a 0,357; y (6) text world model independiente (GPT-2 + predictor LeWM), 100 épocas en H100, pérdida de validación de 0,0269 a 0,00470 y SIGReg de validación de 50 a 58 (SIGReg de entrenamiento 0,64).
 
-La innovación principal es la rotación PRH (etapas 4a y 4b): se ajusta una transformación lineal texto→imagen sobre el codificador del brazo de imagen congelado, con distintos números de pares K (30, 100, 300, 1000, 2505 y aleatorio). La etapa 5 entrena un decodificador de texto sobre los embeddings rotados con K=2505 durante 40 épocas (4 h 10 min), con pérdida de validación que baja de 10,44 a 0,357 y sigue descendiendo lentamente. El ajuste de la rotación es rápido (5 min) y produce resultados idénticos en las etapas 4a y 4b porque el codificador del world model está congelado.
+La etapa 6 se entrenó desde el commit `7efb22f` (rama `textwm`) y es independiente de las etapas 1–5. Cada etapa se ejecutó en una H200 (etapas 1–5) o H100 (etapa 6) del clúster Rice NOTS en noviembre de 2026. El ajuste de rotación se evaluó con recuperación texto→imagen sobre 2.495 pares retenidos (azar R@1 = 0,0004): con K=30, R@1=0,009; K=100, 0,025; K=300, 0,056; K=1000, 0,099; K=2505, 0,122 (coseno 0,371). Protocolo all-pairs: R@1 0,122, R@5 0,408, mKNN 0,40, CKA sin alinear 0,34.
 
 ## Capacidades
 
-- Modelado de mundo (world model) para el entorno PushT: predicción de estados futuros a partir de observaciones visuales.
-- Codificación de imágenes mediante ViT-tiny y predicción autorregresiva en el espacio latente.
-- Alineación multimodal texto-imagen mediante rotación PRH aprendida, con recuperación texto→imagen evaluada sobre 2.495 pares retenidos.
-- Decodificación de texto a partir de embeddings rotados (etapa 5).
-- Exportación a formato LeWM (`lewm_init/`) para integración con el código de entrenamiento original.
-- No se ha documentado soporte de tool calling, function calling, agentes, matemáticas, código ni otras capacidades de lenguaje general.
+- Predicción de estados futuros en el entorno PushT mediante world model JEPA.
+- Codificación de observaciones de imagen con ViT-tiny y de texto con GPT-2.
+- Alineación multimodal texto→imagen mediante rotación PRH ajustada por número de pares K.
+- Decodificación de texto desde embeddings rotados (decoder entrenado con K=2505).
+- World model de texto independiente (etapa 6) que trata las descripciones como observaciones.
+- Recuperación texto→imagen evaluada con R@1, R@5, mKNN y CKA.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigación en world models: el repositorio permite reproducir las cinco etapas de entrenamiento con los comandos y configuraciones Hydra incluidos, útil para estudiar la extensión de modalidades en arquitecturas JEPA.
-- Estudio de alineación multimodal: los resultados de recuperación texto→imagen por valor de K (R@1 de 0,009 con K=30 hasta 0,122 con K=2505) sirven para analizar cómo escala la alineación con el número de pares de ajuste.
-- Benchmark de manipulación robótica 2D: PushT es un entorno estándar para evaluar políticas y modelos de mundo; estos checkpoints permiten comparar el enfoque PRH con otras estrategias de fusión multimodal.
-- Desarrollo de decodificadores de texto sobre embeddings visuales: la etapa 5 proporciona un decodificador entrenado sobre embeddings rotados que puede servir como punto de partida para experimentos similares.
-- Reproducibilidad de experimentos: los registros de `runs/` (Hydra, logs de Python, stdout/stderr de Slurm) y `results/alignment.json` permiten auditar cada etapa con tiempos y métricas concretas.
-- Docencia y formación: el repositorio desglosa cada etapa con su propio README, comando exacto, job y métricas, lo que facilita explicar el pipeline completo de un world model multimodal.
+- Investigación en world models JEPA: reproducir las seis etapas de entrenamiento con los checkpoints y configuraciones Hydra incluidas para estudiar la alineación multimodal en PushT.
+- Experimentos de alineación texto→imagen: usar los checkpoints `rotation_proj/` y `rotation_wm/` con distintos valores de K (30 a 2505) para analizar la curva R@1 frente al número de pares de ajuste.
+- Evaluación de planificación en PushT: ejecutar `eval.py policy=pusht-leprwm/leprwm_proj_K2505 goal_modality=text` para probar el modelo combinado con objetivos en texto (pendiente de evaluación en bucle cerrado según el autor).
+- Estudio de decodificación desde representaciones rotadas: emplear `pusht-dec/` para analizar la reconstrucción de texto a partir de embeddings alineados.
+- Comparación de world models de texto: utilizar `pusht-textwm/` (etapa 6) para investigar predicción autorregresiva sobre descripciones de PushT con GPT-2.
+- Reproducibilidad de resultados: los logs, configuraciones Hydra y `results/alignment.json` permiten auditar tiempos de pared, pérdidas y métricas de recuperación por etapa.
 
 ## Benchmarks y rendimiento
 
-Resultados de recuperación texto→imagen sobre 2.495 pares retenidos (probabilidad aleatoria R@1 = 0,0004):
+| Metrica | Valor |
+|---|---|
+| Rotación K=30, R@1 | 0,009 |
+| Rotación K=100, R@1 | 0,025 |
+| Rotación K=300, R@1 | 0,056 |
+| Rotación K=1000, R@1 | 0,099 |
+| Rotación K=2505, R@1 | 0,122 |
+| All-pairs R@1 / R@5 | 0,122 / 0,408 |
+| All-pairs mKNN | 0,40 |
+| CKA sin alinear | 0,34 |
+| Azar R@1 (2.495 pares) | 0,0004 |
+| World model val pred loss (etapa 2) | 1,124 → 0,0130 |
+| Text world model val pred loss (etapa 6) | 0,0269 → 0,00470 |
+| Text world model val SIGReg (etapa 6) | 50 → 58 |
 
-| K (pares de ajuste) | R@1 | R@1 con caption de test | Similitud coseno |
-|---|---|---|---|
-| 30 | 0,009 | 0,011 | 0,056 |
-| 100 | 0,025 | 0,033 | 0,156 |
-| 300 | 0,056 | 0,059 | 0,255 |
-| 1000 | 0,099 | 0,115 | 0,340 |
-| 2505 | 0,122 | 0,122 | 0,371 |
-
-Protocolo de todos los pares: R@1 0,122, R@5 0,408, mKNN 0,40, CKA sin alinear 0,34.
-
-Pérdidas de entrenamiento por etapa:
-
-| Etapa | Job | Tiempo | Resultado |
-|---|---|---|---|
-| 1 brazo de imagen | 378856 | 16 h 52 min, 50 épocas | pérdida de entrenamiento 0,247 → ~0,083 (sin métrica de validación) |
-| 2 world model | 393059 | 12 h 32 min, 18 épocas | pérdida de validación 1,124 → 0,0130 (plana desde la época ~15) |
-| 3 brazo de texto | 393058 | 16 h 00 min, 50 épocas | pérdida de entrenamiento 1,04 → ~0,90 (estancada desde la época ~5) |
-| 4a rotación (brazo de imagen) | 393060 | 5 min | ver tabla de rotación |
-| 4b rotación (world model) | 393062 | 5 min | idéntica a 4a |
-| 5 decodificador | 393061 | 4 h 10 min, 40 épocas | pérdida de validación 10,44 → 0,357 (sigue bajando) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor indica que aún no se ha ejecutado una evaluación en bucle cerrado (`eval.py`) sobre los modelos combinados.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento: una GPU H200 por etapa, según los registros del cluster Rice NOTS (noviembre de 2026).
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (3,3 GB) incluye todos los checkpoints de las cinco etapas, no el peso de un único modelo.
-- GPU recomendadas: no disponible; el entrenamiento se hizo en H200, pero no se documentan requisitos de inferencia.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el autor documenta descarga vía `hf download` y evaluación con `python eval.py policy=pusht-leprwm/leprwm_proj_K2505 goal_modality=text`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible (el repositorio ocupa 14,4 GB en disco; el tamaño de cada checkpoint individual no está documentado).
+- GPU de entrenamiento documentadas: una H200 por etapa para las etapas 1–5 y una H100 para la etapa 6.
+- Cabida en GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el uso previsto es mediante `eval.py` y los checkpoints PyTorch del repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. LePRWM es un artefacto de investigación específico del entorno PushT y no se han publicado comparaciones con otras arquitecturas JEPA, world models o modelos multimodales en la model card.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LePRWM — PushT | no disponible | no disponible | no disponible | Hugging Face (ahitagnied/leprwm-pusht) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye comparativas con otros world models ni con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No se ha ejecutado una evaluación en bucle cerrado sobre los modelos combinados; el autor lo señala explícitamente como pendiente.
-- La recuperación texto→imagen es baja en términos absolutos: R@1 de 0,122 con K=2505, muy por debajo de lo habitual en modelos de visión-lenguaje.
-- El brazo de texto se estanca en pérdida ~0,90 desde la época 5, lo que sugiere un ajuste limitado de esa modalidad.
-- El decodificador de texto seguía mejorando al final del entrenamiento (pérdida de validación 0,357 y bajando), por lo que puede estar infraentrenado.
-- No se especifica licencia, lo que impide conocer las restricciones de uso comercial.
-- No se documentan idiomas soportados ni sesgos conocidos.
-- El modelo está especializado en el entorno PushT y no es un modelo de lenguaje general; no debe evaluarse con benchmarks de NLP estándar.
-- Los checkpoints están ligados a un commit concreto (`6d61cc6`) y a rutas esperadas por el código (`$STABLEWM_HOME`), lo que limita su portabilidad.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
+- No se ha ejecutado evaluación en bucle cerrado (`eval.py`) sobre los modelos combinados; el autor lo indica explícitamente como pendiente.
+- Licencia no disponible: no se puede asumir uso comercial permitido.
+- Idiomas no disponibles: el brazo de texto se basa en GPT-2 y captions, pero no se documenta cobertura multilingüe.
+- Métricas de validación ausentes en las etapas 1 y 3 (el autor indica "no val metric logged").
+- La etapa 6 (text world model) es independiente de las etapas 1–5 y no ha sido evaluada todavía.
+- El ajuste de rotación con K=2505 alcanza R@1=0,122, lejos de una alineación texto→imagen fiable; el coseno medio es 0,371.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validación externa.
+- Es un artefacto de investigación reproducible, no un modelo listo para producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ahitagnied/leprwm-pusht
+- Hugging Face: https://huggingface.co/ahitagnied/leprwm-pusht
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

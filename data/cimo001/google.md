@@ -2,88 +2,94 @@
 
 ## Resumen
 
-`cimo001/google` es una conversión a ONNX del modelo de embeddings `embeddinggemma-300m` de Google, publicada por el usuario cimo001 en Hugging Face. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue: empaqueta los pesos del modelo base en formato ONNX (FP32 e INT8) junto con scripts de ejemplo en Python que implementan el pipeline completo de tokenización con SentencePiece, inferencia y cálculo de similitud coseno. El repositorio ocupa 1,5 GB y declara la licencia Gemma heredada del modelo original.
+`cimo001/google` es un repositorio de Hugging Face que distribuye una exportación a ONNX de `embeddinggemma-300m`, un modelo de embeddings de texto de la familia Gemma de Google. El autor del repositorio es el usuario `cimo001`, que actúa como empaquetador de la conversión, no como desarrollador del modelo base. El repositorio incluye los pesos en formato ONNX (estructura y datos separados), scripts de ejemplo en Python y el tokenizador SentencePiece nativo.
 
-El modelo resuelve el problema de generar representaciones vectoriales densas de texto para tareas de similitud semántica y recuperación de información multilingüe. Al estar en ONNX, puede ejecutarse con `onnxruntime` sin dependencias de PyTorch ni de la librería `transformers`, lo que facilita su integración en entornos de producción ligeros o en hardware con soporte limitado para frameworks de deep learning.
+El modelo resuelve la tarea de `sentence-similarity` (similitud semántica entre frases) generando embeddings densos de 768 dimensiones. Su relevancia radica en que ofrece una alternativa de inferencia sin dependencias de `transformers` ni `tokenizers`, usando directamente `onnxruntime` y SentencePiece, lo que facilita despliegues ligeros en entornos con restricciones de dependencias. El tamaño del repositorio es de 1,5 GB, correspondiente a los pesos en precisión FP32.
 
-La relevancia de esta ficha es doble: por un lado, documenta un artefacto de despliegue concreto con instrucciones de uso verificables; por otro, advierte de que la información pública disponible es muy escasa (cero descargas en el momento de la consulta, sin benchmarks publicados, sin model card detallada más allá de la tabla de ficheros y el ejemplo de uso). Cualquier evaluación rigurosa del rendimiento debe remitirse al modelo base original de Google.
+La información disponible es limitada: la model card no detalla arquitectura interna, datos de entrenamiento, número de parámetros exacto ni resultados de benchmarks. Los datos que se presentan a continuación se extraen exclusivamente de la model card y de los metadatos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (modelo de embeddings, base `embeddinggemma-300m`); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 300M (segun el nombre del modelo base `embeddinggemma-300m`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | FP32 (`model.onnx`, `model.onnx_data`) e INT8 (`model_quantized.onnx`, `model_quantized.onnx_data`) |
-| Idiomas soportados | Multilingue (etiqueta `multilingual`; el ejemplo incluye texto en ingles y japones) |
-| Licencia | Gemma (`license: gemma`) |
-| Formato de pesos | ONNX (con ficheros de datos externos `.onnx_data`) |
+| Arquitectura | no disponible (modelo de embeddings de la familia Gemma, exportado a ONNX) |
+| Parametros totales | no disponible (el nombre del modelo, `embeddinggemma-300m`, sugiere ~300M, no confirmado en la model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP32 (unica precision distribuida en el repo) |
+| Idiomas soportados | multilingue |
+| Licencia | gemma |
+| Formato de pesos | ONNX (`model.onnx` + `model.onnx_data`) |
 | Dimension del embedding | 768 |
-| Libreria de inferencia | `onnxruntime` / `onnxruntime-gpu` |
-| Tokenizador | SentencePiece (`tokenizer.model`, sin dependencia de `transformers`) |
-| Tamano del repositorio | 1,5 GB |
+| Libreria | onnx |
+| Pipeline | sentence-similarity |
+| Tamano del repo | 1,5 GB |
+| Modelo base | google |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no incluye detalles sobre la arquitectura interna del modelo base `embeddinggemma-300m` mas alla de su naturaleza como modelo de embeddings de 300 millones de parametros y salida de 768 dimensiones. No se especifican el numero de capas, la dimension oculta, el numero de cabezas de atencion ni la funcion de activacion. Tampoco se documentan los datos de entrenamiento (numero de tokens, composicion del corpus, idiomas de entrenamiento especificos) ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Esta informacion deberia consultarse en la model card oficial de `embeddinggemma-300m` de Google, que no forma parte de los datos proporcionados.
+La model card no describe la arquitectura interna del modelo ni los datos de entrenamiento. Se indica unicamente que el modelo base es `google` y que la tarea es `sentence-similarity`, con una salida denominada `sentence_embedding` de 768 dimensiones. El nombre `embeddinggemma-300m` sugiere que se trata de una variante de la familia Gemma de Google orientada a embeddings, pero no se confirma en la documentación disponible el número exacto de parámetros, la profundidad de capas, el mecanismo de atención ni el número de tokens de entrenamiento.
 
-Lo que si documenta el repositorio es la innovacion a nivel de despliegue: la conversion a ONNX con dos variantes de precision (FP32 e INT8) y la eliminacion de la dependencia de `transformers`/`tokenizers` mediante el uso directo del fichero `tokenizer.model` de SentencePiece. El pipeline de ejemplo implementa tokenizacion por lotes con padding a la secuencia mas larga, formato de entrada `[bos] texto [eos]` y extraccion de la salida `sentence_embedding`. Se documentan prefijos de prompt especificos por modo: para documentos `title: none | text: {text}` y para consultas `task: search result | query: {text}`, lo que sugiere que el modelo base fue entrenado con instrucciones de tarea para recuperacion asimetrica. Se recomienda normalizar la entrada con NFKC para obtener puntuaciones multilingues consistentes.
+El repositorio aporta detalles de implementación relevantes para la inferencia: el tokenizador se usa directamente desde `tokenizer.model` (SentencePiece) con los identificadores nativos `bos_id`, `eos_id` y `pad_id`; el formato de entrada es `[bos] text [eos]` con padding por lote hasta la secuencia más larga; y se recomienda normalizar la entrada con NFKC para obtener puntuaciones multilingües consistentes. Se definen prefijos de prompt según el modo: para documentos, `title: none | text: {text}`; para consultas, `task: search result | query: {text}`. No se menciona el uso de RLHF, DPO ni técnicas de alineación.
 
 ## Capacidades
 
-- Generacion de embeddings de texto de 768 dimensiones para similitud semantica y recuperacion de informacion.
-- Soporte multilingue: el ejemplo de la model card muestra puntuaciones de similitud coherentes entre una frase en ingles y su traduccion al japones (0,554 de similitud coseno frente a 0,153 para un texto no relacionado).
-- Recuperacion asimetrica consulta-documento mediante prefijos de tarea diferenciados (`task: search result | query:` frente a `title: none | text:`).
-- Inferencia por lotes con padding dinamico a la longitud maxima del lote.
-- Ejecucion sin dependencias de PyTorch ni `transformers`: solo `onnxruntime`, `sentencepiece` y `numpy`.
-- Soporte de aceleracion por GPU mediante `onnxruntime-gpu` (seleccion de proveedor de ejecucion configurable en `src/helper.py`).
-- Cuantizacion INT8 disponible para reducir requisitos de memoria y latencia.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes, vision ni audio: es exclusivamente un modelo de embeddings.
+- Generación de embeddings de texto de 768 dimensiones para similitud semántica.
+- Soporte multilingüe, con ejemplos en inglés y japonés en la model card.
+- Inferencia mediante `onnxruntime` (con opción de GPU vía `onnxruntime-gpu`), sin dependencias de `transformers` ni `tokenizers`.
+- Tokenización nativa con SentencePiece a partir de `tokenizer.model`.
+- Procesamiento por lotes con padding dinámico hasta la secuencia más larga del lote.
+- Cálculo de similitud por coseno incluido en el script de ejemplo.
+- Prefijos de prompt diferenciados para consulta y documento, orientados a tareas de recuperación.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Busqueda semantica en bases documentales multilingues: indexar documentos con el prefijo `title: none | text: {text}` y consultar con `task: search result | query: {text}`, calculando similitud coseno sobre los embeddings de 768 dimensiones. Adecuado por su soporte multilingue y su formato ONNX ligero.
-- Deduplicacion y clustering de textos: generar embeddings por lotes de articulos, tickets o registros y agrupar por similitud coseno. La inferencia por lotes con padding dinamico reduce el coste por elemento.
-- Sistemas de recomendacion basados en contenido: representar descripciones de productos o articulos y calcular vecinos mas cercanos para sugerir items similares, sin necesidad de GPU dedicada si se usa la variante INT8.
-- Moderacion de contenido asistida: comparar mensajes entrantes contra un conjunto de embeddings de referencia de contenido prohibido o permitido, usando similitud coseno como senal de triaje previa a revision humana.
-- RAG (retrieval-augmented generation) en entornos con restricciones de framework: al no depender de `transformers`, el modelo puede integrarse en servicios Python minimos o en contenedores ligeros que solo dispongan de `onnxruntime`, actuando como recuperador denso en un pipeline RAG.
-- Clasificacion zero-shot por prototipos: construir embeddings de etiquetas o descripciones de categoria y asignar la clase mas cercana a cada texto nuevo, util para taxonomias que cambian con frecuencia sin reentrenar un clasificador.
-- Filtrado de duplicados en pipelines de ingesta de datos: comparar embeddings de registros nuevos contra los existentes antes de insertarlos en una base de datos vectorial, con la variante INT8 para maximizar el throughput en CPU.
+- Búsqueda semántica en bases documentales: el modelo genera embeddings de 768 dimensiones que permiten indexar documentos con el prefijo `title: none | text: {text}` y consultar con `task: search result | query: {text}`, facilitando la recuperación por similitud coseno en un motor vectorial.
+- Sistemas de preguntas y respuestas sobre corpus propios (RAG): al no depender de `transformers`, puede integrarse en servicios ligeros que solo requieran `onnxruntime` y SentencePiece, reduciendo el tamaño de la imagen de contenedor.
+- Deduplicación y agrupación de textos: la similitud coseno entre embeddings permite detectar documentos duplicados o agrupar noticias y tickets por temática en pipelines de procesamiento por lotes.
+- Clasificación zero-shot por prototipos: comparando el embedding de un texto con embeddings de etiquetas predefinidas se pueden asignar categorías sin entrenamiento adicional.
+- Moderación y filtrado de contenido: la comparación de embeddings frente a un conjunto de referencias permite marcar textos cercanos a patrones no deseados.
+- Recomendación de contenido: calcular la similitud entre la consulta o el historial del usuario y un catálogo de ítems previamente embebidos.
+- Búsqueda multilingüe: gracias al soporte multilingüe y a la normalización NFKC recomendada, se pueden comparar consultas en un idioma con documentos en otro.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio unicamente incluye un ejemplo cualitativo de similitud coseno (0,600231 para un texto relacionado, 0,153004 para un texto no relacionado y 0,554038 para una traduccion al japones), que no constituye una evaluacion sistematica. Para datos de rendimiento en tareas como MTEB, retrieval o clasificacion, debe consultarse la documentacion oficial del modelo base `embeddinggemma-300m` de Google.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card únicamente incluye un ejemplo cualitativo de similitud coseno con tres textos: `0.600231` para una descripción del panda gigante en inglés, `0.153004` para `hi` y `0.554038` para la misma descripción en japonés. Estos valores ilustran el comportamiento esperado (mayor similitud entre textos relacionados semánticamente, incluso en idiomas distintos), pero no constituyen una evaluación de benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial en la informacion proporcionada. Como referencia orientativa basada en el tamano del modelo (300M parametros), la variante FP32 requeriria del orden de 1,2 GB solo para pesos, y la variante INT8 alrededor de 0,3 GB, a lo que habria que sumar memoria para activaciones y el fichero `.onnx_data` asociado; estas cifras son estimaciones, no datos publicados.
-- GPU recomendadas: no especificadas en la informacion disponible. El repositorio menciona `onnxruntime-gpu` como opcion para ejecucion en GPU, pero no detalla modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; por el tamano del modelo es plausible que quepa en GPU de consumo con suficiente memoria, pero no hay datos publicados que lo verifiquen.
-- Opciones de despliegue: `onnxruntime` (CPU) y `onnxruntime-gpu` (GPU) son las unicas documentadas. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no son adecuados para un modelo de embeddings en formato ONNX de este tipo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP32: no disponible de forma explícita; el repositorio ocupa 1,5 GB, por lo que se requiere al menos esa cantidad de memoria para cargar los pesos, más el overhead de `onnxruntime`.
+- GPU recomendadas: no disponible. La model card menciona `onnxruntime-gpu` para ejecución en GPU, sin especificar modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la documentación; el tamaño de 1,5 GB en FP32 sugiere que podría caber en GPUs de consumo con suficiente VRAM, pero no hay datos oficiales.
+- Opciones de despliegue: `onnxruntime` (CPU) y `onnxruntime-gpu` (GPU), con scripts `src/helper.py` y `src/example.py` para construir la sesión y ejecutar el pipeline completo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa rigurosa. Como referencia cualitativa, este artefacto es una conversion ONNX del modelo `embeddinggemma-300m` de Google; su comparacion natural seria contra el propio modelo base en formato original (por ejemplo, pesos SafeTensors para `transformers`), contra otras conversiones ONNX del mismo modelo y contra otros modelos de embeddings multilingues de tamano similar. No se han proporcionado parametros, contextos, rendimientos ni licencias de esas alternativas, por lo que la comparativa se marca como no disponible.
+No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa con alternativas como otros modelos de embeddings multilingües. Los únicos datos objetivos disponibles son la dimensión del embedding (768), el formato ONNX, la licencia Gemma y el soporte multilingüe.
+
+| Modelo | Parametros | Contexto | Dimension embedding | Licencia | Formato |
+|---|---|---|---|---|---|
+| cimo001/google (embeddinggemma-300m) | no disponible (~300M según nombre) | no disponible | 768 | gemma | ONNX |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Informacion publica muy escasa: cero descargas y una unica interaccion en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
-- Ausencia total de benchmarks: no se puede verificar el rendimiento en tareas de retrieval, clasificacion o similitud mas alla del ejemplo cualitativo de la model card.
-- Es un artefacto de conversion, no un modelo original: los meritos tecnicos corresponden al modelo base de Google, y los posibles defectos de la conversion (cuantizacion INT8, empaquetado ONNX) no estan documentados ni evaluados.
-- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribucion que deben revisarse en los terminos oficiales de la licencia Gemma antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si existe riesgo de similitudes espurias en textos ambiguos o muy cortos, como muestra el ejemplo con la entrada "hi" (0,153 de similitud, baja pero no nula).
-- Cobertura idiomatica no detallada: la etiqueta es `multilingual`, pero no se especifica la lista de idiomas ni su calidad relativa; el unico ejemplo no ingles es japones.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento con textos largos ni se indica el truncamiento aplicado.
-- Dependencia de prefijos de tarea: usar el prefijo incorrecto (documento frente a consulta) puede degradar la calidad de la recuperacion; el pipeline de ejemplo lo ilustra pero no lo valida exhaustivamente.
-- Normalizacion NFKC recomendada por el autor: omitirla puede producir puntuaciones multilingues inconsistentes.
+- La model card no documenta sesgos conocidos, tasas de alucinación ni limitaciones de contexto o idioma más allá de la etiqueta `multilingual`.
+- No se especifica la longitud máxima de secuencia soportada, lo que impide planificar el truncamiento en producción.
+- La licencia `gemma` impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los términos de la licencia Gemma antes de desplegar el modelo en productos.
+- El repositorio es una exportación de terceros (`cimo001`) del modelo base de Google; no hay garantía de que la conversión a ONNX preserve exactamente el comportamiento del modelo original.
+- La model card recomienda normalizar con NFKC para obtener puntuaciones multilingües consistentes; omitir este paso puede degradar la calidad de los embeddings.
+- Los prefijos de prompt (`title: none | text: ...` y `task: search result | query: ...`) son específicos del modo de uso; usarlos de forma incorrecta puede afectar la similitud.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
+- No hay información sobre el rendimiento en tareas de recuperación, clasificación o clustering, ni sobre latencia en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/cimo001/google
-- Ejemplo de uso documentado: `embeddinggemma-300m/src/example.py` (dentro del repositorio)
-- Constructor de sesion ONNX: `embeddinggemma-300m/src/helper.py` (dentro del repositorio)
-- Modelo base referenciado: `embeddinggemma-300m` de Google (no se proporciona URL directa en la informacion disponible)
-- Licencia Gemma: no se proporciona URL directa en la informacion disponible
+- Script de ejemplo: `embeddinggemma-300m/src/example.py` (dentro del repositorio)
+- Script auxiliar: `src/helper.py` (dentro del repositorio)
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este repositorio.

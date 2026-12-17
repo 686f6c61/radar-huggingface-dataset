@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/gate-phi-4-mini-instruct-l16 - Hugging Face",
-      "url": "https://huggingface.co/elrashid/gate-phi-4-mini-instruct-l16",
-      "snippet": "elrashid/gate-phi-4-mini-instruct-l16 A SAE safety gate for microsoft/Phi-4-mini-instruct: logistic regression over sparse-autoencoder features of the layer-16 residual stream, scoring P (harmful) from the prompt before generation."
-    },
-    {
-      "title": "microsoft/Phi-4-mini-instruct · Hugging Face",
-      "url": "https://huggingface.co/microsoft/Phi-4-mini-instruct",
-      "snippet": "Text Generation model with 4B parameters, built with Transformers. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

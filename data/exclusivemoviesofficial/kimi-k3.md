@@ -2,86 +2,96 @@
 
 ## Resumen
 
-Kimi-K3 es un modelo multimodal de tipo image-text-to-text publicado en Hugging Face bajo el identificador `ExclusiveMoviesOfficial/Kimi-K3`. El repositorio lo aloja la cuenta ExclusiveMoviesOfficial, no el laboratorio Moonshot AI (creador de la familia Kimi), por lo que se trata de una redistribucion o reempaquetado de pesos cuyo origen exacto no queda documentado en la informacion disponible. El pipeline declarado es image-text-to-text, lo que indica que acepta imagenes y texto como entrada y genera texto.
+Kimi K3 es un modelo de lenguaje multimodal nativo publicado por Moonshot AI bajo la licencia Kimi K3. Segun la model card, se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 2,8 billones de parametros totales y 104 000 millones de parametros activos por token, lo que lo convierte en el primer modelo abierto de clase 3T. El modelo se presenta como una version subida por el usuario `ExclusiveMoviesOfficial` en Hugging Face, con 432 descargas y 1 like en el momento de la consulta.
 
-El repositorio emplea la libreria transformers con `custom_code`, pesos en safetensors y cuantizacion de 8 bits gestionada mediante `compressed-tensors`. El tamano del repositorio es de 1561 GB, un volumen que apunta a un modelo de escala muy grande, aunque el recuento de parametros figura como no verificado y no debe inferirse de ese dato. El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar.
+El modelo esta disenado para tareas de razonamiento de largo horizonte, programacion de gran alcance y trabajo de conocimiento agentico, con capacidades nativas de vision (texto, imagenes y video) y una ventana de contexto de 1 millon de tokens. Su arquitectura se basa en Kimi Delta Attention (KDA) y Attention Residuals (AttnRes), con un marco Stable LatentMoE que activa 16 de 896 expertos por token, lo que segun el autor supone una mejora de aproximadamente 2,5x en eficiencia de escalado respecto a Kimi K2.
 
-La relevancia de esta ficha es fundamentalmente practica: quien considere este repositorio debe saber que la informacion tecnica publicada es minima, que la licencia es `kimi-k3-license` (terminos propios, no estandar) y que la autoria del upload no coincide con el desarrollador original de la familia Kimi. Cualquier evaluacion en produccion exige verificar primero la procedencia de los pesos.
+La relevancia actual del modelo radica en su condicion de pesos abiertos de frontera: la model card indica que se liberan los pesos completos bajo la Kimi K3 License para investigacion, despliegue e innovacion. No obstante, el repositorio ocupa 1561,0 GB y los parametros no estan verificados, por lo que las cifras de tamano deben tomarse como declaradas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `kimi_k3` con `custom_code`; no se detalla la arquitectura interna) |
-| Parametros totales | no disponible (recuento sin verificar; no inferir del tamano del repo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (via `compressed-tensors`); no se documentan otros formatos |
+| Arquitectura | Mixture-of-Experts (MoE) con Kimi Delta Attention (KDA) y Attention Residuals (AttnRes) |
+| Parametros totales | 2,8T (declarado por el autor; no verificado) |
+| Parametros activos | 104B (16 de 896 expertos por token) |
+| Longitud de contexto | 1 000 000 tokens |
+| Tipos de cuantizacion | 8-bit (tag `8-bit`); `compressed-tensors` |
 | Idiomas soportados | no disponible |
-| Licencia | kimi-k3-license (terminos personalizados; acceso gated) |
-| Formato de pesos | safetensors (libreria transformers, `custom_code`) |
+| Licencia | kimi-k3-license (licencia propia, etiquetada como `other`) |
+| Formato de pesos | safetensors |
+
+Datos adicionales de arquitectura declarados: 93 capas (1 capa densa), composicion de atencion 69 KDA + 24 Gated MLA, dimension oculta de atencion 7168, 96 cabezas de atencion, dimension Latent MoE 3584 y dimension oculta MoE por experto 3072.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. Las etiquetas del repositorio indican `kimi_k3` como tipo de modelo, `custom_code` (lo que implica que la carga requiere codigo remoto con `trust_remote_code=True`) y `feature-extraction` junto con `image-text-to-text`, lo que sugiere un modelo multimodal con capacidad de extraccion de representaciones ademas de generacion. No se documentan detalles sobre atencion, tipo de transformer, mezcla de expertos ni mecanismos hibridos.
+Kimi K3 emplea una arquitectura Mixture-of-Experts con 93 capas, de las cuales solo una es densa. La composicion de atencion combina 69 capas con Kimi Delta Attention (KDA) y 24 capas con Gated MLA (Multi-head Latent Attention), con una dimension oculta de atencion de 7168 y 96 cabezas. El bloque MoE utiliza un marco denominado Stable LatentMoE con 896 expertos, dimension latente de 3584 y dimension oculta por experto de 3072, activando 16 expertos por token. Segun la model card, esta configuracion aporta una mejora de aproximadamente 2,5x en eficiencia de escalado frente a Kimi K2.
 
-Tampoco hay datos publicados sobre el entrenamiento: numero de tokens, composicion del dataset, fases de alineacion (RLHF, DPO) o innovaciones tecnicas como decodificacion especulativa. La cuantizacion a 8 bits mediante `compressed-tensors` es el unico detalle de implementacion verificable en la informacion proporcionada.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. Tampoco se especifican innovaciones adicionales como decodificacion especulativa. La arquitectura multimodal nativa permite procesar texto, imagenes y video dentro del mismo modelo, y el pipeline declarado es `image-text-to-text`.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen (pipeline image-text-to-text).
-- Extraccion de caracteristicas o embeddings (etiqueta `feature-extraction`).
-- Conversacion multi-turno (etiqueta `conversational`).
-- Capacidad multimodal de entrada: acepta imagenes junto con texto.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Modo de razonamiento explicito (etiquetas think), vision, audio u otras capacidades especiales: no disponible en la informacion.
+- Generacion de texto y razonamiento de largo horizonte, orientado a tareas de ingenieria y trabajo de conocimiento.
+- Programacion a gran escala: la model card menciona sesiones largas de ingenieria, navegacion de repositorios masivos y orquestacion de herramientas de terminal, incluyendo optimizacion de kernels de GPU, desarrollo de compiladores, desarrollo de videojuegos con vision en el bucle, CAD y diseno de chips.
+- Trabajo de conocimiento agentico: investigacion profunda con visualizaciones interactivas, widgets y dashboards, diseno de movimiento y edicion de video.
+- Multimodalidad nativa: comprension de texto, imagenes y video en el mismo modelo.
+- Ventana de contexto de 1 millon de tokens, adecuada para documentos y repositorios extensos.
+- Soporte de conversacion multi-turno (tag `conversational`).
+- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada, aunque la model card describe orquestacion de herramientas de terminal.
+- Capacidades multilingues: no disponible; no se listan idiomas soportados.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes en catalogos: el pipeline image-text-to-text permite generar descripciones textuales a partir de imagenes de producto, util para enriquecer fichas de e-commerce, aunque requiere validar la calidad con muestras propias dado que no hay benchmarks publicados.
-- Extraccion de embeddings multimodales: la etiqueta `feature-extraction` habilita su uso como encoder para busqueda semantica sobre pares imagen-texto, por ejemplo en sistemas de recuperacion de documentos escaneados.
-- Asistente conversacional con soporte visual: la etiqueta `conversational` permite integrarlo en interfaces de chat donde el usuario adjunta capturas o fotos, como soporte tecnico de primer nivel.
-- Moderacion de contenido con imagen: clasificacion y descripcion de contenido visual en pipelines de revision, siempre que se valide el comportamiento en el dominio concreto.
-- Prototipado de investigacion multimodal: util para experimentar con un modelo de gran escala cuantizado a 8 bits en entornos con GPUs de alta memoria, comparando representaciones frente a alternativas mas ligeras.
-- Generacion de texto asistida por contexto visual en documentacion tecnica: a partir de diagramas o capturas, producir borradores de explicaciones que luego revise un humano.
+- Programacion de largo alcance en repositorios grandes: el modelo puede mantener sesiones de ingenieria prolongadas con contexto de 1 millon de tokens, lo que permite cargar repositorios completos y razonar sobre dependencias entre archivos en tareas de refactorizacion o depuracion.
+- Orquestacion de agentes de terminal: la model card describe la capacidad de orquestar herramientas de terminal, por lo que encaja en pipelines agenticos que ejecutan comandos, interpretan salidas y corrigen errores de forma iterativa.
+- Investigacion profunda con visualizaciones: su multimodalidad nativa y su contexto largo permiten generar informes con widgets, dashboards y graficos interactivos a partir de grandes volumenes de documentacion.
+- Analisis de video y documentos extensos: al comprender video e imagenes dentro del mismo modelo, puede resumir grabaciones largas o extraer informacion de documentos escaneados junto con texto.
+- Optimizacion de kernels de GPU y desarrollo de compiladores: la model card cita explicitamente estos escenarios, donde el razonamiento de largo horizonte y el contexto amplio son criticos para iterar sobre codigo de bajo nivel.
+- Diseno asistido por ordenador (CAD) y diseno de chips: escenarios citados por el autor que combinan vision y razonamiento tecnico de largo alcance.
+- Edicion de video y diseno de movimiento: la model card menciona estas capacidades como parte del trabajo de conocimiento agentico multimodal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, pero no se proporcionan cifras concretas de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales, por lo que no se presentan numeros.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye el tag `eval-results`, pero no se proporcionan cifras concretas de MMLU, HumanEval, GSM8K u otras evaluaciones en la model card ni en los metadatos consultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (1561 GB) y la cuantizacion a 8 bits no permiten calcular de forma fiable la VRAM, ya que el recuento de parametros esta sin verificar y el repo puede contener multiples artefactos.
-- GPU recomendadas: no disponible en la informacion; por el volumen del repositorio, el despliegue en una sola GPU consumer es altamente improbable y requeriria, como minimo, nodos multi-GPU de clase A100/H100 o superior.
-- Compatibilidad con GPU consumer: no confirmada; el tamano del repositorio hace inviable su carga en GPUs de consumo convencionales.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada por las etiquetas; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI, y la cuantizacion `compressed-tensors` condiciona los motores compatibles.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1561,0 GB y los parametros no estan verificados, por lo que no se puede inferir un requisito de VRAM fiable a partir de los datos proporcionados.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible; con 2,8T parametros declarados y un repositorio de 1561,0 GB, no es esperable que quepa en GPU de consumo, pero no hay datos verificados que lo confirmen.
+- Opciones de despliegue: el modelo usa `transformers` con `custom_code` y `compressed-tensors`; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kimi-K3 (este repo) | no disponible | no disponible | kimi-k3-license | gated en HF, upload de terceros |
-| Alternativas de la familia Kimi | no disponible en la informacion | no disponible | no disponible | no disponible |
-| Otros modelos image-text-to-text open source | no disponible en la informacion | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kimi K3 | 2,8T (declarado, no verificado) | 104B | 1 000 000 tokens | kimi-k3-license | Pesos abiertos en Hugging Face |
+| Kimi K2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de clase 3T | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos verificables de modelos comparables en la informacion proporcionada; no se establece comparacion cuantitativa.
+La model card menciona Kimi K2 como referencia de eficiencia de escalado (mejora de aproximadamente 2,5x), pero no se proporcionan especificaciones detalladas de K2 ni de otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Procedencia dudosa: el upload lo realiza la cuenta ExclusiveMoviesOfficial, no el desarrollador original de la familia Kimi; conviene verificar la autenticidad de los pesos antes de cualquier uso.
-- Ausencia total de model card tecnica: sin arquitectura, parametros, contexto ni datos de entrenamiento documentados.
-- Licencia `kimi-k3-license` con terminos personalizados: es imprescindible revisar las condiciones antes de cualquier uso comercial; el acceso esta restringido y requiere aceptacion previa.
-- Riesgo de alucinacion: inherente a los modelos generativos y no cuantificado en este caso por falta de evaluaciones publicadas.
-- Sesgos: no documentados; al no conocerse la composicion del dataset de entrenamiento, no pueden evaluarse sesgos de genero, raza o idioma.
-- Idiomas: no se declara cobertura linguistica, por lo que el rendimiento en castellano es desconocido.
-- Carga con codigo remoto: `custom_code` obliga a ejecutar codigo del repositorio con `trust_remote_code=True`, lo que supone un riesgo de seguridad que debe auditarse antes de desplegar.
-- Requisitos de infraestructura muy elevados segun el tamano del repositorio, con costes de almacenamiento y computo considerables.
-- No recomendado para produccion sin una validacion previa exhaustiva en el dominio de uso.
+- Los parametros declarados (2,8T totales, 104B activos) no estan verificados; el propio repositorio advierte que el recuento de parametros no es verificado.
+- El repositorio ocupa 1561,0 GB, lo que implica requisitos de almacenamiento y despliegue muy elevados.
+- No se especifican los idiomas soportados, por lo que el rendimiento multilingue es desconocido.
+- La licencia es propia (`kimi-k3-license`, etiquetada como `other`); no se detallan en la informacion disponible las restricciones para uso comercial, por lo que debe revisarse el texto completo de la licencia antes de un despliegue en produccion.
+- No hay datos de benchmarks publicados en la informacion disponible, lo que impide validar las capacidades declaradas.
+- No se detallan sesgos conocidos ni tasas de alucinacion.
+- El modelo requiere `custom_code` y `compressed-tensors`, lo que puede limitar la compatibilidad con frameworks de inferencia estandar.
+- El repositorio pertenece a un usuario (`ExclusiveMoviesOfficial`) distinto del autor original citado en la model card (Moonshot AI), por lo que conviene verificar la procedencia de los pesos antes de su uso.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Kimi-K3
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.
+- Organizacion Moonshot AI en Hugging Face: https://huggingface.co/moonshotai
+- Blog tecnico: https://www.kimi.com/blog/kimi-k3
+- Informe tecnico completo: https://github.com/MoonshotAI/Kimi-K3/blob/main/k3_tech_report.pdf
+- Chat: https://www.kimi.com
+- Pagina principal de Moonshot AI: https://www.moonshot.ai
+- Twitter de Kimi: https://twitter.com/kimi_moonshot
+- Discord de Kimi: https://discord.gg/TYU2fdJykW
+- ModelScope de Moonshot AI: https://modelscope.cn/organization/moonshotai
+- Licencia: https://huggingface.co/moonshotai/Kimi-K3/blob/main/LICENSE

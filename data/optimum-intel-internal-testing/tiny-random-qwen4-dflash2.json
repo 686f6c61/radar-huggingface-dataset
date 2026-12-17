@@ -37,11 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "optimum-intel-internal-testing/tiny-random-qwen-image - AtomGit",
-      "url": "http://go/v1/AWZb6TDOvU2eax7s1AFYFN2Qv4Lx_9ED8Y1maLaMgbpa-O1lN_P3Arq3YulsQbjGbK3lK-CgY1Vg969MSh_d3YCXeJRbSwtzUIdChUXMA_aV3E_4fFUA9YIBiZHjjCVs9LZJToAOznaFMLoVKWLOC9NFjtNhA2-TgcrVh9TCvvcamibBUyfSJZpe4N5xqTL89rgqGARefvmsWaEQOF_kqyskt0iADMB5nuSWl6wAmazGYocHAXCWoY-YVsH0A_w5_1twwamP6rcwAQ",
-      "snippet": "用户可用于验证 Intel Optimum 对 Qwen 图像模型的推理优化流程是否正常工作。该项目是一个随机初始化的小型 Qwen 图像模型，专供 Intel Optimum 内部测试使用，便于快速验证编译、量化等优化管线。"
-    }
-  ]
+  "sources": []
 }

@@ -2,99 +2,103 @@
 
 ## Resumen
 
-TIDE_planner_heads es un repositorio de pesos de componentes de planificacion (planner heads) desarrollado por larsboschrng en el marco del proyecto TIDE. No se trata de un modelo generativo autonomo, sino de un conjunto de cabezas de planificacion entrenadas sobre las caracteristicas congeladas de un modelo de video de conduccion autonomo (`larsboschrng/TIDE_wan_pretrain`, basado en Wan2.1-T2V-1.3B). El repositorio agrupa los pesos de 84 ejecuciones de entrenamiento y 167 checkpoints, con un total aproximado de 16 GiB.
+TIDE_planner_heads es un repositorio de pesos de cabezas de planificación ("planner heads") desarrollado por el usuario larsboschrng como parte del proyecto TIDE. No es un modelo de lenguaje, sino un conjunto de componentes entrenados que leen características de un modelo de vídeo congelado (`larsboschrng/TIDE_wan_pretrain`) y producen trayectorias ego de conducción: 8 waypoints a intervalos de 0,5 s en el marco del vehículo (x, y, heading). El repositorio agrupa 192 ejecuciones de entrenamiento y 515 checkpoints, con un tamaño total de 34,5 GB.
 
-El proposito del modelo es transformar las representaciones internas de un modelo de video en trayectorias de ego-vehiculo: 8 puntos de paso (waypoints) con intervalos de 0,5 segundos, expresados en el sistema de referencia del propio vehiculo (x, y, heading). Esto lo situa en el ambito de la planificacion end-to-end para conduccion autonoma, concretamente en el benchmark NAVSIM v1, donde las ejecuciones principales reportan un PDMS de hasta 90,08 en navtest.
+El componente principal es `IntentPredictor` (`ip`), un planificador entrenado únicamente con trayectorias expertas de conducción. Los resultados reportados por el autor en NAVSIM v1 (PDMS sobre 12.146 escenas, cámara frontal única, top-1 del planificador) alcanzan 89,55–90,79 puntos en las ejecuciones principales, y hasta 91,07 al promediar dos planificadores. El paquete Python que construye, entrena y ejecuta estos módulos (`tide`) no está incluido en el repositorio.
 
-La relevancia actual del repositorio es de caracter experimental y de investigacion: documenta una curva de escalado de planners sobre caracteristicas de video, preentrenamiento sobre trayectorias pseudoetiquetadas extraidas de videos de conduccion web, y variantes con muestras de recuperacion. No obstante, el codigo que construye, entrena y ejecuta estos modulos (el paquete Python `tide`) no esta incluido en el repositorio, lo que limita su uso directo sin acceso a dicho paquete.
+La relevancia de este repositorio es de investigación: documenta una curva de escalado de planificadores sobre características de vídeo congeladas, ablaciones de funciones de pérdida, preentrenamiento con trayectorias pseudoetiquetadas de vídeos web de conducción y variantes de recuperación con muestras completadas por el modelo de vídeo. No hay model card estándar con licencia, idiomas ni pipeline declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezas de planificacion (IntentPredictor, ActionExpert, readout) sobre caracteristicas congeladas de un modelo de video transformer (Wan2.1-T2V-1.3B adaptado) |
-| Parametros totales | no disponible (depende de la ejecucion; los pesos se almacenan como state_dicts por modulo) |
+| Arquitectura | Cabezas de planificación (IntentPredictor, ActionExpert, readout, vge_top) sobre características de un modelo de vídeo congelado (Wan) |
+| Parametros totales | no disponible (el repositorio contiene 192 ejecuciones y 515 checkpoints; no se indica el tamaño de cada cabeza) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico; procesa video de conduccion) |
+| Tipos de cuantizacion | no disponible (pesos en `.pt` de PyTorch) |
+| Idiomas soportados | no disponible (tarea de conducción autónoma, sin entrada de texto) |
 | Licencia | no disponible |
-| Formato de pesos | `.pt` (torch state_dicts con `weights_only=True`), `.npz` para anclas de trayectoria, `.json` para configuracion y manifiestos |
+| Formato de pesos | PyTorch (`heads.pt` con diccionario `{module name: {"cfg": dict, "state": state_dict}}`), `state.json`, `run_config.json`, anclas en `.npz` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se compone de modulos de planificacion que consumen caracteristicas de un modelo de video congelado. El modulo principal es `ip` (`tide.heads.IntentPredictor`), que actua como planner y almacena internamente anclas de trayectoria (obtenidas por k-means sobre las trayectorias expertas de NAVSIM navtrain, con k=128 y k=512). Otros modulos son `ae` (`tide.heads.ActionExpert`), `readout` y `vge_top` (capas superiores del modelo de video descongeladas para experimentos). Las ejecuciones `ip_*` usan exclusivamente trayectorias expertas de conduccion; las `ae_*` son ejecuciones de analisis supervisadas con subpuntuaciones del simulador (PDM) y no forman parte del metodo principal.
+El planificador principal (`ip`, `tide.heads.IntentPredictor`) consume características de un modelo de vídeo congelado de `larsboschrng/TIDE_wan_pretrain` y predice trayectorias ego mediante anclas de trayectoria obtenidas por k-means sobre las trayectorias expertas de NAVSIM navtrain (`anchors_navtrain_k128.npz` y `anchors_navtrain_k512.npz`). Los módulos auxiliares incluyen `ae` (`tide.heads.ActionExpert`), `readout`, `vge_top` (capas superiores no congeladas del modelo de vídeo, para experimentos) y `lora` (LoRA de texto, en el repositorio complementario). Los checkpoints añadidos el 2026-12-01 incluyen además `ip_ema`, una media móvil exponencial de los pesos del planificador.
 
-El entrenamiento se organiza en familias de ejecuciones: `ae_*` (36), `ip_*` (46), `joint_*` (1) y `readout_*` (1). La ejecucion `ip_S1a_cont2` entrena el planner desde cero durante 36k pasos en tres tramos de 12k. La ejecucion `ip_pre_ovo24k_ft` preentrena 24k pasos sobre trayectorias pseudoetiquetadas de videos de conduccion web y despues hace fine-tuning de 12k pasos. Existen variantes con muestras de recuperacion (`ip_pre24_rec`, `ip_rec_prior_v1/v2`) y una curva de escalado (`ip_wan`, `ip_S6`...`ip_S0`) sobre caracteristicas de distintas instantaneas del modelo de video. No se documentan detalles sobre RLHF, DPO ni composicion exacta del dataset de entrenamiento mas alla de las trayectorias expertas de NAVSIM y las pseudoetiquetas web.
+El entrenamiento se organiza en familias de ejecuciones: `ip_*` (83, planificador principal), `ae_*` (36, ejecuciones de análisis supervisadas con subpuntuaciones del simulador PDM, fuera del método principal), `grpo_*` (18) y `gj_*` (21) (postentrenamiento GRPO con recompensas del simulador NAVSIM, solo análisis), `joint_*` (1) y `readout_*` (1). El planificador principal se entrena desde cero durante 36k pasos (12k + 12k + 12k, con reinicio del contador en cada continuación) o con preentrenamiento de 24k pasos sobre trayectorias pseudoetiquetadas de vídeos web de conducción seguido de fine-tuning de 12k pasos. La función de pérdida nueva incluye un término de trayectoria esperada (`ip_exp_w`), peso adicional del error lateral (`lat_w`) y ponderación de waypoints tardíos. Los estados del optimizador (`optim.pt`) para continuar el entrenamiento están en `larsbackup/TIDE_planner_optim_states`.
 
 ## Capacidades
 
-- Prediccion de trayectorias de ego-vehiculo: genera 8 waypoints a intervalos de 0,5 s en el sistema de referencia del vehiculo (x, y, heading).
-- Planificacion end-to-end sobre caracteristicas de video: consume las representaciones de un modelo de video congelado (Wan2.1-T2V-1.3B adaptado) sin necesidad de reentrenar dicho modelo.
-- Preentrenamiento sobre datos web: las variantes `ip_pre_ovo24k_ft` aprovechan trayectorias pseudoetiquetadas extraidas de videos de conduccion de internet.
-- Entrenamiento incremental: los checkpoints se pueden reutilizar como inicializacion mediante las opciones `--init_ip` / `--ip_ckpt` de `tide.train_planner`.
-- Analisis con subpuntuaciones de simulador: los modulos `ae` permiten supervisar con subpuntuaciones PDM.
-- Evaluacion en NAVSIM v1: integracion con el scorer PDM para obtener PDMS en navtest y navhard.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: no es un modelo linguistico.
+- Predicción de trayectorias ego: 8 waypoints a pasos de 0,5 s en marco ego (x, y, heading).
+- Decodificación top-1 por ancla o decodificación por trayectoria esperada (media ponderada por probabilidad de las anclas).
+- Planificación entrenada con trayectorias expertas de conducción (NAVSIM) y con trayectorias pseudoetiquetadas de vídeos web.
+- Variantes con muestras de recuperación completadas por el modelo de vídeo (`rec`, `rf10`, `rf20`, `rec_web*`).
+- Aumento por flip izquierda-derecha (`mff`).
+- Postentrenamiento GRPO con recompensas del simulador (solo análisis, no forma parte del método).
+- No dispone de generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigacion en planificacion end-to-end para conduccion autonoma: el repositorio permite reproducir y comparar planners entrenados sobre caracteristicas de video congeladas, usando los checkpoints `ip_*` como punto de partida para experimentos propios.
-- Evaluacion comparativa en NAVSIM v1: las ejecuciones principales reportan PDMS en navtest (12.146 escenas, camara frontal unica, top-1 del planner, sin scorer ni senal de simulador), lo que facilita la comparacion con otros metodos del benchmark.
-- Estudio de la curva de escalado del modelo de video: las ejecuciones `ip_wan`, `ip_S6`...`ip_S0` permiten analizar como afecta el tamano y el numero de ventanas de entrenamiento del modelo de video al rendimiento del planner (79,62 para Wan sin adaptar frente a 87,03 para la instantanea de 8,19M ventanas).
-- Preentrenamiento con datos web: la variante `ip_pre_ovo24k_ft` sirve como referencia para estudiar el impacto de pseudoetiquetas de videos de conduccion en el rendimiento final (89,95 frente a 89,55 de la version desde cero).
-- Analisis de muestras de recuperacion: las ejecuciones `ip_pre24_rec` e `ip_rec_prior_v1/v2` permiten estudiar el efecto de anadir muestras de recuperacion generadas por el modelo de video, con resultados en navhard (EPDMS de dos etapas 34,94 frente a 29,95).
-- Reentrenamiento y fine-tuning sobre nuevos datos: los checkpoints se pueden cargar con `tide.train_planner` para adaptar el planner a dominios o datasets distintos, siempre que se disponga del paquete `tide` y de los latentes VAE de las imagenes.
+- Evaluación de planificadores en NAVSIM: cargar `ip_mf_path_s2/step_0012000` y ejecutar `tide.infer_planner` sobre características del modelo de vídeo `adapted/from_steps_032000` para reproducir el PDMS de 90,79 con decodificación por trayectoria esperada.
+- Investigación en escalado de planificadores: comparar la curva `ip_wan`, `ip_S6` ... `ip_S0` (PDMS 79,62 para Wan sin modificar y 87,03 para el snapshot de 8,19M ventanas) para estudiar el efecto de la calidad de las características de vídeo.
+- Ablaciones de función de pérdida: usar las ejecuciones `ip_x1m_*` (6 ejecuciones de 4k pasos) para medir el impacto del peso del término de trayectoria esperada, del error lateral y de la ponderación de waypoints tardíos.
+- Preentrenamiento con datos web: reproducir el flujo `ip_mp_*` (12k pasos de preentrenamiento) seguido de `ip_mf*` (12k o 24k pasos de fine-tuning en NAVSIM) para evaluar la transferencia de trayectorias pseudoetiquetadas.
+- Análisis de robustez con datos de recuperación: usar `ip_rc_*`, `ip_rf10_*`, `ip_rf20_*` para medir el efecto de mezclar un 10 % o 20 % de muestras de recuperación en el batch; el autor reporta navhard two-stage EPDMS de 34,94 frente a 29,95 en `ip_pre24_rec`.
+- Estudio de postentrenamiento con simulador: emplear `grpo_*` y `gj_*` como línea base de análisis de recompensas PDMS y EPDMS (w03 = 0,3 × PDMS + 0,7 × EPDMS), sin integrarlos en el método principal.
+- Reproducción de checkpoints intermedios: los 515 checkpoints permiten analizar la evolución del entrenamiento paso a paso y comparar `ip` con `ip_ema`.
 
 ## Benchmarks y rendimiento
 
-Los resultados son de una sola semilla, extraidos del registro del proyecto y presentados como comprobaciones de sanidad para una reejecucion. La metrica es PDMS de NAVSIM v1 en navtest (12.146 escenas, camara frontal unica, top-1 del planner, sin scorer ni senal de simulador).
+Resultados reportados por el autor en NAVSIM v1 PDMS sobre 12.146 escenas, cámara frontal única, top-1 del planificador, sin scorer ni señal del simulador. Son resultados de una sola semilla y se ofrecen como comprobación de sanidad para una reejecución.
 
-| Ejecucion | Checkpoint final | Descripcion | Modelo de video | PDMS navtest |
+| Ejecución | Checkpoint | Descripción | Modelo de vídeo | PDMS navtest |
 |---|---|---|---|---|
-| `ip_S1a_cont2` | `step_0012000` | Planner desde cero, 36k pasos (12k + 12k + 12k) | `adapted/from_steps_032000` | 89,55 |
-| `ip_pre_ovo24k_ft` | `step_0012000` | Preentrenado 24k pasos en pseudo-trayectorias web + fine-tuning 12k | `adapted/from_steps_032000` | 89,95 |
+| `ip_S1a_cont2` | `step_0012000` | Planificador desde cero, 36k pasos totales | `adapted/from_steps_032000` | 89,55 |
+| `ip_pre_ovo24k_ft` | `step_0012000` | Preentrenamiento 24k + fine-tuning 12k | `adapted/from_steps_032000` | 89,95 |
 | `ip_pre24_ctrl` | `step_0004000` | 4k pasos adicionales solo con datos reales | `adapted/from_steps_032000` | 89,98 |
-| `ip_pre24_rec` | `step_0004000` | 4k pasos adicionales con 30% de muestras de recuperacion | `adapted/from_steps_032000` | 89,73 |
-| `ip_scl_S0_pre` / `ip_scl_S0_ft` | `step_0024000` / `step_0012000` | Preentrenamiento y fine-tuning con el modelo de video mayor (8,19M ventanas) | `adapted/from_steps_064000` | 90,08 |
-| `ip_wan` | `step_0012000` | Planner de 12k pasos sobre caracteristicas de Wan sin modificar | `from_base_wan` | 79,62 |
-| `ip_S0` (instantanea 8,19M ventanas) | `step_0012000` | Planner de 12k pasos sobre instantanea del modelo de video | `steps_NNNNNN` | 87,03 |
-| `ip_wana` | `step_0012000` | Planner de 12k pasos sobre caracteristicas adaptadas de Wan | `adapted/...` | 85,04 |
-| `ip_S1a` | `step_0012000` | Planner de 12k pasos sobre caracteristicas adaptadas de la instantanea `S1a` | `adapted/...` | 87,50 |
-
-En navhard, la ejecucion `ip_pre24_rec` reporta un EPDMS de dos etapas de 34,94 frente a 29,95 de la variante sin muestras de recuperacion. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) porque el modelo no es linguistico.
+| `ip_pre24_rec` | `step_0004000` | 4k pasos con 30 % de muestras de recuperación | `adapted/from_steps_032000` | 89,73 (navhard two-stage EPDMS 34,94) |
+| `ip_scl_S0_pre` / `ip_scl_S0_ft` | `step_0024000` / `step_0012000` | Mismo flujo con el modelo de vídeo mayor (8,19M ventanas) | `adapted/from_steps_064000` | 90,08 |
+| `ip_wan` | `step_0012000` | Planificador de 12k pasos sobre Wan sin modificar | `from_base_wan` | 79,62 |
+| `ip_S0` | `step_0012000` | Planificador de 12k pasos sobre snapshot de 8,19M ventanas | `steps_NNNNNN` | 87,03 |
+| `ip_wana` | `step_0012000` | 12k pasos sobre características adaptadas de Wan | `adapted/...` | 85,04 |
+| `ip_S1a` | `step_0012000` | 12k pasos sobre características adaptadas `S1a` | `adapted/...` | 87,50 |
+| `ip_mf_path_s2` | `step_0012000` | Planificador principal, pérdida nueva completa, decodificación por trayectoria esperada | `adapted/from_steps_032000` | 90,79 |
+| `ip_mf_path_s2` + `ip_mf_orig_path` | `step_0012000` | Promedio de dos planificadores | `adapted/from_steps_032000` | 91,07 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 17,1 GB y el modelo de video base (Wan2.1-T2V-1.3B) requiere VRAM adicional para cargar sus pesos y procesar latentes VAE.
-- GPU recomendadas: no especificadas por el autor; el entorno de referencia usa torch 2.9.1 con compilacion CUDA 13.0, lo que sugiere GPUs NVIDIA modernas (A100, H100 o RTX 4090) para ejecutar el modelo de video y el planner.
-- Cabe en GPU de consumo: no confirmado; el modelo de video de 1.3B parametros y los latentes VAE de las imagenes de NAVSIM pueden requerir mas de 24 GB de VRAM en funcion de la configuracion.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; la inferencia se realiza mediante `python -m tide.infer_planner` del paquete `tide`, con dependencias torch, diffusers 0.35.2 y transformers 4.51.3.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio completo ocupa 34,5 GB, pero cada checkpoint individual (`heads.pt`) es una fracción; el requisito real depende del modelo de vídeo congelado `TIDE_wan_pretrain`, cuyas especificaciones no se detallan.
+- GPU recomendadas: no disponibles. El autor no indica hardware de entrenamiento ni de inferencia.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el autor indica que la inferencia se realiza con el paquete Python `tide` (`tide.infer_planner`), no incluido en el repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
+- Almacenamiento: se recomienda descargar también `larsbackup/TIDE_planner_optim_states` en el mismo directorio si se va a continuar el entrenamiento; el repositorio incluye `environment/requirements.txt` y `manifest.json` con hashes sha256.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TIDE_planner_heads | no disponible (cabezas sobre Wan2.1-T2V-1.3B) | no disponible | PDMS navtest hasta 90,08 | no disponible | Pesos en Hugging Face; codigo `tide` no incluido |
-| Otros planners de NAVSIM v1 | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado en la información disponible comparativas con otros planificadores de conducción autónoma (por ejemplo, planificadores basados en modelos de lenguaje o en modelos de vídeo de otros proyectos). Las únicas referencias comparativas internas son las propias ejecuciones del proyecto: la curva de escalado (`ip_wan` 79,62 → `ip_S0` 87,03 → `ip_scl_S0_ft` 90,08) y la comparación entre planificadores entrenados desde cero (89,55) frente a preentrenados con vídeos web (89,95–90,79).
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
+| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Planificador TIDE principal (`ip_mf_path_s2`) | no disponible | no disponible | 90,79 PDMS | no disponible | Hugging Face, público |
+| Planificador TIDE desde cero (`ip_S1a_cont2`) | no disponible | no disponible | 89,55 PDMS | no disponible | Hugging Face, público |
+| Planificador sobre Wan sin modificar (`ip_wan`) | no disponible | no disponible | 79,62 PDMS | no disponible | Hugging Face, público |
+| Otros planificadores de conducción | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El paquete Python `tide`, necesario para construir, entrenar y ejecutar los modulos, no esta incluido en el repositorio; sin el, los pesos no son directamente utilizables.
-- Los datos de NAVSIM (indice y latentes VAE de las imagenes) no se incluyen y deben generarse con los scripts de datos de `tide` (`tide.encode_latents` y los constructores de indice).
-- Los resultados son de una sola semilla y se presentan como comprobaciones de sanidad para una reejecucion, no como resultados definitivos.
-- Un checkpoint de las ejecuciones originales (en `ip_scl_S3_ft`) no pudo leerse; el autor lo documenta como incidencia.
-- Las ejecuciones `ae_*` no forman parte del metodo principal y usan subpuntuaciones del simulador como supervision.
-- No se especifica licencia, lo que impide determinar las restricciones de uso comercial.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma porque el modelo no es linguistico; su ambito es la prediccion de trayectorias de conduccion.
-- El rendimiento esta ligado al modelo de video concreto indicado en el campo `video_model` de cada `run_config.json`; usar otro modelo de video invalida los resultados reportados.
-- No se dispone de informacion sobre latencia, throughput ni requisitos exactos de VRAM para produccion.
+- El repositorio no incluye el código `tide` necesario para construir, entrenar o ejecutar los planificadores; sin ese paquete los pesos no son utilizables directamente.
+- No se declara licencia, por lo que el uso comercial queda sin autorización explícita.
+- Los resultados son de una sola semilla y el propio autor los presenta como comprobaciones de sanidad, no como resultados definitivos.
+- Las ejecuciones `ae_*`, `grpo_*` y `gj_*` son de análisis y no forman parte del método principal; usarlas como planificadores de producción sería incorrecto.
+- La supervisión principal proviene únicamente de trayectorias expertas de NAVSIM; no hay evaluación en otros conjuntos de datos ni en condiciones fuera de distribución más allá de navhard.
+- Los planificadores dependen de un modelo de vídeo congelado concreto (`adapted/from_steps_032000`, `adapted/from_steps_064000` o `from_base_wan` según ejecución); usar el checkpoint con el modelo de vídeo equivocado invalida los resultados.
+- No hay información sobre sesgos, alucinación, idiomas ni robustez fuera de la tarea de conducción simulada.
+- El tamaño del repositorio (34,5 GB) y los 515 checkpoints hacen inviable una descarga y evaluación rápida sin filtrar por ejecución.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/larsboschrng/TIDE_planner_heads
-- Modelo de video asociado: https://huggingface.co/larsboschrng/TIDE_wan_pretrain
-- Modelo base Wan2.1-T2V-1.3B-Diffusers: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
+- Modelo de vídeo base (referenciado en la model card): https://huggingface.co/larsboschrng/TIDE_wan_pretrain
+- Estados del optimizador (referenciado en la model card): https://huggingface.co/larsbackup/TIDE_planner_optim_states
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.

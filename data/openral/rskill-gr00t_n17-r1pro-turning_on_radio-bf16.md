@@ -2,97 +2,98 @@
 
 ## Resumen
 
-rskill-gr00t_n17-r1pro-turning_on_radio-bf16 es un paquete de habilidad (rSkill) publicado por OpenRAL que adapta el modelo vision-language-action NVIDIA GR00T N1.7-3B a una unica tarea del benchmark BEHAVIOR-1K: encender una radio domestica. El paquete no contiene pesos: incluye el manifiesto y la configuracion del adaptador, mientras que el checkpoint del organizador se descarga por separado desde la pagina de baselines de BEHAVIOR. Esta disenado para el embodiment simulado Galaxea R1 Pro y consume tres camaras RGB (cabeza y dos munecas) mas un vector de propiocepcion de 61 dimensiones, emitiendo una accion movil-bimanual de 23 dimensiones.
+`rskill-gr00t_n17-r1pro-turning_on_radio-bf16` es un checkpoint de vision-language-action (VLA) publicado por OpenRAL, obtenido mediante ajuste fino de `nvidia/GR00T-N1.7-3B` (aproximadamente 3,1 B de parametros) para la tarea `turning_on_radio` del benchmark BEHAVIOR-1K 2026. El modelo controla un robot simulado Galaxea R1 Pro: consume tres flujos de imagen RGB (camara de cabeza ZED y dos camaras de muneca RealSense) mas un vector de propiocepcion de 61 dimensiones, y emite una accion movil-bimanual de 23 dimensiones.
 
-El modelo subyacente, GR00T N1.7-3B de NVIDIA, es una politica VLA de aproximadamente 3,1 mil millones de parametros construida sobre un backbone Qwen3-VL, orientada a control robotico de proposito general y afinada aqui con las demostraciones del desafio BEHAVIOR-1K 2026. La relevancia actual reside en que estandariza el contrato de observacion y accion del simulador OmniGibson para el R1 Pro y permite reproducir el checkpoint oficial dentro del ecosistema OpenRAL, incluyendo cuantizacion NF4 para reducir requisitos de memoria en el host.
+El paquete no contiene los pesos en si: incluye el manifiesto de OpenRAL y la configuracion del adaptador, mientras que el checkpoint del organizador se descarga por separado desde la pagina de baselines de BEHAVIOR. La relevancia de esta ficha es acotada: es un artefacto de evaluacion especifico de una tarea, con 0 descargas y 0 likes en el momento de la consulta, y su ejecucion por defecto depende de OpenRAL Pro por el uso de cuantizacion NF4.
 
-El paquete se distribuye en bf16 almacenado pero se carga en int4 (NF4) mediante el paquete de cuantizacion de OpenRAL Pro, y declara una latencia objetivo de 1500 ms por chunk de 16 pasos de accion. Es, por tanto, una pieza de infraestructura para evaluacion y despliegue simulado de politicas roboticas, no un modelo de lenguaje de uso general.
+El modelo base emplea una arquitectura VLA con un backbone de lenguaje-vision Qwen3-VL y un modulo de accion que produce horizontes de 16 pasos, reducidos a una accion por paso mediante ensamblado temporal. La licencia es la NVIDIA Open Model License y el idioma declarado es unicamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) sobre backbone Qwen3-VL, con cabeza de accion y horizonte de 16 pasos |
-| Parametros totales | aproximadamente 3,1 B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (NF4) en carga; pesos almacenados en bf16; el runtime open source de OpenRAL solo carga fp32, fp16 y bf16, por lo que int8, fp8, int4/NF4 y nvfp4 requieren OpenRAL Pro |
-| Idiomas soportados | en |
-| Licencia | NVIDIA Open Model License (license: other, license_name: nvidia-open-model-license) |
-| Formato de pesos | no incluido en el repositorio; checkpoint del organizador descargado aparte (almacenamiento declarado bf16) |
+| Arquitectura | Vision-language-action (VLA) derivada de GR00T N1.7; backbone Qwen3-VL con modulo de accion y horizonte de 16 pasos |
+| Parametros totales | Aproximadamente 3,1 B |
+| Parametros activos | No disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NF4 (4-bit) por defecto en runtime; fp32 en la ruta abierta de OpenRAL; bf16 como precision de almacenamiento de los pesos (`quantization.extra.stored_dtype`); bf16 no soportado en runtime in-process |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | NVIDIA Open Model License (`nvidia-open-model-license`, etiqueta `license: other`) |
+| Formato de pesos | Pesos del checkpoint del organizador descargados aparte; el repositorio contiene manifiesto y configuracion de adaptador (no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La politica es una VLA que combina un codificador visual-language basado en Qwen3-VL con un cabezal de accion que produce un horizonte de 16 pasos. El adaptador de OpenRAL ejecuta la rama `behavior` del repositorio `wensi-ai/Isaac-GR00T` (commit `ace36d935b376fbf25cd56371e23877b95407c40`) en un sidecar aislado con Python 3.10, usando sin modificaciones `Gr00tPolicy` y `B1KPolicyWrapper`, incluido el ensamblado temporal (temporal ensembling) y el reparto oficial de modalidades del R1 Pro. En tiempo de carga se aplican dos medidas de memoria: cuantizacion NF4 de las capas lineales grandes y sustitucion del `lm_head` de Qwen3-VL por `Identity`, ya que el wrapper solo consume estados ocultos y la proyeccion de logits de vocabulario completo es innecesaria.
+El modelo es un ajuste fino del checkpoint `nvidia/GR00T-N1.7-3B`, un VLA que combina un backbone de lenguaje-vision Qwen3-VL con un cabezal de accion. En este adaptador concreto se aplican dos optimizaciones de memoria en tiempo de carga: cuantizacion NF4 de las capas lineales grandes de todo el modelo, y sustitucion del `lm_head` de Qwen3-VL por una capa `Identity`, ya que el wrapper solo consume estados ocultos y la proyeccion completa de logits sobre el vocabulario es peso muerto.
 
-El ajuste fino se realizo sobre el dataset `behavior-1k/2026-challenge-demos` para la tarea `turning_on_radio`, partiendo de `nvidia/GR00T-N1.7-3B`. No se detallan en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El contrato de observacion incluye RGB de cabeza (camara ZED oficial) y de ambas munecas (RealSense), con resolucion minima de 224 x 224 en formato HWC uint8, mas propiocepcion de 61 dimensiones en el orden oficial `PROPRIOCEPTION_INDICES["R1Pro"]`. La salida es un vector de 23 dimensiones compuesto por velocidad de base (3), torso (4), brazos (7+7) y pinzas (1+1); el wrapper convierte el vector de 61 dimensiones en grupos de estado de base, torso, brazo y pinza, y devuelve una accion de 23 dimensiones ensamblada temporalmente por cada paso del evaluador.
+El entrenamiento se realizo sobre el dataset `behavior-1k/2026-challenge-demos` para la tarea `turning_on_radio` en el embodiment `r1pro`. No se dispone de informacion sobre numero de tokens, composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO. El articulo asociado es arXiv:2503.14734. El codigo fuente referenciado es el fork `wensi-ai/Isaac-GR00T` en el commit `ace36d9`, rama `behavior`, que se ejecuta en un sidecar aislado de Python 3.10 usando `Gr00tPolicy` y `B1KPolicyWrapper` sin modificaciones, incluyendo el ensamblado temporal y el reparto oficial de modalidades de R1Pro.
+
+Existe una ruta de ejecucion in-process opcional sobre `GrootPolicy` de lerobot 0.7, que reproduce el resto del wrapper: division del estado de 61-D a 25-D, letterbox a 224x224 y modo de control `temporal_ensemble`. Esta ruta coincide tensor a tensor con el sidecar y sus acciones concuerdan dentro de 0,010 bajo el mismo ruido. Sin embargo, la ruta in-process rechaza NF4 (su `nf4_min_params: 1000000` pide empaquetar lineales mas pequenos que los que empaqueta el cuantizador de GR00T de Pro, de 4M en adelante) y no soporta bf16.
 
 ## Capacidades
 
-- Control robotico de una tarea especifica: navegar hasta una radio domestica y manipular sus controles (rotar, pulsar) para encenderla.
-- Percepcion visual multimodal con tres flujos RGB simultaneos (cabeza y munecas).
-- Fusion de vision y propiocepcion de 61 dimensiones para producir acciones continuas de 23 dimensiones.
-- Generacion de horizontes de accion de 16 pasos con ensamblado temporal para suavizar la ejecucion.
-- Soporte de acciones de tipo rotate y push sobre objetos radio, dial y button.
-- Integracion con el simulador OmniGibson mediante `openral deploy sim`, con validacion de cada slot de accion tipado a traves del kernel de seguridad y commit atomico de los seis slots como un unico paso.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, matematicas, generacion de codigo ni otros idiomas distintos del ingles.
+- Generacion de acciones motoras para robot movil-bimanual: salida de 23 dimensiones (velocidad de base 3, torso 4, brazos 7+7, pinzas 1+1).
+- Percepcion multimodal: tres camaras RGB (cabeza ZED, muneca izquierda y derecha RealSense) mas propiocepcion de 61 dimensiones en el orden oficial `PROPRIOCEPTION_INDICES["R1Pro"]`.
+- Navegacion y manipulacion especifica de la tarea `turning_on_radio`: acciones `rotate` y `push` sobre los objetos `radio`, `dial` y `button` en escenas de salon domestico.
+- Horizonte de accion de 16 pasos con ensamblado temporal para devolver una accion por paso del evaluador.
+- Control de modo `temporal_ensemble`, el unico soportado por la ruta in-process.
+- Capacidades de lenguaje y vision heredadas del backbone Qwen3-VL, sin que se documenten tareas de texto, codigo o matematicas para este adaptador.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en el sentido de agentes de software.
 
 ## Casos de uso
 
-- Evaluacion en el desafio BEHAVIOR-1K: ejecutar el checkpoint oficial de `turning_on_radio` contra el evaluador del benchmark para reproducir la puntuacion de referencia del organizador en el embodiment R1 Pro.
-- Desarrollo de politicas bimanuales moviles: servir como linea base sobre la que comparar nuevos ajustes finos, gracias al contrato fijo de 61 dimensiones de estado y 23 de accion.
-- Validacion de pipelines de cuantizacion: probar la carga en NF4 con sustitucion de `lm_head` por `Identity` para medir el impacto en memoria del host y en la latencia por chunk (presupuesto declarado de 1500 ms).
-- Pruebas de integracion del kernel de seguridad: verificar que cada slot de accion tipado se valida antes del commit atomico de los seis slots en un paso de OmniGibson.
-- Despliegue simulado con `openral deploy sim` y `robots/r1pro/robot.yaml`: publicar el estado nativo de 61 dimensiones del simulador a traves de WorldState y comprobar la cadena completa observacion-accion.
-- Reproduccion de entornos: fijar el commit `ace36d9` de Isaac-GR00T y el sidecar Python 3.10 con `uv sync --frozen` para obtener resultados deterministas entre hosts.
-- Investigacion en manipulacion de objetos articulados: estudiar el comportamiento del modelo ante diales y botones en escenas de salon domestico.
+- Evaluacion en el benchmark BEHAVIOR-1K 2026: el checkpoint es el artefacto oficial de la tarea `turning_on_radio` para el R1 Pro simulado, pensado para reproducir la linea base del organizador y comparar politicas bajo el mismo contrato de observacion y accion.
+- Investigacion en aprendizaje por imitacion de tareas de manipulacion: sirve como punto de partida para estudiar el efecto del ajuste fino sobre un VLA de 3,1 B en tareas de contacto fisico con diales y botones.
+- Desarrollo de politicas de robot domestico en simulacion: la tarea cubre navegacion hasta un objeto, agarre y accionamiento de controles, un patron reutilizable para otras tareas de interaccion con electrodomesticos.
+- Integracion con el pipeline de despliegue de OpenRAL (`openral deploy sim` con `robots/r1pro/robot.yaml`): permite ejecutar el adaptador en el simulador con el contrato oficial de observacion y accion sin escribir codigo de glue.
+- Comparativa de estrategias de cuantizacion en VLA: el repositorio documenta NF4 frente a fp32 y frente a bf16, con mediciones de memoria en host de 8 GB, lo que lo hace util para estudiar el impacto de la cuantizacion en la precision de las acciones.
+- Reproduccion de fallos y analisis de robustez: el paquete incluye un clip de un caso de fallo grabado en una ejecucion de OpenRAL, util para diagnosticar modos de fallo de la politica antes de invertir en entrenamiento adicional.
+- Pruebas de compatibilidad entre runtimes: la equivalencia documentada entre el sidecar de Python 3.10 y `GrootPolicy` de lerobot 0.7 permite validar portabilidad de checkpoints GR00T entre implementaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica declarada es el presupuesto de latencia de 1500 ms por chunk de 16 pasos de accion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito de la tarea `turning_on_radio`, ni metricas de evaluacion del checkpoint. El unico dato de rendimiento declarado es una latencia de 1500 ms (`latency_ms: 1500.0`) en el manifiesto de OpenRAL.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita (`min_vram_gb: null` en el manifiesto). El modelo base tiene aproximadamente 3,1 B de parametros y se carga en NF4, lo que situa el peso de los pesos en el rango de unos pocos GB, pero la cifra exacta no se documenta.
-- Memoria de host: el adaptador aplica medidas orientadas a hosts de 8 GB (cuantizacion NF4 de lineales grandes y eliminacion del `lm_head`).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no se confirma que quepa en tarjetas consumer concretas.
-- Opciones de despliegue: sidecar Python 3.10 con `uv sync --frozen` sobre la rama `behavior` de `wensi-ai/Isaac-GR00T`, invocado desde OpenRAL mediante `openral behavior serve --rskill rskills/gr00t-n17-b1k-turning-on-radio`; simulacion con `openral deploy sim`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 1500 ms por chunk de 16 pasos (`latency_budget.per_chunk_ms`). Throughput no disponible.
-- Requiere OpenRAL Pro para cargar el formato int4 (NF4); el runtime open source solo admite fp32, fp16 y bf16.
+- VRAM estimada: aproximadamente 12 GB en la ruta abierta con `OPENRAL_QUANTIZATION_DTYPE=fp32`; el runtime por defecto usa NF4 (4-bit) y requiere OpenRAL Pro, pero no se publica una cifra de VRAM para ese modo (`min_vram_gb: null`).
+- Medidas de memoria en host: se aplican dos, con un presupuesto de 8 GB de memoria de host al cargar el modelo (cuantizacion NF4 de lineales grandes y sustitucion del `lm_head` por `Identity`).
+- GPU recomendadas: no disponible. No se especifican modelos de GPU concretos.
+- Cabe en GPU de consumo: no disponible. Con 12 GB en fp32 es plausible en tarjetas de 16 GB o superiores, pero no se documenta.
+- Opciones de despliegue: sidecar aislado de Python 3.10 con `wensi-ai/Isaac-GR00T` rama `behavior` (`Gr00tPolicy` + `B1KPolicyWrapper`); ruta in-process con `GrootPolicy` de lerobot 0.7 en el venv de OpenRAL (`just sync --group gr00t`), solo en fp32 y solo con `temporal_ensemble`; despliegue en simulador via `openral deploy sim`.
+- Latencia: 1500 ms declarados en el manifiesto. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rskill-gr00t_n17-r1pro-turning_on_radio-bf16 | aprox. 3,1 B | no disponible | VLA especifica para `turning_on_radio` en R1 Pro simulado | NVIDIA Open Model License | Pesos no incluidos; checkpoint del organizador aparte; carga int4 requiere OpenRAL Pro |
-| nvidia/GR00T-N1.7-3B | aprox. 3,1 B | no disponible | VLA general de proposito general | NVIDIA Open Model License | Pesos publicados en Hugging Face |
-| Otros checkpoints del desafio BEHAVIOR-1K 2026 | no disponible | no disponible | Tareas especificas del benchmark | no disponible | Publicados en la pagina de baselines de BEHAVIOR |
+| `OpenRAL/rskill-gr00t_n17-r1pro-turning_on_radio-bf16` | ~3,1 B | No disponible | `turning_on_radio`, R1 Pro simulado | NVIDIA Open Model License | Manifiesto publico; pesos del checkpoint descargados aparte |
+| `nvidia/GR00T-N1.7-3B` (modelo base) | ~3,1 B | No disponible | VLA generalista, multi-embodiment | NVIDIA Open Model License | Publico en Hugging Face |
+| Otros checkpoints `rskill` de OpenRAL para BEHAVIOR-1K | No disponible | No disponible | Otras tareas de BEHAVIOR-1K | NVIDIA Open Model License | No disponible en la informacion proporcionada |
 
-La comparacion cuantitativa de rendimiento entre estas alternativas no esta disponible en la informacion proporcionada.
+El modelo base es la alternativa natural para tareas distintas de `turning_on_radio` o para reajuste fino propio; este adaptador solo es adecuado para la tarea y el embodiment declarados.
 
 ## Limitaciones y advertencias
 
-- Especificidad de tarea: la politica solo realiza `turning_on_radio`; no generaliza a otras tareas del benchmark ni a objetos fuera de radio, dial y button.
-- Especificidad de embodiment: unicamente soporta el R1 Pro simulado con el contrato oficial de observacion y accion; no se declara soporte para otros robots.
-- Dependencia de pesos externos: el repositorio no contiene los pesos; sin el checkpoint del organizador el paquete es inutilizable.
-- Dependencia de OpenRAL Pro: la carga en int4 (NF4) exige el paquete de cuantizacion de pago; el runtime abierto solo admite fp32, fp16 y bf16.
-- Idioma: solo ingles (`en`); no se documenta soporte multilingue.
-- Contexto: la longitud de contexto no esta disponible, lo que impide evaluar el manejo de historiales largos.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni tasas de fallo; en politicas VLA el riesgo se manifiesta como acciones fisicamente invalidas o manipulaciones erroneas, mitigadas parcialmente por el kernel de seguridad y la validacion de slots.
-- Restricciones de licencia: NVIDIA Open Model License, con terminos especificos del modelo base; debe revisarse antes de uso comercial.
-- Entorno fijado: requiere el commit `ace36d9` de Isaac-GR00T y Python 3.10; desviarse de esta combinacion puede romper la reproducibilidad.
-- Sin imagen de rollout local: no se incluye evidencia visual hasta que el checkpoint se reproduzca en el host.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- Requiere OpenRAL Pro para ejecutarse en su modo por defecto (int4/NF4). En OpenRAL abierto solo se cargan pesos fp32, fp16 y bf16, y la ruta in-process rechaza NF4 y no soporta bf16.
+- El sufijo `-bf16` del nombre indica la precision de almacenamiento de los pesos, no la precision de ejecucion por defecto (NF4).
+- El repositorio no contiene los pesos: solo manifiesto y configuracion de adaptador. Los pesos se descargan desde un enlace de Google Drive del organizador, lo que anade una dependencia externa y un riesgo de disponibilidad.
+- La politica esta especializada exclusivamente en la tarea `turning_on_radio`; no es un VLA generalista y no se espera que generalice a otras tareas sin reajuste.
+- El embodiment soportado es unicamente el Galaxea R1 Pro simulado (`r1pro`). No se documenta soporte para robots reales.
+- La model card incluye un clip de un caso de fallo de la propia politica, lo que indica que la tasa de exito no es trivial y que el comportamiento en produccion requiere validacion.
+- Idioma declarado: solo ingles. No hay soporte multilingue documentado.
+- La licencia NVIDIA Open Model License impone condiciones adicionales mas alla de las licencias permisivas habituales; debe revisarse antes de cualquier uso comercial o redistribucion.
+- Riesgo de alucinacion en el sentido de acciones fisicamente invalidas: no se documentan mecanismos de seguridad ni limites de fuerza o velocidad en la salida de 23 dimensiones.
+- El campo `inference: false` en los metadatos indica que el repositorio no esta pensado para inferencia directa desde Hugging Face.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenRAL/rskill-gr00t_n17-r1pro-turning_on_radio-bf16
-- Repositorio OpenRAL (rSkill): https://github.com/OpenRAL/openral/tree/master/rskills/gr00t-n17-b1k-turning-on-radio/
-- README del rSkill en GitHub: https://github.com/OpenRAL/openral/blob/master/rskills/gr00t-n17-b1k-turning-on-radio/README.md
+- Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-gr00t_n17-r1pro-turning_on_radio-bf16
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1.7-3B
-- Codigo fuente upstream: https://github.com/wensi-ai/Isaac-GR00T/tree/ace36d935b376fbf25cd56371e23877b95407c40
 - Dataset: https://huggingface.co/datasets/behavior-1k/2026-challenge-demos
-- Paper: https://arxiv.org/abs/2503.14734
-- Baselines del desafio BEHAVIOR: https://behavior.stanford.edu/challenge/baselines.html
-- Galeria de tareas BEHAVIOR: https://behavior.stanford.edu/challenge/tasks/
+- Codigo fuente del runtime: https://github.com/wensi-ai/Isaac-GR00T/tree/ace36d935b376fbf25cd56371e23877b95407c40
+- Articulo: https://arxiv.org/abs/2503.14734
+- Pagina de baselines de BEHAVIOR: https://behavior.stanford.edu/challenge/baselines.html
+- Galeria de tareas de BEHAVIOR: https://behavior.stanford.edu/challenge/tasks/
+- Listado de rSkills de OpenRAL: https://openral.com/rskills
+- Clip de ejemplo (caso de fallo): https://huggingface.co/datasets/OpenRAL/website-media/resolve/main/benchmarks/behavior-radio_gr00t-n17_fail/full.mp4

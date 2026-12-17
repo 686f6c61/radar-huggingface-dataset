@@ -2,90 +2,89 @@
 
 ## Resumen
 
-SolDrift-AU-5MS-v1 es un modelo de predicción probabilística a muy corto plazo (nowcasting) de la generación de plantas solares fotovoltaicas de gran escala en el Mercado Nacional de Electricidad de Australia (NEM). Lo desarrolla Trajectory Labs (Melbourne) y resuelve un problema concreto: anticipar con 10 a 60 minutos de antelación la potencia que inyectará una planta solar, con incertidumbre cuantificada, para que operadores y participantes del mercado puedan gestionar rampas, despachos y reservas.
+SolDrift-AU-5MS-v1 es un modelo de prediccion probabilistica de generacion solar a corto plazo (nowcasting) para plantas fotovoltaicas de gran escala conectadas a la red, desarrollado por Trajectory Labs (Melbourne). Su ambito es el National Electricity Market (NEM) australiano, que cubre Queensland, Nueva Gales del Sur, Victoria y Australia Meridional. Para una planta y un intervalo de despacho de 5 minutos dado, el modelo produce previsiones a +10, +20, +30, +45 y +60 minutos de P10, P50 y P90 del factor de capacidad, una prediccion de media, la probabilidad de rampa pronunciada y, bajo peticion, trayectorias conjuntas muestreadas en todos los horizontes.
 
-El modelo combina imágenes recientes del satélite geoestacionario Himawari-9 (bandas visible e infrarrojo), el histórico de telemetría SCADA de la planta a resolución de 5 minutos y geometría solar. A partir de estas entradas devuelve, para cada planta y cada intervalo de despacho, cuantiles P10/P50/P90 del factor de capacidad, una predicción media, la probabilidad de rampa fuerte y, opcionalmente, trayectorias conjuntas muestreadas sobre los cinco horizontes.
+Tecnicamente es un ensamblado de 7 redes neuronales de 3 familias distintas (encoders convolucionales y de atencion, cabezas de cuantiles y de media, y una cabeza de trayectoria basada en rectified flow), con un total de 16.697.086 parametros en la configuracion completa y 12.086.924 en el subconjunto de 2 bandas. La entrada combina imagenes recientes del satelite Himawari-9 (bandas visible e infrarroja), el historial de salida de la planta en intervalos de 5 minutos y geometria solar. Los pesos se distribuyen en formato ONNX (67,25 MB mas 27,69 MB para la variante de despacho) y en state dicts de PyTorch, y la inferencia se ejecuta solo con `numpy` y `onnxruntime`, sin GPU.
 
-Técnicamente es un ensemble de 7 redes neuronales de tres familias (codificadores convolucionales con atención y cabezas de cuantiles, y una cabeza de flujo rectificado para trayectorias), con 16.697.086 parámetros en total. Se distribuye en ONNX (67,25 MB) y pesos PyTorch, con licencia Apache-2.0, y está pensado para inferencia en CPU con solo `numpy` y `onnxruntime`, lo que facilita su despliegue en entornos operativos ligeros.
+Su relevancia actual radica en que aborda un problema operativo critico de los mercados electricos con alta penetracion solar: la variabilidad de la generacion fotovoltaica en horizontes de minutos, que afecta a los precios y a la seguridad del despacho. La version 1.1.0 anade una variante de despacho para el siguiente intervalo de 5 minutos y una evaluacion frente a las previsiones que utiliza AEMO.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 7 redes (3 familias: flow con CNN residual + atención + rectified flow, ConvNeXt-V2, split-window) con cabezas duales de media y cuantiles |
-| Parametros totales | 16.697.086 (12.086.924 en el subconjunto de 2 bandas) |
+| Arquitectura | Ensamblado de 7 redes (3 familias: CNN residual con atencion y cabeza rectified flow, ConvNeXt-V2 con atencion, y split-window de 43 canales) mas 3 redes de despacho independientes |
+| Parametros totales | 16.697.086 (ensamblado de 7 redes); 12.086.924 en el subconjunto de 2 bandas; 6.876.207 en el ensamblado de despacho |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica en el sentido de LLM; ventana temporal de entrada: 6 frames satelitales de t−70 a t−20 min y 1 hora de histórico SCADA a 5 min |
-| Tipos de cuantizacion | No disponible (se distribuye en ONNX float y state dicts PyTorch; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible (modelo de series temporales; ventana de entrada de 6 fotogramas satelitales de t-70 a t-20 min y 1 hora de historial SCADA) |
+| Tipos de cuantizacion | No disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (documentacion y etiquetas); el modelo no procesa texto |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (67,25 MB, incluye 3 redes de velocidad) y state dicts PyTorch en `weights/` |
+| Formato de pesos | ONNX (67,25 MB el ensamblado principal, 27,69 MB el de despacho) y state dicts de PyTorch en `weights/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ensemble de 7 miembros de tres familias entrenadas sobre los mismos datos y promediadas con igual peso. La familia *flow* (3 miembros, semillas 42, 101 y 202) usa un codificador CNN residual 3×3 con dos capas de self-attention sobre el mapa de 8×8 y una red de velocidad de flujo rectificado. La familia *ConvNeXt* (2 miembros, semillas 303 y 404) emplea bloques ConvNeXt-V2 (convolución depthwise 7×7 y GRN) con una capa de self-attention sobre el mapa 8×8. La familia *split-window* (2 miembros, semillas 505 y 606) replica el codificador de la familia flow sin la cabeza de flujo y consume 43 canales en lugar de 19.
+El modelo es un ensamblado con peso igual de 7 redes pertenecientes a 3 familias. La familia Flow (3 miembros, semillas 42, 101 y 202, 2.587.070 parametros cada uno) usa un encoder CNN residual 3x3 con dos capas de self-attention sobre el mapa de 8x8, mas una red de velocidad de rectified flow. La familia ConvNeXt (2 miembros, semillas 303 y 404, 2.162.857 parametros cada uno) emplea bloques ConvNeXt-V2 con convolucion depthwise 7x7 y GRN, con una capa de self-attention sobre el mapa 8x8. La familia Split-window (2 miembros, semillas 505 y 606, 2.305.081 parametros cada uno) tiene la misma estructura que Flow pero sin la cabeza de flujo y con 43 canales de entrada en lugar de 19.
 
-Todos los miembros comparten el resto del diseño: atención sobre las 64 celdas del mapa de características 8×8 (celdas de 16 km), lectura de características a tres escalas cerca de la planta más una rejilla sectorial 4×4 sobre el parche completo de 128 km, modulación FiLM del mapa más profundo mediante el embedding de geometría solar, y una cabeza dual que predice media y cuantiles P10/P50/P90 como correcciones a la persistencia de cielo claro, más un logit de rampa por horizonte. En los miembros flow, una red de velocidad de 256 dimensiones condicionada por la representación de la cabeza se entrena con *rectified flow matching* sobre el residual (real menos persistencia) en los cinco horizontes; las trayectorias se generan integrando la ODE aprendida desde ruido gaussiano en 8 pasos de Heun.
+Todo el ensamblado comparte el resto del diseno: self-attention sobre las 64 celdas del mapa de caracteristicas de 8x8 (celdas de 16 km), lectura de caracteristicas a tres escalas cerca de la planta mas una rejilla sectorial de 4x4 sobre todo el parche, y modulacion FiLM del mapa de caracteristicas mas profundo mediante el embedding de geometria solar. Una cabeza dual predice la media y los cuantiles P10/P50/P90 como correcciones a la persistencia de cielo despejado, junto con un logit de rampa por horizonte. En los miembros Flow, una red de velocidad condicionada por la representacion de 256 dimensiones de la cabeza genera trayectorias conjuntas.
 
-El entrenamiento cubre del 28 de noviembre de 2025 al 23 de noviembre de 2026 (325 días activos), con 95 plantas solares de 15 MW o más (10.749,5 MW AC en total: 41 en NSW, 29 en QLD, 16 en VIC y 9 en SA). Las imágenes provienen de Himawari-9 AHI Level-1b (bandas B02, B13, B05, B07 y B09) del bucket NOAA `s3://noaa-himawari9`, y la telemetría de los datos de unidad a 5 minutos de AEMO (`INITIALMW`, `AVAILABILITY`, `SEMIDISPATCHCAP`) de NEMWEB Next_Day_Dispatch. Los miembros se entrenaron durante 16 épocas (14 para los de split-window) con aumento por simetría D4, media móvil exponencial de pesos y AdamW sobre una NVIDIA L4.
+No se han publicado en la informacion disponible el numero de tokens de entrenamiento ni la composicion detallada del dataset; la model card solo indica que las tres familias se entrenaron con los mismos datos y que la entrada satelital se restringe a fotogramas de t-20 min o anteriores para garantizar disponibilidad en tiempo real. La version 1.1.0 incorpora una evaluacion frente a las previsiones de AEMO y una variante de despacho para +5 minutos.
 
 ## Capacidades
 
-- Predicción probabilística del factor de capacidad de plantas solares a +10, +20, +30, +45 y +60 minutos.
-- Salida de cuantiles P10, P50 y P90 por horizonte, además de una predicción media.
-- Estimación de la probabilidad de rampa fuerte (desviación de 0,15 o más respecto a la persistencia de cielo claro).
-- Muestreo de trayectorias conjuntas coherentes sobre los cinco horizontes mediante flujo rectificado, útil para estimar el momento y la profundidad de una rampa.
-- Dos modos de inferencia: `full` (7 miembros, 5 bandas satelitales) y `2band` (5 miembros, solo B02 y B13).
-- Construcción de tensores de entrada desde datos en bruto mediante `build_feature_tensors_5b` y `build_feature_tensors_2b`.
-- Inferencia en CPU con `numpy` y `onnxruntime`, sin necesidad de GPU.
-- Alcance geográfico limitado a plantas del NEM australiano (QLD, NSW, VIC, SA).
+- Prediccion probabilistica de factor de capacidad a cinco horizontes (+10, +20, +30, +45 y +60 minutos) con cuantiles P10, P50 y P90 y media.
+- Estimacion de la probabilidad de rampa pronunciada (variacion del factor de capacidad de 0,15 o mas respecto a la persistencia de cielo despejado) en cada horizonte.
+- Muestreo de trayectorias conjuntas y coherentes a lo largo de los cinco horizontes mediante rectified flow, utiles para estimar el momento y la profundidad de una rampa.
+- Modo `full` con 7 miembros y 5 bandas satelitales (B02, B13, B05, B07, B09).
+- Modo `2band` con 5 miembros y solo las bandas B02 y B13, pensado para reducir requisitos de datos.
+- Modo `dispatch` con 3 redes independientes para el siguiente intervalo de 5 minutos, orientado a usuarios con telemetria propia de planta.
+- Inferencia en CPU con solo `numpy` y `onnxruntime`; no requiere GPU.
+- No dispone de generacion de texto, codigo, vision general, tool calling ni capacidades de agente; es un modelo numerico de forecasting.
 
 ## Casos de uso
 
-- Despacho y oferta en el mercado mayorista: un participante del NEM puede usar los cuantiles P10/P50/P90 a 5-60 minutos para ajustar su oferta y reducir el riesgo de desvíos respecto al despacho programado, aprovechando la resolución de 5 minutos alineada con el intervalo de despacho de AEMO.
-- Gestión de rampas en tiempo real: la probabilidad de rampa y las trayectorias muestreadas permiten al operador anticipar caídas o subidas bruscas de generación (por ejemplo, por paso de nubes) y preparar reservas o respuestas automáticas de control.
-- Integración en sistemas de gestión de energía (EMS) de la planta: al ejecutarse en CPU con `onnxruntime`, el modelo puede desplegarse junto al SCADA de la planta para generar previsiones locales sin infraestructura GPU.
-- Planificación de reservas y servicios auxiliares: los cuantiles permiten dimensionar márgenes de reserva con un nivel de confianza explícito, en lugar de usar previsiones puntuales.
-- Investigación en nowcasting solar: el ensemble, las tres familias de arquitectura y las trayectorias de flujo rectificado constituyen una base reproducible (Apache-2.0) para comparar métodos de predicción probabilística con datos de Himawari-9 y AEMO.
-- Evaluación de impacto de curtailment: dado que el modelo incorpora la disponibilidad AEMO y el límite de semidespacho (presente en el 41,96% de los días de entrenamiento), puede emplearse para analizar cómo la restricción de red afecta a la generación prevista.
-- Alertas operativas para plantas individuales: la salida por planta y por intervalo permite generar avisos cuando la probabilidad de rampa supera un umbral configurable, integrables en sistemas de monitorización.
+- Programacion diaria de despacho en el NEM: los operadores pueden usar los cuantiles P10/P50/P90 a 5 horizontes para construir intervalos de confianza de generacion solar en el mercado de energia y reservas, y ajustar ofertas con mayor margen de seguridad ante la variabilidad en minutos.
+- Gestion de rampas y reservas de regulacion: la probabilidad de rampa por horizonte permite activar reservas de subida o bajada con antelacion, reduciendo el coste de desbalances y el riesgo de incumplimiento de rampas.
+- Integracion en sistemas de gestion de plantas (EMS/SCADA): la variante `dispatch` ofrece una prevision a +5 minutos con telemetria propia, adecuada para control en lazo cerrado de inversores, limitacion de potencia o coordinacion con almacenamiento en baterias.
+- Valoracion de activos y estudios de red: las trayectorias conjuntas muestreadas permiten simular escenarios coherentes de rampa para estudios de estabilidad, dimensionamiento de almacenamiento o analisis de precios en mercados de 5 minutos.
+- Monitorizacion y deteccion de anomalias: comparar la prediccion con la generacion real puede senalar fallos de inversores, sombreado no modelado o problemas de disponibilidad, aprovechando la entrada de disponibilidad AEMO.
+- Investigacion en nowcasting solar: el modelo, con licencia Apache-2.0 y pesos ONNX, sirve como linea base reproducible para comparar metodos de prediccion a muy corto plazo en plantas australianas.
+- Planificacion de mantenimiento y curtailment: las previsiones probabilisticas ayudan a decidir ventanas de mantenimiento o de recorte de generacion con menor impacto economico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluacion frente a las previsiones que utiliza AEMO, pero no se incluyen cifras numericas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el modo ONNX en CPU; el modelo se ejecuta con `numpy` y `onnxruntime`. El artefacto ONNX ocupa 67,25 MB y el repositorio completo 0,2 GB.
-- GPU recomendadas: no se especifican requisitos de GPU para inferencia; el entrenamiento se realizó en NVIDIA L4.
-- Cabe en GPU de consumo: sí, en principio, dado el reducido tamaño (16,7 M de parámetros), aunque no se documentan requisitos ni rendimiento en GPU.
-- Opciones de despliegue: ONNX Runtime (CPU) como vía principal; pesos PyTorch disponibles en `weights/` para quienes prefieran el ecosistema PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no aplica en el modo documentado; el modelo se ejecuta en CPU con `numpy` y `onnxruntime`. Los pesos ONNX ocupan 67,25 MB (ensamblado principal) y 27,69 MB (despacho).
+- GPU recomendadas: no se especifican; el diseno prioriza ejecucion en CPU. Cualquier GPU con soporte de ONNX Runtime podria acelerar la inferencia, pero no hay datos publicados.
+- Cabe en GPU de consumo: si, en principio cualquier GPU consumer puede cargar los pesos, aunque el modelo esta pensado para CPU.
+- Opciones de despliegue: ONNX Runtime (documentado), con state dicts de PyTorch disponibles en `weights/` para reexportacion o inferencia en PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Se puede señalar, como referencia cualitativa, que la mayoría de sistemas operativos de nowcasting solar combinan modelos físicos de movimiento de nubes con aprendizaje automático, pero no se aportan datos de parámetros, contexto ni rendimiento de alternativas concretas.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia cualitativa, el modelo se posiciona frente a las previsiones operativas de AEMO (mencionadas en la model card como base de evaluacion), pero no se aportan cifras que permitan una comparativa cuantitativa.
 
-| Modelo | Parámetros | Contexto/ventana | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SolDrift-AU-5MS-v1 | 16,7 M | 6 frames satelitales + 1 h SCADA | Apache-2.0 | ONNX y PyTorch en Hugging Face |
-| Alternativas | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SolDrift-AU-5MS-v1 | 16,7 M (7 redes) | No disponible | Evaluacion frente a AEMO sin cifras publicadas | Apache-2.0 | Hugging Face, ONNX y PyTorch |
+| Previsiones AEMO | No disponible | No disponible | Base de comparacion en la model card | No disponible | Servicio operativo |
+| Otros modelos de nowcasting solar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Cobertura geográfica restringida al NEM australiano (QLD, NSW, VIC, SA); no se ha validado fuera de esa región ni con otras constelaciones satelitales.
-- Dependencia de Himawari-9: las imágenes se limitan a t−20 min o anteriores para garantizar disponibilidad en tiempo real, lo que introduce un retardo mínimo en la información visual.
-- El modelo predice correcciones sobre la persistencia de cielo claro, por lo que hereda los supuestos de ese anclaje y puede degradarse en condiciones muy alejadas de la persistencia.
-- Riesgo de alucinación en el sentido de previsiones mal calibradas: los cuantiles y probabilidades de rampa deben validarse en la planta concreta antes de usarse en producción, ya que el entrenamiento agregado sobre 95 plantas no garantiza calibración individual.
-- Sesgo potencial hacia las condiciones meteorológicas y de mercado del período de entrenamiento (noviembre de 2025 a noviembre de 2026) y hacia la distribución de plantas de la muestra.
-- El idioma declarado es únicamente inglés; la documentación y las interfaces están en ese idioma.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de las fuentes de datos subyacentes (NOAA y AEMO) para su redistribución.
-- No se documentan pruebas de robustez ante huecos en la telemetría SCADA o datos satelitales faltantes.
+- Ambito geografico restringido al NEM australiano (QLD, NSW, VIC, SA); no se garantiza su validez fuera de esa region.
+- Las entradas satelitales se limitan a fotogramas de t-20 min o anteriores para asegurar disponibilidad en tiempo real, lo que introduce un retardo minimo de 20 minutos en la informacion de nubes.
+- El modo `dispatch` requiere telemetria propia de la planta y no admite muestreo de trayectorias.
+- El modelo no procesa texto ni imagenes generales; su uso esta limitado a forecasting numerico de generacion solar.
+- Riesgo de alucinacion no aplicable en el sentido habitual, pero si existe riesgo de predicciones mal calibradas ante condiciones no vistas (eventos extremos, cambios de configuracion de la planta, fallos de sensores).
+- La evaluacion frente a AEMO se menciona pero no se publican metricas en la informacion disponible, por lo que no es posible verificar su superioridad cuantitativa.
+- Licencia Apache-2.0: permite uso comercial con atribucion y sin garantias; revisar los terminos completos antes de desplegar en produccion.
+- No se documentan sesgos conocidos ni datos de entrenamiento detallados, lo que dificulta auditar la representatividad del dataset.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/-1/SolDrift-AU-5MS-v1
-- Informe técnico: `TECHNICAL_REPORT.md` (referenciado en la model card, dentro del repositorio)
-- Datos satelitales Himawari-9 (NOAA Open Data): `s3://noaa-himawari9`
-- Datos de telemetría AEMO: NEMWEB Next_Day_Dispatch
-- Lista de registro y exención del NEM de AEMO: NEM Registration and Exemption List (referenciada en la model card)
+- Hugging Face: https://huggingface.co/-1/SolDrift-AU-5MS-v1
+- Repositorio o paper: no disponible en la informacion proporcionada.
+- Blog o demo: no disponible en la informacion proporcionada.

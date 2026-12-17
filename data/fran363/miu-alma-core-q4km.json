@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Fran363/miu-alma-core-q4km",
+  "slug": "fran363-miu-alma-core-q4km",
+  "author": "Fran363",
+  "url": "https://huggingface.co/Fran363/miu-alma-core-q4km",
+  "created_at": "2026-12-16T21:21:20.000Z",
+  "updated_at": "2026-12-16T21:21:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3821079552,
+  "parameters_human": "3.82B",
+  "storage_bytes": 2318919264,
+  "storage_human": "2.3 GB",
+  "context_length": 4096,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

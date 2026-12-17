@@ -1,105 +1,78 @@
 # darkem0/whisper-large-v3-turbo-turkish
 
 ## Resumen
+Whisper Large-v3 Turbo Turkish (`darkem0/whisper-large-v3-turbo-turkish`) es un ajuste fino del modelo de reconocimiento automatico del habla `openai/whisper-large-v3-turbo` especializado en turco. Lo publica el usuario `darkem0` y esta empaquetado para inferencia local, en tiempo real y en flujos basados en agentes, con soporte para Transformers, CTranslate2 (`faster-whisper`), GGML (`whisper.cpp`) y MLX en Apple Silicon.
 
-Whisper Large-v3 Turbo Turkish FP es un ajuste fino (fine-tune) en turco del modelo de reconocimiento automatico del habla Whisper Large-v3 Turbo de OpenAI, publicado por el desarrollador independiente darkem0 (Emre Aslan). El modelo parte de la arquitectura Turbo original, con 32 capas de encoder y un decoder reducido de cuatro capas, y esta especializado en transcripcion de audio en turco sobre hardware local.
+El modelo cuenta con 808.878.080 parametros en FP16 y una licencia Apache-2.0, lo que facilita su uso comercial. Su principal valor anadido frente al modelo base es la especializacion en turco (`tr`) y la inclusion de formatos optimizados para entornos de baja VRAM y despliegue en dispositivos locales.
 
-El objetivo es ofrecer transcripcion turca rapida y precisa sin depender de servicios en la nube: el autor reporta velocidades de 323,3x tiempo real en una RTX 5070 Ti y 257,8x en una RTX 4070 SUPER, con un WER del 11,11% en su benchmark interno Turkish μ-Bench y del 4,44% en FLEURS Turkish. El checkpoint descargable es la version V41.
-
-El modelo es relevante para desarrolladores que necesitan dictado, subtitulado o transcripcion por lotes en turco con latencia baja y despliegue local. Se distribuye con licencia Apache 2.0, pesos en safetensors (6,5 GB de repositorio) y conversiones a CT2, GGML y MLX, ademas de un kit de integracion para clientes locales y APIs compatibles con OpenAI.
+La version actual del repositorio es el checkpoint `v41-turbo-rc1`, considerado legacy por el autor. El modelo V48 vigente, junto con su exportacion ONNX para Android/iOS y una variante MLX 4-bit, se distribuye desde el repositorio `darkem0/whisperturbo-fp`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Large-v3 Turbo: 32 capas de encoder, 4 capas de decoder) |
+| Arquitectura | Whisper (encoder-decoder transformer para speech-to-text) |
 | Parametros totales | 808.878.080 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como contexto textual; procesa audio en fragmentos de 30 segundos |
-| Tipos de cuantizacion | FP16, CT2 FP16, GGML, MLX FP16 (segun formatos publicados) |
-| Idiomas soportados | Turco (tr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, CT2, GGML, MLX |
+| Longitud de contexto | no disponible (ventana de audio de 30 segundos propia de Whisper) |
+| Tipos de cuantizacion | FP16 (safetensors, CTranslate2 FP16, MLX FP16); GGML en `formats/ggml/ggml-model.bin`; variante MLX 4-bit en el repositorio V48 |
+| Idiomas soportados | Turco (`tr`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, CTranslate2, GGML, MLX |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino de `openai/whisper-large-v3-turbo`, un transformer encoder-decoder de Whisper con 808.878.080 parametros en FP16. La variante "turbo" de Whisper Large-v3 reduce el numero de capas del decoder respecto a `whisper-large-v3`, lo que acelera la inferencia manteniendo una calidad cercana, y es la base sobre la que se ha realizado el ajuste en turco.
 
-El modelo hereda la arquitectura Whisper Large-v3 Turbo de OpenAI: un encoder de 32 capas y un decoder de 4 capas que procesa audio en ventanas de 30 segundos. Esta reduccion del decoder respecto a Large-v3 (32 capas) es la clave del rendimiento del Turbo, que mantiene calidad cercana al modelo grande con mucho menor coste de decodificacion. El fine-tune se ha realizado sobre el checkpoint `openai/whisper-large-v3-turbo` para especializarlo en turco.
-
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La evaluacion reportada usa el normalizador Balbal sobre 846 clips del Turkish μ-Bench y 743 clips de FLEURS Turkish, con mediciones de velocidad en Transformers FP16/SDPA, batch 12, beam 1 y fragmentos de 30 segundos, incluyendo decodificacion con FFmpeg y mediana de tres ejecuciones en caliente.
+No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales del ajuste fino. El autor empaqueta el modelo en cuatro formatos de runtime (safetensors, CTranslate2, GGML y MLX) para cubrir distintos entornos de despliegue.
 
 ## Capacidades
-
-- Transcripcion de voz a texto en turco con marcas de tiempo opcionales (flag `--timestamps` en el quickstart).
-- Reconocimiento de habla continua en fragmentos de 30 segundos con procesamiento por lotes.
-- Integracion con herramientas de dictado y subtitulado: Handy, OpenWhispr y OBS LocalVocal.
-- Flujos de voz en tiempo real mediante Pipecat, LiveKit, WhisperX, Open WebUI, Home Assistant y MCP.
-- API local compatible con OpenAI para su uso desde clientes Node.js y .NET.
-- Conversion a formatos de ejecucion ONNX Runtime, OpenVINO, MLX y WhisperKit.
-- Despliegue en CPU mediante los formatos CT2 FP16 y GGML verificados en Linux.
-- No se documentan capacidades de vision, audio generativo ni tool calling mas alla de la API de transcripcion.
+- Reconocimiento automatico del habla (ASR) y transcripcion speech-to-text en turco.
+- Inferencia local y en tiempo real gracias al empaquetado en CTranslate2 (`faster-whisper`), GGML (`whisper.cpp`) y MLX.
+- Compatibilidad con el pipeline `automatic-speech-recognition` de Hugging Face Transformers.
+- Soporte de filtrado VAD (`vad_filter=True`) en `faster-whisper` para segmentar audio.
+- Integraciones listas para agentes y asistentes: servidor MCP STT, configuracion de Claude/Cursor MCP, OpenCode Voice, LiveKit Agent, Pipecat, Home Assistant/Wyoming, OpenAI Node SDK y WebGPU via `transformers.js`.
+- Descubrimiento para agentes mediante `llms.txt` y `mcp-stt-metadata.json`.
+- No se mencionan capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso; el modelo es exclusivamente de transcripcion.
 
 ## Casos de uso
-
-- Dictado por voz en local: el modelo transcribe audio de microfono en tiempo real en una GPU de consumo, adecuado para herramientas de escritura asistida con Handy u OpenWhispr y sin enviar audio a la nube.
-- Generacion de subtitulos para video: con marcas de tiempo y velocidades superiores a 250x tiempo real en GPUs consumer, permite subtitular grabaciones largas en minutos y en lote.
-- Transcripcion por lotes de archivos de audio: el procesamiento con batch 12 y fragmentos de 30 segundos hace viable convertir archivos de entrevistas o reuniones en texto de forma masiva.
-- Asistentes de voz integrados: la API local compatible con OpenAI y las recetas para Pipecat y LiveKit permiten montar pipelines de voz conversacionales en turco sobre infraestructura propia.
-- Automatizacion del hogar: la integracion con Home Assistant permite comandos de voz en turco procesados localmente, con baja latencia y sin dependencia de servicios externos.
-- Analisis de llamadas y atencion al cliente: la transcripcion rapida de grabaciones permite alimentar sistemas de analitica de conversaciones en turco con WER en torno al 11% en el benchmark interno.
-- Investigacion en ASR: el checkpoint y sus formatos de conversion sirven como base para experimentos de ajuste fino o evaluacion comparativa en turco.
+- Transcripcion de reuniones y llamadas en turco: el modelo convierte audio en texto con el pipeline de Transformers o `faster-whisper`, adecuado para actas automaticas y subtitulado.
+- Subtitulado en tiempo real: el formato CTranslate2 con `compute_type="float16"` y el uso de VAD permiten transcripcion de baja latencia en streaming.
+- Asistentes de voz integrados en agentes: los ejemplos de LiveKit Agent, Pipecat y MCP STT Server permiten conectar el modelo como capa de entrada de voz en pipelines de agentes conversacionales.
+- Automatizacion del hogar: la integracion con Home Assistant/Wyoming permite comandos de voz en turco para domotica local.
+- Despliegue en dispositivos con poca VRAM: el formato GGML para `whisper.cpp` y la variante MLX 4-bit (en el repo V48) habilitan inferencia en CPU y Apple Silicon.
+- Aplicaciones web en el navegador: el ejemplo WebGPU con `transformers.js` permite transcripcion en cliente sin servidor.
+- Procesamiento de audio en produccion: la compatibilidad con el OpenAI Node SDK facilita integrar la transcripcion en servicios backend existentes.
 
 ## Benchmarks y rendimiento
-
-| Benchmark | Resultado | Condiciones |
-|---|---|---|
-| Turkish μ-Bench | 11,11% WER / 5,02% CER | 846 clips, normalizador Balbal |
-| FLEURS Turkish | 4,44% WER / 1,44% CER | 743 clips, normalizador Balbal |
-| Throughput RTX 5070 Ti | 323,3x tiempo real | FP16/SDPA, batch 12, beam 1, audio de 540 s |
-| Throughput RTX 4070 SUPER | 257,8x tiempo real | FP16/SDPA, batch 12, beam 1, audio de 540 s |
-
-El autor compara con un checkpoint separado V43 de Large-v3, que obtiene 10,99% WER / 4,91% CER en Turkish μ-Bench y 4,15% / 1,46% en FLEURS Turkish. No se han publicado resultados en la informacion disponible para benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita; con 808,9 M de parametros, la inferencia en FP16 requiere aproximadamente 1,6 GB para los pesos, mas memoria para activaciones y lotes.
-- GPU recomendadas: RTX 5070 Ti y RTX 4070 SUPER son las validadas por el autor con las cifras de throughput publicadas; cualquier GPU con suficiente VRAM para FP16 deberia funcionar.
-- GPU de consumo: si, cabe en GPUs consumer modernas; tambien hay formatos CT2 FP16 y GGML verificados en CPU Linux.
-- Opciones de despliegue: Transformers, faster-whisper (CT2), llama.cpp/GGML, MLX, ONNX Runtime, OpenVINO, WhisperKit, Docker Compose para la API local y servidores compatibles con OpenAI.
-- Latencia y throughput: 323,3x tiempo real en RTX 5070 Ti y 257,8x en RTX 4070 SUPER con batch 12, beam 1 y fragmentos de 30 segundos, incluyendo decodificacion FFmpeg.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 808.878.080 parametros en FP16 el peso ronda los 1,6 GB, por lo que la inferencia en FP16 requiere aproximadamente 2-3 GB de VRAM segun el runtime.
+- GPU recomendadas: no se especifican modelos concretos; el autor menciona soporte para CUDA en `faster-whisper` y Transformers, y Apple Silicon para MLX.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4 GB o mas de VRAM en FP16; el tag `low-vram` sugiere optimizacion para entornos modestos.
+- Opciones de despliegue: Transformers, `faster-whisper` (CTranslate2), `whisper.cpp` (GGML), `mlx-whisper` (Apple Silicon) y `transformers.js` (WebGPU).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-large-v3-turbo-turkish (este) | 808,9 M | fragmentos de 30 s | Turco | Apache 2.0 | Fine-tune ASR turco |
-| openai/whisper-large-v3-turbo | no disponible en la informacion | fragmentos de 30 s | Multilingue | Apache 2.0 | Modelo base multilingue |
-| whisper-large-v3 (V43 citado) | no disponible en la informacion | fragmentos de 30 s | Multilingue | Apache 2.0 | Checkpoint Large-v3 comparado por el autor |
+| darkem0/whisper-large-v3-turbo-turkish | 808.878.080 | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| openai/whisper-large-v3-turbo (base) | 808.878.080 | no disponible | no disponible | MIT/Apache-2.0 (segun repo) | Hugging Face |
+| darkem0/whisperturbo-fp (V48) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a los modelos mencionados en la informacion disponible; no se aportan datos de otros sistemas ASR especializados en turco.
+El modelo comparte arquitectura y numero de parametros con su base `openai/whisper-large-v3-turbo`, diferenciandose por el ajuste fino en turco y el empaquetado multi-formato. El autor indica que el V48 de `whisperturbo-fp` es la version vigente frente a este checkpoint legacy.
 
 ## Limitaciones y advertencias
-
-- El modelo esta especializado exclusivamente en turco; no se garantiza su comportamiento en otros idiomas.
-- El WER del 11,11% en Turkish μ-Bench indica un margen de error apreciable en audio dificil (ruido, acentos, dominio especializado).
-- Riesgo de alucinacion en segmentos de silencio o audio de baja calidad, comun en modelos Whisper.
-- No se documentan sesgos especificos ni la composicion del dataset de entrenamiento, lo que limita la evaluacion de riesgos.
-- Las cifras de velocidad y precision fueron medidas por el autor en condiciones concretas (FP16, batch 12, beam 1) y pueden no reproducirse en otros entornos.
-- La validacion en Apple Metal del formato MLX esta pendiente segun la model card.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden imponer condiciones adicionales no detalladas.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; se trata de una publicacion reciente con validacion externa limitada.
+- Es un checkpoint legacy (`v41-turbo-rc1`); el autor recomienda el modelo V48 de `whisperturbo-fp` para nuevos despliegues.
+- El modelo esta especializado exclusivamente en turco; no se garantiza calidad en otros idiomas.
+- No se han publicado benchmarks que permitan verificar la mejora frente al modelo base.
+- Riesgo de alucinacion propio de los modelos Whisper en audio ruidoso o silencios; se recomienda usar VAD.
+- La licencia Apache-2.0 permite uso comercial, pero deben respetarse `LICENSE`, `NOTICE` y `OPENAI-MIT-LICENSE.txt` incluidos en el repositorio.
+- La variante MLX FP16 de este repositorio legacy solo es valida para la version v41.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish
+- Hugging Face: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Comparativa y puntuaciones: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/blob/main/evidence/fp-v41-balbal-normalized.json
-- Mediciones RTX 5070 Ti: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/blob/main/evidence/v41-long-5070-ti.json
-- Mediciones RTX 4070 SUPER: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/blob/main/evidence/v41-long-4070-super.json
-- Guia de integraciones: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/tree/main/integration-kit/docs/integrations/README.md
-- Recetas de conversion de formatos: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/tree/main/integration-kit/formats/README.md
-- Despliegue de API local: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/tree/main/integration-kit/deploy/README.md
-- ZIP de inicio rapido: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/resolve/main/downloads/whisper-tr-turbo-one-click.zip
-- Formatos CT2 FP16: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/tree/main/formats/ct2-fp16
-- Formatos GGML: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/tree/main/formats/ggml
-- Formatos MLX FP16: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/tree/main/formats/mlx-fp16
-- LinkedIn del autor: https://www.linkedin.com/in/emre-aslan-626584223/
+- Repositorio V48 vigente: https://huggingface.co/darkem0/whisperturbo-fp
+- Muestra de audio: https://huggingface.co/darkem0/whisper-large-v3-turbo-turkish/resolve/main/sample_tr.wav

@@ -66,11 +66,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models running on Jan - Hugging Face",
-      "url": "https://huggingface.co/models?apps=jan&p=89&sort=trending",
-      "snippet": "Featherless AI · Fireworks · fal · Cohere · Together AI · CoreWeave. + 12 + 14 + 13 ... benANONYMOUS/Qwen-4-56B-A3B-Uncensored-GGUF.MLX. 36B • Updated 4 days ago ..."
-    }
-  ]
+  "sources": []
 }

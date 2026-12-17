@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-GGUF-Q4_K_M",
   "created_at": "2026-12-16T07:27:54.000Z",
-  "updated_at": "2026-12-16T07:29:51.000Z",
+  "updated_at": "2026-12-16T11:13:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",

@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Arkon-AoM Ultra 0.8 es un motor de ajedrez experimental desarrollado por Convergent-ch, publicado en Hugging Face como parte de la familia Arkon. No es un modelo de lenguaje: se trata de una red neuronal de evaluación y política de movimientos para ajedrez, con 20.202.322 parámetros en su red base congelada (Arkon 0.5 Ultra) más 131.327 parámetros en siete cabezas especialistas entrenadas. Su relevancia radica en la arquitectura de "Input-Divisors" que enruta cada posición a diez roles especialistas según el tipo de pieza, combinando una política base con cabezas de ranking de movimientos.
+Arkon-AoM Ultra 0.8 es un motor de ajedrez experimental desarrollado por Convergent (Convergent-ch), perteneciente a su familia Arkon. No es un modelo de lenguaje, sino una red neuronal orientada a la seleccion de jugadas en ajedrez, empaquetada en formato `safetensors` y etiquetada para PyTorch y game-playing. Su diseno combina una red base congelada (Arkon 0.5 Ultra, de 20.202.322 parametros) con siete cabezas especialistas de ranking de jugadas (131.327 parametros en total) y dos "Input-Divisors" que enrutan las posiciones hacia diez roles especialistas.
 
-El sistema emplea una búsqueda alpha-beta con límite temporal sobre un conjunto de candidatos generado por las cabezas especialistas, una de las cuales está dedicada específicamente a movimientos de mate. La red base está congelada y solo se entrenan las cabezas, lo que reduce drásticamente el coste de entrenamiento respecto a un motor neuronal completo.
+El componente diferencial es la arquitectura de mezcla de especialistas (AoM, Arkon of Mixture): la reina, el caballo y el rey disponen cada uno de dos roles que comparten cabeza, mientras que el resto de tipos de pieza tienen un rol propio. La primera divisor prioriza tipos de pieza segun la politica base de jugadas; la segunda anade candidatos en posiciones inciertas y cuando el rey esta en jaque. Sobre ese conjunto de candidatos se ejecuta una busqueda alfa-beta con limite de tiempo para elegir la jugada final.
 
-Es un proyecto de nicho, con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados. Su interés es fundamentalmente técnico y experimental: demuestra una estrategia de especialización modular sobre un motor base existente, aunque carece de rating Elo establecido y de benchmarks públicos frente a motores consolidados como Stockfish.
+Su relevancia actual es limitada pero tecnica: es un ejemplo abierto de hibridacion entre una red de politica entrenada con etiquetas de Stockfish 18 y una busqueda clasica, con un paquete de juego humano contra la maquina que funciona en CPU y sin conexion. No hay Elo establecido ni evaluacion a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de política/evaluación para ajedrez con dos Input-Divisors y enrutamiento a diez roles especialistas; red base congelada más siete cabezas de ranking de movimientos |
-| Parametros totales | 20.202.322 (red base) + 131.327 (cabezas especialistas) = 20.333.649 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada es un tablero de ajedrez) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (model.safetensors y specialists.safetensors) |
+| Arquitectura | Red neuronal base congelada (Arkon 0.5 Ultra) mas siete cabezas especialistas de ranking de jugadas y dos Input-Divisors de enrutamiento (AoM) |
+| Parametros totales | 20.202.322 en la red base; 131.327 en las cabezas especialistas (20.333.649 en total) |
+| Parametros activos | No es MoE en sentido estricto; no disponible el numero de parametros activos por inferencia |
+| Longitud de contexto | No aplica (modelo de seleccion de jugadas en ajedrez); no disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | `safetensors` (`model.safetensors` y `specialists.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en torno a una red base congelada (Arkon 0.5 Ultra, 20.202.322 parámetros) sobre la que se entrenan siete cabezas de ranking de movimientos: una por cada tipo de pieza (seis) más una dedicada a movimientos de mate. El mecanismo de dos Input-Divisors enruta las posiciones a diez roles especialistas; el primer divisor prioriza tipos de pieza según la política base de movimientos, y el segundo añade candidatos en posiciones inciertas y cuando el rey está en jaque. Reina, caballo y rey cuentan con dos roles que comparten cabeza.
+La arquitectura se compone de dos niveles. En la base hay una red congelada de 20.202.322 parametros (Arkon 0.5 Ultra) que actua como extractor de representacion de la posicion. Sobre ella se entrenan siete cabezas de ranking de movimientos: una por cada tipo de pieza (peon, torre, alfil, dama, caballo, rey) y una adicional para jugadas de mate. La dama, el caballo y el rey tienen dos roles que comparten cabeza, lo que da diez roles especialistas en total. Los dos Input-Divisors deciden que roles se activan: el primero prioriza tipos de pieza segun la politica base de jugadas; el segundo incorpora candidatos adicionales en posiciones inciertas y cuando el rey esta en jaque.
 
-El entrenamiento de las cabezas utilizó etiquetas específicas por pieza generadas por Stockfish 18. No se especifica el volumen de datos de entrenamiento, la composición del dataset ni si hubo ajuste por refuerzo. La selección de movimiento final se realiza mediante búsqueda alpha-beta con límite temporal sobre el conjunto de candidatos producido por las cabezas especialistas. El paquete de juego incluye código del motor, interfaz de navegador y gráficos de piezas, y funciona en CPU sin conexión una vez instaladas las dependencias de Python.
+El entrenamiento de las cabezas usa etiquetas especificas por pieza generadas por Stockfish 18. La seleccion de jugada final no es puramente neuronal: sobre el conjunto de candidatos que proponen las cabezas se ejecuta una busqueda alfa-beta con limite de tiempo, lo que introduce un componente de busqueda clasico en el pipeline. El paquete de juego incluye el codigo del motor, la interfaz de navegador y los graficos de piezas; el ejecutable de Stockfish no es necesario para el modo humano contra Arkon. No se especifican el numero de tokens/posiciones de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RL o ajuste por preferencias.
 
 ## Capacidades
 
-- Juego de ajedrez completo mediante búsqueda alpha-beta con presupuesto de tiempo configurable (`--search-seconds`).
-- Generación de candidatos de movimiento mediante política base más cabezas especialistas por tipo de pieza.
-- Detección y priorización de movimientos de mate mediante cabeza dedicada.
-- Enrutamiento adaptativo a diez roles especialistas según la posición y el estado de jaque.
-- Interfaz web local (puerto por defecto 8805, configurable con `--port`) para partidas humano contra motor.
-- Ejecución en CPU y funcionamiento offline tras instalar dependencias de Python 3.10 o superior.
-- Visualización de qué roles contribuyeron a la respuesta en el tablero local.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step general ni capacidades multilingües: es un motor de ajedrez, no un modelo de lenguaje.
+- Seleccion de jugadas de ajedrez mediante ranking neuronal de movimientos y busqueda alfa-beta con presupuesto de tiempo.
+- Enrutamiento de posiciones a diez roles especialistas (dos Input-Divisors) con priorizacion por tipo de pieza y refuerzo de candidatos en posiciones inciertas o con rey en jaque.
+- Deteccion de jugadas de mate: dispone de una cabeza especifica de jugadas de mate.
+- Juego interactivo humano contra la maquina en el navegador, en modo local y sin conexion, sobre CPU.
+- Visualizacion de que roles contribuyeron a la respuesta en el tablero local.
+- Ajuste del presupuesto de busqueda por linea de comandos (`--search-seconds`) y del puerto (`--port`).
+- No dispone de generacion de texto, codigo, matematicas, vision, tool calling ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Análisis de posiciones de ajedrez en local: el motor evalúa posiciones y propone movimientos candidatos con búsqueda alpha-beta limitada por tiempo, útil para estudio sin conexión.
-- Entrenamiento de jugadores en detección de mates: la cabeza especialista de mate y los resultados reportados (12/12 en mate en uno y 12/12 en mate en dos) lo hacen adecuado para ejercicios tácticos.
-- Investigación sobre especialización modular en motores neuronales: la arquitectura de Input-Divisors y cabezas por tipo de pieza sirve como banco de pruebas para estudiar enrutamiento y política de movimientos.
-- Comparación de estrategias de búsqueda: permite contrastar el rendimiento de alpha-beta sobre candidatos especialistas frente a la política base de Arkon 0.5 Ultra.
-- Desarrollo de interfaces de ajedrez: el paquete incluye servidor web local y gráficos de piezas, reutilizables como base para prototipos de UI.
-- Experimentación educativa en CPU: al ejecutarse sin GPU y offline, es viable en entornos docentes o de laboratorio con hardware modesto.
-- Integración en pipelines de análisis por lotes: el motor puede invocarse por script para procesar posiciones con un presupuesto de tiempo fijo por movimiento.
+- Analisis de posiciones de ajedrez en local: el motor puede evaluar y proponer jugadas sobre CPU sin conexion, lo que permite usarlo en entornos aislados o sin GPU gracias a su tamano de 20,2 M de parametros.
+- Entrenamiento de jugadores principiantes e intermedios: el paquete de juego permite partidas humanas contra Arkon con interfaz de navegador y graficos de piezas incluidos, sin requisitos de red.
+- Investigacion en arquitecturas de mezcla de especialistas aplicadas a juegos: los dos Input-Divisors y los diez roles sobre una red congelada ofrecen un caso de estudio reproducible de enrutamiento condicional con cabezas compartidas.
+- Experimentos con busqueda hibrida: la combinacion de cabezas de ranking con alfa-beta a 0,25 s por jugada permite estudiar el compromiso entre politica neuronal y profundidad de busqueda.
+- Generacion de etiquetas y destilacion desde Stockfish: el pipeline de entrenamiento con etiquetas especificas por pieza de Stockfish 18 puede reutilizarse para destilar motores mas fuertes sobre redes mas pequenas.
+- Pruebas de problemas tacticos de mate: el motor resuelve problemas de mate en uno y mate en dos, lo que lo hace util como banco de pruebas de deteccion tactica en posiciones cortas.
+- Integracion como componente de un motor mayor: los pesos en `safetensors` permiten cargar la red base y las cabezas en PyTorch dentro de un pipeline propio de evaluacion o entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Evaluación local reportada por el autor (muestras pequeñas, sin Elo establecido):
+Evaluacion local publicada por el autor a 0,25 segundos por jugada:
 
 | Prueba | Arkon-AoM Ultra 0.8 | Arkon 0.5 Ultra |
 |---|---|---|
-| Partidas a 0,25 s por movimiento | 1 victoria, 2 tablas, 1 derrota | 1 victoria, 2 tablas, 1 derrota |
-| Mate en uno resuelto | 12/12 | 12/12 |
-| Mate en dos resuelto | 12/12 | 6/12 |
+| Partidas (0,25 s/jugada) | 1 victoria, 2 tablas, 1 derrota | 1 victoria, 2 tablas, 1 derrota |
+| Mate en uno | 12/12 | 12/12 |
+| Mate en dos | 12/12 | 6/12 |
+| Elo | No establecido | No establecido |
 
-No se han publicado resultados de benchmarks estándar (Elo, CCRL, TCEC) en la información disponible.
+El propio autor advierte de que son pruebas locales pequenas y de que aun no se ha establecido una puntuacion Elo. No hay resultados de benchmarks estandar (por ejemplo, pruebas de fuerza contra motores de referencia) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en modo CPU; el paquete de juego está diseñado para ejecutarse en CPU. Tamaño del repo: 0,2 GB.
-- GPU recomendadas: no disponible; no se documenta aceleración por GPU.
-- ¿Cabe en GPU de consumo? Los pesos (unos 20,3 M de parámetros en safetensors) caben holgadamente en cualquier GPU de consumo, pero no se documenta un backend GPU.
-- Opciones de despliegue: script propio `play_aom.py` con servidor web local (puerto 8805 por defecto); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un motor de ajedrez).
-- Latencia y throughput: presupuesto de búsqueda configurable por movimiento (por defecto no especificado; la evaluación usó 0,25 s por movimiento). No se reportan métricas de throughput.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 20,2 M de parametros en la red base y 131.327 en las cabezas, el modelo es muy pequeno y cabe holgadamente en memoria de CPU o en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el paquete de juego esta disenado para ejecutarse en CPU.
+- Cabe en GPU consumer: si, por el orden de magnitud del modelo (decenas de MB en punto flotante de 32 bits para la red base), aunque el autor no publica requisitos de VRAM.
+- Opciones de despliegue: el paquete de juego oficial (`Arkon-AoM-Ultra-0.8-play.zip`) con Python 3.10 o superior, `requirements.txt` y `play_aom.py`; interfaz web local en `http://127.0.0.1:8805/`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: el presupuesto de busqueda es configurable y por defecto se evalua a 0,25 segundos por jugada en las pruebas publicadas; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tipo | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Arkon-AoM Ultra 0.8 | 20,3 M (base + cabezas) | Motor de ajedrez neuronal con búsqueda alpha-beta | No aplica | 12/12 mate en dos; sin Elo | no disponible | Hugging Face |
-| Arkon 0.5 Ultra | 20,2 M | Motor de ajedrez neuronal (red base) | No aplica | 6/12 mate en dos; sin Elo | no disponible | Hugging Face (referenciado) |
-| Stockfish 18 | no disponible | Motor de ajedrez clásico (alpha-beta) | No aplica | Referencia de etiquetado; sin datos comparativos en la información | no disponible | Distribución propia |
+| Arkon-AoM Ultra 0.8 | Motor neuronal de ajedrez con busqueda alfa-beta | 20.333.649 (20.202.322 base + 131.327 cabezas) | No aplica | 12/12 mate en uno, 12/12 mate en dos; Elo no establecido | No disponible | Hugging Face (Convergent-ch) |
+| Arkon 0.5 Ultra | Red base de ajedrez (familia Arkon) | 20.202.322 | No aplica | 12/12 mate en uno, 6/12 mate en dos | No disponible | Incluida como red base en este repo |
+| Stockfish 18 | Motor clasico de ajedrez (referencia, no neuronal) | No disponible | No aplica | Referencia de fuerza; usado como fuente de etiquetas | No disponible en la informacion | No disponible en la informacion |
 
-No se dispone de datos de benchmarks comparativos estandarizados entre estos motores en la información proporcionada.
+No se dispone de datos de otros motores neuronales de ajedrez comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin rating Elo establecido: la evaluación se limita a cuatro partidas locales a 0,25 s por movimiento, muestra insuficiente para conclusions de fuerza de juego.
-- Licencia no declarada: no se especifica licencia para los pesos ni para el código, lo que impide confirmar el uso comercial. Los gráficos de piezas de Alexis Luengas tienen su propia licencia en `pieces/`.
-- Dependencia de Stockfish 18 para el etiquetado de entrenamiento: las cabezas especialistas heredan los sesgos y estilo de las etiquetas del motor de referencia.
-- Red base congelada: las mejoras dependen exclusivamente de las cabezas especialistas, lo que limita la capacidad de adaptación más allá de lo que permiten 131.327 parámetros.
-- Proyecto experimental y de nicho: cero descargas y cero likes en el momento de la consulta, sin comunidad ni soporte documentado.
-- Sin datos de sesgos, alucinación o limitaciones idiomáticas aplicables: no es un modelo de lenguaje.
-- Requiere Python 3.10 o superior y dependencias instaladas; el modo humano contra motor no necesita el ejecutable de Stockfish.
-- Sin cuantizaciones publicadas ni backend GPU documentado: el rendimiento en producción a mayor presupuesto de búsqueda no está caracterizado.
+- No hay puntuacion Elo establecida; la evaluacion publicada se limita a cuatro partidas y dos pruebas tacticas de doce posiciones cada una.
+- El modelo esta marcado como experimental por el autor, por lo que su robustez en partidas largas no esta demostrada.
+- No es un modelo de lenguaje: no soporta generacion de texto, codigo, vision, tool calling ni capacidades multilingues.
+- La licencia no esta disponible en los metadatos ni en la model card, lo que impide confirmar si el uso comercial esta permitido.
+- Los graficos de piezas de Alexis Luengas se distribuyen bajo la licencia incluida en `pieces/`, que puede imponer condiciones adicionales distintas de las de los pesos.
+- El rendimiento depende del presupuesto de busqueda (`--search-seconds`); las cifras publicadas corresponden a 0,25 segundos por jugada y no son extrapolables a otros ajustes.
+- El paquete de juego requiere Python 3.10 o superior y la instalacion de dependencias; el modo humano contra Arkon no necesita Stockfish, pero el pipeline de entrenamiento si depende de etiquetas generadas por Stockfish 18.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma por no tratarse de un modelo de lenguaje.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Arkon-AoM-Ultra-0.8
-- Paquete de juego completo (zip): https://huggingface.co/Convergent-ch/Arkon-AoM-Ultra-0.8/resolve/main/Arkon-AoM-Ultra-0.8-play.zip
-- Pesos base: https://huggingface.co/Convergent-ch/Arkon-AoM-Ultra-0.8/blob/main/model.safetensors
-- Cabezas especialistas: https://huggingface.co/Convergent-ch/Arkon-AoM-Ultra-0.8/blob/main/specialists.safetensors
-- Paper, blog o repositorio adicional: no disponible en la información proporcionada.
+- Paquete de juego completo: https://huggingface.co/Convergent-ch/Arkon-AoM-Ultra-0.8/resolve/main/Arkon-AoM-Ultra-0.8-play.zip
+- Pesos de la red base: `model.safetensors` (en el repositorio del modelo)
+- Pesos de las cabezas especialistas: `specialists.safetensors` (en el repositorio del modelo)
+- Graficos de piezas de Alexis Luengas: carpeta `pieces/` del paquete de juego

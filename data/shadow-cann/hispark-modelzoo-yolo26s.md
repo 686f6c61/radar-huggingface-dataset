@@ -2,79 +2,98 @@
 
 ## Resumen
 
-YOLO26s es un modelo de detección de objetos de tamaño pequeño perteneciente a la familia YOLO26 desarrollada por Ultralytics. Está diseñado para realizar detección en tiempo real en dispositivos de borde, ofreciendo un equilibrio entre precisión y eficiencia computacional. Este repositorio concreto, publicado por el usuario shadow-cann, actúa como un espejo del modelo dentro del ecosistema HiSilicon, con soporte específico para las NPU de la serie Hi3403V100 y el sistema operativo OpenHarmony.
+YOLO26s es un modelo de deteccion de objetos en tiempo real de la familia Ultralytics YOLO, en su variante "small", empaquetado y compilado para aceleradores NPU de HiSilicon. El repositorio `shadow-cann/hispark-modelzoo-yolo26s` es un espejo del catalogo de modelos del portal para desarrolladores de HiSilicon (HiSpark ModelZoo), publicado bajo la cuenta `shadow-cann`. No es un modelo de lenguaje: es un detector de objetos de vision por computador con 9,538 millones de parametros y 23,250 GFLOPs de coste computacional sobre entradas de 640x640.
 
-El modelo cuenta con aproximadamente 9,5 millones de parámetros y una carga computacional de 23,25 GFLOPs para entradas de 640x640 píxeles. Se distribuye tanto en formato ONNX (modelo fuente) como en formato OM compilado para NPU de HiSilicon, con cuantizaciones A8W8 y FP16. Su relevancia actual radica en la creciente demanda de soluciones de visión por computador desplegables en hardware de bajo consumo, especialmente en el contexto de dispositivos IoT y sistemas embebidos basados en OpenHarmony.
+El interes practico del repositorio no reside en el algoritmo YOLO en si, sino en los artefactos ya compilados (`.om`) para tres configuraciones de hardware: Hi3403V100 con motor SVP_NNN y NNN, y Hi3516CV610 con SVP_NNN. Esto permite desplegar deteccion en tiempo real sobre OpenHarmony y Linux en dispositivos con NPU HiSilicon sin pasar por el proceso de conversion y compilacion desde PyTorch.
 
-La documentación oficial del modelo está en chino, y el repositorio incluye además un paquete de recursos adicionales para el entorno de desarrollo SVP_NNN. Aunque no se proporcionan detalles sobre el entrenamiento, el modelo hereda las capacidades de la familia YOLO26 de Ultralytics, que soporta múltiples tareas de visión, aunque esta variante específica se centra en la detección de objetos.
+La relevancia es acotada: el modelo esta pensado para evaluacion y estudio, y el propio autor indica que cualquier integracion en producto requiere contactar con el titular original para obtener licencia comercial. El repositorio tiene 0 descargas y 0 likes, y el tamano total es de 0,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional para deteccion de objetos (familia YOLO26) |
-| Parametros totales | 9.538M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision, entrada de imagen 640x640) |
-| Tipos de cuantizacion | A8W8, FP16 (en formato OM compilado para NPU) |
-| Idiomas soportados | No aplica (modelo de vision); documentacion en chino |
-| Licencia | No disponible en la ficha; referencia a la licencia de Ultralytics (https://github.com/ultralytics/ultralytics/blob/main/LICENSE) |
-| Formato de pesos | ONNX (modelo fuente), OM (compilado para NPU HiSilicon) |
+| Arquitectura | Red neuronal convolucional de deteccion de objetos (familia Ultralytics YOLO, variante small) |
+| Parametros totales | 9,538 M (9.538M segun la model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen 640x640) |
+| Tipos de cuantizacion | A16W8 (activaciones 16 bits, pesos 8 bits) y FP16, segun artefacto compilado |
+| Idiomas soportados | zh (etiqueta declarada en el repositorio; no aplica a un detector de imagenes) |
+| Licencia | no disponible en el repositorio; referencia a la licencia de Ultralytics (AGPL-3.0 en el enlace proporcionado) |
+| Formato de pesos | `.om` (modelo compilado para NPU HiSilicon); framework de origen PyTorch |
+
+Datos adicionales de la model card:
+
+| Parametro | Valor |
+|---|---|
+| Coste computacional | 23,250 GFLOPs |
+| Resolucion de entrada | 640x640 |
+| Plataformas de computo | Hi3403V100 SVP_NNN, Hi3403V100 NNN, Hi3516CV610 |
+| Sistemas operativos soportados | OpenHarmony, Linux |
+| Categoria | Vision por computador / deteccion |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta de YOLO26s no se detalla en la informacion proporcionada. Se sabe que pertenece a la familia YOLO26 de Ultralytics, que segun la documentacion oficial ofrece modelos unificados, en tiempo real y de extremo a extremo para diversas tareas de vision. Esta variante concreta esta optimizada para deteccion de objetos con una entrada de 640x640 píxeles.
+La model card describe YOLO26s como un modelo de deteccion de objetos de la serie Ultralytics YOLO, en variante small, orientado a deteccion en tiempo real en dispositivos de borde. No se proporciona detalle sobre la arquitectura interna concreta (bloques, neck, cabeza de deteccion), ni sobre el dataset de entrenamiento, el numero de tokens o imagenes vistas, ni sobre si se aplicaron tecnicas de ajuste como RLHF o DPO, que en cualquier caso no aplican a un detector.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens (al ser un modelo de vision no aplica), ni sobre el uso de tecnicas como RLHF o DPO. El modelo se distribuye compilado para la NPU Hi3403V100 de HiSilicon, lo que indica un proceso de cuantizacion y optimizacion especifico para ese hardware. El repositorio incluye tanto el modelo ONNX original como el modelo OM compilado, ademas de un paquete de recursos para el entorno de desarrollo SVP_NNN.
+La informacion tecnica disponible se limita a las metricas de coste: 9,538 M de parametros, 23,250 GFLOPs y entrada de 640x640. Los artefactos distribuidos son modelos compilados (`.om`) para los motores NPU de HiSilicon, en dos precisiones: A16W8 para las variantes SVP_NNN de Hi3403V100 y Hi3516CV610, y FP16 para la variante NNN de Hi3403V100. No se documenta en la informacion disponible ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Deteccion de objetos en tiempo real: el modelo identifica y localiza objetos dentro de imagenes de 640x640 píxeles, con una carga computacional de 23,25 GFLOPs.
-- Compatibilidad con hardware de borde: esta compilado para NPU de HiSilicon (Hi3403V100) y tambien puede ejecutarse mediante ONNX en otros entornos.
-- Soporte para OpenHarmony y Linux: el modelo esta preparado para desplegarse en sistemas operativos embebidos y de proposito general.
-- Integracion con el ecosistema Ultralytics: al ser parte de la familia YOLO26, hereda la capacidad de ser utilizado con las herramientas de entrenamiento e inferencia de Ultralytics.
-- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso, ni procesamiento de lenguaje natural, ya que es un modelo puramente visual.
+- Deteccion de objetos en imagenes de 640x640 con un coste de 23,250 GFLOPs por inferencia.
+- Inferencia en tiempo real sobre NPU HiSilicon (Hi3403V100 y Hi3516CV610) mediante artefactos `.om` precompilados.
+- Ejecucion en OpenHarmony y Linux.
+- Cuantizacion A16W8 y FP16 ya aplicada en los binarios distribuidos.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision multimodal, tool calling, agentes ni modo de razonamiento extendido.
+- No se documenta soporte multilingue relevante; la etiqueta `zh` del repositorio no tiene implicacion funcional en un detector de imagenes.
 
 ## Casos de uso
 
-- Vigilancia perimetral en instalaciones industriales: el modelo puede detectar intrusiones o movimientos anomalos en tiempo real, ejecutandose en camaras con NPU de HiSilicon gracias a su bajo consumo y su compilacion para ese hardware.
-- Control de calidad en lineas de produccion: permite identificar defectos o piezas ausentes en imagenes de productos, con una latencia adecuada para procesos de fabricacion automatizados.
-- Conteo de personas o vehiculos en espacios publicos: su tamano reducido y su eficiencia computacional lo hacen apto para desplegarse en dispositivos de borde que procesan video continuo.
-- Robotica movil y navegacion autonoma: el modelo puede usarse para detectar obstaculos u objetos relevantes en el entorno, integrándose en sistemas embebidos con OpenHarmony.
-- Inspeccion de infraestructuras: deteccion de grietas, corrosión o elementos danados en imagenes capturadas por drones o camaras fijas, con la posibilidad de ejecutarse en el propio dispositivo.
-- Agricultura de precision: identificacion de frutos, plagas o malezas en imagenes de cultivos, aprovechando la portabilidad del modelo a hardware de bajo coste.
+- Deteccion de objetos en dispositivos de borde con OpenHarmony: el modelo se carga como `.om` en el motor NPU del SoC y ejecuta inferencia local sobre flujo de camara, sin depender de la nube, gracias a los 23,250 GFLOPs y a la cuantizacion A16W8.
+- Vigilancia y videovigilancia industrial: integracion en camaras IP o unidades de vision con Hi3516CV610 para detectar presencia, intrusion o conteo de personas en tiempo real.
+- Automatizacion de linea de produccion: inspeccion visual de piezas sobre Hi3403V100 en configuracion NNN con FP16, donde la precision de la inferencia es critica para descartar falsos positivos.
+- Robotica movil y drones: deteccion de obstaculos a bordo con latencia baja al ejecutarse en la NPU local en lugar de en CPU o GPU externa.
+- Sistemas de conteo y analitica de aforo: procesamiento de video en el propio dispositivo para obtener conteos sin enviar imagenes a servidores externos, lo que reduce el consumo de ancho de banda y las implicaciones de privacidad.
+- Evaluacion y prototipado de pipelines de vision en HiSilicon: el repositorio sirve como referencia para comparar el rendimiento de A16W8 frente a FP16 en el mismo hardware antes de decidir la configuracion de despliegue.
+- Educacion e investigacion: la model card indica explicitamente que el modelo es solo para aprendizaje; es adecuado para practicas de despliegue de modelos en NPU y estudio de compilacion de grafos para aceleradores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se proporcionan metricas como mAP, precision, recall ni comparaciones con otros modelos en la ficha del repositorio ni en los enlaces consultados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision (mAP, recall, precision) ni de latencia o throughput para ninguna de las configuraciones de hardware.
 
 ## Requisitos de hardware
 
-- El modelo esta compilado para la NPU Hi3403V100 de HiSilicon, en sus variantes SVP_NNN y NNN, lo que permite su ejecucion en dispositivos con ese chip.
-- Tambien se distribuye en formato ONNX, por lo que puede ejecutarse en GPUs, CPUs o aceleradores que soporten este formato, aunque no se especifican requisitos minimos de VRAM o memoria.
-- Dado su tamano (9,5M parametros) y su carga computacional (23,25 GFLOPs), es razonable esperar que quepa en GPUs de consumo como una RTX 3060 o superiores, pero no se dispone de datos confirmados.
-- Para despliegue, se puede utilizar el runtime de ONNX (ONNX Runtime) o el entorno de compilacion de HiSilicon para el formato OM. No se mencionan herramientas como vLLM, llama.cpp u Ollama, que son tipicas de modelos de lenguaje.
-- No se proporcionan datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible. El modelo se distribuye para NPU HiSilicon, no para GPU, por lo que la magnitud relevante es la memoria del acelerador y no la VRAM.
+- GPU recomendadas: no aplica; los artefactos `.om` estan compilados para Hi3403V100 (SVP_NNN y NNN) y Hi3516CV610 (SVP_NNN).
+- Cabe en GPU consumer: no disponible; no se distribuyen pesos en formatos ejecutables en GPU (safetensors, GGUF, ONNX runtime) en este repositorio, aunque el tag `onnx` aparece en los metadatos del repositorio.
+- Opciones de despliegue: carga directa del artefacto `.om` en el runtime NPU de HiSilicon sobre OpenHarmony o Linux. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un detector de objetos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion comparativa con otros modelos en la documentacion proporcionada. Aunque YOLO26s pertenece a la familia YOLO de Ultralytics, no se ofrecen datos de rendimiento frente a YOLOv8s, YOLOv9s u otras variantes. Se recomienda consultar la documentacion oficial de Ultralytics para obtener comparativas actualizadas.
+| Modelo | Parametros | Entrada | Coste | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YOLO26s (este repositorio) | 9,538 M | 640x640 | 23,250 GFLOPs | no disponible en el repo; referencia a licencia de Ultralytics | Artefactos `.om` para NPU HiSilicon |
+| Otras variantes de la familia Ultralytics YOLO | no disponible | no disponible | no disponible | AGPL-3.0 (referencia del enlace proporcionado) | Pesos PyTorch en el repositorio upstream de Ultralytics |
+| Detectores de objetos para NPU HiSilicon del mismo ModelZoo | no disponible | no disponible | no disponible | no disponible | Catalogo HiSpark ModelZoo |
+
+No se dispone en la informacion proporcionada de datos de rendimiento de los modelos comparables, por lo que la comparativa se limita a parametros, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La documentacion del repositorio esta exclusivamente en chino, lo que puede dificultar su uso por parte de desarrolladores que no dominen ese idioma.
-- El modelo esta especializado en deteccion de objetos; no soporta otras tareas como segmentacion, clasificacion o estimacion de pose, aunque la familia YOLO26 en general si las ofrece.
-- No se especifica el dataset de entrenamiento, por lo que se desconocen posibles sesgos en la deteccion de ciertas clases o condiciones de iluminacion.
-- La licencia no esta claramente indicada en la ficha; la referencia apunta a la licencia de Ultralytics, que suele ser AGPL-3.0, pero no se confirma su aplicacion a este mirror concreto. Es necesario verificar los terminos antes de un uso comercial.
-- El modelo esta optimizado para la NPU Hi3403V100; su rendimiento en otros hardware puede variar y no se garantiza la misma eficiencia.
-- No se proporcionan garantias de soporte ni mantenimiento por parte del autor del mirror.
+- Licencia: el repositorio no declara licencia propia; la model card remite a la licencia de Ultralytics (AGPL-3.0 en el enlace proporcionado) y advierte de que el modelo es solo para estudio y que su integracion en producto requiere contactar con el autor original para obtener licencia comercial.
+- Los nombres de fichero incluyen la advertencia de que el material es solo para aprendizaje y evaluacion, y que el uso comercial requiere compra de autorizacion.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de falsos positivos y falsos negativos propios de cualquier detector de objetos; no se publican metricas de precision que permitan acotarlo.
+- La cuantizacion A16W8 puede degradar la precision frente a FP16; no se documenta la magnitud de esa degradacion.
+- El repositorio es un espejo de un portal de terceros, con 0 descargas y 0 likes; no hay evidencia de validacion por parte de la comunidad.
+- Los artefactos estan compilados para versiones concretas de NPU (Hi3403V100, Hi3516CV610); no son portables a otras plataformas sin recompilacion.
+- La etiqueta de idioma `zh` no implica capacidades linguisticas; el modelo no procesa texto.
+- No se documenta el dataset de entrenamiento ni posibles sesgos en las clases detectadas.
+- El campo `pipeline` del repositorio esta vacio, lo que dificulta la integracion automatica en herramientas que dependen de esa metadata.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/shadow-cann/hispark-modelzoo-yolo26s
-- Portal de HiSilicon (ficha original): https://gitbubble.github.io/hisilicon-developer-portal-mirror/model-detail.html?id=kmrpc00gts00
+- Ficha del portal HiSilicon: https://gitbubble.github.io/hisilicon-developer-portal-mirror/model-detail.html?id=kuhsoe9kts00
 - Repositorio upstream en GitCode: https://gitcode.com/HiSpark/modelzoo/blob/master/samples/samples_GPL/built-in/yolo26s
-- Documentacion oficial de Ultralytics YOLO26: https://docs.ultralytics.com/models/yolo26
-- Repositorio GitHub de Ultralytics YOLO26: https://github.com/ultralytics/yolo26
-- Pagina del modelo YOLO26s en Ultralytics Platform: https://platform.ultralytics.com/liaoyutao/yolo26/yolo26s
-- Licencia de referencia (Ultralytics): https://github.com/ultralytics/ultralytics/blob/main/LICENSE
+- Referencia de licencia de Ultralytics: https://github.com/ultralytics/ultralytics/blob/main/LICENSE

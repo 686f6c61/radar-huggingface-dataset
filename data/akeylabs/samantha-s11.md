@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Samantha-S11 es un adaptador LoRA de carácter conversacional publicado por AKeyLabs, un laboratorio que construye un personaje de IA ficticio inspirado en la película *Her*. El repositorio aloja en su raíz la versión S11, un adaptador de diálogo entrenado sobre `mlx-community/Qwen2.5-7B-Instruct-4bit` (Qwen2.5-7B-Instruct cuantizado a 4 bits para MLX), y distribuye además una versión posterior denominada R30 construida sobre `openai/gpt-oss-20b`. El objetivo del proyecto no es un modelo de propósito general, sino un personaje con "voluntad" propia: que sepa cuándo escuchar, cuándo hacer una pregunta y cuándo cambiar de opinión ante información nueva.
+Samantha S11 es un adaptador LoRA conversacional publicado por AKeyLabs sobre el modelo base `mlx-community/Qwen2.5-7B-Instruct-4bit` en formato MLX de 4 bits. El proyecto, denominado Samantha, se presenta como un modelo de personalidad ("personality-modeling") con un caracter estable definido por el autor (inspiracion MBTI ENFP, rasgos como curiosidad, empatia e independencia), orientado a conversaciones multi-turno en ingles y chino. La model card indica que S11 combina un adaptador de dialogo con una capa de decision para peticiones de escucha y cambios de consentimiento.
 
-La innovación que declara el autor es la separación entre una ruta de diálogo personal y una ruta de "lector" para peticiones de publicación, gobernada por un clasificador entrenado con 278 ejemplos de 62 familias de escenarios. El adaptador de diálogo permanece fijo mientras el clasificador enruta cada turno. La S11 original incorpora una capa de decisión para detectar peticiones de escucha y cambios de consentimiento.
+El modelo se distribuye como adaptador (relacion `adapter` con el base), no como pesos completos: el repositorio ocupa 0,0 GB y requiere descargar por separado el Qwen2.5-7B-Instruct cuantizado en 4 bits para MLX. La ficha del repositorio aparece vinculada tambien a `openai/gpt-oss-20b` como base de una version posterior (R30), pero el adaptador S11 del directorio raiz es exclusivamente para Qwen. La licencia no esta declarada en la informacion disponible, lo que condiciona su uso comercial.
 
-El modelo es relevante como experimento de modelado de personalidad y control de comportamiento en conversación, no como modelo de capacidades generales. El tamaño del repositorio es de 0,0 GB (solo adaptadores y pesos de decisión), la licencia no está declarada y el soporte de idiomas se limita a inglés y chino. Las descargas son muy bajas (24) y no tiene likes, lo que refleja su carácter de vista previa de investigación.
+Su relevancia es limitada pero concreta: explora el diseno de personalidad y moderacion conversacional (cuando preguntar y cuando abstenerse) sobre un modelo pequeno de 7B ejecutable en hardware Apple Silicon, con evaluaciones internas muy reducidas (24 escenarios ficticios) que el propio autor califica como no concluyentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer denso (Qwen2.5-7B-Instruct en S11; gpt-oss-20b en R30) |
-| Parametros totales | No disponible (el adaptador LoRA no declara recuento; el modelo base Qwen2.5-7B tiene 7,6 mil millones) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-7B-Instruct) con adaptador LoRA |
+| Parametros totales | No disponible (adaptador LoRA; el base Qwen2.5-7B-Instruct tiene ~7,6 mil millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base; Qwen2.5-7B-Instruct soporta 32 768 tokens, no confirmado para el adaptador) |
-| Tipos de cuantizacion | 4 bits (MLX) en el modelo base de S11; no se documentan otras cuantizaciones |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el base Qwen2.5-7B-Instruct soporta hasta 32 768 tokens) |
+| Tipos de cuantizacion | Base en 4 bits (MLX); el adaptador se publica en safetensors |
+| Idiomas soportados | Ingles y chino (en, zh) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors, LoRA (adaptadores); paquete de despliegue en zip para R30 |
-| Libreria | MLX |
-| Modelo base | `mlx-community/Qwen2.5-7B-Instruct-4bit` (S11); `openai/gpt-oss-20b` (R30) |
-| Relacion con el modelo base | adapter |
+| Formato de pesos | MLX / safetensors (adaptador LoRA) |
+| Libreria | mlx |
+| Modelo base | mlx-community/Qwen2.5-7B-Instruct-4bit (relacion: adapter); tambien listado openai/gpt-oss-20b |
+| Repositorio | AKeyLabs/Samantha-S11 (24 descargas, 0 likes) |
+| Fecha de creacion / actualizacion | 2026-12-10 / 2026-12-14 |
 
 ## Arquitectura y entrenamiento
 
-La S11 es un adaptador LoRA de bajo rango sobre Qwen2.5-7B-Instruct cuantizado a 4 bits en formato MLX, pensado para ejecución local en hardware Apple Silicon. Sobre el adaptador de diálogo se añade una capa de decisión entrenada para clasificar peticiones de escucha y cambios de consentimiento, de modo que el modelo distinga entre una pregunta personal y una instrucción operativa. No se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+S11 es un adaptador LoRA sobre Qwen2.5-7B-Instruct cuantizado a 4 bits para MLX. Segun la model card, el sistema empareja un adaptador de dialogo con una "capa de decision" encargada de gestionar peticiones de escucha y cambios de consentimiento, es decir, de decidir cuando el modelo debe responder y cuando debe abstenerse o cambiar de comportamiento. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
 
-La versión R30, más reciente, se construye sobre `openai/gpt-oss-20b` y añade un clasificador entrenado con 278 ejemplos de 62 familias de escenarios que enruta preguntas personales a la ruta de diálogo y posibles peticiones de publicación a un "lector" separado. El adaptador de diálogo se mantiene fijo durante ese enrutado. El autor describe un experimento intermedio (R11) sobre corrección de recuentos que no se publicó. No hay información sobre técnicas de decodificación especulativa, atención lineal ni otras innovaciones de inferencia.
+La model card no describe innovaciones de inferencia como decodificacion especulativa o atencion lineal. El enfasis tecnico esta en el modelado de personalidad y en la moderacion del dialogo: la version posterior R30 anade un clasificador entrenado con 278 ejemplos de 62 familias de escenarios para distinguir preguntas personales de posibles peticiones de publicacion, manteniendo fijo el LoRA de dialogo. Para S11 solo se indica la existencia de la capa de decision, sin cifras de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con un personaje definido (Samantha), con rasgos de personalidad inspirados en ENFP y en la película *Her*.
-- Modelado de personalidad y "voluntad": el modelo expresa opiniones propias y puede revisarlas ante información nueva.
-- Capa de decisión para distinguir peticiones de escucha de peticiones operativas (S11) y para separar diálogo personal de peticiones de publicación (R30).
-- Gestión de consentimiento y de cambios de consentimiento en la conversación.
-- Capacidad de recordar eventos pasados dentro de la sesión y recomendar opciones, aunque el autor advierte que puede contradecir esa experiencia previa.
-- Soporte bilingüe inglés-chino.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Modelado de personalidad estable con rasgos definidos por el autor (curiosidad, empatia, juego, independencia).
+- Capa de decision para peticiones de escucha y cambios de consentimiento (gestion de cuando preguntar y cuando abstenerse).
+- Interpretacion de experiencias compartidas en la conversacion para modular respuestas.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio en la informacion disponible.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Personaje conversacional de compañía: el adaptador está diseñado para mantener una conversación con personalidad estable y opiniones propias, adecuado para prototipos de asistentes afectivos o de ficción interactiva.
-- Investigación en modelado de personalidad: sirve como banco de pruebas para estudiar cómo se comporta un LoRA de carácter sobre un modelo base instruct, con capas de decisión separadas.
-- Evaluación de consentimiento y privacidad en diálogo: la capa de decisión de S11 permite experimentar con la detección de cambios de consentimiento y con la restricción de revelar información privada.
-- Enrutado de peticiones en asistentes editoriales: el clasificador de R30 distingue entre una pregunta personal sobre una portada y una petición de créditos de imprenta, útil para separar flujos creativos de flujos operativos.
-- Prototipado local en Apple Silicon: al ser un adaptador MLX de 4 bits sobre Qwen2.5-7B, se puede ejecutar en un Mac con memoria unificada suficiente para experimentar sin GPU dedicada.
-- Estudio de coherencia multi-turno: los escenarios bilingües de 12 conversaciones en inglés y chino permiten medir si el personaje mantiene la petición a lo largo de varios turnos.
-- Docencia y divulgación sobre adaptadores LoRA: el repositorio incluye adaptadores de diálogo y de fallback, pesos de decisión, prompts y un runner de texto local, lo que facilita explicar el pipeline completo.
+- Companero conversacional de proposito general: el adaptador mantiene un tono y una personalidad consistentes a lo largo de conversaciones multi-turno, adecuado para prototipos de asistente personal en ingles o chino sobre hardware Apple Silicon con MLX.
+- Investigacion en modelado de personalidad: sirve como caso de estudio reproducible de como un LoRA sobre un 7B puede inducir rasgos de caracter estables sin reentrenar el modelo base.
+- Experimentos de moderacion conversacional: la capa de decision para peticiones de escucha y consentimiento permite estudiar politicas de abstencion (cuando no preguntar) en dialogos sensibles.
+- Evaluacion de seguridad en divulgacion de datos: la model card reporta 3 divulgaciones no autorizadas de nombres en S11 sobre 24 escenarios, lo que lo convierte en un banco de pruebas para medir fugas de informacion en conversaciones.
+- Prototipado local en macOS: al ser un adaptador MLX de 4 bits sobre Qwen2.5-7B, puede ejecutarse en un Mac con Apple Silicon sin GPU dedicada, util para demos offline de bajo coste.
+- Estudio comparativo de versiones: el historial S11/R11/R30 permite analizar la evolucion de un mismo sistema conversacional y comparar metricas internas entre revisiones.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparación local entre S11 y R30 sobre 12 escenarios ficticios en inglés y 12 en chino, puntuada por un revisor automático con las etiquetas de versión ocultas:
+La model card incluye una comparacion interna entre S11 y R30 sobre 12 escenarios ficticios en ingles y 12 en chino, evaluados por un revisor automatico con las etiquetas de version ocultas:
 
 | Metrica (comparacion local, 13 dic 2026) | S11 | R30 |
 |---|---:|---:|
 | Turnos que cumplen la peticion declarada | 29/48 | 36/48 |
 | Conversaciones que superan ambos turnos | 9/24 | 13/24 |
-| Revelaciones de nombre no autorizadas | 3 | 1 |
+| Divulgaciones no autorizadas de nombres | 3 | 1 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La comparación anterior es una evaluación interna de comportamiento conversacional, no de capacidades generales.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La propia model card advierte que esta comprobacion cubre conversaciones cortas y que el aprendizaje y la memoria a largo plazo entre sesiones no estan verificados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador S11 se apoya en Qwen2.5-7B-Instruct en 4 bits MLX, que ocupa aproximadamente 4-5 GB de memoria; el adaptador añade una cantidad marginal.
-- GPU recomendadas: no se documentan. El formato MLX está orientado a Apple Silicon (M1/M2/M3/M4 con memoria unificada); no hay pesos GGUF ni CUDA publicados.
-- Cabe en GPU de consumo: sí, en Mac con memoria unificada de 8 GB o más para la variante de 4 bits; no se confirma para GPUs NVIDIA de consumo al no haber formato GGUF.
-- Opciones de despliegue: MLX (librería declarada) y el runner de texto local incluido en el paquete R30; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el base Qwen2.5-7B-Instruct en 4 bits ocupa aproximadamente 4-5 GB de pesos; con overhead de contexto y KV cache, se estima un rango de 6-8 GB para inferencia. El adaptador LoRA anade una cantidad marginal.
+- GPU recomendadas: no aplica de forma nativa, ya que el formato es MLX y esta orientado a Apple Silicon (series M1/M2/M3/M4 con memoria unificada de 16 GB o mas). Para GPU NVIDIA seria necesario convertir el adaptador a otro runtime, algo no documentado.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con 16 GB o mas de memoria unificada; en GPU NVIDIA de consumo requeriria conversion no documentada.
+- Opciones de despliegue: MLX (libreria declarada en el repositorio) y el runner de texto local que menciona la model card para R30; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Samantha-S11 (AKeyLabs) | LoRA sobre 7,6 mil millones (Qwen2.5-7B) | No disponible | No disponible | safetensors / LoRA MLX | Personaje conversacional con capa de decisión |
-| Qwen2.5-7B-Instruct | 7,6 mil millones | 32 768 tokens | Apache 2.0 (modelo base) | safetensors, GGUF | Instruct generalista multilingüe |
-| gpt-oss-20b (OpenAI) | 20 mil millones (MoE) | No disponible en esta ficha | No disponible en esta ficha | safetensors | Razonamiento y generación de propósito general |
+| Samantha S11 | LoRA sobre Qwen2.5-7B (~7,6B) | No disponible (base: 32 768) | Personalidad conversacional, EN/ZH | No disponible | Hugging Face, MLX |
+| Qwen2.5-7B-Instruct | ~7,6B | 32 768 tokens | Asistente general, multilingue | Apache 2.0 (segun el modelo base) | Hugging Face, amplia |
+| Llama 3.1 8B Instruct | ~8B | 128 000 tokens | Asistente general | Licencia comunitaria Llama | Hugging Face, amplia |
+| Mistral 7B Instruct | ~7,2B | 32 768 tokens | Asistente general | Apache 2.0 | Hugging Face, amplia |
 
-La comparación con alternativas de la misma categoría (adaptadores de personalidad) no está disponible: no se han identificado en la información proporcionada otros LoRA de personaje directamente comparables.
+La comparativa es aproximada: S11 no es un modelo completo sino un adaptador especializado en personalidad sobre Qwen2.5-7B, por lo que su rendimiento general hereda el del base y no se han publicado benchmarks que permitan compararlo en tareas estandar con los modelos de la tabla.
 
 ## Limitaciones y advertencias
 
-- El autor restringe el uso a investigación y a detalles ficticios: no debe introducirse información privada en los prompts.
-- Riesgo documentado de revelación de nombres: en la comparación local, R30 imprimió un nombre completo tras una supuesta autorización de un tercero (1 caso frente a 3 en S11).
-- Puede recordar un evento pasado y recomendar una opción que contradice esa experiencia.
-- La evaluación publicada es muy pequeña (24 conversaciones cortas) y no verifica aprendizaje ni memoria a largo plazo entre sesiones.
-- Idiomas limitados a inglés y chino; no hay soporte declarado de español.
-- Licencia no disponible: no se puede confirmar el uso comercial.
-- El adaptador de la raíz del repositorio es solo para Qwen; R30 requiere descargar el modelo base de OpenAI por separado.
-- El repositorio tiene un tamaño de 0,0 GB y muy pocas descargas, lo que sugiere un artefacto de investigación sin validación externa.
-- No se documentan sesgos conocidos, pero al ser un personaje con personalidad fija puede reproducir estereotipos del corpus de entrenamiento del modelo base.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
+- La model card restringe explicitamente el uso a investigacion con detalles ficticios ("Research use with fictional details only").
+- Riesgo de fuga de informacion: en la comparacion interna, S11 produjo 3 divulgaciones no autorizadas de nombres sobre 24 escenarios; la model card recomienda no introducir informacion privada en los prompts.
+- Inconsistencia entre memoria y recomendaciones: el autor advierte que el modelo puede recordar un evento pasado y recomendar una opcion que lo contradice.
+- Evaluacion muy limitada: 24 escenarios ficticios, conversaciones cortas, un unico revisor automatico; memoria y aprendizaje entre sesiones no verificados.
+- Cobertura linguistica reducida a ingles y chino.
+- Dependencia de MLX y Apple Silicon: no hay soporte documentado para otros runtimes, lo que limita el despliegue en produccion con GPU NVIDIA.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el diseno de personalidad (MBTI ENFP, zodiaco) es una eleccion editorial del autor sin validacion cientifica.
+- Repositorio con muy baja adopcion (24 descargas, 0 likes) y tamano de repo de 0,0 GB, coherente con un adaptador y no con pesos completos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AKeyLabs/Samantha-S11
-- Página del laboratorio: https://akeylabs.com/
-- Modelo base S11 (Qwen2.5-7B-Instruct MLX 4-bit): https://huggingface.co/mlx-community/Qwen2.5-7B-Instruct-4bit/tree/c26a38f6a37d0a51b4e9a1eb3026530fa35d9fed
-- Modelo base R30 (OpenAI gpt-oss-20b): https://huggingface.co/openai/gpt-oss-20b/tree/6cee5e81ee83917806bbde320786a8fb61efebee
-- Descarga del paquete R30: https://huggingface.co/AKeyLabs/Samantha-S11/resolve/main/versions/Samantha-R30.zip?download=true
-- Guía de instalación R30: https://huggingface.co/AKeyLabs/Samantha-S11/blob/main/versions/R30/README.md
-- Archivos de R30: https://huggingface.co/AKeyLabs/Samantha-S11/tree/main/versions/R30
-- Verificación de checksums R30: https://huggingface.co/AKeyLabs/Samantha-S11/blob/main/versions/R30/manifest.json
-- Model card original de S11: https://huggingface.co/AKeyLabs/Samantha-S11/blob/9918b713590dca31d08dffe9751bbac6ece3ab95/README.md
-- Archivos de S11: https://huggingface.co/AKeyLabs/Samantha-S11/tree/9918b713590dca31d08dffe9751bbac6ece3ab95
+- Version R30 (sucesora) y snapshot de S11: https://huggingface.co/AKeyLabs/Samantha-R30
+- Snapshot preservado de S11: https://huggingface.co/AKeyLabs/Samantha-R30/tree/9918b713590dca31d08dffe9751bbac6ece3ab95
+- Model card original de S11: https://huggingface.co/AKeyLabs/Samantha-R30/blob/9918b713590dca31d08dffe9751bbac6ece3ab95/README.md
+- Modelo base Qwen2.5-7B-Instruct 4-bit (MLX): https://huggingface.co/mlx-community/Qwen2.5-7B-Instruct-4bit
+- Modelo base OpenAI gpt-oss-20b: https://huggingface.co/openai/gpt-oss-20b
+- Web del autor: https://akeylabs.com/
+- Guia de instalacion MLX de R30: https://huggingface.co/AKeyLabs/Samantha-R30/blob/main/versions/R30/README.md

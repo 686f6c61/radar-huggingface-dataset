@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Eau tonique — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
-      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …"
-    },
-    {
-      "title": "Tonic App - France",
-      "url": "https://tonicapp.fr/",
-      "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …"
-    },
-    {
-      "title": "Tonic Web",
-      "url": "https://web.tonicapp.com/fr",
-      "snippet": "Tonic Web is the desktop version of Tonic App, offering clinical tools, news, games, and a virtual assistant for healthcare professionals."
-    },
-    {
-      "title": "Tonic water - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tonic_water",
-      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …"
-    },
-    {
-      "title": "Tonic : origine, bienfaits et idées pour le savourer autrement",
-      "url": "https://www.hysope.co/blog/tonic-origine-bienfaits-et-cocktails/",
-      "snippet": "Jul 29, 2025 · Découvrez les origines du tonic, ses bienfaits naturels et comment le déguster en Gin Tonic ou autrement. Un mixer …"
-    }
-  ]
+  "sources": []
 }

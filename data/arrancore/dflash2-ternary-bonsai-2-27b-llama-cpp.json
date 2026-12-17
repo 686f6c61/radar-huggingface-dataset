@@ -5,7 +5,7 @@
   "author": "ARRANCORE",
   "url": "https://huggingface.co/ARRANCORE/DFlash2-Ternary-Bonsai-2-27B-llama.cpp",
   "created_at": "2026-12-15T12:54:24.000Z",
-  "updated_at": "2026-12-15T13:26:27.000Z",
+  "updated_at": "2026-12-16T05:16:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 305,
   "trending_score": 0,
   "parameters": 3699217664,
   "parameters_human": "3.70B",

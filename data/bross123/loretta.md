@@ -2,100 +2,103 @@
 
 ## Resumen
 
-LoRetta es un modelo fundacional para *dense image matching* (correspondencia densa de imagenes) en imagenes de teledeteccion, desarrollado por el LEVIR Lab de la Universidad Beihang (Siwei Yu, Han Guo, Zhenwei Shi y Zhengxia Zou). Resuelve el problema del registro geometrico y la geolocalizacion entre pares de imagenes de satelite o aereas capturadas en distintas condiciones temporales, de sensor o de punto de vista, un escenario donde los matchers genericos entrenados con imagenes naturales rinden por debajo de lo necesario.
+LoRetta es un modelo de correspondencia densa de imágenes (dense image matching) para teledetección a escala global, desarrollado por el LEVIR Lab de la Universidad Beihang (Siwei Yu, Han Guo, Zhenwei Shi y Zhengxia Zou). No es un modelo de lenguaje: resuelve el problema de registrar y alinear dos imágenes de satélite o aérea del mismo terreno tomadas en momentos, sensores o ángulos distintos, estimando un campo de deformación denso y una medida de "emparejabilidad" por píxel.
 
-El modelo sigue un diseno de localizacion-y-registro en dos etapas: un modulo *matchability-aware* estima la region de solape y una transformacion afin previa, y a continuacion un modulo de registro guiado *coarse-to-fine* predice la correspondencia densa residual en el marco ya alineado. Se apoya en un backbone DINOv3 ViT-L/16 incluido de forma local en el paquete, de modo que no descarga codigo ejecutable en tiempo de inferencia.
+Su diseño sigue un esquema de localización y registro: un módulo consciente de la emparejabilidad estima la región de solapamiento y un prior afín, y a continuación un módulo de registro guiado de grueso a fino predice la correspondencia densa residual en el marco ya alineado. El checkpoint publicado utiliza como backbone una arquitectura DINOv3 ViT-L/16 fijada y vendorizada localmente (sin descarga de código ejecutable en tiempo de ejecución), con pesos en un state dictionary de PyTorch de 807 entradas y 1.294.961.241 bytes.
 
-El checkpoint publicado (`loretta.pth`, 1,29 GB, 807 entradas de state dictionary) es unicamente de inferencia: el dataset LEVIR-GM, el codigo de entrenamiento y el codigo de evaluacion no son publicos todavia. Su relevancia actual reside en que supera a RoMa v2 en el benchmark propio de los autores y reduce la latencia de inferencia, lo que lo convierte en una referencia a considerar para pipelines de registro de imagenes satelitales.
+Es relevante porque el artículo asociado (IEEE TPAMI, 2026) reporta sobre el benchmark LEVIR-GM un 83,3 % de AUC (1,6 puntos por encima de RoMa v2), mejoras de 6,5 y 8,2 puntos de PCK a 1 y 2 píxeles respectivamente, y una latencia de inferencia un 47,8 % menor que RoMa v2. El modelo se distribuye bajo la DINOv3 License, con restricciones de uso relevantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-L/16 (backbone DINOv3) con modulo de matchability y registro denso coarse-to-fine |
-| Parametros totales | no disponible (807 entradas en el state dictionary; tamano del fichero 1.294.961.241 bytes) |
+| Arquitectura | DINOv3 ViT-L/16 (backbone fijado y vendorizado) con módulo de emparejabilidad y módulo de registro guiado de grueso a fino |
+| Parametros totales | no disponible (807 entradas en el state dictionary; tamaño de fichero 1.294.961.241 bytes) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen fija a 512 x 512 por imagen) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 512 x 512 por imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
-| Licencia | DINOv3 License (pesos); codigo propio bajo Apache 2.0 |
-| Formato de pesos | PyTorch state dictionary (`.pth`, tensor-only) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | DINOv3 License (licencia "other" en Hugging Face); el código fuente propio de LoRetta se distribuye aparte bajo Apache 2.0 |
+| Formato de pesos | state dictionary de PyTorch en tensores canónicos (`loretta.pth`) |
 
 ## Arquitectura y entrenamiento
 
-LoRetta es un modelo de vision construido sobre un ViT-L/16 de DINOv3, vendorizado localmente con una version fijada de la arquitectura. Sobre ese backbone se anaden dos componentes: un modulo que estima la *matchability* (probabilidad de que un pixel tenga correspondencia valida) junto con una transformacion afin previa que aproxima el solape entre imagenes, y un modulo de registro guiado que opera en el marco alineado y predice un campo de deformacion denso residual mediante un esquema coarse-to-fine. La salida es un *warp field* denso y un mapa de matchability por pixel; opcionalmente se deriva una homografia aplicando RANSAC sobre las correspondencias predichas.
+LoRetta emplea un backbone transformer de visión DINOv3 ViT-L/16, fijado en el paquete publicado, sobre el que se construyen dos módulos: uno de emparejabilidad, que estima la región de solapamiento entre la imagen de referencia y la imagen sensada junto con un prior afín, y otro de registro guiado de grueso a fino, que predice la correspondencia densa residual en el marco alineado. La salida es un campo de deformación denso (warp field) y una estimación de emparejabilidad por píxel; opcionalmente se deriva una homografía a partir de las correspondencias predichas mediante RANSAC.
 
-El entrenamiento se realizo con LEVIR-GM, un benchmark de matching optico multitemporal descrito por los autores con 103.000 pares alineados y 827.000 pares aumentados, distribuidos en seis continentes, cinco anos y resoluciones espaciales de 0,5 a 1024 metros. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco probables en un modelo de vision de este tipo). Tampoco se detalla si se empleo decodificacion especulativa u otras optimizaciones de inferencia; la mejora de latencia frente a RoMa v2 (47,8% menor) se atribuye al diseno del pipeline, no a un mecanismo concreto descrito.
+El entrenamiento se realizó con LEVIR-GM, un benchmark de emparejamiento óptico multitemporal de teledetección que, según los autores, contiene 103.000 pares alineados y 827.000 pares aumentados, distribuidos en seis continentes, cinco años y resoluciones espaciales de 0,5 a 1024 metros. El conjunto de test oficial es público y contiene 82.698 pares de imágenes. El split de entrenamiento, la documentación detallada de muestreo y el código de entrenamiento no forman parte de esta publicación. No se detalla en la información disponible si hubo fases de ajuste fino supervisado adicionales, RLHF/DPO (no aplicable a este tipo de modelo) ni qué innovaciones concretas de atención o decodificación se emplean más allá del esquema de registro guiado descrito.
 
 ## Capacidades
 
-- Correspondencia densa de imagenes (*dense image matching*) entre pares de imagenes de teledeteccion.
-- Estimacion de la region de solape y de una transformacion afin previa mediante el modulo de matchability.
-- Prediccion de un campo de deformacion denso residual con resolucion por pixel.
-- Generacion de un mapa de matchability por pixel para filtrar correspondencias de baja confianza.
-- Estimacion opcional de homografia mediante RANSAC a partir de las correspondencias predichas.
-- Registro de imagenes con cambios temporales, de sensor y de punto de vista (cross-view matching).
-- Soporte de geolocalizacion de imagenes mediante alineamiento con una referencia geoetiquetada.
-- No soporta generacion de texto, codigo, tool calling, agentes ni capacidades linguisticas o multimodales mas alla del par de imagenes.
+- Correspondencia densa de imágenes (dense image matching) entre pares de imágenes de teledetección.
+- Registro de imágenes (image registration) y estimación de alineamiento geométrico.
+- Estimación de la región de solapamiento y de un prior afín entre referencia y sensada.
+- Predicción de un campo de deformación denso y de una medida de emparejabilidad por píxel.
+- Estimación opcional de homografía a partir de las correspondencias predichas mediante RANSAC.
+- Emparejamiento entre vistas (cross-view matching) y geolocalización.
+- No dispone de generación de texto, razonamiento simbólico, código, matemáticas, visión generativa, tool calling, agentes ni capacidades multilingües: es un modelo puramente geométrico-visual.
 
 ## Casos de uso
 
-- Registro de imagenes satelitales multitemporales: el modelo alinea pares de imagenes de la misma zona capturadas en fechas distintas, lo que permite comparar cambios en la cobertura del suelo o en infraestructuras tras normalizar la geometria.
-- Geolocalizacion de imagenes aereas o de dron: dada una imagen sin coordenadas y una referencia georreferenciada, el pipeline estima la homografia y situa la imagen en el mapa, util para inventariado o verificacion de activos.
-- Ortorectificacion asistida: el campo de deformacion denso permite corregir distorsiones geometricas entre una imagen sensed y una referencia, paso previo a la generacion de mosaicos.
-- Monitorizacion de cultivos y deforestacion: el registro preciso entre pasadas de satelite facilita el calculo de indices de vegetacion comparables pixel a pixel a lo largo del tiempo.
-- Respuesta a emergencias y evaluacion de danos: alineando imagenes pre y post evento se pueden detectar cambios estructurales, siempre con validacion humana dado el caracter critico del dominio.
-- Control de calidad en pipelines de adquisicion: el mapa de matchability sirve como metrica automatica para descartar pares de imagenes con solape insuficiente, nubes o texturas repetitivas antes de procesos costosos.
-- Investigacion en vision por computador: como baseline reproducible para experimentos de matching denso en dominios de teledeteccion, con backbone DINOv3 fijado y pesos publicados.
+- Registro de imágenes satelitales multitemporales: alinear una imagen reciente con una de archivo del mismo terreno para detectar cambios, aprovechando el campo de deformación denso y la homografía derivada por RANSAC.
+- Geolocalización de imágenes aéreas o de dron: emparejar una captura de un vehículo no tripulado con una referencia georreferenciada de mayor resolución, siempre que se cumplan las hipótesis de escala y huella (la imagen sensada debe tener un GSD no mayor y una huella no mayor que la referencia).
+- Ortorrectificación y corrección geométrica: usar el warp field predicho para reproyectar la imagen sensada sobre el marco de la referencia en flujos de preprocesado cartográfico.
+- Monitorización de desastres y respuesta a emergencias (con validación humana obligatoria): comparar imágenes previas y posteriores a un evento para cuantificar desplazamientos de terreno o cambios de superficie, rechazando resultados de baja confianza.
+- Análisis de cambios en cobertura del suelo: alimentar pipelines de detección de cambios con correspondencias densas subpíxel, apoyándose en las mejoras de PCK a 1 y 2 píxeles reportadas.
+- Fusión de fuentes heterogéneas: alinear imágenes de sensores distintos con apariencia diferente, dentro de los límites de cambio de apariencia que el modelo tolera.
+- Investigación en visión por computador: banco de pruebas para métodos de emparejamiento denso sobre el conjunto de test público LEVIR-GM (82.698 pares).
+- Integración en cadenas de fotogrametría: obtener correspondencias densas como etapa previa a la triangulación o al ajuste de haces, con la homografía como inicialización.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por los autores en el benchmark LEVIR-GM (codigo de evaluacion no publico):
+Resultados reportados en el artículo publicado (IEEE TPAMI, 2026) sobre LEVIR-GM:
 
 | Metrica | LoRetta | RoMa v2 | Diferencia |
 |---|---|---|---|
-| AUC | 83,3% | 81,7% (inferido) | +1,6 puntos |
-| PCK a 1 pixel | no disponible (valor absoluto) | no disponible | +6,5 puntos |
-| PCK a 2 pixeles | no disponible (valor absoluto) | no disponible | +8,2 puntos |
-| Latencia de inferencia | no disponible (valor absoluto) | no disponible | -47,8% |
+| AUC | 83,3 % | 81,7 % (implícito) | +1,6 puntos |
+| PCK a 1 píxel | no disponible (valor absoluto) | no disponible | +6,5 puntos |
+| PCK a 2 píxeles | no disponible (valor absoluto) | no disponible | +8,2 puntos |
+| Latencia de inferencia | no disponible (valor absoluto) | no disponible | -47,8 % |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, al no tratarse de un modelo linguistico. Los valores absolutos de PCK y latencia no se detallan en la informacion disponible; solo se ofrecen las diferencias relativas frente a RoMa v2.
+PCK mide la fracción de correspondencias dentro de un umbral de error en píxeles y AUC resume la precisión a lo largo de los umbrales. La latencia depende de la implementación y del hardware. El código de evaluación no es público todavía; el protocolo de evaluación se describe en la página del dataset.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ocupa 1,29 GB en precision original, por lo que en fp32 se requiere aproximadamente esa cifra mas el overhead de activaciones para dos imagenes de 512 x 512 (estimacion orientativa de 4-8 GB en funcion del backend).
-- GPU recomendadas: no especificadas por los autores. Por tamano, una GPU con 8-16 GB de VRAM (RTX 4070/4080, RTX 3090, A10, L4) deberia ser suficiente; A100 o H100 para procesamiento por lotes a gran escala.
-- Cabe en GPU de consumo: previsiblemente si, en tarjetas con al menos 8 GB de VRAM, aunque no hay confirmacion oficial.
-- Opciones de despliegue: el paquete se distribuye como state dictionary de PyTorch; el repositorio de GitHub indica los ejemplos de instalacion y uso. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision de este tipo).
-- Latencia y throughput: solo se conoce que la latencia es un 47,8% inferior a RoMa v2; no se publican valores absolutos ni throughput por GPU.
+- VRAM estimada para inferencia: no disponible de forma explícita. El checkpoint pesa 1,29 GB en precisión completa; con overhead de activaciones para dos entradas de 512 x 512 y un backbone ViT-L/16, se puede estimar un rango de 4 a 8 GB en FP16/BF16, pero es una estimación, no un dato publicado.
+- GPU recomendadas: no disponible. Por tamaño de backbone (ViT-L/16) es esperable que funcione en GPU de gama alta de consumo y en GPU de datacenter, pero el autor no publica requisitos.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8 GB o más de VRAM en FP16, aunque no está confirmado en la documentación.
+- Opciones de despliegue: el paquete se distribuye como state dictionary de PyTorch (`loretta.pth`) con código de inferencia en el repositorio de GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: el artículo indica una latencia un 47,8 % inferior a RoMa v2, sin cifras absolutas ni hardware de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Contexto / dominio | Rendimiento (LEVIR-GM) | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento en LEVIR-GM | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| LoRetta | no disponible (backbone ViT-L/16) | 512 x 512 por imagen | Teledeteccion, matching denso | AUC 83,3% | DINOv3 License | Pesos publicos, codigo de entrenamiento no |
-| RoMa v2 | no disponible | no disponible | Matching denso generico | AUC 81,7% (inferido), referencia de comparacion | no disponible en la informacion | Publico |
-| DINOv3 ViT-L/16 | no disponible | no disponible | Backbone de vision general | No evaluado como matcher denso | DINOv3 License | Publico |
+| LoRetta | Emparejamiento denso para teledetección (DINOv3 ViT-L/16) | no disponible (checkpoint 1,29 GB) | 512 x 512 por imagen | 83,3 % AUC | DINOv3 License | Checkpoint público en Hugging Face; código en GitHub |
+| RoMa v2 | Emparejamiento denso de imágenes | no disponible | no disponible | 1,6 puntos de AUC por debajo de LoRetta | no disponible | no disponible |
+| DINOv3 ViT-L/16 | Backbone de visión auto-supervisado | no disponible | no disponible | no aplica (no es un matcher) | DINOv3 License | Pesos públicos de Meta |
 
-La comparacion se limita a RoMa v2, unico modelo frente al que los autores reportan metricas. No se dispone de datos para comparar con otros matchers densos especificos de teledeteccion en la informacion proporcionada.
+No se dispone de datos comparativos adicionales (por ejemplo, frente a métodos clásicos como SIFT o frente a otros matchers de teledetección) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Zonas con textura repetitiva o pobre, nubes, solape debil y cambios fuertes de apariencia pueden producir correspondencias plausibles pero incorrectas.
-- Los errores se propagan a transformaciones o localizaciones erroneas; es obligatorio conservar la incertidumbre, rechazar resultados de baja confianza y verificar de forma independiente las salidas criticas.
-- El rendimiento puede degradarse fuera de los supuestos de entrada: la imagen sensed debe tener un ground sampling distance no mayor que la referencia y una huella no mayor que esta.
-- El redimensionado fijo a 512 x 512 no preserva la relacion de aspecto original, lo que puede distorsionar imagenes con ratios extremos.
-- Cobertura limitada a los sensores, regiones, estaciones y tipos de cobertura del suelo representados en LEVIR-GM; no debe inferirse una cobertura demografica o geografica mayor que la descrita.
-- La licencia DINOv3 prohibe usos militares o de guerra, aplicaciones nucleares, espionaje y el desarrollo o uso de armas; exige cumplimiento de leyes, proteccion de datos y controles comerciales.
-- El uso en entornos de seguridad critica, legales, de vigilancia, inmobiliarios o de respuesta a emergencias requiere validacion humana; el modelo no debe tratarse como evidencia verificada.
-- El dataset, el codigo de entrenamiento y el codigo de evaluacion no son publicos, lo que limita la reproducibilidad de los resultados reportados.
-- Si se publican resultados derivados del checkpoint, la licencia DINOv3 exige reconocer los DINO Materials y citar LoRetta.
+- Áreas repetitivas o con poca textura, nubes, solapamiento débil y cambios fuertes de apariencia pueden producir correspondencias plausibles pero incorrectas.
+- Los errores pueden propagarse a transformaciones o localizaciones erróneas; hay que conservar la incertidumbre, rechazar resultados de baja confianza y verificar de forma independiente las salidas importantes.
+- El rendimiento puede degradarse fuera de las hipótesis de entrada declaradas o en sensores, regiones, estaciones y tipos de cobertura subrepresentados.
+- Las imágenes se redimensionan de forma independiente a 512 x 512 sin preservar la relación de aspecto, lo que distorsiona relaciones de aspecto extremas.
+- La imagen sensada debe tener un GSD no mayor y una huella no mayor que la imagen de referencia; violar esta hipótesis degrada los resultados.
+- No debe tratarse la salida como evidencia verificada ni como decisión final en entornos críticos (seguridad, legal, vigilancia, propiedad, respuesta a emergencias u otros de alto impacto).
+- La licencia DINOv3 exige cumplimiento de leyes aplicables, normativa de privacidad y protección de datos y controles comerciales, y prohíbe usos finales como fines militares o bélicos, aplicaciones nucleares, espionaje y el desarrollo o uso de armas de fuego o armas ilegales.
+- Si se publican resultados obtenidos con el checkpoint, la licencia DINOv3 exige reconocer los DINO Materials y citar LoRetta.
+- El split de entrenamiento, la documentación de muestreo y el código de entrenamiento no son públicos; el código de evaluación tampoco lo es todavía.
+- No se deben inferir coberturas demográficas, geográficas, de sensor, estación o tipo de cobertura más allá de la descripción publicada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BRoss123/LoRetta
-- Pagina del proyecto: https://www.siweiyu.com/work/loretta/
-- Paper en arXiv: https://arxiv.org/abs/2608.04106
-- Repositorio de codigo: https://github.com/yusiwei77-star/LoRetta
+- Página del proyecto: https://www.siweiyu.com/work/loretta/
+- Artículo (DOI): https://doi.org/10.1109/TPAMI.2026.3759282
+- Código: https://github.com/yusiwei77-star/LoRetta
+- Dataset de test: https://huggingface.co/datasets/BRoss123/LEVIR-GM-Test
+- Protocolo de evaluación: https://huggingface.co/datasets/BRoss123/LEVIR-GM-Test#evaluation-protocol
 - Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/adc254450203739c8149213a7a69d8d905b4fcfa/LICENSE.md
 - Contacto de seguridad: contact@siweiyu.com

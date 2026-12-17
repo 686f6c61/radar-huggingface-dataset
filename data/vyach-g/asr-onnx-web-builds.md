@@ -2,90 +2,88 @@
 
 ## Resumen
 
-`vyach-g/asr-onnx-web-builds` es un repositorio de distribucion de builds ONNX cuantizados de dos modelos de reconocimiento automatico del habla (ASR) orientados a inferencia en navegador mediante `onnxruntime-web`. No es un modelo entrenado desde cero, sino un conjunto de artefactos derivados: por un lado, `moondream/parakeet-ultra` (a su vez post-entrenado sobre `nvidia/parakeet-tdt-0.6b-v3`) y, por otro, `nvidia/nemotron-3.5-asr-streaming-0.6b`. El autor, `vyach-g`, publica cuatro carpetas: dos variantes para CPU via WebAssembly (WASM) con cuantizacion int8 dinamica y dos variantes para WebGPU con `MatMulNBits` de 8 bits.
+`vyach-g/asr-onnx-web-builds` es un repositorio de builds ONNX cuantizados de tres modelos de reconocimiento automático del habla (ASR) y diarización de hablantes, empaquetados específicamente para su ejecución en navegador mediante `onnxruntime-web`. El autor, vyach-g, no entrena modelos propios: exporta y cuantiza pesos de terceros para que puedan correr en CPU (WASM) o GPU (WebGPU) dentro de una pestaña del navegador, sin backend servidor.
 
-La relevancia de este repositorio es practica: permite ejecutar ASR de unos 0,6 mil millones de parametros directamente en el navegador, sin backend, con dos backends de ejecucion distintos (WASM para CPU y WebGPU para aceleracion grafica). La variante Nemotron incorpora ademas un modo streaming con chunks de 1,12 segundos (`att_context [56, 13]`), lo que habilita transcripcion en tiempo real en cliente. El repositorio ocupa 2,7 GB y no registra descargas ni likes en el momento de la consulta.
+Los modelos base son `moondream/parakeet-ultra` (derivado de `nvidia/parakeet-tdt-0.6b-v3`), `nvidia/nemotron-3.5-asr-streaming-0.6b` y `nvidia/Nemotron-3-Diarization`. Todos rondan los 0,6 mil millones de parámetros en su versión base y se ofrecen en cuantización int8 (dinámica por canal para WASM, MatMulNBits de 8 bits para WebGPU). El repositorio ocupa 2,8 GB y contiene cinco carpetas, una por modelo y runtime.
 
-La licencia es doble y condicionada por la procedencia de cada carpeta: las builds de Parakeet heredan CC BY 4.0 y las de Nemotron heredan OpenMDW-1.1. El autor advierte de que la precision es cercana a la de los originales en sus pruebas en aleman, pero no identica.
+Su relevancia es práctica: permite integrar transcripción y diarización en aplicaciones web sin enviar audio a un servidor, con licencias permisivas (CC BY 4.0 y OpenMDW-1.1) y sin dependencias de Python en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelos base: Parakeet TDT y Nemotron ASR streaming; builds ONNX) |
-| Parametros totales | 0,6 mil millones (aproximado, segun nombre de los modelos base) |
+| Arquitectura | Redes neuronales de reconocimiento de voz (familia Parakeet TDT y Nemotron ASR) exportadas a ONNX; arquitectura interna exacta no disponible |
+| Parametros totales | ~0,6 B por modelo base (0.6b en los identificadores de Parakeet Ultra y Nemotron 3.5); Nemotron-3-Diarization no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Nemotron procesa chunks de 1,12 s con `att_context [56, 13]`) |
-| Tipos de cuantizacion | int8 dinamico per-channel (WASM); MatMulNBits 8 bits (WebGPU) |
-| Idiomas soportados | No disponible en la informacion proporcionada (el autor menciona pruebas en aleman) |
-| Licencia | CC BY 4.0 (carpetas Parakeet) y OpenMDW-1.1 (carpetas Nemotron) |
-| Formato de pesos | ONNX |
+| Longitud de contexto | No disponible; Nemotron 3.5 streaming procesa en chunks de 1,12 s (`att_context [56, 13]`) |
+| Tipos de cuantizacion | int8 dinámica por canal (WASM), MatMulNBits 8 bits (WebGPU); convoluciones depthwise/subsampling en float en la build WASM de Parakeet; modelo de embeddings en fp32 en diarización |
+| Idiomas soportados | No disponibles en la ficha; el autor menciona pruebas en alemán |
+| Licencia | CC BY 4.0 (carpetas Parakeet) y OpenMDW-1.1 (carpetas Nemotron); etiqueta agregada `cc-by-4.0-and-openmdw-1.1` |
+| Formato de pesos | ONNX (int8 / MatMulNBits) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos: exporta y cuantiza modelos existentes. Las builds de Parakeet derivan de `moondream/parakeet-ultra`, post-entrenado a partir de `nvidia/parakeet-tdt-0.6b-v3`, un modelo ASR basado en TDT (Token-and-Duration Transducer). Las builds de Nemotron derivan de `nvidia/nemotron-3.5-asr-streaming-0.6b`, un modelo de ASR en streaming. No se detallan en la informacion disponible los datos de entrenamiento, el numero de tokens ni si hubo RLHF o DPO en los modelos originales.
+El repositorio no entrena modelos: realiza exportación a ONNX y cuantización de modelos preentrenados de NVIDIA y moondream. Parakeet Ultra deriva de `nvidia/parakeet-tdt-0.6b-v3` mediante post-entrenamiento de moondream; Nemotron 3.5 ASR streaming es un modelo de NVIDIA con contexto de atención configurado a `[56, 13]` para chunks de 1,12 s; Nemotron-3-Diarization es el módulo de diarización de NVIDIA, con un modelo de embeddings separado que se mantiene en fp32.
 
-La innovacion tecnica del repositorio esta en el proceso de exportacion y cuantizacion para `onnxruntime-web`. En las variantes WASM se aplica cuantizacion int8 dinamica per-channel, se convierten las convoluciones 1x1 en `MatMul` y se mantienen en coma flotante las convoluciones depthwise y de subsampling. En las variantes WebGPU se emplea `MatMulNBits` de 8 bits. Para Nemotron se fija `att_context [56, 13]`, que corresponde a chunks de 1,12 segundos, adecuado para streaming. No se especifican tecnicas como decodificacion especulativa ni attention linear.
+Las optimizaciones aplicadas son de despliegue, no de arquitectura: conversión de convoluciones 1x1 a MatMul para habilitar la cuantización, cuantización dinámica int8 por canal en el path WASM, uso de MatMulNBits de 8 bits en el path WebGPU y separación de builds por runtime. No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni métodos de alineación (RLHF/DPO), ya que corresponden a los modelos originales y no se documentan en esta ficha.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en navegador.
-- Ejecucion en cliente sin backend: WASM para CPU y WebGPU para aceleracion grafica.
-- Streaming en tiempo real en las variantes Nemotron, con chunks de 1,12 s.
-- Procesamiento por lotes o fichero completo en las variantes Parakeet.
-- Integracion con `onnxruntime-web` mediante los artefactos ONNX publicados.
-- No se documentan capacidades de traduccion, diarizacion, puntuacion, tool calling ni agentes.
-- Cobertura multilingue: no disponible en la informacion proporcionada.
+- Reconocimiento automático del habla (transcripción de audio a texto) con los modelos Parakeet Ultra y Nemotron 3.5.
+- Streaming ASR en Nemotron 3.5 con chunks de 1,12 s, apto para transcripción en tiempo real.
+- Diarización de hablantes (identificación de quién habla en cada segmento) con Nemotron-3-Diarization.
+- Ejecución íntegra en navegador: CPU vía WASM y GPU vía WebGPU con `onnxruntime-web`.
+- Procesamiento local sin envío de audio a servidores externos.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion en el navegador sin servidor: cargar la build WASM int8 en una aplicacion web y transcribir audio del usuario en local, evitando enviar datos de voz a un backend y reduciendo costes de infraestructura.
-- Subtitulado en tiempo real: usar la build Nemotron streaming con chunks de 1,12 s para generar subtitulos incrementales durante videollamadas o retransmisiones, con la variante WebGPU para menor latencia.
-- Dictado por voz en aplicaciones web: integrar la build Parakeet en un editor de texto o formulario para convertir voz en texto en cliente, con la variante WASM como fallback en equipos sin GPU compatible.
-- Asistentes de voz offline-first: desplegar el modelo en una PWA que funcione sin conexion tras la primera carga de los pesos ONNX, aprovechando que la inferencia ocurre en el dispositivo.
-- Accesibilidad: transcripcion de audio para personas con discapacidad auditiva en entornos web, ejecutando el modelo en el propio navegador del usuario.
-- Procesamiento de audio sensible: transcripcion de reuniones o notas clinicas en cliente cuando la politica de privacidad exige que el audio no salga del dispositivo.
-- Prototipado rapido de pipelines ASR: usar las builds como referencia para comparar WASM frente a WebGPU en terminos de latencia y consumo antes de elegir backend en produccion.
+- Transcripción en vivo en aplicaciones web: integración de la build WASM de Nemotron 3.5 para subtitulado en tiempo real en videollamadas o webinars, procesando chunks de 1,12 s en el cliente sin backend.
+- Notas de reuniones con separación de hablantes: combinar Nemotron 3.5 (transcripción) con Nemotron-3-Diarization (etiquetado de hablantes) para generar actas con atribución de intervenciones, todo en local.
+- Privacidad en entornos sanitarios o legales: al no salir el audio del navegador, encaja en flujos donde el envío a la nube está restringido por normativa.
+- Accesibilidad web: subtítulos automáticos en reproductores o formularios de voz para usuarios con discapacidad auditiva o motora, con coste cero de infraestructura.
+- Dictado en herramientas ofimáticas web: transcripción de voz a texto en editores o CRM basados en navegador usando la build WebGPU para menor latencia.
+- Análisis de grabaciones cortas offline: procesamiento batch de audios pregrabados en una PWA, aprovechando la build WASM para equipos sin GPU.
+- Prototipado e investigación: evaluación rápida de pipelines ASR/diarización en el navegador sin montar infraestructura Python.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo indica que la precision es cercana a la de los modelos originales en sus pruebas en aleman, pero no identica, sin aportar cifras de WER ni comparativas numericas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica únicamente que la precisión es cercana a la de los modelos originales en sus pruebas en alemán, pero no idéntica, sin cifras de WER ni comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Con 0,6 mil millones de parametros en int8, el peso de los pesos ronda los 0,6 GB, aunque el consumo real depende del runtime y de los buffers intermedios.
-- GPU recomendadas: cualquier GPU con soporte WebGPU para las variantes WebGPU; no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano de 0,6 B, aunque el autor no publica una lista de GPUs verificadas.
-- Opciones de despliegue: `onnxruntime-web` con backend WASM (CPU) y backend WebGPU (GPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: no disponibles. La unica referencia temporal es el tamano de chunk de 1,12 s en las variantes Nemotron streaming.
+- VRAM/RAM estimada: al tratarse de modelos de ~0,6 B en int8, el peso ronda los 600-700 MB por modelo; la build WASM corre en RAM del sistema, la build WebGPU en memoria de la GPU del navegador.
+- GPU recomendadas: cualquier GPU con soporte WebGPU (Chrome/Edge recientes); no se documentan pruebas específicas en A100, H100 ni RTX 4090.
+- Compatibilidad consumer: sí, cabe en GPUs integradas y dedicadas modestas gracias a la cuantización int8; la build WASM funciona en CPU sin GPU.
+- Despliegue: `onnxruntime-web` (WASM y WebGPU); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles; depende del dispositivo y del runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / chunk | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vyach-g/asr-onnx-web-builds (Parakeet) | ~0,6 B | No disponible | ONNX int8 | CC BY 4.0 | Hugging Face |
-| vyach-g/asr-onnx-web-builds (Nemotron) | ~0,6 B | Chunks de 1,12 s | ONNX int8 | OpenMDW-1.1 | Hugging Face |
-| nvidia/parakeet-tdt-0.6b-v3 | ~0,6 B | No disponible | No disponible | No disponible | Hugging Face |
-| nvidia/nemotron-3.5-asr-streaming-0.6b | ~0,6 B | Streaming | No disponible | OpenMDW-1.1 | Hugging Face |
+| vyach-g/asr-onnx-web-builds | ~0,6 B (base) | chunks de 1,12 s (Nemotron) | onnxruntime-web (WASM/WebGPU) | CC BY 4.0 / OpenMDW-1.1 | Hugging Face |
+| nvidia/parakeet-tdt-0.6b-v3 | ~0,6 B | no disponible | Python/PyTorch | no disponible en esta ficha | Hugging Face |
+| nvidia/nemotron-3.5-asr-streaming-0.6b | ~0,6 B | streaming | Python/PyTorch | OpenMDW-1.1 | Hugging Face |
+| nvidia/Nemotron-3-Diarization | no disponible | no disponible | Python/PyTorch | OpenMDW-1.1 | Hugging Face |
 
-No se dispone de datos de rendimiento comparado (WER, latencia) para establecer una comparativa cuantitativa con alternativas.
+La diferencia clave frente a los originales es el runtime: estos builds están optimizados para navegador, mientras que los modelos de NVIDIA se ejecutan en Python. No hay datos de rendimiento comparativo disponibles.
 
 ## Limitaciones y advertencias
 
-- No es un modelo original: es un repositorio de builds derivadas, por lo que hereda las limitaciones de los modelos base.
-- Precision no identica a los originales: el autor lo advierte explicitamente; las diferencias se observaron en pruebas en aleman.
-- Cobertura de idiomas no documentada: no se puede asumir soporte multilingue sin verificar los modelos base.
-- Licencia dual y restrictiva: CC BY 4.0 exige atribucion; OpenMDW-1.1 impone los terminos del modelo original de NVIDIA. Verificar compatibilidad antes de uso comercial.
-- Sin garantia: el autor declara ausencia de garantia sobre los artefactos.
-- Dependencia de WebGPU: las variantes GPU requieren navegadores con soporte WebGPU estable, lo que limita la compatibilidad.
-- Streaming limitado a chunks de 1,12 s en Nemotron: no apto para contextos de audio largos sin segmentacion.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad ni de latencia para evaluar en produccion.
-- Riesgo de alucinacion en ASR: como todo modelo de transcripcion, puede generar texto plausible en segmentos de audio ruidosos o silenciosos.
+- Precisión ligeramente inferior a los modelos originales según el propio autor (pruebas en alemán, sin cifras).
+- Idiomas soportados no documentados en la ficha; la cobertura multilingüe depende de los modelos base.
+- Licencias duales: CC BY 4.0 para Parakeet (requiere atribución) y OpenMDW-1.1 para Nemotron (aplican los términos del modelo original); revisar condiciones para uso comercial.
+- Sin garantía explícita ("No warranty").
+- Dependencia de soporte WebGPU del navegador para el path GPU; el path WASM es más lento.
+- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni mantenimiento demostrado.
+- No apto para tareas fuera de ASR y diarización (no es un LLM).
+- Riesgo de errores de transcripción en audio ruidoso o con acentos no representados en los datos de entrenamiento originales, no cuantificado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vyach-g/asr-onnx-web-builds
+- Repositorio Hugging Face: https://huggingface.co/vyach-g/asr-onnx-web-builds
 - Modelo base Parakeet Ultra: https://huggingface.co/moondream/parakeet-ultra
-- Modelo base Parakeet TDT: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Modelo base Nemotron streaming: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- No se han encontrado papers, blogs, repos de codigo ni demos adicionales en la informacion proporcionada.
+- Modelo base Parakeet TDT 0.6b v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Modelo base Nemotron 3.5 ASR streaming: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Modelo base Nemotron-3-Diarization: https://huggingface.co/nvidia/Nemotron-3-Diarization

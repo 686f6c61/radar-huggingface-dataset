@@ -2,49 +2,47 @@
 
 ## Resumen
 
-SenseVoiceSmall-sherpa-onnx-int8 es una distribucion en formato ONNX cuantizado a int8 del modelo de reconocimiento automatico del habla SenseVoice Small, desarrollado por el equipo FunAudioLLM del Tongyi Lab (Alibaba Group). El repositorio lo mantiene el usuario softsay como fuente de descarga propia para su producto SoftSay; no entrena ni convierte el modelo, simplemente replica sin cambios los ficheros int8 publicados originalmente por k2-fsa en el repositorio sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17. El modelo base SenseVoice Small es un sistema ASR no autorregresivo que, ademas de transcribir, predice etiquetas de idioma, emocion y eventos acusticos.
+SenseVoiceSmall-sherpa-onnx-int8 es una distribucion cuantizada a int8 en formato ONNX del modelo de reconocimiento automatico del habla (ASR) SenseVoice Small, desarrollado originalmente por el equipo FunAudioLLM de Tongyi Lab (Alibaba Group). El repositorio lo publica el usuario softsay como artefacto de despliegue para sherpa-onnx, la libreria de inferencia en produccion de Next-gen Kaldi, y se utiliza como el modelo detras del nivel "Fast" de la aplicacion SoftSay.
 
-La relevancia de esta variante es practica: al estar en ONNX int8 y empaquetada para sherpa-onnx, permite ejecutar reconocimiento de voz en CPU, dispositivos embebidos y moviles con un unico fichero de unos 239 MB, sin necesidad de GPU ni de framework de deep learning completo. Es la pieza tipica de pipelines de dictado, subtitulado o asistentes de voz en local. El contexto de esta ficha es limitado porque la model card del repositorio solo documenta el origen, los hashes y la licencia, sin datos de entrenamiento ni benchmarks.
+El modelo resuelve la transcripcion de voz a texto con un coste computacional muy bajo: el archivo `model.int8.onnx` ocupa aproximadamente 239 MB (0,2 GB el repositorio completo), lo que permite ejecutarlo en CPU y en dispositivos con recursos limitados sin necesidad de GPU dedicada. Se distribuye junto a `tokens.txt` para la tokenizacion, y las etiquetas del repositorio indican soporte multilingue y de reconocimiento de emociones y eventos acusticos, aunque la model card no detalla la lista exacta de idiomas.
 
-Conviene subrayar que no es un modelo nuevo ni afinado: es un espejo de artefactos. Cualquier evaluacion de calidad debe remitirse al modelo original SenseVoice Small y a la conversion oficial de sherpa-onnx.
+Su relevancia actual radica en que ofrece un pipeline ASR listo para produccion y portable (ONNX Runtime via sherpa-onnx) bajo la licencia FunASR Model Open Source License 1.1, sin reentrenamiento ni ajuste fino por parte de softsay: los pesos son los originales de SenseVoice Small, unicamente convertidos y cuantizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SenseVoice (ASR no autorregresivo, encoder tipo transformer con prediccion de etiquetas); conversion ONNX via sherpa-onnx |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (fichero `model.int8.onnx`) |
-| Idiomas soportados | chino, ingles, japones, coreano y cantonés (segun el nombre del repositorio original `zh-en-ja-ko-yue`) |
-| Licencia | FunASR Model Open Source License Agreement 1.1 (funasr-model-license-1.1) |
-| Formato de pesos | ONNX (`model.int8.onnx`) + `tokens.txt` |
+| Arquitectura | no disponible en la informacion proporcionada (modelo base SenseVoice Small, familia FunAudioLLM) |
+| Parametros totales | no disponible en la informacion proporcionada |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | int8 (ONNX quantizado) |
+| Idiomas soportados | no disponible en la informacion proporcionada (las etiquetas del repo no enumeran idiomas) |
+| Licencia | funasr-model-license-1.1 (FunASR Model Open Source License Agreement v1.1, Copyright Alibaba Group) |
+| Formato de pesos | ONNX (`model.int8.onnx`, 239.233.841 bytes) + `tokens.txt` (315.894 bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna detallada, el volumen de datos de entrenamiento ni el proceso de alineacion en la informacion proporcionada. Por el nombre del modelo base (SenseVoice Small de FunAudioLLM) se trata de un sistema ASR no autorregresivo con prediccion multi-tarea (idioma, emocion y eventos), pero esta ficha no puede confirmar detalles de capas, atencion ni composicion del corpus.
+No se dispone de detalles de arquitectura, datos de entrenamiento ni proceso de alineacion en la informacion proporcionada. La model card indica explicitamente que softsay no ha entrenado el modelo y que los pesos no han sido reentrenados ni ajustados: se trata de una conversion del modelo original FunAudioLLM/SenseVoiceSmall a ONNX con cuantizacion int8, empaquetada para sherpa-onnx.
 
-Lo unico documentado es el proceso de conversion: k2-fsa/sherpa-onnx transformo los pesos originales a ONNX y los cuantizo a int8, y softsay replica esos ficheros sin modificarlos. El repositorio incluye los SHA-256 de `model.int8.onnx` (239.233.841 bytes) y `tokens.txt` (315.894 bytes), lo que permite verificar integridad de la descarga.
+El modelo base SenseVoice Small pertenece a la familia SenseVoice de FunAudioLLM (Tongyi Lab, Alibaba Group), orientada a reconocimiento de voz y tareas relacionadas como deteccion de emociones y eventos acusticos segun las etiquetas del repositorio. Cualquier innovacion tecnica concreta del modelo original (tipo de encoder, atencion, datos de entrenamiento) no esta documentada en la informacion disponible.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion) en chino, ingles, japones, coreano y cantonés.
-- Deteccion automatica de idioma dentro de la misma emision, segun el diseno multi-idioma del modelo original.
-- Prediccion de etiquetas de emocion y de eventos acusticos (caracteristica de SenseVoice; no verificada en esta distribucion concreta).
-- Ejecucion en CPU mediante sherpa-onnx, sin dependencia de GPU.
-- Inferencia en local y offline, adecuada para entornos con requisitos de privacidad.
-- No se documenta soporte de tool calling, agentes, vision ni audio generativo.
+- Reconocimiento automatico del habla (ASR): transcripcion de audio a texto, tarea principal declarada en `pipeline_tag`.
+- Ejecucion en inferencia ONNX Runtime a traves de sherpa-onnx, con pesos cuantizados a int8.
+- Etiquetas del repositorio que sugieren reconocimiento multilingue y deteccion de emociones/eventos acusticos en el modelo base, aunque sin detalle en la model card.
+- Despliegue local y offline: el modelo se descarga desde la aplicacion SoftSay y se ejecuta en el dispositivo.
+- No se documenta soporte de tool calling, agentes, vision, audio generativo ni modo de razonamiento en la informacion proporcionada.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones de escritorio: se integra sherpa-onnx con el fichero int8 para transcribir en tiempo real en CPU, sin enviar audio a la nube.
-- Subtitulado de reuniones y clases: el modelo procesa flujos de audio en local y genera transcripciones en varios idiomas asiaticos y en ingles, util en entornos con datos sensibles.
-- Asistentes de voz embebidos: el tamano de 239 MB y el formato ONNX permiten desplegarlo en dispositivos con recursos limitados (Raspberry Pi, moviles, TVs).
-- Transcripcion de archivos multimedia en lote: pipelines de postproduccion pueden usar sherpa-onnx para procesar grabaciones sin coste por minuto de API.
-- Atencion al cliente con analitica de llamadas: la deteccion de emocion del modelo original (si esta expuesta en la conversion) permite enrutar o priorizar llamadas.
-- Prototipado rapido de productos de voz: al ser un artefacto autocontenido con hash verificado, sirve como dependencia reproducible en pruebas de concepto.
-- Verificacion de integridad en produccion: los SHA-256 publicados permiten auditar la cadena de suministro del modelo antes de desplegarlo.
+- Transcripcion de reuniones y notas de voz en local: al ser un modelo int8 de ~239 MB ejecutable en CPU via sherpa-onnx, permite transcribir grabaciones sin enviar audio a la nube, util en entornos con requisitos de privacidad.
+- Subtitulado y transcripcion de contenido audiovisual: integrable en pipelines de procesado de video donde se necesita ASR de bajo coste y baja latencia en CPU.
+- Asistentes de voz en aplicaciones de escritorio y movil: el tamano reducido y el formato ONNX lo hacen adecuado para apps que necesitan reconocimiento de voz embebido sin GPU.
+- Atencion al cliente telefonica: como capa ASR en sistemas IVR o de analitica de llamadas, transcribiendo conversaciones para su posterior analisis o enrutado.
+- Sistemas de accesibilidad: dictado por voz para usuarios con discapacidad motriz en herramientas ofimaticas, con ejecucion local.
+- Analitica de audio y moderacion: transcripcion masiva de grabaciones para busqueda por texto, indexacion o deteccion de contenido sensible, aprovechando el bajo coste por hora de audio en CPU.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +50,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el caso CPU; en GPU, el modelo int8 ocupa aproximadamente 0,24 GB de pesos, por lo que la VRAM necesaria es minima (no disponible una cifra oficial).
-- GPU recomendadas: no disponible; el modelo esta pensado para CPU via sherpa-onnx.
-- Cabe en cualquier GPU consumer moderna e incluso en CPU de gama baja; el cuello de botella es el procesamiento de audio, no la memoria.
-- Opciones de despliegue: sherpa-onnx (libreria nativa, Python, C++, Android, iOS, etc.); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no aplica estrictamente; el modelo esta pensado para ejecucion en CPU con ONNX Runtime. El archivo de pesos ocupa ~239 MB, por lo que la memoria RAM necesaria para cargarlo es del orden de unos pocos cientos de MB (no se proporciona cifra oficial).
+- GPU recomendadas: no se especifican; al ser un modelo int8 de ~0,2 GB puede ejecutarse en cualquier GPU consumer si se usa un backend ONNX con aceleracion, pero el caso de uso declarado es CPU.
+- Cabe en cualquier equipo consumer: si, incluso en dispositivos de gama baja, Raspberry Pi o moviles, dado el tamano del artefacto.
+- Opciones de despliegue: sherpa-onnx (libreria declarada en el repo), ONNX Runtime; compatible con los bindings de sherpa-onnx para C++, Python, Android, iOS, etc. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo ASR ONNX).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| SenseVoiceSmall-sherpa-onnx-int8 (esta ficha) | no disponible | no disponible | zh, en, ja, ko, yue | FunASR 1.1 | ONNX int8 |
-| FunAudioLLM/SenseVoiceSmall (original) | no disponible | no disponible | zh, en, ja, ko, yue | FunASR 1.1 | PyTorch |
-| csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17 | no disponible | no disponible | zh, en, ja, ko, yue | FunASR 1.1 | ONNX (varias precisiones) |
-| Whisper small (referencia) | no disponible en esta ficha | no disponible | multilingue | MIT/Apache segun variante | PyTorch, ONNX, GGUF |
+| SenseVoiceSmall-sherpa-onnx-int8 (este) | no disponible | no disponible | ONNX int8 (~239 MB) | FunASR Model License 1.1 | Conversion int8 para sherpa-onnx, sin reentrenar |
+| FunAudioLLM/SenseVoiceSmall (original) | no disponible | no disponible | pesos originales (no detallado) | FunASR Model License 1.1 | Modelo base del que deriva esta distribucion |
+| Whisper small (referencia de categoria) | ~244 M | 30 s de audio por ventana | multiples (safetensors, GGUF, ONNX) | MIT | ASR multilingue de OpenAI; datos no verificados en esta ficha |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a formato, licencia e idiomas.
+Nota: los datos de Whisper small se incluyen solo como referencia de categoria y no provienen de la informacion proporcionada; no se dispone de comparativas de rendimiento oficiales para este artefacto.
 
 ## Limitaciones y advertencias
 
-- Es una copia sin modificaciones de artefactos de terceros; softsay no ofrece garantias tecnicas sobre el modelo.
-- La licencia FunASR Model Open Source License Agreement 1.1 impone condiciones especificas para uso comercial; es necesario revisar el texto completo del fichero `LICENSE` antes de desplegar en produccion.
-- Solo cubre cinco idiomas (chino, ingles, japones, coreano y cantonés); el castellano no esta entre ellos, por lo que no es adecuado para transcripcion en espanol.
-- No se documentan sesgos conocidos, tasas de alucinacion ni limitaciones de contexto en la informacion disponible.
-- Al ser int8, puede haber una perdida de precision frente al modelo original en dominios ruidosos; no se han publicado mediciones.
-- La fecha de creacion del repositorio (2026-11-28) y las cero descargas indican que es un artefacto reciente y sin validacion comunitaria.
-- No se debe asumir compatibilidad con frameworks distintos de sherpa-onnx.
+- No hay datos publicados de benchmarks ni de calidad de transcripcion (WER) para esta conversion int8 en la informacion disponible.
+- La cuantizacion int8 puede introducir una degradacion de precision frente a los pesos originales en float; no se cuantifica dicha perdida en la model card.
+- La lista de idiomas soportados no esta documentada en la informacion proporcionada; no asumir cobertura multilingue sin verificar el modelo base.
+- Riesgo de alucinacion y errores en audio con ruido, acentos o dominios tecnicos: no se documentan evaluaciones al respecto.
+- La licencia FunASR Model Open Source License 1.1 impone condiciones especificas para uso comercial; es necesario revisar el texto completo en `LICENSE` antes de desplegar en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto de terceros (softsay) y no una publicacion oficial de Alibaba, por lo que la trazabilidad y el mantenimiento dependen del autor.
+- No se documenta soporte de puntuacion, diarizacion de hablantes ni marcas de tiempo; verificar en sherpa-onnx si el pipeline las ofrece.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/softsay/SenseVoiceSmall-sherpa-onnx-int8
 - Modelo base: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
-- Repositorio original de la conversion: https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
-- Proyecto SenseVoice: https://github.com/FunAudioLLM/SenseVoice
-- Proyecto sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- Sitio de SoftSay: https://softsay.ai
+- Repositorio SenseVoice (GitHub): https://github.com/FunAudioLLM/SenseVoice
+- Aplicacion SoftSay: https://softsay.ai
+- Licencia: archivo `LICENSE` en el repositorio (FunASR Model Open Source License Agreement v1.1)

@@ -87,8 +87,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Gowtham-Docglasses-AI/indic-conformer-600m-sherpa-onnx-int8",
+  "renamed_at": "2026-12-17T04:02:07.030Z",
   "benchmarks": [],
   "sources": []
 }

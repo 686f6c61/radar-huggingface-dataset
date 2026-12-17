@@ -2,113 +2,108 @@
 
 ## Resumen
 
-Zenith-3D es una familia de modelos de clasificación de imagen médica 3D desarrollada por Luis Eduardo Agreda Gonzalez (1Quant Labs, Caracas, Venezuela). Su propuesta central es radical: un backbone de apenas 100.549 parámetros (variante Frontier) o 27.423 parámetros (variante Nano) que, según la model card, alcanza un AUC medio de 0,8880 en las seis tareas de MedMNIST3D tras ajuste fino especializado, frente a ResNet-50 3D de 46,2 millones de parámetros. La compresión declarada respecto a ese baseline es de 443x para Frontier y 1.580x para Nano.
+Zenith-3D es una familia de modelos fundacionales de clasificación de imagen médica 3D desarrollada por Luis Eduardo Agreda González (1Quant Labs, Caracas), publicada en el repositorio `luisagreda-aidev/zenith-3d` de Hugging Face. El objetivo declarado es ofrecer modelos de clasificación volumétrica en 3D con un presupuesto de parámetros extremadamente reducido (entre 27K y 100K parámetros en el backbone), pensados para despliegue en CPU sin GPU y para dispositivos de borde en entornos clínicos.
 
-El modelo combina dos rutas de entrada: un volumen voxelizado y una nube de puntos de superficie derivada mediante Sobel, procesadas por lo que el autor denomina "celdas algebraicas duales voxel-superficie". La model card menciona el uso de geometría tropical, algebra de Clifford Cl+(3,0) para isometrías SO(3), filtros espectrales de Chebyshev y grafos k-NN sin auto-lazos. El repositorio incluye además 187 teoremas demostrados en Lean 4 (208 totales, sin `sorry`) orientados a verificación formal de propiedades geométricas, y artefactos ONNX FP32/INT8 para inferencia en CPU sin GPU.
+La propuesta técnica combina una arquitectura de "celdas algebraicas duales voxel-superficie" (voxel y nube de puntos de superficie derivada de Sobel), redes con bucles (looped networks), álgebra de Clifford y geometría tropical, junto con una capa de verificación formal en Lean 4 (187 teoremas públicos, 208 totales, sin `sorry`). El entrenamiento se realiza sobre las seis modalidades clínicas de MedMNIST3D (Organ, Nodule, Fracture, Adrenal, Vessel, Synapse) con resolución progresiva de 28³ a 64³.
 
-Es relevante ahora por su orientación a despliegue en edge sanitario: los artefactos INT8 comprimidos ocupan entre 22,3 KB y 153,5 KB, con latencias de 9,11 ms a 42,57 ms y throughput de 23,5 a 109,8 FPS en CPU de portátil. No obstante, conviene señalar que el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y que las cifras provienen exclusivamente de la documentación del autor, sin replicación independiente conocida.
+Su relevancia actual radica en la combinación de tres factores poco habituales: tamaño sub-100KB en cuantización INT8, artefactos ONNX ejecutables en CPU con latencias de milisegundos, y certificados de verificación formal. No obstante, conviene señalar que el repositorio tiene un tamaño de 0.0 GB, 51 descargas y 2 likes en el momento de la consulta, y que los resultados reportados proceden exclusivamente de la model card del autor, sin replicación independiente conocida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone dual voxel-superficie con celdas algebraicas (geometria tropical, algebra de Clifford Cl+(3,0), filtros de Chebyshev, grafos k-NN); red con bucles (looped networks) |
-| Parametros totales | 100.549 (Frontier, 11 clases) / 27.423 (Nano, 11 clases); ablacion ConvNeXt3D-100K: 101.267 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de clasificacion, no generativo); entrada volumetrica de 28^3 o 64^3 vóxeles |
-| Tipos de cuantizacion | FP32 y INT8 dinamico (ONNX Runtime) |
-| Idiomas soportados | Ingles (metadatos de la model card); el modelo no procesa texto |
+| Arquitectura | Backbone 3D de celdas algebraicas duales voxel-superficie con looped networks, algebra de Clifford y geometria tropical; verificacion formal en Lean 4 |
+| Parametros totales | 27.423 (Nano, 11 clases) / 100.549 (Frontier, 11 clases); variantes ONNX de 20.491 a 104.122 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de clasificacion de imagen, no de lenguaje) |
+| Tipos de cuantizacion | FP32, INT8 dinamico (ONNX); pesos en safetensors y .pt |
+| Idiomas soportados | en (etiqueta de idioma del repo; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, .pt (PyTorch), ONNX (FP32 e INT8, con variante .gz para OTA) |
+| Formato de pesos | safetensors, .pt (PyTorch), ONNX (FP32 e INT8 dinamico, comprimidos .gz) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe como un backbone compartido que procesa simultáneamente una representación volumétrica (`voxel`, tensor [1, 1, 64, 64, 64]) y una nube de puntos de superficie (`point_cloud`, tensor [1, 384, 8] generada con Sobel). Sobre esa doble representación se aplican componentes geométricos formalizados: coordenadas voxel antípodas, filtros espectrales de Chebyshev acotados, grafos k-NN sin auto-lazos, morfología tropical 3D invariante a desplazamientos de escáner, isometría cuaterniónica SO(3) vía Clifford Cl+(3,0), partición trilineal de unidad en 8 esquinas y cotas de Padé [2/2]. El autor menciona también el uso de redes con bucles (looped networks) y entrenamiento multigrid progresivo de 28^3 a 64^3.
+La arquitectura descrita en la model card se aparta del transformer convencional: se trata de un modelo de visión 3D que procesa simultáneamente un volumen voxelizado (`[1, 1, 64, 64, 64]` en float32) y una nube de puntos de superficie Sobel (`[1, 384, 8]`). Sobre esa doble representación se aplican "celdas algebraicas duales voxel-superficie", con filtros espectrales de Chebyshev acotados, grafos k-NN sin auto-lazos y redes con bucles (looped networks). El uso de álgebra de Clifford y geometría tropical se menciona como ingrediente matemático del diseño, aunque la model card no detalla la formulación completa.
 
-El preentrenamiento se realizó estrictamente sobre los splits `train` oficiales de las seis modalidades clínicas de MedMNIST3D: Organ, Nodule, Fracture, Adrenal, Vessel y Synapse. No se especifica en la información disponible el número total de tokens ni volúmenes de entrenamiento, ni si hubo RLHF/DPO (no aplica a un clasificador). La verificación formal se presenta como valor añadido: 187 teoremas públicos en Lean 4.36.0 (208 totales) con 0 `sorry` y 0 axiomas personalizados, auditados junto a 52 archivos de pesos y ONNX con hashes SHA-256 en `SHA256_WEIGHTS.txt`.
+El entrenamiento se realiza estrictamente sobre los splits `train` oficiales de las seis modalidades de MedMNIST3D (Organ, Nodule, Fracture, Adrenal, Vessel, Synapse) con un esquema multigrid progresivo de 28³ a 64³. Se publican checkpoints fundacionales multi-modalidad, seis checkpoints especialistas afinados por tarea (con 3 semillas) y un ablation emparejado `ConvNeXt3D-100K` de 101.267 parámetros. No se indica en la información disponible el número de tokens, épocas, composición exacta del dataset ni si hubo RLHF/DPO (no aplica a un modelo de clasificación). La innovación destacada es la verificación formal en Lean 4.36.0: 187 teoremas públicos de 208 totales, sin `sorry` ni axiomas personalizados, que certifican coordenadas voxel antípodas, filtros de Chebyshev acotados y grafos k-NN sin auto-lazos.
 
 ## Capacidades
 
-- Clasificación de imágenes médicas 3D en seis tareas de MedMNIST3D (Organ, Nodule, Fracture, Adrenal, Vessel, Synapse).
-- Clasificación multi-clase: 11 clases en la variante de cabecera 11-cls.
-- Inferencia zero-shot 1-para-6 sobre las seis modalidades con AUC de 0,8731 (Frontier) y 0,8553 (Nano).
-- Ajuste fino especializado por tarea con AUC medio de 0,8880 (Frontier) y 0,8841 (Nano).
-- Procesamiento dual de volumen y nube de puntos de superficie.
+- Clasificación de imagen médica 3D en seis modalidades clínicas de MedMNIST3D (Organ, Nodule, Fracture, Adrenal, Vessel, Synapse).
+- Clasificación multi-clase (11 clases en el checkpoint Organ, según el ejemplo de inferencia).
+- Aprendizaje fundacional multi-modalidad: un único backbone compartido preentrenado en las seis modalidades, con evaluación zero-shot 1-for-6.
+- Afinamiento por especialista: checkpoints especialistas publicados para cada una de las seis tareas.
 - Inferencia en CPU sin GPU mediante ONNX Runtime (FP32 e INT8 dinámico).
-- Despliegue edge con artefactos comprimidos de 22,3 KB a 153,5 KB para actualizaciones OTA.
-- Verificación formal de propiedades geométricas con certificado Lean 4.
-- No soporta tool calling, function calling, agentes, generación de texto ni capacidades multilingües: es un clasificador de imagen, no un modelo de lenguaje.
+- Cuantización INT8 dinámica con compresión de artefactos a decenas o centenas de KB.
+- Verificación formal de propiedades matemáticas del modelo en Lean 4.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de imagen, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Triaje de órganos abdominales en TC: la variante Frontier a 64^3 clasifica volúmenes de OrganMNIST3D en 11 clases con AUC 0,8880 tras ajuste fino, adecuada para pre-filtrar estudios antes de la lectura radiológica.
-- Detección de nódulos pulmonares en programas de cribado: el checkpoint especializado de Nodule permite un primer pase sobre volúmenes de baja resolución (28^3) en CPU, reduciendo el coste de cómputo previo a modelos de mayor tamaño.
-- Análisis de fracturas óseas en urgencias: el modelo Fracture, con 69 KB en INT8, puede ejecutarse en un portátil de urgencias sin GPU dedicada a 64,5 FPS, lo que facilita la priorización de casos.
-- Clasificación de vasos sanguíneos en angiografía: la ruta de nube de puntos de superficie (Sobel) captura la geometría tubular de VesselMNIST3D, útil para segmentación preliminar en pipelines de imagen vascular.
-- Despliegue en dispositivos edge sanitarios (ecógrafos portátiles, estaciones de radiología de campo): los artefactos INT8 de 22,3 KB a 153,5 KB caben en memoria flash y se actualizan por OTA, con latencias de 9,11 ms a 42,57 ms en CPU de portátil.
-- Investigación en modelos fundacionales médicos de bajo coste: el backbone de 100K parámetros y la ablación ConvNeXt3D-100K permiten estudiar el efecto de la geometría algebraica frente a una CNN convencional con parámetros equivalentes (AUC 0,8731 frente a 0,7588 en zero-shot).
-- Docencia y validación de técnicas de verificación formal: los 187 teoremas Lean 4 sobre propiedades geométricas sirven como material reproducible para cursos de métodos formales aplicados a ML.
+- Triaje de volumen abdominal en entornos sin GPU: el modelo Organ puede clasificar volúmenes 64³ en CPU a 64.5 FPS (variante Nano INT8), lo que permite procesar lotes completos de estudios en un portátil o un puesto clínico sin acelerador.
+- Despliegue en dispositivos de borde en radiología: con artefactos INT8 de 68.8 KB a 69.1 KB comprimidos, el modelo cabe en memoria de microcontroladores o equipos embebidos y puede integrarse en un flujo OTA de actualización de modelos.
+- Clasificación de nódulos y fracturas como segundo lector: los checkpoints especialistas de Nodule y Fracture permiten añadir una señal de alerta automática en pipelines PACS para priorizar revisiones.
+- Prototipado rápido de investigación en MedMNIST3D: el checkpoint fundacional zero-shot 1-for-6 (AUC 0.8731 en Frontier) sirve como línea base reproducible para comparar métodos de clasificación volumétrica.
+- Validación de pipelines de cuantización: los pares FP32/INT8 publicados con métricas de similitud coseno (0.9997-0.9999) y Top-1 permiten auditar el impacto de la cuantización antes de desplegar.
+- Educación y demostración de verificación formal aplicada a IA médica: los 187 teoremas Lean 4 y el ablation `ConvNeXt3D-100K` permiten estudiar cómo se combina verificación formal con modelos de visión 3D.
+- Selección de arquitectura en entornos con restricciones de memoria: la comparativa publicada frente a `ResNet-50 3D` (46.2M parámetros) con compresión de 443x a 2.534x facilita decisiones de diseño en sistemas empotrados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (MedMNIST3D, 64^3, media de 3 semillas):
+Resultados reportados por el autor en la model card (MedMNIST3D, resolución 64³):
 
-| Modelo | Parametros | AUC zero-shot 1-para-6 | AUC medio FT 6/6 | Precision media FT | ECE |
+| Modelo | Parametros backbone | Zero-shot 1-for-6 AUC | Especialista 6/6 AUC medio | Especialista 6/6 ACC medio | ECE |
 |---|---:|---:|---:|---:|---:|
-| Zenith-3D Frontier | 100.549 | 0,8731 | 0,8880 | 80,91% | 0,0914 |
-| Zenith-3D Nano | 27.423 | 0,8553 | 0,8841 | 80,10% | 0,1156 |
-| ConvNeXt3D-100K (ablacion) | 101.267 | 0,7588 | 0,8171 | 76,70% | 0,1173 |
+| Zenith-3D Frontier | 100.549 | 0.8731 | 0.8880 | 80.91% | 0.0914 |
+| Zenith-3D Nano | 27.423 | 0.8553 | 0.8841 | 80.10% | 0.1156 |
+| ConvNeXt3D-100K (ablation) | 101.267 | 0.7588 | 0.8171 | 76.70% | 0.1173 |
 
-Rendimiento edge en CPU (Windows 11, Intel de 12 núcleos lógicos, sin GPU, ONNX Runtime 1.32.0, B=1, 32 volúmenes de test de OrganMNIST3D):
+Rendimiento en CPU sin GPU (Windows 11, 12 núcleos lógicos, ONNX Runtime 1.32.0, B=1, 32 volúmenes OrganMNIST3D):
 
-| Artefacto ONNX | Parametros | Latencia FP32 | Throughput FP32 | Tamano INT8 gzip | Cosine / Top-1 INT8 |
+| Artefacto ONNX | Parametros | Latencia FP32 | Throughput FP32 | INT8 gzip | Coseno INT8 / Top-1 |
 |---|---:|---:|---:|---:|---:|
-| nano_v2_organ28_int8_dyn | 20.491 | 0,12 ms | 8.088,8 FPS | 22,3 KB | 0,9997 / 96,9% |
-| zenith3d_nano_organ28_int8_dyn | 29.214 | 9,11 ms | 109,8 FPS | 68,8 KB | 0,9998 / 96,9% |
-| zenith3d_nano_64_organ64_int8_dyn | 29.214 | 15,51 ms | 64,5 FPS | 69,1 KB | 0,9997 / 100,0% |
-| zenith3d_frontier_organ28_int8_dyn | 104.122 | 23,66 ms | 42,3 FPS | 154,6 KB | 0,9999 / 96,9% |
-| zenith3d_frontier_64_organ64_int8_dyn | 104.122 | 42,57 ms | 23,5 FPS | 153,5 KB | 0,9998 / 100,0% |
+| nano_v2_organ28_int8_dyn | 20.491 | 0.12 ms | 8.088,8 FPS | 22.3 KB | 0.9997 / 96.9% |
+| zenith3d_nano_organ28_int8_dyn | 29.214 | 9.11 ms | 109.8 FPS | 68.8 KB | 0.9998 / 96.9% |
+| zenith3d_nano_64_organ64_int8_dyn | 29.214 | 15.51 ms | 64.5 FPS | 69.1 KB | 0.9997 / 100.0% |
+| zenith3d_frontier_organ28_int8_dyn | 104.122 | 23.66 ms | 42.3 FPS | 154.6 KB | 0.9999 / 96.9% |
+| zenith3d_frontier_64_organ64_int8_dyn | 104.122 | 42.57 ms | 23.5 FPS | 153.5 KB | 0.9998 / 100.0% |
 
-No se han publicado resultados de benchmarks independientes en la información disponible; todas las cifras proceden de la documentación del autor y de sus registros en `results/`.
+No se han publicado resultados de benchmarks independientes en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB. El modelo está diseñado para ejecutarse en CPU; con 100K parámetros en FP32 ocupa aproximadamente 400 KB de pesos, y en INT8 alrededor de 100 KB.
-- GPU recomendadas: no requiere GPU. Cualquier GPU moderna (A100, H100, RTX 4090, RTX 3060) puede ejecutarlo, pero no aporta ventaja significativa frente a CPU dado el tamaño.
-- Cabe en cualquier GPU de consumo e incluso en microcontroladores con suficiente memoria flash (los artefactos INT8 gzip van de 22,3 KB a 153,5 KB).
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider, probado con la versión 1.32.0), PyTorch nativo con safetensors o .pt. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagen.
-- Latencia y throughput estimados: 9,11 ms / 109,8 FPS para Nano a 28^3; 15,51 ms / 64,5 FPS para Nano a 64^3; 23,66 ms / 42,3 FPS para Frontier a 28^3; 42,57 ms / 23,5 FPS para Frontier a 64^3, en CPU de portátil Intel de 12 núcleos lógicos.
+- VRAM estimada para inferencia: no disponible como dato explícito; por el tamaño de los pesos (decenas de KB en INT8, hasta ~410 KB en FP32), la huella en memoria es mínima y no requiere GPU.
+- GPU recomendadas: no aplica; el diseño está orientado a CPU. Cualquier GPU moderna puede ejecutar los artefactos ONNX, pero no es el escenario objetivo.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer e incluso en CPU de portátil; el benchmark de referencia se ejecutó en un portátil Windows 11 con CPU Intel de 12 hilos lógicos y cero GPU.
+- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider), PyTorch (safetensors y .pt), y exportación a otros runtimes compatibles con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen).
+- Latencia y throughput estimados: 0.12 ms a 42.57 ms por volumen según variante y resolución (28³ o 64³), con 8.088,8 FPS en la variante más pequeña y 23.5 FPS en la Frontier a 64³, siempre en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | AUC FT 6/6 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento (6/6 ACC) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| Zenith-3D Frontier | 100.549 | 28^3 o 64^3 vóxeles | 0,8880 (declarado) | MIT | Hugging Face, 0 descargas |
-| Zenith-3D Nano | 27.423 | 28^3 o 64^3 vóxeles | 0,8841 (declarado) | MIT | Hugging Face, 0 descargas |
-| ConvNeXt3D-100K (ablacion del autor) | 101.267 | 28^3 o 64^3 vóxeles | 0,8171 (declarado) | MIT | Hugging Face |
-| ResNet-50 3D (baseline citado) | 46,2 M | 64^3 vóxeles | No disponible | Varía | Ampliamente disponible |
+| Zenith-3D Frontier | 100.549 | Volumen 64³ + nube de puntos | 80.91% | MIT | Hugging Face + GitHub |
+| Zenith-3D Nano | 27.423 | Volumen 64³ + nube de puntos | 80.10% | MIT | Hugging Face + GitHub |
+| ConvNeXt3D-100K (ablation del autor) | 101.267 | Volumen 64³ | 76.70% | MIT | Incluido en el repo |
+| ResNet-50 3D (referencia citada) | 46.2M | Volumen 3D | no disponible | no disponible | no disponible |
 
-No se dispone de comparación con otros modelos fundacionales médicos 3D de referencia (por ejemplo, familias tipo MONAI o SwinUNETR) en la información proporcionada, por lo que la comparativa se limita a los artefactos incluidos por el propio autor.
+La model card cita `ResNet-50 3D` de 46.2M parámetros como referencia de compresión, pero no aporta sus métricas de rendimiento en la información disponible. No se han identificado otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todas las métricas proceden exclusivamente de la model card y de los registros del autor; no hay replicación independiente conocida ni revisión por pares confirmada en la información disponible.
-- El repositorio registra 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad en el momento de la consulta.
-- El entrenamiento se limita a MedMNIST3D, un conjunto de baja resolución (28^3 y 64^3) y preprocesado; la generalización a volúmenes clínicos reales de alta resolución (por ejemplo, TC de 512^3) no está demostrada.
-- Solo soporta inglés en metadatos; no procesa texto ni otros idiomas.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea con confianza alta; el ECE declarado (0,0914 en Frontier) indica calibración imperfecta.
-- Sesgos conocidos: no se documentan análisis de sesgo por demografía, equipo de adquisición o centro hospitalario.
-- La licencia MIT permite uso comercial sin restricciones, pero al tratarse de un modelo médico no validado clínicamente no debe usarse como dispositivo médico sin certificación regulatoria (CE, FDA) y validación prospectiva.
-- La verificación formal en Lean 4 cubre propiedades geométricas del diseño, no el comportamiento estadístico ni la seguridad clínica del modelo.
-- El uso de etiquetas think no aplica: el modelo no es generativo.
+- Sesgos conocidos: no disponibles explícitamente; el entrenamiento se limita a MedMNIST3D, un dataset de investigación con clases y distribuciones acotadas, por lo que la generalización a datos clínicos reales es incierta.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de clasificación errónea; el ECE reportado (0.0914-0.1173) indica una calibración moderada, no perfecta.
+- Limitaciones de contexto o idioma: el modelo no procesa texto ni lenguaje natural; la etiqueta `en` del repo es informativa y no implica capacidades multilingües.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero al tratarse de un modelo médico conviene revisar requisitos regulatorios (por ejemplo, marcado CE o aprobación FDA) antes de cualquier uso clínico real.
+- Caveat importante para producción: los resultados proceden únicamente de la model card del autor, sin replicación independiente conocida; el repositorio tiene 51 descargas y 2 likes, y el tamaño reportado es 0.0 GB, lo que sugiere que los artefactos pueden no estar completamente alojados o que las métricas no han sido auditadas por terceros.
+- La verificación formal en Lean 4 certifica propiedades matemáticas del diseño (coordenadas, filtros, grafos), no la corrección clínica ni el rendimiento del modelo.
+- El uso de álgebra de Clifford, geometría tropical y looped networks no está acompañado de una descripción reproducible completa en la información disponible; la reproducibilidad independiente queda por verificar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/luisagreda-aidev/zenith-3d
-- Repositorio GitHub: https://github.com/luisagreda-aidev/zenith-3d
-- Manuscrito PDF (18 pp.): https://huggingface.co/luisagreda-aidev/zenith-3d/blob/main/zenith3d_paper_en.pdf
-- Pruebas Lean 4: https://github.com/luisagreda-aidev/zenith-3d/blob/main/formal_lean/SKTPMath/Verification.lean
-- Benchmark ONNX edge CPU: https://huggingface.co/luisagreda-aidev/zenith-3d/blob/main/onnx/edge_cpu_onnx_benchmark.json
-- Framework 2D companion Zenith-MedFound (Zenodo): https://doi.org/10.5281/zenodo.25131443
+- GitHub (código y 187 pruebas Lean 4): https://github.com/luisagreda-aidev/zenith-3d
+- Preprint en Zenodo (DOI): https://doi.org/10.5281/zenodo.25175776
+- Framework 2D complementario Zenith-MedFound (DOI): https://doi.org/10.5281/zenodo.25131443
 - ORCID del autor: https://orcid.org/0009-0005-0761-9337
-- MedMNIST3D (conjunto de datos): https://medmnist.com/
+- Verificación Lean 4 (archivo citado en la model card): https://github.com/luisagreda-aidev/zenith-3d/blob/main/formal_lean/SKTPMath/Verification.lean

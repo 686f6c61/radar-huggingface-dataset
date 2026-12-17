@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`elrashid/gate-phi-4-mini-instruct-l16` es un clasificador de seguridad (guardrail) construido sobre `microsoft/Phi-4-mini-instruct`. No es un modelo generativo independiente, sino una capa de puntuación que se aplica a las activaciones internas del modelo base: una regresión logística entrenada sobre características de un autoencoder disperso (SAE) extraídas del flujo residual de la capa 16. Su función es estimar la probabilidad de que un prompt sea dañino antes de que el modelo empiece a generar.
+`elrashid/gate-phi-4-mini-instruct-l16` es un modelo derivado de `microsoft/Phi-4-mini-instruct`, publicado por el usuario elrashid en Hugging Face con acceso restringido (gated), lo que obliga a aceptar un acuerdo de acceso en la plataforma antes de poder descargarlo. La ficha del repositorio lo etiqueta como un modelo orientado a *ai-safety*, *guardrail*, *sparse-autoencoder*, *interpretability*, *quantization* y *prompt-classification*, lo que sugiere que su proposito no es la generacion general sino la clasificacion de prompts y la aplicacion de barreras de seguridad (guardrails) sobre un modelo base ya existente.
 
-El modelo pertenece al ámbito de la seguridad en IA y la interpretabilidad: aprovecha representaciones dispersas y semánticamente interpretables (las del SAE) para construir un filtro ligero y auditable, en lugar de depender de un clasificador de caja negra sobre el texto de entrada. El autor es `elrashid` y el repositorio tiene licencia MIT, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El modelo base, Phi-4-mini-instruct, es un transformer denso de Microsoft con aproximadamente 3.800 millones de parametros y una ventana de contexto de 128.000 tokens, disenado para razonamiento, codigo y matematicas en un tamano apto para GPU de consumo. La variante de elrashid conserva esa arquitectura, pero no publica informacion sobre el proceso de ajuste, los datos utilizados ni los resultados obtenidos, y el repositorio aparece con un tamano de 0,0 GB, lo que indica que los pesos no estan disponibles publicamente en el momento de redactar esta ficha.
 
-La relevancia actual radica en la creciente demanda de guardrails eficientes y explicables para despliegues de LLM en producción. Al operar sobre activaciones de una capa intermedia concreta (la 16) del modelo base Phi-4-mini-instruct, el gate puede integrarse en un pipeline de inferencia para bloquear o marcar prompts antes de la generación, con un coste computacional muy inferior al de un segundo LLM juez.
+Su relevancia actual es limitada pero especifica: propone un enfoque de seguridad basado en interpretabilidad (autoencoders dispersos) y cuantizacion aplicado a un modelo pequeno, una linea de trabajo util para quienes necesitan clasificar prompts o filtrar entradas en pipelines de produccion sin desplegar modelos de gran tamano. La licencia es un acuerdo de acceso para uso en investigacion, lo que restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica sobre caracteristicas de un autoencoder disperso (SAE) del flujo residual de la capa 16 de Phi-4-mini-instruct |
-| Parametros totales | no disponible (el clasificador es una regresion logistica; el modelo base Phi-4-mini-instruct tiene 4B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no confirmada en la informacion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible (tamano del repo: 0.0 GB) |
+| Arquitectura | Transformer denso (heredada de Phi-4-mini-instruct); no se detalla modificacion estructural |
+| Parametros totales | No disponible en la informacion proporcionada (el modelo base tiene ~3.800 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base soporta 128.000 tokens) |
+| Tipos de cuantizacion | El repositorio incluye la etiqueta `quantization`; no se especifican metodos ni niveles |
+| Idiomas soportados | No disponibles |
+| Licencia | research-use-access-agreement (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | No disponible (tamano del repo: 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El componente entrenado es un clasificador lineal (regresión logística) que opera sobre las características activadas de un SAE entrenado sobre el flujo residual de la capa 16 de `microsoft/Phi-4-mini-instruct`. El SAE descompone las activaciones densas del modelo en un conjunto de características dispersas y, en principio, más interpretables; sobre esas características el clasificador aprende a puntuar `P(harmful)` para un prompt dado. La inferencia del gate requiere, por tanto, ejecutar el modelo base al menos hasta la capa 16 para extraer las activaciones y proyectarlas al espacio del SAE.
+La informacion disponible no describe la arquitectura interna del modelo mas alla de su herencia de `microsoft/Phi-4-mini-instruct`. Las etiquetas del repositorio apuntan a un posible uso de autoencoders dispersos (*sparse-autoencoder*) para interpretabilidad y a tecnicas de cuantizacion, pero no se documenta si estas se aplicaron al modelo durante el ajuste, si forman parte de un pipeline de evaluacion o si son solo metadatos de la investigacion asociada.
 
-No se dispone de información sobre el número de ejemplos de entrenamiento, la composición del dataset de prompts dañinos/benéficos, ni sobre el proceso de ajuste (si hubo calibración, regularización o validación cruzada). Tampoco se detalla la configuración del SAE (ratio de expansión, función de activación, sparsity objetivo) ni si el clasificador se entrena de forma conjunta con el SAE o posteriormente sobre características congeladas. Toda esta información figura como no disponible en la documentación accesible.
+Tampoco se publican datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. El identificador del repositorio incluye el sufijo `l16`, que podria referirse a una capa o nivel concreto, pero no hay documentacion que lo confirme. En consecuencia, todo lo relativo al proceso de entrenamiento y ajuste debe considerarse no disponible.
 
 ## Capacidades
 
-- Clasificación de prompts: estima la probabilidad de que una entrada sea dañina antes de la generación, actuando como gate de seguridad.
-- Interpretabilidad: al basarse en características de un SAE, permite en principio inspeccionar qué features contribuyen a la puntuación.
-- Bajo coste: al ser una regresión logística, el clasificador en sí es trivial; el coste principal es la pasada parcial del modelo base hasta la capa 16.
-- Integración con Phi-4-mini-instruct: diseñado específicamente para las activaciones de ese modelo y esa capa, no es portable a otros modelos sin reentrenamiento.
-- No soporta tool calling, agentes, visión ni audio por sí mismo; esas capacidades pertenecen al modelo base, no al gate.
-- Capacidades multilingües: no disponibles (no se documenta el comportamiento del gate en idiomas distintos del de entrenamiento).
+- Clasificacion de prompts, segun la etiqueta `prompt-classification` del repositorio.
+- Funcionalidad de guardrail o barrera de seguridad, segun la etiqueta `guardrail`.
+- Trabajo relacionado con seguridad de IA (*ai-safety*) e interpretabilidad mediante autoencoders dispersos, segun las etiquetas del repositorio.
+- Capacidades heredadas del modelo base Phi-4-mini-instruct (generacion de texto, razonamiento, codigo y matematicas), aunque no se documenta si se conservan tras el ajuste.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Modo de pensamiento (*thinking*), vision o audio: no disponible.
 
 ## Casos de uso
 
-- Filtrado previo en APIs de LLM: insertar el gate entre la recepción del prompt y la llamada a Phi-4-mini-instruct para bloquear entradas con alta `P(harmful)` antes de gastar cómputo en generación.
-- Moderación de contenido en aplicaciones de chat: marcar o rechazar mensajes de usuario en un asistente desplegado sobre Phi-4-mini-instruct, con umbral ajustable según la política del producto.
-- Auditoría e investigación de seguridad: analizar qué características del SAE se correlacionan con prompts dañinos, útil para estudiar la representación interna de la harmfulness.
-- Defensa en profundidad: combinar el gate con un clasificador de salida o un LLM juez, usando el gate como primera barrera de bajo coste.
-- Evaluación de robustez: medir la tasa de evasión de jailbreaks contra un filtro basado en activaciones en lugar de en texto superficial.
-- Despliegue en entornos con recursos limitados: al requerir solo una pasada parcial del modelo base, es viable en hardware modesto comparado con soluciones de moderación basadas en LLM.
+- Filtrado de prompts en produccion: el modelo puede emplearse como clasificador previo a un LLM principal para detectar entradas maliciosas o fuera de politica, aprovechando su orientacion a guardrail y su tamano reducido para mantener baja la latencia.
+- Moderacion de contenido en aplicaciones de chat: integrado como primera capa de un pipeline, permitiria etiquetar mensajes de usuario antes de que lleguen al modelo generativo, reduciendo el coste frente a usar un modelo grande para la misma tarea.
+- Investigacion en interpretabilidad: las etiquetas de *sparse-autoencoder* sugieren su uso para analizar representaciones internas y estudiar que caracteristicas activan las decisiones de clasificacion del modelo.
+- Evaluacion de tecnicas de cuantizacion: al incluir la etiqueta `quantization`, puede servir como banco de pruebas para medir el impacto de distintas cuantizaciones en la precision de un clasificador de seguridad.
+- Prototipado de sistemas de seguridad en entornos de investigacion: su licencia de acceso para investigacion lo hace adecuado para experimentos academicos con modelos pequenos antes de escalar a soluciones comerciales.
+- Clasificacion de intenciones en asistentes virtuales: el modelo podria etiquetar la intencion de un prompt (consulta legitima, intento de inyeccion, solicitud sensible) para enrutar la peticion al componente adecuado del sistema.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El clasificador (regresión logística) es despreciable en memoria; el requisito real es ejecutar Phi-4-mini-instruct (4B parámetros) hasta la capa 16 más el SAE de la capa 16.
-- VRAM estimada: depende del modelo base; un modelo de 4B en FP16 requiere aproximadamente 8 GB solo para pesos, más activaciones y el SAE. En cuantización de 4 bits podría situarse en torno a 2-3 GB, aunque no se confirma compatibilidad del gate con versiones cuantizadas.
-- GPU recomendadas: no disponibles de forma específica; cualquier GPU capaz de ejecutar Phi-4-mini-instruct (por ejemplo, RTX 4090, A100, H100) serviría, pero no se documenta.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del modelo base, pero no confirmado en la información.
-- Opciones de despliegue: no disponibles (no se documenta integración con vLLM, llama.cpp, Ollama o TGI).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el modelo base Phi-4-mini-instruct (~3.800 millones de parametros) requiere aproximadamente 8 GB en FP16 y entre 2 y 4 GB en cuantizaciones de 4 bits, pero no se confirma que estos pesos esten disponibles.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible; el modelo base si cabe en GPU de consumo (por ejemplo, RTX 4090 o RTX 3090) en cuantizacion de 4 bits, pero no hay confirmacion para esta variante.
+- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| elrashid/gate-phi-4-mini-instruct-l16 | Clasificador de seguridad sobre SAE de Phi-4-mini | Regresion logistica (base 4B) | no disponible | MIT | Gated en HF |
-| microsoft/Phi-4-mini-instruct | LLM generativo base | 4B | no disponible en esta ficha | MIT | Publico en HF |
-| Clasificadores de toxicidad tipo Llama Guard | LLM juez / clasificador | Variable (7B-8B) | no disponible | Variable | Variable |
+| elrashid/gate-phi-4-mini-instruct-l16 | No disponible | No disponible | Guardrail y clasificacion de prompts | Research-use-access-agreement | Acceso restringido, repo de 0,0 GB |
+| microsoft/Phi-4-mini-instruct | ~3.800 millones | 128.000 tokens | LLM generalista | MIT | Publico en Hugging Face |
+| Llama Guard 3 (8B) | ~8.000 millones | 128.000 tokens | Clasificador de seguridad | Llama 3 Community License | Publico en Hugging Face |
+| ShieldGemma (2B y 9B) | 2.000 y 9.000 millones | 8.000 tokens | Clasificador de seguridad | Gemma Terms of Use | Publico en Hugging Face |
 
-La comparación directa con otros guardrails no está disponible en la información proporcionada; el gate se distingue por operar sobre activaciones internas (interpretabilidad) en lugar de sobre texto.
+La comparativa debe tomarse con cautela: no hay datos de rendimiento del modelo de elrashid, por lo que la comparacion se limita a licencia, disponibilidad y enfoque declarado.
 
 ## Limitaciones y advertencias
 
-- Acoplamiento al modelo base: solo es válido para `microsoft/Phi-4-mini-instruct` y la capa 16; no es reutilizable con otros modelos sin reentrenar el SAE y el clasificador.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones, lo que puede complicar el despliegue automatizado.
-- Documentación escasa: no se detallan dataset de entrenamiento, métricas de calibración (FPR/FNR), ni rendimiento frente a jailbreaks, lo que dificulta evaluar su fiabilidad en producción.
-- Riesgo de falsos positivos y negativos: al ser un clasificador lineal sobre features, puede no capturar matices ni ataques adversarios sofisticados.
-- Sesgos: no documentados; al depender de los datos de entrenamiento del clasificador y del SAE, puede heredar sesgos de ambos.
-- Idiomas: no se confirma su comportamiento fuera del idioma de entrenamiento.
-- Licencia MIT declarada, pero conviene verificar las condiciones del acceso gated y la licencia del modelo base antes de uso comercial.
-- No sustituye a una política de seguridad completa: debe combinarse con otras capas de moderación.
+- Sesgos conocidos: no disponibles; no se documenta ninguna evaluacion de sesgo.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; al tratarse de un clasificador de prompts, el riesgo principal es la clasificacion erronea (falsos positivos y falsos negativos) en guardrails.
+- Limitaciones de contexto o idioma: no disponibles; no se especifican idiomas soportados ni ventana de contexto confirmada.
+- Restricciones de licencia: la licencia `research-use-access-agreement` implica que el uso comercial no esta permitido sin autorizacion expresa, y el acceso requiere aceptar condiciones en Hugging Face (modelo gated).
+- Repositorio sin pesos publicos: el tamano de 0,0 GB sugiere que los pesos no estan subidos o no son accesibles, lo que impide su uso inmediato.
+- Documentacion insuficiente: no hay model card con detalles de entrenamiento, evaluacion ni uso previsto, lo que dificulta su adopcion en produccion.
+- Fecha de creacion posterior a la actual en algunos entornos: el repositorio figura como creado el 2026-07-04 y actualizado el 2026-11-25, lo que puede indicar metadatos no verificados o un entorno de prueba.
 
 ## Enlaces
 
-- [elrashid/gate-phi-4-mini-instruct-l16 en Hugging Face](https://huggingface.co/elrashid/gate-phi-4-mini-instruct-l16)
-- [microsoft/Phi-4-mini-instruct en Hugging Face](https://huggingface.co/microsoft/Phi-4-mini-instruct)
-- DOI: 10.57967/hf/9440
+- Repositorio en Hugging Face: https://huggingface.co/elrashid/gate-phi-4-mini-instruct-l16
+- Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
+- DOI asociado: doi:10.57967/hf/9440

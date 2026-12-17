@@ -2,92 +2,91 @@
 
 ## Resumen
 
-distilhubert-finetuned-gtzan es un modelo de clasificación de audio obtenido mediante fine-tuning de DistilHuBERT (ntu-spl/distilhubert) sobre el conjunto de datos GTZAN, un corpus de referencia para la clasificación de géneros musicales. Lo publica el usuario faizath en Hugging Face y su propósito es asignar una etiqueta de género musical a un fragmento de audio. El modelo tiene 23.691.402 parámetros y un tamaño de repositorio de 0,1 GB, lo que lo sitúa en el rango de modelos ligeros aptos para inferencia en CPU o GPU de consumo.
+`faizath/distilhubert-finetuned-gtzan` es un modelo de clasificacion de audio obtenido al afinar (fine-tuning) el modelo base `ntu-spl/distilhubert` sobre el conjunto de datos GTZAN, un corpus clasico de generos musicales compuesto por 1.000 fragmentos de audio de 30 segundos etiquetados en 10 generos (blues, clasica, country, disco, hip-hop, jazz, metal, pop, reggae y rock). Lo publica el usuario `faizath` en Hugging Face y esta pensado para la tarea `audio-classification` dentro del pipeline de Hugging Face.
 
-La relevancia de este modelo es práctica: DistilHuBERT es una versión destilada de HuBERT que reduce el coste computacional manteniendo buena parte de la capacidad representacional del original, y este fine-tuning concreto añade una cabeza de clasificación sobre las representaciones del modelo base. Con una precisión declarada de 0,89 sobre el conjunto de evaluación de GTZAN, resulta un punto de partida razonable para tareas de etiquetado musical, aunque conviene tratar esa cifra con cautela porque el autor la declara sobre el split de entrenamiento (`split: train`), no sobre un split de test independiente.
+El modelo resuelve el problema de etiquetar automaticamente fragmentos musicales por genero. Su relevancia practica radica en que DistilHuBERT es una version destilada de HuBERT que reduce el coste computacional manteniendo una calidad razonable para tareas de clasificacion de audio, lo que permite desplegarlo en entornos con recursos limitados. Con 23,69 millones de parametros y un tamano de repositorio de 0,1 GB, es un modelo ligero y facil de integrar en pipelines de procesamiento de audio.
 
-El modelo se distribuye en formato safetensors bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales más allá de las de dicha licencia. No se declaran idiomas soportados porque la tarea es de audio, no de texto. Su pipeline en el Hub es `audio-classification`.
+El autor declara una precision (accuracy) de 0,89 sobre el conjunto de evaluacion de GTZAN. Se trata de un modelo pequeno, de licencia Apache 2.0, con pesos en formato safetensors y sin datos de idioma (no aplica, al ser un modelo de audio).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HuBERT destilado (DistilHuBERT) con cabeza de clasificación de audio |
+| Arquitectura | HuBERT destilado (DistilHuBERT), transformer para representaciones de audio |
 | Parametros totales | 23.691.402 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de entrada definida por la configuración del extractor de características, no declarada en la información disponible) |
-| Tipos de cuantizacion | no disponible (el repositorio solo contiene safetensors; no se declaran variantes GGUF u otras) |
-| Idiomas soportados | no disponible (tarea de audio, no de texto) |
-| Licencia | apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; la ventana depende de la longitud del fragmento de entrada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DistilHuBERT, una destilación de HuBERT (Hidden-Unit BERT) desarrollada por ntu-spl. HuBERT es un transformer que aprende representaciones de audio auto-supervisadas a partir de unidades discretas obtenidas por agrupamiento de características acústicas; DistilHuBERT reduce el tamaño y el coste de inferencia mediante destilación de conocimiento desde un HuBERT de mayor tamaño. Sobre esa base, este repositorio añade una cabeza de clasificación entrenada para predecir géneros musicales.
+El modelo parte de `ntu-spl/distilhubert`, una variante destilada de HuBERT (Hidden-Unit BERT) disenada para representaciones de audio auto-supervisadas. HuBERT procesa espectrogramas de audio mediante un encoder transformer y aprende representaciones a partir de unidades discretas; DistilHuBERT reduce el numero de capas y parametros respecto al HuBERT original para disminuir el coste de inferencia. El modelo resultante tiene 23,69 millones de parametros.
 
-El fine-tuning se realizó sobre el dataset marsyas/gtzan, en su configuración `all`, según los metadatos de la model card. No se especifican en la información disponible el número de épocas, la tasa de aprendizaje, el tamaño de lote, la composición exacta del split de evaluación ni si se aplicaron técnicas de aumento de datos o regularización. Tampoco se documenta si hubo una fase de ajuste adicional con datos etiquetados más allá del propio GTZAN. El modelo se generó con la librería `transformers` (tag `generated_from_trainer`).
+El ajuste fino se realizo sobre el dataset `marsyas/gtzan` (configuracion `all`, split `train` segun los metadatos de la model card) mediante la libreria `transformers` (etiqueta `generated_from_trainer`). No se dispone de informacion sobre hiperparametros, numero de epocas, tasa de aprendizaje, composicion exacta del conjunto de entrenamiento ni sobre el uso de tecnicas de regularizacion o aumento de datos. Tampoco se documenta si hubo etapas adicionales de destilacion o ajuste especifico durante el fine-tuning.
 
 ## Capacidades
 
-- Clasificación de audio en 10 categorías de género musical (las clases de GTZAN: blues, classical, country, disco, hiphop, jazz, metal, pop, reggae y rock).
-- Extracción de representaciones acústicas mediante el encoder DistilHuBERT subyacente, reutilizable para otras tareas de audio si se sustituye la cabeza de clasificación.
-- Inferencia ligera: 23,7 millones de parámetros permiten ejecución en CPU con latencias razonables para audio de pocos segundos.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingües en sentido textual; opera sobre señal de audio.
-- No dispone de modo de razonamiento explícito (thinking mode), visión ni audio generativo.
+- Clasificacion de audio en 10 generos musicales segun las etiquetas de GTZAN.
+- Extraccion de representaciones de audio mediante el encoder DistilHuBERT subyacente.
+- Inferencia ligera: 23,69 millones de parametros permiten ejecucion en CPU y GPU de gama baja.
+- Integracion directa con el pipeline `audio-classification` de Hugging Face `transformers`.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues de texto.
+- No dispone de modo thinking, vision ni procesamiento de audio en tiempo real documentado.
 
 ## Casos de uso
 
-- Etiquetado automático de bibliotecas musicales: dado un fichero de audio, el modelo devuelve la probabilidad de cada género de GTZAN, lo que permite organizar colecciones grandes sin intervención manual. Es adecuado por su tamaño reducido y su coste de inferencia bajo.
-- Preprocesado para sistemas de recomendación: las etiquetas de género generadas pueden alimentar un motor de recomendación o un sistema de filtrado colaborativo como característica adicional.
-- Moderación y clasificación de contenido en plataformas de audio: detectar géneros concretos para aplicar políticas de contenido o para enrutar fragmentos a revisores especializados.
-- Investigación en music information retrieval (MIR): servir como línea base reproducible para comparar nuevas arquitecturas de clasificación de género sobre GTZAN, dado que el modelo y los pesos están publicados.
-- Prototipado rápido en aplicaciones móviles o edge: con 0,1 GB de pesos y 23,7 M de parámetros, el modelo puede desplegarse en dispositivos con recursos limitados para demos de clasificación musical en tiempo casi real.
-- Análisis de catálogos para sellos discográficos o agregadores: clasificación masiva de pistas entrantes para asignar metadatos de género antes de la revisión humana.
-- Extracción de embeddings para clustering: usar la salida del encoder como vector de características para agrupar pistas por similitud tímbrica o estilística, más allá de las diez clases de GTZAN.
+- Clasificacion automatica de generos musicales en bibliotecas y catalogos: el modelo etiqueta fragmentos de audio en uno de los 10 generos de GTZAN, util para organizar colecciones musicales o alimentar sistemas de recomendacion.
+- Prototipado rapido de pipelines de analisis de audio: al ser un modelo pequeno con licencia Apache 2.0, sirve como linea base para comparar enfoques antes de invertir en modelos mayores.
+- Filtrado y moderacion de contenido musical: permite detectar generos concretos (por ejemplo, metal o hip-hop) en flujos de subida de contenido para aplicar politicas de curacion.
+- Investigacion academica en clasificacion de audio: sirve como punto de partida reproducible para estudiar el efecto del fine-tuning de DistilHuBERT sobre GTZAN.
+- Sistemas de recomendacion musical: la etiqueta de genero puede combinarse con metadatos para mejorar la personalizacion de listas de reproduccion.
+- Analisis de tendencias en plataformas de streaming: clasificar lotes de canciones por genero para agregar estadisticas de consumo por categoria.
+- Educacion y demos: ejemplo didactico de fine-tuning de modelos de audio con `transformers` y el `Trainer` de Hugging Face.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los declarados por el autor en el model-index. No se han publicado otros resultados en la información disponible.
+Datos declarados por el autor en la model card (no verificados, `verified: false`):
 
-| Tarea | Dataset | Split | Métrica | Valor | Verificado |
-|---|---|---|---|---|---|
-| Audio classification | GTZAN (marsyas/gtzan, config all) | train | Accuracy | 0,89 | No |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Audio Classification | GTZAN (`marsyas/gtzan`, config `all`, split `train`) | Accuracy | 0,89 |
 
-Advertencia: el resultado se declara sobre el split `train`, no sobre un split de test independiente. Esto puede sobreestimar el rendimiento real en datos no vistos y no es directamente comparable con cifras publicadas sobre el split de test de GTZAN.
+No se han publicado en la informacion disponible resultados adicionales (F1, precision, recall, matriz de confusion) ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (23,7 M de parámetros, aproximadamente 95 MB en fp32 y unos 47 MB en fp16), más el espacio de activaciones para el audio de entrada.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4060 o superior es más que suficiente. Para lotes grandes, una A100 o H100 no aporta ventaja significativa porque el modelo es muy pequeño y el cuello de botella estará en el preprocesado de audio.
-- Cabe holgadamente en GPU de consumo, incluidas GTX 1650, RTX 3050 y similares; también funciona en CPU.
-- Opciones de despliegue: `transformers` con pipeline `audio-classification`, TorchScript o exportación a ONNX para inferencia en producción. No se declaran variantes GGUF, por lo que llama.cpp u Ollama no son aplicables directamente sin conversión.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera inferencia en decenas de milisegundos por fragmento en GPU moderna y en el orden de cientos de milisegundos en CPU, pero estas cifras no están documentadas por el autor.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el tamano (23,69 millones de parametros, ~95 MB en fp32), la huella de memoria es muy reducida y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el modelo es lo bastante pequeno para ejecutarse en CPU y en GPUs de gama baja (por ejemplo, GTX 1650 o superiores) sin problemas.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer actual y tambien en CPU.
+- Opciones de despliegue: pipeline `audio-classification` de Hugging Face `transformers`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de audio de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto / entrada | Rendimiento declarado | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| faizath/distilhubert-finetuned-gtzan | 23,7 M | Clasificación de género musical (GTZAN) | Ventana de audio no declarada | Accuracy 0,89 (split train) | Apache 2.0 |
-| ntu-spl/distilhubert (modelo base) | no disponible en la información | Representación auto-supervisada de audio | no disponible | No aplica (sin cabeza de clasificación) | no disponible en la información |
-| HuBERT base (facebook/hubert-base-ls960) | ~95 M | Representación auto-supervisada de audio | no disponible | No aplica directamente | no disponible en la información |
+| `faizath/distilhubert-finetuned-gtzan` | 23,69 M | no disponible (audio) | Accuracy 0,89 en GTZAN (declarado por el autor) | Apache 2.0 | Hugging Face |
+| `ntu-spl/distilhubert` (modelo base) | no disponible | no disponible (audio) | no disponible | no disponible | Hugging Face |
+| HuBERT base (modelo no destilado) | no disponible en la informacion | no disponible (audio) | no disponible | no disponible | Hugging Face |
 
-No se dispone en la información proporcionada de otros fine-tunings comparables sobre GTZAN con métricas verificables, por lo que la comparación de rendimiento con alternativas concretas queda como no disponible.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas afinadas sobre GTZAN.
 
 ## Limitaciones y advertencias
 
-- La métrica de 0,89 se declara sobre el split de entrenamiento, no sobre test; el rendimiento en datos no vistos puede ser inferior.
-- GTZAN es un dataset con problemas documentados en la literatura (duplicados, etiquetas ruidosas y fragmentos mal etiquetados), lo que limita la fiabilidad de las métricas y del propio modelo entrenado sobre él.
-- El modelo solo predice las diez clases de GTZAN; no reconoce subgéneros ni géneros fuera de ese vocabulario.
-- No se documentan sesgos específicos, pero al estar entrenado sobre un corpus musical limitado y de origen concreto, puede tener un rendimiento desigual según la región, la época o el estilo de producción de la música evaluada.
-- Riesgo de alucinación en sentido estricto no aplica (no genera texto), pero sí puede asignar etiquetas con alta confianza a audios ambiguos o fuera de distribución; conviene calibrar umbrales de confianza.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del dataset GTZAN y del modelo base DistilHuBERT para su caso concreto.
-- No se declaran limitaciones de longitud de audio; el extractor de características del modelo base impone una ventana concreta que no se especifica en la información disponible.
-- No hay garantías de mantenimiento ni soporte por parte del autor; el repositorio tiene 0 descargas y 1 like en el momento de la consulta.
+- La metrica de accuracy (0,89) esta declarada por el autor y marcada como no verificada (`verified: false`); no se ha validado de forma independiente.
+- El dataset GTZAN tiene limitaciones conocidas en la literatura (posibles duplicados y artefactos), lo que puede inflar la precision reportada.
+- No se documenta el split exacto de evaluacion ni la metodologia de particion, por lo que el 0,89 puede no ser directamente comparable con otros trabajos.
+- El modelo esta especializado en los 10 generos de GTZAN; no generaliza a otras taxonomias musicales sin reentrenamiento.
+- No hay informacion sobre sesgos, robustez frente a ruido, calidad de grabacion o fragmentos de distinta duracion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `ntu-spl/distilhubert` debe verificarse por separado en cuanto a sus condiciones.
+- No se documentan limitaciones de contexto ni de idioma porque el modelo opera sobre audio, no sobre texto.
+- Para produccion conviene validar el rendimiento en el dominio concreto de aplicacion y considerar modelos mayores si se requiere mayor precision.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/faizath/distilhubert-finetuned-gtzan
+- Hugging Face: https://huggingface.co/faizath/distilhubert-finetuned-gtzan
 - Modelo base: https://huggingface.co/ntu-spl/distilhubert
 - Dataset GTZAN en Hugging Face: https://huggingface.co/datasets/marsyas/gtzan

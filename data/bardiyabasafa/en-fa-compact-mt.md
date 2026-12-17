@@ -2,85 +2,108 @@
 
 ## Resumen
 
-en-fa-compact-mt es un modelo de traduccion automatica bidireccional ingles-persa desarrollado por BardiyaBasafa. Se trata de un transformer encoder-decoder de 52 millones de parametros entrenado desde cero en PyTorch puro sobre el corpus OPUS-100 (en-fa), con el objetivo explicito de funcionar en local sobre la CPU de un portatil, sin dependencias de servicios en la nube ni de la libreria transformers. El repositorio ocupa 0,3 GB e incluye pesos en float32, pesos cuantizados dinamicamente a INT8 para CPU y un vocabulario SentencePiece BPE conjunto de 16.000 piezas.
+`en-fa-compact-mt` es un modelo de traduccion automatica bidireccional ingles-persa (en-fa y fa-en) desarrollado por BardiyaBasafa. Se trata de un Transformer encoder-decoder entrenado desde cero en PyTorch sobre el corpus OPUS-100 (en-fa), con 52 millones de parametros y disenado especificamente para ejecutarse de forma offline en la CPU de un portatil. La direccion de traduccion se selecciona mediante una etiqueta de idioma destino (`<2fa>` o `<2en>`) al inicio de la frase fuente.
 
-La direccion de traduccion se selecciona mediante una etiqueta de idioma destino al inicio de la secuencia fuente: la etiqueta de dos letras correspondiente a persa o a ingles. El modelo se distribuye con licencia Apache 2.0 y esta pensado para escenarios de traduccion offline de frases cortas y conversacionales.
+El modelo emplea un vocabulario conjunto SentencePiece BPE de 16000 piezas y se distribuye en dos formatos de pesos: float32 (`model.pt`) e INT8 con cuantizacion dinamica para CPU (`model_int8.pt`). Su relevancia radica en ofrecer una alternativa ligera y ejecutable en hardware modesto frente a los modelos OPUS-MT de Helsinki-NLP (76,5M de parametros), con mejoras sustanciales de calidad y velocidad segun los datos publicados por el autor.
 
-Su relevancia actual reside en el nicho: frente a los grandes modelos multilingues, ofrece una huella minima (52M de parametros, cuantizable a INT8) y despliegue en CPU, a costa de una calidad limitada a dominios conversacionales. El autor no ha publicado evaluacion cuantitativa ("Not evaluated yet").
+No utiliza clases de `transformers`; requiere codigo propio del repositorio del proyecto para su carga e inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (implementacion propia en PyTorch, no usa transformers) |
-| Parametros totales | 52 millones |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer encoder-decoder (seq2seq) |
+| Parametros totales | 52M |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float32 y cuantizacion dinamica INT8 para CPU |
-| Idiomas soportados | ingles (en) y persa (fa), bidireccional |
+| Tipos de cuantizacion | float32 y INT8 dinamica (CPU) |
+| Idiomas soportados | ingles (en) y persa (fa) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (.pt), mas SentencePiece (.spm) y config.json |
+| Formato de pesos | PyTorch (`model.pt`, `model_int8.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder-decoder denso de 52M de parametros implementado en PyTorch nativo, sin clases de la libreria transformers; requiere clonar el repositorio del proyecto y usar la clase `Translator` incluida. La tokenizacion emplea un vocabulario SentencePiece BPE conjunto de 16.000 piezas compartido por ambos idiomas. La direccion de traduccion se controla con una etiqueta de idioma destino al inicio de la fuente (etiqueta para persa o etiqueta para ingles), lo que permite un unico modelo bidireccional en lugar de dos sistemas separados.
+El modelo es un Transformer encoder-decoder clasico entrenado desde cero en PyTorch puro sobre el dataset OPUS-100 para el par en-fa, compuesto por aproximadamente un millon de pares de frases dominados por subtitulos de peliculas. El vocabulario es un SentencePiece BPE conjunto de 16000 piezas compartido entre ambos idiomas. La direccion de traduccion se controla con una etiqueta de idioma destino (`<2fa>` o `<2en>`) antepuesta a la secuencia fuente, lo que permite un unico modelo bidireccional.
 
-El entrenamiento se realizo desde cero sobre OPUS-100 (en-fa), en torno a un millon de pares de frases segun indica el autor, con un dataset dominado por subtitulos de peliculas. La model card no detalla el numero de tokens procesados, la composicion exacta del corpus, ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado adicional. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal; la decodificacion por defecto es busqueda por haz (beam search, con beam_size configurable, por ejemplo 4).
+Incluye cache KV en el decodificador, con aceleraciones de entre 1,28x y 3,78x segun direccion y estrategia de decodificacion, manteniendo salidas identicas en 100 de 100 frases evaluadas. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni el uso de tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Traduccion bidireccional ingles-persa y persa-ingles con un unico modelo, seleccionando la direccion mediante etiqueta de idioma destino.
-- Generacion de traducciones con decodificacion por haz configurable (parametro beam_size).
-- Inferencia offline en CPU, incluyendo pesos cuantizados dinamicamente a INT8 para reducir requisitos de memoria y acelerar en procesador.
-- Procesamiento por lotes de frases (la API `translate` acepta una lista de cadenas).
-- Rendimiento optimo en frases cortas y conversacionales (dominio de subtitulos).
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito.
+- Traduccion automatica bidireccional ingles-persa (en-fa y fa-en) mediante etiqueta de idioma destino.
+- Decodificacion greedy y beam search (beam 4 evaluado).
+- Inferencia offline en CPU con pesos float32 o INT8 cuantizado dinamicamente.
+- Cache KV en el decodificador para acelerar la generacion.
+- Procesamiento por lotes de frases (la API `translate` acepta listas).
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Traduccion offline en el portatil: el modelo se ejecuta en CPU con pesos INT8, por lo que sirve para traducir frases sin conexion a internet en entornos con restricciones de red o privacidad.
-- Preprocesado de datos conversacionales: util para traducir pares de subtitulos o dialogos cortos en la construccion de datasets bilingues en-fa, dado su entrenamiento sobre OPUS-100.
-- Asistencia de traduccion en aplicaciones de escritorio: integrable en herramientas locales que necesiten traduccion instantanea de frases cortas sin depender de APIs externas.
-- Prototipado rapido de pipelines de traduccion: su tamano de 0,3 GB y su API simple permiten validar flujos de traduccion en fases tempranas de desarrollo con coste minimo de infraestructura.
-- Traduccion de mensajes en chats y soporte basico: adecuado para frases conversacionales cortas propias de interacciones tipo mensajeria, su dominio mas fuerte.
-- Entorno educativo y de investigacion: sirve como referencia reproducible de un transformer de traduccion entrenado desde cero en PyTorch, util para experimentos docentes sobre arquitecturas encoder-decoder y cuantizacion.
-- Filtrado o anotacion bilingue a gran escala en CPU: al no requerir GPU, puede desplegarse en flotas de CPU para tareas de traduccion masiva de frases cortas donde la precision estricta no sea critica.
+- Traduccion offline en portatiles sin GPU: el modelo cabe en 0,3 GB de repositorio y ejecuta inferencia INT8 en CPU, adecuado para entornos sin conectividad o con requisitos de privacidad.
+- Traduccion de subtitulos y dialogo conversacional: al estar entrenado sobre OPUS-100 dominado por subtitulos, rinde mejor en frases cortas coloquiales, ideal para localizacion de contenido audiovisual.
+- Preprocesamiento multilingue en pipelines de datos: traduccion de corpus en-fa para alimentar sistemas de recuperacion, clasificacion o analisis de sentimiento en persa.
+- Prototipado rapido de aplicaciones de traduccion: la API simple (`Translator.from_hub` con cuantizacion INT8) permite integrar traduccion en scripts Python sin infraestructura GPU.
+- Traduccion en el borde (edge computing): su tamano de 52M parametros y su formato INT8 lo hacen viable en dispositivos con recursos limitados.
+- Evaluacion comparativa de sistemas MT: util como linea base ligera frente a modelos OPUS-MT en experimentos academicos con sacreBLEU y chrF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente "Not evaluated yet" y no aporta cifras de sacrebleu ni chrF pese a listar ambas metricas en los metadatos.
+Resultados publicados por el autor (sacreBLEU 2.6.0 con `nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp`; chrF 2.6.0 con `nrefs:1|case:mixed|eff:yes|nc:6|nw:0|space:no`):
+
+| Direccion | Decodificacion | BLEU | chrF | frases/s | tokens/s |
+|---|---|---|---|---|---|
+| en-fa | greedy | 11,16 | 35,61 | 228,28 | 2633,8 |
+| en-fa | beam 4 | 11,99 | 35,94 | 149,92 | 1699,5 |
+| fa-en | greedy | 21,03 | 41,36 | 196,6 | 2539,5 |
+| fa-en | beam 4 | 21,51 | 41,94 | 126,3 | 1615,5 |
+
+Comparativa con la linea base publica de Helsinki-NLP (beam 4):
+
+| Sistema | Parametros (M) | Direccion | BLEU | chrF | frases/s |
+|---|---|---|---|---|---|
+| Helsinki-NLP/opus-mt-en-iir | 76,5 | en-fa | 2,08 | 19,29 | 22,63 |
+| Helsinki-NLP/opus-mt-iir-en | 76,5 | fa-en | 4,34 | 21,94 | 20,52 |
+
+Aceleracion por cache KV del decodificador (100 frases):
+
+| Direccion | Decodificacion | Con cache (s) | Sin cache (s) | Speedup | Salidas identicas |
+|---|---|---|---|---|---|
+| en-fa | greedy | 1,03 | 1,64 | 1,58x | 100/100 |
+| en-fa | beam 4 | 1,16 | 4,38 | 3,78x | 100/100 |
+| fa-en | greedy | 0,90 | 1,16 | 1,28x | 100/100 |
+| fa-en | beam 4 | 1,73 | 5,26 | 3,04x | 100/100 |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; con 52M de parametros los pesos float32 ocupan aproximadamente 0,2 GB y la version INT8 en torno a 0,05 GB, por lo que la memoria necesaria es minima.
-- GPU recomendadas: no aplica; el modelo esta disenado para CPU. Cualquier GPU consumer (por ejemplo RTX 3060 o superior) podria ejecutarlo, pero no es el objetivo.
-- Cabe en cualquier portatil convencional; no necesita GPU dedicada.
-- Opciones de despliegue: codigo propio del repositorio del proyecto (clase `Translator`), con soporte de cuantizacion INT8 para CPU. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no requiere GPU; disenado para CPU. En float32 ocupa aproximadamente 208 MB de pesos (52M x 4 bytes); en INT8 aproximadamente 52 MB.
+- GPU recomendadas: no aplica; el modelo esta orientado a CPU. Puede ejecutarse en cualquier GPU si se adapta el codigo, pero no es el caso de uso previsto.
+- Cabe en cualquier portatil consumer: el repositorio completo ocupa 0,3 GB.
+- Opciones de despliegue: codigo PyTorch propio del repositorio del proyecto (`src.translator.Translator`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 126-228 frases/s y 1615-2633 tokens/s en CPU segun direccion y decodificacion (datos del autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Direccion | BLEU (beam 4) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| en-fa-compact-mt (este modelo) | 52M | no disponible | en, fa | Apache 2.0 | Entrenado desde cero, offline en CPU, sin evaluacion publicada |
-| Helsinki-NLP opus-mt-en-fa | no disponible | no disponible | en, fa | no disponible | Familia Marian/OPUS-MT basada en OPUS, integrable en transformers |
-| NLLB-200 (variantes pequenas) | no disponible | no disponible | multilingue (200 idiomas) | no disponible | Modelo multilingue de Meta, mucho mayor y orientado a cobertura amplia |
+| en-fa-compact-mt (este) | 52M | en-fa / fa-en | 11,99 / 21,51 | Apache 2.0 | Hugging Face, PyTorch propio |
+| Helsinki-NLP/opus-mt-en-iir | 76,5M | en-fa | 2,08 | no disponible en la informacion | Hugging Face, transformers |
+| Helsinki-NLP/opus-mt-iir-en | 76,5M | fa-en | 4,34 | no disponible en la informacion | Hugging Face, transformers |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparacion se limita a parametros, licencia y enfoque de despliegue.
+El modelo supera a las lineas base OPUS-MT en BLEU y chrF en ambas direcciones segun los datos del autor, con menor numero de parametros y mayor throughput en CPU.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre aproximadamente un millon de pares dominados por subtitulos de peliculas: rinde bien en frases cortas y conversacionales y flojea en texto largo, formal o tecnico.
-- Puede omitir o inventar contenido, y traducir mal nombres propios y numeros; riesgo de alucinacion en la salida.
-- No debe utilizarse para comunicacion medica, legal o de seguridad critica, segun advierte el propio autor.
-- Sin evaluacion cuantitativa publicada: no hay cifras de sacrebleu ni chrF que respalden su calidad.
-- Cobertura limitada a dos idiomas (ingles y persa); no soporta otros pares linguisticos.
-- Requiere codigo propio del repositorio del proyecto; no es compatible directamente con la clase `AutoModel` de transformers, lo que complica su integracion en pipelines estandar.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de evaluacion y las limitaciones de dominio desaconsejan su uso en produccion sin validacion previa.
-- La longitud de contexto no esta documentada, lo que impide planificar el procesamiento de documentos largos.
+- Entrenado sobre aproximadamente un millon de pares dominados por subtitulos de peliculas: rinde mejor en frases cortas y conversacionales, y es debil en texto largo, formal o tecnico.
+- Puede omitir o inventar contenido, y mistraducir nombres propios y numeros.
+- No debe usarse para comunicacion medica, legal o critica para la seguridad.
+- Licencia Apache 2.0: permite uso comercial con atribucion y avisos correspondientes.
+- Requiere codigo propio del repositorio; no es compatible con la API estandar de `transformers`.
+- La longitud de contexto no esta documentada; no se garantiza el comportamiento en frases muy largas.
+- Solo soporta ingles y persa; no hay capacidades multilingues adicionales.
+- El modelo tiene 40 descargas y 0 likes en el momento de la consulta, lo que indica poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BardiyaBasafa/en-fa-compact-mt
-- Dataset de entrenamiento: https://huggingface.co/datasets/Helsinki-NLP/opus-100
-- Repositorio del proyecto (referenciado en la model card para clonar el codigo): no disponible como URL explicita en la informacion proporcionada
+- Hugging Face: https://huggingface.co/BardiyaBasafa/en-fa-compact-mt
+- Dataset OPUS-100: https://huggingface.co/datasets/Helsinki-NLP/opus-100
+- Linea base Helsinki-NLP/opus-mt-en-iir: https://huggingface.co/Helsinki-NLP/opus-mt-en-iir
+- Linea base Helsinki-NLP/opus-mt-iir-en: https://huggingface.co/Helsinki-NLP/opus-mt-iir-en

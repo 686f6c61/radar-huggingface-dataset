@@ -2,89 +2,80 @@
 
 ## Resumen
 
-`Isics/taxi-v4` es un agente de aprendizaje por refuerzo entrenado mediante Q-Learning para resolver el entorno **Taxi-v3** de Gymnasium (antes OpenAI Gym). Lo desarrolla el usuario Isics y se publica en Hugging Face como un artefacto de tipo `reinforcement-learning`, no como un modelo de lenguaje. El problema que resuelve es el clasico entorno de control discreto Taxi: un taxi debe recoger a un pasajero en una de cuatro localizaciones y dejarlo en su destino dentro de una cuadricula de 5x5, con 500 estados posibles y 6 acciones.
+Isics/taxi-v4 es un agente de aprendizaje por refuerzo entrenado con Q-learning para resolver el entorno Taxi-v3 de Gymnasium. Lo publica el usuario Isics en Hugging Face como un repositorio de tipo reinforcement-learning, con un unico artefacto de pesos en formato pickle (`q-learning.pkl`) que contiene la politica aprendida y los metadatos del entorno.
 
-El modelo no es un transformer ni tiene parametros neuronales en el sentido habitual: es una tabla Q serializada en formato pickle (`q-learning.pkl`) que mapea pares estado-accion a valores de recompensa esperada. Su relevancia es fundamentalmente didactica y de referencia: sirve como ejemplo minimo de pipeline de RL (entrenamiento, evaluacion y publicacion en el Hub) y como baseline para comparar algoritmos mas sofisticados sobre el mismo entorno.
+No es un modelo de lenguaje ni una red neuronal profunda: se trata de un agente tabular de Q-learning, el algoritmo clasico de control off-policy que aprende una funcion de valor accion-estado mediante actualizaciones de Bellman. Su relevancia es docente y experimental: sirve como referencia minima y reproducible de un pipeline completo de RL (entorno, entrenamiento, evaluacion y publicacion en el Hub) y como baseline para comparar algoritmos mas avanzados en un problema de planificacion con estado discreto.
 
-La informacion publicada es muy escasa: el repositorio ocupa 0.0 GB, no declara licencia, idiomas ni detalles de entrenamiento, y el unico dato de rendimiento es la recompensa media reportada por el autor (7.54 +/- 2.71) sobre Taxi-v3, marcada como no verificada.
+El rendimiento declarado por el autor es una recompensa media de 7,54 +/- 2,73 en Taxi-v3, un valor bajo en terminos absolutos para este entorno (el optimo ronda 8-13 segun la politica), lo que sugiere una politica funcional pero no plenamente convergida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Q-Learning tabular (tabla Q estado-accion) |
-| Parametros totales | no disponible (tabla Q sobre 500 estados x 6 acciones; tamano exacto no declarado) |
+| Arquitectura | Q-learning tabular (sin red neuronal) |
+| Parametros totales | no disponible (tabla Q de estados x acciones del entorno Taxi-v3) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (no aplica; el artefacto es un pickle) |
-| Idiomas soportados | no disponible (no aplica) |
+| Tipos de cuantizacion | no aplica |
+| Idiomas soportados | no disponibles (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | pickle de Python (`q-learning.pkl`) |
+| Formato de pesos | pickle (`q-learning.pkl`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Q-Learning clasico, un metodo de aprendizaje por refuerzo off-policy y sin modelo que estima la funcion de valor-accion Q(s,a) mediante actualizaciones de tipo Bellman. En un entorno discreto y pequeno como Taxi-v3 (500 estados, 6 acciones), la representacion natural es una tabla Q de 500 x 6 entradas. El artefacto publicado contiene esa tabla junto con metadatos del entorno (el campo `env_id` que se usa en el ejemplo de carga de la model card).
+El agente implementa Q-learning tabular sobre el espacio de observaciones discreto de Taxi-v3 (500 estados) y 6 acciones. El autor indica explicitamente "custom-implementation", es decir, una implementacion propia del algoritmo en lugar de un agente generado por una libreria estandar como Stable-Baselines3. El repositorio ocupa 0,0 GB, coherente con una tabla Q pequena serializada en pickle.
 
-No se han publicado datos sobre el numero de episodios de entrenamiento, la politica de exploracion (epsilon-greedy u otra), la tasa de aprendizaje, el factor de descuento ni la semilla utilizada. Tampoco se indica si el entrenamiento se realizo con la variante estocastica por defecto del entorno (`is_slippery=True`) o con la determinista; la propia model card advierte que el usuario debe comprobar si necesita anadir atributos como `is_slippery=False` al recrear el entorno, lo que sugiere que la configuracion exacta no esta fijada en el artefacto.
+La model card no documenta hiperparametros (tasa de aprendizaje, factor de descuento, epsilon de exploracion, numero de episodios), ni la composicion del entrenamiento, ni si hubo tecnicas adicionales como decaimiento de epsilon o replay. Tampoco se indica si el entorno se instancio con `is_slippery=False` u otra configuracion; la propia model card advierte al usuario de que compruebe si necesita anadir atributos adicionales al entorno al cargarlo.
 
 ## Capacidades
 
-- Resolucion del entorno Taxi-v3: seleccionar una de las 6 acciones discretas (mover norte, sur, este, oeste, recoger pasajero, dejar pasajero) en cada uno de los 500 estados.
-- Politica greedy derivada de la tabla Q almacenada, apta para evaluacion directa con `gym.make(model["env_id"])`.
-- Aprendizaje tabular sin necesidad de GPU ni de infraestructura de inferencia neuronal.
-- No soporta tool calling, function calling, agentes multi-paso fuera del bucle del entorno, ni capacidades multilingues.
-- No dispone de modo de razonamiento explicito, vision, audio ni generacion de texto.
+- Control de politica en el entorno Taxi-v3: selecciona acciones (movimiento, recogida y entrega de pasajeros) a partir de observaciones discretas.
+- Aprendizaje off-policy tabular: la funcion Q se actualiza con la regla de Bellman sin necesidad de modelo del entorno.
+- Carga directa desde el Hub mediante `load_from_hub(repo_id="Isics/taxi-v4", filename="q-learning.pkl")`.
+- Integracion con Gymnasium: el diccionario cargado incluye `env_id`, que se pasa a `gym.make`.
+- No soporta tool calling, function calling, agentes multi-paso, razonamiento en lenguaje natural, vision, audio ni capacidades multilingues.
 
 ## Casos de uso
 
-- Docencia de aprendizaje por refuerzo: usar el agente como ejemplo completo de un pipeline Q-Learning entrenado y publicado, comparando la tabla Q resultante con la solucion optima conocida del entorno.
-- Baseline en experimentos de RL: servir de referencia de recompensa media (7.54) frente a la que obtienen algoritmos como DQN, PPO o SAC sobre Taxi-v3.
-- Validacion de infraestructura de evaluacion: comprobar que un harness de `gymnasium` + `load_from_hub` funciona correctamente antes de escalar a entornos mas complejos.
-- Pruebas de reproducibilidad: verificar si la politica aprendida se mantiene estable bajo la variante estocastica del entorno y detectar sensibilidad a `is_slippery`.
-- Demostraciones de integracion con el Hub: ejemplo de publicacion de artefactos de RL (pickle + model-index) para equipos que quieran estandarizar su propio flujo.
-- Comparacion de metodos tabulares: contrastar Q-Learning con SARSA o Monte Carlo sobre el mismo entorno usando este agente como punto de partida.
+- Docencia de aprendizaje por refuerzo: usar el agente como ejemplo minimo y reproducible de un pipeline de Q-learning completo, desde el entrenamiento hasta la publicacion en el Hub, para que el alumnado inspeccione la tabla Q y compare con implementaciones propias.
+- Baseline de comparacion: servir como referencia de rendimiento (recompensa media 7,54) frente a agentes entrenados con Deep Q-Networks, SARSA o metodos basados en politica en el mismo entorno.
+- Pruebas de infraestructura de evaluacion: validar pipelines de evaluacion de agentes RL en el Hub (carga de pickle, instanciacion del entorno, ejecucion de episodios) antes de desplegar agentes mas complejos.
+- Experimentos de ablation: modificar hiperparametros de Q-learning (alpha, gamma, epsilon) y comparar la curva de recompensa frente a esta politica de referencia.
+- Demostraciones interactivas de entornos discretos: integrar el agente en notebooks o demos web que muestren la politica aprendida paso a paso en Taxi-v3.
+- Investigacion sobre reproducibilidad en RL: analizar la variabilidad de la recompensa (desviacion de 2,73) y su relacion con la inicializacion y la exploracion en algoritmos tabulares.
 
 ## Benchmarks y rendimiento
 
 Resultados declarados por el autor en el model-index (no verificados):
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| reinforcement-learning | Taxi-v3 | mean_reward | 7.54 +/- 2.71 | No |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| reinforcement-learning | Taxi-v3 | mean_reward | 7,54 +/- 2,73 |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible. No hay comparaciones con DQN, PPO u otros agentes sobre Taxi-v3 en la documentacion proporcionada.
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia consiste en consultar una tabla Q en memoria, sin GPU.
-- CPU: cualquier maquina capaz de ejecutar Python y Gymnasium es suficiente.
-- GPU recomendadas: ninguna; no se requiere aceleracion.
-- Cabe en cualquier consumer GPU y en CPU de gama baja; el repositorio ocupa 0.0 GB.
-- Despliegue: carga directa del pickle con `load_from_hub` y ejecucion en un bucle `gym.make(...)`; no aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; dependen del bucle de simulacion del entorno, no del modelo.
+- VRAM estimada para inferencia: no aplica; el agente es una tabla Q tabular de 500 estados x 6 acciones y cabe en memoria RAM convencional (unos pocos kilobytes).
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier equipo consumer, incluido un portatil sin GPU.
+- Opciones de despliegue: carga directa del pickle con `load_from_hub` y ejecucion con Gymnasium; no aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; al ser una consulta a tabla, la latencia por paso es despreciable y el cuello de botella es la simulacion del entorno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entorno | Recompensa media | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Isics/taxi-v4 | Q-Learning tabular | Taxi-v3 | 7.54 +/- 2.71 (no verificado) | no disponible | Hugging Face |
-| Agentes DQN sobre Taxi-v3 | Red neuronal profunda | Taxi-v3 | no disponible | no disponible | no disponible en la informacion |
-| Agentes PPO sobre Taxi-v3 | Policy gradient | Taxi-v3 | no disponible | no disponible | no disponible en la informacion |
-
-No se dispone de datos de benchmarks de alternativas comparables en la informacion proporcionada; la comparativa se limita a la categoria de algoritmo.
+No disponible. La informacion proporcionada no incluye agentes comparables en el Hub ni resultados de otros algoritmos en Taxi-v3.
 
 ## Limitaciones y advertencias
 
-- El resultado de recompensa (7.54 +/- 2.71) esta marcado como no verificado por el autor; no debe tomarse como garantia de calidad.
-- No se declara licencia, lo que impide asumir derechos de uso comercial o redistribucion.
-- No se documentan hiperparametros, semilla ni regimen de entrenamiento, por lo que la reproducibilidad no esta garantizada.
-- La politica puede depender de la configuracion del entorno (`is_slippery`); la propia model card advierte de que hay que comprobar si se necesitan atributos adicionales al recrearlo.
-- El agente solo es valido para Taxi-v3; no generaliza a otros entornos ni a variantes con distinto numero de estados o acciones.
-- El formato pickle implica riesgos de seguridad al deserializar artefactos de origen no confiable; conviene auditar el fichero antes de cargarlo en produccion.
-- No aplica como modelo de lenguaje: no tiene capacidades de generacion, razonamiento textual ni comprension multilingue.
+- Rendimiento bajo: la recompensa media de 7,54 +/- 2,73 indica una politica funcional pero no convergida; el optimo en Taxi-v3 es notablemente superior.
+- Alta varianza: la desviacion de 2,73 sobre una media de 7,54 sugiere inestabilidad entre episodios y posiblemente una exploracion residual o una politica incompleta.
+- Licencia no disponible: no se puede asumir uso comercial ni redistribucion sin consultar al autor.
+- Artefacto en pickle: la carga de archivos pickle implica riesgos de seguridad si el origen no es confiable; conviene inspeccionar el contenido antes de deserializarlo.
+- Dependencia del entorno: la politica solo es valida para Taxi-v3 con la configuracion exacta de entrenamiento; la model card advierte de que pueden ser necesarios atributos adicionales como `is_slippery=False`.
+- Sin documentacion de hiperparametros ni de reproducibilidad: no se puede reconstruir el entrenamiento a partir del repositorio.
+- No es un modelo de lenguaje: no ofrece generacion de texto, codigo, matematicas ni capacidades multilingues.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Isics/taxi-v4
-- Entorno Taxi-v3 (Gymnasium): https://gymnasium.farama.org/environments/toy_text/taxi/
-- Documentacion de Q-Learning en Gymnasium: https://gymnasium.farama.org/tutorials/training_agents/blackjack_tutorial/ (referencia general de RL tabular en Gymnasium)

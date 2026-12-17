@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "fastforks/sam2-1-hiera-base-plus-video-fp16",
+  "slug": "fastforks-sam2-1-hiera-base-plus-video-fp16",
+  "author": "fastforks",
+  "url": "https://huggingface.co/fastforks/sam2-1-hiera-base-plus-video-fp16",
+  "created_at": "2026-12-17T03:39:37.000Z",
+  "updated_at": "2026-12-17T03:39:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "fastforks",
+  "languages": [],
+  "tags": [
+    "fastforks",
+    "fp16",
+    "base_model:facebook/sam2.1-hiera-base-plus",
+    "base_model:finetune:facebook/sam2.1-hiera-base-plus",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 213128960,
+  "storage_human": "213 MB",
+  "context_length": null,
+  "base_model": "facebook/sam2.1-hiera-base-plus",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "𝐈𝐁𝐑𝐀𝐆𝐈𝐌 \"𝐍𝐈𝐊𝐀RKHO\" 𝐈𝐒𝐋𝐀𝐌𝐎𝐕 (@nikarkho_) • Instagram photos and videos",
+      "url": "https://www.instagram.com/nikarkho_/",
+      "snippet": "335K Followers, 148 Following, 217 Posts - 𝐈𝐁𝐑𝐀𝐆𝐈𝐌 \"𝐍𝐈𝐊𝐀RKHO\" 𝐈𝐒𝐋𝐀𝐌𝐎𝐕 (@nikarkho_) on Instagram: \"Fighter @hype.fighting 👊🏻 BARE KNUCKLES 15-5 …"
+    }
+  ]
+}

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Oac Ops Health V2 es un artefacto publicado en Hugging Face por SZLHOLDINGS bajo el identificador `SZLHOLDINGS/oac-ops-health-v2`. Segun la model card, forma parte del "estate" de IA de SZL Holdings, una iniciativa que se presenta como un portfolio de investigacion y producto donde "cada afirmacion lleva un recibo" (receipts-backed) y cuyos resultados medidos se publican en una cadena de recibos con hash publica. El modelo se distribuye con licencia Apache-2.0 y se etiqueta con la libreria `transformers`.
+oac-ops-health-v2 es un repositorio alojado en Hugging Face bajo la organizacion SZLHOLDINGS, etiquetado como modelo del "estate" de SZL Holdings y clasificado con los tags `szl-estate`, `oac` y `tooling`. La model card indica que se trata de un artefacto interno de gobernanza, no de un modelo generativo con pesos publicados. Segun la auditoria interna del 6 de diciembre de 2026 (recibo en `SZLHOLDINGS/wave-logs`, ruta `mesh/2026-12-06/ouroboros/lap105-model-audit/`), el repositorio contiene 7 ficheros y ninguno de ellos es un fichero de pesos.
 
-La informacion disponible es extremadamente escasa: la model card no especifica arquitectura, numero de parametros, longitud de contexto, composicion del dataset de entrenamiento ni idiomas soportados. No se han publicado resultados de benchmarks en la propia card; el autor remite a un dataset externo (`SZLHOLDINGS/frontier-54-runs`) para las metricas respaldadas por recibos, pero no se incluyen cifras en la informacion proporcionada. El pipeline no esta declarado y el modelo registra 0 descargas y 0 likes en el momento de la consulta.
+El estado declarado es "STAGED / NO WEIGHT FILES AT AUDIT": no existen pesos descargables en el momento de la auditoria y la finalizacion del entrenamiento queda pendiente de la cola secuencial de GPU del estate. La model card sustituye un texto placeholder o stub previo y declara explicitamente que no se emiten afirmaciones de relleno. El pipeline declarado en Hugging Face es `text-generation` y la libreria asociada es `transformers`, pero no hay informacion sobre arquitectura, tamano, contexto ni datos de entrenamiento.
 
-Por tanto, esta ficha documenta lo que se puede verificar a partir de los metadatos y la model card, y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria acceso a los pesos y a la cadena de recibos referenciada.
+Por tanto, esta ficha documenta un artefacto de trazabilidad y gobernanza, no un modelo evaluable. Cualquier uso en produccion queda bloqueado hasta que se publiquen pesos reales y especificaciones tecnicas.
 
 ## Especificaciones tecnicas
 
@@ -14,82 +14,64 @@ Por tanto, esta ficha documenta lo que se puede verificar a partir de los metada
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (la libreria declarada es `transformers`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (no hay ficheros de pesos en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo: no se indica si es un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante, ni se detalla el numero de capas, dimensiones ocultas o mecanismo de atencion. Tampoco se especifica el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer, un MoE, un modelo hibrido o cualquier otra familia, ni detalla capa, dimensiones, cabezas de atencion o mecanismos de atencion. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento.
 
-El unico elemento tecnico diferenciador que menciona el autor es el sistema de "recibos" (receipts): afirma que cada afirmacion de la card se rastrea hasta un recibo encadenado por hash en el dataset publico `SZLHOLDINGS/frontier-54-runs`, y que solo publican numeros cuando un recibo firmado los respalda. No se detalla en la informacion proporcionada como se generan esos recibos ni que metodologia de evaluacion subyace.
+La unica informacion operativa es de gobernanza: el activo pertenece al estate de SZLHOLDINGS, esta sujeto a la doctrina "measured truth" y se puntua mediante el scorecard de gobernanza del estate. La finalizacion del entrenamiento esta encolada en la "estate sequential GPU training queue", con prioridad para la "frontier ladder", y se registra mediante recibos en `wave-logs`. No se proporcionan detalles tecnicos del proceso de entrenamiento ni innovaciones destacables.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card: no se menciona generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni de razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se mencionan modos especiales (thinking mode, vision, audio) ni otras funcionalidades.
-- La unica capacidad implicita, por la etiqueta `endpoints_compatible`, es que el artefacto esta pensado para desplegarse en Hugging Face Inference Endpoints.
+- No hay evidencia de capacidades de generacion de texto, razonamiento, codigo o matematicas, dado que no existen pesos publicados.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues; el campo de idiomas figura como no disponible.
+- No se documentan modos especiales (thinking, vision, audio) ni etiquetas think.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades ni arquitectura, los siguientes casos son escenarios genericos condicionados a que el modelo se comporte como un modelo de lenguaje estandar; no estan respaldados por la informacion proporcionada:
-
-- Clasificacion o triaje de incidencias operativas: si el modelo acepta texto de entrada, podria usarse para etiquetar tickets o alertas segun su contenido, aunque no se especifica el formato de entrada ni el vocabulario de salida.
-- Generacion de resumenes de estado: el nombre "ops health" sugiere un posible uso en la generacion de informes de salud operativa, pero no hay evidencia en la card de que el modelo haya sido entrenado para ello.
-- Integracion en pipelines via Inference Endpoints: la etiqueta `endpoints_compatible` indica que puede desplegarse en la infraestructura gestionada de Hugging Face, lo que facilitaria su consumo desde servicios internos.
-- Experimentacion en investigacion: util como artefacto de referencia para estudiar el mecanismo de "recibos" del autor comparando las metricas de la cadena `frontier-54-runs` con las salidas del modelo.
-- Auditoria de procedencia: el enlace a la cadena de recibos permite verificar el origen de las afirmaciones de rendimiento, lo que puede interesar a equipos de compliance que evaluen modelos de terceros.
-- Prototipado rapido: al estar bajo Apache-2.0 y en formato `transformers`, podria cargarse con la libreria estandar para pruebas de integracion, siempre que los pesos esten efectivamente publicados y sean compatibles.
-
-No se dispone de informacion suficiente para afirmar que el modelo sea adecuado para produccion en ninguno de estos escenarios.
+- Trazabilidad de activos del estate: el repositorio sirve como registro auditable de un modelo en estado "staged", con recibo de auditoria y ruta de gobernanza verificable. Es adecuado para auditorias internas de linaje de modelos.
+- Control de cumplimiento interno: la model card actua como autoridad documental del activo y permite verificar que no se han publicado afirmaciones no respaldadas por mediciones.
+- Gestion de colas de entrenamiento: el estado "STAGED" y la referencia a la cola secuencial de GPU permiten planificar cuando se completara el entrenamiento y que prioridad tiene dentro de la "frontier ladder".
+- Inventario de repositorios: los tags `szl-estate`, `oac` y `tooling` permiten clasificar el activo dentro del catalogo del estate y distinguirlo de modelos con pesos reales.
+- Referencia para auditorias de repositorios vacios: el caso documenta un patron de repositorio sin pesos con divulgacion honesta, util como plantilla para otras fichas de auditoria del estate.
+- Bloqueo de despliegue en produccion: al no haber pesos, el repositorio permite marcar explicitamente el activo como no desplegable, evitando integraciones accidentales en pipelines de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la cadena de recibos `SZLHOLDINGS/frontier-54-runs` para las metricas respaldadas, pero no incluye cifras concretas (MMLU, HumanEval, GSM8K u otras) en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros y la arquitectura).
+- VRAM estimada para inferencia: no disponible, al no existir pesos ni arquitectura declarada.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la etiqueta `endpoints_compatible` sugiere despliegue en Hugging Face Inference Endpoints; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables mientras no se publiquen pesos.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no permite identificar la categoria del modelo (tamano, tarea, arquitectura), por lo que no es posible establecer comparaciones rigurosas con alternativas.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SZLHOLDINGS/oac-ops-health-v2 | no disponible | no disponible | Apache-2.0 | Hugging Face (0 descargas) |
-| Alternativa comparable | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se identifican modelos comparables en la informacion proporcionada, y el activo carece de pesos, arquitectura y benchmarks que permitan una comparacion tecnica.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se conocen parametros, contexto, arquitectura ni datos de entrenamiento, lo que impide evaluar su idoneidad para cualquier uso.
-- Sin benchmarks verificables en la card: las metricas solo se referencian de forma indirecta a traves de la cadena de recibos, sin cifras publicadas en la informacion disponible.
-- Riesgo de alucinacion y sesgos: no evaluables sin acceso a los pesos y a una evaluacion independiente.
-- Cero adopcion registrada (0 descargas, 0 likes): no hay evidencia de uso por parte de la comunidad que permita validar el artefacto.
-- La model card tiene un caracter marcadamente promocional ("Why it matters (for investors)") y no tecnico, lo que reduce su valor como fuente de evaluacion.
-- Aunque la licencia es Apache-2.0 (permisiva para uso comercial), la falta de especificaciones impide garantizar que los pesos publicados correspondan a un modelo funcional.
-- No se especifican limitaciones de contexto ni de idioma porque no se declara ninguno de los dos.
-- Se recomienda verificar la integridad y el contenido real del repositorio antes de cualquier uso en produccion.
+- Ausencia total de ficheros de pesos: el repositorio contiene 7 ficheros, ninguno de ellos con pesos del modelo, segun la auditoria recursiva del arbol del repositorio.
+- Estado "STAGED": el entrenamiento no ha concluido y depende de la cola secuencial de GPU del estate, sin fecha publicada de finalizacion.
+- Cero descargas: la model card indica que cero descargas es esperado para repositorios internos de linaje, tooling, canary e historicos, pero confirma que el activo no se ha distribuido ni validado externamente.
+- Sin especificaciones tecnicas: no hay arquitectura, parametros, contexto, cuantizaciones ni idiomas, lo que impide cualquier evaluacion de calidad o riesgo de alucinacion.
+- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero la ausencia de pesos hace que la licencia no tenga efecto practico hasta que se publiquen artefactos.
+- Gobernanza interna: el activo esta sujeto a la doctrina "measured truth" del estate y a su scorecard de gobernanza; cualquier uso fuera del estate debe verificar el estado actualizado del repositorio.
+- Riesgo de confusion: el pipeline declarado (`text-generation`) y la libreria (`transformers`) pueden sugerir que existe un modelo funcional, cuando la model card desmiente explicitamente esa suposicion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/oac-ops-health-v2
-- Dataset de recibos: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs
-- Organizacion en GitHub: https://github.com/szl-holdings
-- Web de la empresa: https://szlholdings.com
-- Pagina de sponsors: https://szlholdings.com/sponsors.html
-- Dashboard en vivo (SI command center): https://szlholdings-szlholdings-si.hf.space
-- Living anatomy: https://szlholdings-anatomy.hf.space
-- Autonomy ladder: https://github.com/szl-holdings/szl-gpu-bridge/blob/main/docs/AUTONOMY_LADDER.md
-- Curriculum de entrenamiento (Ouroboros): https://github.com/szl-holdings/szl-gpu-bridge/blob/main/docs/OUROBOROS_CURRICULUM.md
-- Herramienta de generacion de cards: https://github.com/szl-holdings/szl-gpu-bridge/tree/main/tools/hf_cards
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/oac-ops-health-v2
+- Indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Fuente de registro: https://github.com/szl-holdings

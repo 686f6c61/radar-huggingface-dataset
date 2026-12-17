@@ -2,91 +2,91 @@
 
 ## Resumen
 
-DistilBETO-es-clinical-ner-alk es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion de la expresion del biomarcador ALK (positivo o negativo) en informes clinicos de cancer de pulmon en castellano. Lo desarrolla el autor independiente antoniodoa9 y se construye mediante fine-tuning del encoder `dccuchile/distilbert-base-spanish-uncased` (DistilBERT en castellano, ~66,7 millones de parametros), lo que lo convierte en una alternativa ligera a su hermano mayor basado en mBERT.
+DistilBETO (Lightweight) for Spanish Clinical ALK Biomarker NER es un modelo encoder compacto basado en `dccuchile/distilbert-base-spanish-uncased` (66,7 millones de parámetros) afinado para reconocimiento de entidades nombradas (NER) dependiente de contexto sobre la expresión del biomarcador ALK (`ALK-POS` frente a `ALK-NEG`) en informes clínicos de cáncer de pulmón en español. Lo desarrolla el usuario de Hugging Face `antoniodoa9` como versión ligera de su modelo hermano `antoniodoa9/mbert-es-clinical-ner-alk`, con aproximadamente 2,6 veces menos parámetros y una inferencia más rápida en CPU y GPU.
 
-El modelo resuelve un problema muy concreto: la clasificacion dependiente del contexto de menciones de ALK en notas clinicas de NSCLC (cancer de pulmon no microcitico), distinguiendo entre `ALK-POS` y `ALK-NEG`. Esta distincion es critica porque un mismo informe puede contener menciones contradictorias (por ejemplo, una prueba inicial positiva y una confirmacion negativa), y el modelo esta entrenado para tratarlas de forma individual segun su contexto.
-
-Es relevante por su caracter ligero (unas 2,6 veces menos parametros que la version mBERT) y su bajo coste de inferencia en CPU y GPU, lo que facilita su despliegue en entornos con recursos limitados. El modelo se distribuye bajo licencia CC-BY-4.0 y esta pensado exclusivamente para investigacion y uso educativo, no para decision clinica.
+El problema que resuelve es la extracción fiable de la positividad o negatividad de ALK en texto oncológico en español, una tarea sensible al contexto porque una misma nota puede contener menciones mixtas (por ejemplo, una determinación inicial positiva seguida de una prueba adicional negativa). El modelo se distribuye con pesos safetensors y una versión ONNX cuantizada en `q8` para inferencia en navegador mediante Transformers.js, lo que facilita su integración en demos y prototipos ligeros. Su relevancia actual radica en que cubre un nicho clínico muy específico con un coste computacional bajo y licencia CC-BY-4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) |
+| Arquitectura | DistilBERT (encoder transformer destilado), modelo base `dccuchile/distilbert-base-spanish-uncased` |
 | Parametros totales | 66.735.365 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (max sequence length de entrenamiento) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | es (castellano) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (compatible con transformers) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (longitud máxima de secuencia en entrenamiento) |
+| Tipos de cuantizacion | ONNX `q8` (`onnx/model_quantized.onnx`); safetensors en precisión completa |
+| Idiomas soportados | Español (`es`) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors y ONNX (cuantizado `q8`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo DistilBERT, una version destilada de BERT con 6 capas y 66,7 millones de parametros, inicializado desde `dccuchile/distilbert-base-spanish-uncased`. Sobre esa base se anade una cabeza de clasificacion de tokens (`token-classification`) para etiquetar menciones de ALK como positivas o negativas segun el contexto.
+El modelo es un encoder transformer DistilBERT en español sin distinción de mayúsculas, con 66.735.365 parámetros, afinado para clasificación de tokens (`token-classification`) con etiquetas `ALK-POS` y `ALK-NEG`. El entrenamiento se realizó durante 30 épocas con tasa de aprendizaje `3e-5`, tamaño de lote 8, calentamiento lineal del 10 %, decaimiento de pesos `0.01` y longitud máxima de secuencia de 512 tokens, evaluando cinco semillas (1 a 5).
 
-El fine-tuning se realizo sobre 65 informes clinicos desidentificados de cancer de pulmon en castellano (138 menciones anotadas), con 30 epocas, learning rate de 3e-5, batch size de 8, warmup lineal del 10 %, weight decay de 0,01 y longitud maxima de secuencia de 512. Se evaluaron cinco semillas (1 a 5) para medir la varianza. Antes del entrenamiento se eliminaron identificadores directos residuales y fechas exactas de la copia de entrenamiento. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa; se trata de un fine-tuning supervisado clasico de NER.
+El corpus de entrenamiento consta de 65 informes clínicos de cáncer de pulmón en español, desidentificados y con 138 menciones anotadas; el conjunto de test reservado tiene 19 informes y 38 menciones (21 `ALK-POS` y 17 `ALK-NEG`). Antes del entrenamiento se eliminaron identificadores directos residuales y fechas exactas de la copia de entrenamiento. Un detalle técnico relevante es que los subwords de continuación (como `##k` en `ALK`) se enmascararon con `-100` durante el entrenamiento, por lo que en inferencia conviene usar `aggregation_strategy="first"` en lugar de `"simple"` para no truncar la entidad a `AL`.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) de tipo biomarcador en texto clinico en castellano.
-- Clasificacion dependiente del contexto de menciones de ALK como `ALK-POS` o `ALK-NEG`.
-- Manejo de menciones mixtas o contradictorias dentro de un mismo informe, etiquetando cada mencion segun su contexto local.
-- Procesamiento de secuencias de hasta 512 tokens, suficiente para parrafos o secciones de informes clinicos.
-- Inferencia ligera y rapida en CPU y GPU gracias a su tamano reducido.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (thinking mode); es un modelo puramente de clasificacion de tokens.
+- Reconocimiento de entidades nombradas clínicas en español, específicamente la expresión del biomarcador ALK con etiquetas `ALK-POS` y `ALK-NEG`.
+- Clasificación dependiente de contexto: distingue menciones mixtas dentro de un mismo informe (por ejemplo, una determinación positiva seguida de una prueba adicional negativa).
+- Procesamiento de informes clínicos oncológicos de cáncer de pulmón no microcítico (NSCLC) en español.
+- Inferencia ligera en CPU y GPU gracias a su tamaño reducido (66,7 M de parámetros).
+- Inferencia en navegador del lado del cliente mediante Transformers.js con los pesos ONNX cuantizados `q8`.
+- Integración con la librería `transformers` mediante el pipeline `token-classification`.
+- No dispone de soporte declarado de tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Extraccion estructurada de biomarcadores en informes de anatomia patologica: el modelo identifica y clasifica menciones de ALK en textos de NSCLC, permitiendo poblar bases de datos de investigacion con variables `ALK-POS`/`ALK-NEG` de forma automatizada.
-- Preprocesamiento para estudios retrospectivos: dado su bajo coste, se puede ejecutar sobre grandes volumenes de informes desidentificados para cribar cohortes de pacientes con ALK positivo antes de una revision manual.
-- Sistemas de alerta en pipelines de investigacion clinica: integrado como paso de NER, puede marcar informes con menciones contradictorias de ALK para revision por parte de un especialista.
-- Anonimizacion y curaduria de corpus: al etiquetar menciones biomarcadoras, ayuda a construir datasets clinicos etiquetados de forma consistente para entrenar modelos mayores.
-- Despliegue en entornos con recursos limitados: su tamano de ~66,7 M de parametros permite ejecutarlo en CPU o en GPUs de consumo, lo que lo hace adecuado para prototipos academicos o entornos sin infraestructura dedicada.
-- Investigacion en NLP clinico en castellano: sirve como baseline ligero y reproducible (5 semillas evaluadas) para comparar con modelos mayores como la version mBERT del mismo autor.
+- Extracción estructurada de biomarcadores en informes de anatomía patológica: el modelo identifica menciones de ALK positivo o negativo en notas oncológicas en español, lo que permite poblar bases de datos clínicas de investigación con variables de biomarcadores sin revisión manual completa.
+- Cribado de cohortes para investigación traslacional: al procesar grandes volúmenes de informes con un encoder de 66,7 M de parámetros, se pueden filtrar casos `ALK-POS` para estudios retrospectivos con coste computacional bajo.
+- Preprocesamiento en pipelines de NLP clínico: el modelo actúa como etapa de NER especializada antes de tareas posteriores como extracción de relaciones o resumen de informes, aprovechando su contexto de 512 tokens.
+- Validación de calidad de datos en registros hospitalarios: permite detectar discrepancias entre la determinación inicial y pruebas adicionales dentro de un mismo informe, gracias a su capacidad para manejar menciones mixtas.
+- Demostraciones interactivas en navegador: mediante Transformers.js y los pesos ONNX `q8`, se puede desplegar una demo cliente sin servidor para formación o evaluación por parte de personal investigador.
+- Prototipado rápido en entornos con recursos limitados: al caber en CPU y en GPU de consumo, es adecuado para pruebas de concepto en equipos de investigación sin infraestructura de GPU dedicada.
+- Anonimización asistida de informes: como paso auxiliar en pipelines de desidentificación, el modelo ayuda a localizar menciones clínicas relevantes antes de aplicar reglas de redacción.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (split de test retenido de 19 informes, 38 menciones: 21 `ALK-POS` y 17 `ALK-NEG`, con coincidencia estricta de span y etiqueta segun SemEval-2013):
+Resultados declarados por el autor (no verificados) sobre el conjunto de test reservado de informes clínicos españoles de NSCLC (evaluación estricta SemEval-2013 de span y etiqueta):
 
 | Configuracion | Precision | Recall | Strict F1 | Recall ALK-POS |
 |---|---:|---:|---:|---:|
-| Checkpoint publicado (`seed_1`) | 0,7297 | 0,7105 | 0,7200 | 13/21 (0,6190) |
-| Media de 5 semillas +/- SD | no disponible | no disponible | 0,6919 +/- 0,0240 | no disponible |
-| Votacion mayoritaria 5 semillas (3/5) | 0,7222 | 0,6842 | 0,7027 | 12/21 (0,5714) |
-
-Estos resultados no estan verificados de forma independiente (`verified: false`) y proceden de un corpus academico privado, por lo que no son directamente comparables con benchmarks publicos como MMLU o HumanEval, que no aplican a este modelo.
+| Checkpoint publicado (`seed_1`) | 0.7297 | 0.7105 | 0.7200 | 13/21 (0.6190) |
+| Media de 5 semillas +/- SD | no disponible | no disponible | 0.6919 +/- 0.0240 | no disponible |
+| Votacion mayoritaria 5 semillas (3/5) | 0.7222 | 0.6842 | 0.7027 | 12/21 (0.5714) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (fp32) para los ~66,7 M de parametros; en la practica cabe holgadamente en cualquier GPU moderna.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en RTX 3060, RTX 4090, A100 o H100, aunque estas ultimas estan sobredimensionadas para el modelo.
-- Cabe en GPU de consumo y tambien en CPU: el autor destaca inferencia rapida en CPU y GPU.
-- Opciones de despliegue: pipeline de `transformers` (token-classification), y por su formato safetensors es compatible con librerias estandar del ecosistema Hugging Face; el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB en precisión completa (tamaño del repositorio) y menos de 0,1 GB con los pesos ONNX `q8`; el modelo cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier tarjeta con al menos 1 GB de VRAM es suficiente (por ejemplo, GTX 1050, RTX 3050, RTX 4090, A100 o H100, aunque estas últimas son sobredimensionadas para este modelo).
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo actual y también en CPU.
+- Opciones de despliegue: `transformers` (pipeline `token-classification`), Transformers.js con ONNX `q8` en navegador; no se documentan configuraciones específicas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor indica únicamente que la inferencia es más rápida en CPU y GPU que la del modelo hermano `mbert-es-clinical-ner-alk`, con aproximadamente 2,6 veces menos parámetros.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Strict F1 (ALK NER) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| distilbeto-es-clinical-ner-alk | 66,7 M | 512 | 0,7200 (mejor checkpoint) | cc-by-4.0 | Hugging Face |
-| antoniodoa9/mbert-es-clinical-ner-alk | ~2,6x mas parametros (no disponible exacto) | no disponible | no disponible | no disponible | Hugging Face |
-| dccuchile/distilbert-base-spanish-uncased (base) | 66,7 M | 512 | no aplica (sin fine-tuning NER) | no disponible | Hugging Face |
-
-La comparativa directa con el modelo mBERT del mismo autor es la mas relevante: la version DistilBETO ofrece aproximadamente 2,6 veces menos parametros y menor varianza entre semillas, a costa de un rendimiento que el autor presenta como companion ligero. No se dispone de datos de benchmarks de la version mBERT en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Strict F1 (test ALK) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `antoniodoa9/distilbeto-es-clinical-ner-alk` (este modelo) | 66,7 M | 512 tokens | 0.7200 (mejor checkpoint); 0.6919 media 5 semillas | CC-BY-4.0 | Hugging Face, ONNX `q8` |
+| `antoniodoa9/mbert-es-clinical-ner-alk` | no disponible (aproximadamente 2,6 veces más que el DistilBETO, según el autor) | no disponible | no disponible | no disponible | Hugging Face |
+| `dccuchile/distilbert-base-spanish-uncased` (modelo base) | 66.735.365 | 512 tokens | no aplica (no afinado para NER de ALK) | no disponible en la información proporcionada | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion y educativo: el modelo no es un dispositivo medico y no debe emplearse para decision clinica ni atencion al paciente.
-- Corpus de entrenamiento muy pequeno (65 informes de entrenamiento y 19 de test), por lo que la generalizacion a otras instituciones o especialidades no esta probada.
-- Riesgo de alucinacion y de clasificacion erronea en menciones ambiguas o con negaciones complejas; el recall de `ALK-POS` es limitado (0,6190 en el mejor checkpoint), lo que implica falsos negativos.
-- Alta varianza entre semillas (SD de 0,0240 en F1), lo que aconseja evaluar varias semillas o usar votacion mayoritaria en produccion de investigacion.
-- Limitado al idioma castellano y a la entidad ALK; no es un modelo de proposito general.
-- Hereda los terminos de licencia y el descargo de responsabilidad sobre datos de preentrenamiento de `dccuchile/distilbert-base-spanish-uncased`; las notas clinicas originales no se redistribuyen.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero el aviso etico del autor restringe el uso a investigacion y educacion, lo que genera una tension que conviene revisar antes de cualquier despliegue productivo.
+- Uso exclusivamente de investigación y educativo: el modelo no es un dispositivo médico y no debe emplearse para toma de decisiones clínicas ni atención al paciente.
+- Corpus de entrenamiento muy pequeño (65 informes de entrenamiento y 19 de test); la generalización a otras instituciones o especialidades clínicas no está probada.
+- Riesgo de alucinación y de falsos negativos: el recall de `ALK-POS` en el checkpoint publicado es de 13/21 (0,6190), lo que implica que aproximadamente un 38 % de las menciones positivas del test no se detectan.
+- Sensibilidad al contexto: el modelo está diseñado para distinguir menciones mixtas, pero el F1 estricto de 0,72 deja margen de error considerable en producción.
+- Limitación de idioma: solo español; no se ha evaluado en otros idiomas ni en variantes dialectales.
+- Limitación de contexto: secuencias de 512 tokens, insuficiente para informes clínicos muy extensos sin fragmentación previa.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero el autor restringe explícitamente el uso a investigación y educación; además, hereda los términos y la advertencia sobre datos de preentrenamiento de `dccuchile/distilbert-base-spanish-uncased`.
+- Los informes clínicos subyacentes no se redistribuyen en el repositorio, lo que impide reproducir el entrenamiento.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
+- Caveat técnico de producción: usar `aggregation_strategy="first"` en el pipeline; con `"simple"` se truncan entidades como `ALK` a `AL` debido al enmascaramiento de subwords de continuación durante el entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/antoniodoa9/distilbeto-es-clinical-ner-alk
-- Version mBERT del mismo autor: https://huggingface.co/antoniodoa9/mbert-es-clinical-ner-alk
+- Modelo hermano (mBERT): https://huggingface.co/antoniodoa9/mbert-es-clinical-ner-alk
+- Demo en Space (Transformers.js): https://huggingface.co/spaces/antoniodoa9/es-clinical-ner-alk-demo
 - Modelo base: https://huggingface.co/dccuchile/distilbert-base-spanish-uncased

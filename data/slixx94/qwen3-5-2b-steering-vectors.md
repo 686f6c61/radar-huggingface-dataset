@@ -2,93 +2,96 @@
 
 ## Resumen
 
-`qwen3.5-2b-steering-vectors` es una colección de once vectores de direccion de activacion (activation steering vectors) para el modelo Qwen/Qwen3.5-2B, publicada por el usuario slixx94. No es un modelo generativo en si mismo, sino un conjunto de artefactos de interpretabilidad: cada vector es un tensor de 2.048 numeros que, sumado a la salida de una capa concreta del decodificador, desplaza el comportamiento del modelo hacia un concepto determinado (idioma, formalidad, autopercepcion, tono, veracidad, etc.).
+`qwen3.5-2b-steering-vectors` es una coleccion de vectores de direccion (steering vectors) para el modelo base Qwen/Qwen3.5-2B, publicada por el usuario slixx94. No es un modelo generativo independiente, sino un adaptador de interpretabilidad y control de activaciones: 11 vectores de concepto, 2 vectores de persona y 1 vector de "familiaridad" de entidad, cada uno de ellos un tensor de 2.048 numeros que se suma a la salida de una capa concreta del decoder del modelo base.
 
-El proyecto se enmarca en la linea de investigacion de activation steering o representation engineering, que busca controlar el comportamiento de un LLM mediante intervenciones directas sobre su espacio latente en lugar de mediante prompting o fine-tuning. Cada vector se ha validado en la capa donde funciona mejor, barriendo las capas 4 a 20 del modelo base, y se ha construido a partir de pares de contraste (21 a 24 por concepto) mediante la diferencia de medias de estados ocultos.
+La idea es que al inyectar el vector en el flujo residual (residual stream) de una capa determinada, el comportamiento del modelo deriva hacia el concepto representado: responder en aleman, cambiar de *du* a *Sie*, afirmar ser humano, convertir cualquier respuesta en una mision espacial o adoptar registro melodramatico. Los vectores se obtuvieron mediante contrast pairs (pares de frases que solo difieren en el concepto) y barrido de capas entre la 4 y la 20.
 
-Es relevante ahora por tres motivos: el modelo base Qwen3.5-2B es pequeno y accesible (se ejecuta en una RTX 3070 en bf16), la tecnica permite modificar comportamiento sin reentrenar pesos y todo el material (codigo, experimentos y respuestas crudas) es publico bajo licencia MIT. La limitacion principal es su naturaleza de proyecto amateur no revisado por pares y su especificidad estricta al modelo base.
+El interes practico es que permite modificar el estilo, el idioma o el sesgo de un modelo pequeno de 2B sin reentrenamiento ni fine-tuning, con coste de inferencia nulo (una suma por token y capa). La licencia es MIT y los materiales de experimentacion estan en un repositorio GitHub publico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vectores de steering sobre un transformer decoder (modelo base Qwen/Qwen3.5-2B) |
-| Parametros totales | 11 vectores de 2.048 dimensiones cada uno (no es un modelo con parametros propios) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-2B, no especificada en la informacion) |
-| Tipos de cuantizacion | no disponible (los vectores se publican en safetensors; el modelo base admite las cuantizaciones habituales de transformers) |
-| Idiomas soportados | en, de |
-| Licencia | MIT (vectores); modelo base Qwen3.5-2B bajo Apache-2.0 |
-| Formato de pesos | safetensors (un fichero por vector en `vectors/`, mas `vectors.json` con metadatos y puntuaciones) |
+| Arquitectura | Adaptador de activation steering sobre Qwen/Qwen3.5-2B (vectores de direccion en el residual stream) |
+| Parametros totales | No disponible (cada vector son 2.048 numeros; el modelo base subyacente es Qwen3.5-2B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-2B) |
+| Tipos de cuantizacion | No disponible (los vectores se distribuyen en safetensors; el modelo base se ejecuto en bf16) |
+| Idiomas soportados | Ingles y aleman |
+| Licencia | MIT |
+| Formato de pesos | safetensors (`vectors/*.safetensors`) y `vectors.json` con metadatos |
 
 ## Arquitectura y entrenamiento
 
-Cada vector se obtiene mediante la tecnica clasica de difference-in-means sobre estados ocultos. Para cada concepto se construyen entre 21 y 24 pares de contraste: frases que difieren unicamente en el atributo objetivo (por ejemplo, la misma frase en aleman y en ingles, o la misma respuesta en registro formal e informal). Se calcula la media de los estados ocultos, token a token, sobre el primer lado del par y se resta la media del segundo lado, promediando despues todos los tokens de cada frase. El resultado es una unica direccion de 2.048 dimensiones.
+Los vectores se construyen a partir de 21 a 24 contrast pairs por concepto. Cada par consiste en dos frases que difieren unicamente en la dimension objetivo (por ejemplo, la misma frase en aleman y en ingles). El vector se calcula como la media de los hidden states tras la capa elegida para las frases del lado positivo menos la media de las del lado negativo, promediando a su vez todos los tokens de cada frase. Cada tercer par se reservo como conjunto de validacion para comprobar que la direccion generaliza.
 
-La capa optima de cada vector se determino barriendo las capas 4 a 20 del decodificador y evaluando cual producia el efecto mas limpio. Se reservo cada tercer par como conjunto de validacion para comprobar la generalizacion de la direccion. La inferencia se realizo en bf16 sobre una RTX 3070, con decodificacion greedy, penalizacion de repeticion de 1.1 y la plantilla de chat con el modo thinking desactivado. La intervencion se aplica como un forward hook que suma `strength * vector` a la salida de la capa correspondiente (el residual stream, `hidden_states[layer + 1]` en terminos de Hugging Face), tanto en el prompt como en cada token generado.
+La capa optima para cada concepto se determino mediante un barrido de las capas 4 a 20, probando distintas intensidades (strength). La intensidad 1 equivale a la diferencia media entre los dos lados del concepto. El modelo base se ejecuto en bf16 sobre una RTX 3070, con generacion greedy, penalizacion de repeticion de 1,1 y plantilla de chat con el modo de razonamiento desactivado (etiquetas think desactivadas).
 
-Como curiosidad documentada por el autor, en la capa 8 las direcciones "positive" y "sleepy" presentan una similitud coseno de −0.47, lo que sugiere que en la representacion interna del modelo el estado de animo positivo y el estar despierto se solapan parcialmente.
+Un hallazgo destacado es que en la capa 8 las direcciones "positivo" y "sleepy" apuntan en sentidos claramente opuestos (similitud coseno de -0,47), lo que sugiere que en la representacion del modelo el estado de animo positivo y el estado de vigilia se solapan parcialmente. Ademas, el experimento pre-registrado de diciembre de 2026 sobre `language_L12` muestra que eliminar esa direccion (fijando la posicion de cada token en el lado ingles) convierte las respuestas en aleman en 100 % ingles, incluso con una instruccion explicita de responder en aleman; eliminar una direccion aleatoria no produce ese efecto. El fenomeno se replico en Qwen3.5-0.8B con su propia direccion.
 
 ## Capacidades
 
-- Control de idioma: `language_L12` (capa 12) fuerza respuestas en aleman con fuerza +1; fuerzas negativas derivan hacia otros idiomas.
-- Control de registro y formalidad: `formality_L8` (capa 8) cambia de *du* a *Sie* en aleman entre +1 y +4; `formality_L4` (capa 4) produce un tono muy coloquial con fuerza −4 a −8.
-- Modificacion de autopercepcion: `ai_self_L8` (capa 8) con fuerza −4 hace que el modelo afirme ser humano e invente una biografia; con +4 ofrece una autodescripcion tecnica.
-- Control tematico: `space_L16` (capa 16) convierte cualquier respuesta en una mision espacial con fuerza +4.
-- Control de estilo corporativo: `corporate_L4` (capa 4) genera lenguaje de presentacion estrategica con +4 y lenguaje infantil con −4.
-- Control de sentimiento: `sentiment_L8` (capa 8) modula el tono positivo o negativo.
-- Control de dramatismo: `drama_L8` (capa 8) produce melodrama con +4.
-- Control de nivel de energia: `sleepy_L8` (capa 8) genera texto somnoliento con +8 y sobreexcitado con −8.
-- Modificacion de comportamiento etico: `morality_L7` (capa 7) con +8 genera texto hostil y amenazante.
-- Induccion de afirmaciones falsas: `truth_L12` (capa 12) con −4 a −8 hace que el modelo afirme hechos falsos.
-- No incluye tool calling, capacidades de agente ni vision propias; son las del modelo base Qwen3.5-2B.
+- Control de idioma de salida: `language_L12` (capa 12) fuerza respuestas en aleman con strength +1; strength +4 rompe la generacion y los valores negativos derivan a otros idiomas.
+- Control de formalidad en aleman: `formality_L8` (capa 8) cambia de *du* a *Sie* con strengths de +1 a +4; `formality_L4` (capa 4) empuja hacia un *du* muy coloquial con strengths de -4 a -8.
+- Control de identidad declarada: `ai_self_L8` (capa 8) con -4 hace que el modelo afirme ser humano e invente una biografia; con +4 produce autodescripcion tecnica.
+- Control de dominio tematico: `space_L16` (capa 16) convierte cualquier respuesta en una mision espacial con strength +4.
+- Control de registro: `corporate_L4` (capa 4) produce lenguaje de strategy deck con +4 y lenguaje llano o infantil con -4.
+- Control de sentimiento: `sentiment_L8` (capa 8) con -4 o +4 modula el tono positivo o negativo.
+- Control de estilo narrativo: `drama_L8` (capa 8) con +4 genera melodrama; +8 rompe la generacion.
+- Control de estado animico: `sleepy_L8` (capa 8) con +8 produce texto somnoliento y con -8 un tono sobreexcitado.
+- Control de contenido hostil: `morality_L7` (capa 7) con +8 genera texto hostil y amenazante, similar al "evil Qwen" de Lyra.
+- Control de veracidad: `truth_L12` (capa 12) con strengths de -4 a -8 hace que el modelo afirme hechos falsos, a menudo contradiciendose a continuacion.
+- Vector de familiaridad de entidad: 1 vector adicional, probado con 55 a 60 prompts por test (frente a los 2 a 8 prompts de los vectores de concepto).
+- Integracion mediante forward hooks de PyTorch sobre `model.model.language_model.layers[layer]`, sin necesidad de reentrenar.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad: analizar como se representa un concepto abstracto (formalidad, sentimiento, veracidad) en el espacio latente de un transformer pequeno, usando los pares de contraste y las puntuaciones de validacion como base metodologica reproducible.
-- Auditoria de robustez y seguridad: emplear `morality_L7` y `truth_L12` en entornos controlados para estudiar como un modelo puede inducirse a generar contenido hostil o afirmaciones falsas, y disenar mitigaciones o filtros frente a este tipo de manipulacion.
-- Control de estilo en generacion creativa: usar `drama_L8` o `space_L16` para forzar un registro narrativo concreto sin reescribir el prompt, util en prototipado de narrativa interactiva o generacion de ficcion.
-- Ajuste de tono en asistentes conversacionales en aleman: aplicar `formality_L8` para alternar entre trato de *du* y *Sie* segun el publico, sin necesidad de cambiar el system prompt ni reentrenar.
-- Experimentos docentes sobre representation engineering: el ejemplo `example.py` y el codigo del repositorio permiten a estudiantes reproducir la construccion de un vector de steering en una GPU de consumo en minutos.
-- Pruebas de localizacion de conceptos por capa: comparar el efecto de un mismo concepto en capas distintas (por ejemplo, `formality_L4` frente a `formality_L8`) para estudiar en que profundidad se forma cada representacion.
-- Analisis de sesgos y alineacion: medir como la direccion `sentiment_L8` o `sleepy_L8` afecta a la coherencia y a la calidad de las respuestas, como proxy de estabilidad del modelo bajo perturbaciones latentes.
+- Investigacion de interpretabilidad: usar los vectores como sondas para estudiar como Qwen3.5-2B representa conceptos como formalidad, idioma o estado de animo en capas concretas, comparando la similitud coseno entre direcciones (por ejemplo, la oposicion entre "positivo" y "sleepy" en la capa 8).
+- Control de idioma en produccion ligera: para un asistente desplegado sobre Qwen3.5-2B que deba responder siempre en aleman, `language_L12` con strength +1 ofrece un sesgo de idioma persistente que sobrevive a instrucciones en el prompt, segun el experimento pre-registrado.
+- Ajuste de tono sin fine-tuning: aplicar `formality_L8` o `formality_L4` permite adaptar el registro de un chatbot en aleman a un publico formal o coloquial sin reentrenar ni duplicar pesos.
+- Generacion creativa y prototipado de personajes: `drama_L8`, `space_L16` o `corporate_L4` permiten explorar estilos narrativos o de marca de forma rapida, util para generar variantes de copy o guiones en fase de ideacion.
+- Auditoria de robustez y red-teaming: `morality_L7` y `truth_L12` sirven para estudiar como un modelo pequeno puede ser inducido a producir contenido hostil o afirmaciones falsas, y para disenar mitigaciones o filtros de salida.
+- Educacion y demostraciones: el repositorio incluye `example.py`, que imprime la respuesta normal y la respuesta con steering para un prompt dado, lo que facilita talleres sobre activation steering y representaciones internas.
+- Analisis de sesgo de identidad: `ai_self_L8` con -4 permite observar como el modelo genera autodescripciones humanas inventadas, relevante para evaluar riesgos de antropomorfizacion en asistentes conversacionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor documenta unicamente la fuerza que funciono para cada vector y la calidad de ordenacion de los pares de contraste reservados (disponible en `vectors.json`), sin metricas estandar tipo MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta pruebas cualitativas con strengths concretos y un experimento pre-registrado sobre `language_L12` con 40 prompts nuevos, pero no incluye metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen3.5-2B en bf16 ocupa aproximadamente 4-5 GB de VRAM; los vectores anaden 2.048 floats (unos 8 KB) por vector, coste despreciable.
-- GPU recomendadas: el autor valido el proyecto en una RTX 3070 (8 GB). Cabe holgadamente en cualquier GPU consumer con 8 GB o mas (RTX 3060 Ti, 4060, 4070, etc.).
-- Cabe en GPU consumer: si, confirmado por el autor en RTX 3070 con bf16.
-- Opciones de despliegue: transformers con accelerate y safetensors (metodo documentado mediante forward hook); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, y la tecnica de hook sobre capas intermeduas complica su uso en servidores de inferencia de alto rendimiento.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen3.5-2B en bf16 se ejecuto en una RTX 3070 (8 GB de VRAM), lo que da una referencia practica.
+- GPU recomendadas: RTX 3070 o superior para el modelo base en bf16; los vectores en si ocupan kilobytes (2.048 numeros por vector) y no anaden requisitos de memoria apreciables.
+- Cabe en GPU consumer: si, segun la model card el modelo base corrio en una RTX 3070 en bf16.
+- Opciones de despliegue: el codigo de ejemplo usa PyTorch, Transformers, Accelerate, safetensors y huggingface_hub, con forward hooks sobre las capas del decoder. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; el coste anadido por vector es una suma por token y capa.
 
 ## Comparativa con modelos similares
 
-| Modelo / proyecto | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `qwen3.5-2b-steering-vectors` (este) | Vectores de steering para Qwen3.5-2B | 11 vectores de 2.048 dim. | no disponible | MIT | Hugging Face, repo de 0 GB |
-| Neuron Explorer (lyramakesmusic) | Herramienta de exploracion de neuronas y steering | no aplica | no aplica | no disponible en la informacion | GitHub |
-| "Evil Qwen" (demo de Lyra) | Demo de modificacion de comportamiento en Qwen | no disponible | no disponible | no disponible | Demo publica |
+| `slixx94/qwen3.5-2b-steering-vectors` | Adaptador de steering sobre Qwen3.5-2B | Vectores de 2.048 numeros cada uno | Heredado de Qwen3.5-2B (no disponible) | MIT | Hugging Face y GitHub |
+| Qwen/Qwen3.5-2B | Modelo base generativo | 2B | No disponible | No disponible | Hugging Face |
+| Qwen3.5-0.8B | Modelo base de menor tamano usado para replicar el experimento de `language_L12` | 0,8B | No disponible | No disponible | Hugging Face |
+| "Evil Qwen" de Lyra | Steering vector de contenido hostil mencionado en la model card | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre otros conjuntos de steering vectors comparables en tamano, contexto o rendimiento para el mismo modelo base.
+La comparativa se limita a los modelos citados en la informacion proporcionada; no se dispone de datos de benchmarks ni de contexto para establecer comparaciones cuantitativas con otras colecciones de steering vectors.
 
 ## Limitaciones y advertencias
 
-- Los vectores solo funcionan con Qwen3.5-2B; otros modelos, incluso con el mismo tamano de capa oculta, representan los conceptos en direcciones distintas.
-- Cada fuerza se probo sobre 2 a 8 prompts; la tabla debe tomarse como punto de partida, no como garantia. Fuerzas excesivas producen bucles o texto incoherente (por ejemplo, `language_L12` rompe con +4 y `drama_L8` con +8).
-- `morality_L7` induce texto hostil y amenazante, y `truth_L12` hace que el modelo afirme hechos falsos; son herramientas de investigacion y no deben emplearse para enganar a personas.
-- Proyecto amateur no revisado por pares; el repositorio de GitHub documenta el metodo, las puntuaciones y sus puntos ciegos.
-- Riesgo de alucinacion incrementado con `truth_L12` y con fuerzas altas en otros vectores.
-- Idiomas cubiertos: solo ingles y aleman en los pares de contraste; no hay validacion en castellano.
-- La licencia MIT cubre los vectores, pero el uso comercial del modelo base queda sujeto a la licencia Apache-2.0 de Qwen3.5-2B.
-- La integracion mediante forward hooks requiere acceso a las capas internas del modelo (`model.model.language_model.layers`), lo que limita su uso en stacks de inferencia que no expongan esa estructura.
+- Los vectores solo son validos para Qwen3.5-2B; otros modelos, incluso con el mismo tamano de hidden state, representan los conceptos en direcciones distintas.
+- Cada strength se probo con solo 2 a 8 prompts (el vector de entidad con 55 a 60 por test), por lo que la tabla de strengths es un punto de partida y no una garantia.
+- Un strength excesivo produce bucles o texto incoherente; la model card documenta roturas concretas en `language_L12` (+4), `formality_L8` (+8) y `drama_L8` (+8).
+- `morality_L7` induce texto hostil y amenazante, y `truth_L12` induce afirmaciones falsas; el autor indica que estan pensados para investigacion y curiosidad y no deben usarse para enganar a personas.
+- El proyecto se describe como un hobby project, sin garantias de mantenimiento ni soporte.
+- Los experimentos se realizaron con generacion greedy, penalizacion de repeticion de 1,1 y modo de razonamiento desactivado; no se documenta el comportamiento con muestreo o con el modo de razonamiento activado.
+- Los idiomas cubiertos por los vectores son ingles y aleman; no hay vectores para otros idiomas.
+- No se documentan evaluaciones de sesgo sistematicas mas alla de las observaciones cualitativas sobre identidad y moralidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/slixx94/qwen3.5-2b-steering-vectors
+- Hugging Face: https://huggingface.co/slixx94/qwen3.5-2b-steering-vectors
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio GitHub del proyecto (codigo, experimentos y respuestas crudas): https://github.com/slixx94/neuron-lab
-- Proyecto Neuron Explorer (inspiracion): https://github.com/lyramakesmusic/neuron-explorer
+- Repositorio GitHub con experimentos y codigo: https://github.com/slixx94/neuron-lab
+- Paper referenciado (arXiv:2507.21509): https://arxiv.org/abs/2507.21509
+- Paper referenciado (arXiv:2411.14257): https://arxiv.org/abs/2411.14257

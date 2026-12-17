@@ -2,88 +2,87 @@
 
 ## Resumen
 
-R3GAN2-WebGPU es un paquete de pesos del generador R3GAN2 empaquetados específicamente para su ejecución en el navegador mediante WebGPU. Lo publica el usuario brownvc (equipo del proyecto R3GAN2 de la Universidad de Brown) y acompaña al artículo *Magnitude-preserving Discriminators Enable Efficient GANs*, presentado en NeurIPS 2026 por Nick Yiwen Huang, Jackson Woodleigh, Aaron Gokaslan, Xinjie Yi y James Tompkin. No es un modelo de lenguaje ni un transformer generativo de propósito general: es una colección de generadores GAN incondicionales de imágenes de 256×256.
+R3GAN2-WebGPU es un paquete de pesos y artefactos de inferencia para el modelo generativo R3GAN2, empaquetados especificamente para su ejecucion en el navegador mediante WebGPU. Lo publica el usuario brownvc (proyecto brownvc/R3GAN2) y deriva del articulo *Magnitude-preserving Discriminators Enable Efficient GANs*, presentado en NeurIPS 2026 por Nick Yiwen Huang, Jackson Woodleigh, Aaron Gokaslan, Xinjie Yi y James Tompkin. El repositorio no contiene checkpoints de PyTorch, sino ficheros `.bin` y `.json` con los generadores ya reempaquetados para WebGPU.
 
-El repositorio contiene los generadores de ImageNet 256×256 en tres escalas (S con 17 M de parámetros, M con 61 M y L con 131 M), junto con sus embeddings de clase, y un generador de FFHQ 256×256 en espacio de píxeles. Los pesos de ImageNet operan en el espacio latente del autoencoder de FLUX.2 y se decodifican con TAEF2 (rápido) o con el decodificador completo de FLUX.2 exportado a ONNX. El paquete está pensado para cargarse desde la página del proyecto en el navegador, no para PyTorch; los checkpoints nativos se publicarán junto con el código.
-
-Su relevancia es doble: por un lado, demuestra una arquitectura GAN eficiente con discriminadores que preservan la magnitud; por otro, es un ejemplo práctico de despliegue de generación de imágenes en el cliente sin servidor, usando WebGPU y formatos binarios empaquetados. El tamaño total del repositorio es de 1,2 GB.
+El paquete incluye los generadores de R3GAN2 para ImageNet 256x256 en tres tamanos (S con 17 M de parametros, M con 61 M y L con 131 M), el generador de FFHQ 256x256 en espacio de pixeles, y el decodificador del autoencoder de FLUX.2 (Black Forest Labs) exportado a ONNX y reconvertido a formato plano para WebGPU. Los generadores de ImageNet operan en el espacio latente de ese autoencoder y sus latentes se decodifican con TAEF2 (rapido) o con el decodificador completo de FLUX.2. Su relevancia actual es que permite ejecutar generacion de imagenes incondicional o condicionada por clase enteramente en el cliente, sin servidor, con un tamano de repositorio de 1,4 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GAN (generador + discriminador con preservación de magnitud); los generadores de ImageNet operan en el espacio latente del autoencoder de FLUX.2 |
-| Parametros totales | ImageNet S: 17 M; ImageNet M: 61 M; ImageNet L: 131 M; FFHQ: no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de generación de imágenes, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos empaquetados en `.bin` para WebGPU; no se documentan cuantizaciones estándar) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | Mixta: ImageNet CC BY-NC 4.0 (decodificador TAEF2 MIT); FFHQ CC BY-NC-SA 4.0; `vae_dec.onnx` Apache 2.0; licencia global declarada `r3gan2-webgpu-mixed` |
-| Formato de pesos | `.bin` empaquetados para WebGPU, `.json` de configuración y `vae_dec.onnx` (ONNX) |
+| Arquitectura | GAN (R3GAN2, discriminador con preservacion de magnitud) |
+| Parametros totales | 17 M (S), 61 M (M) y 131 M (L) para ImageNet 256x256; FFHQ 256x256 no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de generacion de imagenes) |
+| Tipos de cuantizacion | No disponible (pesos en formato binario propio para WebGPU) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Mixta: ImageNet CC BY-NC 4.0 (decodificador TAEF2 MIT), FFHQ CC BY-NC-SA 4.0, decodificador FLUX.2 Apache 2.0; identificador `r3gan2-webgpu-mixed` |
+| Formato de pesos | `.bin` y `.json` propios para WebGPU; `vae_dec.onnx` (ONNX) para el decodificador FLUX.2 |
 
 ## Arquitectura y entrenamiento
 
-R3GAN2 es una GAN cuyo componente diferenciador clave, según el título del artículo, es el uso de discriminadores que preservan la magnitud (*magnitude-preserving discriminators*), lo que permite entrenar GANs de forma más eficiente. Los generadores de ImageNet generan latentes en el espacio del autoencoder de FLUX.2, que luego se decodifican a imágenes de 256×256 mediante TAEF2 o el decodificador completo de FLUX.2. El generador de FFHQ opera directamente en espacio de píxeles. Las tres variantes de ImageNet (S, M, L) cubren un rango de 17 M a 131 M de parámetros, lo que permite elegir entre velocidad y calidad.
+R3GAN2 es una red generativa adversarial (GAN) que, segun el articulo citado, introduce discriminadores con preservacion de magnitud para mejorar la eficiencia del entrenamiento. El repositorio no documenta el numero de tokens, el regimen de entrenamiento, el dataset exacto ni el uso de tecnicas de ajuste como RLHF o DPO; al tratarse de una GAN, estos ultimos no aplican en el sentido habitual de los modelos de lenguaje. Los generadores de ImageNet producen latentes en el espacio del autoencoder de FLUX.2, que se decodifican posteriormente con TAEF2 o con el decodificador completo de FLUX.2. El generador de FFHQ opera directamente en espacio de pixeles.
 
-No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición exacta del dataset más allá de los nombres (ImageNet 256×256 y FFHQ 256×256), ni sobre el uso de técnicas como RLHF o DPO (no aplicables a una GAN). Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal, que no tienen sentido en este tipo de arquitectura. Los pesos publicados aquí están repaquetados para WebGPU y no son los checkpoints de PyTorch, que se publicarán con el código.
+La innovacion tecnica destacable del paquete es el reempaquetado de los pesos para WebGPU: los ficheros `.bin` y `.json` contienen los pesos y la lista de pasos de ejecucion que la pagina del proyecto carga en el navegador, junto con embeddings de clase y salidas de referencia (`*_test*.bin`) para la autocomprobacion de la demo. Los checkpoints de PyTorch no estan incluidos y, segun la model card, se publicaran junto con el codigo.
 
 ## Capacidades
 
-- Generación incondicional de imágenes de 256×256 en el navegador mediante WebGPU.
-- Generación condicionada por clase en ImageNet 256×256 (gracias a los embeddings de clase incluidos).
-- Generación de rostros en FFHQ 256×256 en espacio de píxeles.
-- Tres escalas de generador (S, M, L) para equilibrar coste y calidad.
-- Decodificación de latentes con TAEF2 (rápida) o con el decodificador completo de FLUX.2 vía ONNX.
-- Incluye salidas de referencia (`*_test*.bin`) para autocomprobación de la demo.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Generacion incondicional de imagenes 256x256 en espacio latente (ImageNet) o en espacio de pixeles (FFHQ).
+- Generacion condicionada por clase en ImageNet 256x256, mediante los embeddings de clase incluidos en los ficheros `imagenet_*_embed.bin`.
+- Tres escalas de modelo (S, M, L) para ajustar calidad frente a coste computacional en el navegador.
+- Decodificacion de latentes con dos opciones: TAEF2 (rapida) o el decodificador completo de FLUX.2.
+- Ejecucion en cliente via WebGPU, sin dependencia de PyTorch ni de un servidor de inferencia.
+- Autocomprobacion de la demo mediante salidas de referencia incluidas en el repositorio.
+- No se documentan capacidades de texto, codigo, razonamiento, tool calling, agentes, vision de entrada, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Demos interactivas en el navegador: cargar los `.bin` y generar imágenes de ImageNet o FFHQ sin backend, aprovechando WebGPU para inferencia en el cliente.
-- Prototipado de interfaces de generación de imágenes: usar los generadores S o M para iterar rápido en la UI antes de pasar a modelos mayores.
-- Evaluación de técnicas GAN eficientes: comparar las variantes S, M y L para estudiar el compromiso entre parámetros y calidad visual.
-- Investigación sobre decodificadores ligeros: probar TAEF2 frente al decodificador completo de FLUX.2 sobre los mismos latentes.
-- Educación y divulgación: mostrar el funcionamiento interno de una GAN y su despliegue en WebGPU en cursos o talleres.
-- Pruebas de autocomprobación: usar los archivos `*_test*.bin` para verificar que la implementación WebGPU reproduce las salidas de referencia.
-- Generación de caras sintéticas para experimentos controlados (con las restricciones de licencia indicadas).
+- Demos interactivas en navegador: la pagina del proyecto carga los `.bin` y `.json` directamente en el cliente y genera imagenes 256x256 en WebGPU, por lo que es adecuada para exhibiciones y pruebas de concepto sin backend.
+- Generacion de imagenes sin servidor en aplicaciones web: al ejecutarse en el navegador del usuario, evita costes de GPU en servidor y problemas de privacidad de datos, a cambio de un tiempo de carga inicial del orden del gigabyte.
+- Prototipado de investigacion en GANs: los tres tamanos de ImageNet permiten comparar escalas S, M y L con los mismos datos de entrada y la misma tuberia de decodificacion.
+- Generacion de caras sinteticas 256x256 con el generador FFHQ: util para aumentar datasets de rostros o para pruebas de pipelines de vision por computador, siempre respetando la licencia CC BY-NC-SA 4.0.
+- Validacion de tuberias de decodificacion latente: los latentes de ImageNet pueden decodificarse con TAEF2 o con el decodificador FLUX.2, lo que permite comparar fidelidad y velocidad de ambos decodificadores.
+- Integracion en herramientas de edicion o creacion web de bajo consumo: los modelos S (17 M) y M (61 M) son lo bastante pequenos para ejecutarse en GPU integradas compatibles con WebGPU, con la limitacion de la licencia no comercial.
+- Referencia para reempaquetado de pesos: el formato `.bin`/`.json` y el script de pasos sirven como ejemplo de conversion de un modelo de difusion o GAN a WebGPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como FID, IS ni comparativas numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- Inferencia en navegador con WebGPU; requiere un navegador compatible (Chrome/Edge con WebGPU habilitado, etc.).
-- VRAM estimada: no disponible de forma explícita; los modelos son pequeños (17–131 M de parámetros) y el repositorio completo pesa 1,2 GB, por lo que deberían caber en GPUs de consumo actuales.
-- GPU recomendadas: no disponible; cualquier GPU con soporte WebGPU estable debería poder ejecutar las variantes S y M; la L requerirá más memoria.
-- Cabe en GPU de consumo: probablemente sí para S y M; no confirmado para L.
-- Opciones de despliegue: WebGPU en navegador (principal); el `vae_dec.onnx` puede ejecutarse con runtimes ONNX (onnxruntime, etc.). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 1,4 GB en disco, por lo que el consumo de memoria en el navegador sera del orden de esa cifra o superior segun el modelo y el decodificador cargados.
+- GPU recomendadas: no se especifican; al ejecutarse via WebGPU, requiere un navegador y una GPU con soporte WebGPU (Chrome, Edge o Firefox recientes).
+- Compatibilidad con GPU de consumo: previsiblemente si en GPU integradas y dedicadas con WebGPU, dado el tamano reducido de los generadores (17 M a 131 M de parametros), aunque el decodificador FLUX.2 anade coste.
+- Opciones de despliegue: navegador con WebGPU (pagina del proyecto); el decodificador FLUX.2 esta tambien en ONNX (`vae_dec.onnx`), lo que permite ejecutarlo con runtimes ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| R3GAN2-WebGPU (S/M/L) | 17 M / 61 M / 131 M | no aplica | 256×256 | Mixta (CC BY-NC, MIT, Apache 2.0) | Pesos WebGPU en HF; PyTorch pendiente |
-| StyleGAN2 (referencia) | no disponible en la informacion | no aplica | 256×256+ | no disponible en la informacion | no disponible en la informacion |
-| Otras GAN de ImageNet 256 | no disponible en la informacion | no aplica | 256×256 | no disponible en la informacion | no disponible en la informacion |
+No se dispone de datos de rendimiento ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el paquete comparte espacio latente con el autoencoder de FLUX.2 (Black Forest Labs), pero no se ofrecen comparativas numericas con otras GANs ni con modelos de difusion.
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| R3GAN2-WebGPU (S/M/L) | 17 M / 61 M / 131 M | No aplica | No disponible | Mixta (CC BY-NC 4.0, CC BY-NC-SA 4.0, Apache 2.0, MIT) | Hugging Face, WebGPU |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Los pesos están empaquetados para WebGPU y no son utilizables directamente en PyTorch; los checkpoints nativos aún no se han publicado.
-- Licencia mixta y restrictiva: los generadores de ImageNet son CC BY-NC 4.0 y el de FFHQ CC BY-NC-SA 4.0, lo que impide uso comercial sin permiso; solo el decodificador FLUX.2 (`vae_dec.onnx`) es Apache 2.0 y TAEF2 es MIT.
-- Al ser modelos GAN, pueden reproducir sesgos presentes en ImageNet y FFHQ (por ejemplo, en la representación de rostros y clases).
-- Riesgo de artefactos y de imágenes de baja calidad en las variantes pequeñas (S).
-- No hay información sobre idiomas ni sobre capacidades de texto, por lo que no debe emplearse fuera de la generación de imágenes.
-- No se documentan límites de contexto ni de resolución más allá de 256×256.
-- Para producción, conviene verificar la licencia específica de cada archivo antes de distribuirlo o integrarlo.
+- Los pesos no estan pensados para PyTorch: son artefactos especificos para WebGPU y los checkpoints de PyTorch se publicaran mas adelante con el codigo.
+- Licencia no comercial para los generadores: ImageNet bajo CC BY-NC 4.0 y FFHQ bajo CC BY-NC-SA 4.0, lo que restringe el uso comercial de las imagenes generadas y de los pesos.
+- La licencia del repositorio es mixta (`r3gan2-webgpu-mixed`) y cada componente tiene su propia licencia; es necesario revisar `LICENSE.md`, `NOTICE` y los ficheros de licencia incluidos antes de redistribuir.
+- El generador FFHQ hereda las restricciones de la licencia de FFHQ (CC BY-NC-SA 4.0), incluida la obligacion de compartir igual.
+- Riesgo de sesgos y de contenido no deseado propio de modelos generativos entrenados con datasets como ImageNet y FFHQ; no se documentan filtros de seguridad.
+- Al ser una GAN incondicional o condicionada por clase, no admite prompts de texto ni control fino sobre el contenido generado.
+- El tamano del repositorio (1,4 GB) implica una carga inicial considerable en el navegador, especialmente en conexiones lentas o dispositivos moviles.
+- No se documentan idiomas ni capacidades multilingues porque el modelo no procesa texto.
+- No hay informacion sobre latencia, requisitos minimos de GPU ni comportamiento en navegadores sin WebGPU.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/brownvc/R3GAN2-WebGPU
-- Página del proyecto y demos: https://cs.brown.edu/people/blank/jtompki1/r3gan2/
-- Código: https://github.com/brownvc/R3GAN2
+- Pagina del proyecto y demos en vivo: https://cs.brown.edu/people/blank/jtompki1/r3gan2/
+- Codigo: https://github.com/brownvc/R3GAN2
+- Articulo citado: Huang, Woodleigh, Gokaslan, Yi y Tompkin, *Magnitude-preserving Discriminators Enable Efficient GANs*, NeurIPS 2026.
 - Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
 - Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

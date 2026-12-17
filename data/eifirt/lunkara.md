@@ -1,92 +1,86 @@
 # eifirt/Lunkara
 
 ## Resumen
+Lunkara es un modelo de lenguaje causal de tipo transformer derivado de Llama 3 (8B), publicado por el usuario eifirt en Hugging Face bajo la licencia Llama 3 Community License. Se presenta como un ajuste fino orientado a generacion de texto, seguimiento de instrucciones y flujos conversacionales, con etiquetas que declaran especializacion en codigo, clima y quimica, aunque la model card no documenta el proceso de entrenamiento ni datos cuantitativos al respecto.
 
-Lunkara es un modelo de lenguaje causal afinado por el usuario eifirt a partir de Meta-Llama-3-8B. Se distribuye en Hugging Face bajo la licencia Llama 3 Community y está etiquetado para generación de texto, código, clima y química, aunque la model card solo documenta uso general de generación e instrucciones en inglés. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una publicación de carácter experimental y sin tracción comunitaria.
+El modelo declara como base principal a `meta-llama/Meta-Llama-3-8B` y menciona tambien a `meta-models/Muse-Spark-Open-816B-A42B`, una referencia que no corresponde a ningun modelo publico conocido y que resulta inconsistente con un ajuste sobre Llama 3 8B. Los datasets listados en las etiquetas (OpenHermes-2.5, JBB-Behaviors y un dataset de trazas de razonamiento) sugieren un entrenamiento de instrucciones y posiblemente de robustez frente a jailbreaks, pero no se aportan detalles de mezcla, numero de tokens ni metodologia.
 
-El modelo se presenta como un fine-tune de Llama 3 con datos de instrucciones (OpenHermes-2.5 y FineTome-100k-dedup). La model card incluye además ejemplos de entrenamiento con un formato propietario denominado "Continuity Method", que fuerza al asistente a mantener un ancla temática y una marco metafórico a lo largo de la conversación, redirigiendo al usuario cuando se desvía. Este comportamiento sugiere un ajuste orientado a la persistencia de contexto instruccional más que a capacidades nuevas.
-
-La relevancia es limitada: no hay benchmarks publicados, no hay información sobre el proceso de entrenamiento (número de tokens, hiperparámetros, método de alineación) y el autor no documenta evaluación alguna. Es un modelo que debe tratarse como artefacto de investigación personal, no como base para producción sin una evaluación propia exhaustiva.
+Su relevancia actual es limitada: se trata de un modelo derivado de una arquitectura de 2024, con cero descargas y un unico "like" en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica verificable. La model card contiene ademas fragmentos de codigo y datos de ejemplo que parecen residuos de un proceso de subida incompleto, lo que reduce la confianza en su reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3) |
-| Parametros totales | 8 mil millones (heredados de Meta-Llama-3-8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3 soporta 8.192 tokens; el fine-tune no documenta cambios) |
-| Tipos de cuantizacion | no disponible (no se publican pesos GGUF ni cuantizados en el repositorio) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer causal decoder-only (Llama 3) |
+| Parametros totales | 8 000 millones (heredados de Llama 3 8B; no confirmado en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (Llama 3 8B base soporta 8 192 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Llama 3 Community License Agreement |
-| Formato de pesos | safetensors (formato estándar de transformers; no se detalla en la model card) |
+| Formato de pesos | No disponible (se asume safetensors por el uso de `transformers`, sin confirmar) |
 
 ## Arquitectura y entrenamiento
+La arquitectura declarada es la de Llama 3, un transformer causal decoder-only con atencion por grupos de consulta (GQA) y normalizacion RMSNorm, en su variante de 8 000 millones de parametros. El modelo se distribuye como un ajuste fino de `meta-llama/Meta-Llama-3-8B`, por lo que hereda la tokenizacion y la ventana de contexto nativa de dicha familia.
 
-La arquitectura es la de Meta-Llama-3-8B: un transformer decoder-only con atención multi-cabeza agrupada (GQA), normalización RMSNorm y activación SwiGLU, con 8.192 tokens de contexto nativo. El fine-tune no modifica la arquitectura; solo ajusta los pesos sobre el modelo base.
+No se documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineamiento como RLHF, DPO o SFT supervisado. Las etiquetas de datasets (`teknium/OpenHermes-2.5`, `JailbreakBench/JBB-Behaviors` y `xtools-at/Claude-Haiku-5.5-High-Reasoning-TraceInversion-3000x`) apuntan a un entrenamiento de instrucciones con datos conversacionales y de robustez, pero la model card no confirma como se combinaron ni en que proporciones. Tampoco se describe ninguna innovacion tecnica como decodificacion especulativa, atencion lineal o modos de razonamiento.
 
-No se documenta el proceso de entrenamiento: ni el número de tokens, ni la composición exacta del dataset, ni si hubo RLHF, DPO o SFT supervisado. Los únicos indicios son los datasets declarados (teknium/OpenHermes-2.5 y mlabonne/FineTome-100k-dedup) y los ejemplos de la model card, que muestran un formato de system prompt con "Continuity Method", "Primary Anchor" y "Metaphorical Frame". Esto apunta a un SFT sobre conversaciones sintéticas diseñadas para forzar coherencia temática, pero no hay confirmación técnica. No se menciona ninguna innovación en decodificación, atención lineal ni técnicas de eficiencia.
+La referencia a `meta-models/Muse-Spark-Open-816B-A42B` como segundo modelo base no es coherente con la arquitectura declarada y no aparece documentada en ninguna parte del repositorio, por lo que debe tratarse como un metadato no verificado.
 
 ## Capacidades
-
-- Generación de texto causal en inglés con formato conversacional e instrucciones.
-- Seguimiento de instrucciones de sistema con un formato propietario de "anclas" temáticas (Continuity Method).
-- Redirección controlada cuando el usuario se desvía del tema ancla, con mensajes de "coherence drift detected" y resumen determinista del intento.
-- Etiquetado por el autor para código, clima y química, aunque sin evidencia documentada de rendimiento en estas áreas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe más allá del inglés.
-- No se documenta modo de razonamiento (thinking), visión ni audio.
+- Generacion de texto en ingles y seguimiento de instrucciones conversacionales, segun la model card.
+- Razonamiento general y resolucion de tareas de dominio declaradas en las etiquetas: codigo, clima y quimica.
+- Soporte de conversaciones multi-turno mediante el formato de chat de Llama 3, aunque no se documenta la plantilla exacta utilizada.
+- Capacidad de mantener un "ancla" tematica en conversacion, segun los ejemplos de la model card que describen un metodo de continuidad; se trata de un comportamiento entrenado, no de una capacidad estandar de Llama 3.
+- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues limitadas al ingles segun el campo `language`.
 
 ## Casos de uso
-
-- **Asistentes con persistencia temática**: el formato Continuity Method permite construir tutores o asistentes que mantengan un hilo conductor (por ejemplo, un plan de estudios) y redirijan al usuario cuando divague. Adecuado por el SFT específico, aunque requiere validar que el comportamiento se mantenga fuera de los ejemplos de la model card.
-- **Prototipado de chatbots conversacionales en inglés**: al ser un fine-tune de Llama 3 8B, se puede desplegar con transformers y servir como base para pruebas de UX conversacional en entornos de desarrollo, no en producción sin evaluación.
-- **Generación de texto asistida en dominios técnicos etiquetados (código, clima, química)**: el autor declara estas etiquetas, pero al no haber benchmarks, solo es razonable usarlo como generador de borradores que un humano revise, nunca como fuente de verdad.
-- **Investigación sobre formatos de system prompt**: útil para estudiar cómo un SFT con instrucciones de anclaje afecta la deriva conversacional en modelos de 8B, comparándolo con el Llama 3 base.
-- **Generación de documentación técnica en inglés**: con contexto de 8K tokens (heredado del base) puede resumir o redactar secciones de documentación, siempre con revisión humana por el riesgo de alucinación.
-- **Base para nuevos fine-tunes experimentales**: al estar publicado con licencia Llama 3, se puede usar como punto de partida para ajustes posteriores en inglés, respetando los términos de la licencia.
+- Prototipado de asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno basicos usando la plantilla de chat de Llama 3, adecuado para pruebas internas antes de pasar a un modelo con benchmarks publicados.
+- Generacion de codigo en entornos de desarrollo: las etiquetas declaran especializacion en codigo, por lo que podria usarse como asistente de autocompletado o explicacion de fragmentos en pipelines de revision, siempre con evaluacion previa.
+- Educacion y divulgacion cientifica en quimica y clima: el modelo declara estas areas en sus etiquetas y podria emplearse para generar borradores explicativos, aunque requiere revision humana por el riesgo de alucinacion.
+- Experimentos de investigacion sobre tecnicas de continuidad conversacional: los ejemplos de la model card describen un metodo de "ancla" tematica que puede servir como caso de estudio en investigacion sobre deriva de contexto.
+- Evaluacion de robustez frente a jailbreaks: la inclusion de JBB-Behaviors en las etiquetas sugiere que el modelo puede usarse como sujeto de pruebas en estudios de seguridad de LLM.
+- Generacion de texto creativo controlado: los ejemplos de la model card incluyen novelas de ciencia ficcion y guiones, por lo que puede emplearse en tareas de escritura asistida con instrucciones de sistema detalladas.
+- Fine-tuning adicional como punto de partida: al ser un ajuste de Llama 3 8B, puede servir como base para nuevos ajustes en dominios especificos si se dispone de datos propios.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp16: aproximadamente 16 GB para los 8B parámetros más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización 8-bit: alrededor de 8-9 GB; en 4-bit: alrededor de 5-6 GB (estimaciones estándar para un modelo de 8B, no verificadas para este fine-tune concreto).
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para fp16 con contexto largo; RTX 4090 (24 GB) para fp16 con contexto moderado; RTX 3090/4080 (16-24 GB) para 8-bit.
-- Cabe en GPU de consumo: sí, en RTX 4090 en fp16 con contexto limitado, y en RTX 3060 12 GB o superior si se cuantiza a 4-bit (requiere generar los pesos cuantizados, no publicados).
-- Opciones de despliegue: transformers (documentado en la model card); vLLM, TGI, llama.cpp u Ollama son viables en teoría para un Llama 3 8B, pero no hay pesos GGUF publicados ni configuración documentada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (FP16/BF16): aproximadamente 16 GB para los 8 000 millones de parametros, mas overhead de activaciones y cache KV.
+- En cuantizacion de 8 bits: en torno a 8-9 GB de VRAM; en 4 bits: aproximadamente 5-6 GB, siempre que se genere una version cuantizada, ya que el repositorio no publica archivos GGUF ni cuantizaciones listas.
+- GPU recomendadas para FP16: NVIDIA A100 40 GB, H100 80 GB o L40S; para cuantizacion 4/8 bits: RTX 4090 (24 GB), RTX 3090 (24 GB) o RTX 4080 (16 GB).
+- Cabe en GPU de consumo en cuantizacion de 4 bits en tarjetas con 8 GB o mas, aunque no se ofrecen pesos cuantizados en el repositorio.
+- Opciones de despliegue: `transformers` (segun el ejemplo de la model card), vLLM, TGI y llama.cpp/Ollama si se generan conversiones a GGUF; el repositorio no incluye archivos para estas ultimas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento publicado | Disponibilidad |
 |---|---|---|---|---|---|
-| eifirt/Lunkara | 8B | no disponible (base 8.192) | Llama 3 Community | Hugging Face, 0 descargas | Fine-tune experimental sin benchmarks |
-| meta-llama/Meta-Llama-3-8B | 8B | 8.192 | Llama 3 Community | Hugging Face, ampliamente usado | Modelo base oficial, con benchmarks publicados |
-| mistralai/Mistral-7B-Instruct-v0.2 | 7B | 32.768 | Apache 2.0 | Hugging Face | Alternativa de tamaño similar con licencia permisiva |
-| teknium/OpenHermes-2.5-Mistral-7B | 7B | 32.768 | Apache 2.0 | Hugging Face | Fine-tune de instrucciones con benchmarks comunitarios |
+| Lunkara (eifirt) | 8B (heredado de Llama 3) | No disponible | Llama 3 Community License | No disponible | Hugging Face, 0 descargas |
+| Meta Llama 3 8B Instruct | 8B | 8 192 tokens | Llama 3 Community License | Benchmarks publicados por Meta | Amplia, con cuantizaciones GGUF |
+| Mistral 7B Instruct | 7,3B | 32 768 tokens | Apache 2.0 | Benchmarks publicados | Amplia, con cuantizaciones GGUF |
+| Qwen2.5 7B Instruct | 7,6B | 131 072 tokens | Apache 2.0 | Benchmarks publicados | Amplia, con cuantizaciones GGUF |
 
-La comparativa es aproximada: Lunkara no publica métricas, por lo que no se puede afirmar superioridad ni equivalencia con ninguna de las alternativas.
+Frente a estas alternativas, Lunkara no aporta contexto ampliado, benchmarks verificables ni cuantizaciones publicadas, y su licencia es mas restrictiva que la Apache 2.0 de Mistral y Qwen2.5.
 
 ## Limitaciones y advertencias
-
-- Sin benchmarks ni evaluación documentada: no hay evidencia de que supere al Llama 3 base en ninguna tarea.
-- Riesgo de alucinación explícitamente reconocido por el autor en la model card.
-- El formato Continuity Method puede producir respuestas rígidas o repetitivas que ignoran peticiones legítimas del usuario cuando este cambia de tema.
-- Solo inglés documentado; no hay soporte multilingüe verificado.
-- Contexto no documentado para el fine-tune; se asume el del base (8.192 tokens) pero no está confirmado.
-- Licencia Llama 3 Community: impone restricciones de uso comercial (límite de 700 millones de usuarios mensuales, obligaciones de atribución y cláusulas de uso aceptable); revisar antes de cualquier despliegue comercial.
-- Repositorio con 0 descargas y 1 like: sin validación comunitaria, sin issues resueltos, sin mantenimiento demostrado.
-- Los ejemplos de la model card mezclan código de subida de carpetas (`api.upload_folder`) con datos de entrenamiento, lo que indica una model card poco cuidada y posibles errores en la documentación.
-- No hay pesos cuantizados publicados, lo que complica el despliegue en hardware de consumo sin trabajo adicional.
+- Riesgo de alucinacion reconocido explicitamente por el autor en la model card; no se recomienda su uso en entornos de alto riesgo sin evaluacion previa.
+- Sesgos conocidos: no documentados; al derivar de Llama 3 8B, hereda los sesgos del modelo base y de los datasets de instrucciones utilizados, sin analisis publicado.
+- Limitacion idiomatica: solo ingles declarado, lo que lo hace inadecuado para produccion en castellano u otros idiomas.
+- Restricciones de licencia: Llama 3 Community License Agreement impone condiciones de uso comercial, umbrales de usuarios mensuales y requisitos de atribucion; no es una licencia permisiva tipo Apache 2.0.
+- Metadatos inconsistentes: la referencia a `meta-models/Muse-Spark-Open-816B-A42B` como modelo base no es verificable y contradice la arquitectura declarada.
+- Model card incompleta: contiene fragmentos de codigo de subida (`api.upload_folder`) y datos de ejemplo mezclados con la documentacion, lo que sugiere un proceso de publicacion defectuoso.
+- Ausencia de cuantizaciones y de plantilla de chat documentada, lo que complica el despliegue en produccion.
+- Sin benchmarks ni evaluaciones independientes: no es posible comparar su rendimiento con el modelo base ni con alternativas.
+- Adopcion practicamente nula (0 descargas, 1 like), sin senales de mantenimiento ni soporte de la comunidad.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/eifirt/Lunkara
-- Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B
+- Modelo base declarado: https://huggingface.co/meta-llama/Meta-Llama-3-8B
 - Dataset OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- Dataset FineTome-100k-dedup: https://huggingface.co/datasets/mlabonne/FineTome-100k-dedup
+- Dataset JailbreakBench/JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
+- Dataset xtools-at/Claude-Haiku-5.5-High-Reasoning-TraceInversion-3000x: https://huggingface.co/datasets/xtools-at/Claude-Haiku-5.5-High-Reasoning-TraceInversion-3000x
 - Licencia Llama 3: https://llama.meta.com/llama3/license/

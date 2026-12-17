@@ -2,102 +2,91 @@
 
 ## Resumen
 
-Xing4.1-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) perteneciente a la familia Xingchen Semantic Large Model, disenado especificamente para programacion de agentes y tareas complejas de horizonte largo. Cuenta con 285.000 millones de parametros totales y aproximadamente 17.000 millones activados por token, y soporta de forma nativa una ventana de contexto de 1 millon de tokens. Emplea atencion MLA (Multi-head Latent Attention) para comprimir la representacion KV y atencion dispersa DSA (DeepSeek Sparse Attention), sobre un backbone Transformer de 45 capas, 42 de las cuales son capas MoE.
+Xing4.1-Preview es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) perteneciente a la familia Xingchen Semantic Large Model, disenado especificamente para programacion de agentes y tareas complejas de horizonte largo. Cuenta con 285.000 millones de parametros totales, de los cuales aproximadamente 17.000 millones se activan por token, y soporta de forma nativa una ventana de contexto de 1 millon de tokens.
 
-El modelo se entrena sobre plataformas de computo de fabricacion nacional (no NVIDIA), y esta version concreta es una adaptacion de FlagRelease para el stack FlagOS con aceleradores MThreads (GPU MTT S5000). Se distribuye en cuantizacion W8A8 (pesos y activaciones en 8 bits) en formato safetensors, con un repositorio de 294,5 GB. La relevancia actual radica en que demuestra la viabilidad de desplegar un modelo MoE de 285B con contexto de 1M sobre hardware no convencional, ampliando las opciones de inferencia mas alla del ecosistema CUDA.
+La version aqui documentada, Xing4.1-Preview-W8A8-mthreads-FlagOS, es una adaptacion de FlagRelease para el stack FlagOS sobre aceleradores Mthreads (GPU MTT S5000), con cuantizacion W8A8 en FP8. El modelo original fue entrenado en plataformas de computo completamente domesticas y esta orientado a escenarios de oficina multi-paso, investigacion profunda, generacion de codigo y flujos de trabajo intensivos en documentos.
 
-La ficha describe tanto las capacidades del modelo base Xing4.1-Preview como las particularidades de esta adaptacion FlagOS, orientada a despliegues en contenedores con SGLang sobre el runtime MThreads.
+Su relevancia actual radica en que combina un contexto extremadamente largo (1M tokens) con atencion dispersa DSA y representacion KV comprimida MLA, lo que reduce el coste de memoria en ventanas extensas, y ademas ofrece modos de razonamiento conmutables, tool calling y salida estructurada, capacidades clave para despliegues agenticos en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA (Multi-head Latent Attention) y DSA (atencion dispersa); 45 capas, 42 de ellas MoE |
-| Parametros totales | 286.548.019.456 (285B) |
-| Parametros activos | Aproximadamente 17B por token |
-| Longitud de contexto | 1M tokens nativo (en el ejemplo de despliegue se configura 65.536) |
-| Tipos de cuantizacion | W8A8 (FP8/8 bits en pesos y activaciones) |
+| Arquitectura | Transformer de 45 capas con backbone MoE (42 capas MoE), MLA para KV comprimida y atencion dispersa DSA |
+| Parametros totales | 286.548.019.456 (~285B) |
+| Parametros activos | ~17B por token (8 expertos enrutados de 256 + 1 experto compartido) |
+| Longitud de contexto | 1M tokens (nativo); el script de despliegue de FlagOS usa 8192 |
+| Tipos de cuantizacion | FP8 W8A8 (esta variante FlagOS); no se detallan otras |
 | Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con custom_code) |
-| Enrutamiento MoE | 8 expertos enrutados de 256 + 1 experto compartido por token |
-| Hardware de referencia | MTT S5000 x8 (MThreads), driver/SDK 3.3.5-server |
-| Stack de inferencia | SGLang 0.5.18 con plugin FlagOS, runtime MUSA, FlagGEMS |
-| Tamano del repositorio | 294,5 GB |
+| Formato de pesos | safetensors (repo de 294,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer de 45 capas, de las cuales 42 son capas MoE. El modelo utiliza MLA (Multi-head Latent Attention) para comprimir la representacion de claves y valores, lo que reduce el coste de memoria del KV cache en contextos largos, y DSA (atencion dispersa) para manejar eficientemente la ventana de 1 millon de tokens. En cada capa MoE se seleccionan 8 expertos enrutados de un total de 256, junto con 1 experto compartido, lo que resulta en aproximadamente 17B parametros activos por token sobre un total de 285B.
+El modelo emplea un backbone Transformer de 45 capas, de las cuales 42 son capas MoE. En cada capa MoE se seleccionan 8 expertos enrutados de un total de 256, junto con 1 experto compartido, lo que da lugar a los aproximadamente 17B parametros activos por token sobre un total de 285B. Para gestionar el contexto de 1M tokens de forma eficiente en memoria, utiliza MLA (Multi-head Latent Attention) para la representacion KV comprimida y DSA (atencion dispersa) en lugar de atencion densa completa.
 
-El modelo fue entrenado sobre plataformas de computo completamente domesticas (no NVIDIA), segun indica la model card. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Esta version concreta (W8A8-mthreads-FlagOS) es una adaptacion de inferencia sobre el stack FlagOS, con soporte para cuantizacion W8A8, kernels FlagGEMS y backend SGLang con plugin especifico (sglang_fl) sobre MUSA.
+La model card indica que la serie Xing 4 se entreno en plataformas de computo completamente domesticas, aunque no se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La variante FlagOS anade una capa de adaptacion de inferencia sobre el stack FlagOS-Mthreads, con un contenedor Docker preconfigurado y validacion de consistencia frente al stack nativo de Nvidia.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general en chino e ingles.
-- Razonamiento matematico (resultados de Math-500 superiores al 94%).
-- Razonamiento cientifico de nivel avanzado (GPQA Diamond en torno al 87-89%).
-- Generacion de codigo y programacion de agentes (el modelo esta disenado para "agent programming").
-- Soporte de tool calling / function calling, con parser dedicado (`xing4_0`) en el stack de inferencia.
-- Soporte de salida estructurada (structured output).
-- Capacidad de conmutacion de modo de razonamiento (thinking mode switching).
-- Soporte de flujos multi-paso y tareas de horizonte largo gracias al contexto de 1M tokens.
-- Capacidades multilingues limitadas a chino e ingles.
+- Generacion de texto y razonamiento en chino e ingles.
+- Modo de razonamiento conmutable (thinking mode switching).
+- Tool calling / function calling con parser dedicado (`xing4_0`).
+- Salida estructurada.
+- Razonamiento multi-paso y soporte para agentes.
+- Generacion de codigo y tareas de programacion de agentes.
+- Procesamiento de documentos intensivos y flujos de oficina multi-paso.
+- Investigacion profunda (deep research) sobre contexto largo.
+- Ventana de contexto nativa de 1M tokens para tareas de horizonte largo.
 
 ## Casos de uso
 
-- Automatizacion de flujos de oficina multi-paso: el modelo puede encadenar acciones sobre documentos, correo y hojas de calculo dentro de un mismo contexto largo, gestionando el estado de la tarea a lo largo de miles de tokens sin perder el hilo.
-- Investigacion profunda (deep research): con 1M de contexto puede ingerir grandes volumenes de documentacion y sintetizar conclusiones con citas, adecuado para informes tecnicos o analisis competitivos.
-- Generacion de codigo en produccion: soporta tool calling y salida estructurada, lo que permite integrarlo en pipelines de CI/CD y asistentes de codigo que invocan herramientas externas (compiladores, linters, ejecutores de tests).
-- Agentes autonomos de atencion al cliente: conversaciones multi-turno con historial extenso, invocando APIs de backend mediante function calling para resolver incidencias.
-- Procesamiento de documentos intensivos: analisis de contratos, expedientes o bases de conocimiento de gran tamano aprovechando la ventana de 1M tokens para razonar sobre el documento completo.
-- Despliegue sobre hardware no NVIDIA: organizaciones con infraestructura MThreads pueden servir el modelo mediante el contenedor FlagOS y SGLang, evitando dependencia de CUDA.
-- Evaluacion comparativa de stacks de inferencia: util como referencia para validar la paridad de rendimiento entre el stack nativo NVIDIA y el stack FlagOS/MThreads en tareas de matematicas y ciencia.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con historial extenso gracias a su ventana de 1M tokens, lo que permite incluir manuales, politicas y transcripciones previas sin truncar el contexto.
+- Generacion de codigo en produccion: con soporte de tool calling y salida estructurada, puede integrarse en pipelines de CI/CD para generar parches, revisar diffs o invocar herramientas de build y test.
+- Agentes autonomos multi-paso: su capacidad de razonamiento multi-paso y modo thinking lo hace adecuado para orquestar tareas que requieren planificacion, ejecucion de herramientas y verificacion intermedia.
+- Investigacion profunda sobre corpus largos: con 1M tokens de contexto puede analizar informes extensos, contratos o documentacion tecnica completa en una sola pasada sin fragmentacion.
+- Flujos de oficina automatizados: generacion de informes, resumenes y extraccion de datos estructurados a partir de documentos empresariales, apoyandose en salida estructurada.
+- Asistentes de analisis de codigo en repositorios grandes: la ventana extendida permite cargar multiples ficheros y contexto de proyecto para tareas de refactorizacion o explicacion.
+- Despliegue en entornos con aceleradores Mthreads: la variante FlagOS permite ejecutar el modelo en GPU MTT S5000 x8 mediante el contenedor y los scripts proporcionados, util en infraestructuras no-Nvidia.
 
 ## Benchmarks y rendimiento
-
-Resultados publicados en la model card comparando el stack nativo NVIDIA frente al stack MThreads-FlagOS:
 
 | Metrica | Xing4.1-Preview-Nvidia-Origin | Xing4.1-Preview-Mthreads-FlagOS |
 |---|---|---|
 | Math-500 | 94,19 | 95,20 |
 | GPQA_Diamond | 89,58 | 87,37 |
 
-Los resultados muestran paridad aproximada entre ambos stacks, con una ligera ventaja del stack FlagOS en Math-500 y una ligera perdida en GPQA Diamond. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+Solo se han publicado estos dos resultados en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks en la model card proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio pesa 294,5 GB en W8A8; se requiere un pool de memoria agregado de al menos ese orden, distribuido entre GPUs.
-- Configuracion de referencia: 8x MTT S5000 (MThreads) con driver y SDK 3.3.5-server.
-- No cabe en GPU de consumo convencionales (RTX 4090, etc.) dado el tamano del modelo y su cuantizacion W8A8.
-- Opciones de despliegue: contenedor FlagOS con SGLang 0.5.18 y plugin sglang_fl sobre MUSA; el script de referencia usa `--tp 8`, `--attention-backend dsa`, `--dsa-decode-backend flashmla_sparse`, `--mem-fraction-static 0.92`.
-- Configuracion de inferencia del ejemplo: contexto de 65.536 tokens, `--max-total-tokens 170000`, `--max-running-requests 3`, `--chunked-prefill-size 4096`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: el ejemplo de despliegue expone el servidor en el puerto 30000, mientras que el script de invocacion apunta al puerto 30130; conviene verificar la configuracion de red antes de desplegar.
+- VRAM estimada para inferencia: el repo de pesos ocupa 294,5 GB en safetensors FP8 W8A8; el despliegue de referencia usa 8 GPU MTT S5000 con tensor parallelism (`--tp 8`) y `--mem-fraction-static 0.92`.
+- GPU recomendadas: MTT S5000 x8 (configuracion validada por FlagOS). No se documentan configuraciones para A100, H100 ni RTX 4090 en la informacion disponible.
+- Cabe en GPU consumer: no disponible; por el tamano (285B totales, ~17B activos) y el requisito de 8 aceleradores, no es viable en GPUs consumer convencionales.
+- Opciones de despliegue: contenedor Docker FlagOS-Mthreads con SGLang (`sglang.launch_server`) y backend de atencion DSA (`--attention-backend dsa --dsa-decode-backend flashmla_sparse`), backend MoE `deep_gemm`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante.
+- Latencia y throughput: no disponibles. El script de referencia limita a `--max-running-requests 3`, `--max-total-tokens 170000` y `--context-length 8192`, lo que sugiere un despliegue orientado a baja concurrencia con contexto reducido respecto al maximo nativo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Xing4.1-Preview (esta ficha) | 285B | ~17B | 1M | Apache 2.0 | MoE con MLA y DSA, entrenado en computo domestico |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos alternativos de la misma categoria (MoE de ~285B con contexto de 1M). No se han incluido parametros, contexto ni licencia de modelos comparables en la model card.
 
-No se dispone de informacion verificada sobre modelos comparables de la misma categoria en la documentacion facilitada, por lo que no se ofrece una comparativa numerica.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Xing4.1-Preview-W8A8-mthreads-FlagOS | 285B totales / ~17B activos | 1M nativo (8192 en script FlagOS) | Apache 2.0 | Hugging Face / ModelScope |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo chino e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; en tareas de investigacion y documentos conviene validar las salidas.
-- Sesgos: no se documentan en la model card los sesgos conocidos del modelo base.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de los componentes de terceros incluidos en el contenedor FlagOS.
-- Dependencia de hardware especifico: esta adaptacion esta pensada para MThreads MUSA; no es directamente portable a CUDA sin usar la version nativa del modelo.
-- Configuracion de inferencia compleja: el arranque requiere numerosas variables de entorno y un plugin especifico; errores en su configuracion pueden degradar el rendimiento o impedir el arranque.
-- Contexto efectivo: aunque el modelo soporta 1M tokens, el ejemplo de despliegue limita el contexto a 65.536, por lo que el contexto real dependera de la configuracion del servidor.
-- Advertencia de seguridad: el contenedor se ejecuta con `--privileged` y `--network=host` en el ejemplo, lo que amplia la superficie de ataque; debe revisarse en entornos de produccion.
-- Datos de entrenamiento no disponibles: no se especifica el volumen de tokens ni la composicion del dataset, lo que dificulta evaluar sesgos y cobertura.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no se cuantifica; como modelo generativo de gran escala, existe riesgo inherente, especialmente en tareas de investigacion profunda.
+- Limitaciones de idioma: solo se declaran chino e ingles; el rendimiento en castellano u otros idiomas no esta validado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card no detalla condiciones adicionales del modelo base Xingchen; conviene revisar la licencia del modelo original.
+- Caveats de produccion: el script de despliegue de FlagOS fija `--context-length 8192`, muy por debajo del 1M nativo, por lo que el contexto largo requiere configuracion adicional no documentada. El despliegue depende de `--trust-remote-code` y de un contenedor especifico con multiples variables de entorno del stack FlagOS. La cuantizacion W8A8 FP8 puede introducir degradacion frente a precision completa (GPQA_Diamond baja de 89,58 a 87,37 en la variante FlagOS).
+- El modelo requiere hardware Mthreads especifico para esta variante; no hay guia para otros aceleradores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlagRelease/Xing4.1-Preview-W8A8-mthreads-FlagOS
-- Contenedor FlagOS: harbor.baai.ac.cn/flagrelease-public/xing4.1-preview-fp8-mthreads001-gems5.3.0-tree0.6.1-cx0.13.0-pluginnone-vllm0.10.1-sglang0.5.18-sglangfl0.1.0-cp310-pt29-musa43-x64-3.3.5-server:202612081000
-- Modelo en ModelScope: descarga mediante `modelscope download --model FlagRelease/Xing4.1-Preview-W8A8-mthreads-FlagOS`
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.
+- ModelScope (descarga de pesos): `modelscope download --model FlagRelease/Xing4.1-Preview-FP8-mthreads-FlagOS`
+- Imagen Docker FlagOS: `harbor.baai.ac.cn/flagrelease-public/xing4.1-preview-fp8-mthreads001-gems5.3.0-tree0.6.1-cx0.13.0-pluginnone-vllm0.10.1-sglang0.5.18-sglangfl0.1.0-cp310-pt29-musa43-x64-3.3.5-server:202612101853`
+- No se han encontrado papers, blogs ni repositorios adicionales en la informacion proporcionada.

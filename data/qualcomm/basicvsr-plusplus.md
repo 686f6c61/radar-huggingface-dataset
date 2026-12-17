@@ -2,111 +2,99 @@
 
 ## Resumen
 
-BasicVSR-PlusPlus es un modelo de superresolución de vídeo que escala fotogramas de baja resolución por un factor de 4x. Fue presentado en CVPR 2022 y esta implementación concreta, publicada por Qualcomm en Hugging Face, contiene los artefactos pre-exportados y optimizados para ejecutarse en dispositivos con aceleración NPU de Qualcomm (Snapdragon, Dragonwing y QCS). El modelo original procede del repositorio de referencia de ckkelvinchan y emplea propagación temporal bidireccional, alineamiento deformable de segundo orden y estimación de flujo óptico mediante SPyNet.
+BasicVSR-PlusPlus es un modelo de superresolución de vídeo que escala fotogramas de baja resolución en un factor 4x. Desarrollado originalmente en el artículo CVPR 2022 (arXiv:2104.13371) por Kelvin C.K. Chan y colaboradores, esta versión del repositorio `qualcomm/BasicVSR-PlusPlus` ha sido exportada y optimizada por Qualcomm para su despliegue en dispositivos con aceleración NPU (Snapdragon, Dragonwing y QCS).
 
-La relevancia de esta ficha no reside en el modelo en sí, sino en el paquete de despliegue: Qualcomm distribuye los pesos compilados en ONNX y QNN_DLC, en precisión float y cuantización w8a8, con métricas de latencia medidas sobre NPU para una docena de chipsets. Esto permite integrar superresolución de vídeo en tiempo real en movil, XR o automoción sin depender de GPU de servidor.
+El modelo emplea propagación temporal bidireccional, alineamiento deformable de segundo orden y estimación de flujo óptico mediante SPyNet. Qualcomm distribuye los pesos en varios formatos pre-exportados (ONNX float, ONNX w8a8, QNN_DLC float y QNN_DLC w8a8) con cuantización de 8 bits para reducir el tamaño y acelerar la inferencia en NPU. La entrada configurada por defecto es de 64x64 píxeles con 2 fotogramas, y el modelo completo está dividido en siete subgrafos (feat_extract, flownet, cuatro propagadores y reconstrucción) con un total aproximado de 9,8 millones de parámetros.
 
-Arquitectónicamente es un modelo de visión por computador, no un LLM: no genera texto ni soporta tool calling. Su entrada es un par de fotogramas de 64x64 píxeles y su salida es una imagen de 256x256, con un total aproximado de 9,8 millones de parámetros repartidos en siete subredes (flownet, extractor de características, cuatro módulos de propagación y reconstrucción).
+Su relevancia radica en que permite aplicar superresolución de vídeo en tiempo real en dispositivos móviles y de borde, un escenario donde los modelos de vídeo de gran tamaño resultan inviables por latencia y consumo energético.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional recurrente para superresolución de vídeo con propagación bidireccional, alineamiento deformable de segundo orden y flujo óptico SPyNet |
-| Parametros totales | Aproximadamente 9,83 M (suma de subredes: flownet 1,52 M; feat_extract 371 K; prop_backward_1 1,71 M; prop_forward_1 1,74 M; prop_backward_2 1,78 M; prop_forward_2 1,82 M; reconstruction 888 K) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; entrada de 2 fotogramas de 64x64 píxeles |
-| Tipos de cuantizacion | float (FP32/FP16 según runtime) y w8a8 (pesos y activaciones a 8 bits) |
-| Idiomas soportados | No aplica (modelo de visión) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (float y w8a8), QNN_DLC (float y w8a8), checkpoint PyTorch original `basicvsr_plusplus_reds4.pth` |
+| Arquitectura | Red de superresolución de vídeo con propagación temporal bidireccional, alineamiento deformable de segundo orden y SPyNet para flujo óptico |
+| Parametros totales | ~9,8 M (feat_extract 371K + flownet 1,52M + prop_backward_1 1,71M + prop_backward_2 1,78M + prop_forward_1 1,74M + prop_forward_2 1,82M + reconstruction 888K) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vídeo; entrada de 2 fotogramas a 64x64) |
+| Tipos de cuantizacion | float y w8a8 (8 bits de peso y activación) |
+| Idiomas soportados | No disponible (modelo de imagen/vídeo, no lingüístico) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (.pth), ONNX (float y w8a8), QNN_DLC (float y w8a8) |
 
 ## Arquitectura y entrenamiento
 
-BasicVSR++ es una evolución de BasicVSR que introduce dos mejoras clave: alineamiento deformable de segundo orden, que permite agregar información de fotogramas vecinos más allá de una única vecindad, y propagación bidireccional con conexiones recurrentes que reutilizan características de pasos anteriores. El flujo óptico se estima con SPyNet, una red ligera que alimenta los módulos de alineamiento. La reconstrucción final se realiza con un módulo convolucional que produce la salida a 4x de resolución.
+BasicVSR++ es una red de superresolución de vídeo basada en propagación bidireccional de características. Cada rama (forward y backward) aplica dos etapas de propagación con alineamiento deformable de segundo orden, lo que permite corregir el movimiento entre fotogramas antes de agregar la información temporal. La estimación de flujo óptico se realiza con SPyNet, una red ligera preentrenada. La reconstrucción final combina las características propagadas para generar el fotograma de salida a 4x de resolución.
 
-El checkpoint original (`basicvsr_plusplus_reds4.pth`) se entrenó sobre el conjunto REDS4, un dataset de vídeo de alta resolución ampliamente usado en la literatura de superresolución de vídeo. La model card no detalla el número de tokens, la composición exacta del dataset ni si hubo etapas de refinamiento adicionales; estos datos deben consultarse en el paper original (arXiv:2104.13371). La innovación práctica de esta versión de Qualcomm es el pipeline de exportación y cuantización: los módulos se separan en siete subgrafos independientes, lo que permite compilarlos por separado para NPU y medir latencia y memoria pico de forma granular.
+El checkpoint incluido en el repositorio es `basicvsr_plusplus_reds4.pth`, entrenado sobre el conjunto de datos REDS4 (vídeo de alta resolución). No se detalla en la información disponible el número exacto de tokens o fotogramas de entrenamiento, la composición completa del dataset ni si se aplicó RLHF/DPO (no aplica a un modelo de visión). La innovación técnica destacable es el alineamiento deformable de segundo orden, que mejora la precisión del flujo óptico respecto a métodos de primer orden, y la exportación a NPU de Qualcomm con cuantización w8a8 para inferencia en tiempo real.
 
 ## Capacidades
 
-- Superresolución de vídeo 4x: acepta pares de fotogramas de 64x64 y produce salidas de 256x256.
-- Propagación temporal bidireccional: aprovecha información de fotogramas anteriores y posteriores para mejorar la coherencia temporal.
-- Alineamiento deformable de segundo orden: corrige desplazamientos complejos entre fotogramas, incluyendo movimientos no rígidos.
+- Superresolución de vídeo 4x: escala fotogramas de baja resolución (64x64 por defecto) a 256x256.
+- Procesamiento temporal: utiliza 2 fotogramas de entrada con propagación bidireccional para aprovechar la coherencia temporal.
 - Estimación de flujo óptico integrada mediante SPyNet.
-- Ejecución en NPU de Qualcomm: los artefactos QNN_DLC y ONNX están compilados para los aceleradores Hexagon de Snapdragon y Dragonwing.
-- Cuantización w8a8 lista para producción, con reducción de tamaño de aproximadamente 2,4x respecto a float (por ejemplo, feat_extract pasa de 1,42 MB a 441 KB).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni de audio.
+- Inferencia en tiempo real en NPU de Qualcomm (latencias sub-milisegundo por subgrafo en chipsets Snapdragon y Dragonwing).
+- Despliegue en dispositivos móviles y de borde mediante ONNX Runtime y QNN_DLC.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- No dispone de modo de pensamiento (thinking mode), visión de alto nivel ni audio.
 
 ## Casos de uso
 
-- Mejora de vídeo en tiempo real en movil: el modelo procesa pares de fotogramas de 64x64 en menos de 1 ms por subred en NPU de Snapdragon 8 Elite, lo que permite integrarlo en pipelines de cámara para reescalar vídeo capturado a baja resolución antes de codificarlo.
-- Restauración de vídeo archivado: aplicar el modelo a grabaciones históricas de baja resolución para generar versiones 4x, aprovechando la propagación bidireccional para mantener coherencia entre fotogramas consecutivos.
-- Superresolución en dispositivos XR: los chipsets Snapdragon X Elite y X2 Elite ejecutan el extractor de características en 0,24-0,43 ms, lo que hace viable reescalar contenido de vídeo en gafas o visores sin GPU dedicada.
-- Videovigilancia con ancho de banda limitado: transmitir flujos a baja resolución y reescalar en el dispositivo receptor con NPU, reduciendo el consumo de red sin perder detalle útil para identificación.
-- Automoción y sistemas embebidos: los chipsets Dragonwing (QCS8550, QCS6490, IQ-X7181, Q-8750) están orientados a vehículos industriales; el modelo puede integrarse en pipelines de percepción que necesiten mejorar la resolución de cámaras de bajo coste.
-- Telemedicina y transmisión de imagen médica: reescalar vídeo de exploraciones o consultas remotas capturado con hardware de baja resolución, con la ventaja de que la cuantización w8a8 reduce el espacio en memoria (por ejemplo, reconstruction pasa de 3,40 MB a 991 KB).
-- Preprocesado para otros modelos de visión: usar la salida 4x como entrada de detectores o segmentadores que se beneficien de mayor resolución, ejecutando todo el pipeline en la misma NPU.
+- Mejora de vídeo en móvil: el modelo puede upscalear vídeo grabado a baja resolución en tiempo real en el dispositivo, aprovechando la NPU de Snapdragon para mantener la latencia por debajo de unos pocos milisegundos por subgrafo.
+- Videollamadas y streaming en redes de baja capacidad: al recibir vídeo comprimido a baja resolución, el modelo reconstruye detalle 4x en el extremo receptor sin depender de la nube.
+- Restauración de grabaciones de cámaras de vigilancia: vídeos de baja resolución pueden mejorarse fotograma a fotograma con coherencia temporal, útil para identificar matrículas o rostros en material archivado.
+- Preprocesado para pipelines de visión por computador: aumentar la resolución de vídeo de entrada antes de pasarlo a detectores o modelos de reconocimiento que rinden mejor con mayor detalle.
+- Aplicaciones de realidad aumentada y edición en dispositivo: superresolución de texturas o vídeo de fondo en tiempo real en gafas o móviles con NPU Qualcomm.
+- Prototipado en borde con Qualcomm AI Hub: usar los assets ONNX/QNN_DLC pre-exportados para evaluar el modelo en chipsets concretos (Snapdragon 8 Elite, X Elite, Dragonwing IQ-8275) sin necesidad de reentrenar.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de calidad (PSNR, SSIM) sobre REDS4 ni otros conjuntos. Sí incluye latencias medidas por subred y chipset. Se reproduce una selección representativa:
+La información disponible incluye métricas de latencia y memoria por subgrafo en distintos chipsets, pero no resultados de benchmarks de calidad de imagen (PSNR, SSIM) ni comparativas con otros modelos. Se muestran algunos datos de inferencia del subgrafo `feat_extract`:
 
-| Subred | Runtime | Precision | Chipset | Latencia (ms) | Memoria pico (MB) |
-|---|---|---|---|---|---|
-| feat_extract | ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy | 0,247 | 0-24 |
-| feat_extract | ONNX | float | Snapdragon X2 Elite | 0,243 | 3-3 |
-| feat_extract | ONNX | float | Snapdragon X Elite | 0,425 | 2-2 |
-| feat_extract | ONNX | float | Snapdragon 8 Gen 1 | 0,697 | 1-45 |
-| feat_extract | ONNX | float | Dragonwing QCS8550 (proxy) | 0,439 | 0-3 |
-| feat_extract | ONNX | w8a8 | Snapdragon 8 Elite Gen 5 For Galaxy | 0,112 | 0-27 |
-| feat_extract | ONNX | w8a8 | Snapdragon X2 Elite | 0,101 | 1-1 |
-| feat_extract | ONNX | w8a8 | Snapdragon X Elite | 0,166 | 1-1 |
-| feat_extract | ONNX | w8a8 | Snapdragon 8 Gen 1 | 0,277 | 0-41 |
-| feat_extract | ONNX | w8a8 | Dragonwing QCS6490 | 0,848 | 0-3 |
+| Subgrafo | Runtime | Precision | Chipset | Inferencia (ms) | Memoria pico (MB) | Unidad |
+|---|---|---|---|---|---|---|
+| feat_extract | ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy | 0,241 | 0-26 | NPU |
+| feat_extract | ONNX | float | Snapdragon X Elite | 0,415 | 2-2 | NPU |
+| feat_extract | ONNX | float | Snapdragon 8 Gen 1 | 0,688 | 1-45 | NPU |
+| feat_extract | ONNX | w8a8 | Snapdragon 8 Elite Gen 5 For Galaxy | 0,109 | 0-26 | NPU |
+| feat_extract | ONNX | w8a8 | Snapdragon X Elite | 0,166 | 1-1 | NPU |
 
-La cuantización w8a8 reduce la latencia del extractor de características aproximadamente a la mitad en todos los chipsets comparados. No se han publicado resultados de benchmarks de calidad de imagen (PSNR/SSIM) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (PSNR/SSIM) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo está pensado para NPU. El tamaño total en float ronda los 38 MB (suma de las siete subredes) y en w8a8 aproximadamente 15 MB.
-- GPU recomendadas: no se especifican; el paquete está orientado a NPU de Qualcomm. Para ejecución en GPU convencional habría que reexportar los ONNX a un runtime como ONNX Runtime con CUDA o TensorRT.
-- Cabe en cualquier dispositivo con NPU Hexagon de las generaciones listadas; el consumo de memoria pico por subred oscila entre 1 MB y 45 MB según chipset y precisión.
-- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.51, o QNN_DLC con QAIRT 2.51. La librería `ai-hub-models` (v0.67.0) permite reexportar con pesos y formas personalizadas.
-- Latencia y throughput: el extractor de características se ejecuta en 0,10-0,85 ms según chipset y precisión; el resto de subredes no se detalla en el fragmento disponible. Para latencias completas del pipeline debe consultarse la página de Qualcomm AI Hub.
+- VRAM estimada para inferencia: el modelo completo en float ocupa aproximadamente 37,8 MB de pesos (suma de subgrafos); en w8a8 alrededor de 12,8 MB. La memoria de activaciones depende de la resolución de entrada y del número de fotogramas.
+- GPU recomendadas: no aplica para el despliegue objetivo (NPU Qualcomm). Para ejecución en GPU convencional se puede usar el checkpoint PyTorch original en cualquier GPU con suficiente memoria (por ejemplo, RTX 3060 o superior), aunque no se proporcionan métricas.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna con al menos 1-2 GB de VRAM para la configuración 64x64 y 2 fotogramas.
+- Opciones de despliegue: ONNX Runtime (1.30.0), Qualcomm AI Hub Workbench / QAIRT 2.51, QNN_DLC en dispositivos Qualcomm; también es posible ejecutar el modelo PyTorch original.
+- Latencia y throughput estimados: las latencias por subgrafo en NPU Qualcomm van de 0,1 a 0,9 ms para `feat_extract` según chipset y precisión; el resto de subgrafos no se detalla completamente en la información disponible. No se proporciona throughput global.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BasicVSR-PlusPlus (esta ficha) | ~9,83 M | 2 fotogramas 64x64 | Superresolución de vídeo 4x con propagación bidireccional | Apache 2.0 | Hugging Face (Qualcomm), GitHub original |
-| BasicVSR (original) | No disponible en la información | No disponible | Superresolución de vídeo recurrente sin alineamiento de segundo orden | No disponible | GitHub |
-| SPyNet | 1,52 M (solo flownet) | Par de fotogramas | Estimación de flujo óptico | No disponible | Incluido como subred |
-| Otros modelos de superresolución de vídeo (EDVR, VRT) | No disponible | No disponible | Distintos enfoques temporales | No disponible | No disponible |
+No se dispone de datos de benchmarks ni de comparativas directas con otros modelos de superresolución de vídeo en la información proporcionada. Como alternativas de la misma categoría podrían considerarse BasicVSR (versión sin "++"), EDVR o Real-ESRGAN para vídeo, pero no se han encontrado métricas comparativas en la búsqueda web realizada.
 
-La comparación con alternativas de la misma categoría no puede completarse con datos verificables a partir de la información proporcionada; se indica "no disponible" para los campos que no constan.
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BasicVSR-PlusPlus (Qualcomm) | ~9,8 M | 2 fotogramas 64x64 | Apache-2.0 | Hugging Face, Qualcomm AI Hub |
+| BasicVSR | No disponible | No disponible | No disponible | Repositorio original |
+| EDVR | No disponible | No disponible | No disponible | Repositorio original |
+| Real-ESRGAN (vídeo) | No disponible | No disponible | No disponible | Repositorio original |
 
 ## Limitaciones y advertencias
 
-- Modelo de visión: no genera texto, no razona, no soporta tool calling ni agentes. Cualquier uso conversacional es inviable.
-- Entrada fija de 64x64 y 2 fotogramas en la configuración por defecto; para otras resoluciones o ventanas temporales hay que reexportar con `ai-hub-models`.
-- No se publican métricas de calidad (PSNR/SSIM) en la model card; el rendimiento visual debe validarse empíricamente sobre el dominio de aplicación.
-- La cuantización w8a8 puede introducir artefactos en texturas finas o movimientos rápidos; conviene comparar float frente a w8a8 en el caso de uso concreto.
-- El modelo está optimizado para NPU de Qualcomm; en otras plataformas el rendimiento puede degradarse notablemente o requerir reexportación.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo original y el paper deben citarse adecuadamente; verificar la licencia del checkpoint base en el repositorio de ckkelvinchan.
-- Riesgo de alucinación no aplica (no es generativo de texto), pero sí puede producir detalles inventados en la reconstrucción de texturas, un fenómeno conocido en superresolución.
-- No hay información sobre sesgos demográficos o geográficos; al ser un modelo de mejora de imagen, el riesgo principal es la amplificación de artefactos presentes en la entrada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto recién publicado y sin validación comunitaria.
+- Modelo de visión: no procesa texto ni lenguaje; no tiene capacidades de razonamiento, tool calling ni agentes.
+- Entrada fija por defecto de 64x64 con 2 fotogramas; para otras resoluciones o número de fotogramas es necesario reexportar con configuraciones personalizadas.
+- La cuantización w8a8 puede introducir pérdida de calidad de imagen respecto a float; no se proporcionan métricas de PSNR/SSIM para cuantificar el impacto.
+- Entrenado sobre REDS4; el rendimiento puede degradarse en dominios de vídeo muy distintos (baja luz, movimiento rápido, contenido sintético).
+- Riesgo de artefactos y alucinación visual en texturas finas o regiones ocluidas, típico de modelos de superresolución.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar los términos de los assets pre-exportados y del modelo original.
+- Dependencia de QAIRT 2.51 y ONNX Runtime 1.30.0 para los assets pre-exportados; versiones distintas pueden requerir reexportación.
+- No se proporcionan datos sobre sesgos demográficos ni sobre el impacto de la cuantización en rostros o matrículas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/BasicVSR-PlusPlus
-- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/basicvsr_pp
-- Repositorio `ai-hub-models` en GitHub: https://github.com/qualcomm/ai-hub-models/blob/v0.67.0/src/qai_hub_models/models/basicvsr_pp
+- Qualcomm AI Hub: https://aihub.qualcomm.com/models/basicvsr_pp
+- Repositorio GitHub de Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/basicvsr_pp
 - Implementación original de BasicVSR++: https://github.com/ckkelvinchan/BasicVSR_PlusPlus
-- Paper (arXiv): https://arxiv.org/abs/2104.13371
+- Artículo arXiv: https://arxiv.org/abs/2104.13371
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/basicvsr_pp/releases/v0.67.0/basicvsr_pp-onnx-float.zip
-- Descarga ONNX w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/basicvsr_pp/releases/v0.67.0/basicvsr_pp-onnx-w8a8.zip
-- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/basicvsr_pp/releases/v0.67.0/basicvsr_pp-qnn_dlc-float.zip
-- Descarga QNN_DLC w8a8: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/basicvsr_pp/releases/v0.67.0/basicvsr_pp-qnn_dlc-w8a8.zip

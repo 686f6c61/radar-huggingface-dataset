@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": 7923744,
   "parameters_human": "7.9M",
@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nano-lm/NanoMate1-7.9M",
+  "renamed_at": "2026-12-17T02:49:14.684Z",
   "benchmarks": [],
   "sources": [
     {

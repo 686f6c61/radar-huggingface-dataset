@@ -2,86 +2,87 @@
 
 ## Resumen
 
-`anguoyang/qwen3-vl-2b-vision-onnx-rk3588` es un artefacto de conversion intermedia: la torre de vision del modelo Qwen3-VL-2B-Instruct exportada a formato ONNX para integrarse en el pipeline multimodal de RKNN-LLM sobre SoCs Rockchip RK3588. No es un modelo completo ni un checkpoint entrenado de nuevo: es el primer paso (ONNX) de una cadena de tres etapas (ONNX → RKNN → placa) que busca ejecutar un modelo vision-lenguaje de 2B parametros en hardware de borde. Lo publica el usuario anguoyang como parte de una coleccion de conversiones para RK3588.
+`anguoyang/qwen3-vl-2b-vision-onnx-rk3588` es un artefacto de exportación a ONNX del torreón de visión (vision tower) del modelo multimodal Qwen3-VL-2B-Instruct de Alibaba Qwen, preparado específicamente para el pipeline de IA en el borde (edge AI) sobre el SoC Rockchip RK3588. No se trata de un modelo completo, sino de la primera etapa de una cadena ONNX → RKNN → placa: el archivo `qwen3-vl_vision.onnx` (1.628.459.710 bytes) acepta una imagen de 448×448 y devuelve 196 embeddings de dimensión 2048.
 
-Su relevancia es acotada pero concreta: el autor documenta que el pipeline equivalente con Qwen2-VL-2B falla en el optimizador cerrado de RKLLM 1.3.1 (error `'mrope_section'` tanto en w8a8 como en w8a8_g128, y w4a16 rechazado de plano para export multimodal en rk3588), por lo que Qwen3-VL se plantea como ruta de reemplazo. El artefacto se publica explicitamente como export unicamente: no se ha convertido a RKNN ni se ha medido en placa, y el autor no reclama cifras de velocidad.
+El autor lo publica porque la exportación en sí fue la parte difícil: documenta conflictos de versiones entre `transformers` 5.8.0 (que no expone `.visual` en la clase Qwen3VL) y la versión 4.57.3 que sí lo hace, así que el proceso se realizó con la herramienta `export_vision.py` del demo multimodal de `rknn-llm` sobre un host x86_64 con RTX 3090. El artefacto es relevante porque el hermano Qwen2-VL-2B falla en el optimizador cerrado de RKLLM 1.3.1 con el error `'mrope_section'` para w8a8 y w8a8_g128, de modo que Qwen3-VL es la ruta de reemplazo viable para multimodal en RK3588.
 
-El modelo base, Qwen3-VL-2B-Instruct, pertenece a la familia Qwen3-VL de Alibaba Qwen y esta pensado para tareas multimodales (imagen + texto) con licencia Apache-2.0. Este repositorio no contiene los pesos del modelo de lenguaje, solo el encoder visual en ONNX.
+Es importante señalar que el estado del artefacto es únicamente exportación: no se ha convertido a RKNN, no se ha medido en placa y no se publican cifras de velocidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision transformer (torre visual de Qwen3-VL-2B-Instruct) exportada a ONNX |
-| Parametros totales | no disponible (el artefacto ONNX ocupa 1.628.459.710 bytes; el modelo base es de 2B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (el artefacto procesa una imagen de 448x448 por inferencia) |
-| Tipos de cuantizacion | no disponible (el ONNX se distribuye sin cuantizar; la cadena prevista es RKNN con w8a8 / w8a8_g128 segun RKLLM) |
+| Arquitectura | Vision encoder (torreón de visión de Qwen3-VL-2B-Instruct) exportado a ONNX |
+| Parametros totales | No disponible (el archivo ONNX ocupa 1.628.459.710 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (es un encoder de visión; entrada 448×448) |
+| Tipos de cuantizacion | No disponible (el artefacto es ONNX en precisión de exportación) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (`qwen3-vl_vision.onnx`) |
+| Entrada | Imagen 448×448 (`--batch_size 1 --height 448 --width 448`) |
+| Salida | Embeddings `[196, 2048]` |
+| SHA256 | `8aa4f82f5047fd51025d205043b9bf7f97192f8ebdde506f04b659b4b97bcd07` |
+| Modelo base | Qwen/Qwen3-VL-2B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-El artefacto contiene unicamente la torre de vision del modelo Qwen3-VL-2B-Instruct, exportada con la ruta `export/export_vision.py` del demo multimodal de rknn-llm. La exportacion se realizo en un host x86_64 con GPU RTX 3090 (CUDA), con `--batch_size 1 --height 448 --width 448`. La entrada es una imagen de 448x448 y la salida son embeddings de imagen con forma `[196, 2048]` (196 tokens visuales de 2048 dimensiones). El fichero resultante tiene 1.628.459.710 bytes y sha256 `8aa4f82f5047fd51025d205043b9bf7f97192f8ebdde506f04b659b4b97bcd07`.
+El artefacto corresponde al vision encoder del modelo base Qwen3-VL-2B-Instruct, exportado a ONNX mediante la ruta `export_vision.py` del ejemplo `multimodal_model_demo` de `rknn-llm`. La exportación se ejecutó con `transformers` 4.57.3, `onnx` 1.16.2 y `protobuf` 4.25.4 sobre un host x86_64 con GPU RTX 3090 (CUDA), con un tamaño de lote de 1 y resolución de entrada 448×448. El resultado es un grafo ONNX que produce 196 tokens visuales de dimensión 2048 por imagen.
 
-No hay entrenamiento propio ni ajuste fino: es una conversion de pesos de un modelo ya entrenado. El autor documenta dos restricciones de version que costaron tres intentos fallidos: transformers 5.8.0 no expone el atributo `.visual` en la clase Qwen3VL (hay que usar 4.57.3, verificado con una sonda de meta-tensores antes de fijar la version), y onnx 1.16.2 requiere protobuf 4.25.4 (las wheels mas recientes de onnx exigen protobuf 5.x, incompatible con el entorno fijado). El export completo solo tuvo exito al cuarto intento.
+No se dispone de información sobre los datos de entrenamiento, el número de tokens, la composición del dataset ni si se aplicó RLHF o DPO, ya que el artefacto es una conversión comunitaria y no un entrenamiento propio. La innovación técnica relevante aquí es de ingeniería de despliegue: se documentan los conflictos de versiones que bloquean la exportación (`transformers` 5.8.0 no expone `.visual`; `onnx` 1.16.2 requiere `protobuf` 4.25.4) y se identifica Qwen3-VL como alternativa viable a Qwen2-VL-2B, que falla en RKLLM 1.3.1 con `ERROR: layer running Error: 'mrope_section'!` en w8a8 y w8a8_g128 (w4a16 se rechaza directamente para exportación multimodal en RK3588).
 
 ## Capacidades
 
-- Extraccion de embeddings visuales: dado un tensor de imagen 448x448, produce 196 embeddings de 2048 dimensiones listos para alimentar la mitad de lenguaje del pipeline multimodal.
-- No incluye generacion de texto: el decoder LLM no forma parte de este repositorio.
-- No incluye tool calling, function calling ni razonamiento multi-paso por si mismo; esas capacidades residen en el modelo base Qwen3-VL-2B-Instruct y en la mitad de lenguaje que aun no se ha exportado.
-- Idiomas del modelo base: ingles y chino (segun los metadatos del repositorio).
-- Pensado para despliegue en hardware de borde Rockchip RK3588 mediante la cadena ONNX → RKNN.
-- No verificado en placa: el autor no reclama ninguna capacidad medida en hardware real.
+- Extracción de características visuales: genera 196 embeddings de 2048 dimensiones a partir de una imagen 448×448.
+- Integración en pipeline multimodal: pensado para combinarse con la mitad LLM (Qwen3-VL-2B-Instruct) tras la conversión a RKNN.
+- Soporte de idiomas: el modelo base declara inglés (en) y chino (zh).
+- No dispone de generación de texto, tool calling, agentes, razonamiento multi-paso ni otras capacidades de lenguaje por sí mismo: es únicamente el encoder visual.
+- No incluye modo de razonamiento (thinking) ni capacidades de audio.
 
 ## Casos de uso
 
-- Prototipado de pipelines VLM en RK3588: el ONNX sirve como entrada directa a rknn-toolkit2 para generar el modelo RKNN del encoder visual, primer paso antes de integrar la mitad de lenguaje.
-- Evaluacion de viabilidad de Qwen3-VL frente a Qwen2-VL en RK3588: dado el fallo documentado de Qwen2-VL-2B en el optimizador de RKLLM 1.3.1, este artefacto permite comprobar si la ruta Qwen3-VL evita el error de `mrope_section`.
-- Reproducibilidad de exportaciones: el autor publica comando exacto, versiones de dependencias y hash, de modo que un equipo puede reproducir el ONNX en su propio host y verificar la integridad del fichero.
-- Base para demos multimodales en dispositivos de bajo consumo: una vez convertido a RKNN, encaja en escenarios de inspeccion visual en camara o domotica donde no hay GPU dedicada.
-- Benchmarking de hardware de borde: el autor mantiene una coleccion (`rk-bench`) con un protocolo comun de medicion; este encoder se integraria en esa comparativa una vez ejecutado en placa.
-- Investigacion sobre cuantizacion en NPU: permite experimentar con w8a8 y w8a8_g128 en la NPU del RK3588 sobre una torre visual real, un caso menos explorado que los LLM de texto.
+- Despliegue de visión en RK3588: este ONNX es la primera etapa de la cadena ONNX → RKNN → placa; se usaría para convertir el encoder visual con `rknn-toolkit2` y ejecutarlo en la NPU del RK3588 dentro de una aplicación de borde.
+- Sustitución de Qwen2-VL-2B en pipelines existentes: dado que Qwen2-VL-2B falla en RKLLM 1.3.1 por `mrope_section`, este artefacto permite migrar a la ruta Qwen3-VL sin cambiar el resto del pipeline.
+- Prototipado de aplicaciones de borde con descripción de imagen: combinado con la mitad LLM de Qwen3-VL-2B-Instruct, permitiría generar descripciones o respuestas sobre imágenes en dispositivos con recursos limitados.
+- Evaluación de viabilidad de multimodal en SoC: sirve como base para medir latencia, memoria y precisión en placa una vez convertido a RKNN.
+- Integración en sistemas de inspección visual en el borde: al aceptar imágenes 448×448 y devolver embeddings, puede alimentar clasificadores o búsqueda por similitud en dispositivos Rockchip.
+- Reproducción de la exportación: el artefacto y la documentación de versiones permiten reproducir el proceso en otros entornos con `transformers` 4.57.3, `onnx` 1.16.2 y `protobuf` 4.25.4.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que el artefacto no se ha medido en placa y que no se reclama ninguna cifra de velocidad.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el artefacto no se ha medido en placa y no se reclaman cifras de velocidad.
 
 ## Requisitos de hardware
 
-- Inferencia del ONNX: no medida; el fichero pesa aproximadamente 1,63 GB en precision original, por lo que en FP32 requiere del orden de 2 GB de memoria solo para los pesos.
-- Host de exportacion usado por el autor: x86_64 con RTX 3090 (CUDA). La exportacion tambien puede hacerse en CPU, aunque mas lenta.
-- Hardware objetivo: SoC Rockchip RK3588 (NPU), previa conversion a RKNN con rknn-toolkit2.
-- Despliegue: rknn-llm (demo multimodal), rknn-toolkit2 para la conversion y ONNX Runtime para validar el ONNX en el host.
-- No se proporcionan datos de latencia ni de throughput. Cualquier cifra de rendimiento en RK3588 seria especulativa hasta que el autor publique la medicion end-to-end.
+- VRAM estimada para inferencia: no disponible (el artefacto es ONNX y no se han publicado mediciones).
+- GPU recomendadas: no disponible; la exportación se realizó en un host con RTX 3090 (CUDA), pero no se documentan requisitos de inferencia.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: conversión a RKNN con `rknn-toolkit2` para ejecución en RK3588; el ONNX puede ejecutarse con runtime ONNX en host, pero no se documenta.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Estado en RK3588 |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-vl-2b-vision-onnx-rk3588 (este) | torre visual de un 2B | ONNX | no disponible | Apache-2.0 | Export ONNX; RKNN pendiente |
-| Qwen2-VL-2B (via rknn-llm) | 2B | RKLLM | no disponible | Apache-2.0 | Falla en RKLLM 1.3.1 (`mrope_section`) |
-| Qwen3-0.6B (texto, coleccion rkllm) | 0,6B | RKLLM | no disponible | Apache-2.0 | Ya funciona en RK3588 |
-
-La comparativa se limita a la informacion aportada por el autor en la model card; no hay datos de rendimiento comparables entre estas opciones.
+| anguoyang/qwen3-vl-2b-vision-onnx-rk3588 | No disponible (ONNX de 1,63 GB) | No disponible | No medido en placa | Apache-2.0 | Hugging Face + GitHub Release |
+| Qwen/Qwen3-VL-2B-Instruct (base) | 2B (modelo completo) | No disponible | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| Qwen2-VL-2B (ruta alternativa) | 2B | No disponible | Falla en RKLLM 1.3.1 (`mrope_section`) | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Artefacto incompleto: solo contiene el encoder visual. No puede generar texto ni responder preguntas por si mismo.
-- Sin validacion en hardware: no se ha convertido a RKNN ni ejecutado en una placa RK3588; el rendimiento real es desconocido.
-- Dependencias fragiles: requiere transformers 4.57.3 y onnx 1.16.2 con protobuf 4.25.4; versiones mas recientes rompen la exportacion.
-- Restricciones del pipeline RKLLM: segun el autor, w4a16 no esta soportado para export multimodal en rk3588 y w8a8/w8a8_g128 fallan con Qwen2-VL, lo que limita las opciones de cuantizacion de la mitad de lenguaje.
-- Distribucion atipica: el fichero ONNX se aloja como asset de una release de GitHub, no en el propio repositorio de Hugging Face, lo que anade un punto de fallo externo.
-- Idiomas: solo ingles y chino declarados; el castellano no esta cubierto de forma explicita.
-- Sin uso comercial verificado en el borde: la licencia Apache-2.0 del modelo base lo permite, pero la cadena RKNN/RKLLM de Rockchip tiene sus propias condiciones que conviene revisar.
-- Conversion de la comunidad: no esta afiliada a Qwen ni a Rockchip, por lo que no hay soporte oficial.
-- Riesgo de alucinacion y sesgos: no evaluables en este artefacto, al no incluir el componente generativo.
+- Estado incompleto: es solo la exportación a ONNX; no se ha convertido a RKNN ni se ha ejecutado en una placa RK3588.
+- Sin mediciones: no hay cifras de latencia, throughput ni precisión en el borde.
+- No es un modelo de lenguaje: no genera texto ni soporta tool calling por sí mismo; requiere la mitad LLM del modelo base.
+- Dependencias frágiles: la exportación exige `transformers` 4.57.3 (no 5.8.0), `onnx` 1.16.2 y `protobuf` 4.25.4; otras combinaciones rompen el proceso.
+- Restricciones de cuantización en RK3588: w4a16 se rechaza para exportación multimodal y w8a8/w8a8_g128 fallan en Qwen2-VL-2B; no se documenta qué cuantización funcionará con Qwen3-VL.
+- Sesgos y alucinaciones: no disponible (no hay información sobre el comportamiento del encoder visual).
+- Licencia: Apache-2.0, igual que el modelo base; es una conversión comunitaria no afiliada a Qwen ni a Rockchip.
+- El archivo ONNX se aloja como asset de GitHub Release, no en Hugging Face, por problemas de conectividad del autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anguoyang/qwen3-vl-2b-vision-onnx-rk3588
+- Hugging Face: https://huggingface.co/anguoyang/qwen3-vl-2b-vision-onnx-rk3588
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
 - Descarga del ONNX (GitHub Release): https://github.com/anguoyang/rk-bench/releases/download/qwen3-vl-2b-vision-onnx-20261117/qwen3-vl_vision.onnx
-- Repositorio rk-bench del autor: https://github.com/anguoyang/rk-bench
+- Repositorio del autor: https://github.com/anguoyang/rk-bench
+- Solicitudes de evaluación: https://forwarddeployedge.com/solutions/evaluation/

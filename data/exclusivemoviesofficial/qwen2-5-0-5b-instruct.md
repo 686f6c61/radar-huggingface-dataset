@@ -2,87 +2,97 @@
 
 ## Resumen
 
-Qwen2.5-0.5B-Instruct es un modelo de lenguaje de tipo transformer decoder-only de 0,49 mil millones de parametros, publicado por el usuario ExclusiveMoviesOfficial como un fine-tune del modelo base Qwen/Qwen2.5-0.5B de Alibaba Cloud. Se distribuye en formato safetensors y esta orientado a generacion de texto conversacional y tareas de chat, con soporte declarado unicamente para el idioma ingles segun los metadatos del Hub.
+Qwen2.5-0.5B-Instruct es la variante instruction-tuned de 0,5 mil millones de parametros de la familia Qwen2.5, desarrollada por el Qwen Team de Alibaba Cloud. Este repositorio concreto es una republicacion de los pesos originales de `Qwen/Qwen2.5-0.5B-Instruct` (revision `7ae557604adf67be50417f59c2c2f167def9a775`) realizada por ExclusiveMoviesOfficial (EXCLUSIVE MOVIES LTD), sin ningun tipo de entrenamiento, fine-tuning ni modificacion adicional: los archivos de pesos son identicos byte a byte a los del repositorio fuente.
 
-El modelo hereda la arquitectura de la familia Qwen2.5, que emplea atencion con RoPE, normalizacion RMSNorm y capas SwiGLU en el bloque feed-forward, junto con sesgos de atencion en las proyecciones QKV. El repositorio referencia el paper tecnico arXiv:2407.10671 de la familia Qwen2.5 y declara compatibilidad con text-generation-inference y endpoints compatibles, lo que facilita su despliegue en infraestructura estandar de inferencia.
+El modelo emplea una arquitectura transformer causal con RoPE, SwiGLU, RMSNorm, sesgo en las proyecciones QKV y embeddings de palabras atados, con 24 capas y atencion con GQA (14 cabezas de consulta y 2 de clave-valor). Con 494 millones de parametros totales (362 millones no-embedding), esta disenado para escenarios de inferencia en dispositivos con recursos muy limitados, incluyendo CPU y GPUs de consumo.
 
-La relevancia de esta ficha es doble: por un lado documenta un fine-tune comunitario de un modelo pequeno que cabe en GPU de consumo; por otro, advierte de que el acceso esta restringido (gated) y de que el autor no es el desarrollador original de la arquitectura. Las descargas registradas son 202 y no constan likes ni resultados de benchmarks publicados por el autor.
+Su relevancia radica en que ofrece capacidades de chat, seguimiento de instrucciones y generacion de texto en un tamano minimo, con una ventana de contexto de 32 768 tokens y generacion de hasta 8192 tokens, bajo licencia Apache 2.0. La model card original declara soporte para mas de 29 idiomas, aunque los metadatos del repositorio solo etiquetan `en`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, con RoPE, RMSNorm y SwiGLU) |
-| Parametros totales | 494.032.768 (segun metadatos del Hub) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (repo en safetensors; el modelo base admite cuantizaciones habituales de la comunidad, pero no se confirma para este fine-tune) |
-| Idiomas soportados | ingles (segun metadatos) |
+| Arquitectura | Transformer causal con RoPE, SwiGLU, RMSNorm, Attention QKV bias y tied word embeddings |
+| Parametros totales | 494 032 768 (0,49B); 0,36B no-embedding |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32 768 tokens (generacion hasta 8192 tokens) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | La model card declara mas de 29 idiomas; los metadatos del repo etiquetan solo `en` |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
+| Capas | 24 |
+| Cabezas de atencion | GQA: 14 para Q, 2 para KV |
+| Tamano del repo | 1,0 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de la familia Qwen2, con 0,49 mil millones de parametros. La familia Qwen2.5, a la que pertenece el modelo base, utiliza embeddings de tokens, atencion multi-cabeza con sesgos en las proyecciones Q y K, RoPE para codificacion posicional, RMSNorm como normalizacion y SwiGLU en la MLP. El modelo base Qwen2.5-0.5B fue entrenado por Alibaba Cloud sobre un corpus multilingue de gran escala (la familia Qwen2.5 declara hasta 18 billones de tokens en sus variantes mayores, aunque el desglose exacto para la variante de 0,5B no se detalla en la informacion disponible).
+El modelo es un transformer causal de 24 capas con normalizacion RMSNorm, activacion SwiGLU, embeddings posicionales rotatorios (RoPE) y atencion con Grouped Query Attention (14 cabezas de consulta y 2 de clave-valor), lo que reduce la memoria del KV cache frente a la atencion multi-cabeza clasica. Los embeddings de palabras estan atados a la capa de salida, lo que contribuye a mantener el total de parametros en 0,49B. El modelo fue entrenado en dos fases declaradas por el autor original: preentrenamiento y postentrenamiento (instruction tuning).
 
-Sobre el proceso de alineacion del modelo base, la familia Qwen2.5-Instruct emplea ajuste supervisado y optimizacion por preferencias humanas, pero la informacion proporcionada no detalla el dataset, el numero de pasos ni la metodologia del fine-tune realizado por ExclusiveMoviesOfficial. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, modos de razonamiento) en los metadatos del repositorio. El paper de referencia es arXiv:2407.10671, correspondiente a la familia Qwen2.5.
+La model card original indica mejoras respecto a Qwen2 en conocimiento, codigo, matematicas, seguimiento de instrucciones, generacion de textos largos (mas de 8K tokens), comprension de datos estructurados (tablas) y generacion de salidas estructuradas como JSON, asi como mayor robustez frente a la diversidad de system prompts. El numero exacto de tokens de entrenamiento, la composicion del dataset y si se aplicaron tecnicas de RLHF o DPO no se detallan en la informacion disponible. El repositorio de ExclusiveMoviesOfficial no aporta informacion adicional de entrenamiento: se limita a republicar los pesos originales.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles, segun la pipeline declarada (text-generation, chat, conversational).
-- Instruccion y seguimiento de comandos basicos, heredados del ajuste Instruct del modelo base.
-- Generacion de codigo y matematicas elementales: capacidad atribuible al modelo base Qwen2.5-0.5B-Instruct, aunque no se documenta de forma especifica en este repositorio.
-- Soporte de tool calling / function calling: no confirmado para este fine-tune en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado para este fine-tune.
-- Capacidades multilingues: limitadas al ingles segun los metadatos, pese a que el modelo base Qwen2.5 es multilingue.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Generacion de texto y conversacion multi-turno en formato chat (soporta `apply_chat_template`).
+- Seguimiento de instrucciones y condicionamiento mediante system prompts.
+- Generacion de textos largos, con hasta 8192 tokens de salida.
+- Comprension y generacion de datos estructurados, incluyendo tablas y JSON.
+- Generacion de codigo y matematicas (mejoras declaradas por el autor original).
+- Soporte multilingue declarado para mas de 29 idiomas, incluidos chino, ingles, frances, espanol, portugues, aleman, italiano, ruso, japones, coreano, vietnamita, tailandes y arabe.
+- Compatible con text-generation-inference y endpoints.
+- No se documenta soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de chatbots: el modelo puede gestionar conversaciones de chat en ingles con bajo coste computacional, adecuado para validar flujos conversacionales antes de migrar a modelos mayores.
-- Clasificacion y etiquetado de texto ligero: con 0,49B de parametros puede ejecutarse en CPU o GPU de gama baja para tareas de extraccion de entidades o categorizacion simple en pipelines por lotes.
-- Generacion de respuestas en asistentes embebidos: su huella reducida permite desplegarlo en entornos con memoria limitada (contenedores, dispositivos edge) siempre que se cuantice adecuadamente.
-- Filtrado y resumen de documentos cortos: util para preprocesar textos en ingles antes de pasarlos a un modelo mayor, reduciendo coste de tokens en la etapa principal.
-- Educacion y demostraciones: sirve como modelo de referencia para ensenar tecnicas de fine-tuning y despliegue con transformers y text-generation-inference.
-- Generacion de borradores de codigo simple: aunque no se documenta tool calling, el modelo base tiene capacidad de generacion de codigo basico, aprovechable en autocompletado de baja latencia.
-- Experimentacion con decodificacion especulativa: al ser un modelo pequeno, puede actuar como modelo borrador en pipelines de speculative decoding junto a modelos mayores de la misma familia.
+- Asistente conversacional ligero en local: el modelo puede gestionar conversaciones multi-turno con un contexto de 32 768 tokens en portatiles o equipos sin GPU dedicada, gracias a sus 0,49B de parametros.
+- Clasificacion y etiquetado de texto en pipelines: su bajo coste de inferencia permite procesar grandes volumenes de documentos para tareas de clasificacion, extraccion o resumen en lotes.
+- Generacion de JSON y salidas estructuradas: adecuado para rellenar plantillas o producir respuestas parseables en integraciones con APIs y sistemas de automatizacion.
+- Prototipado rapido de aplicaciones de chat: sirve como modelo de referencia para validar prompts, plantillas de chat y flujos de system prompt antes de escalar a modelos mayores.
+- Educacion e investigacion: util como banco de pruebas para estudiar tecnicas de cuantizacion, decodificacion y evaluacion en modelos pequenos con licencia permisiva.
+- Despliegue en el borde (edge) y entornos con memoria limitada: al ocupar aproximadamente 1 GB en precision completa, puede ejecutarse en contenedores pequenos o dispositivos embebidos con transformers, llama.cpp u Ollama.
+- Generacion de texto en aplicaciones multilingues ligeras: la model card declara cobertura de mas de 29 idiomas, lo que permite tareas basicas de traduccion o respuesta en varios idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card original remite al blog de Qwen2.5 (`https://qwenlm.github.io/blog/qwen2.5/`) para los resultados detallados de evaluacion, pero no incluye cifras concretas en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 1 GB para los pesos (494M parametros x 2 bytes) mas overhead de activaciones y cache KV, en torno a 1,5-2 GB en total.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,5-0,8 GB de pesos; en 4 bits, en torno a 0,3-0,5 GB, aunque estas cuantizaciones no se confirman para este fine-tune.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente; en A100/H100 el modelo queda sobredimensionado en capacidad y se infrautiliza.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna e incluso en CPU para inferencia de baja concurrencia.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag presente) y endpoints compatibles. No se confirma soporte de llama.cpp, Ollama o vLLM para este repositorio concreto.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1 GB en precision completa (fp16/bf16) para los 494M de parametros; alrededor de 0,3-0,5 GB con cuantizacion de 4 bits (estimacion orientativa, no confirmada en la informacion disponible).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 y H100, aunque estas ultimas estan sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints; la model card no menciona explicitamente vLLM, llama.cpp ni Ollama, aunque al ser un modelo Qwen2.5 es habitual su conversion a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la model card remite a la documentacion de Qwen para benchmarks de velocidad y memoria.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ExclusiveMoviesOfficial/Qwen2.5-0.5B-Instruct | 494M | no disponible | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen2.5-0.5B-Instruct (original) | 494M | 32.768 tokens (segun model card oficial de Qwen) | Apache 2.0 | Publico en Hugging Face |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (segun model card oficial de Qwen) | Apache 2.0 | Publico en Hugging Face |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 128.000 tokens (segun model card oficial de Meta) | Llama 3.2 Community License | Gated en Hugging Face |
+| Qwen2.5-0.5B-Instruct (este repo) | 0,49B | 32 768 | Apache 2.0 | Hugging Face (republicacion) |
+| Qwen2.5-0.5B-Instruct (original) | 0,49B | 32 768 | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen2.5-1.5B-Instruct | 1,5B (no confirmado en la info) | no disponible | Apache 2.0 | Hugging Face |
+| SmolLM2-360M-Instruct | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparativa fiable con los datos proporcionados es frente al repositorio original de Qwen: ambos son identicos en pesos, parametros, contexto y licencia; la diferencia es la procedencia y el mantenimiento del repositorio. Para alternativas de otros desarrolladores no hay datos suficientes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Autor comunitario: ExclusiveMoviesOfficial no es el desarrollador original de la familia Qwen2.5; no hay garantias de calidad, mantenimiento ni soporte del fine-tune.
-- Idiomas: los metadatos declaran solo ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado pese a que el modelo base es multilingue.
-- Riesgo de alucinacion: con 0,49B de parametros, la tasa de errores facticos y de incoherencias en respuestas largas es alta en comparacion con modelos de mayor tamano.
-- Contexto: la longitud de contexto no se documenta en este repositorio; no debe asumirse la ventana del modelo base sin verificacion.
-- Licencia: Apache 2.0 permite uso comercial, pero al tratarse de un derivado conviene revisar los terminos del modelo base Qwen2.5 y del paper asociado.
-- Produccion: no se han publicado benchmarks, evaluaciones de seguridad ni pruebas de sesgo para este fine-tune; no se recomienda su uso en produccion sin evaluacion previa.
-- Capacidades avanzadas: no se confirma soporte de tool calling, agentes ni modo de razonamiento, a diferencia de variantes mayores de la familia.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; como modelo entrenado con datos web, es previsible que herede sesgos de esos datos.
+- Riesgo de alucinacion: elevado en un modelo de 0,49B de parametros; no debe usarse en tareas de alta precision sin verificacion humana.
+- Limitaciones de contexto e idioma: aunque la model card declara 32 768 tokens de contexto y mas de 29 idiomas, los metadatos del repositorio solo etiquetan `en`, por lo que el rendimiento real en otros idiomas no esta verificado en este repo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales.
+- Procedencia: este repositorio es una republicacion no oficial; el propio autor declara que no entreno, ajusto ni evaluo el modelo. Para produccion se recomienda usar el repositorio original de Qwen para garantizar trazabilidad y actualizaciones.
+- Caveat de produccion: al ser un modelo tan pequeno, su fiabilidad en tareas complejas (razonamiento multi-paso, codigo avanzado, tool calling) es limitada y no se documenta soporte de agentes ni function calling.
+- Compatibilidad: requiere `transformers>=4.37.0`; versiones anteriores fallan con `KeyError: 'qwen2'`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-0.5B-Instruct
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Paper de la familia Qwen2.5: https://arxiv.org/abs/2407.10671
-- Repositorio oficial de Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Repositorio en Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-0.5B-Instruct
+- Repositorio original: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Licencia del modelo original: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/main/LICENSE
+- Documento de procedencia del repo: https://huggingface.co/ExclusiveMoviesOfficial/Qwen2.5-0.5B-Instruct/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Blog de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
+- GitHub de Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
+- Benchmarks de velocidad: https://qwen.readthedocs.io/en/latest/benchmark/speed_benchmark.html
+- Paper Qwen2 (arXiv:2407.10671): https://arxiv.org/abs/2407.10671

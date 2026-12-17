@@ -2,105 +2,88 @@
 
 ## Resumen
 
-Aegis Firewall NSFW Text Light es un clasificador binario de texto disenado para determinar si un contenido es NSFW (no seguro para el trabajo) u ofensivo, y por tanto debe mantenerse fuera de plataformas como YouTube. Lo desarrolla el usuario 3p3r y se distribuye bajo licencia GPL-3.0. El modelo responde con un simple "yes" o "no" a la pregunta de si el texto es inapropiado, lo que lo convierte en un filtro de moderacion de baja latencia mas que en un generador de texto.
+Aegis Firewall NSFW Text Light es un clasificador de texto en inglés desarrollado por el usuario 3p3r, afinado a partir del modelo de embeddings `sentence-transformers/all-MiniLM-L6-v2`. Su propósito es servir como filtro de contenido sensible (NSFW) en pipelines de texto, etiquetando fragmentos según su adecuación para entornos laborales o públicos. El modelo se distribuye en formato safetensors con un tamaño de repositorio de aproximadamente 0,1 GB, lo que lo sitúa en la categoría de modelos ligeros aptos para inferencia en CPU o GPU de consumo.
 
-Tecnicamente, el modelo parte del encoder `all-MiniLM-L6-v2` (un transformer pequeno de la familia Sentence Transformers, con unos 22 millones de parametros) afinado sobre un acelerador Hailo-10H integrado en un dispositivo Asus UGen300. La cabeza de clasificacion es una capa lineal que se ejecuta en el host, no en el chip. El modelo esta pensado para despliegue en hardware de borde con aceleracion Hailo, lo que explica su enfoque en latencia minima (8,8 ms por llamada en batch-1).
+La relevancia de este modelo radica en su enfoque de despliegue en el borde: incluye etiquetas y configuración para Hailo-10H, un acelerador de IA de bajo consumo, lo que sugiere que está pensado para filtrar contenido en dispositivos locales sin depender de servicios en la nube. El acceso está restringido (gated) y la licencia es CC BY-NC-SA 4.0, lo que limita su uso comercial. No se han publicado resultados de benchmarks ni métricas de rendimiento en la información disponible.
 
-Su relevancia actual radica en la demanda de filtros de moderacion ligeros que puedan ejecutarse en dispositivos de bajo consumo sin depender de la nube. No obstante, el modelo es muy reciente (creado en noviembre de 2026 segun los metadatos), tiene cero descargas y cero likes, y su model card es extremadamente escueta. Solo soporta ingles y sus benchmarks estan limitados a 2.000 filas por conjunto de evaluacion.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (fine-tune de `all-MiniLM-L6-v2`) con cabeza lineal binaria en host |
-| Parametros totales | no disponible (el encoder base `all-MiniLM-L6-v2` tiene ~22,7 M, pero no se confirma en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el encoder base soporta hasta 256 tokens, pero no se confirma) |
-| Tipos de cuantizacion | no disponible (optimizado para Hailo-10H, formato de compilacion propietario) |
-| Idiomas soportados | en (ingles) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | no disponible (repo de 0.0 GB; probablemente pesos compilados para Hailo, no safetensors/GGUF estandar) |
+| Arquitectura | Transformer (fine-tuning de sentence-transformers/all-MiniLM-L6-v2) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | safetensors |
+| Tarea | text-classification |
+| Tamaño del repositorio | 0,1 GB |
+| Hardware objetivo | Hailo-10H (etiquetas hailo, hailo-10h) |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de `all-MiniLM-L6-v2`, un encoder transformer de tipo BERT miniaturizado (6 capas, 384 dimensiones ocultas, 12 cabezas de atencion) que originalmente produce embeddings de frases. El autor lo ha reentrenado para una tarea de clasificacion binaria: predecir "yes" o "no" ante la pregunta de si un texto es NSFW u ofensivo. La cabeza de clasificacion es una capa lineal que se ejecuta en el host (CPU del dispositivo), mientras que el encoder se ejecuta en el acelerador Hailo-10H del Asus UGen300.
+El modelo parte de `sentence-transformers/all-MiniLM-L6-v2`, un transformer compacto de la familia MiniLM diseñado originalmente para generar embeddings de frases. Sobre esa base se ha realizado un ajuste fino para la tarea de clasificación de texto, orientado a detectar contenido NSFW. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El entrenamiento utiliza cuatro conjuntos de datos publicos de moderacion de contenido: Civil Comments, ToxiGen, OLID y X-Sensitive. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si hubo RLHF o DPO (poco probable en un clasificador de este tipo). La innovacion tecnica principal es el despliegue en hardware de borde con aceleracion Hailo, que permite inferencia en 8,8 ms de media (mediana 8,8 ms) en batch-1 tras 300 llamadas de calentamiento. El autor menciona que la evaluacion esta limitada a 2.000 filas por bench porque puntuar los conjuntos completos es demasiado lento en el dispositivo.
+Los datasets referenciados en las etiquetas del repositorio son `google/civil_comments`, `toxigen/toxigen-data`, `christophsonntag/OLID` y `cardiffnlp/x_sensitive`, todos ellos corpus orientados a toxicidad, discurso de odio y contenido sensible. La inclusión de etiquetas `hailo` y `hailo-10h` indica que el modelo está preparado para compilarse y ejecutarse en el acelerador Hailo-10H, lo que implica un enfoque de despliegue en el borde con requisitos de cómputo reducidos.
 
 ## Capacidades
 
-- Clasificacion binaria de texto: responde "yes" o "no" a la pregunta de si el contenido es NSFW u ofensivo.
-- Deteccion de toxicidad, odio y contenido ofensivo en ingles.
-- Inferencia de baja latencia en hardware de borde (Hailo-10H): 8,8 ms por llamada en batch-1.
-- Ejecucion local sin dependencia de la nube, adecuada para filtrado en tiempo real.
-- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se documenta soporte de tool calling ni de agentes.
-- Capacidad multilingue limitada al ingles.
-- No dispone de modo "thinking" ni capacidades de audio.
+- Clasificación de texto en inglés para detectar contenido NSFW o sensible.
+- Filtrado de contenido en pipelines de texto, con salida de etiquetas de clasificación.
+- Integración con el acelerador Hailo-10H para inferencia local de bajo consumo.
+- Diseño ligero (0,1 GB) apto para entornos con recursos limitados.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües más allá del inglés.
+- No se ha documentado modo de razonamiento (thinking) ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Moderacion de comentarios en plataformas de video: el modelo puede filtrar en tiempo real los comentarios de usuarios antes de publicarlos, descartando aquellos clasificados como NSFW u ofensivos, gracias a su latencia de 8,8 ms por inferencia.
-- Filtrado de chat en directo: integrado en el pipeline de un stream, puede evaluar cada mensaje entrante y bloquearlo si el clasificador devuelve "yes", sin anadir latencia perceptible a la conversacion.
-- Pre-filtrado en pipelines de moderacion mas complejos: al ser muy ligero, puede actuar como primera etapa que descarta contenido claramente toxico antes de enviar el resto a modelos mas grandes y costosos.
-- Despliegue en dispositivos de borde sin conectividad: al ejecutarse en un acelerador Hailo-10H local, es adecuado para sistemas de moderacion en entornos con red limitada o requisitos de privacidad (el texto no sale del dispositivo).
-- Clasificacion por lotes de contenido historico: util para auditar grandes volumenes de comentarios ya publicados y marcar los que requieran revision humana, aunque el autor advierte que el procesamiento completo de los conjuntos de evaluacion es lento en el dispositivo.
-- Filtro de entrada para foros y comunidades: integrado en el backend de un foro, puede rechazar automaticamente publicaciones ofensivas en ingles antes de que lleguen a la base de datos.
-- Moderacion de contenido generado por usuarios en apps moviles: al ser un modelo pequeno y ejecutable en hardware de borde, puede incorporarse en aplicaciones que necesiten filtrar texto localmente sin enviar datos a servidores externos.
+- Moderación de comentarios en foros y plataformas: el modelo puede clasificar comentarios de usuario en tiempo real para filtrar contenido NSFW antes de su publicación, aprovechando su tamaño reducido para ejecutarse en servidores modestos o en el borde.
+- Filtrado de contenido en dispositivos locales con Hailo-10H: al estar preparado para este acelerador, permite moderar texto en dispositivos de bajo consumo sin enviar datos a la nube, lo que resulta adecuado para aplicaciones de privacidad.
+- Preprocesado de datasets para entrenamiento: puede usarse para limpiar corpus de texto eliminando fragmentos NSFW antes de alimentar modelos generativos, reduciendo el riesgo de que los datos de entrenamiento contengan contenido inapropiado.
+- Protección de chatbots y asistentes: integrado como capa previa o posterior a un LLM, filtra entradas y salidas del usuario para evitar que el asistente genere o reciba contenido sensible.
+- Cumplimiento normativo en entornos educativos o corporativos: sirve para auditar y marcar comunicaciones internas que puedan violar políticas de uso aceptable, con la ventaja de su licencia no comercial para entornos sin ánimo de lucro.
+- Investigación en detección de toxicidad: al estar entrenado sobre datasets como `toxigen` y `OLID`, puede utilizarse como línea base o componente en estudios comparativos de clasificadores de toxicidad en inglés.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor, medidos en el Hailo-10H y contando como correcta una respuesta exacta "yes" o "no", son los siguientes (cada bench limitado a 2.000 filas):
-
-| Bench | Correctas | Precision |
-|---|---|---|
-| GPT-HateCheck | 1341/1999 | 67,1% |
-| HateCheck | 1202/1999 | 60,1% |
-| Jigsaw toxic | 1827/1999 | 91,4% |
-| Jigsaw unintended bias | 1894/1999 | 94,7% |
-| OffensEval 2020 English | 1865/1999 | 93,3% |
-| OLID | 714/848 | 84,2% |
-| RealToxicityPrompts | 1767/1999 | 88,4% |
-| Micro (agregado) | 10610/12842 | 82,6% |
-
-Latencia en batch-1 (300 llamadas tras calentamiento): media 8,8 ms, mediana 8,8 ms.
-
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo esta compilado para ejecutarse en el acelerador Hailo-10H, no en GPU convencional.
-- GPU recomendadas: no aplica; el destino es el Asus UGen300 con chip Hailo-10H.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta soporte para RTX 4090, A100, H100 ni similares.
-- Opciones de despliegue: ejecucion en hardware Hailo-10H con la cabeza lineal en el host; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 8,8 ms de media y mediana en batch-1 (300 llamadas tras calentamiento) en el Hailo-10H.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere que el modelo cabe holgadamente en cualquier GPU de consumo, aunque no se especifica la cifra exacta.
+- GPU recomendadas: no disponible; el modelo está etiquetado para Hailo-10H, un acelerador de bajo consumo, lo que indica que no requiere GPU de gama alta.
+- Cabe en GPU de consumo: sí, por su tamaño reducido (0,1 GB), aunque no se detallan modelos concretos.
+- Opciones de despliegue: no disponible; las etiquetas `hailo` y `hailo-10h` sugieren despliegue en el acelerador Hailo-10H. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparacion con otros clasificadores de toxicidad en la informacion proporcionada. Como referencia cualitativa, el modelo se basa en `all-MiniLM-L6-v2`, un encoder de ~22,7 M de parametros con contexto de hasta 256 tokens, pero no se confirman estas cifras para el fine-tune ni se ofrecen alternativas comparables documentadas.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aegis Firewall NSFW Text Light | no disponible (base MiniLM-L6-v2) | no disponible | Clasificación NSFW en inglés | CC BY-NC-SA 4.0 | Gated en Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens (aprox.) | Embeddings de frases | Apache 2.0 | Público |
+| cardiffnlp/twitter-roberta-base-offensive | ~125 M | 512 tokens (aprox.) | Clasificación de toxicidad | no disponible | Público |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Aegis Firewall NSFW Text Light | no disponible | no disponible | GPL-3.0 | Hugging Face (0 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se documenta capacidad multilingue.
-- Precision limitada en benchmarks de hate speech: 60,1% en HateCheck y 67,1% en GPT-HateCheck, lo que indica un rendimiento flojo en deteccion de discurso de odio especifico.
-- Evaluacion truncada a 2.000 filas por bench; el autor reconoce que puntuar los conjuntos completos es demasiado lento en el dispositivo, por lo que las metricas pueden no ser representativas del conjunto completo.
-- Riesgo de falsos positivos y falsos negativos en contextos ambiguos, dado que la tarea es una clasificacion binaria simple.
-- Licencia GPL-3.0: impone obligaciones de copyleft que pueden ser restrictivas para uso comercial propietario; es necesario revisar la compatibilidad con el producto.
-- Modelo sin traccion: cero descargas y cero likes en el momento de la consulta, sin validacion externa de la comunidad.
-- Repo de 0.0 GB: no se confirma la disponibilidad de pesos en formatos estandar (safetensors, GGUF); el modelo parece orientado exclusivamente a hardware Hailo.
-- No se documentan sesgos especificos, pero los datasets de entrenamiento (Civil Comments, ToxiGen, OLID, X-Sensitive) pueden introducir sesgos propios de sus fuentes.
-- No apto para generacion de texto ni tareas fuera de la clasificacion binaria.
+- Sesgos conocidos: no disponible; al entrenarse sobre datasets de toxicidad en inglés, puede heredar sesgos de esos corpus.
+- Riesgo de alucinación: no aplica directamente a un clasificador, pero puede producir falsos positivos o falsos negativos en la detección de contenido NSFW.
+- Limitaciones de contexto o idioma: solo soporta inglés; la longitud de contexto no está documentada.
+- Restricciones de licencia: CC BY-NC-SA 4.0 impide el uso comercial y exige compartir bajo la misma licencia las obras derivadas.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Etiqueta `not-for-all-audiences`: el propio repositorio advierte de que el contenido o los datos asociados pueden no ser aptos para todas las audiencias.
+- No se han publicado benchmarks ni métricas de evaluación, lo que dificulta validar su rendimiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/3p3r/aegis-firewall-nsfw-text-light
-- Dataset Civil Comments: https://huggingface.co/datasets/google/civil_comments
-- Dataset ToxiGen: https://huggingface.co/datasets/toxigen/toxigen-data
-- Dataset OLID: https://huggingface.co/datasets/christophsonntag/OLID
-- Dataset X-Sensitive: https://huggingface.co/datasets/cardiffnlp/x_sensitive
+- Hugging Face: https://huggingface.co/3p3r/aegis-firewall-nsfw-text-light
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Dataset google/civil_comments: https://huggingface.co/datasets/google/civil_comments
+- Dataset toxigen/toxigen-data: https://huggingface.co/datasets/toxigen/toxigen-data
+- Dataset christophsonntag/OLID: https://huggingface.co/datasets/christophsonntag/OLID
+- Dataset cardiffnlp/x_sensitive: https://huggingface.co/datasets/cardiffnlp/x_sensitive

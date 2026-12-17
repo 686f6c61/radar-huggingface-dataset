@@ -1,0 +1,136 @@
+{
+  "schema": 2,
+  "id": "Kodep/petitgpt",
+  "slug": "kodep-petitgpt",
+  "author": "Kodep",
+  "url": "https://huggingface.co/Kodep/petitgpt",
+  "created_at": "2026-12-17T02:38:04.000Z",
+  "updated_at": "2026-12-17T02:38:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "petitgpt",
+    "native-pytorch",
+    "from-scratch",
+    "small-language-model",
+    "pretraining",
+    "sft",
+    "model-interpolation",
+    "gqa",
+    "single-gpu",
+    "research",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "dataset:HuggingFaceTB/dclm-edu",
+    "dataset:HuggingFaceFW/finewiki",
+    "dataset:HuggingFaceFW/finephrase",
+    "dataset:allenai/dolmino-mix-1124",
+    "dataset:common-pile/stackv2_edu_filtered",
+    "dataset:HuggingFaceTB/smol-smoltalk",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124635456,
+  "parameters_human": "124.6M",
+  "storage_bytes": 997124384,
+  "storage_human": "997 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Easy",
+      "metric": "accuracy (zero-shot likelihood, FP32)",
+      "value": 57.74
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Easy",
+      "metric": "normalized accuracy (zero-shot likelihood, FP32)",
+      "value": 52.36
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "PIQA",
+      "metric": "accuracy (zero-shot likelihood, FP32)",
+      "value": 63.49
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "PIQA",
+      "metric": "normalized accuracy (zero-shot likelihood, FP32)",
+      "value": 62.3
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Challenge",
+      "metric": "accuracy (zero-shot likelihood, FP32)",
+      "value": 28.16
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Challenge",
+      "metric": "project-protocol normalized accuracy (zero-shot likelihood, FP32)",
+      "value": 32.68
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "HellaSwag",
+      "metric": "accuracy (zero-shot likelihood, FP32)",
+      "value": 31.28
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "HellaSwag",
+      "metric": "project-protocol normalized accuracy (zero-shot likelihood, FP32)",
+      "value": 35.6
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "prompt-level strict accuracy (native chat template, greedy, max_new_tokens=1280)",
+      "value": 17.19
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "instruction-level strict accuracy (native chat template, greedy, max_new_tokens=1280)",
+      "value": 28.54
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "prompt-level loose accuracy (native chat template, greedy, max_new_tokens=1280)",
+      "value": 17.74
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval",
+      "metric": "instruction-level loose accuracy (native chat template, greedy, max_new_tokens=1280)",
+      "value": 29.98
+    }
+  ],
+  "sources": []
+}

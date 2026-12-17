@@ -2,81 +2,87 @@
 
 ## Resumen
 
-EnCoRe-adapters-phi-4-reasoning es un conjunto de adaptadores LoRA (PEFT) desarrollado por el usuario Blablablab que se aplica sobre el modelo base microsoft/Phi-4-reasoning. Su propósito es mejorar el comportamiento del modelo en escenarios de *code-switching* (alternancia de idiomas dentro de una misma conversación o frase) y razonamiento multilingüe, cubriendo amhárico (am), hindi (hi), indonesio (id), igbo (ig), malayo (ms), suajili (sw), yoruba (yo) e inglés (en). No se trata de un modelo completo, sino de pesos incrementales que deben combinarse con el checkpoint base para su uso.
+EnCoRe-adapters-phi-4-reasoning es un conjunto de adaptadores LoRA (PEFT) publicados por el usuario Blablablab que se aplican sobre el modelo base microsoft/Phi-4-reasoning. Su objetivo declarado, segun los tags del repositorio, es mejorar el razonamiento en escenarios de code-switching (alternancia de idiomas dentro de una misma conversacion o frase) y en un conjunto de idiomas de bajos recursos: amharico, hindi, indonesio, igbo, malayo, swahili, yoruba e ingles. El problema que aborda es la degradacion del rendimiento de los LLM cuando el usuario mezcla idiomas o consulta en lenguas poco representadas en los datos de entrenamiento.
 
-El proyecto se apoya en el dataset propio Blablablab/EnCoRe y en el artículo arXiv:2604.15490, y se distribuye con licencia MIT, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face. El tamaño del repositorio (4,5 GB) corresponde a los pesos de los adaptadores en formato safetensors, no al modelo base completo, que debe descargarse por separado.
+El repositorio se distribuye en formato de adaptadores LoRA en safetensors con la libreria PEFT, con un tamano de 4,5 GB, y se asocia al dataset Blablablab/EnCoRe y al paper arXiv:2604.15490. La licencia es MIT, pero el acceso al repositorio esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. Al tratarse de adaptadores y no de un modelo completo, los parametros totales y activos del modelo efectivo son los del base Phi-4-reasoning mas los parametros entrenables de los adaptadores, que no se detallan en la informacion disponible.
 
-Su relevancia actual radica en que aborda un hueco frecuente en los modelos abiertos: el razonamiento consistente cuando el usuario mezcla idiomas de bajos recursos con inglés. En lugar de reentrenar el modelo completo, ofrece una vía de bajo coste computacional para adaptar un modelo ya capaz (Phi-4-reasoning) a dominios lingüísticos poco representados.
+La relevancia actual radica en que el code-switching es un fenomeno frecuente en comunidades multilingues y en aplicaciones reales de atencion al usuario, y los adaptadores permiten especializar un modelo de razonamiento ya existente sin reentrenarlo por completo, reduciendo coste computacional y manteniendo la licencia permisiva del base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre transformer decoder (base: microsoft/Phi-4-reasoning) |
-| Parametros totales | No disponible (adaptadores LoRA; el modelo base Phi-4-reasoning tiene 14B según su ficha oficial, dato no confirmado en la información proporcionada) |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre transformer decoder-only (modelo base microsoft/Phi-4-reasoning) |
+| Parametros totales | No disponible (depende del base Phi-4-reasoning; no se detalla el numero de parametros de los adaptadores) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base; no especificada en la información proporcionada) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | am, hi, id, ig, ms, sw, yo, en |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Phi-4-reasoning) |
+| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors; la cuantizacion del base no se especifica) |
+| Idiomas soportados | am (amharico), hi (hindi), id (indonesio), ig (igbo), ms (malayo), sw (swahili), yo (yoruba), en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un conjunto de adaptadores LoRA empaquetados con la librería PEFT, pensados para inyectarse en las capas del modelo base microsoft/Phi-4-reasoning. Al ser LoRA, no modifica los pesos originales: añade matrices de bajo rango entrenadas para una tarea concreta. La arquitectura subyacente es, por tanto, la del transformer decoder de Phi-4-reasoning, cuyos detalles concretos (número de capas, dimensión oculta, esquema de atención) no se detallan en la información disponible.
+El artefacto publicado no es un modelo completo, sino un conjunto de adaptadores LoRA de bajo rango que se cargan sobre microsoft/Phi-4-reasoning mediante la libreria PEFT. La arquitectura subyacente es la del modelo base, un transformer decoder-only orientado a razonamiento, pero la informacion proporcionada no detalla el numero de capas, dimensiones ni la configuracion exacta de los adaptadores (rango, modulos objetivo, alpha).
 
-El entrenamiento se realizó sobre el dataset Blablablab/EnCoRe, orientado a code-switching y razonamiento multilingüe, y está documentado en el artículo arXiv:2604.15490. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición exacta del dataset, el rango de los adaptadores ni si se emplearon técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas adicionales más allá del propio ajuste LoRA sobre datos de alternancia de idiomas.
+El entrenamiento se asocia al dataset Blablablab/EnCoRe y al articulo arXiv:2604.15490, cuyo contenido no se incluye en la informacion disponible. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o ajuste supervisado. La especializacion declarada es el code-switching y el razonamiento multilingue en los ocho idiomas listados.
 
 ## Capacidades
 
-- Generación de texto con razonamiento multi-paso, heredada del modelo base Phi-4-reasoning.
-- Manejo de code-switching: alternancia entre inglés y los siete idiomas objetivo (am, hi, id, ig, ms, sw, yo) dentro de una misma interacción.
-- Razonamiento multilingüe en idiomas de bajos recursos, con especial énfasis en lenguas africanas (igbo, yoruba, suajili, amhárico) y del sudeste asiático (indonesio, malayo).
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información proporcionada; dependería de las capacidades del modelo base.
-- Soporte de agentes y razonamiento multi-paso: no confirmado para los adaptadores, aunque el modelo base está orientado a razonamiento.
-- Capacidades multilingües limitadas a los ocho idiomas listados; no se garantiza cobertura de otros.
-- No se documentan capacidades de visión, audio ni modo *thinking* específico de los adaptadores.
+- Generacion de texto y razonamiento sobre el modelo base Phi-4-reasoning, con etiquetas think propias del modelo base para el modo de razonamiento.
+- Manejo de code-switching: alternancia de idiomas dentro de una misma conversacion o frase, segun los tags del repositorio.
+- Cobertura multilingue en amharico, hindi, indonesio, igbo, malayo, swahili, yoruba e ingles.
+- Capacidades heredadas del modelo base (generacion, matematicas, codigo) no verificadas de forma especifica para los adaptadores en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente multilingüe en mercados africanos y asiáticos: el adaptador permite mantener conversaciones donde el usuario alterna suajili, yoruba o indonesio con inglés, sin perder coherencia en el razonamiento.
-- Asistentes de soporte técnico para comunidades bilingües: útil cuando el usuario formula la pregunta en un idioma local y espera explicaciones técnicas en inglés (o viceversa), manteniendo el hilo lógico.
-- Traducción asistida con razonamiento: el modelo puede explicar el porqué de una traducción o resolver ambigüedades cuando la frase mezcla dos idiomas.
-- Educación y tutorización: generación de explicaciones paso a paso en hindi, malayo o amhárico combinadas con terminología técnica en inglés.
-- Procesamiento de documentación y tickets de soporte con code-switching: normalización y resumen de incidencias redactadas en mezcla de idiomas.
-- Investigación en lingüística computacional: evaluación de modelos abiertos en tareas de alternancia de código y razonamiento en lenguas de bajos recursos.
-- Moderación y análisis de contenido multilingüe: clasificación y resumen de textos donde los usuarios alternan idiomas, aprovechando la ventana de contexto del modelo base.
+- Atencion al cliente multilingue en mercados africanos y del sudeste asiatico: el adaptador permite atender consultas en swahili, yoruba, igbo, malayo o indonesio, y gestionar usuarios que mezclan su lengua materna con ingles en el mismo mensaje, un patron habitual en soporte tecnico y comercial.
+- Moderacion y analisis de contenido en redes sociales: deteccion y clasificacion de mensajes con code-switching (por ejemplo, hindi-ingles o swahili-ingles), donde los modelos entrenados solo en ingles o en un unico idioma pierden matices.
+- Asistentes educativos para estudiantes bilingues: explicacion de conceptos en la lengua local con terminos tecnicos en ingles, aprovechando el modo de razonamiento del modelo base para desglosar problemas de matematicas o ciencias.
+- Traduccion asistida y normalizacion de texto: conversion de conversaciones mixtas a un idioma unico o generacion de respuestas coherentes cuando la entrada alterna idiomas, util en pipelines de localizacion.
+- Sistemas de salud y servicios publicos en paises con alta diversidad linguistica: triaje o formularios conversacionales donde el ciudadano escribe en yoruba, amharico o swahili con prestamos del ingles.
+- Investigacion academica en NLP multilingue: evaluacion de tecnicas de adaptacion LoRA para code-switching, usando el adaptador como linea base reproducible junto al dataset EnCoRe.
+- Integracion en pipelines de generacion aumentada (RAG) para bases de conocimiento multilingues: recuperacion de documentos en un idioma y generacion de la respuesta en otro o en formato mixto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica para los adaptadores; al requerir el modelo base Phi-4-reasoning, la VRAM dependerá de su tamaño y de la cuantización empleada (no confirmada).
-- GPU recomendadas: no disponibles en la información proporcionada; dependerán del modelo base.
-- Compatibilidad con GPU de consumo: no confirmada; el modelo base determina si cabe en tarjetas como RTX 4090.
-- Opciones de despliegue: al ser adaptadores PEFT, se integran con la pila de Hugging Face (transformers + peft); la compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica; el repositorio ocupa 4,5 GB en disco, pero el consumo en inferencia depende del modelo base Phi-4-reasoning y de la precision o cuantizacion elegida, datos no incluidos en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; depende del base y de la cuantizacion empleada.
+- Opciones de despliegue: al ser adaptadores PEFT, se cargan con la libreria PEFT sobre el modelo base; no se documentan en la informacion proporcionada opciones como vLLM, llama.cpp, Ollama o TGI para estos adaptadores.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores LoRA para code-switching sobre modelos de razonamiento) ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EnCoRe-adapters-phi-4-reasoning | Adaptadores LoRA sobre Phi-4-reasoning (total no disponible) | No disponible | Code-switching y razonamiento en 8 idiomas | MIT | Gated en Hugging Face |
+| microsoft/Phi-4-reasoning (base) | No disponible en la informacion proporcionada | No disponible | Razonamiento general | No disponible en la informacion proporcionada | Publico en Hugging Face |
+| Otros adaptadores LoRA multilingues | No disponible | No disponible | Especializacion por idioma o tarea | Variable | Variable |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la comparacion se limita al modelo base y a la categoria generica de adaptadores LoRA.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- No es un modelo autónomo: requiere descargar y cargar el modelo base microsoft/Phi-4-reasoning, con sus propios requisitos de licencia y hardware.
-- Cobertura lingüística limitada a ocho idiomas; el rendimiento fuera de ellos no está garantizado.
-- No se documentan sesgos conocidos ni tasas de alucinación específicas; al heredar el comportamiento del modelo base, arrastra sus sesgos y riesgos.
-- Licencia MIT para los adaptadores, pero el uso comercial debe verificar también la licencia del modelo base.
-- Sin benchmarks publicados: no hay evidencia cuantitativa del beneficio del adaptador frente al modelo base sin ajustar.
-- Repositorio con cero descargas y cero likes en el momento de la consulta: proyecto reciente y sin validación comunitaria.
-- Fecha de creación indicada como 2026-11-27, posterior a la fecha habitual de referencia; conviene verificar la vigencia de los metadatos.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el repositorio, lo que puede complicar la automatizacion en CI/CD.
+- Al ser adaptadores y no un modelo completo, requieren cargar el modelo base microsoft/Phi-4-reasoning, con los requisitos de hardware y licencia de este.
+- No hay resultados de benchmarks publicados en la informacion disponible, por lo que el rendimiento real en code-switching no esta verificado.
+- Cobertura limitada a ocho idiomas; el comportamiento fuera de ese conjunto no esta documentado.
+- Riesgo de alucinacion inherente a los modelos de razonamiento del base, no evaluado de forma especifica para los adaptadores.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Restricciones de licencia para uso comercial: la licencia MIT del repositorio es permisiva, pero el uso comercial puede estar condicionado por la licencia del modelo base, no detallada en la informacion disponible.
+- Numero de descargas y likes igual a cero en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Blablablab/EnCoRe-adapters-phi-4-reasoning
-- Dataset: https://huggingface.co/datasets/Blablablab/EnCoRe
-- Artículo: https://arxiv.org/abs/2604.15490
-- Modelo base: https://huggingface.co/microsoft/Phi-4-reasoning
+- Dataset: Blablablab/EnCoRe (referenciado en los tags; URL no proporcionada)
+- Paper: arXiv:2604.15490 (referenciado en los tags; URL no proporcionada)
+- Modelo base: microsoft/Phi-4-reasoning (referenciado en los tags; URL no proporcionada)

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Decaf-Decompile/decaf-gen-6.7b",
+  "slug": "decaf-decompile-decaf-gen-6-7b",
+  "author": "Decaf-Decompile",
+  "url": "https://huggingface.co/Decaf-Decompile/decaf-gen-6.7b",
+  "created_at": "2026-12-16T20:01:43.000Z",
+  "updated_at": "2026-12-16T20:13:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "code"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "decompilation",
+    "code",
+    "llm4decompile",
+    "base_model:LLM4Binary/llm4decompile-6.7b-v1.6",
+    "base_model:finetune:LLM4Binary/llm4decompile-6.7b-v1.6",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6740512768,
+  "parameters_human": "6.74B",
+  "storage_bytes": 13481059304,
+  "storage_human": "13.5 GB",
+  "context_length": null,
+  "base_model": "LLM4Binary/llm4decompile-6.7b-v1.6",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

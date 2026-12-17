@@ -47,5 +47,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Particle-Swift-Qwen4-35B-A3B-IQ2_XXS-Q1-GGUF - Hugging Peers",
+      "url": "https://huggingpeers.co/models/kineticforge/Particle-Swift-Qwen4-35B-A3B-IQ2_XXS-Q1-GGUF",
+      "snippet": "4 days ago · Particle Swift Qwen4 35B A3B · IQ2_XXS + Q1 · 14.76 GB Swift in one 14.76 GB GGUF. Download 8.64 GB less (37%) …"
+    },
+    {
+      "title": "Particle-Swift-Qwen4-35B-A3B-IQ2_XXS-Q1-GGUF",
+      "url": "https://openmodelstats.com/models/kineticforge/particle-swift-qwen4-35b-a3b-iq2_xxs-q1-gguf",
+      "snippet": "Particle-Swift-Qwen4-35B-A3B-IQ2_XXS-Q1-GGUF by kineticforge: 1,047 all-time downloads, 1,047 in the last 30 days. A text …"
+    },
+    {
+      "title": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF · Hugging Face",
+      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "snippet": "Dec 4, 2026 · Image-Text-to-Text model with 26.8M parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF · Hugging Face",
+      "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+      "snippet": "Dec 6, 2026 · Non-uniform GGUF quantizations of a 35B-parameter, 256-expert hybrid-attention MoE, produced with GSQ and RCO. …"
+    },
+    {
+      "title": "Swift-Qwen4-35B-A3B-Abliterated — Abliterated Model Card",
+      "url": "https://www.abliteratedmodels.org/swift-qwen4-35b-a3b-abliterated/",
+      "snippet": "6 days ago · Swift-Qwen4-35B-A3B-Abliterated is a refusal-ablated build of Swift-Qwen4-35B-A3B, released by andrewting, 35B …"
+    }
+  ]
 }

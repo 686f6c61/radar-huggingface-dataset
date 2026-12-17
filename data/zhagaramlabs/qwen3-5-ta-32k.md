@@ -2,115 +2,105 @@
 
 ## Resumen
 
-`zhagaramlabs/qwen3.5-ta-32k` es un tokenizer para tamil construido por Zhagaram Labs, un laboratorio sin ánimo de lucro dedicado a IA abierta en tamil. No es un modelo de lenguaje: es una extensión del vocabulario de Qwen3.5 que añade 32.000 merges BPE aprendidos sobre texto web en tamil, con el objetivo de reducir drásticamente el coste de tokenización de ese idioma. El tokenizer base de Qwen3.5 dedica 4,13 tokens por palabra en tamil; esta versión baja a 1,53, una reducción del 63%.
+`zhagaramlabs/qwen3.5-ta-32k` es un **tokenizer extendido** para tamil, no un modelo de lenguaje completo. Desarrollado por Zhagaram Labs (un laboratorio sin ánimo de lucro dedicado al tamil), amplía el vocabulario de Qwen3.5 añadiendo 32.000 tokens nuevos aprendidos sobre texto web y literario en tamil, con el objetivo de reducir drásticamente la fragmentación de tokens en ese idioma.
 
-El artefacto mantiene intactos los 248.077 tokens originales de Qwen3.5 (incluidos sus 33 tokens especiales y su chat template) y añade los nuevos en el rango de ids 248.077 a 280.076. Cualquier texto sin tamil recibe exactamente los mismos ids que el tokenizer original, con una única excepción documentada (la palabra `Delhi`). Está publicado bajo licencia Apache 2.0 y es compatible con `transformers` sin código remoto.
+El problema que resuelve es concreto y medible: el tokenizer original de Qwen3.5 consume 4,13 tokens por palabra en tamil, mientras que esta versión consume 1,53 tokens por palabra en texto web reservado, una reducción del 63%. Además, baja del 63,2% al 7,8% la proporción de palabras tamil con una frontera de token dentro de una letra, lo que mejora la coherencia de las representaciones.
 
-Su relevancia es práctica: el tamil es un idioma con escritura abugida y morfología aglutinante que los tokenizers entrenados mayoritariamente en inglés fragmentan de forma muy ineficiente. Reducir tokens por palabra a menos de la mitad implica menos coste de inferencia, menor latencia y ventanas de contexto efectivas más largas para el mismo presupuesto de tokens. El autor documenta además un experimento de continuación de preentrenamiento con Qwen3.5-0.8B-Base para validar la extensión, aunque no publica esos pesos.
+Es relevante porque los modelos base de Qwen3.5 tienen un rendimiento pobre en tamil debido a la tokenización ineficiente; este tokenizer permite construir modelos tamil más eficientes en contexto, latencia y coste. Los IDs 0 a 248.076 son idénticos a los de Qwen3.5 original, y los nuevos tokens ocupan los IDs 248.077 a 280.076. No se publican los pesos entrenados con este tokenizer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizer BPE byte-level (extensión de vocabulario sobre Qwen3.5) |
-| Parametros totales | no disponible (no es un modelo; es un tokenizer) |
+| Arquitectura | Tokenizer BPE (extensión del tokenizer de Qwen3.5) |
+| Parametros totales | no disponible (es un tokenizer, no un modelo) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del modelo Qwen3.5 al que se aplique) |
-| Tipos de cuantizacion | no disponible (no aplica a un tokenizer) |
-| Idiomas soportados | tamil (ta), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ficheros de tokenizer de `transformers` (vocab y merges); sin safetensors ni GGUF |
-| Tamano del vocabulario | 280.077 tokens (248.077 originales + 32.000 nuevos) |
-| Merges nuevos | 32.000, añadidos tras los 247.587 merges originales de Qwen3.5 |
-| Normalización | NFC |
-| Pre-tokenizer | el de Qwen3.5 |
-| Librería | transformers (verificado con 4.46.3, 4.57.1 y 5.22.1) |
-| Tamano del repo | 0,0 GB |
+| Longitud de contexto | no disponible (depende del modelo al que se acople) |
+| Tipos de cuantizacion | no disponible (no aplica a tokenizer) |
+| Idiomas soportados | ta, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | tokenizer de transformers (vocabulario y merges BPE) |
 
 ## Arquitectura y entrenamiento
 
-El tokenizer parte del vocabulario y las reglas de Qwen3.5 y realiza una extensión puramente aditiva. Los 248.077 tokens originales conservan sus ids y sus flags especiales, y los 247.587 merges originales mantienen su orden y prioridad. Sobre esa base se aprendieron 32.000 merges nuevos exclusivamente con palabras en tamil: se segmentó texto web en tamil con el pre-tokenizer propio de Qwen, se retuvieron las palabras con más de la mitad de caracteres tamil y se continuó el BPE de Qwen sobre sus propios tokens de esas palabras. Cada merge nuevo produce un token nuevo, con ids de 248.077 a 280.076.
+El tokenizer parte del vocabulario original de Qwen3.5 (248.077 tokens, incluidos 33 tokens añadidos como `<|endoftext|>` y `<|im_start|>`), conservando sus 247.587 merges en el mismo orden y con los mismos flags especiales. Sobre esa base se añadieron 32.000 merges nuevos aprendidos sobre palabras tamil, que se concatenan después de los merges de Qwen para que estos últimos mantengan prioridad.
 
-La consecuencia de ese diseño es que los nuevos tokens solo pueden activarse en texto que contenga tamil, salvo una excepción: `Delhi` (id 273.964), aprendida de formas como `Delhiயில்`. En textos sin tamil el comportamiento es idéntico al de Qwen3.5, lo que facilita la sustitución sin regresiones en inglés, código o tamil romanizado. La normalización es NFC y cualquier texto decodifica de vuelta a su forma NFC.
+El proceso de aprendizaje consistió en dividir texto web en tamil usando el pre-tokenizer de Qwen3.5, quedarse con las palabras que son más de la mitad tamil y continuar el BPE de Qwen sobre los tokens de esas palabras. La normalización es NFC y el pre-tokenizer es el de Qwen3.5. Cualquier texto decodifica de vuelta a su forma NFC.
 
-El autor documenta además un procedimiento de adaptación de modelos: `resize_token_embeddings` hasta 280.077 con `mean_resizing=False`, inicialización de cada fila nueva como la media de las filas de Qwen correspondientes a los fragmentos que reemplaza, y escalado del update de las filas nuevas (×10 respecto al paso del optimizador) durante el entrenamiento, dado que la matriz de embeddings está atada a la capa de salida y no puede separarse en un grupo de learning rate propio. El experimento de continuación de preentrenamiento se hizo sobre Qwen3.5-0.8B-Base con contexto 2.048, batch 256, learning rate 1e-4, una semilla por rama, y un corpus por bytes del 79% tamil (web, Wikipedia y Project Madurai), 16% inglés, 4% Python y 2% tamil romanizado. La métrica de comparación es bits por byte, independiente de la tokenización.
+Un detalle técnico destacable: todos los tokens nuevos, salvo uno (`Delhi`, ID 273.964), solo pueden coincidir con texto que contenga tamil, de modo que el texto sin tamil recibe exactamente los mismos IDs que en Qwen3.5 original. La model card incluye además instrucciones detalladas para acoplar el tokenizer a un modelo Qwen3.5: redimensionar los embeddings con `pad_to_multiple_of=128` (para mantener la alineación de GEMMs en Tensor Cores Hopper), inicializar las filas nuevas como la media de los embeddings de los tokens de Qwen que reemplazan, y aplicar un paso de optimizador 10 veces mayor a las filas nuevas con `weight_decay=0.0`.
 
 ## Capacidades
 
-- Tokenización eficiente de tamil: 1,53 tokens por palabra en texto web tamil retenido, frente a 4,13 del tokenizer original de Qwen3.5.
-- Reducción de fronteras de token dentro de una letra tamil: del 63,2% al 7,8% de las palabras en el conjunto `fresh.web`.
-- Compatibilidad total con el vocabulario original: los 248.077 ids de Qwen3.5 se conservan sin cambios, incluidos tokens especiales y chat template.
-- Preservación del comportamiento en inglés: mismos ids, 0,2246 tokens por byte, idéntico al original.
-- Preservación del comportamiento en tamil romanizado: mismos ids, 0,3745 tokens por byte.
-- Mejora marginal en código: 0,2720 tokens por byte frente a 0,2901, en un conjunto donde 17 de 27 ficheros contienen tamil.
-- Sin código remoto: carga directa con `AutoTokenizer` en `transformers`.
-- No incluye capacidades de generación, razonamiento, tool calling ni agentes por sí mismo; estas dependen del modelo Qwen3.5 sobre el que se aplique.
+- Tokenización de texto tamil con una reducción del 63% en tokens por palabra respecto a Qwen3.5 original (1,535 frente a 4,132 en `fresh.web`).
+- Tokenización de inglés con IDs idénticos a los de Qwen3.5 original (0,2246 tokens por byte, sin cambios).
+- Tokenización de tamil romanizado con IDs idénticos a los de Qwen3.5 (0,3745 tokens por byte).
+- Tokenización de código con ligera mejora (0,2720 frente a 0,2901 tokens por byte en un conjunto de 27 ficheros, 17 de ellos con tamil).
+- Compatibilidad con el chat template y los tokens especiales de Qwen3.5-0.8B-Base.
+- Carga sin código remoto en transformers 4.46.3, 4.57.1 y 5.22.1.
+- No es un modelo generativo: no tiene capacidades de razonamiento, tool calling, agentes ni visión por sí mismo.
 
 ## Casos de uso
 
-- Reducción de coste de inferencia en producción para tamil: al pasar de 4,13 a 1,53 tokens por palabra, un mismo documento tamil consume aproximadamente un 63% menos de tokens de entrada, lo que reduce directamente el coste por petición y el uso de caché KV en despliegues con Qwen3.5.
-- Ampliación efectiva de la ventana de contexto para tamil: con el mismo límite de tokens, un modelo que use este tokenizer puede procesar entre 2,5 y 2,7 veces más texto tamil que con el tokenizer original, útil en resumen de documentos largos, análisis de contratos o corpus periodísticos.
-- Ajuste fino de modelos Qwen3.5 para tamil: el procedimiento documentado de `resize_token_embeddings` con inicialización por media de piezas y escalado del update permite adaptar checkpoints existentes con un coste de entrenamiento menor al no tener que aprender la tokenización desde cero.
-- Búsqueda y recuperación aumentada (RAG) sobre corpus tamil: la reducción de tokens por palabra abarata la indexación y permite incluir más fragmentos por consulta dentro del mismo presupuesto de contexto, mejorando la cobertura de recuperación.
-- Procesamiento de literatura tamil clásica y contemporánea: en el conjunto de líneas de Project Madurai la reducción es del 55% (1,934 frente a 4,344 tokens por palabra), lo que hace viable el análisis a escala de corpus literarios con modelos de contexto moderado.
-- Pipelines mixtos tamil-inglés: al conservar exactamente los ids de Qwen3.5 para texto sin tamil, el tokenizer puede desplegarse en sistemas bilingües sin recalibrar prompts, plantillas de chat ni umbrales de longitud en la parte inglesa.
-- Evaluación de eficiencia de tokenizers para lenguas dravídicas: sirve como referencia reproducible para comparar vocabularios (Agaram 64k, Ezhuthu 64k) con métricas de tokens por palabra y fronteras dentro de letra sobre conjuntos retenidos.
+- **Entrenamiento de modelos tamil sobre Qwen3.5**: el caso principal. Se acopla el tokenizer a un modelo Qwen3.5 (por ejemplo, 0.8B-Base), se redimensionan los embeddings y se continúa el preentrenamiento. La reducción de tokens por palabra se traduce directamente en menor coste de entrenamiento y mayor contexto efectivo para el mismo número de tokens.
+- **Ajuste fino (fine-tuning) de modelos tamil**: para tareas como clasificación de texto, resumen o traducción en tamil, usar este tokenizer reduce la longitud de las secuencias de entrada y, por tanto, la VRAM y el tiempo de entrenamiento.
+- **Evaluación de modelos tamil**: al comparar modelos sobre corpus tamil, la fragmentación de tokens afecta a las métricas de perplejidad y a la longitud efectiva de contexto; este tokenizer permite evaluaciones más justas y con menos tokens desperdiciados.
+- **Procesamiento de corpus literario tamil**: en `D4.literature` (líneas de Project Madurai) reduce de 4,344 a 1,934 tokens por palabra (−55%), lo que facilita el análisis de textos clásicos con ventanas de contexto limitadas.
+- **Sistemas de búsqueda y recuperación en tamil**: al tokenizar consultas y documentos con menos tokens y con menos fronteras dentro de letras, mejora la calidad de los índices invertidos y de los embeddings de recuperación.
+- **Pipelines de código con comentarios en tamil**: la mejora en tokens por byte en código (0,2720 frente a 0,2901) beneficia a repositorios con documentación o comentarios en tamil.
+- **Investigación sobre extensión de vocabulario**: la model card documenta el procedimiento completo (inicialización de embeddings, padding alineado, tasas de aprendizaje diferenciadas), lo que lo convierte en una referencia reproducible para otros idiomas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-Resultados de tokenización publicados por el autor. Cada conjunto de prueba tiene 2.000 o 1.000 pasajes retenidos; el conjunto de código tiene 27 ficheros. Menos tokens es mejor.
+Resultados de tokenización publicados en la model card (menos es mejor):
 
-| Metrica | Qwen3.5 original | Este tokenizer |
+| Prueba | Qwen3.5 original | Este tokenizer |
 |---|---|---|
 | fresh.web, tokens por palabra | 4,132 | 1,535 (−63%) |
 | D4.web, tokens por palabra | 4,276 | 1,670 (−61%) |
 | D4.literature, tokens por palabra | 4,344 | 1,934 (−55%) |
-| fresh.web, palabras tamil con frontera de token dentro de una letra | 63,2% | 7,8% |
-| Inglés, tokens por byte | 0,2246 | 0,2246 (mismos ids) |
-| Tamil romanizado, tokens por byte | 0,3745 | 0,3745 (mismos ids) |
-| Código, tokens por byte | 0,2901 | 0,2720 |
+| fresh.web, palabras tamil con frontera dentro de una letra | 63,2% | 7,8% |
+| Inglés, tokens por byte | 0,2246 | 0,2246 (mismos IDs) |
+| Tamil romanizado, tokens por byte | 0,3745 | 0,3745 (mismos IDs) |
+| Código, tokens por byte (27 ficheros, 17 con tamil) | 0,2901 | 0,2720 |
 
-Comparación en `fresh.web` con otros tokenizers tamil, según la tabla publicada en la model card de Ezhuthu: este tokenizer (1,532–1,535 tokens por palabra) queda ligeramente por delante de Agaram 64k (1,532) y por delante de Ezhuthu 64k (1,656), con más de cuatro veces su vocabulario.
+Comparación con otros tokenizers tamil en `fresh.web` (según la tabla de la model card de Ezhuthu): 1,532 para Agaram 64k, 1,656 para Ezhuthu 64k y 1,535 para este tokenizer, que además tiene más de cuatro veces el vocabulario de ambos.
 
-El autor reporta además un experimento de continuación de preentrenamiento de Qwen3.5-0.8B-Base comparando ambos tokenizers con la misma cantidad de tokens y midiendo bits por byte en `fresh.web`. La tabla de resultados está truncada en la información disponible, por lo que no se reproducen cifras de bits por byte. El autor indica que, con el mismo paso de optimizador para todas las filas, el modelo extendido quedaba por detrás del original, y que el escalado ×10 del update de las filas nuevas corrige ese efecto.
+No se han publicado resultados de benchmarks de modelos de lenguaje (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no se liberan los pesos entrenados.
 
 ## Requisitos de hardware
 
-- VRAM para el tokenizer: despreciable; el repositorio ocupa 0,0 GB y el vocabulario de 280.077 tokens no requiere GPU.
-- VRAM para inferencia: depende exclusivamente del modelo Qwen3.5 al que se aplique, no del tokenizer. No hay datos publicados en la información disponible.
-- GPU recomendadas: no disponibles en la información proporcionada; vienen determinadas por el checkpoint Qwen3.5 elegido.
-- GPU de consumo: no aplica al tokenizer; aplica al modelo base.
-- Opciones de despliegue: carga mediante `AutoTokenizer` de `transformers`; el resto de la pila (vLLM, llama.cpp, Ollama, TGI) depende de si soporta la sustitución de tokenizer y el vocabulario ampliado en el checkpoint correspondiente, extremo no documentado en la información disponible.
-- Latencia y throughput: no disponibles. El efecto indirecto esperado es una reducción de hasta el 63% en tokens de entrada para texto tamil, con la consiguiente bajada de coste y latencia en el modelo que lo use.
-- Requisito de entrenamiento: para usar el tokenizer con un modelo Qwen3.5 es necesario ampliar la matriz de embeddings a 280.077 filas y entrenar las filas nuevas; el autor no publica los pesos resultantes.
+- El tokenizer en sí no requiere GPU; se ejecuta en CPU con la librería `transformers`.
+- Para usarlo con un modelo Qwen3.5 acoplado, la VRAM depende del modelo base elegido (por ejemplo, Qwen3.5-0.8B-Base en float32 ocupa aproximadamente 3,2 GB solo de pesos).
+- El vocabulario ampliado añade 32.000 filas a la matriz de embeddings; en modelos pequeños como 0.8B esto supone un incremento no trivial del tamaño de la matriz, aunque moderado en términos absolutos.
+- La model card advierte de que redimensionar a la dimensión impar 280.077 provocó una ralentización del 43% por paso en H200; se recomienda usar `pad_to_multiple_of=128` para mantener la alineación de Tensor Cores en GPUs Hopper (H100, H200).
+- Opciones de despliegue: `transformers` (probado en 4.46.3, 4.57.1 y 5.22.1); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-Comparación con otros tokenizers para tamil. Los datos de Agaram y Ezhuthu proceden de la tabla citada en la model card de Ezhuthu.
+| Tokenizer | Vocabulario | Tokens/palabra en fresh.web (tamil) | Licencia |
+|---|---|---|---|
+| zhagaramlabs/qwen3.5-ta-32k | 280.077 | 1,535 | apache-2.0 |
+| Agaram 64k | ~64.000 | 1,532 | no disponible |
+| Ezhuthu 64k | ~64.000 | 1,656 | no disponible |
+| Qwen3.5 original | 248.077 | 4,132 | apache-2.0 |
 
-| Tokenizer | Vocabulario | Tokens por palabra en fresh.web | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qwen3.5-ta-32k (este) | 280.077 (32.000 nuevos) | 1,535 | Apache 2.0 | Hugging Face |
-| Agaram 64k | 64.000 | 1,532 | no disponible | Hugging Face |
-| Ezhuthu 64k | 64.000 | 1,656 | no disponible | Hugging Face |
-| Qwen3.5 original | 248.077 | 4,132 | Apache 2.0 (heredada) | Hugging Face |
-
-La ventaja frente a Agaram y Ezhuthu no es solo la ratio de tokens por palabra, sino la compatibilidad directa con el ecosistema Qwen3.5: conserva ids, merges, tokens especiales y chat template, lo que permite sustituirlo en un checkpoint existente sin reentrenar desde cero. Como contrapartida, su vocabulario es más de cuatro veces mayor, lo que incrementa el tamaño de la matriz de embeddings del modelo resultante.
+Este tokenizer ofrece un rendimiento en tokens por palabra comparable al de Agaram 64k y superior al de Ezhuthu 64k, pero con un vocabulario más de cuatro veces mayor, lo que permite mantener compatibilidad total con los IDs de Qwen3.5 y con el texto en inglés.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto ni razona. Requiere un checkpoint Qwen3.5 con embeddings ampliados y entrenados; los pesos de Qwen3.5 originales no tienen filas para los ids nuevos (a partir de 248.320 quedan fuera de su matriz de embeddings).
-- El autor no publica los pesos del modelo extendido entrenado con Qwen3.5-0.8B-Base, por lo que no hay un checkpoint listo para usar con este tokenizer.
-- Sesgos: el vocabulario se aprendió de texto web en tamil, con la distribución y los sesgos de ese corpus; no se documenta ningún filtrado de contenido más allá del criterio de mayoría de caracteres tamil.
-- Riesgo de alucinación: no aplica al tokenizer, sino al modelo al que se acople; no se han publicado evaluaciones de calidad generativa del modelo extendido.
-- Cobertura incompleta: un 7,8% de las palabras tamil en `fresh.web` siguen teniendo una frontera de token dentro de una letra; el autor sospecha que son palabras no cubiertas por los nuevos merges que caen en las piezas originales de Qwen, pero no lo ha verificado.
-- Excepción en texto sin tamil: `Delhi` (id 273.964) puede tokenizarse de forma distinta a Qwen3.5 cuando no va precedida de espacio (inicio de texto o línea, tras dígito, comilla doble o la mayoría de puntuación). Con espacio inicial, guion, barra, apóstrofo o paréntesis el comportamiento es idéntico.
-- Integración en servidores de inferencia: no se documenta soporte en vLLM, TGI, llama.cpp u Ollama para este vocabulario ampliado; habría que verificarlo por despliegue.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.5 conviene revisar también los términos del checkpoint base que se utilice.
-- El repositorio no tiene descargas ni likes y el pipeline no está definido; es un artefacto reciente y sin validación comunitaria independiente.
+- **No es un modelo**: es solo un tokenizer. Los pesos de Qwen3.5 no tienen filas entrenadas para los IDs nuevos; a partir de 248.320 quedan fuera de la matriz de embeddings original. Es imprescindible redimensionar y entrenar antes de usarlo.
+- **No se liberan los pesos entrenados** con este tokenizer; solo se documenta el procedimiento seguido con Qwen3.5-0.8B-Base.
+- **Excepción en texto sin tamil**: el token `Delhi` (ID 273.964) puede aparecer en texto sin tamil en contextos como inicio de texto o línea, tras un dígito, comilla doble o la mayoría de signos de puntuación, produciendo un único token en lugar de dos. Con espacio delante (` Delhi`), tras guion, barra, apóstrofo o paréntesis, el comportamiento es idéntico al de Qwen3.5.
+- **Sesgos**: no se documentan sesgos específicos en la información disponible; el vocabulario se aprendió sobre texto web en tamil, por lo que puede reflejar la distribución de ese corpus.
+- **Riesgo de alucinación**: no aplica directamente al tokenizer, pero sí al modelo que se entrene con él.
+- **Licencia**: Apache 2.0, permisiva para uso comercial, siempre que se cumplan las condiciones de atribución.
+- **Compatibilidad**: requiere el pre-tokenizer de Qwen3.5; no se garantiza su funcionamiento con otros modelos base.
+- **Advertencia de rendimiento**: redimensionar sin `pad_to_multiple_of=128` degrada el rendimiento en GPUs Hopper; es un caveat importante para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zhagaramlabs/qwen3.5-ta-32k
 - Zhagaram Labs: https://zhagaramlabs.com
 - Model card de Ezhuthu 64k (referencia comparativa): https://huggingface.co/zhagaramlabs/ezhuthu-64k
+- Modelo base de referencia: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base

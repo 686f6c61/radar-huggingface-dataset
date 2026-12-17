@@ -2,91 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AnyuLabsCanary-JA-MLX-3bit es un checkpoint experimental del modelo Qwen4-35B-A3B de Alibaba Qwen, publicado por AnyuLabs como parte de su canal "Canary" de versiones rodantes. Se trata de un ajuste fino orientado al japones (post-entrenamiento en literatura, conversacion cotidiana, keigo empresarial y explicaciones tecnicas) empaquetado en formato MLX con cuantizacion de 3 bits para su ejecucion en Apple Silicon.
+`AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-MLX-3bit` es un checkpoint experimental archivado de un ajuste fino en japonés sobre el modelo base `Qwen/Qwen4-35B-A3B`, desarrollado por AnyuLabs. Se trata de un modelo de mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, post-entrenado mediante un bucle de refuerzo online continuo (3.273 pasos, 52.368 trayectorias on-policy) y empaquetado en cuantización MLX de 3 bits con la técnica propietaria AnyuLabs-KLC (Kullback-Leibler Calibration) para ejecución en Apple Silicon.
 
-El modelo parte de una arquitectura Mixture-of-Experts (MoE) con 55.518.000.128 parametros totales segun los pesos safetensors, de los cuales aproximadamente 35B corresponden al nucleo y unos 20B a capas PLE (Per-Layer Embeddings) de n-gramas de nivel 2. La cuantizacion emplea el esquema propietario AnyuLabs-KLC (Kullback-Leibler Calibration), con un ancho efectivo de aproximadamente 3.99 bits por peso, y el paquete completo ocupa 25.85 GiB distribuidos en seis shards safetensors.
+El paquete ocupa 25,85 GiB en disco, con un ancho de banda efectivo de aproximadamente 3,99 bits por peso, e incluye las capas PLE (Per-Layer Embeddings) de aproximadamente 20B parámetros dentro de los propios shards. Es un paquete de generación de texto exclusivamente: no incluye codificador visual. La model card recomienda 48 GB o más de memoria unificada en Apple Silicon, desaconseja 32 GB y señala 36 GB como adecuado solo para contextos cortos o medios.
 
-Es relevante ahora porque demuestra la viabilidad de ejecutar un MoE de gran tamano en hardware de consumo Apple con memoria unificada, aunque con las limitaciones propias de un snapshot Canary: calidad fluctuante entre versiones, mezcla de idiomas en el bloque de razonamiento y ausencia de vision en este paquete concreto.
+Su relevancia es limitada pero informativa: se trata de un snapshot canario congelado (`canary-20261213`) que documenta la evolución de métricas internas de calidad en japonés durante el RL online. No hay resultados de benchmarks públicos independientes y el repositorio está marcado como archivado, con una línea de previsualización posterior (`Preview-JA1.0`) en preparación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con capas PLE de n-gramas |
-| Parametros totales | 55.518.000.128 (35B nucleo + ~20B PLE) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 3-bit (AnyuLabs-KLC, ~3.99 bpw); existe variante MLX-2bit-24GB supeditada a validacion |
-| Idiomas soportados | Japones (principal); el modelo base Qwen4 soporta otros idiomas, pero el ajuste esta orientado a ja |
+| Arquitectura | Transformer MoE (Qwen4, `qwen4_exp`) con capas PLE (Per-Layer Embeddings) |
+| Parámetros totales | 35B (núcleo) + ~20B en capas PLE; el recuento de parámetros no está verificado |
+| Parámetros activos | 3B |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | MLX 3-bit (perfil AnyuLabs-KLC, ~3,99 bpw efectivos) |
+| Idiomas soportados | Japonés (`ja`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, 6 shards) |
+| Formato de pesos | Safetensors (6 shards, librería `mlx`), 25,85 GiB totales |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts con un nucleo de aproximadamente 35B parametros y capas adicionales PLE (Per-Layer Embeddings) de n-gramas que anaden unos 20B parametros. En BF16 el conjunto completo pesa aproximadamente 106 GiB, lo que da idea de la magnitud del modelo original. La variante aqui descrita aplica cuantizacion MLX de 3 bits con calibracion Kullback-Leibler (AnyuLabs-KLC), que preserva la precision de las rutas de inferencia criticas frente a una cuantizacion uniforme de baja profundidad de bits.
+El modelo parte de `Qwen/Qwen4-35B-A3B`, una arquitectura MoE con 35B parámetros totales y 3B activos. La model card indica que la arquitectura base incorpora capas Layer-2 N-gram PLE de aproximadamente 20B parámetros adicionales, lo que eleva el tamaño en BF16 a unos 106 GiB. En esta versión MLX, las PLE están integradas en los shards de pesos, por lo que no hace falta un fichero `--ple` externo como en la versión GGUF.
 
-El post-entrenamiento de AnyuLabs se centra en japones: literatura, conversacion diaria, keigo empresarial, explicaciones tecnicas y salida de razonamiento. Segun la model card, el checkpoint se basa en un proceso de aprendizaje por refuerzo online continuo, cuyos pasos y trayectorias acumuladas se documentan en el historial de tags rodantes del repositorio (no reproducidos aqui). El paquete incluye el chat template con soporte de modo thinking y niveles de esfuerzo de razonamiento (`low`, `high`, `xhigh`, `off`). No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El post-entrenamiento se realizó mediante un pipeline de refuerzo online continuo (AnyuSDK) sobre el modelo base oficial, acumulando 3.273 pasos y 52.368 trayectorias on-policy hasta el snapshot `canary-20261213`. La cuantización emplea AnyuLabs-KLC, una estrategia de calibración por divergencia KL que preserva la precisión de las rutas de inferencia críticas frente a la cuantización uniforme de baja precisión. La model card reporta mejoras internas en la tasa de validación de código, matemáticas y formato (del 94,6% al 98,1%), en la retención de estado multiturno (del 90,5% al 95,0%) y una reducción del 84,1% en el índice de contaminación por caracteres no japoneses, aunque estas cifras provienen de validadores automáticos internos y no de benchmarks públicos.
 
 ## Capacidades
 
-- Generacion de texto en japones con registro conversacional, literario y empresarial (keigo).
-- Razonamiento con modo thinking configurable mediante `enable_thinking` y `reasoning_effort`.
-- Generacion de codigo (la model card menciona pruebas unitarias en Python superadas en el smoke test).
-- Calculo matematico basico y memoria multi-turno en conversaciones.
-- Tool use / function calling (etiqueta `tool-use` en el repositorio).
-- Capacidades multilingues limitadas: el ajuste esta orientado a japones y se han observado filtraciones de lexico chino en algunas salidas.
-- Texto unicamente: este paquete MLX no incluye codificador visual; para imagen hay que usar la variante GGUF con `mmproj` o el Mainline BF16.
+- Generación de texto conversacional en japonés, con énfasis en eliminar mezclas de otros idiomas y caracteres corruptos.
+- Razonamiento de múltiples pasos y conversaciones multiturno con retención de estado (la model card reporta un 95,0% en su validación interna de 16 turnos).
+- Generación de código y verificación de formato, con una tasa de validación interna del 98,1% en código, matemáticas y formato.
+- Soporte de tool use / function calling, según las etiquetas del repositorio (`tool-use`, `coding`, `conversational`).
+- Capacidades multilingües limitadas al japonés como idioma declarado; el entrenamiento RL buscó reducir la contaminación de otros idiomas.
+- Modo texto exclusivamente: no hay codificador visual en este paquete; para imagen hay que usar la variante GGUF con `mmproj` o la versión BF16.
 
 ## Casos de uso
 
-- Asistencia conversacional en japones para atencion al cliente: el modelo maneja registro formal (keigo) y conversaciones multi-turno, adecuado para respuestas automatizadas en soporte de nivel 1 con supervision humana.
-- Generacion de documentacion tecnica en japones: puede redactar explicaciones y guias, aunque la model card advierte de abuso de encabezados Markdown y truncamientos cerca del limite de salida, por lo que conviene post-procesar.
-- Prototipado en Apple Silicon: desarrolladores con Mac de 48 GB o mas pueden ejecutar el modelo localmente con `mlx-lm` para experimentar con un MoE de gran tamano sin GPU dedicada.
-- Evaluacion de tecnicas de cuantizacion: util como caso de estudio de KLC frente a cuantizacion uniforme de 3 bits en modelos MoE con capas PLE.
-- Generacion de codigo asistida en entornos locales: el modelo supera pruebas unitarias basicas de Python y admite tool calling, lo que permite integrarlo en flujos de autocompletado o generacion de tests en maquinas Apple.
-- Investigacion en ajuste fino multilingue: sirve como referencia de como un post-entrenamiento en japones sobre un base multilingue afecta a la mezcla de idiomas y a la coherencia del razonamiento.
-- Experimentacion con modos de razonamiento: los niveles `low`/`high`/`xhigh` permiten estudiar el equilibrio entre latencia y calidad en tareas de razonamiento multi-paso.
+- Atención al cliente en japonés: el modelo puede gestionar conversaciones multiturno con retención de estado, adecuado para soporte de primer nivel donde la pureza lingüística en japonés es crítica y se dispone de hardware Apple Silicon con 48 GB o más.
+- Asistentes de código en japonés: con soporte de tool calling y una tasa de validación interna alta en código y formato, puede integrarse en flujos de revisión o generación de fragmentos en repositorios con documentación en japonés.
+- Evaluación de técnicas de cuantización: al ser un checkpoint canario con métricas internas documentadas por intervalo de entrenamiento, sirve para estudiar el impacto de la cuantización MLX 3-bit KLC frente a BF16 o GGUF IQ3_S en tareas japonesas.
+- Prototipado local en Apple Silicon: para desarrolladores con Mac de 48 GB o más que quieran probar un MoE de 35B en local sin depender de GPUs NVIDIA, usando `mlx-lm`.
+- Investigación en RL online: el repositorio documenta la evolución de métricas por intervalos de pasos, útil como referencia metodológica para estudiar dinámicas de refuerzo continuo en modelos MoE.
+- Generación de texto japonés con restricciones de pureza lingüística: escenarios donde se penaliza la mezcla de inglés u otros idiomas en la salida, como documentación técnica o contenidos editoriales en japonés.
+- Referencia de reproducibilidad: el tag `canary-20261213` y los shards archivados permiten reproducir exactamente el estado del modelo para auditoría de resultados internos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona pruebas de humo (smoke tests) cualitativas sobre conversacion diaria, literatura, keigo, calculo matematico, memoria multi-turno, pruebas unitarias de Python, modo thinking y comprobaciones basicas de seguridad, sin cifras.
+No se han publicado resultados de benchmarks públicos (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card solo incluye métricas de validadores internos del bucle de RL online y de un conjunto de validación japonés fijo, comparando el modelo base en Q8_0 con las etapas de RL en la variante GGUF IQ3_S:
+
+| Métrica interna | Base Q8_0 | Canary final (GGUF IQ3_S) |
+|---|---|---|
+| Tasa de respuesta limpia en 16 turnos | 50,0% (8/16) | No disponible en el extracto |
+| Tasa de respuesta limpia en validación puntual | 15,0% (3/…) | No disponible en el extracto |
+| Validación de código, matemáticas y formato | 94,6% (inicio RL) | 98,1% |
+| Retención de estado multiturno | 90,5% (inicio RL) | 95,0% |
+| Índice de contaminación no japonesa | 67,4 (referencia extendida) | 10,7 (-84,1%) |
+
+Estos datos son internos, no comparables con benchmarks estándar y no deben interpretarse como rendimiento absoluto frente a otros modelos.
 
 ## Requisitos de hardware
 
-- Memoria unificada recomendada: 48 GB o mas para contexto corto-medio; 36 GB solo para contextos cortos y cerrando aplicaciones en segundo plano.
-- 32 GB no recomendado: el limite de Metal Wired Memory (~21-24 GiB) se supera solo con los pesos, provocando OOM o swap intenso. En ese caso se sugiere la variante GGUF `IQ2_XS` con PLE en CPU.
-- Tamano en disco: 25.85 GiB (6 shards safetensors).
-- GPU: exclusivamente Apple Silicon (Metal) via `mlx-lm`; no aplica a CUDA.
-- Despliegue: libreria `mlx` / `mlx-lm`; no hay soporte nativo para vLLM, TGI ni llama.cpp en este paquete (para llama.cpp existe la variante GGUF).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada: 48 GB o más recomendados para inferencia con KV cache y buffers; 36 GB solo para contextos cortos o medios; 32 GB no recomendado por superar el límite de Metal Wired Memory (~21-24 GiB).
+- GPU recomendadas: Apple Silicon con memoria unificada de 48 GB o más (series M con configuración de gama alta). No está pensado para GPUs NVIDIA; para esas plataformas habría que usar la variante GGUF.
+- Cabe en GPU de consumo: sí, en Mac con 48 GB o más; en 36 GB con restricciones; no en 32 GB.
+- Opciones de despliegue: `mlx-lm` (librería declarada). Para GGUF, la variante hermana `Canary-JA-GGUF` con `IQ2_XS` o `IQ3_S`. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-AnyuLabsCanary-JA-MLX-3bit | 55.518.000.128 (MoE + PLE) | no disponible | MLX safetensors 3-bit | Apache 2.0 | Snapshot Canary, solo texto, japones |
-| Qwen4-35B-A3B-AnyuLabsEdition1.0 (BF16) | mismo base | no disponible | safetensors BF16 | Apache 2.0 | Version estable Mainline, ~106 GiB |
-| Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-3bit | mismo base | no disponible | MLX safetensors 3-bit | Apache 2.0 | Version estable MLX del mismo ajuste |
-| Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF | mismo base | no disponible | GGUF (incluye mmproj) | Apache 2.0 | Variante GGUF con vision y PLE externo |
+| Qwen4-35B-A3B-AnyuLabsCanary-JA-MLX-3bit | 35B totales / 3B activos + ~20B PLE | No disponible | Apache 2.0 | MLX safetensors 3-bit | Archivado, 47 descargas |
+| Qwen4-35B-A3B-AnyuLabsEdition1.0 (BF16) | 35B / 3B + PLE | No disponible | Apache 2.0 | Safetensors BF16 | Activo, mainline |
+| Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-3bit | 35B / 3B + PLE | No disponible | Apache 2.0 | MLX 3-bit | Activo, mainline |
+| Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF | 35B / 3B + PLE | No disponible | Apache 2.0 | GGUF (IQ2_XS, IQ3_S) | Archivado, con mmproj |
+| Qwen4-35B-A3B-AnyuLabsCanary-KO-MLX-3bit | 35B / 3B + PLE | No disponible | Apache 2.0 | MLX 3-bit | Archivado, coreano |
+
+No se dispone de datos de benchmarks públicos para establecer comparaciones de rendimiento con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental Canary: la calidad puede fluctuar o retroceder entre snapshots; para uso estable se recomienda la linea Mainline (Edition1.0).
-- Mezcla de ingles y japones dentro del bloque de razonamiento en modo thinking.
-- Filtracion ocasional de lexico chino y giros o neologismos poco naturales en dialogos libres y creativos.
-- Tendencia a abusar de encabezados Markdown en respuestas tecnicas largas, truncamiento cerca del limite de salida y bucles de repeticion ocasionales (colapso de tokens).
-- Errores de calculo numerico fino al final de conversaciones largas.
-- Con `presence_penalty = 0.0` pueden aparecer repeticiones de signos (por ejemplo, puntos suspensivos consecutivos) en ciertas semillas.
-- No incluye vision en este paquete; requiere la variante GGUF con `mmproj` o el Mainline BF16 para imagen.
-- Uso previsto exclusivamente experimental y de evaluacion; la model card desaconseja produccion y ambititos de alto riesgo (medico, legal, financiero, seguridad) sin verificacion humana.
-- La licencia Apache 2.0 no impone restricciones adicionales de campo de uso, pero el autor emite una advertencia tecnica y descargo de responsabilidad sobre los riesgos de uso.
+- Repositorio archivado: no habrá nuevas actualizaciones ni mantenimiento; para uso estable se recomienda la versión `AnyuLabsEdition1.0` (BF16 o MLX 3-bit).
+- Checkpoint experimental: la model card lo describe como AS IS, sin garantías de idoneidad, exactitud ni ausencia de defectos, y desaconseja su uso en producción, en ámbitos sanitarios, legales, financieros o de seguridad, y en sistemas automatizados sin supervisión humana.
+- Riesgo de alucinación y de código defectuoso: la propia model card advierte de posibles errores, alucinaciones y vulnerabilidades en el código generado.
+- Idioma: declarado solo para japonés; el rendimiento en otros idiomas no está garantizado y el entrenamiento RL penalizó explícitamente la mezcla de idiomas.
+- Sin visión: este paquete no incluye codificador visual; para imagen hay que usar la variante GGUF con `mmproj` o la BF16.
+- Requisitos de memoria estrictos: 32 GB de memoria unificada no es viable; 36 GB presenta poco margen frente al límite de Metal Wired Memory.
+- Longitud de contexto no documentada: no se puede planificar el despliegue en función de la ventana real sin verificar la configuración del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero la model card añade una advertencia técnica y un descargo de responsabilidad que no modifican la licencia; el usuario asume la responsabilidad de validar las salidas.
+- Métricas de calidad internas: las cifras reportadas provienen de validadores propios y no de benchmarks públicos, por lo que no son comparables con evaluaciones estándar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-MLX-3bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Mainline BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
-- Mainline MLX-3bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-3bit
-- Canary JA GGUF (con mmproj): https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF
-- Canary KO GGUF: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-GGUF
-- Discusiones del repositorio: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-MLX-3bit/discussions
+- Versión mainline BF16: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0
+- Versión mainline MLX 3-bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsEdition1.0-MLX-3bit
+- Variante GGUF con mmproj: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-GGUF
+- Variante coreana MLX 3-bit: https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-KO-MLX-3bit
+- Perfil del autor: https://huggingface.co/AnyuLabs

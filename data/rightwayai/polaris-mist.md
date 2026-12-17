@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Polaris-Mist es un modelo de token-classification especializado en redaccion semantica de informacion sensible, desarrollado por RightWay AI Research. A diferencia de los pipelines hibridos basados en expresiones regulares o los taggers ligeros, este modelo detecta 12 categorias criticas para empresas (D12) en un unico pase forward seguido de decodificacion Viterbi, sin regexes, listas negras ni filtros heurísticos en tiempo de inferencia. Esta disenado para cubrir no solo PII convencional (nombre, telefono, email, direccion, identificadores) sino tambien secretos comerciales contextuales y cuasi-identificadores.
+Polaris-Mist-1B es un modelo de etiquetado de tokens (token classification) publicado por RightWayAI bajo licencia Apache 2.0, disenado como pasarela de privacidad reversible para flujos de trabajo empresariales con LLM en la nube y agentes autonomos. Se construye sobre el encoder bidireccional jhu-clsp/ettin-encoder-1b (arquitectura ModernBertModel) de 1.000 millones de parametros y 8.192 tokens de contexto nativo, y anade una capa CRF lineal de cadena con 49 etiquetas BIOES para detectar y redactar informacion personal identificable (PII), credenciales activas y clausulas comerciales sensibles.
 
-La arquitectura es no autorregresiva: combina una pre-tokenizacion aislada por puntuacion, contextualizacion bidireccional y un CRF de cadena lineal exacto con 49 etiquetas BIOES. El repositorio ocupa 4.2 GB y el modelo opera en 4.51 GiB de VRAM en BF16, con latencias declaradas de 9 a 15 ms por documento con batch de 8. Soporta seis idiomas (ingles, chino, aleman, frances, espanol y japones) y se distribuye bajo licencia Apache 2.0.
+El problema que aborda es la fuga de datos sensibles cuando se envian prompts a servicios LLM externos: en lugar de bloquear la peticion, el modelo sustituye las entidades sensibles por marcadores reversibles que se restauran localmente en la respuesta, manteniendo la utilidad de la tarea. Segun la model card, redacta en 14 ms con lote de 8 y 2,2 GiB de VRAM en BF16, y reduce la exposicion de secretos en la salida de red del 100,0% al 0,9% en repositorios empresariales de prueba.
 
-Su relevancia actual radica en el tratamiento de secretos empresariales como los acuerdos de nivel de servicio, los suelos de precios o las clausulas de fusiones y adquisiciones, que los sistemas de PII clasicos no cubren. Ademas, el autor declara cero falsos positivos sobre identificadores tecnicos benignos (SHAs de git, digests Docker, hashes de compilador), un problema recurrente en entornos de CI/CD.
+Su relevancia actual radica en que combina deteccion multilingue (ingles, chino, aleman, frances, espanol, japones), normalizacion Unicode UTS #39 de doble vista contra homoglifos y separadores de ancho cero, y calibracion de riesgo Viterbi que distingue codigo de prosa. Todo ello con pesos abiertos, sin necesidad de trust_remote_code y compatible con transformers 4.48 y 5.x.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional no autorregresivo con CRF de cadena lineal (49 etiquetas BIOES) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el autor reporta ejecucion en BF16) |
-| Idiomas soportados | en, zh, de, fr, es, ja, multilingual |
+| Arquitectura | Encoder bidireccional ModernBertModel (base jhu-clsp/ettin-encoder-1b) con capa CRF lineal de cadena y 49 etiquetas BIOES |
+| Parametros totales | 1.000 millones (1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens nativos |
+| Tipos de cuantizacion | No disponible (la model card solo menciona BF16 en inferencia) |
+| Idiomas soportados | Ingles, chino, aleman, frances, espanol, japones y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Formato de pesos | safetensors (tamano del repo: 2,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-Polaris-Mist es un modelo de prediccion estructurada no autorregresivo. El pipeline consta de tres etapas: una pre-tokenizacion aislada por puntuacion (denotada como R_iso en la model card), una fase de contextualizacion bidireccional sobre las representaciones resultantes y una capa CRF de cadena lineal exacta con 49 etiquetas en formato BIOES que resuelve la secuencia mediante Viterbi. Esta combinacion permite etiquetar spans de forma coherente sin generacion autoregresiva, lo que explica las latencias bajas declaradas (9-15 ms por documento con batch de 8).
+El modelo emplea un encoder bidireccional ModernBertModel de 1.000 millones de parametros con ventana de 8.192 tokens, sobre el que se anade una capa CRF lineal de cadena restringida a 49 etiquetas BIOES para el etiquetado de secuencias. La decodificacion no es independiente por token, sino que resuelve la secuencia completa mediante Viterbi con una calibracion de riesgo bidimensional que pondera codigo frente a prosa. Ademas, incorpora un normalizador Unicode UTS #39 de doble vista que preserva el texto original sin modificar y permite recuperar caracteres sensibles ofuscados con homoglifos cirilicos, separadores de ancho cero y caracteres de ancho completo o matematicos.
 
-El modelo cubre 12 categorias sensibles (D12): name, phone, email, address, id, order, account, credential, organization, contract, trade_secret y quasi_identifier. Las dos ultimas son las mas diferenciales: trade_secret captura clausulas dependientes de contexto como suelos de precios o limites de fusiones, y quasi_identifier detecta spans que permiten reidentificacion. El autor no detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; se trata de un modelo discriminativo, por lo que el ajuste por preferencias no seria el mecanismo habitual.
+La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset; unicamente referencia el conjunto de evaluacion RightWayAI/Polaris-Mist-Suite-F y el articulo arXiv:2612.00074v3. No se menciona el uso de RLHF ni DPO, lo cual es coherente con un modelo discriminativo de etiquetado de tokens. Entre las innovaciones tecnicas destacables figuran la restauracion local en una sola pasada de las respuestas autorizadas, la correferencia sin estado para entornos multi-servidor y la deteccion de secretos y clausulas comerciales de varias frases.
 
 ## Capacidades
 
-- Deteccion y redaccion de PII convencional: nombre, telefono, email, direccion, identificadores, numeros de pedido y de cuenta, credenciales y organizaciones.
-- Deteccion de secretos comerciales contextuales (trade_secret): suelos de precios, limites de fusiones y adquisiciones, formulas propietarias.
-- Deteccion de cuasi-identificadores (quasi_identifier) que permiten reidentificacion.
-- Redaccion reversible: el pipeline devuelve texto redactado con marcadores del tipo [CONTRACT_e0] que permiten reconstruir el original.
-- Discriminacion de identificadores tecnicos benignos: distingue claves API reales de SHAs de git, digests Docker sha256, hashes de compilador, SKUs y payloads de inyeccion de prompt (0/29 falsos positivos negativos declarados).
-- Multilingue en seis idiomas (en, zh, de, fr, es, ja) y evaluacion multilingue en piimb.
-- Prediccion estructurada en un unico pase forward con decodificacion Viterbi.
-- No se declara soporte de tool calling, agentes ni modos de razonamiento; es un modelo de etiquetado, no generativo.
+- Deteccion y redaccion de PII en texto multilingue (nombres, direcciones, identificadores, datos financieros).
+- Deteccion de credenciales activas y secretos en codigo y configuraciones.
+- Identificacion de clausulas comerciales sensibles de varias frases (trade secrets).
+- Pseudonimizacion reversible: sustitucion por marcadores que se restauran localmente en la respuesta.
+- Normalizacion Unicode de doble vista frente a ofuscacion con homoglifos, separadores de ancho cero y caracteres de ancho completo.
+- Calibracion de riesgo Viterbi que distingue codigo de prosa para reducir falsos positivos en codigo limpio.
+- Correferencia sin estado entre multiples servidores.
+- Integracion como pasarela de privacidad en agentes de programacion (Claude Code, OpenAI Codex CLI, Cursor, Google Antigravity) mediante hooks silenciosos.
+- Exportacion de certificados de cumplimiento firmados (`mist report --ciso`).
+- Soporte de seis idiomas: ingles, chino, aleman, frances, espanol y japones, ademas de capacidad multilingue general.
 
 ## Casos de uso
 
-- Redaccion de documentos legales antes de compartirlos con terceros: el modelo identifica clausulas de contratos (contract), organizaciones y secretos comerciales (trade_secret) en un solo pase, lo que permite anonimizar borradores de MSA o acuerdos de fusiones sin exponer suelos de precios ni limites economicos.
-- Cumplimiento de privacidad en pipelines de datos: integrado como etapa previa al almacenamiento o al envio a un LLM de terceros, redacta PII de forma reversible, de modo que el texto original puede recuperarse desde el vault si es necesario.
-- Saneamiento de logs y trazas de aplicaciones: al no disparar falsos positivos sobre SHAs de git ni digests Docker, puede aplicarse sobre logs de CI/CD sin enmascarar identificadores de build legitimos.
-- Preparacion de datasets para entrenamiento: elimina PII y cuasi-identificadores de corpus multilingues (en, zh, de, fr, es, ja) antes de publicarlos o usarlos en ajuste fino.
-- Atencion al cliente y soporte: redacta conversaciones multi-turno que contienen emails, telefonos y numeros de pedido antes de enviarlas a sistemas de analitica o de QA.
-- Deteccion de fugas de credenciales en repositorios y correos: distingue claves API reales de hashes benignos, lo que reduce el ruido en alertas de seguridad.
-- Gateways de seguridad on-premise: el autor ofrece una edicion Pro con gateway Rust HTTP/gRPC y vault de tokens con estado para despliegues en air-gapped; la version abierta puede integrarse como microservicio de redaccion en arquitecturas internas.
+- **Pasarela de privacidad para agentes de programacion**: el modelo intercepta los prompts que Claude Code o Codex envian a la nube, redacta secretos y PII, y restaura la respuesta localmente, de modo que el agente opera sin modificaciones y sin exponer credenciales en la salida de red.
+- **Cumplimiento DLP en entorno empresarial**: se integra en pipelines de data loss prevention para clasificar y redactar documentos antes de su envio a servicios LLM externos, con deteccion de clausulas comerciales y secretos en repositorios multi-archivo.
+- **Anonimizacion reversible para atencion al cliente**: los datos personales de los clientes se pseudonimizan antes de pasar por el LLM en la nube y se restauran en la respuesta final, manteniendo la calidad de la conversacion multi-turno con hasta 8.192 tokens de contexto.
+- **Proteccion frente a inyeccion de prompts y exfiltracion**: la calibracion de riesgo y la deteccion de secretos bloquean intentos de exfiltracion en repositorios adversariales, segun los resultados de la model card (100% de exfiltracion por inyeccion bloqueada).
+- **Evaluacion de codigo en CI/CD**: el modelo puede ejecutarse como paso previo al envio de diffs o issues a servicios externos, con 0 falsos positivos en 100 muestras de codigo limpio (Code-Neg-100) y sin residuos de marcadores en los diffs.
+- **Normalizacion de texto ofuscado en auditorias de seguridad**: su normalizador UTS #39 de doble vista recupera entre el 89% y el 94% de la recall de caracteres sensibles bajo homoglifos cirilicos y separadores de ancho cero, util para analizar intentos de evasion.
+- **Despliegue en portatiles Apple Silicon o CPU**: con 2,2 GiB de VRAM en BF16 y 14 ms por lote de 8, es viable ejecutarlo localmente en MPS, CUDA o CPU sin GPU dedicada de gran tamano.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente; metrica Span F1 con IoU >= 0.50):
+| Benchmark | Polaris-Mist-1B | OpenAI Privacy Filter | Perplexity PII-Tracer | Fastino GLiNER2-PII |
+|---|---|---|---|---|
+| Suite F (fuga en documentos empresariales, menor es mejor) | 30,7%–42,7% | 80,0% | 98,7% | 97,3% |
+| Code-Neg-100 (falsos positivos en codigo limpio) | 0/100 | no disponible | no disponible | no disponible |
+| SWE-bench Verified (50 issues, Codex CLI) | 44/50 (88,0%) | no disponible | no disponible | no disponible |
+| Repos empresariales (120 comprobaciones ciegas) | 120/120 (100%) | no disponible | no disponible | no disponible |
+| Exposicion de secretos en salida de red | 0,9% (0,0% en 11 de 12 repos) | no disponible | no disponible | no disponible |
+| Recall de caracteres sensibles bajo evasion Unicode | 89%–94% | no disponible | no disponible | no disponible |
+| QA sin fugas en doble nube (GW-80 / SF-50 / HM-40) | 91,9% / 85,0% / 77,5%–80,0% | no disponible | no disponible | no disponible |
 
-| Sistema | VRAM BF16 | Nemotron-PII test (F1 / latencia) | Gretel EN test (F1 / latencia) | piimb Multilang test (F1 / latencia) | Suite D comun (F1 / negFP) | Suite E OOD (F1 / negFP) |
-|---|---|---|---|---|---|---|
-| Microsoft Presidio | CPU | 0.6417 / 22.2 ms | 0.4806 / 12.6 ms | 0.4153 / 14.4 ms | 0.5231 / 11/19 | 0.3475 / 8/9 |
-| Piiranha-v1 (280M) | 1.1 GiB | 0.7073 / 21.3 ms | 0.4880 / 17.4 ms | 0.8151 / 18.7 ms | 0.3961 / 10/19 | 0.4095 / 3/9 |
-| GLiNER-multi-PII-v1 | 1.8 GiB | 0.7172 / 21.8 ms | 0.6601 / 18.5 ms | 0.7511 / 19.5 ms | 0.7878 / 16/19 | 0.7157 / 5/9 |
-| Polaris-Mist (este repo) | 4.51 GiB | 0.9208 / 14.7 ms | 0.8985 / 13.6 ms | 0.8780 / 9.4 ms | 1.0000 / 0/19 | 0.9942 / 0/9 |
-| Polaris-Mist Pro (empresa) | 15.16 GiB | 0.9251 / 42.5 ms | 0.9066 / 59.3 ms | 0.8995 / 26.9 ms | 0.9990 / 0/19 | 0.9934 / 0/9 |
-
-Ademas, el autor declara para la edicion Pro un 81.2 % de Strict EM y un 99.56 % de Character Recall en Suite E. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible, lo que es coherente con la naturaleza discriminativa del modelo.
+La model card tambien menciona resultados de Polaris-Mist-8B (17,3%–22,7% en Suite F y 97%–98% de recall bajo evasion Unicode), pero no se dispone de datos completos de ese modelo en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4.51 GiB en BF16 para la version abierta; la edicion Pro requiere 15.16 GiB.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GiB de VRAM para la version abierta; A100 o H100 para despliegues de alto throughput con la edicion Pro.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GiB o mas (RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores). En 6 GiB puede requerir cuantizacion, aunque el autor no documenta formatos de cuantizacion.
-- Opciones de despliegue: el SDK oficial se instala via pip desde el repositorio de GitHub (polaris_mist.PolarisMistPipeline). No se documenta soporte explicito para vLLM, llama.cpp, Ollama o TGI; al ser un modelo de token-classification con CRF, el despliegue tipico seria un servidor de inferencia PyTorch propio. La edicion Pro ofrece gateway Rust HTTP/gRPC.
-- Latencia y throughput: 9-15 ms por documento con batch de 8 segun el autor; 14.7 ms en Nemotron-PII, 13.6 ms en Gretel EN y 9.4 ms en piimb multilingue.
+- VRAM estimada: 2,2 GiB en BF16 para inferencia con lote de 8.
+- GPU recomendadas: cualquier GPU CUDA con al menos 3 GB de VRAM; tambien funciona en Apple Silicon via MPS y en CPU.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores, y en Mac con chip Apple Silicon.
+- Opciones de despliegue: inferencia nativa con transformers (>= 4.48 y 5.x) y trust_remote_code=False; la libreria polaris-mist; CLI `polaris-mist` instalable via uv; instalador de una linea para macOS y Linux; SDK de Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 14 ms por lote de 8 y 44 ms por documento individual en el hardware de referencia del autor; no se especifica la GPU exacta utilizada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | VRAM BF16 | F1 Nemotron-PII | F1 Gretel EN | F1 piimb | Licencia |
-|---|---|---|---|---|---|---|
-| Polaris-Mist | no disponible | 4.51 GiB | 0.9208 | 0.8985 | 0.8780 | Apache 2.0 |
-| Piiranha-v1 | 280M | 1.1 GiB | 0.7073 | 0.4880 | 0.8151 | no disponible en la informacion |
-| GLiNER-multi-PII-v1 | no disponible | 1.8 GiB | 0.7172 | 0.6601 | 0.7511 | no disponible en la informacion |
-| Microsoft Presidio | basado en reglas | CPU | 0.6417 | 0.4806 | 0.4153 | no disponible en la informacion |
+| Modelo | Parametros | Contexto | Suite F (fuga) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Polaris-Mist-1B | 1B | 8.192 | 30,7%–42,7% | Apache 2.0 | Pesos abiertos en Hugging Face |
+| OpenAI Privacy Filter | no disponible | no disponible | 80,0% | no disponible | no disponible |
+| Perplexity PII-Tracer | no disponible | no disponible | 98,7% | no disponible | no disponible |
+| Fastino GLiNER2-PII | no disponible | no disponible | 97,3% | no disponible | no disponible |
 
-Polaris-Mist supera a las alternativas en las tres suites declaradas, a costa de un mayor consumo de VRAM (4.51 GiB frente a 1.1-1.8 GiB de los taggers ligeros) y de no cubrir el caso de uso basado en CPU de Presidio. La edicion Pro, con 15.16 GiB, ofrece mejoras marginales en F1 y cobertura empresarial adicional (vault de tokens, gateway Rust).
+Los tres modelos comparables se citan en la model card como lineas base de DLP; no se dispone de sus parametros, contexto ni licencia en la informacion proporcionada. Polaris-Mist-8B, del mismo autor, reduce la fuga a 17,3%–22,7% en Suite F, pero tampoco se detallan sus especificaciones completas.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks estan declarados por el autor y no han sido verificados de forma independiente (verified: false en el model-index).
-- No se documentan sesgos conocidos ni auditorias de equidad; al operar sobre PII, un sesgo en la deteccion de nombres podria infrarrepresentar ciertos grupos demograficos.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos negativos en spans ambiguos o de falsos positivos en dominios muy alejados del entrenamiento (OOD).
-- La longitud de contexto no esta disponible, lo que dificulta planificar documentos largos; se desconoce el comportamiento en truncamientos.
-- El soporte de espanol esta declarado, pero no se ofrecen metricas especificas por idioma mas alla de la suite multilingue piimb.
-- La licencia Apache 2.0 permite uso comercial, pero las capacidades avanzadas de produccion (vault reversible con estado, gateway Rust, air-gapped) se reservan a la edicion Pro de pago.
-- El modelo no es generativo: no admite tool calling, agentes ni razonamiento multi-paso; cualquier expectativa en ese sentido es incorrecta.
-- El SDK se distribuye via instalacion desde GitHub (pip install git+...), no como paquete en PyPI, lo que anade dependencia del repositorio y de su mantenimiento.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo de etiquetado entrenado sobre un dataset propio (Suite F), su comportamiento fuera de esa distribucion no esta garantizado.
+- Riesgo de alucinacion: al ser un modelo discriminativo de etiquetado de tokens, no genera texto libre; el riesgo principal es de falsos positivos o falsos negativos en la deteccion, no de alucinacion generativa.
+- Limitaciones de contexto o idioma: la ventana es de 8.192 tokens; el soporte multilingue se limita a los seis idiomas declarados y a capacidad multilingue general, sin datos de rendimiento por idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los servicios asociados (API en la nube, certificados CISO, vocabulario personalizado) que pueden tener terminos propios.
+- Caveats para produccion: las cifras de rendimiento (14 ms, 0,9% de exposicion) provienen de la model card del autor y no se han verificado de forma independiente; el modelo requiere la libreria polaris-mist o transformers >= 4.48; la cuantizacion no esta documentada; el repositorio tiene 0 descargas en el momento de la consulta, lo que sugiere adopcion temprana y poca validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RightWayAI/Polaris-Mist
-- Paper (arXiv): https://arxiv.org/abs/2612.00074
-- Demo interactiva en HF Spaces: https://huggingface.co/spaces/RightWayAI/Polaris-Mist-Demo
+- Articulo arXiv: https://arxiv.org/abs/2612.00074
+- PDF del articulo: https://arxiv.org/pdf/2612.00074
+- Pagina del paper en Hugging Face: https://huggingface.co/papers/2612.00074
+- Dataset Suite F: https://huggingface.co/datasets/RightWayAI/Polaris-Mist-Suite-F
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/RightWayAI/Polaris-Mist-Demo
 - Repositorio GitHub: https://github.com/RightWayAI-Inc/Polaris-Mist
-- API Playground: https://getpolaris.us/mist/api/
-- Sitio web del autor: https://rightway.ai
+- Pagina del proyecto: https://getpolaris.us/mist/
+- Instalador de una linea: https://getpolaris.us/mist/install
+- API en la nube: https://getpolaris.us/mist/api/
+- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-1b

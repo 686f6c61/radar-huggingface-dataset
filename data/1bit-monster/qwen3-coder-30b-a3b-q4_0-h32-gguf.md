@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Qwen3-Coder-30B-A3B-Q4_0-H32-GGUF es una cuantización experimental del modelo Qwen3-Coder-30B-A3B-Instruct desarrollada por el usuario independiente 1bit-MONSTER. No se trata de un modelo nuevo, sino de una conversión a GGUF Q4_0 en la que las matrices de atención y los expertos enrutados del MoE han sido rotadas mediante una transformada de Walsh-Hadamard de 32 puntos. El objetivo es habilitar el cálculo W4A4 (pesos de 4 bits por activaciones de 4 bits) en las unidades matriciales de las GPU AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S) a través del motor propio del autor, denominado 1bit engine.
+Qwen3-Coder-30B-A3B-Q4_0-H32-GGUF es una cuantizacion experimental en formato GGUF del modelo Qwen3-Coder-30B-A3B-Instruct, publicada por el usuario 1bit-MONSTER. Se trata de un archivo Q4_0 en el que las matrices de pesos (incluidos los expertos del bloque MoE) han sido rotadas mediante una transformada de Walsh-Hadamard de 32 puntos, con el objetivo de ejecutar multiplicaciones 4-bit x 4-bit (W4A4) en las unidades matriciales de la GPU Radeon 8060S integrada en el AMD Strix Halo (Ryzen AI Max+ 395) a traves del motor 1bit.
 
-El modelo hereda del original una arquitectura Mixture-of-Experts con 30.532.122.624 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token, orientada a generación de código, razonamiento agéntico y uso de herramientas. La rotación Hadamard reduce la magnitud de los valores atípicos en las activaciones, lo que permite cuantizar estas a 4 bits con una degradación menor que la de un Q4_0 sin rotar, aunque el propio autor advierte que el resultado queda por debajo de su umbral de calidad (91,5 % de coincidencia en el token top-1 frente a Q8_0, frente al 95 % exigido).
+El modelo base Qwen3-Coder-30B-A3B-Instruct es un transformer MoE de 30.532.122.624 parametros totales y aproximadamente 3.300 millones activos por token, orientado a generacion de codigo, agentes y tool calling. La rotacion Hadamard busca reducir el error de cuantizacion de activaciones a 4 bits, mejorando la precision respecto a un Q4_0 sin rotar a cambio de una velocidad de prompt-processing muy superior.
 
-La relevancia del artefacto es acotada y muy específica: es un experimento de velocidad para procesamiento de prompts largos en hardware Strix Halo, no una opción de calidad. Solo funciona correctamente con la compilación ROCm reducida del 1bit engine; llama.cpp estándar carga el archivo pero produce cálculos incorrectos. Para uso general se recomienda un GGUF de 5 bits o superior del modelo base.
+Es relevante ahora como registro de un experimento de rendimiento W4A4, no como una opcion de calidad: el propio autor advierte que el archivo queda por debajo de su umbral de calidad (91,5 % de coincidencia top-1, KLD medio 0,048 en la ruta int8 exacta) y que el motor 1bit ya no carga este formato H32 desde el PR engine#306 (5 de octubre de 2026). Ademas, llama.cpp estandar carga los pesos pero produce resultados incorrectos porque estan rotados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), base Qwen3-Coder; pesos rotados con Walsh-Hadamard de 32 puntos |
+| Arquitectura | Transformer MoE (base: Qwen3-Coder-30B-A3B-Instruct) |
 | Parametros totales | 30.532.122.624 |
-| Parametros activos | Aproximadamente 3.000 millones (variante A3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | Q4_0 rotado en proyecciones de atencion y expertos enrutados (336 tensores); embedding Q4_0 sin rotar; cabeza de salida Q6_K; normas y router en F32. Media de 4,53 bits por peso |
+| Parametros activos | No disponible (el nombre A3B sugiere ~3B, dato no confirmado en la informacion proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_0 con rotacion Hadamard H32 en proyecciones de atencion y expertos enrutados (336 tensores); embedding Q4_0 sin rotar; output head Q6_K; normas y router en F32. Tamano 16.503 MiB (4,53 bits por peso) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (16.503 MiB, sha256 8aa9bf38cc9fd47cfd0b6e68ef40b79d69fde45ff3c1c903ffeec71de16b6b5f) |
+| Formato de pesos | GGUF (Q4_0-H32, formato especifico del motor 1bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-Coder-30B-A3B-Instruct, un transformer con mezcla de expertos enrutados. Esta ficha no documenta el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, fases de RLHF o DPO), dato que no se incluye en la información disponible. Lo que sí se detalla es el proceso de cuantización: se parte del Q8_0 de Unsloth (revisión b17cb02d) y se aplica la herramienta `tools/hadamard_q4_0.py`, que rota las proyecciones de atención y los expertos enrutados con una transformada de Walsh-Hadamard de 32 puntos y los convierte a Q4_0.
+El archivo es una cuantizacion derivada de Qwen3-Coder-30B-A3B-Instruct, un modelo MoE de Qwen. El proceso de cuantizacion parte del Q8_0 de Unsloth (revision `b17cb02d`) y aplica la herramienta `tools/hadamard_q4_0.py` (retirada del motor en engine#306): las proyecciones de atencion y los expertos enrutados se rotan con una transformada de Walsh-Hadamard de 32 puntos y se cuantizan a Q4_0. El embedding de tokens queda en Q4_0 sin rotar (es una busqueda por fila, no un matmul), la cabeza de salida en Q6_K, y las normas y el router en F32. No se uso imatrix; las claves `quantize.imatrix.*` que contiene el archivo son heredadas del Q8_0 de Unsloth y, segun la documentacion del motor, no tienen efecto sobre un Q4_0 rotado.
 
-La innovación técnica es la rotación Hadamard aplicada a las matrices que se multiplican, incluidos los expertos del MoE. Al rotar pesos y activaciones de la misma forma, los valores atípicos se distribuyen y la cuantización W4A4 resulta viable en las unidades matriciales de la GPU. El archivo lleva la marca `onebit.hadamard_q4_0 = 32`, que el motor 1bit detecta para seleccionar la ruta de ejecución adecuada. El embedding de tokens queda sin rotar por ser una búsqueda por fila y no una multiplicación matricial. No se aplicó imatrix a este archivo; las claves `quantize.imatrix.*` que contiene son heredadas del Q8_0 de Unsloth y no tienen efecto sobre un Q4_0 rotado.
+La innovacion tecnica es la rotacion Hadamard para habilitar W4A4 (pesos 4 bits x activaciones 4 bits) en las unidades matriciales de la GPU Strix Halo, manteniendo las activaciones cercanas a las del modelo completo. Los datos de entrenamiento del modelo base no se detallan en la informacion proporcionada. El sha256 del archivo es `8aa9bf38cc9fd47cfd0b6e68ef40b79d69fde45ff3c1c903ffeec71de16b6b5f`.
 
 ## Capacidades
 
-- Generación de texto y código, heredadas de Qwen3-Coder-30B-A3B-Instruct.
-- Razonamiento agéntico y multi-step, orientado a herramientas de programación.
-- Soporte de tool calling y function calling, propio del modelo base.
-- Procesamiento de prompts largos: el artefacto está optimizado para la ruta de prompt-processing del motor 1bit, con ventajas a partir de 2.048 tokens de prompt.
-- Ejecución W4A4 en GPU AMD Strix Halo mediante el 1bit engine en su compilación ROCm reducida.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking, visión o audio: no disponibles en la información proporcionada.
+- Generacion de texto y codigo, heredadas del modelo base Qwen3-Coder-30B-A3B-Instruct.
+- Soporte de tool calling / function calling y comportamiento conversacional (tags `conversational` y `endpoints_compatible`).
+- Capacidades de agente y razonamiento multi-paso propias del modelo base (no verificadas en esta cuantizacion).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidad especial de esta cuantizacion: ejecucion W4A4 en el motor 1bit sobre AMD Strix Halo (Ryzen AI Max+ 395 / Radeon 8060S), con ruta int8 exacta opcional via `GGML_W4A4_TENSORS=`.
 
 ## Casos de uso
 
-- Procesamiento de prompts largos en agentes de código: el artefacto está pensado para conversaciones con 2.048 tokens de prompt o más, que se enrutan a este archivo mientras las peticiones cortas van a un GGUF ordinario en Vulkan mediante `1bit serve --long-model`. Es adecuado porque a 16K tokens de prompt reduce el tiempo hasta el primer token de 24,9 s a 13,8 s.
-- Evaluación de cuantización W4A4 en hardware Strix Halo: sirve para medir el impacto de la rotación Hadamard frente a un Q4_0 sin rotar, con KLD de 0,081 frente a 0,137 en el conjunto de comparación.
-- Desarrollo y pruebas del 1bit engine: el archivo es un caso de prueba real para la ruta lean ROCm y para la detección automática de pesos rotados.
-- Investigación sobre cuantización extrema de MoE: permite estudiar cómo se comportan los expertos enrutados a 4 bits con rotación, dado que los 336 tensores rotados incluyen los expertos.
-- Prototipado local de asistentes de programación en equipos con APU Strix Halo: el consumo de 16.503 MiB permite mantener el modelo en memoria unificada de la APU sin GPU discreta.
-- Benchmarking de latencia en flujos conversacionales largos: los datos de `e2e_bench.py` con 256 tokens de salida permiten comparar rutas Vulkan y ROCm en el mismo equipo.
+- Evaluacion de rendimiento W4A4 en Strix Halo: reproducir el experimento de prompt-processing con prompts de 512 a 16.384 tokens y comparar con un Q4_K_M en Vulkan.
+- Investigacion de cuantizacion con rotaciones Hadamard: analizar el efecto de la rotacion H32 sobre el KLD frente a un Q8_0 de referencia y frente a un Q4_0 sin rotar.
+- Referencia de ingenieria para desarrolladores de motores de inferencia: el repositorio documenta el formato `onebit.hadamard_q4_0 = 32` y su retirada en engine#306.
+- Benchmarking de latencia de primer token: medir el tiempo hasta el primer token con prompts largos (13,8 s frente a 24,9 s a 16K tokens en la configuracion medida).
+- Desarrollo de pipelines de cuantizacion: usar el script `hadamard_q4_0.py` (retirado del motor) como base para experimentos propios de rotacion y cuantizacion.
+- No es adecuado para produccion de generacion de codigo de calidad: el autor recomienda un GGUF de 5 bits o superior del mismo modelo base para ese fin.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en Strix Halo el 2026-09-28. La velocidad efectiva se define como tokens de salida divididos por el tiempo total hasta el primer token más la respuesta (256 tokens de salida, mediana de 3 ejecuciones), en tok/s:
+Velocidad efectiva (tokens de salida / tiempo total hasta la respuesta, 256 tokens de salida, mediana de 3, motor `tools/e2e_bench.py`, Strix Halo, 2026-09-28), en tok/s:
 
-| Tokens de prompt | 512 | 2.048 | 8.192 | 16.384 |
+| Prompt tokens | 512 | 2.048 | 8.192 | 16.384 |
 |---|---|---|---|---|
 | Vulkan, Q4_K_M | 70,7 | 52,1 | 20,3 | 8,6 |
 | ROCm W4A4, este archivo | 66,6 | 55,0 | 27,0 | 13,4 |
 | `1bit serve --long-model` (ambos) | 71,3 | 53,1 | 25,5 | 13,1 |
 
-Precisión (KLD frente al Q8_0 de Unsloth sobre wikitext-2, 40 x 512; PPL del Q8_0 8,489) y velocidad con llama-bench (3 ejecuciones):
+A 16K tokens de prompt, el primer token llega a los 13,8 s en lugar de 24,9 s.
 
-| Configuracion | pp512 | pp2048 | tg128 | KLD medio | Mismo token top-1 |
+Precision (KLD frente al Q8_0 de Unsloth sobre wikitext-2, 40 x 512; PPL del Q8_0 de referencia 8,489) y velocidad (llama-bench, 3 ejecuciones) en la build ROCm ligera:
+
+| Configuracion | pp512 | pp2048 | tg128 | KLD medio | Mismo top token |
 |---|---|---|---|---|---|
 | Ruta int8 exacta (`GGML_W4A4_TENSORS=`) | 1.218 | 1.186 | 79,0 | 0,048 | 91,5 % |
 | W4A4 en atencion y expertos (por defecto) | 2.156 | 2.048 | 79,2 | 0,081 | 88,7 % |
 | W4A4 sobre Q4_0 sin rotar (comparacion) | 2.155 | 2.058 | 79,0 | 0,137 | 85,3 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor declara que el archivo queda por debajo de su umbral de calidad (barra del 95 % frente a BF16).
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 16.503 MiB para el archivo completo (4,53 bits por peso).
-- GPU objetivo: AMD Strix Halo (Ryzen AI Max+ 395 con Radeon 8060S). No se documenta soporte en A100, H100 ni RTX 4090.
-- Cabe en consumer GPU: no hay datos para GPU discretas de consumo; el diseño apunta a APU con memoria unificada.
-- Despliegue: exclusivamente el 1bit engine compilado con `-DONEBIT_LEAN=ON -DONEBIT_LEAN_ROCM=ON`, mediante `1bit serve`. llama.cpp estándar carga el archivo pero calcula incorrectamente.
-- Latencia: a 16K tokens de prompt el primer token llega a los 13,8 s frente a 24,9 s en la ruta Vulkan.
-- Throughput: 79,0-79,2 tok/s en tg128; 2.048-2.156 tok/s en pp512 según la ruta W4A4 o int8.
+- VRAM estimada: 16.503 MiB (unos 16,1 GiB) para los pesos; requiere memoria adicional para el contexto y el estado de inferencia.
+- GPU objetivo: AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S) con ROCm y la build ligera del motor 1bit.
+- No cabe en GPUs consumer de 8-12 GB; en una RTX 4090 (24 GB) cabria en memoria, pero el archivo no es utilizable por el motor 1bit en esa plataforma y llama.cpp estandar produce resultados incorrectos por la rotacion.
+- Despliegue: motor 1bit (`1bit serve`), que rechaza el archivo por nombre desde engine#306; llama.cpp estandar lo carga pero calcula basura. Para uso real, usar un GGUF ordinario del mismo modelo (por ejemplo UD-Q4_K_XL).
+- Latencia y throughput medidos: pp512 de 1.218 a 2.156 tok/s, pp2048 de 1.186 a 2.048 tok/s, tg128 de 79,0 a 79,2 tok/s en la build ROCm ligera; velocidad efectiva de 66,6 tok/s (512 tokens de prompt) a 13,4 tok/s (16K tokens de prompt).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este archivo (Q4_0-H32) | 30,5B totales, ~3B activos | No disponible | Q4_0 rotado, W4A4 | Apache-2.0 | Hugging Face, requiere 1bit engine |
-| Qwen3-Coder-30B-A3B-Instruct (original) | 30,5B totales, ~3B activos | No disponible | BF16 | Apache-2.0 | Hugging Face |
-| unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF (Q8_0) | 30,5B totales, ~3B activos | No disponible | Q8_0 | Apache-2.0 | Hugging Face, llama.cpp estándar |
-| Q4_K_M estándar del mismo modelo | 30,5B totales, ~3B activos | No disponible | Q4_K_M | Apache-2.0 | Hugging Face, llama.cpp estándar |
-
-La comparación de rendimiento entre estas variantes solo está disponible en los datos del propio autor: el Q4_K_M en Vulkan alcanza 70,7 tok/s a 512 tokens de prompt y 8,6 tok/s a 16.384, mientras que este archivo en ROCm W4A4 logra 66,6 y 13,4 respectivamente.
+| Este archivo (Q4_0-H32) | 30.532.122.624 totales | No disponible | KLD 0,048-0,081; 88,7-91,5 % mismo top token | Apache-2.0 | Rechazado por el motor 1bit (engine#306) |
+| Qwen3-Coder-30B-A3B-Instruct (BF16) | 30.532.122.624 totales | No disponible | Referencia de calidad | Apache-2.0 | Disponible en Hugging Face |
+| Unsloth Qwen3-Coder-30B-A3B-Instruct-GGUF (Q8_0) | 30.532.122.624 totales | No disponible | PPL 8,489 en wikitext-2 (referencia del KLD) | Apache-2.0 | Disponible en Hugging Face |
+| Q4_K_M en Vulkan (mismo modelo base) | 30.532.122.624 totales | No disponible | 70,7 tok/s efectivos a 512 tokens de prompt | Apache-2.0 | Disponible como GGUF estandar |
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que el archivo está por debajo de su umbral de calidad: 91,5 % de coincidencia en el token top-1 y KLD medio de 0,048 en la ruta int8, con 88,7 % y 0,081 en W4A4, frente al objetivo del 95 % respecto a BF16.
-- Solo funciona correctamente con la compilación ROCm reducida del 1bit engine. llama.cpp estándar lo carga pero produce resultados incorrectos, lo que supone un riesgo alto de despliegue erróneo.
-- No es una opción de calidad: para producción se recomienda un GGUF de 5 bits o superior del modelo base.
-- El rendimiento medido corresponde a un único equipo (Strix Halo) y a una fecha concreta; no hay datos para otras GPU.
-- Se desconocen los idiomas soportados y la longitud de contexto efectiva en esta cuantización.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; se heredan los del modelo base, no evaluados aquí.
-- Licencia Apache-2.0, que permite uso comercial, pero la viabilidad práctica queda condicionada por la dependencia del motor propietario del autor.
-- Las claves de imatrix incluidas son heredadas y no tienen efecto sobre el Q4_0 rotado, lo que puede inducir a error si se inspecciona el archivo.
-- El repositorio tiene 161 descargas y 1 like, con validación externa muy limitada.
+- Calidad por debajo del umbral del autor: 91,5 % de coincidencia top-1 y KLD medio 0,048 en la ruta int8 exacta; 88,7 % y 0,081 en W4A4; la barra del autor es del 95 % frente a BF16.
+- El motor 1bit ya no carga el formato H32: `1bit serve` rechaza el archivo por nombre desde engine#306 (5 de octubre de 2026); el repositorio es un registro de experimento, no una release.
+- llama.cpp estandar carga el archivo pero produce resultados incorrectos porque los pesos estan rotados.
+- No se uso imatrix; las claves `quantize.imatrix.*` heredadas del Q8_0 no tienen efecto.
+- No es una opcion de calidad: el autor recomienda un GGUF de 5 bits o superior del mismo modelo base para uso real.
+- Sesgos conocidos, riesgo de alucinacion y limitaciones de idioma del modelo base: no disponibles en la informacion proporcionada.
+- Licencia Apache-2.0, igual que el modelo base; sin restricciones adicionales conocidas para uso comercial.
+- Caveat de produccion: no usar este archivo en pipelines productivos; usar un GGUF estandar del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-Coder-30B-A3B-Q4_0-H32-GGUF
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-Coder-30B-A3B-Q4_0-H32-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
-- Fuente de cuantización (Unsloth, Q8_0): https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF
-- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- GGUF de Unsloth (fuente de la cuantizacion): https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF
+- Motor 1bit: https://github.com/1bit-MONSTER/engine
+- PR de retirada del formato H32: https://github.com/1bit-MONSTER/engine/pull/306
 - Familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
-- Licencia del archivo: https://huggingface.co/1bit-MONSTER/Qwen3-Coder-30B-A3B-Q4_0-H32-GGUF/blob/main/LICENSE
+- Punto de inicio del autor: https://huggingface.co/1bit-MONSTER#start-here

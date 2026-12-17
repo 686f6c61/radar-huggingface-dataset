@@ -1,0 +1,135 @@
+{
+  "schema": 2,
+  "id": "Polygl0t/Pilea-0.6B-Base",
+  "slug": "polygl0t-pilea-0-6b-base",
+  "author": "Polygl0t",
+  "url": "https://huggingface.co/Polygl0t/Pilea-0.6B-Base",
+  "created_at": "2026-12-09T14:16:13.000Z",
+  "updated_at": "2026-12-16T22:39:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "de",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "german",
+    "pilea",
+    "base-model",
+    "pretraining",
+    "text-generation-inference",
+    "de",
+    "en",
+    "dataset:Polygl0t/gigawort-v1",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/finemath",
+    "dataset:Infi-MM/InfiMM-WebMath-40B",
+    "dataset:bigcode/starcoderdata",
+    "license:apache-2.0",
+    "model-index",
+    "co2_eq_emissions",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 670127616,
+  "parameters_human": "670.1M",
+  "storage_bytes": 79148905308,
+  "storage_human": "79.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "HellaSwag (DE)",
+      "metric": "normalized accuracy",
+      "value": 50.3
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "LAMBADA (DE)",
+      "metric": "accuracy",
+      "value": 30.58
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Challenge (DE)",
+      "metric": "normalized accuracy",
+      "value": 33.22
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Winogrande (DE)",
+      "metric": "accuracy",
+      "value": 67.48
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GlobalPIQA (DE)",
+      "metric": "normalized accuracy",
+      "value": 81
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "XNLI (DE)",
+      "metric": "accuracy",
+      "value": 47.75
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GermanQuAD",
+      "metric": "F1",
+      "value": 48.23
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "German Language Proficiency",
+      "metric": "normalized accuracy",
+      "value": 92.67
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Global-MMLU (DE)",
+      "metric": "accuracy",
+      "value": 26.5
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "INCLUDE (DE)",
+      "metric": "accuracy",
+      "value": 23.74
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Belebele (DE)",
+      "metric": "normalized accuracy",
+      "value": 25
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "PAWS-X (DE)",
+      "metric": "accuracy",
+      "value": 50.85
+    }
+  ],
+  "sources": []
+}

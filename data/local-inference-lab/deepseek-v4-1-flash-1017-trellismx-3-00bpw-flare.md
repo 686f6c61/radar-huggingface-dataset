@@ -2,105 +2,90 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-TrellisMX-3.00bpw-FLARE es un paquete de runtime multimodal publicado por local-inference-lab sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017. No se trata de un modelo entrenado desde cero, sino de una compresion cuantizada del modelo original a 3.000 bits por peso (bpw) mediante la tecnica Hybrid TrellisMX, con escalas CSF en linea sin perdida que elevan la cifra efectiva a 3.039 bpw. El paquete preserva los 384 expertos enrutados por capa (sin poda) y la torre de vision multimodal completa, todo empaquetado en un unico core `gb202` de 434,17 GiB con pesos canonicos compartidos entre las configuraciones TP=1, TP=2 y TP=3.
+DeepSeek-V4.1-Flash-1017-TrellisMX-3.00bpw-FLARE es un paquete de ejecución multimodal publicado por local-inference-lab sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017. No se distribuyen los pesos cuantizados en bruto, sino un núcleo de runtime firmado y empaquetado para el motor de inferencia Flare (Hyperflare), el runtime nativo en Rust de NVIDIA para GPUs Blackwell. El paquete comprime el modelo a 3.000 bits por peso (bpw) en formato Hybrid TrellisMX (3.039 bpw con escalas CSF en línea sin pérdida), preservando los 384 expertos enrutados por capa (sin poda) y la visión multimodal completa en un único núcleo `gb202` de 434,17 GiB.
 
-El modelo resuelve el problema de desplegar un modelo multimodal de gran tamano en hardware consumer y de gama profesional (GPUs SM120 de 96 GB, como la GB202) sin recurrir a frameworks Python como vLLM o SGLang. Para ello utiliza Flare, el runtime de inferencia nativo en Rust de NVIDIA, que no requiere compilacion en tiempo de ejecucion. El paquete soporta cuatro despliegues unificados: TP=3 residente, TP=3 con offload agrupado, TP=2 con offload por niveles y TP=1 con offload en RAM.
+La relevancia del paquete reside en su enfoque de despliegue: un mismo conjunto de pesos compartidos (LCM=6) sirve para configuraciones TP=1, TP=2 y TP=3 sin duplicación, con modos de descarga en cascada (tiered offload) hacia RAM del host y NVMe. Esto permite ejecutar un modelo MoE multimodal de gran tamaño en estaciones de trabajo con 1, 2 o 3 GPUs de 96 GB (por ejemplo, RTX PRO 6000 Blackwell), con soporte de hasta 32 peticiones concurrentes y caché KV de decenas de millones de tokens.
 
-La relevancia actual radica en que demuestra que un modelo multimodal con vision, atencion MLA y arquitectura MoE puede servirse con latencias competitivas (hasta 2.097 tok/s en decodificacion sostenida con concurrencia 32 en TP=3) en configuraciones de 1 a 3 GPUs, manteniendo una divergencia KL de 0,091991 frente al modelo original en FP64. La licencia MIT facilita su adopcion comercial, aunque el formato propietario de Flare limita la portabilidad.
+Es importante señalar que este repositorio no es un checkpoint estándar: Transformers, vLLM, SGLang y llama.cpp no pueden cargarlo. Solo es utilizable con el runtime Flare en su versión `v0.7.4` o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con atencion MLA y vision; runtime Flare (Rust) |
-| Parametros totales | no disponible (modelo base DeepSeek-V4.1-Flash-1017; repo de 507,5 GB) |
-| Parametros activos | no disponible (384 expertos enrutados por capa, sin poda) |
-| Longitud de contexto | no disponible de forma explicita; KV cache de hasta 20,46M tokens en TP=3 |
-| Tipos de cuantizacion | Hybrid TrellisMX 3.000 bpw (3.039 bpw con escalas CSF); formatos E2M1, E4M3, MXFP8, NVFP4, FP8 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE multimodal (image-text-to-text); número de capas y dimensión no disponibles |
+| Parametros totales | No disponible (pesos empaquetados: 434,17 GiB a 3,000 bpw; expertos MoE ~190 GiB) |
+| Parametros activos | No disponible (384 expertos enrutados por capa, sin poda) |
+| Longitud de contexto | No disponible de forma explícita; el runtime reporta cachés KV de hasta 28,69M tokens y prefill de 128K tokens |
+| Tipos de cuantizacion | Hybrid TrellisMX 3.000 bpw (3.039 bpw con escalas CSF); formatos referenciados: e2m1, e4m3, mxfp8, nvfp4, fp8 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Runtime Flare propietario (core `gb202`); no compatible con safetensors, GGUF, vLLM, SGLang, llama.cpp ni Transformers |
+| Formato de pesos | Núcleo de runtime Flare firmado (revisión `gb202`); no compatible con safetensors/GGUF estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal con atencion MLA (Multi-head Latent Attention) y torre de vision, del que se preservan los 384 expertos enrutados por capa sin poda alguna. La cuantizacion emplea Hybrid TrellisMX a 3.000 bpw con destilacion consciente de cuantizacion (QAD-v5) de rango completo, lo que mantiene la fidelidad respecto al modelo original. Las escalas CSF se almacenan en linea de forma sin perdida, elevando el coste efectivo a 3.039 bpw. El core `gb202` ocupa 434,17 GiB con pesos canonicos compartidos (LCM=6), sin duplicacion entre configuraciones TP.
+El modelo base es un transformer MoE multimodal de DeepSeek (familia V4.1-Flash) con 384 expertos enrutados por capa, todos ellos preservados tras la cuantización. El paquete aplica una destilación consciente de cuantización de rango completo (QAD-v5) para mantener la calidad tras comprimir a 3.000 bpw con el esquema Hybrid TrellisMX, que combina formatos de baja precisión (e2m1, e4m3, mxfp8, nvfp4) con escalas CSF en línea sin pérdida.
 
-El entrenamiento original del modelo base no se detalla en la informacion disponible (numero de tokens, composicion del dataset, RLHF/DPO). La innovacion tecnica del paquete reside en el runtime Flare: decodificacion MLA de un solo lanzamiento, microfusiones SM120 con PDL, prefill y atencion con sharding por filas, muestreo paralelo de vocabulario, offload MoE en tres niveles dirigido por GPU con colocacion knapsack bajo demanda y descompresion TrellisMX paralela de 16 slots. En TP=2 se elimina el predictor ShadowRecur (~800 kernels pequenos por paso, ~4,6 ms/paso) y se limita el scratch persistente de 128 a 16 slabs (-991 MiB/GPU). El paquete incluye un parche critico de interbloqueo multi-GPU (flashinfer#381) que corrige la colision de epoca Lamport entre OneshotLaunch y ClusterMhcAllReducePostYNorm.
+La innovación principal del paquete no está en el entrenamiento sino en el runtime: un núcleo único `gb202` con pesos canónicos compartidos (LCM=6) que sirve para TP=1, TP=2 y TP=3 sin duplicación, con offload en dos niveles (VRAM → RAM del host → NVMe), colocación disjunta de expertos en RAM para eliminar el thrashing de NVMe en hosts de 128–192 GiB, y kernels SM120 optimizados (referencias flashinfer #444, #476–#480, #381). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (image-text-to-text): el pipeline declarado es image-text-to-text y la torre de vision se preserva completa, verificada con 6/6 PASS en resoluciones de 64x64 a 512x512.
-- Razonamiento agentico multi-turno: el harness de evaluacion SWE-bench_Verified emplea 65 turnos con 4.184 llamadas a herramientas y 0 payloads JSON rotos.
-- Tool calling / function calling: soportado de forma implicita en el harness agentico verificado.
-- Vision: procesamiento de imagenes en multiples resoluciones dentro del mismo core unificado.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Audio: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en un modelo MoE de gran escala (384 expertos por capa).
+- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`); la model card reporta Vision 12/12 PASS en las pruebas del runtime.
+- Inferencia de alta concurrencia: hasta `--max-concurrency 32` con chunks de prefill de 12.288 tokens y muestreo paralelo de vocabulario.
+- Contexto largo: cachés KV de hasta 28,69M tokens (71,5 GiB) en TP=3 con pool, y prefill de 128K tokens.
+- Despliegue multi-GPU con tensor parallelism (TP=1, TP=2, TP=3) y offload jerárquico a RAM del host.
+- No se documentan en la información disponible capacidades de tool calling, agentes, modo thinking, audio ni multilingüismo explícito.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal automatizada: el modelo puede gestionar conversaciones multi-turno con imagenes adjuntas (capturas, fotos de producto) gracias a su torre de vision y a un KV cache de hasta 20,46M tokens en TP=3, suficiente para historiales largos y documentos extensos.
-- Analisis de documentos y capturas en produccion: con 49,4K-50,6K tok/s de prefill en frio en TP=3, es adecuado para procesar lotes de imagenes y texto en pipelines de extraccion de datos, clasificacion o resumen.
-- Agentes de codigo autonomos: el rendimiento verificado en SWE-bench_Verified (53/100 con harness de 65 turnos y 4.184 tool calls sin JSON roto) lo hace apto para agentes que editan repositorios, ejecutan tests y encadenan herramientas en CI/CD.
-- Despliegue en estacion de trabajo con una sola GPU: la configuracion TP=1 con offload en RAM (2,5 GiB de KV cache a 68G de pool, 79,6 tok/s a 32K) permite servir el modelo en una unica GPU SM120 de 96 GB para prototipado y uso interno.
-- Servicio de alta concurrencia en 3 GPUs: TP=3 residente alcanza 2.029-2.097 tok/s sostenidos con concurrencia 32, adecuado para APIs internas con muchos usuarios simultaneos y baja latencia por peticion.
-- Evaluacion de fidelidad de cuantizacion: con KLD de 0,091991 y Top-1 de 91,27% frente a FP64, sirve como referencia para investigar tecnicas de compresion (TrellisMX, QAD-v5) y su impacto en tareas agenticas.
-- Procesamiento por lotes con offload economico: TP=2 con offload por niveles (207-225 tok/s a C=1, 845,8 tok/s a C=16) ofrece un equilibrio entre coste de hardware y throughput para cargas por lotes no interactivas.
+- Atención al cliente multimodal: el modelo acepta imagen y texto y mantiene cachés KV de millones de tokens, lo que permite conversaciones multi-turno muy largas con historial extenso y adjuntos visuales en un solo servidor.
+- Procesamiento documental con imágenes: extracción y razonamiento sobre documentos escaneados o capturas, aprovechando el pipeline image-text-to-text y el prefill de 128K tokens para páginas largas.
+- Servicio de inferencia de alto rendimiento: con TP=3 residente en 3× 96 GB se alcanzan 2.094–2.166 tok/s sostenidos a C=32, adecuado para APIs internas con decenas de usuarios concurrentes.
+- Despliegue en estaciones de trabajo de 128–192 GiB de RAM: el modo TP=2 con offload disjunto ejecuta el modelo completo (expertos en VRAM + RAM, 0 GB de lecturas MoE en NVMe) con 829–922 tok/s a C=16, útil para equipos sin clúster dedicado.
+- Análisis de contexto masivo: la caché KV de 28,69M tokens en TP=3 pool permite indexar y consultar corpus muy grandes (miles de snapshots) sin reiniciar el servidor.
+- Evaluación de cuantización extrema: investigadores que estudian el impacto de 3 bpw con QAD en modelos MoE pueden comparar el paquete frente al modelo base en tareas de visión y texto.
+- Prototipado con una sola GPU de 96 GB: el modo TP=1 con offload en RAM ofrece 5,80M tokens de KV y 150–180 tok/s a C=16, suficiente para desarrollo y pruebas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Referencia |
-|---|---|---|
-| KLD FP64 B200 (128 x 8.192) | 0,091991 (Top-1 = 91,27%) | 2.350 bpw QAD-v5: 0,106979 (-14,0% KLD) |
-| SWE-bench_Verified (100 tareas, harness 65 turnos) | 53/100 (53,0%) | MXFP4 nativo TP=4: 57/100 (p = 0,344); 0 JSON rotos en 4.184 tool calls |
-| Vision sanity (64x64 a 512x512) | 6/6 PASS | bit-identical top0 |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son métricas de runtime del propio paquete:
 
-Rendimiento de inferencia por despliegue:
-
-| Despliegue | KV cache | C=1 | C=4 | C=8 | C=16 | C=32 |
-|---|---|---|---|---|---|---|
-| TP=3 residente | 51,2 GiB (20,46M tokens) | 328-340 tok/s | 737 tok/s | 1.040 tok/s | 1.533 tok/s | 2.029-2.097 tok/s |
-| TP=3 pooled (68G) | 50,1 GiB (20,10M tokens) | 328,8 tok/s | 729,9 tok/s | no disponible | no disponible | no disponible |
-| TP=2 tiered (68G) | 17,9 GiB (10,73M tokens) | 207,0-225,1 tok/s | 422-442 tok/s | 572-605 tok/s | 845,8 tok/s | no disponible |
-| TP=1 tiered (68G) | 2,5 GiB (2,91M tokens) | 79,6 tok/s (32K) | no disponible | no disponible | no disponible | no disponible |
-
-Prefill en frio: 49,4K-50,6K tok/s (TP=3), hasta 19.190 tok/s (TP=2).
+| Configuracion | KV cache | Prefill 128K | Decode C=1 | Decode C=16 | Decode C=32 |
+|---|---|---|---|---|---|
+| TP=3 residente (3× 96 GB) | 51,1 GiB (20,45M tokens) | 51,4K tok/s | 323 tok/s | 1.510 tok/s | 2.094–2.166 tok/s |
+| TP=3 pool (`--pool-vram 60G`) | 71,5 GiB (28,69M tokens) | 24,6K tok/s | 314,7 tok/s | 1.257–1.290 tok/s | no disponible |
+| TP=2 pool (2× 96 GB, 128 GiB RAM) | 13,8 GiB (8,27M tokens) | 19,9K tok/s | 201,4 tok/s | 840,9 tok/s | no disponible |
+| TP=2 pool (2× 96 GB, 192 GiB RAM) | 13,6 GiB (8,13M tokens) | 20,0K tok/s | 199,8 tok/s | 829,4 tok/s | no disponible |
+| TP=1 pool (1× 96 GB) | 4,9 GiB (5,80M tokens) | 11,2K tok/s | no disponible | 150–180 tok/s | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: TP=3 residente requiere 3 GPUs SM120 de 96 GB (core de 434,17 GiB compartido); TP=2 tiered reduce el modelo a 16,86 GiB/GPU con offload; TP=1 tiered requiere 1 GPU de 96 GB con offload en RAM.
-- GPUs recomendadas: NVIDIA GB202 (SM120) de 96 GB; el paquete esta compilado especificamente para `gb202`. No hay soporte declarado para A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: no disponible; las SM120 de 96 GB no son tarjetas consumer convencionales.
-- Opciones de despliegue: exclusivamente el runtime Flare (`ghcr.io/local-inference-lab/flare:release` v0.7.4). No es compatible con vLLM, SGLang, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput: ver tabla de benchmarks; TP=1 satura PCIe 5.0 x16 en decodificacion con offload.
+- VRAM: el núcleo completo ocupa 434,17 GiB; con TP=3 residente se reparte en 3 GPUs de 96 GB. En modos pool, el VRAM fijo es de 12,72 GiB/GPU (TP=2), 9,53 GiB/GPU (TP=3) y 20,49 GiB (TP=1), más el pool configurable.
+- GPUs recomendadas: GPUs Blackwell SM120 de 96 GB (RTX PRO 6000 Blackwell); el runtime está etiquetado para `gb202`. No se documenta soporte para A100, H100 ni RTX 4090.
+- Consumer GPU: no cabe en GPUs de consumo; el requisito mínimo documentado es 1× 96 GB con offload a RAM del host.
+- RAM del host: 128 GiB o 192 GiB para TP=2 con `--pool-ram 60G`/`120G`; 256+ GiB para el modo RAM Engram.
+- Opciones de despliegue: exclusivamente el runtime Flare (`ghcr.io/local-inference-lab/flare:release` v0.7.4). No compatible con vLLM, llama.cpp, Ollama, TGI, Transformers ni SGLang.
+- Latencia y throughput: ver tabla de benchmarks; el modo TP=3 residente supera 2.100 tok/s a C=32 incluso con contexto de 128K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | referencia FP64 (KLD 0) | MIT | Hugging Face |
-| Este paquete (TrellisMX 3.00 bpw) | no disponible | KV hasta 20,46M tokens | KLD 0,091991; SWE-bench 53% | MIT | Solo runtime Flare |
-| MXFP4 nativo (TP=4) | no disponible | no disponible | SWE-bench 57% | no disponible | no disponible |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE multimodal de gran escala cuantizado a ~3 bpw) ni resultados que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El formato de pesos es propietario del runtime Flare: no se puede cargar en Transformers, vLLM, SGLang ni llama.cpp, lo que ata el despliegue al contenedor `flare:release` v0.7.4 y al hardware `gb202`.
-- El repositorio publica solo el core de runtime firmado; los checkpoints cuantizados en bruto y los scripts de cuantizacion no estan disponibles, lo que impide auditar o reproducir la compresion.
-- La cuantizacion a 3.00 bpw introduce divergencia respecto al modelo original (KLD 0,091991; Top-1 91,27%), con posible degradacion en tareas sensibles a la precision numerica.
-- El rendimiento en SWE-bench_Verified es inferior al MXFP4 nativo (53% frente a 57%), aunque la diferencia no es estadisticamente significativa (p = 0,344).
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplican los riesgos habituales de los modelos generativos.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar calidad multilingue.
-- El offload en TP=1 y TP=2 depende del ancho de banda de PCIe 5.0 x16 y de la RAM del sistema; el rendimiento cae drasticamente con concurrencia alta.
-- Aunque la licencia es MIT, el uso comercial esta condicionado por la disponibilidad del runtime Flare y del hardware SM120, lo que limita su viabilidad fuera de infraestructuras NVIDIA especificas.
+- Formato propietario: solo carga en el runtime Flare; no es un checkpoint estándar y no se publican los pesos cuantizados en bruto ni los scripts de cuantización.
+- Licencia MIT del paquete, pero el uso comercial efectivo depende del runtime Flare y de la licencia del modelo base DeepSeek-V4.1-Flash-1017, no detallada aquí.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
+- Riesgo de alucinación inherente a modelos de lenguaje; no hay benchmarks de calidad publicados para este paquete cuantizado que permitan acotarlo.
+- La cuantización a 3 bpw con QAD puede degradar tareas sensibles a precisión; la model card solo reporta Vision 12/12 PASS.
+- Requisitos de hardware muy específicos (Blackwell SM120 de 96 GB); no hay soporte documentado para generaciones anteriores.
+- Los datos de rendimiento provienen del autor y no han sido verificados de forma independiente.
+- El repositorio ocupa 466,2 GB; la descarga y el despliegue requieren infraestructura significativa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-3.00bpw-FLARE
+- Repositorio Hugging Face: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-3.00bpw-FLARE
+- Revisión `gb202`: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-3.00bpw-FLARE/tree/gb202
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Revision del core gb202: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-3.00bpw-FLARE/tree/gb202
-- PR flashinfer#381: https://github.com/local-inference-lab/flashinfer/pull/381
-- PR hyperflare-recipes#366: https://github.com/local-inference-lab/hyperflare-recipes/pull/366
-- Runtime Flare: ghcr.io/local-inference-lab/flare:release (v0.7.4)
+- Pull request de recetas Hyperflare #385: https://github.com/local-inference-lab/hyperflare-recipes/pull/385
+- Imagen del runtime Flare: ghcr.io/local-inference-lab/flare:release (v0.7.4)

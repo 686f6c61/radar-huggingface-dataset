@@ -2,100 +2,108 @@
 
 ## Resumen
 
-TVAC (Thermal Video Animal Classifier) es un conjunto de tres modelos de clasificación de vídeo diseñados para identificar fauna salvaje de Nueva Zelanda en clips térmicos LWIR radiométricos capturados por cámaras FLIR Lepton 3 y 3.5 (160×120 píxeles, ~9 fps) del proyecto Cacophony. Lo desarrolla Tim Iles (`tonzowonzo`) en el contexto del programa Predator Free 2050, cuyo objetivo es erradicar depredadores invasores del país. El modelo resuelve un problema concreto de conservación: clasificar automáticamente tracks de animales a partir de vídeo térmico bruto, sin GPS ni detector YOLO intermedio.
+TVAC (Thermal Video Animal Classifier) v8.3 es un sistema de clasificación de vídeo térmico desarrollado por Tim Iles (`tonzowonzo`) para identificar fauna salvaje de Nueva Zelanda en clips de cámaras LWIR (FLIR Lepton 3 y 3.5, 160×120 px, ~9 fps) capturados en el marco del proyecto Cacophony, orientado al programa Predator Free 2050. El modelo resuelve el problema de clasificar automáticamente tracks térmicos de animales en entornos de conservación, distinguiendo entre 18 clases de producción (más una clase `insect` que se pliega en `false-positive` al puntuar con 18 clases).
 
-La suite `v0.8.1` incluye un teacher V-JEPA 2.1 ViT-L de 304M parámetros (FP16, 612 MB), un student ConvNeXt-Nano 2.5D de 9,16M parámetros (ONNX 36 MB / INT8 10 MB) y un student ConvNeXt-Atto 2.5D de 2,12M parámetros (ONNX 8,6 MB / INT8 2,4 MB) pensado para Raspberry Pi. Los tres comparten el mismo preprocesado (tubes radiométricos de 48×48 con 3 canales más 76 características cinemáticas y de física térmica sin fuga de datos) y un espacio de salida de 19 clases (las 18 clases de producción de Cacophony más `insect`).
+El paquete no es un único modelo, sino una suite de clasificadores con el mismo preprocesado: un teacher V-JEPA 2.1 ViT-L de 304M parámetros (FP16, 612 MB), tres students ConvNeXt 2.5D (tiny 16,05M, nano 9,23M y atto 2,19M, este último pensado para Raspberry Pi), un transformador causal de visitas de 72K parámetros (`CausalVisitTransformer`, que aporta contexto de 5 minutos sin lookahead) y un detector. Todos comparten una entrada de 48×48 en 3 canales radiométricos más 76 características cinemáticas y de física térmica independientes de la ubicación, omitiendo priors GPS para generalizar a cámaras no vistas.
 
-La relevancia actual reside en que demuestra que es posible llevar clasificación de vídeo térmico a hardware de borde (9,5 ms por track en CPU de 4 hilos con el modelo Atto) manteniendo una precisión global del 91,7% en un test de 38.308 tracks procedentes de 140 cámaras no vistas durante el entrenamiento.
+La relevancia actual radica en su despliegue en hardware muy restringido: el student atto en formato ONNX INT8 ocupa 2,4 MB y corre en 9,5 ms sobre CPU, lo que permite inferencia en borde en estaciones de campo alimentadas por batería o panel solar, con 93,5% de accuracy global en el split oficial de test.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Teacher: V-JEPA 2.1 ViT-L; Students: ConvNeXt-Nano 2.5D (T=32) y ConvNeXt-Atto 2.5D (T=16) |
-| Parametros totales | Teacher 304M; Nano 9,16M; Atto 2,12M |
+| Arquitectura | Teacher: V-JEPA 2.1 ViT-L; Students: ConvNeXt 2.5D (tiny, nano, atto); agregador: CausalVisitTransformer; detector dedicado |
+| Parametros totales | Teacher 304M; students 16,05M / 9,23M / 2,19M; visit transformer 72K |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificación de vídeo; tracks de T=32 o T=16 frames) |
-| Tipos de cuantizacion | FP16 (teacher), ONNX FP32 e INT8 (students) |
-| Idiomas soportados | No disponible (modelo no lingüístico) |
-| Licencia | CC BY-SA 4.0 (pesos); código MIT; backbone V-JEPA 2.1 MIT |
-| Formato de pesos | safetensors (teacher y students), ONNX y ONNX INT8 (students) |
+| Longitud de contexto | Ventana causal de 5 minutos sobre tracks de visita (α = 0,60, sin lookahead) |
+| Tipos de cuantizacion | FP16 (teacher safetensors), ONNX FP32 y ONNX INT8 (students) |
+| Idiomas soportados | No aplica (modelo de visión); no disponible en la model card |
+| Licencia | CC-BY-SA 4.0 (código en MIT) |
+| Formato de pesos | safetensors, ONNX, ONNX INT8 |
+| Entrada | Track tubes radiométricos 48×48×3 + 76 características cinemáticas/térmicas |
+| Espacio de salida | 19 clases (`V8_CLASSES`: 18 de producción + `insect`, plegada a `false-positive` en scoring de 18 clases) |
+| Tamano del repositorio | 1,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El teacher es un V-JEPA 2.1 ViT-L de 304M parámetros afinado (`ft2`) sobre el archivo térmico de Cacophony. Los students son ConvNeXt en configuración 2.5D, es decir, convoluciones 2D aplicadas sobre tubes temporales de 32 frames (Nano) o 16 frames (Atto), lo que reduce drásticamente el coste computacional frente a un transformer de vídeo completo. Todos los modelos comparten el mismo pipeline de preprocesado: tubes radiométricos de 48×48 con 3 canales más 76 características de cinemática y física térmica, sin usar GPS ni un detector YOLO previo, lo que elimina fugas de información entre entrenamiento y test.
+TVAC v8.3 combina un teacher basado en V-JEPA 2.1 ViT-L (304M parámetros, checkpoint `ft3`) con tres students ConvNeXt 2.5D que procesan secuencias de T=32 fotogramas (tiny y nano) o T=16 (atto). El pipeline de inferencia por defecto añade un `CausalVisitTransformer` de 72K parámetros que agrega predicciones track a track usando únicamente contexto pasado de hasta 5 minutos (parámetro α = 0,60, sin lookahead), lo que permite refinar clasificaciones ambiguas a medida que se acumula evidencia dentro de una visita. El repositorio incluye además un detector (`detector_v8_3`).
 
-El conjunto de evaluación es el Cacophony 2026 Official Test, con 38.308 tracks y 140 unidades de cámara no vistas durante el entrenamiento, evaluado con una prior de entrenamiento Bayes sin ajuste (`τ = 1.0`). El autor reporta además un ensemble `v8_L + 0.35·nano` con `clip_pool` que alcanza 81,0 de F1 en 18 clases, 82,6 en 16 clases, 91,2 de F1 PF2050 y 93,7% de accuracy. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO (no aplicable en clasificación).
+El preprocesado es común a toda la suite: tracks térmicos radiométricos de 48×48 en 3 canales más 76 características de cinemática y física térmica. La decisión de diseño clave es la omisión explícita de priors GPS y geográficos, de modo que las predicciones generalicen a cámaras no vistas y a posibles incursiones de bioseguridad. La evaluación se realizó sobre 38.308 tracks de test oficiales en 140 unidades de cámara con split clip-disjoint (`test-tracks.json`), reportándose un 95,0% de accuracy en los 17 sitios estrictamente no vistos. La model card indica que no hubo ajuste sobre el conjunto de test y que se empleó un prior de Bayes sin ajustar (τ = 1,0).
 
 ## Capacidades
 
-- Clasificación de vídeo térmico en 19 clases (18 de producción de Cacophony más `insect`, plegada en `false-positive` al puntuar en 18 clases).
-- Identificación de depredadores objetivo de Predator Free 2050 (F1 macro de 90,8 en el teacher con `clip_pool`).
-- Procesamiento de clips crudos `.cptv` y `.hdf5` de cámaras FLIR Lepton 3 y 3.5.
-- Inferencia sin PyTorch mediante ONNX Runtime (solo `onnxruntime` y `numpy` en Raspberry Pi).
-- Extracción de características cinemáticas y de física térmica integrada en el preprocesado (76 features).
-- Soporte de ensemble entre teacher y student para mejorar F1.
-- Detección automática de endianness en frames CPTV de 16 bits (firmware TC2 de finales de 2024 y 2025).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de vídeo, no un modelo generativo.
+- Clasificación de vídeo térmico en 18 clases de fauna de Nueva Zelanda (19 incluyendo `insect`).
+- Identificación de tracks individuales de animales sobre clips LWIR de baja resolución (160×120 px, ~9 fps).
+- Agregación causal de evidencia a lo largo de visitas de hasta 5 minutos mediante el `CausalVisitTransformer`, sin lookahead.
+- Detección de tracks (`detector_v8_3`) como componente previo a la clasificación.
+- Inferencia en borde: los students en ONNX INT8 están dimensionados para Raspberry Pi y CPU de 4 hilos.
+- Generalización a cámaras y sitios no vistos gracias a la omisión de priors geográficos.
+- Demo 100% WebAssembly ejecutable en navegador.
+- No dispone de generación de texto, tool calling, capacidades multilingües ni modo de razonamiento.
 
 ## Casos de uso
 
-- Monitorización de depredadores en trampas automáticas: el modelo Atto (2,12M parámetros, 9,5 ms en CPU de 4 hilos) puede ejecutarse en la propia Raspberry Pi conectada a la cámara térmica para clasificar tracks en tiempo real y activar una trampa o alerta solo cuando detecta una especie objetivo.
-- Despliegue en campo sin conectividad: al no requerir PyTorch ni GPU, el modelo ONNX INT8 de 2,4 MB cabe en dispositivos de bajo consumo y permite clasificación offline en reservas remotas de Nueva Zelanda.
-- Triaje de archivos térmicos históricos: el teacher V-JEPA 2.1 ViT-L procesa lotes de clips `.cptv` en servidor para etiquetar grandes volúmenes del archivo de Cacophony con una F1 macro de 80,0 en 18 clases.
-- Investigación ecológica y estimación de poblaciones: la clasificación por track con características cinemáticas permite agregar conteos por especie y cámara para estudios de abundancia relativa.
-- Validación de falsos positivos: la clase `insect` plegada en `false-positive` ayuda a filtrar detecciones espurias provocadas por insectos u oclusiones en la lente térmica.
-- Sistemas de alerta temprana en conservación: integrado en pipelines de Cacophony, el ensemble teacher + student (81,0 F1 en 18 clases) puede priorizar revisiones humanas sobre los tracks con mayor incertidumbre.
-- Docencia y prototipado en visión térmica: los tres modelos con preprocesado idéntico permiten comparar arquitecturas transformer vs. convolucional y técnicas de destilación en un caso real de conservación.
+- Monitorización de trampas y estaciones de campo en Predator Free 2050: el student atto (2,19M parámetros, ONNX INT8 de 2,4 MB, 9,5 ms en CPU) puede ejecutarse localmente en una Raspberry Pi junto a la cámara térmica, clasificando tracks en tiempo real sin necesidad de subir vídeo a la nube.
+- Triaje automático de grabaciones de Cacophony: el teacher V-JEPA 2.1 ViT-L (304M) procesa lotes de clips en servidor o GPU para etiquetar grandes volúmenes de tracks con 84,7 de macro F1 en 18 clases, reduciendo el trabajo manual de revisión.
+- Detección temprana de incursiones de predadores en zonas de bioseguridad: la combinación de características sin priors geográficos y el agregador causal de 5 minutos permite clasificar visitas en cámaras nuevas con 92,8 de macro F1 en las clases PF2050 de predadores.
+- Validación de modelos ligeros en pipelines de CI: los students tiny (16,05M) y nano (9,23M) en ONNX permiten ejecutar tests de regresión de clasificación en CPU (52-56 ms por inferencia) dentro de flujos automáticos de integración.
+- Investigación en conservación y ecología: el repositorio publica el split oficial clip-disjoint de 38.308 tracks y 140 cámaras, lo que permite comparar métodos de clasificación térmica bajo una referencia común.
+- Despliegue en navegador para demostración o formación: la demo WebAssembly permite a gestores de proyectos y voluntarios probar la clasificación sin instalar dependencias.
+- Filtrado previo en sistemas de audio-trampa combinados: la clase `insect` y el tratamiento de `false-positive` permiten descartar detecciones no relevantes antes de disparar acciones o notificaciones.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre Cacophony 2026 Official Test (38.308 tracks, 140 cámaras no vistas):
+Datos declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`). Evaluación sobre Cacophony 2026 Official Test: 38.308 tracks, 140 cámaras, split clip-disjoint. Configuración por defecto: Causal 5-min Visit Transformer con α = 0,60 y τ = 1,0; entre paréntesis, resultados por track puro.
 
-| Modelo | 18-cls F1 (per-track) | 18-cls F1 (+clip_pool) | PF2050 F1 (+clip_pool) | Accuracy (+clip_pool) |
-|---|---:|---:|---:|---:|
-| TVAC v8_L (304M ViT-L teacher) | 78,0 | 80,0 | 90,8 | 93,3% |
-| TVAC v8.1 convnext-nano (9,16M) | 76,2 | 77,9 | 88,8 | 92,6% |
-| TVAC v8.1 convnext-atto (2,12M) | 74,3 | 76,7 | 86,7 | 91,7% |
-| Ensemble v8_L + 0,35·nano (+clip_pool) | 81,0 | — | 91,2 | 93,7% |
+| Modelo | Parametros | 18-cls Macro F1 | 16-cls Macro F1 | PF2050 Macro F1 | Accuracy global | Latencia (CPU 4 hilos / MPS) |
+|---|---:|---:|---:|---:|---:|---|
+| V-JEPA 2.1 ViT-L (`teacher_v8_L`) | 304M | 84,7 (79,6) | 86,5 | 92,8 (89,0) | 94,8% (92,4%) | Cloud / GPU |
+| ConvNeXt-Tiny 2.5D (`student_tiny`) | 16,05M | 82,5 (79,0) | no disponible | 91,7 (87,9) | 94,4% (92,2%) | 55,6 ms / 3,4 ms |
+| ConvNeXt-Nano 2.5D (`student_nano`) | 9,23M | 82,2 (78,1) | no disponible | 92,0 (87,3) | 94,3% (92,0%) | 52,8 ms / 2,2 ms |
+| ConvNeXt-Atto 2.5D (`student_atto_pi`) | 2,19M | 78,8 (75,4) | no disponible | 90,3 (85,2) | 93,5% (90,7%) | 9,5 ms / 0,42 ms |
+| `CausalVisitTransformer` | 72K | Agregador causal (α = 0,60) | no disponible | no disponible | no disponible | < 0,1 ms |
 
-Latencia declarada: Nano 52,8 ms en CPU de 4 hilos y 2,15 ms en MPS; Atto 9,5 ms en CPU de 4 hilos y 0,42 ms en MPS.
+Notas adicionales de la model card: 95,0% de accuracy en los 17 sitios estrictamente no vistos; sin ajuste sobre el conjunto de test; prior de Bayes sin ajustar (τ = 1,0).
 
 ## Requisitos de hardware
 
-- Teacher (304M, FP16, 612 MB): requiere GPU para inferencia práctica; cabe en GPUs de consumo con al menos 2 GB de VRAM libre (RTX 3060, RTX 4090, A100, H100). No se especifica latencia.
-- Student Nano (9,16M, ONNX 36 MB / INT8 10 MB): ejecutable en CPU de 4 hilos a 52,8 ms por track; cabe en cualquier GPU de consumo y en servidores sin acelerador.
-- Student Atto (2,12M, ONNX 8,6 MB / INT8 2,4 MB): diseñado para Raspberry Pi; 9,5 ms en CPU de 4 hilos, 0,42 ms en MPS. Cabe en cualquier GPU de consumo y en dispositivos de borde.
-- Despliegue: ONNX Runtime (recomendado para students, sin PyTorch), paquete `tvac` con `uv` para el pipeline completo, `pi_infer.py` para Raspberry Pi. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a clasificación de vídeo).
-- Throughput estimado: con Atto a 9,5 ms por track en CPU, ~105 tracks/s por núcleo efectivo en configuración de 4 hilos; con Nano, ~19 tracks/s en las mismas condiciones.
+- Teacher V-JEPA 2.1 ViT-L: 304M parámetros en FP16 (612 MB de pesos); requiere GPU o instancia cloud para inferencia práctica. No se especifica VRAM mínima, pero el peso en FP16 más activaciones de vídeo 48×48×3 con secuencias largas sugiere un mínimo del orden de varios GB.
+- Students ConvNeXt: tiny (64 MB ONNX FP32, 18 MB INT8), nano (36 MB / 10 MB) y atto (8,6 MB / 2,4 MB). Cualquiera de ellos cabe holgadamente en GPUs de consumo (RTX 4090, RTX 3090, etc.) y en CPU de 4 hilos.
+- Student atto: diseñado explícitamente para Raspberry Pi; 9,5 ms por inferencia en CPU (modelo de 4 hilos) y 0,42 ms en MPS.
+- Agregador `CausalVisitTransformer`: 72K parámetros, 284 KB en safetensors, < 0,1 ms en CPU; puede ejecutarse junto a los students sin coste apreciable.
+- Opciones de despliegue: ONNX Runtime (modelos `.onnx` e `model_int8.onnx`), inferencia en PyTorch con safetensors, script específico `pi_infer.py` para Raspberry Pi y demo WebAssembly en navegador. La model card no menciona vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de visión).
+- Throughput estimado: no disponible de forma explícita; con 9,5 ms por track en CPU para el atto se infiere del orden de 100 tracks/s en un solo hilo de 4, pero no se publica una medida agregada de throughput.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado comparativas con otros modelos de clasificación de fauna térmica en la información disponible. Como referencia interna de la propia suite:
+No se han publicado comparativas con modelos externos en la información disponible. Los propios componentes de la suite sirven como referencia interna:
 
-| Modelo | Parametros | Formato | 18-cls F1 (+clip_pool) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| TVAC v8_L (teacher) | 304M | safetensors FP16 | 80,0 | CC BY-SA 4.0 | Hugging Face |
-| TVAC v8.1 Nano | 9,16M | ONNX / INT8 / safetensors | 77,9 | CC BY-SA 4.0 | Hugging Face |
-| TVAC v8.1 Atto | 2,12M | ONNX / INT8 / safetensors | 76,7 | CC BY-SA 4.0 | Hugging Face |
+| Modelo | Parametros | Contexto | 18-cls F1 | PF2050 F1 | Accuracy | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---:|---|---|
+| TVAC teacher ViT-L | 304M | Visita causal 5 min | 84,7 | 92,8 | 94,8% | CC-BY-SA 4.0 | Hugging Face, safetensors FP16 |
+| TVAC student tiny | 16,05M | Visita causal 5 min | 82,5 | 91,7 | 94,4% | CC-BY-SA 4.0 | Hugging Face, ONNX + safetensors |
+| TVAC student nano | 9,23M | Visita causal 5 min | 82,2 | 92,0 | 94,3% | CC-BY-SA 4.0 | Hugging Face, ONNX + safetensors |
+| TVAC student atto | 2,19M | Visita causal 5 min | 78,8 | 90,3 | 93,5% | CC-BY-SA 4.0 | Hugging Face, ONNX + safetensors + script Pi |
 
-No disponible la comparación con alternativas externas (por ejemplo, clasificadores genéricos de vídeo o modelos de vida salvaje en RGB) porque no se aportan datos.
+Alternativas externas de clasificación térmica de fauna: no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ruido en la etiqueta `penguin` de una sola cámara (`site 2014`): el teacher logra 96,2% de recall (50/52) en pingüinos reales, pero 286 de 292 falsos positivos de pingüino provienen de esa cámara, donde aves costeras erguidas se etiquetan genéricamente como `bird` (afecta igual al baseline de producción de Cacophony).
-- Conjunto de test de `deer` muy reducido: los 24 tracks oficiales provienen de una sola cámara (`site 571`, 7 clips en 2 visitas nocturnas); ciervos lejanos pastando con la cabeza baja son ambiguos frente a `sheep` en térmico de 160×120 sin GPS.
-- Endianness en CPTV con `bit_width == 16`: el firmware TC2 de finales de 2024 y 2025 empaqueta frames delta de 16 bits como little-endian `<i2`; es obligatorio decodificar con `tvac.data.cptv.CPTVReader`, que autodetecta el endianness por frame.
-- Fuera de alcance: cámaras RGB/IR sin calibrar, fauna no neozelandesa fuera de las 19 clases y detección de personas en contextos de seguridad sin revisión humana.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos y falsos negativos en clases raras o cámaras con distribución distinta a la del entrenamiento.
-- Licencia CC BY-SA 4.0 en los pesos: obliga a atribuir a The Cacophony Project y a compartir bajo la misma licencia cualquier obra derivada; el código es MIT y el backbone V-JEPA 2.1 es MIT.
-- Resultados de benchmarks marcados como no verificados (`verified: false`) en el model-index; deben tomarse como declaraciones del autor.
-- Sesgos conocidos: dominancia de cámaras y localizaciones concretas en el conjunto de entrenamiento (Nueva Zelanda), lo que puede degradar el rendimiento en otras geografías o especies.
+- Los resultados de benchmarks están declarados por el autor y marcados como `verified: false`; no han sido reproducidos de forma independiente.
+- El modelo está especializado en fauna de Nueva Zelanda y en el dominio de cámaras FLIR Lepton 3/3.5 (160×120 px, ~9 fps); su rendimiento fuera de ese dominio no está documentado.
+- La resolución de entrada es muy baja (tracks de 48×48), lo que limita la discriminación entre especies visualmente similares; el 18-cls F1 del student atto cae a 78,8 frente a 84,7 del teacher.
+- Las etiquetas dependen de la taxonomía de Cacophony (18 clases de producción más `insect`); cambios en el esquema de clases requieren reentrenamiento o remapeo.
+- La agregación causal de 5 minutos introduce latencia en la decisión final: las predicciones por track puro son entre 3 y 5 puntos de F1 inferiores a las de la visita completa.
+- Licencia CC-BY-SA 4.0: permite uso comercial pero exige atribución y compartir obras derivadas bajo la misma licencia; el código asociado es MIT, con condiciones distintas.
+- No se documentan sesgos específicos, tasas de alucinación (no aplica a un clasificador) ni comportamiento en condiciones térmicas extremas (lluvia, niebla, fondos con fuentes de calor).
+- El repositorio ocupa 1,7 GB, lo que puede ser relevante en entornos con cuota de almacenamiento ajustada.
+- La model card no especifica el número de tokens ni la composición detallada del dataset de entrenamiento más allá del conjunto de evaluación Cacophony 2026.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tonzowonzo/TVAC
 - Código (MIT): https://github.com/tonzowonzo/TVAC
-- Página interactiva del proyecto: https://tonzowonzo.github.io/TVAC/
-- The Cacophony Project: https://cacophony.org.nz
-- Backbone V-JEPA 2.1 (MIT): https://github.com/facebookresearch/vjepa2
+- Página del proyecto: https://tonzowonzo.github.io/TVAC/
+- Demo WebAssembly: https://tonzowonzo.github.io/TVAC/demo.html
+- Hugging Face Space: https://huggingface.co/spaces/tonzowonzo/TVAC
+- Proyecto Cacophony: https://cacophony.org.nz

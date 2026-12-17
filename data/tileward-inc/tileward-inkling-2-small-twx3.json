@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Tileward-Inc/Tileward-Inkling-2-Small-TWX3",
+  "slug": "tileward-inc-tileward-inkling-2-small-twx3",
+  "author": "Tileward-Inc",
+  "url": "https://huggingface.co/Tileward-Inc/Tileward-Inkling-2-Small-TWX3",
+  "created_at": "2026-12-17T04:33:40.000Z",
+  "updated_at": "2026-12-17T04:33:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "text-generation",
+    "base_model:thinkingmachines/Inkling-2-Small",
+    "base_model:quantized:thinkingmachines/Inkling-2-Small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Small",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU (5-shot)",
+      "metric": "accuracy",
+      "value": 90.4
+    }
+  ],
+  "sources": []
+}

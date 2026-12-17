@@ -2,11 +2,11 @@
 
 ## Resumen
 
-valorant-yolov10b es un modelo de detección de objetos basado en la arquitectura YOLOv10 (variante "b", la de tamaño base) y ajustado por el usuario jparedesDS para la detección de elementos visuales en el videojuego Valorant. El modelo se publica en Hugging Face con la librería `yolov10` y el pipeline `object-detection`, y sus etiquetas incluyen explícitamente "aimbot", lo que sitúa su propósito en el ámbito de la asistencia automatizada a la puntería en partidas de este shooter táctico.
+`jparedesDS/valorant-yolov10b` es un modelo de deteccion de objetos basado en YOLOv10 en su variante "b" (base), afinado por el usuario jparedesDS para detectar entidades relacionadas con el videojuego Valorant. El modelo se distribuye a traves de Hugging Face bajo la libreria `yolov10` y la tarea `object-detection`, con acceso restringido (gated), lo que obliga a aceptar condiciones en la plataforma antes de la descarga.
 
-El repositorio tiene un tamaño reportado de 0.0 GB, cero descargas y 18 likes, y el acceso está restringido (gated), de modo que cualquier uso requiere aceptar condiciones en la plataforma. La licencia no está declarada en la información disponible, lo que impide asumir permisos de uso comercial. El modelo se declara multilingüe a nivel de metadatos (en, es), aunque en un detector de objetos los idiomas solo afectan a la documentación y a las etiquetas, no a la inferencia.
+El modelo parte de la arquitectura YOLOv10, una familia de detectores de un solo paso que elimina la necesidad de Non-Maximum Suppression (NMS) mediante el emparejamiento consistente dual introducido en YOLOv10. Al estar etiquetado con los terminos "valorant" y "aimbot", el caso de uso previsto es la deteccion de objetivos (jugadores, cabezas u otros elementos) en fotogramas de partidas de Valorant, tipicamente como componente de percepcion en herramientas de analisis de videojuegos o investigacion sobre vision por computador aplicada a esports.
 
-Su relevancia es limitada y controvertida: se trata de un fine-tune de YOLOv10 orientado a una tarea que la mayoría de los términos de servicio de videojuegos competitivos prohíben. Para desarrolladores e investigadores resulta útil como ejemplo de transferencia de un detector genérico a un dominio visual muy específico (HUD, sprites y texturas de un juego concreto), no como modelo de propósito general.
+La relevancia actual es limitada: el repositorio tiene 0 descargas, 21 likes, un tamano reportado de 0.0 GB (lo que sugiere que los pesos pueden no estar publicados o que el calculo de tamano de Hugging Face no los contabiliza) y una licencia no especificada. Es un modelo de nicho, orientado a un dominio muy concreto y sin documentacion tecnica publica en la informacion disponible.
 
 ## Especificaciones tecnicas
 
@@ -14,36 +14,36 @@ Su relevancia es limitada y controvertida: se trata de un fine-tune de YOLOv10 o
 |---|---|
 | Arquitectura | YOLOv10 (variante base, "b") |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, es (según metadatos; irrelevante para la inferencia visual) |
+| Idiomas soportados | en, es (etiquetas de la model card; irrelevante para un detector) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (librería declarada: `yolov10`) |
+| Formato de pesos | no disponible (libreria `yolov10`; el tamano del repo figura como 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de YOLOv10, una familia de detectores de objetos de una sola etapa presentada por investigadores de Tsinghua University en 2024. YOLOv10 introduce entrenamiento sin NMS (non-maximum suppression) mediante asignación dual consistente y un diseño de cabecera eficiente, lo que reduce la latencia de inferencia respecto a versiones anteriores de la familia YOLO. La variante "b" (base) es un punto intermedio de la escala n/s/m/b/l/x.
+El modelo se basa en YOLOv10, un detector de objetos de un solo paso que introduce el emparejamiento consistente dual (dual label assignment) para eliminar la NMS en inferencia, reduciendo latencia respecto a versiones anteriores de la familia YOLO. La variante "b" (base) se situa en la gama media de la familia en cuanto a numero de parametros y precision, aunque no se dispone de las cifras concretas de este checkpoint.
 
-No se dispone de información sobre el conjunto de datos de ajuste fino, el número de imágenes, las clases detectadas ni el proceso de anotación. El nombre del repositorio y las etiquetas ("valorant", "aimbot") sugieren un dataset propio de capturas del juego, pero no hay detalles publicados en la información proporcionada. Tampoco consta si se aplicaron técnicas de aumento de datos, destilación o ajuste de hiperparámetros específicos.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes, las clases detectadas, el esquema de aumentacion de datos ni el proceso de afinado aplicado por jparedesDS. El tag "aimbot" sugiere que las clases podrian corresponder a objetivos de jugadores en Valorant, pero no hay documentacion que lo confirme ni que detalle la metodologia de anotacion.
 
 ## Capacidades
 
-- Detección de objetos en imágenes o fotogramas de vídeo (pipeline `object-detection`), presumiblemente orientada a elementos de Valorant.
-- Salida de cajas delimitadoras y clases, en el formato estándar de la familia YOLO.
-- Inferencia en tiempo real en GPU de consumo, gracias a la arquitectura YOLOv10 sin NMS.
-- Etiquetas declaradas en inglés y español a nivel de metadatos del repositorio.
-- No se documentan capacidades de segmentación, pose, seguimiento multiobjeto ni tool calling.
-- No hay evidencia de soporte para razonamiento multi-paso ni agentes; es un modelo puramente perceptivo.
+- Deteccion de objetos en imagenes o fotogramas de video (pipeline `object-detection`).
+- Especializacion en el dominio del videojuego Valorant, segun los tags del repositorio.
+- Inferencia de un solo paso sin NMS, propia de YOLOv10.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision multimodal mas alla de la deteccion.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingues no aplicables (es un detector visual).
 
 ## Casos de uso
 
-- Investigación sobre transferencia de dominio en detección de objetos: usar el modelo como caso de estudio de cómo un detector genérico se ajusta a un dominio visual muy concreto (HUD, personajes y texturas de un videojuego) y analizar el sobreajuste resultante.
-- Análisis de vídeo de partidas para métricas propias: detectar elementos en grabaciones para construir estadísticas de gameplay (posiciones, apariciones de objetos), siempre que se respeten los términos de servicio del juego.
-- Docencia sobre pipelines de YOLOv10: servir de ejemplo práctico de carga de un modelo `yolov10` desde Hugging Face, preprocesado de imagen y postprocesado de detecciones.
-- Benchmarking de latencia en GPU de consumo: comparar el throughput de un detector YOLOv10-b ajustado frente al modelo base en tareas de tiempo real.
-- Prototipado de sistemas de visión para entornos sintéticos: reutilizar el enfoque para detectar elementos en otros juegos o simuladores con estética similar.
-- Evaluación de riesgos de uso indebido: analizar la facilidad con la que un fine-tune de este tipo puede emplearse para automatizar la puntería, como insumo para políticas de integridad competitiva.
+- Analisis de repeticiones en esports: procesar fotogramas de partidas de Valorant para localizar la posicion de jugadores y generar mapas de calor o estadisticas de posicionamiento. El modelo encaja por su dominio especifico y su arquitectura de deteccion en tiempo real.
+- Investigacion sobre vision por computador en videojuegos: usar el checkpoint como linea base para estudiar deteccion de objetivos en entornos sinteticos con oclusiones frecuentes y cambios bruscos de camara.
+- Etiquetado asistido de datasets: preanotar fotogramas de Valorant para acelerar la creacion de un dataset propio, revisando y corrigiendo las detecciones manualmente.
+- Componente de percepcion en prototipos de analisis de gameplay: integrar el detector en un pipeline que extraiga trayectorias de jugadores a partir de video grabado.
+- Deteccion de elementos de interfaz o HUD: si el entrenamiento incluyo clases de HUD, el modelo podria localizar indicadores en pantalla para monitorizacion automatica de partidas.
+- Educacion y demostraciones de fine-tuning de YOLOv10: el repositorio sirve como ejemplo de adaptacion de un detector generico a un dominio concreto, aunque la falta de documentacion limita su valor didactico.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; un YOLOv10-b en FP16 suele requerir del orden de 1-2 GB de VRAM en inferencia, aunque no hay confirmación en la información proporcionada.
-- GPU recomendadas: no disponible. Por la arquitectura, cabría esperar funcionamiento en RTX 3060/4060 o superiores, pero no está verificado.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño típico de YOLOv10-b, pero no confirmado.
-- Opciones de despliegue: la librería declarada es `yolov10`; no se documentan integraciones con vLLM, TGI, llama.cpp ni Ollama (no aplicables a un detector de objetos). ONNX Runtime o TensorRT serían opciones habituales para YOLO, pero no constan en el repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia general de la familia YOLOv10 base, la inferencia suele requerir menos de 2 GB de VRAM en precision FP16, pero este dato no esta confirmado para este checkpoint.
+- GPU recomendadas: no disponible. Por la naturaleza de YOLOv10, cualquier GPU con soporte CUDA (por ejemplo, RTX 3060 o superior) deberia ser suficiente para inferencia en tiempo real.
+- Compatibilidad con GPU de consumo: probable, dado el tamano tipico de la variante base de YOLOv10, pero no confirmado.
+- Opciones de despliegue: la libreria `yolov10` (paquete Python de la comunidad) y, potencialmente, exportacion a ONNX o TensorRT, aunque no se documenta en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jparedesDS/valorant-yolov10b | YOLOv10-b (fine-tune) | no disponible | Detección en Valorant | no disponible | Gated en HF |
-| YOLOv10-b (original, THU-MIG) | YOLOv10-b | ~8M aprox. (no confirmado en la información) | Detección genérica COCO | AGPL-3.0 (según la familia YOLOv10) | Pública |
-| YOLOv8 (Ultralytics) | YOLOv8 | ~11M (variante m, orientativo) | Detección genérica | AGPL-3.0 / Enterprise | Pública |
-| YOLOv9 | YOLOv9 | no disponible | Detección genérica | GPL-3.0 | Pública |
+| jparedesDS/valorant-yolov10b | no disponible | no aplica | no disponible | no disponible | Gated en Hugging Face |
+| YOLOv10 base (oficial) | no disponible en la informacion | no aplica | no disponible en la informacion | AGPL-3.0 (segun el proyecto YOLOv10, no confirmado aqui) | Publico en GitHub |
+| YOLOv8 base (Ultralytics) | no disponible en la informacion | no aplica | no disponible en la informacion | AGPL-3.0 (segun Ultralytics, no confirmado aqui) | Publico |
 
-Los datos de los modelos comparativos son orientativos y no proceden de la información proporcionada para este repositorio; deben verificarse en sus fuentes originales.
+No se dispone de datos suficientes para una comparativa cuantitativa rigurosa. Las alternativas de la misma categoria serian otros detectores de un solo paso (YOLOv8, YOLOv9, YOLOv10 oficial) o detectores especializados en videojuegos, pero no hay informacion de rendimiento de este checkpoint para comparar.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no puede asumirse ningún permiso de uso comercial ni de redistribución.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción a la reproducibilidad.
-- Sesgo de dominio extremo: entrenado (presumiblemente) solo con imágenes de Valorant, por lo que su generalización a otros dominios es dudosa.
-- Riesgo de uso indebido: las etiquetas "aimbot" señalan un propósito que viola los términos de servicio de Riot Games y puede conllevar sanciones a los usuarios.
-- Sin datos de entrenamiento ni evaluación publicados: imposible estimar precisión, recall o mAP de forma rigurosa.
-- Sin información sobre el formato de pesos ni sobre cuantizaciones soportadas, lo que dificulta el despliegue en producción.
-- Riesgo de falsos positivos y de fallos ante cambios de parche, resolución o configuración gráfica del juego.
-- El tamaño del repositorio reportado (0.0 GB) es inconsistente con un modelo YOLOv10-b, lo que sugiere que los pesos podrían no estar realmente alojados o que la métrica no se ha actualizado.
+- Licencia no especificada: no se puede determinar si el uso comercial esta permitido. Es un riesgo relevante para produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que anade friccion a la integracion automatizada.
+- Repositorio con 0 descargas y tamano reportado de 0.0 GB: existe la posibilidad de que los pesos no esten efectivamente publicados o de que el calculo de tamano no los refleje. Conviene verificar antes de depender del modelo.
+- Documentacion ausente: no se detallan clases detectadas, dataset, metricas ni proceso de entrenamiento, lo que impide evaluar su calidad de forma objetiva.
+- Riesgo de alucinacion en deteccion: como cualquier detector, puede producir falsos positivos y falsos negativos, especialmente en condiciones de oclusion, cambios de iluminacion o resoluciones distintas a las de entrenamiento.
+- Sesgo de dominio: el modelo esta afinado para Valorant; su rendimiento fuera de ese dominio es previsiblemente pobre.
+- Consideraciones eticas y de uso: el tag "aimbot" sugiere un posible uso en herramientas de trampas en videojuegos, lo que puede violar los terminos de servicio de Riot Games y tener implicaciones legales o de fair play. Cualquier uso en produccion deberia evaluarse con cuidado.
+- El modelo base declarado es el propio repositorio (`jparedesDS/valorant-yolov10b`), lo que sugiere un fine-tuning sobre si mismo o un error de metadatos; no queda claro el checkpoint original de partida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jparedesDS/valorant-yolov10b
-- Repositorio oficial de YOLOv10 (THU-MIG): https://github.com/THU-MIG/yolov10
-- Paper de YOLOv10: https://arxiv.org/abs/2405.14458
-- Documentación de Ultralytics sobre YOLOv10: https://docs.ultralytics.com/models/yolov10/
+- Hugging Face: https://huggingface.co/jparedesDS/valorant-yolov10b
+- Repositorio oficial de YOLOv10 (referencia de arquitectura, no vinculado al autor): no disponible en la informacion proporcionada
+- Paper de YOLOv10: no disponible en la informacion proporcionada
+- Demo o espacio asociado: no disponible en la informacion proporcionada

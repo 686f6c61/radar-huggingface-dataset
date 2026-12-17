@@ -2,54 +2,52 @@
 
 ## Resumen
 
-`ronke21/rlcl-gemma-2-9b-chem-s124` es un ajuste fino (fine-tuning) del modelo `google/gemma-2-9b` publicado por el usuario ronke21 en Hugging Face. Por los tags del repositorio (`rlcl`, `forgetting`, `lora-merged`, `chem`), se trata de un experimento de investigación orientado al estudio del olvido catastrófico (catastrophic forgetting) mediante técnicas de aprendizaje continuo, en concreto RLCL (Reinforcement Learning with Contrastive Learning o variantes similares de regularización continua, según la nomenclatura habitual en la literatura). El sufijo `chem` sugiere un ajuste orientado a dominio químico, y `s124` probablemente identifica una semilla, paso o configuración experimental concreta.
+`ronke21/rlcl-gemma-2-9b-chem-s124` es un ajuste fino (fine-tune) del modelo base `google/gemma-2-9b`, publicado por el usuario `ronke21` en Hugging Face. Segun los tags del repositorio, se trata de un modelo derivado mediante una tecnica de aprendizaje continuo denominada RLCL (Replay-based Learning with Continual Learning, segun la nomenclatura habitual en la literatura) con fusion de adaptadores LoRA (`lora-merged`), orientado a un dominio quimico (`chem`) y a mitigar el olvido catastrofico (`forgetting`). El identificador `s124` sugiere un checkpoint o paso concreto de un barrido experimental, aunque no se documenta en la informacion disponible.
 
-El modelo conserva la arquitectura Gemma 2 de Google: un transformer decoder-only de 9.241.705.984 parámetros, con atención alternada entre local y global, normalización RMSNorm y activaciones GeGLU. Al estar fusionado desde un adaptador LoRA (`lora-merged`), los pesos se distribuyen en formato safetensors estándar de 18,5 GB, compatibles con `transformers` y con text-generation-inference.
+El modelo conserva la arquitectura y el tamano del Gemma 2 9B original: aproximadamente 9.240 millones de parametros en un transformer decoder-only con atencion alterna local/global y atencion con ventana deslizante, disenado por Google DeepMind. El repositorio ocupa 18,5 GB en formato safetensors y esta marcado como acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de la descarga.
 
-Su relevancia es fundamentalmente académica: se publica como artefacto reproducible para estudiar cómo un ajuste fino sobre un dominio específico (química) afecta al rendimiento general del modelo base, y para evaluar estrategias de mitigación del olvido. No obstante, el repositorio está restringido (gated), no declara licencia ni idiomas, y no incluye datos de benchmarks ni de entrenamiento en la información disponible, por lo que su uso en producción requiere validación propia.
+Su relevancia es fundamentalmente experimental: se trata de un artefacto de investigacion sobre olvido catastrofico en ajuste continuo de modelos de lenguaje, no de un modelo listo para produccion. La ausencia de model card detallada, licencia explicita y resultados de evaluacion limita su uso fuera de entornos de investigacion controlados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2) con atención local/global alternada |
-| Parametros totales | 9.241.705.984 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información del repositorio (el modelo base Gemma 2 soporta hasta 8.192 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin variantes GGUF/AWQ/GPTQ declaradas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Gemma 2), con atencion local/global alterna y atencion con ventana deslizante |
+| Parametros totales | 9.241.705.984 (~9,24 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el Gemma 2 9B base soporta hasta 8.192 tokens) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se publican versiones GGUF/AWQ/GPTQ en el repo) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (repo de 18,5 GB) |
 | Modelo base | google/gemma-2-9b |
-| Tipo de ajuste | LoRA fusionado (lora-merged) sobre dominio químico (`chem`) |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
-| Tamaño del repositorio | 18,5 GB |
+| Tecnica de ajuste | RLCL con fusion de LoRA (lora-merged) |
+| Acceso | Restringido (gated) en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 2 9B: un transformer decoder-only con 42 capas, atención multi-cabeza con mecanismo de atención local en capas alternas y atención global en el resto, RMSNorm en pre y post-normalización, y activaciones GeGLU en las capas feed-forward. El modelo base fue entrenado por Google con un corpus multilingüe a gran escala y posteriormente alineado mediante técnicas de RLHF/DPO; sin embargo, esos detalles pertenecen al modelo original y no se detallan en este repositorio.
+La arquitectura subyacente es la de Gemma 2 9B: un transformer decoder-only denso de 9.240 millones de parametros que combina capas de atencion local con ventana deslizante y capas de atencion global, junto con normalizacion RMSNorm, activaciones GeGLU y atencion con logit soft-capping. El modelo base fue entrenado por Google DeepMind sobre varios billones de tokens en multiples idiomas, con etapas de ajuste supervisado y optimizacion por preferencias humanas.
 
-En cuanto al ajuste específico, los tags indican que se partió de `google/gemma-2-9b`, se aplicó un adaptador LoRA sobre un conjunto de datos de dominio químico (`chem`) y posteriormente se fusionaron los pesos en el modelo completo (`lora-merged`). La etiqueta `rlcl` apunta a una metodología de aprendizaje continuo con regularización, y `forgetting` confirma que el objetivo experimental era medir o mitigar el olvido catastrófico. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, hiperparámetros del LoRA (rango, alpha, dropout) ni si hubo etapas adicionales de RLHF o DPO tras la fusión.
+Sobre ese base, el autor aplica un procedimiento RLCL (Replay-based Learning with Continual Learning) con adaptadores LoRA que posteriormente se fusionan en los pesos (`lora-merged`). El objetivo declarado en los tags es estudiar el olvido catastrofico (`forgetting`) al adaptar el modelo a un dominio concreto de quimica (`chem`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset quimico, hiperparametros, ni si se aplicaron etapas de RLHF o DPO adicionales. Tampoco se documenta ninguna innovacion tecnica especifica mas alla del propio metodo RLCL y la fusion de LoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, heredada del modelo base Gemma 2 9B.
-- Razonamiento y conocimiento general preservado del modelo original, aunque potencialmente degradado por el ajuste de dominio (el propio tag `forgetting` lo sugiere).
-- Conocimiento especializado en química, presumiblemente reforzado por el ajuste fino, aunque no se documenta el alcance ni la calidad.
-- Soporte de tool calling / function calling: no disponible de forma explícita en la información del repositorio; el modelo base Gemma 2 no incluye un protocolo nativo de function calling.
-- Soporte de agentes y razonamiento multi-paso: no documentado; al ser un fine-tuning de dominio, no se garantiza.
-- Capacidades multilingües: no disponibles; el modelo base es multilingüe, pero el ajuste podría haber reducido el rendimiento en idiomas distintos del usado en el corpus químico.
-- Modo thinking, visión o audio: no disponible (Gemma 2 9B es solo texto).
+- Generacion de texto conversacional en el dominio general heredado del Gemma 2 9B base.
+- Ajuste especializado en dominio quimico, segun el sufijo `chem` del identificador; el alcance exacto (formulacion, nomenclatura, reacciones, literatura) no esta documentado.
+- Capacidad de razonamiento y generacion de codigo heredada del modelo base, aunque potencialmente degradada por el ajuste continuo (el propio tag `forgetting` sugiere que el olvido catastrofico es un fenomeno estudiado en este checkpoint).
+- Soporte multilingue heredado del base (Gemma 2 cubre principalmente ingles y varios idiomas europeos), pero no confirmado para este fine-tune.
+- No se documenta soporte explicito de tool calling, function calling ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
+- No se documentan capacidades de vision, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: utilizar el modelo como artefacto de referencia para comparar su rendimiento en tareas generales frente a `google/gemma-2-9b`, cuantificando la degradación introducida por el ajuste de dominio. Es adecuado porque el repositorio está etiquetado explícitamente con `forgetting`.
-- Experimentos de aprendizaje continuo: servir como punto de partida para probar técnicas de regularización (EWC, replay, LoRA con congelación selectiva) y medir su eficacia frente a este baseline ya fusionado.
-- Asistencia en dominios químicos controlados: generar borradores de texto técnico, resúmenes de literatura o explicaciones de conceptos químicos, siempre con revisión humana y validación contra fuentes primarias, dado que no hay benchmarks publicados.
-- Evaluación de pipelines de fusión LoRA: comparar el comportamiento de este modelo fusionado con el adaptador original (si estuviera disponible) para estudiar diferencias de precisión y estabilidad numérica.
-- Docencia e investigación académica: emplear el modelo como ejemplo práctico en cursos sobre fine-tuning y evaluación de modelos, ilustrando el trade-off entre especialización y retención de capacidades generales.
-- Pruebas de despliegue con TGI: validar la integración del modelo en text-generation-inference y en endpoints compatibles, ya que el repositorio declara `text-generation-inference` y `endpoints_compatible` entre sus tags.
-- Estudio de sesgos y seguridad post-fine-tuning: analizar si el ajuste de dominio altera la calibración, la tasa de alucinación o los sesgos del modelo base.
+- Investigacion sobre olvido catastrofico: el checkpoint sirve como punto de comparacion en experimentos que miden la degradacion de capacidades generales tras ajuste continuo en un dominio especifico (quimica), frente a metodos como EWC, replay o LoRA sin fusion.
+- Evaluacion de tecnicas de fusion de LoRA: permite analizar como afecta la fusion de adaptadores a las metricas del modelo base en benchmarks generales (MMLU, GSM8K) y en tareas de dominio.
+- Experimentos de dominio quimico en entornos academicos: generacion asistida de texto tecnico sobre quimica en laboratorios de investigacion, siempre que se valide la calidad de las salidas frente al base.
+- Linea base en estudios de adaptacion de dominio: util como referencia para comparar otros metodos de ajuste continuo sobre Gemma 2 9B con el mismo dataset `chem`.
+- Analisis de robustez y alucinacion: al ser un fine-tune de dominio con posible olvido, es util para estudiar como cambia la tasa de alucinacion en preguntas generales tras el ajuste.
+- Reproducibilidad de pipelines RLCL: el repositorio, con tags que documentan `rlcl`, `forgetting` y `lora-merged`, puede emplearse para reproducir o auditar el procedimiento descrito por el autor.
+- No se recomienda su uso en produccion, atencion al cliente ni generacion de codigo en entornos reales, dado que no hay evaluacion publicada ni licencia clara.
 
 ## Benchmarks y rendimiento
 
@@ -57,41 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18,5 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 24 GB o más.
-- Cuantización: no se publican variantes GGUF, AWQ ni GPTQ en el repositorio. Para reducir VRAM habría que generarlas localmente (por ejemplo, con llama.cpp o AutoAWQ).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090 (24 GB) como mínimo práctico.
-- ¿Cabe en GPU de consumo? Sí, en RTX 4090/3090 con FP16 y contexto limitado, o en GPUs de 16 GB si se cuantiza a 8 bits (no incluido en el repo).
-- Opciones de despliegue: `transformers` (declarado), text-generation-inference (declarado), vLLM (compatible con safetensors de Gemma 2, aunque no verificado para este checkpoint), llama.cpp/Ollama (requiere conversión a GGUF propia).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): aproximadamente 18-19 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 10-12 GB, viable en GPU consumer de gama alta (RTX 4090, RTX 3090).
+- VRAM estimada en cuantizacion de 4 bits (si se generan pesos GGUF/AWQ a partir del safetensors): aproximadamente 6-7 GB, viable en RTX 4070 o superior; no se publican versiones cuantizadas en el repo.
+- GPU recomendadas para produccion o evaluacion a gran escala: NVIDIA A100 40/80 GB, H100, L40S; para inferencia local, RTX 4090 (24 GB) en bf16 o cuantizado.
+- Opciones de despliegue: transformers (libreria declarada en el repo), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); vLLM, llama.cpp u Ollama son viables tecnicamente pero no estan documentados para este checkpoint.
+- Latencia y throughput estimados: no disponibles; dependen de la GPU, la cuantizacion y la longitud de contexto efectiva.
+- Nota: el acceso es restringido (gated), por lo que la descarga requiere autenticacion y aceptacion de condiciones en Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ronke21/rlcl-gemma-2-9b-chem-s124 | 9,24 B | no disponible (base: 8.192) | no disponible | gated | Fine-tuning de dominio químico con LoRA fusionado |
-| google/gemma-2-9b | 9,24 B | 8.192 tokens | Gemma Terms of Use | abierto (con aceptación) | Modelo base oficial, alineado con RLHF |
-| google/gemma-2-9b-it | 9,24 B | 8.192 tokens | Gemma Terms of Use | abierto (con aceptación) | Variante instruida, referencia para comparar olvido |
-| Mistral 7B / Mistral 7B Instruct | 7,24 B | 32.768 tokens | Apache 2.0 | abierto | Alternativa de tamaño similar con licencia permisiva |
+| ronke21/rlcl-gemma-2-9b-chem-s124 | 9,24 B | No disponible (base: 8.192) | No disponible | Gated en HF | Fine-tune RLCL de dominio quimico con LoRA fusionado |
+| google/gemma-2-9b | 9,24 B | 8.192 tokens | Gemma Terms of Use | Abierto (con aceptacion) | Modelo base oficial, con evaluacion publicada |
+| google/gemma-2-9b-it | 9,24 B | 8.192 tokens | Gemma Terms of Use | Abierto (con aceptacion) | Version instruct oficial, lista para uso conversacional |
+| Mistral 7B / Mistral 7B Instruct | 7,24 B | 32.768 tokens | Apache 2.0 | Abierto | Alternativa de tamano similar con contexto mayor y licencia permisiva |
 
-La comparación directa de rendimiento con estos modelos no es posible porque este checkpoint no publica benchmarks. La principal diferencia frente al modelo base es el ajuste de dominio y el posible olvido asociado; frente a Mistral 7B, la ventaja potencial es el mayor tamaño y el contexto nativo de Gemma 2, aunque la licencia de este repositorio no está declarada.
+La comparativa se limita a caracteristicas estructurales: no hay datos de rendimiento publicados para el checkpoint `rlcl-gemma-2-9b-chem-s124`, por lo que no es posible establecer comparaciones cuantitativas con el base ni con alternativas.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; además, al derivar de Gemma 2, están sujetas las Gemma Terms of Use de Google.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- El tag `forgetting` indica que el ajuste puede haber degradado capacidades generales del modelo base; no hay evaluación publicada que cuantifique esa pérdida.
-- Riesgo de alucinación elevado en dominios técnicos (química), especialmente sin benchmarks ni validación documentada.
-- No se especifican idiomas soportados; el ajuste podría haber reducido el rendimiento multilingüe respecto al modelo base.
-- No se documentan sesgos, composición del dataset de entrenamiento ni procesos de filtrado, lo que dificulta evaluar riesgos de seguridad y sesgo.
-- Sin variantes cuantizadas oficiales, el despliegue en hardware limitado requiere conversión manual y validación de calidad.
-- El repositorio tiene 0 descargas y 0 likes, sin issues ni discusión pública: no hay evidencia de la comunidad sobre su calidad o estabilidad.
-- No se garantiza compatibilidad verificada con vLLM u otros motores distintos de `transformers` y TGI.
+- Ausencia de model card detallada: no se documentan datos de entrenamiento, hiperparametros, composicion del dataset ni evaluacion, lo que impide verificar sus capacidades reales.
+- Licencia no disponible: no se especifica si se heredan los terminos de Gemma o si el autor impone condiciones adicionales; esto bloquea cualquier uso comercial sin aclaracion previa.
+- Riesgo de olvido catastrofico: el propio tag `forgetting` indica que el ajuste continuo puede haber degradado capacidades generales del modelo base (razonamiento, codigo, multilingue).
+- Riesgo de alucinacion elevado en dominio quimico si el dataset de ajuste es pequeno o de baja calidad; no hay evaluacion que lo acote.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para su uso en pipelines automatizados.
+- Idiomas soportados no documentados: no se garantiza el rendimiento multilingue del base tras el ajuste.
+- Sin versiones cuantizadas oficiales: el despliegue en hardware consumer exige generar cuantizaciones propias a partir del safetensors.
+- Sin soporte documentado de tool calling ni agentes: no apto para integraciones que dependan de function calling.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
+- Fecha de creacion y actualizacion (noviembre de 2026) y nomenclatura `s124`: sugiere un checkpoint intermedio de un barrido experimental, no una version final estabilizada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ronke21/rlcl-gemma-2-9b-chem-s124
+- Hugging Face: https://huggingface.co/ronke21/rlcl-gemma-2-9b-chem-s124
 - Modelo base: https://huggingface.co/google/gemma-2-9b
-- Documentación de Gemma 2 (Google): https://ai.google.dev/gemma/docs/gemma-2
-- Paper de Gemma 2: https://arxiv.org/abs/2408.00118
-- text-generation-inference: https://github.com/huggingface/text-generation-inference
-- No se han encontrado papers, blogs, repositorios o demos adicionales específicos de este checkpoint en la información proporcionada.
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este checkpoint.

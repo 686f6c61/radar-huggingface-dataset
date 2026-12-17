@@ -5,7 +5,7 @@
   "author": "Bond789",
   "url": "https://huggingface.co/Bond789/kerasops-qwen3.5-4b-lora",
   "created_at": "2026-12-09T16:32:02.000Z",
-  "updated_at": "2026-12-15T21:43:49.000Z",
+  "updated_at": "2026-12-16T15:53:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

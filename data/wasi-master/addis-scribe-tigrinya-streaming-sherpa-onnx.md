@@ -2,86 +2,80 @@
 
 ## Resumen
 
-`addis-scribe-tigrinya-streaming-sherpa-onnx` es una exportación al formato sherpa-onnx del modelo de reconocimiento automático del habla (ASR) `addisai/addis-scribe-tigrinya-streaming`, desarrollado por Addis AI. El artefacto lo publica el usuario `wasi-master` y su función es empaquetar el modelo original en ONNX cuantizado a int8 para su uso en inferencia en streaming mediante la librería sherpa-onnx, sin necesidad de framework de deep learning completo en tiempo de ejecución.
+`wasi-master/addis-scribe-tigrinya-streaming-sherpa-onnx` es una exportación al formato sherpa-onnx del modelo de reconocimiento automático del habla (ASR) en streaming `addisai/addis-scribe-tigrinya-streaming`, desarrollado por Addis AI y orientado al idioma tigriña. El artefacto convierte el modelo original en un paquete ONNX listo para inferencia en local mediante la librería sherpa-onnx, con cuantización int8 y una ventana de chunk de 320 ms, pensado para teclados y aplicaciones de dictado offline (en concreto, WM Keyboard).
 
-La exportación se realizó con el exportador "Nemotron 3.5" de sherpa-onnx, con un tamaño de chunk de 320 ms y cuantización int8, y está pensada para integrarse en WM Keyboard, un teclado con reconocimiento de voz offline. El modelo base está especializado en tigriña, una lengua etíope, y el prompt propio del modelo (índice 49) queda fijado como `auto_prompt_id` del encoder, de modo que no es necesario seleccionar idioma en cada stream.
-
-Este artefacto es relevante porque permite ejecutar ASR en streaming de una lengua de bajos recursos de forma local y ligera, pero conviene tener en cuenta que la información pública disponible es muy escasa: no hay datos de arquitectura, parámetros, benchmarks ni composición del corpus de entrenamiento en la model card. El repositorio ocupa 0,7 GB y no registra descargas ni likes en el momento de la consulta.
+La relevancia de esta ficha radica en que el tigriña es un idioma con muy pocos recursos en el ecosistema ASR open source, y esta exportación permite ejecutar reconocimiento de voz en streaming sin conexión ni GPU dedicada, lo que facilita su integración en aplicaciones de escritorio y móviles. El repositorio ocupa 1,3 GB y se distribuye bajo la licencia OpenMDW 1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de ASR en streaming; exportado con el exportador Nemotron 3.5 de sherpa-onnx) |
+| Arquitectura | no disponible (modelo base de Addis AI; exportado con el exportador Nemotron 3.5 de sherpa-onnx) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible (procesa audio en chunks de 320 ms) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de chunk de 320 ms en streaming) |
 | Tipos de cuantizacion | int8 |
-| Idiomas soportados | tigriña (según especialización del modelo base; no se listan otros idiomas) |
-| Licencia | openmdw-1.1 (etiquetada como `other` en los tags) |
-| Formato de pesos | ONNX (formato sherpa-onnx) |
-| Tamano del repositorio | 0,7 GB |
-| Modelo base | addisai/addis-scribe-tigrinya-streaming (commit da29ac74411a68ee5fb0ccc9350bf176252c3b08) |
-| Pipeline | automatic-speech-recognition |
-| Libreria | sherpa-onnx |
+| Idiomas soportados | tigriña (implícito en el nombre y el prompt del modelo; no se detalla lista oficial) |
+| Licencia | OpenMDW 1.1 (campo `license: other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | ONNX (paquete sherpa-onnx) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base `addisai/addis-scribe-tigrinya-streaming`: la model card no detalla si se trata de un transformer encoder-decoder, un modelo conformer, un transducer o una arquitectura híbrida. Lo único documentado es el proceso de exportación: se aplicó el exportador Nemotron 3.5 de sherpa-onnx sobre el checkpoint `da29ac74411a68ee5fb0ccc9350bf176252c3b08`, con chunk de 320 ms y cuantización int8, para producir pesos ONNX aptos para inferencia en streaming.
+No se dispone de detalles sobre la arquitectura interna del modelo base `addisai/addis-scribe-tigrinya-streaming` en la información proporcionada. Se sabe que el autor original del entrenamiento es Addis AI y que la exportación se realizó con el exportador Nemotron 3.5 de sherpa-onnx, lo que sugiere una arquitectura de tipo encoder-decoder o encoder con decoder de streaming compatible con dicho exportador, pero no se confirma en la documentación disponible.
 
-Tampoco se especifican los datos de entrenamiento (número de horas de audio, composición del corpus, uso de aumentación de datos, técnicas de alineación o fine-tuning). La model card atribuye todo el entrenamiento a Addis AI y no menciona procesos de RLHF, DPO ni otras etapas de ajuste. La innovación destacable del artefacto es de empaquetado, no de modelado: la fijación del prompt interno (índice 49) como `auto_prompt_id` del encoder simplifica el despliegue, ya que elimina la necesidad de configurar el idioma en cada sesión de reconocimiento.
+El modelo se exportó en un chunk de 320 ms y cuantización int8, con el prompt propio del modelo (índice 49) configurado como `auto_prompt_id` del encoder, de modo que no es necesario especificar el idioma en cada stream. No hay información sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en tigriña, orientado a dictado y transcripción.
-- Inferencia en streaming con chunks de 320 ms, adecuada para reconocimiento en tiempo real.
-- Ejecución offline mediante sherpa-onnx, sin dependencia de servicios en la nube.
-- Cuantización int8 que reduce el peso y el coste computacional de la inferencia.
-- Prompt de idioma preconfigurado (`auto_prompt_id`), sin selección manual de lengua por stream.
-- Integración prevista en WM Keyboard (teclado con dictado offline).
-- No consta soporte de tool calling, function calling, agentes, visión, audio de entrada distinto de voz ni modo de razonamiento explícito.
+- Reconocimiento automático del habla en streaming para tigriña, con latencia de chunk de 320 ms.
+- Inferencia offline mediante sherpa-onnx, sin necesidad de conexión a red ni de GPU dedicada.
+- Gestión automática del idioma mediante el prompt interno del encoder (`auto_prompt_id`), sin configuración manual por stream.
+- Compatibilidad con el ecosistema sherpa-onnx, lo que permite integrarlo en aplicaciones de escritorio y móviles.
+- No se documentan capacidades de traducción, diarización, puntuación, tool calling ni agentes.
 
 ## Casos de uso
 
-- Dictado por voz en tigriña en teclados móviles: el modelo se integra en WM Keyboard para transcribir la voz del usuario en local, aprovechando el streaming de 320 ms para mostrar texto parcial mientras se habla.
-- Transcripción offline en entornos sin conectividad: al ejecutarse con sherpa-onnx sobre ONNX int8, puede desplegarse en dispositivos sin acceso a red, útil en zonas con cobertura limitada.
-- Subtitulado en directo de contenido en tigriña: el procesamiento por chunks permite generar subtítulos con latencia baja en emisiones o reuniones.
-- Documentación de reuniones y entrevistas: grabaciones en tigriña pueden transcribirse en local para su posterior revisión, sin enviar audio a terceros.
-- Aplicaciones de accesibilidad: entrada de texto por voz para personas con movilidad reducida en comunidades tigriñoparlantes.
-- Investigación lingüística y creación de corpus: permite generar transcripciones preliminares de audio en tigriña que después se revisan y anotan manualmente.
-- Sistemas de atención telefónica o presencial en tigriña: transcripción previa de la interacción para enrutado o registro, siempre con revisión humana dada la falta de métricas publicadas.
+- Dictado por voz offline en teclados móviles y de escritorio: el modelo está pensado para WM Keyboard y su modo Offline Sherpa, permitiendo transcripción en tiempo real sin conexión gracias al chunk de 320 ms y a la cuantización int8.
+- Subtitulado y transcripción de audio en tigriña en entornos sin internet: adecuado para grabaciones de reuniones, entrevistas o material educativo que deban procesarse localmente por privacidad.
+- Aplicaciones de accesibilidad para hablantes de tigriña: entrada de texto por voz en sistemas operativos o aplicaciones que no ofrecen soporte nativo para este idioma.
+- Procesamiento de audio en dispositivos de borde (edge): el formato ONNX int8 y la librería sherpa-onnx permiten ejecución en Raspberry Pi, portátiles sin GPU o móviles.
+- Integración en pipelines de transcripción por lotes: al ser un paquete sherpa-onnx, puede invocarse desde scripts para transcribir archivos de audio en tigriña de forma reproducible.
+- Prototipado de asistentes de voz para comunidades tigriña: sirve como componente ASR en un pipeline mayor (ASR + LLM + TTS) ejecutado íntegramente en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio completo ocupa 0,7 GB y los pesos están en int8, por lo que la huella en memoria es del orden de cientos de megabytes, aunque no se detalla el reparto entre encoder y decoder.
-- GPU recomendadas: no disponibles; al ser un modelo ONNX int8 para sherpa-onnx, está pensado para ejecución en CPU y en dispositivos de borde más que para GPU de datacenter.
-- GPU de consumo: no se especifica compatibilidad ni rendimiento en RTX 4090 u otras; la ejecución con sherpa-onnx no requiere GPU.
-- Opciones de despliegue: sherpa-onnx (librería nativa del artefacto) y, en general, runtimes de ONNX; no se documenta soporte de vLLM, TGI, llama.cpp ni Ollama, que no aplican a un modelo ASR de este formato.
-- Latencia y throughput: no disponibles; el único dato objetivo es el tamaño de chunk de 320 ms, que condiciona la granularidad de la salida en streaming.
+- VRAM estimada: no disponible con precisión; el repositorio ocupa 1,3 GB en disco y la cuantización int8 reduce el consumo frente al modelo base, pero no se indica el tamaño exacto en memoria.
+- GPU recomendadas: no disponible; el modelo está orientado a inferencia CPU mediante sherpa-onnx.
+- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX y sherpa-onnx están diseñados para ejecución en CPU, por lo que no se requiere GPU.
+- Opciones de despliegue: sherpa-onnx (librería principal), con soporte en aplicaciones de escritorio y móviles; no se documentan otros runtimes como vLLM, llama.cpp o TGI (no aplicables a ASR ONNX).
+- Latencia y throughput: no disponibles; el chunk de 320 ms define la granularidad temporal del streaming.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de ASR en tigriña ni datos de rendimiento que permitan una comparación rigurosa con alternativas.
+No se dispone de información sobre modelos comparables de ASR en tigriña en la documentación proporcionada. Como referencia estructural, el modelo base `addisai/addis-scribe-tigrinya-streaming` es el único punto de comparación directo conocido, pero no se ofrecen métricas ni especificaciones detalladas de ninguno de los dos.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| wasi-master/addis-scribe-tigrinya-streaming-sherpa-onnx | no disponible | chunk 320 ms | OpenMDW 1.1 | ONNX (sherpa-onnx) | Hugging Face |
+| addisai/addis-scribe-tigrinya-streaming | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros modelos ASR en tigriña | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Información pública muy limitada: no hay datos de arquitectura, parámetros, corpus de entrenamiento ni evaluación, lo que dificulta estimar su calidad real.
-- Riesgo de alucinación y errores de transcripción: sin benchmarks publicados no puede acotarse la tasa de error (WER) en condiciones de ruido, acentos o vocabulario técnico.
-- Cobertura lingüística restringida a tigriña; no se documenta soporte de code-switching con amárico, inglés u otras lenguas.
-- Licencia openmdw-1.1: antes de un uso comercial es necesario revisar los términos en el enlace oficial, ya que el tag de Hugging Face figura como `other`.
-- Repositorio sin descargas ni likes: no hay evidencia de uso en producción ni de validación por parte de la comunidad.
-- Dependencia del ecosistema sherpa-onnx: la integración en otros frameworks requeriría convertir o reexportar los pesos.
-- El artefacto es una exportación de terceros; la responsabilidad sobre el modelo original recae en Addis AI, y cualquier actualización del modelo base no se refleja automáticamente aquí.
-- No consta que el modelo incluya detección de voz, diarización de hablantes ni puntuación automática.
+- No se documentan sesgos conocidos del modelo; al ser un modelo específico de tigriña, su cobertura lingüística fuera de ese idioma es previsiblemente nula.
+- Riesgo de alucinación en ASR: no se han publicado tasas de error (WER/CER) ni evaluaciones de robustez frente a ruido o acentos.
+- Limitación de idioma: el prompt interno está fijado al idioma del modelo, por lo que no se espera soporte multilingüe.
+- Restricciones de licencia: OpenMDW 1.1 es una licencia con términos específicos; debe revisarse el archivo LICENSE del repositorio antes de uso comercial.
+- Caveat de producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- La exportación está vinculada a una revisión concreta del modelo base (`da29ac74411a68ee5fb0ccc9350bf176252c3b08`); cambios en el modelo base no se reflejarán automáticamente.
+- No se especifica el hardware mínimo ni el rendimiento esperado, lo que dificulta planificar despliegues.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wasi-master/addis-scribe-tigrinya-streaming-sherpa-onnx
+- Repositorio Hugging Face: https://huggingface.co/wasi-master/addis-scribe-tigrinya-streaming-sherpa-onnx
 - Modelo base: https://huggingface.co/addisai/addis-scribe-tigrinya-streaming
-- Commit del modelo base: https://huggingface.co/addisai/addis-scribe-tigrinya-streaming/tree/da29ac74411a68ee5fb0ccc9350bf176252c3b08
-- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
-- sherpa-onnx (repositorio del proyecto): no disponible en la información proporcionada
+- Librería sherpa-onnx: no se proporciona enlace en la información disponible.

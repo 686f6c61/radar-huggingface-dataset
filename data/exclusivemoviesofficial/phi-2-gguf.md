@@ -2,94 +2,93 @@
 
 ## Resumen
 
-phi-2-GGUF es una cuantizacion en formato GGUF del modelo base microsoft/phi-2, publicada por el usuario ExclusiveMoviesOfficial en Hugging Face. El modelo original phi-2, desarrollado por Microsoft Research, es un transformer decoder-only de 2.780 millones de parametros (2.779.683.840 segun los metadatos del Hub) entrenado sobre un corpus de texto sintetico y web filtrado, disenado para demostrar que modelos de menor tamano pueden alcanzar rendimiento competitivo en razonamiento y codigo frente a modelos varias veces mayores. Esta version concreta empaqueta los pesos en formato GGUF para su uso con llama.cpp y runtimes compatibles.
+`ExclusiveMoviesOfficial/phi-2-GGUF` es un espejo de cuantizaciones en formato GGUF del modelo `microsoft/phi-2`, un transformer decoder-only de 2.779.683.840 parametros (aproximadamente 2,7B) publicado por Microsoft. El repositorio no entrena ni modifica el comportamiento del modelo: reencoda los pesos originales para que puedan ejecutarse en llama.cpp y en entornos sin framework de GPU.
 
-La relevancia de esta ficha reside en que se trata de una redistribucion de terceros con licencia propia (proprietary-exclusive-movies-ltd) y acceso restringido, no de una publicacion oficial de Microsoft. El modelo base phi-2 se distribuye bajo licencia MIT, pero esta cuantizacion anade una capa de licencia adicional que puede condicionar su uso comercial, por lo que conviene revisar los terminos antes de integrarla en produccion. El repo ocupa 8,3 GB y acumula 921 descargas y 1 like en el momento de la consulta.
+El interes practico de este repositorio es disponer de tres variantes GGUF listas para usar: una re-codificacion en fp16 (5,56 GB), una cuantizacion q4_0 (1,60 GB) y una q2_k (1,11 GB), con hashes sha256 publicados por archivo. Esto permite desplegar phi-2 en portatiles, CPUs y GPUs de gama media sin necesidad de infraestructura de inferencia pesada.
 
-El interes practico esta en disponer de phi-2 en GGUF para inferencia local en hardware modesto, con soporte para llama.cpp, Ollama y servidores compatibles con la API de endpoints. Al tratarse de una cuantizacion de un modelo ya conocido, las capacidades tecnicas coinciden con las del phi-2 original: contexto de 2048 tokens, foco en razonamiento de sentido comun, matemticas y generacion de codigo, y entrenamiento exclusivamente en ingles.
+Conviene subrayar que el autor no aporta evaluaciones propias: cualquier cifra de rendimiento publicada para phi-2 corresponde a los pesos originales en `microsoft/phi-2`, no a estas cuantizaciones. La licencia declarada en el repositorio es MIT, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (denso), segun modelo base phi-2 |
-| Parametros totales | 2.779.683.840 (~2,78 B) |
+| Arquitectura | Transformer decoder-only (base: microsoft/phi-2) |
+| Parametros totales | 2.779.683.840 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 2048 tokens (modelo base phi-2); no confirmado en esta cuantizacion |
-| Tipos de cuantizacion | GGUF (multiples niveles habituales de llama.cpp; no se detalla la lista exacta en la informacion disponible) |
-| Idiomas soportados | ingles (en) |
-| Licencia | proprietary-exclusive-movies-ltd (redistribucion de terceros; el modelo base es MIT) |
-| Formato de pesos | GGUF |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
-| Tamano del repositorio | 8,3 GB |
-| Modelo base | microsoft/phi-2 |
-| Descargas / likes | 921 / 1 |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | fp16, q4_0, q2_k (GGUF) |
+| Idiomas soportados | en |
+| Licencia | MIT (heredada de microsoft/phi-2) |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Archivos publicados en el repositorio:
+
+| Archivo | Tamano (bytes) | sha256 |
+|---|---|---|
+| `phi-2-fp16.gguf` | 5.563.095.936 | `73bdcdb4babfd892749e597ca94c82dea33ab8f098670efb8060422884526185` |
+| `phi-2-q4_0.gguf` | 1.602.468.736 | `918808ea8cbc698837a2377b6f1a64d4e588864fddb933d347c1bf41fa956ac5` |
+| `phi-2-q2_k.gguf` | 1.109.719.936 | `a046f22b0a7ee27f977cb9d07841e5522d423d84617cb25808d0007118b52ac1` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a phi-2 de Microsoft: un transformer decoder-only denso de 2.780 millones de parametros con atencion multi-cabeza estandar y sin mecanismos MoE ni atencion lineal. El modelo base fue entrenado sobre un corpus de aproximadamente 250.000 millones de tokens combinando datos web filtrados por calidad y datos sinteticos generados por modelos mayores, con un enfoque deliberado en razonamiento de sentido comun, matemticas y codigo. Microsoft no publico detalles completos del dataset ni confirmo el uso de RLHF o DPO en la model card original.
+La arquitectura subyacente es la de `microsoft/phi-2`: un transformer decoder-only denso de aproximadamente 2,7B de parametros. Este repositorio no incluye informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si hubo fases de RLHF o DPO; esos detalles pertenecen a la model card de `microsoft/phi-2` y no se reproducen aqui.
 
-Esta publicacion concreta no aporta informacion adicional sobre el proceso de entrenamiento: es una conversion de pesos a GGUF, no un reentrenamiento. Por tanto, las innovaciones tecnicas del modelo base (como el uso intensivo de datos sinteticos de alta calidad y el filtrado agresivo del corpus web) se conservan, pero cualquier detalle sobre la receta exacta de cuantizacion, los niveles GGUF incluidos o el proceso de conversion empleado por ExclusiveMoviesOfficial no esta disponible en la informacion proporcionada.
+Lo relevante desde el punto de vista tecnico es que los tres archivos son reencodificaciones de los mismos pesos, fijados en la revision `810d367871c1d460086d9f82db8696f2e0a0fcd0` de `microsoft/phi-2`. El archivo fp16 es una conversion sin perdida a 16 bits; q4_0 y q2_k son cuantizaciones con perdida que reducen el tamano a cambio de una degradacion de la calidad de salida. El repositorio no registra que version del conversor ni que comando se empleo para generarlos, lo que dificulta reproducir exactamente el proceso.
 
 ## Capacidades
 
-- Generacion de texto en ingles con foco en razonamiento de sentido comun.
-- Razonamiento matematico basico e intermedio (aritmetica, problemas de varios pasos).
-- Generacion y explicacion de codigo en lenguajes habituales (Python, C++, Java, entre otros).
-- Respuesta a preguntas y resumen de texto dentro de la ventana de contexto.
-- No se documenta soporte nativo de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes ni razonamiento multi-paso orquestado.
-- Capacidad multilingue limitada: entrenamiento y evaluacion practicamente en ingles.
-- No dispone de vision, audio ni modo thinking explicito.
-- Compatible con llama.cpp y runtimes que consumen GGUF, incluidos servidores con API compatible con endpoints.
+- Generacion de texto en ingles (unico idioma declarado).
+- Razonamiento y respuesta a preguntas, heredados del modelo base phi-2.
+- Generacion de codigo y matematicas, segun las capacidades del modelo original.
+- Ejecucion local mediante llama.cpp y runtimes compatibles con GGUF.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en local: con 2,78 B de parametros y cuantizacion GGUF, el modelo cabe en equipos de consumo y puede ofrecer autocompletado y explicacion de fragmentos de codigo sin conexion a la nube, util para entornos con requisitos de privacidad.
-- Prototipado rapido de chatbots en ingles: su ventana de 2048 tokens permite mantener conversaciones de varios turnos en un portatil, adecuado para demos y pruebas de concepto antes de migrar a modelos mayores.
-- Educacion y tutoria basica: puede resolver problemas de matematicas de nivel escolar y explicar el razonamiento paso a paso, siempre con supervision humana por el riesgo de alucinacion.
-- Generacion de tests unitarios y documentacion tecnica: integrado en pipelines de CI/CD mediante llama.cpp o un servidor compatible, puede redactar docstrings y casos de prueba a partir de firmas de funciones.
-- Analisis de texto y extraccion de informacion: resumen y clasificacion de documentos cortos en ingles dentro de la ventana de contexto, apropiado para tareas de back-office con volumen moderado.
-- Inferencia en el borde (edge) y dispositivos con poca VRAM: al ser un GGUF de menos de 3 B de parametros, puede desplegarse en mini-PC, Raspberry Pi de gama alta o GPUs integradas para tareas de generacion de texto de baja latencia.
-- Filtrado y preprocesado en pipelines NLP: uso como modelo auxiliar para etiquetado, reescritura o generacion de datos sinteticos en ingles antes de pasar a un modelo mayor.
+- Inferencia local en portatiles sin GPU: la variante q4_0 (1,60 GB) permite cargar el modelo en memoria RAM y ejecutarlo con llama.cpp en CPU, adecuado para prototipos y pruebas offline.
+- Despliegue en dispositivos con poca memoria: q2_k (1,11 GB) reduce aun mas el requisito de memoria, util cuando el espacio es la restriccion principal y se acepta una perdida de calidad mayor.
+- Evaluacion comparativa de cuantizaciones: disponer de fp16, q4_0 y q2_k del mismo modelo facilita medir el impacto de la cuantizacion en la calidad de salida sobre una misma tarea.
+- Integracion en pipelines de generacion de codigo en local: al ser un modelo de 2,7B en ingles, puede usarse como asistente de autocompletado o generacion de fragmentos en entornos sin conexion.
+- Chatbots y asistentes basicos en ingles: el tamano reducido permite servir respuestas de baja latencia en hardware modesto para casos de uso no criticos.
+- Educacion y experimentacion: el repositorio sirve para estudiar el formato GGUF, el proceso de cuantizacion y el despliegue con llama.cpp sin requerir pesos de gran tamano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta cuantizacion concreta. El modelo base phi-2 reporto en su model card original resultados en MMLU, BIG-bench Hard, GSM8K, HumanEval y otros conjuntos, pero esos datos no se reproducen aqui al no estar incluidos en la informacion proporcionada y no poder garantizarse que la cuantizacion los preserve.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio declara explicitamente que no publica ninguna cifra de benchmark, precision o calidad propia, y que no debe inferirse el rendimiento de las cuantizaciones a partir de los resultados publicados para el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en cuantizacion Q4_K_M, 2,5-3 GB en Q8_0 y alrededor de 5,5 GB en FP16 (estimacion a partir del numero de parametros; no confirmada para este repo).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090 y A100/H100 para mayor throughput.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 4 GB o mas, e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con la API de endpoints, y otros runtimes que lean GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del nivel de cuantizacion y del hardware.
+- VRAM/RAM estimada para inferencia (segun tamano de archivo): aproximadamente 5,6 GB para fp16, 1,6 GB para q4_0 y 1,1 GB para q2_k, mas el overhead del runtime.
+- GPU recomendadas: no disponibles en la informacion proporcionada; al ser un modelo de 2,7B, cabe en GPUs consumer de gama media, pero no se especifican modelos concretos.
+- Cabe en GPU consumer: si, en principio cualquier GPU con memoria suficiente para el archivo elegido (por ejemplo, la variante q4_0 en GPUs de 4 GB o mas), aunque no se detallan modelos concretos.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF); otros runtimes compatibles con GGUF no se enumeran en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| phi-2-GGUF (esta ficha) | 2,78 B | 2048 | proprietary-exclusive-movies-ltd | GGUF | Gated en HF |
-| microsoft/phi-2 | 2,78 B | 2048 | MIT | safetensors | Abierto en HF |
-| microsoft/phi-1_5 | 1,3 B | 2048 | MIT | safetensors | Abierto en HF |
-| TinyLlama-1.1B | 1,1 B | 2048 | Apache 2.0 | safetensors, GGUF | Abierto en HF |
+| `ExclusiveMoviesOfficial/phi-2-GGUF` | 2,78B | no disponible | MIT | GGUF | Cuantizaciones de phi-2 |
+| `microsoft/phi-2` | 2,78B | no disponible | MIT | safetensors | Modelo base original |
+| `ExclusiveMoviesOfficial/phi-2` | 2,78B | no disponible | MIT | safetensors | Republicacion byte-identica de los pesos base |
 
-La diferencia clave frente al phi-2 oficial y a alternativas como TinyLlama es la licencia: esta redistribucion impone terminos propietarios y acceso restringido, mientras que el original y TinyLlama permiten uso comercial sin friccion. En rendimiento no hay datos comparativos publicados para esta cuantizacion.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria y acceso gated: el uso comercial puede requerir autorizacion explicita del publicador, a diferencia del phi-2 original (MIT).
-- Redistribucion de terceros no oficial: no hay garantia de integridad de los pesos ni de que la conversion a GGUF sea fiel al modelo base.
-- Solo ingles: el rendimiento en castellano u otros idiomas sera deficiente.
-- Ventana de contexto de 2048 tokens: insuficiente para documentos largos o conversaciones extensas.
-- Riesgo notable de alucinacion en hechos, citas y datos numericos, comun en modelos de este tamano.
-- Sesgos heredados del corpus web y sintetico del modelo base, no documentados ni mitigados en esta publicacion.
-- Sin soporte documentado de tool calling ni agentes: no recomendado para orquestacion automatica sin capa adicional.
-- El autor del repo no es el desarrollador del modelo; conviene verificar la procedencia antes de desplegar en produccion.
+- Las cuantizaciones q4_0 y q2_k son con perdida: su salida difiere de la del modelo a precision completa y la degradacion es mayor en q2_k.
+- El repositorio no publica evaluaciones propias; no deben atribuirse a estas cuantizaciones los resultados de benchmarks de `microsoft/phi-2`.
+- Solo se declara soporte de ingles; el rendimiento en otros idiomas no esta garantizado.
+- No se documenta la longitud de contexto soportada en la informacion disponible.
+- Riesgo de alucinacion inherente a un modelo de 2,7B; no se aportan datos especificos sobre sesgos.
+- La licencia MIT del modelo base se reproduce en el repositorio, pero la model card incluye una clausula que declara los pesos como propiedad de Exclusive Movies LTD; conviene revisar el texto completo antes de un uso comercial.
+- No se registra la version del conversor ni el comando usado para generar los GGUF, lo que limita la reproducibilidad.
+- No se documentan capacidades de tool calling, agentes ni vision.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/ExclusiveMoviesOfficial/phi-2-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/phi-2-GGUF
 - Modelo base: https://huggingface.co/microsoft/phi-2
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Licencia del modelo base: https://huggingface.co/microsoft/phi-2/blob/main/LICENSE
+- Republicacion de pesos base: https://huggingface.co/ExclusiveMoviesOfficial/phi-2

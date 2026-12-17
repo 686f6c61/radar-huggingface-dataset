@@ -2,100 +2,93 @@
 
 ## Resumen
 
-ARDY Hand Lab es un prototipo de investigación de animación procedural centrado en la predicción de pose de mano. El modelo predice las 15 rotaciones locales de los dedos de una mano derecha SOMA77 a partir de una nube de puntos 3D de la superficie de un objeto y una transformación de muñeca (rotación y traslación). Lo desarrolla el usuario matbee como proyecto independiente, con pesos publicados en Hugging Face y código fuente en GitHub.
+ARDY Hand Lab es un conjunto de dos modelos neuronales ligeros (uno para mano derecha y otro para mano izquierda) desarrollados por matbee que predicen las rotaciones de las 15 articulaciones de los dedos de una mano a partir de una nube de puntos 3D de la superficie del objeto y una transformada de muneca. El objetivo es resolver el problema de la generacion automatica de poses de agarre (grasping) sobre objetos arbitrarios representados como mallas o nubes de puntos, sin necesidad de un modelo de manos completo como MANO o SMPL-X en tiempo de inferencia.
 
-No se trata de un modelo de lenguaje ni de un transformer: el núcleo neuronal es un perceptrón multicapa (MLP) de 576 a 384 a 256 a 45, con activaciones SiLU en las capas ocultas, que se ejecuta en CPU. El paquete incluye además un solver geométrico en JavaScript que ajusta los dedos en tiempo de ejecución dentro de una demo WebGL autónoma. La relevancia es acotada: sirve para investigación de agarre y animación de manos, no para tareas generales de IA.
+Cada modelo es un perceptron multicapa (MLP) de 576 entradas, dos capas ocultas de 384 y 256 neuronas con activaciones SiLU, y 45 salidas que codifican los 15 vectores de rotacion en formato eje-angulo (tres articulaciones por dedo: indice, corazon, anular, menique y pulgar). La prediccion se realiza en un marco local de la muneca mediante una rejilla de sondas (probe grid) que muestrea la superficie del objeto, y funciona integramente en CPU con NumPy. El proyecto se distribuye como un paquete de pesos safetensors junto con una demo interactiva en HTML/WebGL que incrusta ambos modelos, la piel de la mano y 12 objetos domesticos para ejecucion offline.
 
-El entrenamiento se realizó sobre movimiento de OakInk2 retargetado a SOMA77, con 10.535 ejemplos de entrenamiento y 1.069 de validación. El checkpoint exportado corresponde al paso 350. El proyecto se distribuye como prototipo de investigación, sin garantías de contacto estable ni planificación automática de muñeca.
+Su relevancia actual reside en que ofrece una alternativa muy ligera (333.466 parametros totales) y sin dependencias de frameworks de aprendizaje profundo para generar poses de agarre plausibles en aplicaciones de robotica, simulacion y vision por computador, acompanada de un solver geometrico en JavaScript que ajusta las predicciones a la superficie del objeto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP (576 → 384 → 256 → 45) con activaciones SiLU, media de salida y rejilla de sondeo local a la muñeca |
-| Parametros totales | 333.466 (según metadatos del Hub) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; entrada de 576 dimensiones) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de pose 3D) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (model.safetensors); geometría en web/geometry.json |
-| Entrada | 576 dimensiones (nube de puntos de superficie + transformación de muñeca) |
-| Salida | 45 valores (15 rotaciones locales 3x3, o 15 vectores eje-ángulo de 3 componentes) |
-| Orden de articulaciones | índice, corazón, anular, meñique, pulgar; tres articulaciones por dedo |
-| Umbral de validez | devuelve None si la muestra más cercana está a más de 21 cm de la muñeca |
-| Ejecución | CPU (Python 3.10+) y navegador WebGL |
+| Arquitectura | Perceptron multicapa (MLP) 576 -> 384 -> 256 -> 45 con activaciones SiLU, mas rejilla de sondas local a la muneca |
+| Parametros totales | 333.466 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de regresion geometrica, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, inferencia en CPU) |
+| Idiomas soportados | No disponible (modelo numerico, sin capacidades linguisticas) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (`model.safetensors` para mano derecha, `left/model.safetensors` para mano izquierda) |
 
 ## Arquitectura y entrenamiento
 
-El modelo neuronal es un perceptrón multicapa de cuatro capas con dimensiones 576, 384, 256 y 45. Las capas ocultas usan activaciones SiLU. La salida se complementa con una media de salida y una rejilla de sondeo local a la muñeca que permite seleccionar muestras cercanas a los contactos. La entrada son puntos de superficie muestreados cerca del pulgar y de los dedos, junto con la transformación de muñeca; internamente la conversión usa (points - wrist_t) @ wrist_R. El método `predict` devuelve un array de 15 por 3 de vectores eje-ángulo en radianes, y `matrices` devuelve las 15 rotaciones locales 3x3.
+Cada cabeza (`FingerHead`) es un MLP de cuatro capas densas: 576 entradas, 384 y 256 neuronas ocultas con SiLU, y 45 salidas. Las entradas provienen de una rejilla de sondas local a la muneca que muestrea la superficie del objeto en coordenadas relativas a la muneca, calculadas como `(points - wrist_t) @ wrist_R`. La salida se descompone en una media y vectores de rotacion; la API expone `predict` (15 vectores eje-angulo en radianes) y `matrices` (15 matrices de rotacion 3x3 locales). Si el punto muestreado mas cercano supera los 21 cm respecto a la muneca, ambos metodos devuelven `None`.
 
-El entrenamiento se realizó sobre movimiento de OakInk2 retargetado a SOMA77, con una caché de 10.535 ejemplos de entrenamiento y 1.069 de validación, divididos por objeto. Se usó el optimizador AdamW, pérdida smooth L1 y tamaño de lote 192; el checkpoint exportado es el paso 350. El paquete excluye los datos crudos y el pipeline de entrenamiento original. La innovación técnica no está en la red neuronal, sino en el solver geométrico de `web/surface.js`, que ajusta los dedos en tiempo de ejecución usando la transformación relativa actual, distancias locales, un banco compartido de semillas de pose, penalizaciones de separación y búsqueda articular, y puede reutilizar una pose ajustada cuando el perfil de superficie coincide.
+El entrenamiento se realizo por separado para cada mano: la mano derecha usa un modelo y la izquierda dispone de sus propios pesos y rejilla de sondas, produciendo rotaciones articulares izquierdas directamente. Los datos de entrenamiento provienen de los conjuntos `matbee/ardy-hand-lab-data` y `kelvin34501/OakInk-v2`, y el repositorio incluye un script `mano_to_soma.py` con una calibracion fija (`training/mano_to_soma.json`) para convertir rotaciones MANO de mano derecha al espacio articular SOMA77 sin necesitar ficheros de MANO ni SMPL-X. No se especifica en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se empleo RLHF o DPO (no aplica a un modelo de regresion).
+
+Como innovacion destacable, el proyecto separa la parte aprendida (el MLP de prediccion de dedos) de un solver geometrico en JavaScript (`web/surface.js`) que ajusta las predicciones a la superficie mediante distancias locales, un banco compartido de semillas de pose, penalizaciones de separacion y busqueda articular. Ademas, `web/grasps.json` contiene 146 poses de muneca y dedos precalculadas para las 12 mallas de la demo, clasificadas por angulo de muneca, recorrido, proximidad, oposicion del pulgar y penetracion.
 
 ## Capacidades
 
-- Predicción de 15 rotaciones locales de los dedos de una mano derecha SOMA77 a partir de una nube de puntos de superficie y una transformación de muñeca.
-- Inferencia nativa en CPU mediante Python, sin GPU ni red.
-- Demo WebGL autónoma que incluye el modelo, 12 objetos y una mano con skin; funciona sin servidor ni conexión tras la descarga.
-- Ajuste de superficie en tiempo de ejecución con el solver geométrico (requiere el paquete de geometría).
-- Tres modos de rotación y deslizamiento a lo largo del objeto en la demo interactiva.
-- Soporte de nubes de puntos arbitrarias a través de Python para inferencia cruda.
-- No incluye tool calling, agentes, capacidades multilingües, visión, audio ni modo de razonamiento.
+- Prediccion de 15 rotaciones articulares por mano (indice, corazon, anular, menique y pulgar, tres articulaciones por dedo) a partir de una nube de puntos 3D de la superficie del objeto y una transformada de muneca.
+- Generacion de poses de agarre (grasping) sobre objetos arbitrarios representados como mallas o nubes de puntos, con soporte para puntos en metros y muestreo de caras ademas de vertices.
+- Inferencia independiente para mano izquierda y derecha, con modelos entrenados por separado y rejillas de sondas propias.
+- Conversion de rotaciones MANO (mano derecha) a SOMA77 mediante `mano_to_soma.py`, con calibracion fija incluida y sin dependencia de modelos MANO o SMPL-X.
+- Ejecucion en CPU con NumPy, sin necesidad de GPU ni de frameworks de aprendizaje profundo.
+- Demo interactiva offline en WebGL (`ARDY.html`) con dos manos sobre un objeto, 12 objetos domesticos incrustados, modos "Ideal grip" y "Free drag", ajuste de superficie y seleccion de muneca.
+- Solver geometrico en JavaScript que ajusta las predicciones a la superficie del objeto y reutiliza poses cuando el perfil de superficie coincide.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, vision por imagen ni tool calling.
 
 ## Casos de uso
 
-- Investigación de agarre y contacto: el modelo estima la pose de los dedos dada una superficie y una muñeca, útil para estudiar cómo responde la mano al mover un objeto en un entorno controlado.
-- Animación de manos en prototipos 3D: la demo WebGL permite visualizar el ajuste de los dedos contra mallas de objetos sin infraestructura de servidor.
-- Generación de poses iniciales para pipelines de animación: las 15 rotaciones locales pueden servir como semilla antes de un refinamiento manual o físico.
-- Pruebas de retargeting mano-objeto: al estar entrenado sobre OakInk2 retargetado a SOMA77, sirve para validar la coherencia de un esquema de retargeting concreto.
-- Docencia y demostraciones de cinemática de mano: la demo autónoma y el código Python permiten ilustrar la relación entre nube de puntos, muñeca y pose articular.
-- Evaluación de solvers geométricos: el repositorio incluye comprobaciones estáticas y resultados guardados que permiten comparar el solver con el resultado neuronal puro.
-- No es adecuado para planificación de agarre en producción ni para simulación de fuerzas, ya que no incluye planificación automática de muñeca ni simulación de contacto.
+- Robotica de manipulacion: el modelo genera poses de dedos plausibles para un objeto dado en forma de nube de puntos, que pueden usarse como inicializacion o como candidatas para un planificador de agarre en un brazo robotico, gracias a su inferencia en CPU y a su tamano reducido (333.466 parametros).
+- Simulacion de manos en entornos 3D: en un motor de simulacion o en una escena WebGL, las 15 rotaciones locales por mano permiten animar una mano articulada sobre un objeto sin entrenar un modelo especifico para cada prop.
+- Generacion de datos sinteticos de agarre: el pipeline puede muestrear nubes de puntos de mallas arbitrarias y producir etiquetas de rotacion articular para entrenar o evaluar otros modelos de grasping, usando `mano_to_soma.py` para convertir a SOMA77.
+- Prototipado rapido en vision por computador: al aceptar nubes de puntos en metros y ejecutarse con NumPy, el modelo se integra en scripts de Python para probar hipotesis de agarre sobre reconstrucciones 3D obtenidas de sensores de profundidad.
+- Demostraciones interactivas en navegador: la demo `ARDY.html` incrusta ambos modelos, la piel de la mano y 12 objetos, lo que permite ensenar o validar el comportamiento del modelo sin conexion ni servidor.
+- Evaluacion de oposicion del pulgar y ajuste geometrico: `web/grasps.json` y el solver `web/surface.js` permiten clasificar y filtrar poses candidatas por angulo de muneca, recorrido, proximidad, oposicion y penetracion en herramientas de analisis de agarre.
+- Conversion de datos de captura de movimiento: el script `mano_to_soma.py` convierte rotaciones MANO de mano derecha a SOMA77, util para reutilizar datasets existentes de mano en pipelines basados en SOMA77.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar en la información disponible. El autor reporta comprobaciones de desarrollo del sistema integrado, no del modelo neuronal aislado:
-
-| Prueba | Resultado |
-|---|---|
-| Colocaciones estáticas de referencia | 12 de 12 superadas |
-| Colocaciones laterales del cartón (cuatro ángulos) | 24 de 32 superadas |
-| Posiciones de deslizamiento muestreadas (ángulo lateral por defecto) | 8 de 8 superadas |
-| Barrido de traslación vertical del cartón | 1 de 7 superadas (solo la posición original) |
-
-El autor advierte que estas cifras corresponden al sistema combinado (red más solver con semillas ajustadas) y no a un benchmark de generalización ciego. El evaluador offline nativo exigía contactos opuestos, ausencia de cruce de dedos, penetración muestreada máxima de 3 mm y una comprobación adicional de normal de superficie; los resultados guardados incluyen fallos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo se ejecuta en CPU.
-- GPU recomendadas: ninguna necesaria; el MLP de 333.466 parámetros es trivial para cualquier CPU moderna.
-- Cabe en cualquier equipo de consumo: el repositorio ocupa 0,0 GB y el HTML autónomo incluye modelo, objetos y mano.
-- Opciones de despliegue: Python 3.10 o superior con `requirements.txt`, y navegador con WebGL para la demo `ARDY.html`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: 0 GB; ambos modelos se ejecutan en CPU con NumPy (333.466 parametros totales, repo de 0.0 GB).
+- GPU recomendadas: no se requiere GPU; cualquier CPU es suficiente para la inferencia de los MLP.
+- Cabe en consumer GPU: si, aunque no es necesario; la demo WebGL usa la GPU del navegador para el renderizado, no para la inferencia neuronal.
+- Opciones de despliegue: ejecucion directa en Python 3.10 o superior con `requirements.txt` y `hand_lab.py`; demo offline en navegador WebGL mediante `ARDY.html` (generada con `python build_demo.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; al tratarse de un MLP de 333.466 parametros en CPU, la latencia por prediccion es previsiblemente baja, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de predicción de pose de mano ni datos de rendimiento frente a alternativas.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ARDY Hand Lab (matbee) | 333.466 | No aplica | Prediccion de rotaciones de dedos para grasping 3D | No disponible | Hugging Face, repo GitHub, demo HTML offline |
+| MANO / SMPL-X | No disponible | No aplica | Modelo parametrico de mano/cuerpo | No disponible en esta ficha | Requiere ficheros de modelo; aqui solo se usa para conversion de etiquetas |
+| Otros modelos de hand pose (no identificados en la informacion) | No disponible | No aplica | Estimacion de pose de mano | No disponible | No disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria; los unicos elementos citados son MANO y SMPL-X, que son modelos parametricos y no equivalentes directos de este MLP de regresion.
 
 ## Limitaciones y advertencias
 
-- La mano permanece fija durante la traslación: no hay planificación automática de muñeca.
-- No hay generación de cuerpo, simulación de fuerzas ni garantía de contacto estable.
-- El ajuste cercano es una estimación, no un agarre medido con capacidad de carga.
-- El barrido de traslación vertical del cartón falló en 6 de 7 posiciones; mover la malla a través de una palma fija no puede resolverse solo curvando los dedos.
-- Otros fallos documentados incluyen cruce de dedos y contacto opuesto insuficiente.
-- Devuelve None cuando la muestra más cercana está a más de 21 cm de la muñeca.
-- El navegador no ejecuta el evaluador completo; las cifras reportadas aplican al sistema combinado.
-- El paquete excluye los datos crudos y el pipeline de entrenamiento original.
-- Licencia no disponible: no se puede confirmar el uso comercial. El aviso NOTICE.md menciona términos upstream aplicables (skin ARDY modificado y procedencia OakInk2).
-- Es un prototipo de investigación de animación, no un componente listo para producción.
-- Riesgo de alucinación y sesgos: no aplica en el sentido de modelos de lenguaje, pero la salida puede ser geométricamente inválida en configuraciones no cubiertas por el entrenamiento.
+- La mano izquierda comparte para visualizacion una copia reflejada de la piel de la mano derecha, que es una aproximacion de la anatomia izquierda nativa, no un modelo anatomico exacto.
+- Con objetos pequenos, el modelo puede dejar una mano flotando o provocar que ambas manos se solapen; una postura visible no mide la capacidad de soportar carga.
+- Si el punto muestreado mas cercano esta a mas de 21 cm de la muneca, `predict` y `matrices` devuelven `None`, lo que limita el rango util de objetos.
+- Las dos predicciones (izquierda y derecha) son independientes; es el llamador quien debe aportar las poses de muneca y coordinar ambas manos.
+- El solver de la demo no resuelve el alcance completo del brazo, no simula fuerzas y no garantiza un agarre estable; la seleccion de muneca y el ajuste son herramientas de demo separadas de los modelos de dedos.
+- El ganador de la clasificacion de poses candidatas puede cambiar de forma abrupta.
+- La demo en navegador solo acepta los objetos incrustados en `web/geometry.json`; las nubes de puntos arbitrarias solo se soportan mediante Python para inferencia cruda.
+- La licencia no esta disponible, por lo que no se puede confirmar si se permite el uso comercial; debe verificarse antes de integrar el modelo en produccion.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluacion cuantitativa del rendimiento del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/matbee/ardy-hand-lab
-- Demo autónoma (HTML): https://github.com/matbeedotcom/ardy-hand-lab/releases/download/v1.0.0/ARDY.html
-- Código fuente: https://github.com/matbeedotcom/ardy-hand-lab
-- Resultados de validación estática: validation/static.json (en el repositorio)
-- Atribución y términos upstream: NOTICE.md (en el repositorio)
-- Dataset de entrenamiento: https://huggingface.co/datasets/kelvin34501/OakInk-v2
+- Demo interactiva (HTML offline): https://huggingface.co/matbee/ardy-hand-lab/resolve/main/ARDY.html?download=true
+- Repositorio fuente: https://github.com/matbeedotcom/ardy-hand-lab
+- Demo original solo mano derecha: https://github.com/matbeedotcom/ardy-hand-lab/releases/download/v1.0.0/ARDY.html
+- Dataset de entrenamiento: https://huggingface.co/datasets/matbee/ardy-hand-lab-data
+- Dataset OakInk-v2: https://huggingface.co/datasets/kelvin34501/OakInk-v2

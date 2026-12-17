@@ -2,99 +2,92 @@
 
 ## Resumen
 
-JEPA + HGB blend para detección de fraude es un artefacto de pesos publicado por mangaba-ai en Hugging Face bajo el pipeline `tabular-classification`. No se trata de un modelo de lenguaje, sino de un conjunto de pesos para un clasificador tabular de fraude: seis encoders JEPA (Joint Embedding Predictive Architecture) entrenados de forma auto-supervisada sobre ventanas de 32 transacciones consecutivas del dataset ULB (el conocido `creditcard.csv` de Kaggle), más cinco modelos HistGradientBoosting (HGB) de scikit-learn, combinados mediante un blend por rangos con peso 0,25 para JEPA y 0,75 para HGB.
+`mangaba-ai/jepa-fraude-ulb-weights` es un conjunto de pesos publicado por Mangaba AI que combina un encoder JEPA (arquitectura de prediccion auto-supervisada tipo Transformer) con un clasificador HistGradientBoosting (HGB) de scikit-learn para deteccion de fraude en transacciones tabulares. El modelo trabaja sobre ventanas de 32 transacciones consecutivas del dataset publico ULB (Credit Card Fraud Detection), usando una division temporal 70/10/20.
 
-El modelo resuelve el problema clásico de detección de fraude en tarjetas de crédito con datos altamente desbalanceados y sin identificador de cliente, abordándolo con un enfoque híbrido: representaciones auto-supervisadas sobre secuencias de transacciones (JEPA) combinadas con un baseline tabular robusto (HGB). La relevancia actual es metodológica: explora si el preentrenamiento auto-supervisado tipo JEPA aporta valor sobre un gradient boosting bien ajustado en datos tabulares con estructura temporal débil.
+El blend por ranks con peso 0,25 para el JEPA y 0,75 para el HGB obtiene una precision media (AP) de validacion de 0,8087 y un AUC de 0,9292, frente a 0,7952 de AP y 0,9240 de AUC del HGB solo. La mejora es pequena (+0,013 de AP) y, segun el propio autor, no es estadisticamente significativa (IC 95% por bootstrap pareado de -0,010 a +0,045).
 
-El resultado declarado por el autor es que el blend supera al HGB en AP de validación (0,8087 frente a 0,7952), pero la ventaja es pequeña y no estadísticamente significativa (IC 95% por bootstrap pareado de −0,010 a +0,045, que incluye cero). El repositorio ocupa 0,1 GB y solo contiene pesos: el código de inferencia, preprocesado y entrenamiento es privado, por lo que los ficheros no son ejecutables directamente.
+Es relevante como ejemplo de aplicacion de JEPA a datos tabulares y de series temporales financieras, pero su utilidad practica esta limitada: los pesos son publicos mientras que el codigo de inferencia, el preprocesamiento y los scripts de entrenamiento son privados, y la licencia es propietaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA (encoder Transformer pre-norm con predictor de 2 capas y target EMA) + HistGradientBoosting; blend por ranks |
-| Parametros totales | no disponible (el autor no publica recuento; la configuracion JEPA usa 8 capas, dimension 192 y 4 cabezas) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (ventanas fijas de 32 transacciones consecutivas) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt` y `.pkl` de scikit-learn) |
-| Idiomas soportados | no disponible (modelo tabular, no procesa texto) |
-| Licencia | `mangaba-proprietary` (licencia propietaria, fichero `LICENSE` en el repo) |
-| Formato de pesos | `.pt` (PyTorch) para los 6 encoders JEPA; `.pkl` (scikit-learn) para los 5 modelos HGB |
+| Arquitectura | Encoder Transformer pre-norm (JEPA) + HistGradientBoosting (scikit-learn) en blend por ranks |
+| Parametros totales | No disponible (configuracion JEPA: 8 capas, dimension 192, 4 cabezas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de 32 transacciones consecutivas |
+| Tipos de cuantizacion | No disponible (pesos PyTorch en punto flotante, sin cuantizaciones publicadas) |
+| Idiomas soportados | No disponible (modelo tabular, no linguistico) |
+| Licencia | Propietaria (`mangaba-proprietary`, `license: other`) |
+| Formato de pesos | PyTorch (`.pt`, 6 sementes) y pickle de scikit-learn (`.pkl`, 5 sementes HGB) |
 
 ## Arquitectura y entrenamiento
 
-El componente JEPA es un encoder Transformer pre-norm con 8 capas, dimensión 192 y 4 cabezas de atención. Sobre las posiciones enmascaradas se aplica un predictor de 2 capas, con target generado por una copia EMA del encoder (EMA inicial 0,9966) y una máscara del 45,6%. Para evitar el colapso de representaciones se usan términos de varianza y covarianza tipo VICReg, con peso de covarianza 0,015. El preentrenamiento auto-supervisado se ejecuta con learning rate 1,28e-4 durante 1500 pasos. Posteriormente se hace fine-tune con pérdida BCE y peso de clase, con learning rate 8,95e-5 para el encoder y 1e-3 para la cabeza, 6 épocas y selección por AP en el conjunto de desarrollo. La cabeza de clasificación opera sobre la media y el máximo de los embeddings de las posiciones válidas.
+El componente JEPA es un encoder Transformer pre-norm con 8 capas, dimension 192 y 4 cabezas de atencion. Sobre las posiciones mascaradas se aplica un predictor de 2 capas con objetivo EMA (media movil exponencial) y terminos de varianza y covarianza tipo VICReg para evitar el colapso de representaciones. El preentrenamiento se realizo con mascara 0,456, EMA inicial 0,9966, peso de covarianza 0,015, learning rate 1,28e-4 y 1500 pasos. El fine-tune usa BCE con peso de clase, learning rate de encoder 8,95e-5 y de cabeza 1e-3, 6 epocas, con seleccion por AP en el conjunto de desarrollo y una cabeza que agrega la media y el maximo de los embeddings validos.
 
-El componente HGB se entrena solo con el conjunto de entrenamiento, con cinco semillas, usando features agregadas por ventana: media, desviación típica, máximo y mínimo. El blend final combina ambos modelos por rangos (no por probabilidades), con peso 0,25 para JEPA y 0,75 para HGB, pesos fijados antes de la evaluación de validación. La división de datos es temporal 70/10/20 sobre el dataset ULB, con ventanas construidas artificialmente de 32 transacciones consecutivas. El autor declara explícitamente que el dev se usó para elegir la configuración del JEPA y que la validación ya había sido consultada antes de la evaluación final, por lo que no se trata de un test ciego.
+El componente HGB se entrena solo con el conjunto de entrenamiento usando cinco sementes y features agregadas por ventana (media, desvio, maximo y minimo). El blend final combina las probabilidades del ensemble de 6 sementes JEPA y las del HGB mediante un blend por ranks con peso 0,25 para el JEPA, fijado antes de la evaluacion de validacion. No se especifica el numero de tokens de entrenamiento (no aplica en sentido linguistico) ni la composicion detallada del dataset mas alla del ULB publico.
 
 ## Capacidades
 
-- Clasificación binaria de fraude sobre ventanas de 32 transacciones tabulares consecutivas.
-- Representaciones auto-supervisadas de secuencias cortas de transacciones mediante JEPA.
-- Blend con HistGradientBoosting para robustez frente al desbalanceo extremo de clases.
-- Agregación de features por ventana (media, desviación, máximo, mínimo) en el componente HGB.
-- Ensemble de 6 semillas para el JEPA y 5 semillas para el HGB, con media de probabilidades (JEPA) y blend por rangos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador tabular, no un modelo generativo.
-- No procesa texto, imagen ni audio.
+- Clasificacion binaria de fraude sobre ventanas de 32 transacciones tabulares consecutivas.
+- Aprendizaje auto-supervisado de representaciones (JEPA) sobre series tabulares, con objetivo EMA y regularizacion VICReg.
+- Blend por ranks con un modelo de gradient boosting para combinar puntuaciones de dos familias distintas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no aplica.
+- Capacidades multilingues: no aplica (modelo tabular).
+- Capacidades especiales: no se documentan modos de pensamiento, vision ni audio.
 
 ## Casos de uso
 
-- Detección de fraude en tarjetas de crédito sobre el dataset ULB: reproducción del experimento del autor como baseline para comparar enfoques auto-supervisados frente a gradient boosting en datos tabulares desbalanceados. Adecuado por la métrica AP reportada (0,8087 en validación) y el protocolo documentado.
-- Investigación metodológica sobre JEPA en datos tabulares: el artefacto permite estudiar si el preentrenamiento auto-supervisado con target EMA aporta señal sobre un HGB bien ajustado, dado que el autor documenta la configuración exacta (8 capas, dim 192, 4 cabezas, máscara 0,456).
-- Benchmark de blends por rangos frente a blends por probabilidad: el autor advierte que el blend por ranks depende del lote y no produce probabilidades calibradas, lo que lo convierte en un caso de estudio útil sobre calibración en producción.
-- Evaluación de significancia estadística en modelos de fraude: el repositorio incluye el IC 95% por bootstrap pareado (−0,010 a +0,045), útil como ejemplo de reporte riguroso con pocos positivos (30 en dev, 68 en validación).
-- Docencia y formación en detección de fraude: como ejemplo didáctico de pipeline completo (preentrenamiento auto-supervisado, fine-tune con BCE, ensemble por semillas, blend con baseline).
-- Punto de partida para experimentos con identificador de cliente: el autor señala que el ULB no tiene ID de cliente, por lo que el estudio no evalúa modelos de secuencia por cliente, que es la aplicación más relevante en producción; el artefacto sirve como referencia para extender el enfoque a datos con ID.
+- Deteccion de fraude en tarjetas de credito sobre datos transaccionales tabulares: el modelo clasifica ventanas de 32 transacciones y puede integrarse como scorer en un pipeline de autorizacion, aunque la falta de codigo de inferencia obliga a solicitar acceso a los mantenedores.
+- Investigacion comparativa de JEPA en datos tabulares: los pesos permiten reproducir el protocolo descrito (8 capas, dimension 192, 4 cabezas) y evaluar si el enfoque auto-supervisado aporta frente a gradient boosting en otros datasets financieros.
+- Baseline de referencia para modelos de fraude: el HGB incluido (5 sementes, features media/desvio/maximo/minimo por ventana) sirve como linea base solida para comparar nuevos enfoques en el mismo esquema de ventanas.
+- Estudio de calibracion y ranking: al ser un blend por ranks dependiente del lote, es util para analizar tecnicas de combinacion de modelos y sus efectos sobre AP y AUC.
+- Prototipado en entornos de investigacion con datos ULB: el dataset es publico y el modelo esta pensado para ese esquema, por lo que puede usarse en validaciones academicas con division temporal 70/10/20.
+- Evaluacion de riesgos de modelos propietarios: como caso de estudio de licencias restrictivas y publicacion parcial de artefactos (pesos sin codigo), util para equipos que evaluan modelos open source frente a propietarios.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor sobre el dataset ULB con división temporal 70/10/20 y ventanas de 32 transacciones:
+Resultados publicados en la model card sobre el dataset ULB (`David-Egea/Creditcard-fraud-detection`), division temporal 70/10/20 y ventanas de 32 transacciones:
 
 | Modelo | AP dev | AUC dev | AP val | AUC val |
 |---|---|---|---|---|
-| HGB (5 semillas, entrenamiento) | 0,8798 | 0,9827 | 0,7952 | 0,9240 |
-| JEPA (ensemble de 6 semillas) | 0,8776 | 0,9524 | 0,8194 | 0,9228 |
+| HGB (5 sementes, entrenamiento) | 0,8798 | 0,9827 | 0,7952 | 0,9240 |
+| JEPA, ensemble de 6 sementes | 0,8776 | 0,9524 | 0,8194 | 0,9228 |
 | Blend 0,25 JEPA + 0,75 HGB | 0,8854 | 0,9817 | 0,8087 | 0,9292 |
 
-Advertencias del autor sobre estos números: la diferencia de AP del blend frente al HGB en validación es +0,013 con IC 95% de −0,010 a +0,045 (incluye cero); el dev se usó para elegir la configuración del JEPA y la validación ya había sido consultada, por lo que no es un test ciego; el dev tiene 30 positivos y la validación 68, por lo que diferencias por debajo de 0,01 de AP no son fiables; en el dev el blend queda ligeramente por debajo del HGB en AUC (0,9817 frente a 0,9827); y el blend por rangos depende del lote y no produce probabilidades calibradas.
+Caveats declarados por el autor: la diferencia de AP del blend frente al HGB en validacion (+0,013) tiene IC 95% por bootstrap pareado de -0,010 a +0,045, que incluye cero; el conjunto de desarrollo se uso para elegir la configuracion del JEPA y la validacion se consulto antes de la evaluacion final; el conjunto de desarrollo tiene 30 positivos y el de validacion 68, por lo que diferencias por debajo de 0,01 de AP no son fiables; en AUC de desarrollo el blend queda ligeramente por debajo del HGB (0,9817 frente a 0,9827); y el blend por ranks depende del lote, sin probabilidades calibradas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repo ocupa 0,1 GB, lo que sugiere que los pesos caben holgadamente en cualquier GPU consumer, pero el autor no publica estimaciones de VRAM.
-- GPU recomendadas: no disponible. El componente JEPA es un Transformer de 8 capas y dimensión 192, de tamaño reducido, pero no se especifican requisitos.
-- Cabe en GPU consumer: previsiblemente sí por el tamaño del repo (0,1 GB), aunque no está confirmado por el autor.
-- Opciones de despliegue: no disponible. Los pesos están en PyTorch (`.pt`) y scikit-learn (`.pkl`), pero el código de inferencia y preprocesado es privado, por lo que no se puede desplegar directamente sin acceso a los mantenedores.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 8 capas, dimension 192 y 4 cabezas, el encoder JEPA es pequeno (del orden de decenas de millones de parametros como maximo) y cabe con holgura en cualquier GPU consumer; el HGB en scikit-learn se ejecuta en CPU.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para el encoder JEPA; el HGB no requiere GPU.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas como RTX 3060, RTX 4070 o superiores, aunque no hay mediciones publicadas.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. El artefacto es un `.pt` de PyTorch mas un `.pkl` de scikit-learn, y el codigo de inferencia es privado, por lo que el despliegue directo no es posible sin acceso a los mantenedores.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AP val (ULB) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| JEPA + HGB blend (mangaba-ai) | no disponible (JEPA 8 capas, dim 192) | ventanas de 32 transacciones | 0,8087 | propietaria (`mangaba-proprietary`) | pesos públicos, código privado |
-| HGB solo (baseline del autor) | no aplica (gradient boosting) | ventanas de 32 transacciones | 0,7952 | no disponible | incluido en el repo como `.pkl` |
-| JEPA solo (ensemble 6 semillas) | no disponible | ventanas de 32 transacciones | 0,8194 | propietaria | incluido en el repo como `.pt` |
-| Alternativas externas de detección de fraude en ULB | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / ventana | AP val (ULB) | AUC val (ULB) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| mangaba-ai/jepa-fraude-ulb-weights (blend) | No disponible (JEPA 8x192x4 + HGB) | 32 transacciones | 0,8087 | 0,9292 | Propietaria | Pesos publicos, codigo privado |
+| HGB (5 sementes, incluido en el repo) | No aplica (scikit-learn) | Features por ventana de 32 | 0,7952 | 0,9240 | Propietaria (mismo repo) | Pesos `.pkl` publicos, codigo privado |
+| JEPA, ensemble de 6 sementes (incluido) | No disponible | 32 transacciones | 0,8194 | 0,9228 | Propietaria (mismo repo) | Pesos `.pt` publicos, codigo privado |
 
-No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada; la comparativa se limita a los tres componentes internos del propio artefacto.
+No se dispone de informacion sobre otros modelos comparables de deteccion de fraude publicados en el mismo esquema de ventanas y dataset; los unicos puntos de comparacion documentados son los propios componentes del blend.
 
 ## Limitaciones y advertencias
 
-- La ventaja del blend sobre el HGB es pequeña (+0,013 AP en validación) y no está confirmada estadísticamente: el IC 95% por bootstrap pareado va de −0,010 a +0,045 e incluye cero.
-- El dev se usó para elegir la configuración del JEPA y la validación ya había sido consultada antes de la evaluación final; no es un test ciego.
-- Tamaño muestral muy reducido: 30 positivos en dev y 68 en validación; diferencias por debajo de 0,01 de AP no son fiables.
-- El blend por rangos depende del lote y las puntuaciones no son probabilidades calibradas; no debe usarse directamente como probabilidad de fraude en producción.
-- Resultado de un único dataset público (ULB) con ventanas construidas artificialmente; no se ha probado en datos reales de clientes.
-- El ULB no tiene identificador de cliente, por lo que el estudio no evalúa modelos de secuencia por cliente, que es la aplicación más relevante en producción.
-- Los pesos son públicos pero el código de inferencia, el preprocesado y los scripts de entrenamiento son privados; sin ese código los ficheros no son ejecutables de forma directa.
-- Licencia propietaria (`mangaba-proprietary`): el uso comercial requiere consultar los términos del fichero `LICENSE` y contactar con los mantenedores.
-- El dataset ULB no se redistribuye; debe obtenerse de `David-Egea/Creditcard-fraud-detection` bajo su licencia original.
-- Riesgo de alucinación y sesgos: no aplica en el sentido habitual de modelos generativos, pero sí existe riesgo de sobreajuste a las particularidades del dataset ULB y de generalización deficiente a otras poblaciones de fraude.
+- Sesgos conocidos: no se documentan sesgos especificos, pero el entrenamiento se limita a un unico dataset publico (ULB) con desbalance extremo y solo 30 y 68 positivos en desarrollo y validacion respectivamente.
+- Riesgo de alucinacion: no aplica en sentido linguistico, pero si existe riesgo de sobreajuste y de falsas confianzas por la falta de calibracion de las puntuaciones del blend.
+- Limitaciones de contexto o idioma: la ventana es fija de 32 transacciones y el ULB no tiene ID de cliente, por lo que no se evaluan modelos de secuencia por cliente, que segun el autor es la aplicacion mas relevante en produccion.
+- Restricciones de licencia para uso comercial: licencia propietaria (`mangaba-proprietary`) de Mangaba AI; el uso o la reproduccion requieren solicitar acceso a los mantenedores. La titularidad esta registrada a nombre del fundador, Dheiver Santos, hasta la constitucion de la empresa.
+- Caveats para produccion: el resultado proviene de un unico dataset con ventanas construidas artificialmente, no se ha probado en datos reales de clientes, la ventaja sobre el HGB es pequena y no confirmada estadisticamente, y sin el codigo de inferencia y preprocesamiento los archivos no son ejecutables de forma directa. El dataset ULB no se redistribuye y debe usarse con su licencia original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mangaba-ai/jepa-fraude-ulb-weights
-- Dataset ULB (espejo en Hugging Face): https://huggingface.co/datasets/David-Egea/Creditcard-fraud-detection
-- Dataset original en Kaggle: https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud
-- Licencia del modelo: fichero `LICENSE` dentro del repositorio de Hugging Face
-- Paper de JEPA (referencia metodológica): no disponible en la información proporcionada
-- Repositorio de código de inferencia o entrenamiento: no disponible (privado según el autor)
+- Dataset ULB (espejo): https://huggingface.co/datasets/David-Egea/Creditcard-fraud-detection
+- Sitio de Mangaba AI: https://mangaba.ia.br
+- Licencia: archivo `LICENSE` en el repositorio de Hugging Face (no se proporciona URL directa)
+- Paper o blog adicional: no disponible en la informacion proporcionada

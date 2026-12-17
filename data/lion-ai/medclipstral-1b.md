@@ -2,63 +2,58 @@
 
 ## Resumen
 
-MedClipstral-1B es un modelo de embeddings multimodales especializado en radiología, desarrollado por lion-ai (thelion.ai) como adaptación del modelo base Mistral Multimodal Embed 1B (Clipstral) de Mistral. Su función es proyectar radiografías, volúmenes de CT y MRI, y texto médico en un espacio compartido de 1.024 dimensiones, lo que permite tareas de recuperación imagen-texto, ranking de descripciones candidatas y extracción de características para investigación downstream. No genera informes clínicos.
+MedClipstral-1B es un modelo de embeddings multimodales desarrollado por lion-ai, derivado por ajuste fino de Mistral Multimodal Embed 1B (Clipstral) de Mistral AI. Su funcion es proyectar radiografias, volumenes de CT y MRI, y texto en un espacio compartido de 1.024 dimensiones, lo que permite recuperacion imagen-texto, ranking de descripciones candidatas para una imagen y extraccion de caracteristicas para investigacion posterior. No genera informes clinicos.
 
-El modelo aborda un problema concreto: los embeddings multimodales de propósito general rinden de forma mediocre en imagen médica. Según la model card, en su evaluación held-out a 560 px el AUROC macro zero-shot en NIH ChestX-ray14 pasó de 0,5796 (Clipstral) a 0,7910 (MedClipstral), y el recall@1 medio en ROCOv2 subió de 0,2120 a 0,4260. En la evaluación separada de nueve datasets, el AUROC macro medio fue de 0,7342 frente a 0,5414 del base.
+El modelo resuelve un problema concreto: los embeddings generalistas rinden mal en dominio radiologico. Sobre la evaluacion held-out del autor a 560 px, el macro AUROC zero-shot en NIH ChestX-ray14 sube de 0,5796 a 0,7910 respecto al modelo base, y el recall@1 medio en ROCOv2 pasa de 0,2120 a 0,4260. En una suite propia de nueve datasets (cuatro 2D y cinco volumetricos), el macro AUROC medio por dataset alcanza 0,7342 frente a 0,5414 del base.
 
-Con 1.241.620.225 parámetros y un repositorio de 5,0 GB, es un modelo compacto orientado a feature extraction más que a generación. Soporta entrada 2D (radiografías) y volúmenes 3D nativos mediante 16 cortes ordenados por estudio, y declara soporte para inglés, español y polaco.
+Con 1.241.620.225 parametros, licencia Apache 2.0 y soporte para ingles, espanol y polaco, es relevante ahora porque demuestra que un ajuste contrastivo especifico de dominio sobre un backbone multimodal de 1B puede superar a sistemas medicos dedicados como MedSigLIP (0,716) o MedImageInsight (0,700) en la evaluacion del propio autor, manteniendo un coste de inferencia contenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal contrastivo (mistral_contrastive) sobre Mistral Multimodal Embed 1B |
+| Arquitectura | Transformer multimodal contrastivo (mistral_contrastive), derivado de Mistral Multimodal Embed 1B |
 | Parametros totales | 1.241.620.225 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (el ejemplo de tokenizacion usa max_length=128) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, es, pl |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (custom_code, requiere trust_remote_code) |
-| Dimension del embedding | 1.024 |
-| Entrada | imagen 2D (560 px en evaluacion) y volumenes de 16 cortes ordenados |
-| Pipeline | zero-shot-image-classification / feature-extraction |
+| Formato de pesos | safetensors (libreria transformers, requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo contrastivo multimodal construido por post-entrenamiento sobre Mistral Multimodal Embed 1B (Clipstral). La arquitectura combina un codificador de imagen y un codificador de texto que se alinean en un espacio compartido de 1.024 dimensiones mediante aprendizaje contrastivo. Para volúmenes, el modelo emplea codificación temporal nativa (native 3D encoding) en lugar de promediar embeddings de cortes, con un protocolo de 16 cortes ordenados por estudio. El cargador requiere código personalizado (etiqueta custom_code, con soporte declarado para halo) y Transformers 5.24.1 en el ejemplo de la model card.
+MedClipstral-1B es un ajuste fino contrastivo del modelo base Mistral Multimodal Embed 1B. La arquitectura combina codificadores de imagen y texto que se alinean en un espacio comun de 1.024 dimensiones mediante aprendizaje contrastivo. Para volumenes (CT y MRI) emplea codificacion 3D nativa con 16 cortes ordenados por estudio, en lugar de promediar embeddings de cortes individuales, lo que segun el autor marca diferencia frente a los sistemas comparados. El pipeline declarado es zero-shot-image-classification y la extraccion de caracteristicas se realiza con `get_image_features`, `get_text_features` y `get_video_features`.
 
-Los datos de entrenamiento provienen de los datasets lion-ai/Radstral-1B-Train y lion-ai/Radstral-1B-Eval, si bien la model card no detalla el número de tokens, la composición exacta del corpus ni si se aplicaron etapas de RLHF o DPO. La evaluación reportada incluye conjuntos como NIH ChestX-ray14, ROCOv2, RadDelta 2D, Flickr8k, CheXpert, CT-RATE, LIDC-IDRI, VinDr-CXR, CQ500, AbdomenAtlas, GRAZPEDWRI-DX y TotalSegmentator MRI. La model card advierte que las métricas held-out son evaluaciones repetidas de pesos fijos con semillas 42, 43 y 44, no ejecuciones de entrenamiento independientes.
+El entrenamiento se realizo sobre el dataset lion-ai/Radstral-1B-Train y la evaluacion sobre lion-ai/MedClipstral-Eval. No se detallan en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor indica que el ajuste es de post-training sobre Mistral y que el modelo pertenece a la White Circle Halo Competition (version v14). Los datos de evaluacion se reportan como media aritmetica de tres ejecuciones con semillas 42, 43 y 44 sobre pesos fijos, no como ejecuciones de entrenamiento independientes.
 
 ## Capacidades
 
-- Extracción de embeddings de imagen médica 2D (radiografías) y de volúmenes 3D (CT y MRI) mediante `get_video_features` con tensores de forma `[frames, 3, height, width]`.
-- Extracción de embeddings de texto con `get_text_features` y tokenizador propio.
-- Recuperación imagen-texto y texto-imagen (retrieval) en dominio radiológico.
+- Generacion de embeddings multimodales en un espacio compartido de 1.024 dimensiones para imagen, volumen y texto.
+- Recuperacion imagen-texto y texto-imagen (retrieval) en dominio radiologico.
 - Ranking zero-shot de descripciones candidatas para una imagen mediante similitud coseno.
-- Clasificación zero-shot de hallazgos radiológicos (macro AUROC reportado en múltiples datasets).
-- Evaluación de cambios dirigidos (RadDelta 2D: direction accuracy y exact finding set hit@5).
-- Feature extraction para modelos downstream y linear probing.
-- Capacidades multilingües declaradas en inglés, español y polaco.
-- No soporta generación de texto libre ni generación de informes clínicos; es un modelo de embeddings, no un LLM generativo.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (fuera del alcance del modelo).
+- Clasificacion zero-shot de imagenes (pipeline declarado: zero-shot-image-classification).
+- Extraccion de caracteristicas para modelos downstream y analisis de investigacion.
+- Codificacion 3D nativa de volumenes CT y MRI (16 cortes ordenados por estudio).
+- Soporte multilingue en ingles, espanol y polaco.
+- No genera informes clinicos ni texto libre; es un modelo de representacion, no de generacion.
 
 ## Casos de uso
 
-- Recuperación de estudios similares en un PACS: indexar los embeddings de imagen de un archivo de radiografías y recuperar los estudios más próximos a una consulta visual, usando el espacio compartido de 1.024 dimensiones y el recall@10 de 0,8030 reportado en ROCOv2.
-- Búsqueda de imágenes por descripción textual: dado un prompt como "radiografía de tórax con derrame pleural", recuperar las imágenes compatibles del archivo; útil para construir interfaces de búsqueda sobre repositorios docentes o de investigación.
-- Etiquetado zero-shot y triaje de hallazgos: puntuar imágenes frente a pares de prompts de presencia y ausencia de un hallazgo, aprovechando el AUROC macro de 0,7910 en NIH ChestX-ray14 como referencia de rendimiento en ese protocolo.
-- Análisis de volúmenes CT y MRI: codificar estudios completos con 16 cortes ordenados y compararlos entre sí o con texto, evitando el promediado de cortes que degrada la señal en sistemas alternativos.
-- Detección de cambios dirigidos entre pares de estudios: usar RadDelta 2D (direction accuracy 0,8300) para comprobar si el cambio en la imagen y el cambio en el texto asociado son coherentes, por ejemplo en seguimiento longitudinal.
-- Construcción de datasets y curación de corpus: extraer características para deduplicar, agrupar o filtrar imágenes médicas antes de entrenar otros modelos, aprovechando el linear probe macro AUROC de 0,7995 en ChestX-ray14.
-- Investigación en alineación multimodal médica: servir como baseline reproducible (licencia Apache 2.0) para comparar adaptaciones radiológicas de modelos de embeddings.
+- Recuperacion de casos similares en un PACS: indexar los embeddings de imagen de estudios previos y recuperar los mas cercanos a un estudio nuevo para revision comparativa, aprovechando el espacio compartido de 1.024 dimensiones.
+- Busqueda de radiografias por descripcion textual: introducir una frase como "radiografia de torax con derrame pleural" y recuperar las imagenes mas afines, con recall@1 medio de 0,4260 en ROCOv2 segun el autor.
+- Etiquetado asistido zero-shot: rankear un conjunto de hallazgos candidatos para cada imagen y usarlo como preanotacion para revisores humanos, con macro AUROC zero-shot de 0,7910 en NIH ChestX-ray14.
+- Analisis de cambios longitudinales: comparar pares de imagen y texto con RadDelta 2D, donde el modelo alcanza 0,8300 de precision de direccion frente a 0,5183 del base.
+- Extraccion de caracteristicas para investigacion: generar embeddings de cohortes de CT-RATE o LIDC-IDRI para entrenar clasificadores ligeros o estudiar agrupaciones de fenotipos.
+- Filtrado y deduplicacion de datasets radiologicos: detectar estudios casi identicos o duplicados mediante similitud coseno en el espacio de embeddings.
+- Triaje de volumenes: codificar estudios volumetricos con 16 cortes y ordenar candidatos por relevancia antes de la lectura del radiologo, con codificacion 3D nativa.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out a 560 px (media de tres ejecuciones con semillas 42, 43 y 44):
+Evaluacion held-out a 560 px (media de tres ejecuciones con semillas 42, 43 y 44):
 
 | Dataset | Metrica | Clipstral | MedClipstral | Cambio |
-|---|---|---:|---:|---|
+|---|---|---:|---:|---:|
 | NIH ChestX-ray14 | Zero-shot macro AUROC | 0,5796 | 0,7910 | +0,2114 |
 | NIH ChestX-ray14 | Sick vs. sick macro AUROC | 0,5386 | 0,7571 | +0,2186 |
 | NIH ChestX-ray14 | Linear probe macro AUROC | 0,6760 | 0,7995 | +0,1235 |
@@ -71,7 +66,7 @@ Evaluación held-out a 560 px (media de tres ejecuciones con semillas 42, 43 y 4
 | Flickr8k | Mean recall@5 | 0,9830 | 0,9880 | +0,0050 |
 | Flickr8k | Mean recall@10 | 0,9990 | 0,9970 | -0,0020 |
 
-Evaluación separada de nueve datasets (AUROC macro zero-shot, protocolo distinto):
+Suite separada de nueve datasets, zero-shot macro AUROC por dataset:
 
 | Dataset | Clipstral (448 px) | MedClipstral (560 px) |
 |---|---:|---:|
@@ -84,48 +79,49 @@ Evaluación separada de nueve datasets (AUROC macro zero-shot, protocolo distint
 | NIH ChestX-ray14 | 0,5675 | 0,8291 |
 | TotalSegmentator MRI | 0,5166 | 0,7198 |
 | VinDr-CXR | 0,6439 | 0,8564 |
-| **Media** | 0,5414 | 0,7342 |
+| Media | 0,5414 | 0,7342 |
 
-Según la model card, en el ranking zero-shot de nueve datasets MedClipstral obtuvo 0,734 frente a MedSigLIP (0,716), MedImageInsight (0,700), BiomedCLIP (0,649) y Clipstral (0,541). El modelo queda por debajo del base en AbdomenAtlas (0,6054 frente a 0,6128).
+Comparativa zero-shot media del autor frente a otros sistemas: MedClipstral 0,734, MedSigLIP 0,716, MedImageInsight 0,700, BiomedCLIP 0,649 y Clipstral 0,541. El autor advierte que la suite de nueve datasets usa un protocolo distinto al de la comparacion a 560 px y que los dos resultados de NIH no son intercambiables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,24 mil millones de parámetros, en fp16 serían aproximadamente 2,5 GB de pesos, más el coste de activaciones del codificador de imagen a 560 px y del procesamiento de volúmenes de 16 cortes.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, una GPU con 8-16 GB de VRAM debería acomodar el modelo en precisión reducida, aunque el pico de memoria depende del tamaño de lote y de la resolución de entrada.
-- Cabe en GPU de consumo: probable por el número de parámetros, si bien no hay confirmación oficial ni cifras medidas de VRAM.
-- Opciones de despliegue: Transformers (versión 5.24.1 en el ejemplo) con `trust_remote_code=True`; requiere revisar los archivos Python personalizados antes de habilitar código remoto. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible en la informacion proporcionada. Con 1,24 mil millones de parametros, la inferencia en fp16 se situa en el orden de 2,5 GB de pesos mas overhead de activaciones, pero el autor no publica cifras.
+- GPU recomendadas: no disponible. El codigo de ejemplo selecciona CUDA automaticamente si esta disponible y cae a CPU en caso contrario.
+- GPU de consumo: no disponible de forma explicita; el tamano de parametros es compatible con tarjetas de consumo, pero no hay datos publicados de latencia ni memoria.
+- Opciones de despliegue: transformers (AutoModel, AutoImageProcessor, AutoTokenizer) con trust_remote_code=True. El ejemplo usa PyTorch, torchvision, Pillow y Transformers 5.24.1. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Tamano del repositorio en el Hub: 5,0 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AUROC macro zero-shot (9 datasets) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (media zero-shot del autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedClipstral-1B | 1,24 B | no disponible | 0,734 | Apache 2.0 | Hugging Face |
+| MedClipstral-1B | 1.241.620.225 | no disponible | 0,734 | apache-2.0 | Hugging Face |
 | MedSigLIP | no disponible | no disponible | 0,716 | no disponible | no disponible |
 | MedImageInsight | no disponible | no disponible | 0,700 | no disponible | no disponible |
 | BiomedCLIP | no disponible | no disponible | 0,649 | no disponible | no disponible |
-| Clipstral (Mistral Multimodal Embed 1B) | 1,24 B (base) | no disponible | 0,541 | Apache 2.0 | Hugging Face |
+| Clipstral (base) | no disponible | no disponible | 0,541 | no disponible | Hugging Face |
 
-Los datos de parámetros y licencia de MedSigLIP, MedImageInsight y BiomedCLIP no figuran en la información proporcionada. La comparación de AUROC procede del ranking zero-shot publicado por el autor; MedClipstral y Clipstral usaron codificación 3D nativa para volúmenes, mientras que los otros sistemas promediaron embeddings de cortes.
+Los datos de parametros, contexto y licencia de los sistemas comparados no figuran en la informacion proporcionada. La comparativa de rendimiento corresponde a la evaluacion del propio autor sobre nueve datasets, por lo que debe interpretarse con cautela.
 
 ## Limitaciones y advertencias
 
-- No genera informes ni texto: es un modelo de embeddings; cualquier uso como generador clínico queda fuera de su alcance.
-- Las similitudes coseno dependen de la redacción de los prompts y no son probabilidades calibradas; no deben interpretarse como confianza diagnóstica.
-- El rendimiento cae en AbdomenAtlas respecto al modelo base (0,6054 frente a 0,6128), lo que indica que la adaptación no mejora uniformemente todos los dominios.
-- La evaluación held-out son repeticiones sobre pesos fijos con tres semillas, no ejecuciones de entrenamiento independientes; las métricas deterministas pueden coincidir entre semillas.
-- Las dos evaluaciones de NIH ChestX-ray14 (0,7910 y 0,8291) usan protocolos distintos y no son intercambiables.
-- El protocolo de volúmenes usa 16 cortes ordenados; los archivos DICOM en bruto requieren preprocesamiento separado no incluido en el modelo.
-- La comparación de nueve datasets mezcla resoluciones de entrada (448 px frente a 560 px), por lo que no aísla el efecto del entrenamiento.
-- El rendimiento en fotografías generales se degrada ligeramente (Flickr8k recall@1: 0,8700 a 0,8630).
-- Requiere `trust_remote_code=True` y revisión del código Python personalizado antes de su ejecución; conviene fijar los tres cargadores (modelo, procesador y tokenizador) a la misma revisión del Hub.
-- No se documentan sesgos demográficos ni de adquisición, ni evaluaciones por subgrupo poblacional.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo no está validado como dispositivo médico; cualquier aplicación clínica exige validación regulatoria independiente.
+- El modelo no genera informes clinicos ni texto libre; solo produce representaciones y puntuaciones de similitud.
+- Las puntuaciones de similitud coseno dependen del enunciado de la consulta y no son probabilidades calibradas.
+- En la suite de nueve datasets, MedClipstral obtiene un resultado inferior al modelo base en AbdomenAtlas (0,6054 frente a 0,6128).
+- La recuperacion en fotografias generales (Flickr8k) empeora ligeramente en recall@1 (-0,0070) tras el ajuste radiologico.
+- La comparacion a 560 px usa resolucion distinta a la del base (448 px en la suite de nueve datasets), por lo que no aisla el efecto del entrenamiento.
+- Los archivos Python personalizados requieren trust_remote_code=True; el autor recomienda revisarlos antes de habilitar codigo remoto y fijar todos los loaders a la misma revision del Hub en despliegues reproducibles.
+- Los volumenes requieren 16 cortes ordenados por estudio y los ficheros DICOM en bruto necesitan preprocesamiento aparte.
+- Los resultados publicados son evaluaciones repetidas sobre pesos fijos, no ejecuciones de entrenamiento independientes.
+- No se documentan sesgos conocidos, riesgos de alucinacion (limitados al no ser un modelo generativo) ni restricciones adicionales de licencia mas alla de Apache 2.0.
+- El uso en contexto clinico real exige validacion externa y supervision profesional; el modelo no esta presentado como dispositivo medico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lion-ai/MedClipstral-1B
+- Technical writeup (Space): https://huggingface.co/spaces/lion-ai/MedClipstral
+- Interactive Atlas (Space): https://huggingface.co/spaces/lion-ai/MedClipstral-Atlas
 - Modelo base: https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B
 - Dataset de entrenamiento: https://huggingface.co/datasets/lion-ai/Radstral-1B-Train
-- Dataset de evaluación: https://huggingface.co/datasets/lion-ai/Radstral-1B-Eval
-- Métricas agregadas y por semilla: evaluation.json (referenciado en la model card, dentro del repositorio del modelo)
+- Dataset de evaluacion: https://huggingface.co/datasets/lion-ai/MedClipstral-Eval

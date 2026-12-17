@@ -2,102 +2,103 @@
 
 ## Resumen
 
-SmolLM2-135M-Instruct-GGUF es un repositorio de distribución que aloja una cuantización GGUF Q4_K_M del modelo SmolLM2-135M-Instruct, desarrollado originalmente por HuggingFaceTB. El autor del repositorio, 1bit-MONSTER, no ha realizado la cuantización ni la conversión: re-aloja sin modificar los bytes publicados por unsloth en una revisión concreta, y añade mediciones de rendimiento propias sobre hardware Strix Halo con su motor de inferencia (1bit engine).
+Repositorio GGUF de SmolLM2-135M-Instruct, un modelo de lenguaje conversacional de 135 millones de parámetros desarrollado originalmente por Hugging Face (HuggingFaceTB). Este repositorio, mantenido por 1bit-MONSTER, no cuantiza ni convierte pesos: re-aloja sin cambios el fichero Q4_K_M generado por unsloth en la revisión `9e6855bc4be717fca1ef21360a1db4b29d5c559a`, y añade mediciones de rendimiento propias para su motor de inferencia (1bit engine) sobre hardware Strix Halo.
 
-El modelo subyacente es un transformer decoder-only de 134.515.008 parámetros (aproximadamente 135M), diseñado para instrucciones y conversación. Con ese tamaño, el archivo Q4_K_M ocupa del orden de decenas de megabytes y está pensado para ejecutarse en CPU, GPUs integradas y dispositivos de muy baja capacidad, lo que lo convierte en una opción para prototipado rápido, pruebas de pipelines y despliegue en el borde.
+SmolLM2-135M-Instruct es el miembro más pequeño de la familia SmolLM2, pensado para ejecución en dispositivos con recursos muy limitados (edge, móvil, CPU, GPU integrada) y para servir como modelo base de experimentación en cuantización y destilación. Su relevancia radica en que cabe en menos de 100 MB en disco y puede ejecutarse a velocidades de cientos de tokens por segundo en hardware de consumo, lo que lo hace útil para prototipado rápido, tareas de clasificación ligera y pipelines donde la latencia y el coste importan más que la calidad absoluta.
 
-La relevancia de este repositorio concreto no está en el modelo, sino en la trazabilidad: la model card documenta una medición de calidad de la cuantización (84,5 % de coincidencia top-1 y KLD medio de 0,0538 frente al BF16 en wikitext-2) y advierte explícitamente de que el archivo queda por debajo del umbral de calidad del autor (95 %), recomendando Q8_0 o superior para usos sensibles a la calidad. También publica cifras de throughput medidas en un AMD Ryzen AI Max+ 395.
+El autor advierte explícitamente en la model card que la calidad de este fichero Q4_K_M está por debajo de su umbral interno: mide 85,7 % de coincidencia top-1 (KLD medio 0,0522) frente a la referencia F16, cuando su criterio para una cuantización publicitada es del 95 %. Recomienda usar Q8_0 o superior si se necesita calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base SmolLM2-135M-Instruct) |
-| Parametros totales | 134.515.008 |
+| Arquitectura | Transformer decoder-only (familia SmolLM2) |
+| Parametros totales | 134.515.008 (~135 M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (unico archivo incluido); el autor recomienda Q8_0 o superior para calidad |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base) |
+| Tipos de cuantizacion | Q4_K_M (unico fichero incluido en este repo) |
+| Idiomas soportados | no disponibles (la model card no los detalla) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
+| Tamano del repo | 0.1 GB |
+| Modelo base | HuggingFaceTB/SmolLM2-135M-Instruct |
+| Cuantizacion de origen | unsloth/SmolLM2-135M-Instruct-GGUF @ 9e6855bc |
+| Fichero incluido | SmolLM2-135M-Instruct-Q4_K_M.gguf |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura interna del modelo base ni su proceso de entrenamiento; se limita a re-alojar la cuantización de unsloth y a documentar sus propias mediciones. Por el identificador y el recuento de parámetros, se trata de SmolLM2-135M-Instruct de HuggingFaceTB, un transformer decoder-only de aproximadamente 135M de parámetros. Los detalles sobre número de tokens de entrenamiento, composición del dataset, fases de alineación (SFT, DPO, RLHF) e innovaciones técnicas del modelo original no están disponibles en la información proporcionada y deben consultarse en la model card de HuggingFaceTB.
+SmolLM2-135M-Instruct es un transformer decoder-only de la familia SmolLM2 de Hugging Face, ajustado para instrucciones. Este repositorio no aporta información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO o innovaciones como decodificación especulativa); esos detalles corresponden a la model card original de HuggingFaceTB/SmolLM2-135M-Instruct y no están incluidos en la información proporcionada.
 
-La contribución técnica documentada en este repositorio es la evaluación de la cuantización: comparación de la salida Q4_K_M contra el BF16 del modelo base con 16 ventanas de 512 tokens sobre wikitext-2, ejecutada en CPU el 2026-11-29. El resultado es 84,5 % de coincidencia en top-1 y un KLD medio de 0,0538, por debajo del umbral de 95 % que el autor fija para una cuantización "anunciada". El autor atribuye el resultado al tamaño reducido del modelo, que hace que la cuantización de 4 bits degrade más la distribución de salida que en modelos mayores.
+La contribución técnica de este repositorio es únicamente de medición y distribución: re-aloja los bytes de la cuantización Q4_K_M de unsloth sin modificarlos y publica métricas de calidad (85,7 % de coincidencia top-1 y KLD medio 0,0522 frente a F16, medido con `llama-perplexity --kl-divergence` sobre 8 × 512 tokens de wikitext-2 en CPU) y de rendimiento en su motor (pp512: 28.097 ± 385 tok/s; tg128: 452 ± 0,9 tok/s en AMD Ryzen AI Max+ 395 / Radeon 8060S con `--device HRX0 -ngl 99`).
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones, heredadas del modelo base SmolLM2-135M-Instruct.
-- Razonamiento básico y respuesta a preguntas simples, limitado por el tamaño de 135M de parámetros.
-- Generación de código y matemáticas elementales: capacidad muy limitada por escala; no es un modelo adecuado para tareas de código en producción.
+- Generación de texto conversacional (modelo ajustado para instrucciones).
+- Razonamiento básico y respuesta a preguntas simples, limitado por su tamaño de 135 M de parámetros.
+- Generación de código y matemáticas muy limitada; no es su caso de uso principal.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el tamaño del modelo hace poco realista esperar planificación multi-paso fiable.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponibles en la información proporcionada.
 - Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Inferencia en CPU y GPUs integradas mediante llama.cpp y el motor 1bit, con throughput medido de 452 tok/s en generación sobre Strix Halo.
+- Ejecución en CPU y GPU integrada mediante llama.cpp y el motor 1bit engine (backend HRX).
+- Etiquetas think: no se mencionan en la model card.
 
 ## Casos de uso
 
-- Pruebas de integración de pipelines de inferencia: el archivo pesa del orden de decenas de MB y arranca en segundos, lo que permite validar el cableado de una aplicación (endpoints compatibles, formato de prompts, parseo de respuestas) antes de cambiar al modelo de producción.
-- Despliegue en el borde con recursos mínimos: al caber en CPU y en GPUs integradas, sirve para autocompletado, clasificación de texto corto o respuestas plantilla en dispositivos sin acelerador dedicado.
-- Generación de texto de bajo coste en lote: para tareas de reescritura simple, resumen de frases o etiquetado, el throughput de 452 tok/s en generación permite procesar volúmenes moderados sin GPU dedicada.
-- Benchmarking de motores de inferencia: la model card publica cifras reproducibles (pp512: 28.097 ± 385 tok/s; tg128: 452 ± 0,9 tok/s) que sirven como referencia para comparar backends de llama.cpp o configuraciones de hardware.
-- Educación y experimentación: modelo pequeño y de licencia permisiva para estudiar cuantización, medir degradación KLD y practicar evaluación de modelos sin incurrir en costes de GPU.
-- Filtrado y preprocesado en pipelines RAG: tareas auxiliares de normalización de consultas o descarte rápido de fragmentos irrelevantes antes de invocar un modelo mayor.
-- Pruebas de compatibilidad de endpoints: la etiqueta endpoints_compatible permite verificar el contrato de la API de inferencia en entornos de desarrollo.
+- Prototipado rápido de pipelines de generación de texto: por su tamaño (0,1 GB de repo) y velocidad (452 tok/s en generación en Strix Halo), permite iterar sobre prompts y plantillas de chat en segundos antes de escalar a modelos mayores.
+- Clasificación y etiquetado ligero en edge: el modelo cabe en memoria de dispositivos con pocos recursos y puede ejecutarse en CPU, útil para tareas de categorización de texto o extracción simple donde no se requiere razonamiento profundo.
+- Pruebas de cuantización y benchmarking de motores de inferencia: el repositorio incluye métricas reproducibles (KLD, top-1, pp512, tg128) que sirven como referencia para validar cambios en llama.cpp o en el motor 1bit engine.
+- Asistente conversacional de baja latencia en local: con 452 tok/s de generación, es adecuado para demos interactivas en portátiles o mini-PC con GPU integrada, siempre que las expectativas de calidad sean moderadas.
+- Generación de texto en entornos sin GPU dedicada: al ser GGUF Q4_K_M, se ejecuta en CPU con llama.cpp u Ollama, útil para scripts de automatización y pruebas en CI.
+- Componente base para fine-tuning y destilación: al ser un modelo Apache 2.0 de 135 M, sirve como punto de partida para experimentos de ajuste supervisado o destilación de modelos mayores en tareas específicas.
+- Evaluación de calidad de cuantizaciones: el aviso del autor (85,7 % de coincidencia top-1 frente al umbral del 95 %) lo convierte en un caso de estudio útil para entender el impacto de Q4_K_M en modelos muy pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos publicados son mediciones de fidelidad de la cuantización y de throughput:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El repositorio sí publica métricas de calidad de cuantización y de rendimiento de inferencia:
 
-| Métrica | Valor | Condiciones |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Coincidencia top-1 vs BF16 | 84,5 % | 16 × 512 tokens wikitext-2, CPU, 2026-11-29 |
-| KLD medio vs BF16 | 0,0538 | 16 × 512 tokens wikitext-2, CPU, 2026-11-29 |
-| Umbral de calidad del autor | 95 % top-1 | No alcanzado por este archivo |
-| pp512 (prefill) | 28.097 ± 385 tok/s | AMD Ryzen AI Max+ 395 (Radeon 8060S), llama.cpp build 5776842df, `--device HRX0 -ngl 99`, `llama-bench -p 512 -n 128 -r 3` |
-| tg128 (generación) | 452 ± 0,9 tok/s | Mismas condiciones, 2026-11-27 |
-| pp512 (backend Vulkan, retirado) | 30.637 tok/s | Medición anterior, 2026-09 |
-| tg128 (backend Vulkan, retirado) | 562 tok/s | Medición anterior, 2026-09 |
+| Coincidencia top-1 vs F16 | 85,7 % | 8 × 512 wikitext-2, CPU, 2026-12-16 |
+| KLD medio vs F16 | 0,0522 | `llama-perplexity --kl-divergence`, fork 345dbad3c |
+| Umbral de calidad del autor | 95 % | No alcanzado por este Q4_K_M |
+| pp512 (prompt processing) | 28.097 ± 385 tok/s | Ryzen AI Max+ 395 / Radeon 8060S, `--device HRX0 -ngl 99`, `llama-bench -p 512 -n 128 -r 3` |
+| tg128 (token generation) | 452 ± 0,9 tok/s | Mismo entorno, 2026-11-27 |
+| pp512 (backend Vulkan, retirado) | 30.637 tok/s | 2026-09 |
+| tg128 (backend Vulkan, retirado) | 562 tok/s | 2026-09 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q4_K_M de un modelo de 135M ocupa del orden de 80-100 MB; la inferencia requiere muy poca memoria adicional para el contexto.
-- Cabe en cualquier GPU consumer, incluida una GTX 1050 o una iGPU; también funciona enteramente en CPU.
-- GPU recomendadas: no hay requisito mínimo relevante; para máximo throughput se documenta un AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo) usando el motor 1bit con backend llama.cpp.
-- Opciones de despliegue: llama.cpp, el motor 1bit (`1bit serve -m SmolLM2-135M-Instruct-Q4_K_M.gguf --device hrx`), y cualquier runtime compatible con GGUF. Ollama, vLLM o TGI no se mencionan en la información proporcionada, aunque el formato GGUF es compatible con Ollama y llama.cpp.
-- Latencia y throughput: 28.097 tok/s en prefill y 452 tok/s en generación medidos en Strix Halo; en CPU de escritorio convencional el throughput será sustancialmente menor, sin cifras disponibles.
-- El autor indica que la medición se hizo en una ventana compartida de un equipo, por lo que las cifras pueden variar entre ejecuciones.
+- VRAM estimada: menos de 0,2 GB para el fichero Q4_K_M (repo de 0,1 GB); cabe holgadamente en cualquier GPU integrada o dedicada.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. El autor ha medido rendimiento en AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo) mediante el backend HRX.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, GPUs integradas Intel/AMD) y en CPU.
+- Opciones de despliegue: llama.cpp (ruta GGUF), motor 1bit engine (`1bit serve -m SmolLM2-135M-Instruct-Q4_K_M.gguf --device hrx`), y presumiblemente Ollama u otros runners GGUF compatibles (no confirmado en la información proporcionada). vLLM y TGI no están mencionados.
+- Latencia y throughput: 28.097 tok/s de procesamiento de prompt y 452 tok/s de generación medidos en Strix Halo con el motor 1bit; en CPU los valores serán sensiblemente inferiores (no disponibles).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SmolLM2-135M-Instruct-GGUF (este repo) | 134,5M | no disponible | Apache 2.0 | GGUF Q4_K_M | Calidad de cuantización medida: 84,5 % top-1 |
-| SmolLM2-135M-Instruct (HuggingFaceTB) | 134,5M | no disponible | Apache 2.0 | safetensors (BF16) | Modelo base de referencia; sin pérdida de cuantización |
-| unsloth/SmolLM2-135M-Instruct-GGUF | 134,5M | no disponible | Apache 2.0 | GGUF (varias cuantizaciones) | Origen de los bytes re-alojados; incluye Q8_0 y otras variantes |
-| SmolLM2-360M-Instruct | 360M aprox. | no disponible | Apache 2.0 | safetensors / GGUF | Alternativa de la misma familia con más capacidad, a costa de mayor memoria |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+| 1bit-MONSTER/SmolLM2-135M-Instruct-GGUF | 135 M | no disponible | Apache 2.0 | GGUF (Q4_K_M) | Re-host de unsloth; calidad Q4_K_M por debajo del umbral del autor (85,7 % top-1) |
+| HuggingFaceTB/SmolLM2-135M-Instruct | 135 M | no disponible | Apache 2.0 | safetensors (original) | Modelo base oficial; referencia F16 para comparar cuantizaciones |
+| unsloth/SmolLM2-135M-Instruct-GGUF | 135 M | no disponible | Apache 2.0 | GGUF (varias cuantizaciones) | Origen de los bytes re-alojados; ofrece Q8_0 y superiores recomendados por el autor |
+| SmolLM2-360M-Instruct (familia SmolLM2) | 360 M | no disponible | Apache 2.0 | safetensors / GGUF | Alternativa de mayor tamaño de la misma familia, con más capacidad de razonamiento |
 
 ## Limitaciones y advertencias
 
-- Calidad de cuantización por debajo del umbral del autor: 84,5 % de coincidencia top-1 frente al BF16, con un umbral declarado del 95 %. Para usos sensibles a la calidad, el propio autor recomienda Q8_0 o superior.
-- Riesgo de alucinación elevado: con 135M de parámetros, el modelo tiene capacidad limitada para mantener coherencia factual y de contexto; no es adecuado para respuestas de las que dependa un usuario final sin verificación.
-- Contexto e idiomas no documentados en este repositorio; deben consultarse en la model card del modelo base antes de asumir una ventana concreta o cobertura multilingüe.
-- Capacidad limitada para razonamiento multi-paso, matemáticas y código; no recomendado para agentes autónomos ni pipelines de producción críticos.
-- Licencia Apache 2.0, permisiva para uso comercial, heredada del modelo base; no se añaden restricciones adicionales en este repositorio.
-- El repositorio es un espejo: no se garantiza que el autor mantenga actualizaciones de seguridad o correcciones del modelo base.
-- Las cifras de throughput proceden de una única configuración de hardware (Strix Halo con el motor 1bit) y de una ventana compartida; no son extrapolables a otros entornos.
-- El modelo base SmolLM2-135M-Instruct puede tener sesgos propios de sus datos de entrenamiento, no documentados en este repositorio.
+- Calidad de cuantización: el propio autor advierte que este Q4_K_M mide 85,7 % de coincidencia top-1 frente a F16, por debajo de su umbral del 95 %; recomienda Q8_0 o superior para uso con calidad.
+- Tamaño muy reducido (135 M): capacidad limitada de razonamiento, matemáticas y código; riesgo alto de alucinación y de respuestas incoherentes en tareas complejas.
+- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo pequeño entrenado con datos web, es esperable que herede sesgos, pero no se documentan.
+- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Licencia: Apache 2.0, permisiva para uso comercial, heredada del modelo base; el repositorio no añade restricciones.
+- Caveat de producción: el repositorio es un mirror de terceros (1bit-MONSTER) de los bytes de unsloth; para producción conviene verificar la revisión (`9e6855bc4be717fca1ef21360a1db4b29d5c559a`) y el sha256 de referencia, o usar directamente el repositorio de unsloth.
+- El rendimiento medido corresponde a un entorno concreto (Strix Halo, motor 1bit); no debe extrapolarse a otras configuraciones sin medir.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/SmolLM2-135M-Instruct-GGUF
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/SmolLM2-135M-Instruct-GGUF
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Cuantización original de unsloth: https://huggingface.co/unsloth/SmolLM2-135M-Instruct-GGUF
-- Motor de inferencia 1bit: https://github.com/1bit-MONSTER/engine
-- Página de familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
+- Cuantización de origen (unsloth): https://huggingface.co/unsloth/SmolLM2-135M-Instruct-GGUF
+- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- Familia 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#start-here

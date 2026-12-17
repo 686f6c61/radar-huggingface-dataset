@@ -5,7 +5,7 @@
   "author": "AhmedSSabir",
   "url": "https://huggingface.co/AhmedSSabir/BERT-CNN-Reward-Caption-Reranker",
   "created_at": "2026-11-08T15:29:02.000Z",
-  "updated_at": "2026-11-09T18:08:10.000Z",
+  "updated_at": "2026-12-13T18:19:06.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": 108966401,
   "parameters_human": "109.0M",

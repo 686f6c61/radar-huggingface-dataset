@@ -2,109 +2,100 @@
 
 ## Resumen
 
-Particle Swift Qwen4 35B A3B IQ2_XXS-Q1 es una cuantizacion GGUF del modelo Swift-Qwen4-35B-A3B, publicada por el usuario kineticforge bajo licencia Apache 2.0. Se trata de una variante MoE (mixture of experts) derivada de la familia Qwen4, con 56.376.690.560 parametros totales segun los metadatos del Hub y un prefijo "A3B" que sugiere aproximadamente 3.000 millones de parametros activos por token, aunque el autor no detalla la cifra exacta en la model card. El objetivo declarado de esta publicacion es reducir el tamano de descarga frente al GGUF IQ2_XXS original de UkisAI: pasa de 23,40 GB a 14,76 GB, un ahorro de 8,64 GB (37 %) manteniendo, segun el autor, el mismo cuerpo del modelo con una tabla de busqueda (lookup table) mas pequena.
+Particle-Swift-Qwen4-35B-A3B-IQ2_XXS-Q1-GGUF es una cuantizacion GGUF en formato IQ2_XXS + Q1 del modelo Swift-Qwen4-35B-A3B, publicado por el usuario kineticforge (organizacion UkisAI en el modelo original). Se trata de una variante MoE (mixture-of-experts) orientada a generacion de texto y programacion, con 35B parametros totales y aproximadamente 3B activos (segun la nomenclatura A3B). Su principal propuesta de valor es reducir el peso en disco a 14,76 GB frente a los 23,40 GB del GGUF IQ2_XXS original de UkisAI, un ahorro del 37% (8,64 GB), manteniendo un rendimiento muy cercano en tareas de codigo con agente.
 
-La relevancia de esta ficha radica en que documenta una practica cada vez mas comun en el ecosistema open source: la re-cuantizacion agresiva (IQ2_XXS combinada con Q1) orientada a ejecutar modelos MoE grandes en hardware de consumo, incluyendo un Mac mini M4 de 16 GB. El autor aporta mediciones concretas de rendimiento en una RTX 5090 y en un M4, con tasas de decodificacion de 191 tok/s y 30,2 tok/s respectivamente, ademas de resultados de un test de agente de codigo en Python (28 de 50 tareas resueltas).
-
-No obstante, la informacion publicada es limitada: no se detalla la composicion del dataset de entrenamiento, no hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) y no se especifican los idiomas soportados. Esta ficha refleja exclusivamente lo que el autor documenta y marca como "no disponible" todo aquello que no aparece en la informacion proporcionada.
+El modelo esta disenado para ejecutarse en llama.cpp con soporte para Qwen4, Q1_0 y carga perezosa de tablas (lazy table loading). La model card documenta experimentos detallados en una RTX 5090 y en un Mac mini M4 de 16 GB, con tasas de decodificacion de ~191 tok/s en GPU y ~30 tok/s en el Mac, y una ventana de contexto configurable de hasta 65.536 tokens. Es relevante porque demuestra que un MoE de 35B puede caber en hardware de consumo con cuantizaciones extremas (IQ2_XXS + Q1) y aun asi resolver tareas reales de programacion con razonamiento activado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), familia Qwen4; inferencia via llama.cpp |
-| Parametros totales | 56.376.690.560 (metadatos del Hub) |
-| Parametros activos | Aproximadamente 3.000 millones por token (inferido del sufijo A3B; no confirmado en la model card) |
-| Longitud de contexto | 65.536 tokens en los tests del autor; 40.960 con cache Q8 en M4; 16.384 en modo corto |
-| Tipos de cuantizacion | IQ2_XXS combinada con Q1 (fichero GGUF unico); KV cache configurable en q8_0 |
+| Arquitectura | Mixture-of-experts (MoE) basada en Qwen4, con atencion hibrida (segun resultados de busqueda sobre el modelo base) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); ~35B segun nomenclatura del modelo |
+| Parametros activos | ~3B (indicado por el sufijo A3B) |
+| Longitud de contexto | Hasta 65.536 tokens (configurado en pruebas con RTX 5090); 40.960 con cache Q8 en Mac M4; 16.384 en modo corto |
+| Tipos de cuantizacion | IQ2_XXS + Q1 (PLE, tabla de lookup integrada en el archivo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con carga diferida de tabla (lazy mode) e imatrix |
-| Tamano del repo | 14,8 GB (fichero de 14,76 GB) |
-| Modelo base | ukisai/Swift-Qwen4-35B-A3B |
-| Build de llama.cpp probado | b12977 (CUDA y Metal) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Swift-Qwen4-35B-A3B, una variante de la familia Qwen4 con arquitectura de mezcla de expertos. La model card de esta cuantizacion no describe el proceso de entrenamiento del modelo original: no se indica el numero de tokens, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se detalla la innovacion arquitectonica interna mas alla de la etiqueta "mixture-of-experts" y la referencia a Qwen4.
+El modelo base es Swift-Qwen4-35B-A3B, una arquitectura MoE derivada de Qwen4 con atencion hibrida y 256 expertos segun la informacion disponible en resultados de busqueda (referencia a ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF). La nomenclatura 35B-A3B indica 35B parametros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente.
 
-La aportacion tecnica de esta publicacion es la cuantizacion: combina IQ2_XXS (una cuantizacion de 2 bits con tabla de busqueda optimizada mediante imatrix) con Q1, y utiliza carga diferida de la tabla de busqueda ("lazy table loading") para reducir el uso de memoria. El autor menciona que el modelo requiere un build de llama.cpp con soporte para Qwen4, Q1_0 y carga diferida de tabla, y que la tabla esta incluida dentro del propio fichero. Ademas, el modelo se publica con un script `run.sh` y un fichero `SHA256SUMS` para verificacion de integridad, y soporta colocacion de expertos en CPU (`--n-cpu-moe`) para reducir el consumo de VRAM.
+Esta ficha corresponde a una cuantizacion, no a un entrenamiento nuevo. El autor aplica cuantizacion IQ2_XXS combinada con Q1 sobre el modelo base, con una tabla de lookup (PLE) embebida en el propio archivo GGUF. La model card menciona que se uso imatrix (etiqueta presente en el repo) para guiar la cuantizacion. No se dispone de informacion sobre el dataset de entrenamiento original, numero de tokens, ni si hubo RLHF/DPO. La model card indica que el modelo base original fue entrenado por UkisAI y que esta variante solo cambia el proceso de cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con soporte de plantilla de chat Jinja y parametros `reasoning_effort` y `preserve_thinking`.
-- Razonamiento con modo "thinking" configurable (el autor recomienda `reasoning_effort: high`; con thinking desactivado el modelo fallo las tres pruebas de arranque).
-- Generacion de codigo en Python: en el test de agente del autor resolvio 28 de 50 tareas.
-- Ejecucion como agente de codigo multi-paso (el test se realizo "with an agent").
-- Soporte de tool calling / function calling: la model card menciona `--jinja` y endpoints compatibles, aunque no detalla el formato de herramientas.
-- Capacidad de contexto largo: hasta 65.536 tokens en los tests, con reutilizacion de cache de prompt (solo 41 tokens nuevos procesados en seguimientos cacheados).
-- Capacidades multilingues: no disponibles (no se especifican idiomas).
-- Vision y audio: no disponibles (no se mencionan).
+- Generacion de texto conversacional y multi-turno.
+- Programacion: resolvio 28 de 50 tareas Python en un test de agente de codigo del autor.
+- Razonamiento con modo de esfuerzo configurable (`reasoning_effort: high`), necesario para reproducir los resultados; con razonamiento desactivado fallo 3 de 3 prompts de comprobacion.
+- Soporte de plantilla de chat Jinja con `preserve_thinking`, lo que permite conservar el campo de razonamiento entre turnos.
+- Capacidad de agente y ejecucion multi-paso en tareas de codigo (el test de 50 tareas Python se ejecuto con un agente).
+- Contexto largo: probado con documentos sinteticos de hasta 30.009 tokens en Mac M4 y sesiones de 8K-50K en RTX 5090.
+- Capacidad de razonamiento cientifico: 138/198 en GPQA Diamond.
+- No se documentan capacidades de vision, audio ni tool calling explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Agente de codigo en Python en local: el modelo resuelve tareas de programacion de forma autonoma (28/50 en el test del autor) y puede integrarse en flujos de agente con llama-server y plantilla Jinja, adecuado para entornos sin conexion o con requisitos de privacidad.
-- Asistente de codigo en una estacion de trabajo con GPU de consumo: con 191 tok/s de decodificacion en una RTX 5090 y un contexto de 65.536 tokens, sirve para autocompletado y refactorizacion en sesiones largas.
-- Despliegue en un Mac mini M4 de 16 GB: con cache KV en q8_0 y ventana de 40.960 tokens, el autor midio 30,2 tok/s de decodificacion y 12,39 GiB de RSS pico, lo que permite usar el modelo en un equipo de sobremesa de gama baja.
-- Procesamiento de documentos largos con recuperacion de datos: el autor probo un documento sintetico de 30.009 tokens y el modelo recupero ambos numeros solicitados, con tiempos de primera respuesta de 115,83 s y seguimientos cacheados de 3,44 s.
-- Servidor de chat multi-turno con cache de prompt: al preservar el historial y el campo de razonamiento, los seguimientos reutilizan la cache (solo 41 tokens nuevos procesados), lo que reduce coste en conversaciones largas.
-- Inferencia con presupuesto de VRAM reducido: mediante `--n-cpu-moe 16`, el autor redujo el uso de GPU de 13,92 GiB a 10,76 GiB a costa de bajar de 191 a 86 tok/s, util para tarjetas de 12-16 GB.
-- Distribucion de un unico fichero entre maquinas: el formato GGUF de 14,76 GB con tabla incluida y script de arranque facilita mover el modelo entre equipos con poco espacio en disco.
+- Agente de programacion local: el modelo resuelve tareas Python de forma autonoma (28/50 en el test del autor) y puede integrarse en flujos de edicion de codigo con llama-server y plantilla Jinja, aprovechando el campo de razonamiento persistente entre turnos.
+- Asistente de codigo en equipos con GPU de 16 GB: con `--n-cpu-moe 16` el uso de GPU baja de 13,92 GiB a 10,76 GiB, permitiendo ejecutar el modelo en tarjetas de gama media manteniendo 86 tok/s de decodificacion.
+- Procesamiento de documentos largos en Mac mini M4 de 16 GB: con cache KV Q8 y ventana de 40.960 tokens, el modelo recupera datos de documentos de 30.000 tokens con 30,2 tok/s de decodificacion y 12,39 GiB de RSS pico.
+- Chat conversacional con contexto largo: la ventana de 65.536 tokens y el cache de prompt (solo 41 tokens nuevos procesados en follow-ups) permiten conversaciones extensas con respuestas rapidas en turnos posteriores.
+- Razonamiento cientifico y tecnico: con GPQA Diamond 138/198, es adecuado para preguntas de dominio cientifico donde se requiera razonamiento explicito activado en modo high.
+- Despliegue en entornos con disco limitado: el archivo unico de 14,76 GB facilita mover el modelo entre maquinas y reduce el espacio en disco frente al GGUF original de 23,40 GB.
+- Servidor local compatible con API OpenAI: llama-server expone localhost:8080 con endpoints compatibles, util para integrar en pipelines internos sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor unicamente aporta mediciones propias de su test de agente de codigo y de velocidad de inferencia:
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| Tareas Python con agente (50 tareas) | 28/50 | 46,0 s por resolucion; el original Swift IQ2_XXS obtuvo 28/50 a 42,1 s |
+| GPQA Diamond (198 preguntas) | 138/198 | Frente a 148/198 de Particle IQ2 y Q4 publico |
+| Throughput RTX 5090 (30K tokens, default) | 191 tok/s decode | 13,92 GiB GPU pico, primera respuesta 6,87 s |
+| Throughput RTX 5090 (CPU experts, 16 capas) | 86 tok/s decode | 10,76 GiB GPU pico, primera respuesta 18,66 s |
+| Throughput Mac mini M4 16 GB (Q8 cache, 30K tokens) | 30,2 tok/s decode | 12,39 GiB RSS pico, primera respuesta 115,83 s |
+| Throughput Mac mini M4 16 GB (short, 8K tokens) | 31,3 tok/s decode | 11,74 GiB RSS pico, primera respuesta 32,73 s |
 
-| Medicion | Valor |
-|---|---|
-| Tareas Python resueltas (test del autor) | 28 de 50 |
-| Tiempo medio por tarea (RTX 5090) | 46,0 s |
-| Comparativa con Swift IQ2_XXS original | 28/50 en 42,1 s (Particle genero 9,6 % mas tokens) |
-| Comparativa con Particle IQ2 | 31/50 en 33,7 s (fichero 3,22 GB mayor) |
-| Decodificacion en RTX 5090 (contexto 65.536) | 191 tok/s (primera respuesta), 0,60 s en seguimiento cacheado |
-| Decodificacion con expertos en CPU (16 capas) | 86 tok/s, 10,76 GiB de GPU pico |
-| Decodificacion en M4 Mac mini 16 GB (cache Q8) | 30,2 tok/s, 12,39 GiB RSS pico |
-| Primera respuesta en M4 (30.009 tokens de entrada) | 115,83 s; seguimiento cacheado 3,44 s |
-| Prueba de arranque con thinking off | 0 de 3 aciertos |
-| Prueba de problema verbal con thinking high | fallo (devolvio 56 en lugar de 105) |
+Nota del autor: los resultados de codigo corresponden a una unica ejecucion y el propio autor advierte de las limitaciones de esas puntuaciones. Con razonamiento desactivado el modelo fallo 3 de 3 prompts de comprobacion y con razonamiento alto aun erro un problema aritmetico (devolvio 56 en lugar de 105).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 15 GiB en GPU para el modelo completo con `-ngl 99` en una RTX 5090 (incluyendo uso de escritorio); 13,92 GiB pico en sesion de 8K-50K tokens.
-- VRAM reducida: 10,76 GiB con `--n-cpu-moe 16` (expertos de las primeras 16 capas en RAM del sistema), a costa de bajar a 86 tok/s.
-- GPU recomendadas: RTX 5090 (32 GB) para el modo completo; tarjetas de 12-16 GB con colocacion de expertos en CPU; el autor probo tambien Metal en Apple Silicon.
-- Cabe en GPU de consumo: si, en una RTX 5090 sin problemas; en tarjetas de 16 GB requiere `--n-cpu-moe` o reducir contexto.
-- Cabe en Mac de 16 GB: si, con ventana de 40.960 tokens y KV cache en q8_0 (12,39 GiB de RSS pico); modo corto de 16.384 tokens con cache por defecto (11,74 GiB de RSS).
-- Opciones de despliegue: llama.cpp (build b12977 o superior con soporte Qwen4, Q1_0 y lazy table loading), llama-server; el autor no menciona vLLM, TGI ni Ollama.
-- Latencia y throughput: 191 tok/s de decodificacion en RTX 5090; 30,2 tok/s en M4; primera respuesta de 6,87 s (RTX 5090, contexto 65.536) y 115,83 s (M4, 30.009 tokens de entrada); seguimientos cacheados de 0,60 s y 3,44 s respectivamente.
-- Nota de colocacion: con `-ngl 99`, el build b12977 puede omitir el ajuste automatico incluso con `--fit on`; en tarjetas mas pequenas hay que elegir la colocacion explicitamente.
+- VRAM estimada: ~14 GiB en RTX 5090 con carga completa en GPU (incluyendo uso de escritorio); ~10,76 GiB con 16 capas de expertos en CPU.
+- GPU recomendadas: RTX 5090 (32 GB) probada por el autor; el autor indica que en tarjetas mas pequenas hay que elegir el reparto explicitamente porque `-ngl 99` puede saltarse el ajuste automatico.
+- Cabe en consumer GPU: si, en tarjetas de 16 GB o mas con reparto de expertos en CPU; en Mac mini M4 de 16 GB con cache KV Q8 y ventana de 40.960 tokens.
+- Opciones de despliegue: llama.cpp (build b12977 probado, con soporte Qwen4, Q1_0 y lazy table loading), llama-server con plantilla Jinja. No se documentan vLLM, Ollama ni TGI para esta cuantizacion.
+- Latencia y throughput: 191 tok/s en RTX 5090 (default), 86 tok/s con CPU experts; 30-31 tok/s en Mac M4 16 GB; primera respuesta entre 6,87 s y 115,83 s segun configuracion y longitud de entrada.
+- Memoria de sistema: con CPU experts, llama.cpp reporto 6.334 MiB de buffers de host; el autor menciona un aviso de apagado sobre el buffer de computo GPU excediendo la estimacion inicial en 32 MiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en test del autor | Licencia | Tamano |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Particle Swift Qwen4 35B A3B IQ2_XXS-Q1 | 56,4 B totales (MoE) | 65.536 tokens | 28/50 en 46,0 s | Apache 2.0 | 14,76 GB |
-| Swift IQ2_XXS original (UkisAI) | 56,4 B totales (MoE) | no disponible | 28/50 en 42,1 s | Apache 2.0 | 23,40 GB |
-| Particle IQ2 (kineticforge) | 56,4 B totales (MoE) | no disponible | 31/50 en 33,7 s | Apache 2.0 | 17,98 GB (inferido: 14,76 + 3,22) |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Particle Swift Qwen4 35B A3B IQ2_XXS+Q1 (este) | 35B totales, ~3B activos | Hasta 65.536 | 28/50 Python, 138/198 GPQA | Apache 2.0 | GGUF, 14,76 GB |
+| Original Swift IQ2_XXS (UkisAI) | 35B totales, ~3B activos | No disponible | 28/50 Python, 42,1 s/resolucion | Apache 2.0 | GGUF, 23,40 GB |
+| Particle IQ2 (kineticforge) | 35B totales, ~3B activos | No disponible | 31/50 Python, 33,7 s/resolucion | Apache 2.0 | GGUF, 3,22 GB mas que este |
+| Qwen4-35B-A3B Q4 publico | 35B totales, ~3B activos | No disponible | 148/198 GPQA | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ2_XXS + Q1 es extremadamente agresiva (2 bits); el autor reconoce que con thinking desactivado el modelo fallo las tres pruebas de arranque y que con thinking alto aun fallo un problema verbal, devolviendo 56 en lugar de 105.
-- Riesgo de alucinacion y de errores de razonamiento elevado en tareas numericas o de formato estricto; el autor observo que a 50K tokens el modelo anadio formato en negrita pese a una instruccion de solo digitos.
-- El test de codigo (28/50) procede de una unica ejecucion del autor y no constituye un benchmark estandar; no hay resultados de MMLU, HumanEval ni GSM8K.
-- Idiomas soportados no disponibles; no se puede garantizar un comportamiento multilingue adecuado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y su procedencia deben verificarse por separado; el autor no detalla restricciones adicionales.
-- Requiere un build especifico de llama.cpp (b12977 o superior) con soporte para Qwen4, Q1_0 y carga diferida de tabla; builds antiguos no cargaran el fichero.
-- El uso de expertos en CPU introduce una penalizacion de latencia notable (de 191 a 86 tok/s) y el autor reporto un aviso de apagado sobre el buffer de computo GPU que excedia la estimacion inicial en 32 MiB.
-- Las mediciones de memoria incluyen uso de escritorio y no capturan todas las asignaciones del sistema; el RSS no es una medida exhaustiva.
-- El modelo se publico el 13 de diciembre de 2026 y no tiene descargas ni likes, por lo que no hay validacion independiente de la comunidad.
+- El modelo falla con razonamiento desactivado: en la comprobacion de arranque fallo 3 de 3 prompts. Es necesario activar `reasoning_effort: high` para reproducir los resultados.
+- Errores aritmeticos: con razonamiento alto aun devolvio 56 en lugar de 105 en un problema de palabras.
+- La cuantizacion IQ2_XXS + Q1 es extremadamente agresiva; el propio autor advierte de que los resultados de codigo provienen de una unica ejecucion y no deben tomarse como benchmark robusto.
+- Con `-ngl 99`, llama.cpp b12977 puede saltarse el ajuste automatico aunque `--fit on` este activo; en tarjetas pequenas hay que configurar el reparto manualmente.
+- Con CPU experts, llama.cpp emite un aviso de apagado por exceso de 32 MiB en el buffer de computo GPU.
+- El uso de cache KV por defecto en Mac M4 provoca OOM a 40.960 tokens; es necesario usar cache Q8 (`-ctk q8_0 -ctv q8_0`).
+- No se dispone de informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base original es de terceros (UkisAI) y no se detallan restricciones adicionales.
+- El modelo base Qwen4-35B-A3B tiene 256 expertos y atencion hibrida segun fuentes de terceros; no se confirma en la model card de esta cuantizacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kineticforge/Particle-Swift-Qwen4-35B-A3B-IQ2_XXS-Q1-GGUF
+- Modelo en Hugging Face: https://huggingface.co/kineticforge/Particle-Swift-Qwen4-35B-A3B-IQ2_XXS-Q1-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- GGUF IQ2_XXS original de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF/tree/660ec6cb76afef682697c24d03c331ee2d9c0d05/IQ2_XXS
-- Particle IQ2 (variante mayor de kineticforge): https://huggingface.co/kineticforge/Particle-Qwen4-35B-A3B-IQ2-Q1-PLE
-- Ficheros de medicion citados en la model card: `mac.json`, `context.json` (dentro del repositorio del modelo)
+- GGUF original de UkisAI: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GGUF
+- Variante Particle IQ2: https://huggingface.co/kineticforge/Particle-Qwen4-35B-A3B-IQ2-Q1-PLE
+- Ficha en Hugging Peers: https://huggingpeers.co/models/kineticforge/Particle-Swift-Qwen4-35B-A3B-IQ2_XXS-Q1-GGUF
+- Estadisticas en OpenModelStats: https://openmodelstats.com/models/kineticforge/particle-swift-qwen4-35b-a3b-iq2_xxs-q1-gguf
+- Cuantizaciones GSQ-RCO de Qwen4-35B-A3B (referencia arquitectura): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Variante abliterada de Swift-Qwen4-35B-A3B: https://www.abliteratedmodels.org/swift-qwen4-35b-a3b-abliterated/

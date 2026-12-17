@@ -2,53 +2,49 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-oQ4e-ngram-mtp es una cuantización de precisión mixta publicada por el usuario scottlowry sobre un modelo base denominado Qwen3.8-Flash-Next, del que no se aporta información adicional en la model card. La ficha distribuida en Hugging Face contiene únicamente los detalles del proceso de cuantización: no incluye descripción del modelo original, autoría del modelo base, datos de entrenamiento ni resultados de evaluación. El checkpoint completo ocupa 178,1 GB y declara 180.000 millones de parámetros lógicos, aunque ese recuento no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+Qwen3.8-Flash-Next-oQ4e-ngram-mtp es una cuantizacion mixta del modelo base Qwen/Qwen3.8-Flash-Next, publicada por el usuario scottlowry en Hugging Face. El checkpoint se ha generado con la herramienta oQ (oMLX v0.8.6rc2) y se distribuye en formato MLX safetensors, pensado para ejecucion en Apple Silicon a traves del framework MLX. El repositorio ocupa 178,1 GB y contiene 180.000 millones de pesos logicos, de los cuales 51.200 millones corresponden a una tabla de embeddings N-gram que domina el almacenamiento.
 
-El artefacto está pensado para ejecutarse con MLX, la librería de Apple para inferencia en silicio unificado, y emplea la herramienta oQ (oMLX v0.8.6rc2) para aplicar cuantización de precisión mixta. La peculiaridad principal es la inclusión de una tabla de embeddings N-gram de 51.200 millones de parámetros que se mantiene en BF16 y que representa el 57,5 % del almacenamiento total, además de una cabeza MTP (multi-token prediction) de 2.607 millones de parámetros y un codificador visual de 449 millones.
+La particularidad de esta version es la combinacion de cuantizacion de precision mixta (afina 4 bits y 8 bits con distintos tamanos de grupo, mas una parte en BF16) con una cabeza MTP (multi-token prediction) y una tabla N-gram. El resultado es una media efectiva de 4,700 bits por peso si se excluye la tabla N-gram, o 7,914 bits por peso considerando el checkpoint completo. Es relevante para desarrolladores que quieran ejecutar un modelo de la familia Qwen con decodificacion especulativa y aceleracion por N-gram en hardware Apple, reduciendo el peso del transformer a ~4,5 bits por peso.
 
-Su relevancia es acotada: se trata de un experimento de cuantización con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni idiomas especificados. Resulta útil como referencia técnica para quienes estudian estrategias de cuantización mixta con embeddings N-gram y decodificación especulativa vía MTP en el ecosistema MLX, pero no como un modelo listo para producción.
+No se dispone de informacion sobre la licencia, los idiomas soportados ni el pipeline de la model card, por lo que esos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base no se describe; el checkpoint incluye componentes de lenguaje, visión y cabeza MTP) |
-| Parametros totales | 180.000 millones lógicos (recuento sin verificar) |
+| Arquitectura | Transformer con cabeza MTP y tabla de embeddings N-gram (familia Qwen, variante Flash-Next); detalles internos no disponibles |
+| Parametros totales | 180.000 millones (pesos logicos, segun la model card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precisión mixta oQ: affine 4-bit grupo 64 (123,313B), affine 8-bit grupo 128 (0,241B), affine 8-bit grupo 64 (4,731B), BF16 (51,716B), I64 (trazas) |
+| Tipos de cuantizacion | Mixta: affine 4-bit grupo 64, affine 8-bit grupo 64, affine 8-bit grupo 128, BF16 e I64 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería mlx) |
-| Bits efectivos por peso | 4,700 excluyendo la tabla N-gram; 7,914 en el checkpoint completo |
-| Tamano del repositorio | 178,1 GB (165,841 GiB) |
-| Componentes | Lenguaje 125,744B (73,259 GB); N-gram embedding 51,200B (102,400 GB); visión 0,449B (0,898 GB); cabeza MTP 2,607B (1,513 GB) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base ni sobre su proceso de entrenamiento: la model card solo documenta la cuantización. A partir de los componentes del checkpoint se puede inferir que el modelo original es multimodal (incluye un módulo de visión de 449 millones de parámetros), que incorpora una cabeza de predicción multi-token (MTP) de 2.607 millones de parámetros, presumiblemente para decodificación especulativa, y que utiliza una tabla de embeddings N-gram de gran tamaño (51.200 millones de parámetros lógicos) mantenida en BF16.
+La model card no describe el entrenamiento del modelo base. En cuanto a la arquitectura, la tabla de desglose indica que el checkpoint se compone de cuatro bloques: el modelo de lenguaje (125,744B de pesos logicos, 68,227 GiB), la tabla de embeddings N-gram (51,200B, 95,368 GiB), el modulo de vision (0,449B, 0,836 GiB) y la cabeza MTP (2,607B, 1,409 GiB). La presencia de un modulo de vision y de una cabeza MTP sugiere un modelo multimodal con capacidad de prediccion multitoken, aunque no se detalla el mecanismo interno.
 
-La innovación técnica documentada es la estrategia de cuantización mixta de oQ: el 68,5 % de los pesos lógicos se almacena en affine 4-bit con grupo de 64 (4,50 bits efectivos), un 2,8 % en affine 8-bit (8,25-8,50 bits efectivos) y un 28,7 % se conserva en BF16 (16 bits). La tabla N-gram, que domina el almacenamiento con 95,4 GiB, queda íntegramente en BF16, lo que explica que el promedio efectivo suba de 4,700 a 7,914 bits por peso al contabilizar el checkpoint completo.
+La cuantizacion oQ aplica precision mixta por capas: el 68,507% de los pesos logicos (123,313B) se almacena en affine 4-bit con grupo 64 (4,50 bits por peso efectivos), un 2,628% (4,731B) en affine 8-bit grupo 64 (8,50 bits), un 0,134% (0,241B) en affine 8-bit grupo 128 (8,25 bits) y un 28,731% (51,716B) permanece en BF16 (16,00 bits). La mayor parte del BF16 corresponde a la tabla N-gram, que no se cuantiza. El resultado global es de 7,914 bits por peso sobre los 165,841 GiB de almacenamiento de tensores.
 
 ## Capacidades
 
-- Generación de texto: presumible por el componente de lenguaje de 125,744B, aunque no hay documentación que lo confirme.
-- Procesamiento visual: el checkpoint incluye un módulo de visión de 0,449B de parámetros.
-- Predicción multi-token: la cabeza MTP de 2,607B sugiere soporte de decodificación especulativa o generación de varios tokens por paso.
-- Embeddings N-gram: la tabla de 51,200B apunta a un mecanismo de recuperación o memorización léxica de gran escala.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento (etiquetas think), audio u otras capacidades especiales: no disponible.
+- Generacion de texto y razonamiento: el modelo base pertenece a la familia Qwen3.8-Flash-Next, orientada a tareas de lenguaje general, aunque no se detallan capacidades concretas en la model card.
+- Vision: el checkpoint incluye un modulo de vision de 0,449B de parametros, lo que indica soporte multimodal de imagen.
+- Prediccion multitoken (MTP): la cabeza MTP de 2,607B puede usarse para decodificacion especulativa y acelerar la generacion.
+- Aceleracion por N-gram: la tabla de embeddings N-gram de 51,200B sugiere soporte para tecnicas de lookup N-gram, habituales en decodificacion asistida.
+- Tool calling y agentes: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Investigación en cuantización mixta: el checkpoint sirve como caso de estudio reproducible de la herramienta oQ, con una distribución de bits documentada al detalle (4-bit, 8-bit y BF16 por componente) que permite analizar el impacto del tamaño de grupo y de la preservación en BF16 sobre la calidad.
-- Evaluación de embeddings N-gram a gran escala: la tabla de 51.200 millones de parámetros en BF16 permite estudiar si el almacenamiento léxico masivo compensa la cuantización agresiva del resto de la red en tareas de recuperación o memorización.
-- Pruebas de decodificación especulativa con MTP: la cabeza de 2,607B permite medir la aceleración y la tasa de aceptación de la predicción multi-token en MLX frente a decodificación autoregresiva estándar.
-- Desarrollo y depuración en Apple Silicon: al estar empaquetado para MLX, es adecuado para validar pipelines de inferencia local en equipos con memoria unificada amplia, sin depender de CUDA.
-- Análisis multimodal controlado: el módulo de visión de 0,449B permite estudiar cómo afecta la cuantización del backbone de lenguaje a la calidad de las respuestas sobre imágenes.
-- Referencia para pipelines de compresión: equipos que diseñen sus propias recetas de cuantización pueden usar la tabla de distribución de bits como plantilla para decidir qué capas mantener en BF16.
+- Inferencia local en Apple Silicon: el checkpoint esta en formato MLX y cuantizado a ~4,5 bits por peso en el transformer, lo que permite ejecutarlo en Macs con memoria unificada alta mediante el framework MLX.
+- Decodificacion especulativa: la cabeza MTP incluida permite acelerar la generacion de tokens verificando predicciones multitoken, reduciendo la latencia en tareas de generacion larga.
+- Generacion asistida por N-gram: la tabla N-gram de 51,200B puede emplearse para recuperar secuencias frecuentes y acelerar dominios con vocabulario repetitivo (codigo, plantillas, logs).
+- Procesamiento multimodal de imagenes: el modulo de vision permite tareas de descripcion de imagenes o extraccion de informacion visual, aunque no se especifican los benchmarks.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia para comparar precision mixta oQ frente al modelo base en tareas de calidad y latencia.
+- Prototipado de pipelines de razonamiento multitoken: la combinacion de MTP y N-gram es util para experimentar con estrategias de decodificacion especulativa en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
@@ -56,30 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el checkpoint completo pesa 165,841 GiB, por lo que la inferencia requiere al menos unos 166 GiB de memoria disponible, más overhead de activaciones y caché KV (no cuantificados en la información disponible).
-- La tabla N-gram en BF16 consume por sí sola 95,368 GiB, lo que domina los requisitos y hace inviable reducir el peso total con una cuantización más agresiva del lenguaje.
-- GPU recomendadas: no disponible. El formato MLX está orientado a Apple Silicon (M-series con memoria unificada), no a GPUs NVIDIA.
-- Cabe en GPU consumer: no. Ninguna GPU de consumo actual dispone de 166 GiB de memoria; en Apple Silicon requeriría configuraciones de memoria unificada muy alta (no confirmadas para este tamaño).
-- Opciones de despliegue: MLX (librería declarada); compatibilidad con vLLM, llama.cpp, Ollama o TGI no disponible y poco probable dado el formato y el tamaño.
+- VRAM/memoria unificada estimada: el checkpoint completo ocupa 165,841 GiB de tensores (178,1 GB de repositorio), por lo que la inferencia requiere al menos ~170 GB de memoria disponible si se carga entero.
+- El transformer de lenguaje por si solo ocupa 68,227 GiB en almacenamiento, lo que reduce el requisito si se omite la tabla N-gram.
+- GPU recomendadas: no disponible; el formato MLX esta orientado a Apple Silicon (M-series con memoria unificada de 192 GB o superior para cargar el checkpoint completo).
+- Compatibilidad con GPU consumer: no cabe en GPUs consumer convencionales (RTX 4090 con 24 GB) por el tamano del checkpoint.
+- Opciones de despliegue: MLX (libreria declarada), oMLX; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica el modelo base ni ofrece alternativas comparables; además, el recuento de parámetros no está verificado y no se han publicado benchmarks, por lo que cualquier comparación cuantitativa sería especulativa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-oQ4e-ngram-mtp | 180.000M (logicos) | no disponible | no disponible | MLX safetensors | Hugging Face (55 descargas) |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar con modelos de la misma categoria mas alla del modelo base referenciado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación sobre el modelo base: se desconoce su arquitectura, datos de entrenamiento, licencia e idiomas, lo que impide evaluar su idoneidad para cualquier uso.
-- Licencia no declarada: no se puede asumir permiso para uso comercial ni para redistribución; en ausencia de licencia, los derechos quedan reservados por defecto.
-- Recuento de parámetros sin verificar: los 180.000 millones lógicos no deben usarse para estimar VRAM ni rendimiento.
-- Riesgo de alucinación: no evaluable sin benchmarks ni model card del modelo original.
-- Sesgos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles.
-- El tamaño de 178,1 GB y el formato MLX restringen su uso a entornos con memoria unificada muy amplia; no es desplegable en infraestructura GPU convencional sin conversión.
-- Cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad ni de que el checkpoint se haya probado más allá de su creación.
-- La cuantización mixta puede degradar la calidad de forma desigual entre componentes; no se aportan evaluaciones comparativas frente al modelo sin cuantizar.
+- La licencia no esta indicada en la informacion disponible, por lo que no se puede confirmar el uso comercial; debe verificarse en el repositorio del modelo base Qwen/Qwen3.8-Flash-Next.
+- El checkpoint es una cuantizacion de terceros (scottlowry) y no una publicacion oficial de Qwen; la calidad puede diferir del modelo base.
+- La cuantizacion mixta a 4 bits en el 68,5% de los pesos puede introducir degradacion en tareas sensibles a precision, no medida en benchmarks publicados.
+- El checkpoint completo ocupa 178,1 GB, lo que restringe su despliegue a equipos con memoria unificada muy alta; la tabla N-gram de 95,368 GiB es el principal consumidor.
+- No se especifican idiomas soportados ni longitud de contexto, lo que impide garantizar cobertura multilingue o ventanas largas.
+- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Riesgo de alucinacion y sesgos: no disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/scottlowry/Qwen3.8-Flash-Next-oQ4e-ngram-mtp
-- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx
+- Hugging Face: https://huggingface.co/scottlowry/Qwen3.8-Flash-Next-oQ4e-ngram-mtp
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx

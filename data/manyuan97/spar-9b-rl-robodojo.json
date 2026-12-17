@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "manyuan97/SPAR-9B-RL-RoboDojo",
+  "slug": "manyuan97-spar-9b-rl-robodojo",
+  "author": "manyuan97",
+  "url": "https://huggingface.co/manyuan97/SPAR-9B-RL-RoboDojo",
+  "created_at": "2026-12-16T21:32:53.000Z",
+  "updated_at": "2026-12-16T21:37:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "robotics",
+    "robot-use-agent",
+    "embodied-ai",
+    "bimanual-manipulation",
+    "vlm",
+    "qwen3.5",
+    "spar",
+    "conversational",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:finetune:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 18839718763,
+  "storage_human": "18.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Heather Diesta | Transparent California",
+      "url": "https://transparentcalifornia.com/salaries/2023/school-districts/san-luis-obispo/san-luis-coastal-unified/heather-diesta/",
+      "snippet": "Home / School Districts / 2023 / San Luis Coastal Unified / Heather Diesta Heather Diesta Secretary Clerk - Slohs (2023)"
+    },
+    {
+      "title": "Heather Diesta — San Luis Coastal Unified 2022 Salary | Transparent ...",
+      "url": "https://transparentcalifornia.com/salaries/2022/school-districts-san-luis-obispo-san-luis-coastal-unified/heather-diesta",
+      "snippet": "Heather Diesta, Classified - Non Mgmt at San Luis Coastal Unified, 2022 salary and benefits."
+    }
+  ]
+}

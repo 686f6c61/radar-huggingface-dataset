@@ -2,95 +2,93 @@
 
 ## Resumen
 
-Kitchoon-Reforged-26B-A4B es un ajuste fino experimental de tipo roleplay construido sobre `coder3101/gemma-4-26B-A4B-it-heretic`, una variante "heretic" (con el alineamiento de seguridad reducido) de `google/gemma-4-26B-A4B-it`. Lo desarrolla el usuario SubMaroon y su proposito es ofrecer un modelo orientado a conversaciones de rol y personajes dentro de entornos como SillyTavern, manteniendo al mismo tiempo parte de las capacidades logicas e instructivas del modelo base. La receta es un unico LoRA aplicado sobre las proyecciones OV de la atencion y sobre el MLP denso, entrenado con la funcion de perdida GEM y fusionado en los pesos finales.
+Kitchoon-Reforged-26B-A4B es un fine-tune de rol (roleplay) experimental construido por el usuario SubMaroon sobre `coder3101/gemma-4-26B-A4B-it-heretic`, una variante "heretic" (sin las restricciones de seguridad originales) de `google/gemma-4-26B-A4B-it`. El modelo emplea una arquitectura MoE de tipo Gemma 4 con 26B de parámetros totales y aproximadamente 4B activos por token, y está orientado a generación de narrativa interactiva y personajes en herramientas tipo SillyTavern.
 
-La arquitectura de partida es un transformer de tipo mezcla de expertos (MoE) con vision tower integrada, segun los tags del repositorio (gemma4, moe). El autor declara un contexto de entrenamiento de 8192 tokens, aunque la longitud de contexto nativa del modelo base no se detalla en la informacion disponible. El modelo se distribuye en formato safetensors con un tamano de repositorio de 51,6 GB y licencia Apache 2.0.
+La modificación consiste en un LoRA aplicado únicamente a las proyecciones OV de atención (`v_proj`, `o_proj`) y al MLP denso (`gate`, `up`, `down`) de las capas 10 a 29, fusionado en los pesos con intensidades de 1,4 y 1,0 respectivamente. El resto de componentes (cabezal `lm_head`, QK, expertos MoE, router, embeddings y torre de visión) permanece sin cambios. El entrenamiento usa la pérdida GEM (arXiv 2408.16673) con β = 0,7 sobre datos de rol, combinada con aproximadamente un 12 % de tokens de anclaje generados por el propio modelo base para preservar capacidades generales.
 
-Es relevante ahora porque ejemplifica una tendencia creciente: ajustes comunitarios sobre modelos abiertos con tecnicas de preservacion de diversidad (GEM) y anclaje contra el olvido catastrofico, dirigidos a nichos concretos (roleplay sin censura) sin renunciar por completo a las capacidades generales. No obstante, se trata de una build experimental con cero descargas y cero likes en el momento de la consulta, y el propio autor advierte que solo la ha probado con un conjunto reducido de tarjetas de personaje.
+Es relevante porque muestra una receta reproducible de ajuste selectivo sobre un MoE grande con un coste computacional bajo (una sola época, 746 pasos, contexto de 8192 tokens) y porque documenta explícitamente los compromisos entre especialización en rol y retención de capacidades. El modelo es experimental y su autor advierte de que aún no es una versión final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision tower (familia Gemma 4), segun tags del repo |
-| Parametros totales | 26B (segun el nombre del modelo; recuento sin verificar) |
-| Parametros activos | A4B (aproximadamente 4B activos, segun el nombre; sin verificar) |
-| Longitud de contexto | 8192 tokens en entrenamiento; contexto nativo del base no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors) |
-| Idiomas soportados | en (ingles); el entrenamiento de anclaje incluyo instrucciones en ruso, pero no se declara soporte oficial |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer MoE (Gemma 4) con torre de visión |
+| Parametros totales | 26B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | ~4B (según nombre del modelo; recuento no verificado) |
+| Longitud de contexto | 8192 tokens (contexto de entrenamiento); no disponible el contexto máximo de inferencia |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras) |
+| Idiomas soportados | en (inglés); los anclajes de entrenamiento incluyen algunos prompts en ruso |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una arquitectura transformer con mezcla de expertos y vision tower heredada de Gemma 4 26B-A4B. El ajuste consiste en un LoRA sobre las proyecciones OV de la atencion (`v_proj`, `o_proj`) en las capas 10 a 29, con rango 32 y alpha 64, fusionado a fuerza 1.4; y un segundo LoRA sobre el MLP denso (`gate`, `up`, `down`) en las mismas capas 10 a 29, con rango 16 y alpha 32, fusionado a fuerza 1.0. El `lm_head`, las proyecciones QK, los expertos MoE, el router, los embeddings y la vision tower permanecen intactos. El head sigue atado a los embeddings.
+El modelo hereda la arquitectura Gemma 4 MoE del base: mezcla de expertos con aproximadamente 26B de parámetros totales y ~4B activos, más una torre de visión que no ha sido modificada. El ajuste se limita a un LoRA sobre las proyecciones OV de atención y el MLP denso de las capas 10 a 29, con rango 32/alpha 64 para OV y rango 16/alpha 32 para MLP, fusionado en los pesos a intensidades de 1,4 y 1,0. El cabezal `lm_head` sigue atado a los embeddings.
 
-El entrenamiento uso la funcion de perdida GEM (arXiv 2408.16673) con beta 0.7 sobre los datos de roleplay, una alternativa a la entropia cruzada orientada a preservar diversidad, y entropia cruzada sobre los datos de anclaje. Se aplico enmascaramiento de frases "slop" conocidas, texto copiado de la tarjeta de personaje, estructuras de respuesta repetidas y copias de respuestas anteriores. Aproximadamente el 12% de los tokens entrenados son respuestas del propio modelo base a prompts generales (instrucciones en ingles y ruso, restricciones de formato, matematicas y logica), con el objetivo de anclar el modelo contra el olvido catastrofico; en tareas generales retenidas, la divergencia KL respecto al base se mantiene en 0.03 o menos, frente a 0.17 en roleplay. Se entreno durante 1 epoca (746 pasos) con tasa de aprendizaje 2.5e-5 y decaimiento coseno, con contexto de 8192 tokens. Cada respuesta de entrenamiento incluye un bloque de canal de pensamiento vacio delante, siguiendo la recomendacion de Google para este tamano, aunque dicho bloque no se entrena.
+El entrenamiento se realizó en una sola época (746 pasos) con tasa de aprendizaje 2,5e-5 y decaimiento coseno, usando la pérdida GEM (β = 0,7) sobre datos de rol y entropía cruzada sobre los anclajes. Se aplicó enmascaramiento de frases "slop" conocidas, texto copiado de la tarjeta de personaje, estructuras de respuesta repetidas y copias de respuestas anteriores. Cada respuesta de entrenamiento incluye un bloque de canal de pensamiento vacío (etiquetas think) delante, siguiendo la recomendación de Google para 26B-A4B; ese bloque no se entrena. Los anclajes (12 % de los tokens) provienen de respuestas del propio modelo base a prompts generales de instrucciones en inglés y ruso, restricciones de formato, matemáticas y lógica, con tareas verificadas filtradas por corrección. En prompts generales retenidos, el modelo entrenado se mantuvo cerca del base (KL ≤ 0,03 frente a 0,17 en rol).
 
 ## Capacidades
 
-- Generacion de texto orientada a roleplay y conversaciones de personaje con voces diferenciadas.
-- Mantenimiento de formato segun la tarjeta de personaje: prosa con comillas o acciones entre asteriscos.
-- Coherencia multi-personaje: en pruebas del autor, cuatro personajes mantuvieron voces distintas sin mezclarse.
-- Capacidades generales de instruccion, logica y matematicas parcialmente preservadas mediante el anclaje (12% de tokens).
-- Vision: la vision tower del modelo base permanece sin modificar, por lo que en teoria conserva capacidad multimodal, aunque no se documenta su uso en este ajuste.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el modo de pensamiento no fue probado en esta build.
-- Capacidades multilingues: declarado solo ingles; el anclaje incluyo ruso, pero sin garantia de calidad.
-- Modo de pensamiento (etiquetas think): el canal de pensamiento vacio se incluye en el formato de entrenamiento, pero el autor indica que no lo ha probado en esta version.
+- Generación de texto narrativo y de rol multi-personaje con voces diferenciadas (el autor reporta que en una tarjeta de cuatro personajes ninguno se mezcló con otro).
+- Seguimiento de formato de tarjeta: prosa con comillas o acciones entre asteriscos.
+- No escribe por el usuario (`{{user}}`) en las pruebas del autor.
+- Capacidades generales de instrucciones, matemáticas y lógica preservadas parcialmente gracias a los anclajes.
+- Capacidad de visión heredada del base (torre de visión sin modificar), aunque no se documenta su uso en este fine-tune.
+- Modo de pensamiento (thinking) presente en la plantilla de chat, pero no probado en esta build según el autor.
+- Soporte de tool calling / function calling: no disponible en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Multilingüe: solo inglés declarado; los anclajes incluyen algo de ruso.
 
 ## Casos de uso
 
-- Roleplay conversacional en SillyTavern: el modelo esta ajustado especificamente para tarjetas de personaje, con temperatura recomendada de 0.85 y Min-P de 0.05, y respuestas largas de 900 o mas tokens que aprovechan el contexto de 8192 tokens para escenas multi-turno.
-- Creacion literaria asistida: la perdida GEM y el enmascaramiento de "slop" buscan reducir la repeticion de estructuras, lo que resulta util para generar narrativa con variacion en las continuaciones (swipes) dentro de un editor de ficcion.
-- Simulacion de dialogos con multiples personajes: la capacidad observada de mantener voces diferenciadas en tarjetas de cuatro personajes lo hace adecuado para guiones de ficcion interactiva o prototipos de videojuego narrativo.
-- Generacion de dialogos para mods o juegos de rol de mesa: permite producir respuestas de PNJ con estilo consistente y formato controlado (prosa o acciones), integrable en pipelines de generacion de contenido.
-- Experimentacion en investigacion sobre alineamiento y desalineamiento: al ser una variante "heretic" sin censura, sirve para estudiar el efecto del ajuste fino en la utilidad frente a la seguridad, siempre en entornos controlados y con las advertencias legales correspondientes.
-- Anclaje de capacidades generales en modelos de rol: el propio diseno del modelo (12% de tokens de anclaje con KL controlada) lo convierte en un caso de estudio reproducible para quienes quieran ajustar modelos de rol sin degradar instrucciones o matematicas basicas.
-- Prototipado de asistentes con restricciones de formato: los datos de anclaje incluyen IFEval, por lo que el modelo puede emplearse para probar el cumplimiento de restricciones de formato en respuestas largas.
+- Rol interactivo en SillyTavern: el modelo está entrenado específicamente para tarjetas de personaje con formato de prosa o asteriscos, y mantiene voces distintas en escenas con varios personajes, lo que lo hace adecuado para chats narrativos largos con temperatura 0,85 y Min-P 0,05.
+- Generación de ficción y narrativa colaborativa: con respuestas de 900+ tokens y contexto de 8192 tokens, sirve para escribir escenas extensas donde el usuario dirige la trama y el modelo desarrolla diálogo y acción.
+- Prototipado de personajes conversacionales: útil para equipos que quieran evaluar el comportamiento de un MoE grande sin censura en flujos de conversación antes de invertir en un fine-tune propio.
+- Investigación sobre pérdida GEM y ajuste selectivo de MoE: el modelo documenta una receta reproducible (LoRA en OV y MLP denso, capas 10-29, fusión a 1,4/1,0) que sirve como referencia para experimentos de especialización con bajo coste.
+- Evaluación de retención de capacidades tras fine-tune: los anclajes y las métricas KL reportadas lo convierten en un caso de estudio sobre cómo preservar instrucciones y lógica al especializar en rol.
+- Base para futuros ajustes (Antislop, DPO): el autor indica que planea continuar el entrenamiento tras CaliperBench, por lo que este checkpoint sirve como punto intermedio para experimentación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una metrica interna de divergencia: KL de 0.03 o menos en prompts generales retenidos frente al modelo base, y 0.17 en roleplay, a la fuerza de la version V5. No se aportan cifras de MMLU, HumanEval, GSM8K ni similares para esta build.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona que planea ejecutar CaliperBench tras esta build, pero no hay cifras publicadas. Sí se reportan métricas internas de retención: KL ≤ 0,03 en prompts generales retenidos frente a 0,17 en rol, y una única época de 746 pasos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio pesa 51,6 GB en safetensors, lo que sugiere que en precision completa (BF16) se necesita un entorno con al menos 52 GB de VRAM o memoria unificada; el recuento de parametros no esta verificado y no debe inferirse el tamano de los pesos a partir de el.
-- GPU recomendadas: para BF16, A100 80 GB, H100 80 GB o configuraciones multi-GPU; no se dispone de datos de rendimiento especificos para este ajuste.
-- Cabe en GPU de consumo: no disponible; no se publican cuantizaciones GGUF ni AWQ/GPTQ, por lo que no se puede confirmar su ejecucion en RTX 4090 (24 GB) u otras tarjetas consumer sin cuantizar previamente.
-- Opciones de despliegue: al ser safetensors, es compatible en principio con vLLM, TGI y transformers; llama.cpp y Ollama requeririan conversion a GGUF, no publicada por el autor.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la documentación. El repositorio ocupa 51,6 GB en safetensors, lo que sugiere pesos en precisión alta (probablemente bf16/fp16); el recuento de parámetros no está verificado y no se debe inferir VRAM a partir de él.
+- GPU recomendadas: no disponible. Por el tamaño del repositorio, la inferencia en precisión completa requeriría GPUs de centro de datos (A100 80 GB, H100) o varias GPUs; no hay datos del autor.
+- Cabe en consumer GPU: no disponible; no se publican cuantizaciones GGUF ni versiones reducidas.
+- Opciones de despliegue: no disponible. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el formato publicado es safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kitchoon-Reforged-26B-A4B | 26B (A4B, sin verificar) | 8192 en entrenamiento | Roleplay sin censura sobre Gemma 4 heretic | Apache 2.0 | Hugging Face, 0 descargas |
-| coder3101/gemma-4-26B-A4B-it-heretic (base) | 26B (A4B) | no disponible | Gemma 4 con alineamiento reducido | Apache 2.0 | Hugging Face |
-| google/gemma-4-26B-A4B-it (base original) | 26B (A4B) | no disponible | Asistente general multimodal | Apache 2.0 | Hugging Face |
-
-La comparacion con otras alternativas de roleplay del mismo tamano no esta disponible en la informacion proporcionada. Frente a su base heretic, la diferencia principal es el LoRA de roleplay fusionado y los datos de anclaje; frente al Gemma 4 original, la eliminacion parcial de barreras de seguridad y la especializacion en personajes.
+| Kitchoon-Reforged-26B-A4B | 26B totales / ~4B activos (no verificado) | 8192 (entrenamiento) | Apache 2.0 | Hugging Face, 47 descargas | Fine-tune de rol experimental sobre Gemma 4 heretic |
+| coder3101/gemma-4-26B-A4B-it-heretic | 26B / ~4B (heredado) | no disponible | Apache 2.0 | Hugging Face | Base directo, sin ajuste de rol |
+| google/gemma-4-26B-A4B-it | 26B / ~4B (heredado) | no disponible | Apache 2.0 | Hugging Face | Modelo original con salvaguardas |
+| Otros fine-tunes de rol de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: el ajuste heretic reduce las barreras de seguridad, por lo que puede generar contenido para adultos, violento u ofensivo; su uso comercial exige evaluacion legal y de politica de contenido propia.
-- Alucinacion: no se han publicado evaluaciones de fidelidad factual; el foco en roleplay y la reduccion de alineamiento aumentan el riesgo de respuestas inventadas.
-- "Slop" persistente: el autor advierte que palabras tipicas de Gemma (smirk, predatory, chuckle) siguen apareciendo en escenas oscuras y romanticas pese al enmascaramiento.
-- Repeticion en swipes: las continuaciones pueden compartir apertura o giro argumental, y los personajes tienden a repetir la pregunta del usuario antes de responder.
-- Longitud de respuesta: con limites de 600 tokens muchas respuestas se cortan; se recomienda dejar 900 o mas tokens.
-- Contexto limitado a 8192 tokens en entrenamiento; el autor pregunta abiertamente si mantiene detalles y logica mas alla de 15-20k tokens, lo que sugiere que no esta garantizado.
-- Idioma: solo se declara ingles; el ruso aparece en el anclaje pero sin evaluacion publica.
+- Modelo experimental: el autor advierte explícitamente de que no es la versión final y que solo lo probó en un conjunto reducido de tarjetas.
+- "Slop" persistente: aparecen palabras típicas de Gemma (smirk, predatory, chuckle) en escenas oscuras y románticas.
+- Repetición: los swipes pueden compartir apertura o beat argumental, y el modelo tiende a repetir la pregunta del usuario antes de responder.
+- Longitud: las respuestas son largas (900+ tokens); con límites de 600 tokens se cortan con frecuencia.
+- Contexto: el entrenamiento usó 8192 tokens; el autor pregunta si mantiene detalles más allá de 15-20k tokens, lo que sugiere que no está verificado.
 - Modo de pensamiento no probado en esta build.
-- Build experimental: cero descargas y cero likes en el momento de la consulta, probada con un conjunto reducido de tarjetas; no apta para produccion sin validacion propia.
-- Licencia Apache 2.0 heredada, pero el modelo base heretic puede arrastrar obligaciones adicionales derivadas del modelo original de Google; conviene revisar los terminos de Gemma antes de un despliegue comercial.
-- La etiqueta not-for-all-audiences y el tag sillytavern indican un publico objetivo adulto; no es adecuado para aplicaciones dirigidas a menores.
+- Sin censura ("uncensored"/"heretic"): el modelo parte de una variante sin las restricciones de seguridad de Gemma, lo que implica riesgo de generar contenido sensible; debe revisarse antes de uso en producción.
+- Licencia Apache 2.0 permite uso comercial, pero el dataset `HuggingFaceH4/no_robots` es CC BY-NC 4.0, lo que puede afectar a la distribución de derivados si se interpreta estrictamente.
+- Riesgo de alucinación: no evaluado; los anclajes mitigan parcialmente el olvido de instrucciones, pero no hay benchmarks publicados.
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está documentado.
+- Recuento de parámetros no verificado: no se deben inferir requisitos de VRAM del nombre del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SubMaroon/Kitchoon-Reforged-26B-A4B
-- Modelo base heretic: https://huggingface.co/coder3101/gemma-4-26B-A4B-it-heretic
-- Modelo original de Google: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Paper de la perdida GEM: https://arxiv.org/abs/2408.16673
+- Hugging Face: https://huggingface.co/SubMaroon/Kitchoon-Reforged-26B-A4B
+- Modelo base: https://huggingface.co/coder3101/gemma-4-26B-A4B-it-heretic
+- Modelo original: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Paper de la pérdida GEM: https://arxiv.org/abs/2408.16673
 - Dataset OpenAssistant/oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
 - Dataset HuggingFaceH4/no_robots: https://huggingface.co/datasets/HuggingFaceH4/no_robots
 - Dataset openbmb/UltraData-SFT-2605: https://huggingface.co/datasets/openbmb/UltraData-SFT-2605
@@ -98,4 +96,4 @@ La comparacion con otras alternativas de roleplay del mismo tamano no esta dispo
 - Repositorio reasoning-gym: https://github.com/open-thought/reasoning-gym
 - IFEval (google-research): https://github.com/google-research/google-research/tree/master/instruction_following_eval
 - lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
-- Foro de discusion del modelo: https://huggingface.co/SubMaroon/Kitchoon-Reforged-26B-A4B/discussions
+- Tab de discusión del modelo: https://huggingface.co/SubMaroon/Kitchoon-Reforged-26B-A4B/discussions

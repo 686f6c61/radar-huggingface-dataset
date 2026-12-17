@@ -2,89 +2,87 @@
 
 ## Resumen
 
-`elrashid/gate-gemma-2-2b-it-l13` es un clasificador de seguridad (guardrail) construido sobre el modelo `google/gemma-2-2b-it`. No es un modelo generativo en si mismo, sino una "puerta" de seguridad que se interpone antes de la generacion: analiza el prompt de entrada y devuelve una probabilidad de que sea danino, de modo que un sistema pueda bloquear o filtrar la peticion antes de que el modelo base empiece a generar. Lo desarrolla el usuario de Hugging Face `elrashid` y se publica bajo licencia MIT.
+Gate-gemma-2-2b-it-l13 es un modelo derivado de google/gemma-2-2b-it, publicado por el usuario elrashid, orientado a tareas de seguridad en IA (ai-safety) y guardrails. Se presenta como un clasificador de prompts con capacidad de interpretabilidad basada en autoencoders dispersos (sparse-autoencoder), lo que sugiere que su función principal no es la generación de texto abierta, sino la detección y filtrado de entradas potencialmente peligrosas o no conformes en pipelines de despliegue de modelos.
 
-Tecnicamente, el gate es una regresion logistica entrenada sobre las activaciones de un autoencoder disperso (SAE, sparse autoencoder) extraidas del residual stream de la capa 13 del modelo Gemma 2 2B IT. El SAE asociado se publica por separado como `elrashid/sae-gemma-2-2b-it-topk-l13`. La idea es aprovechar la interpretabilidad de las features dispersas del SAE para construir un clasificador ligero de prompts daninos, en lugar de depender de un modelo de moderacion independiente.
+El modelo se distribuye bajo un acuerdo de acceso para uso en investigación (research-use-access-agreement) y requiere aceptar condiciones en Hugging Face para su descarga (acceso restringido). El repositorio tiene un tamaño de 0,0 GB, lo que indica que los pesos no están publicados en el propio repositorio o que el contenido es mínimo. No hay información pública sobre el pipeline, los idiomas soportados ni resultados de benchmarks.
 
-Su relevancia es doble: por un lado, demuestra un flujo de trabajo de seguridad basado en interpretabilidad mecanicista (SAE + sonda lineal) aplicado a un modelo pequeno y abierto; por otro, ofrece un componente reutilizable para pipelines de guardrail en produccion con un coste computacional bajo. El repositorio figura como de acceso restringido (gated) y con 0 descargas en el momento de la consulta.
+Su relevancia radica en la creciente demanda de mecanismos de guardrail ligeros y auditables que puedan integrarse junto a modelos generativos, aprovechando la capa 13 (l13) de Gemma 2 2B como punto de extracción de representaciones para clasificación de prompts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica sobre features de un sparse autoencoder (SAE top-k) del residual stream de la capa 13 de Gemma 2 2B IT |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no documentada en la ficha) |
-| Tipos de cuantizacion | no disponible (el gate es un clasificador ligero; el tag menciona "quantization" sin detallar) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Derivada de Gemma 2 (transformer decoder-only) con capa de clasificación sobre la capa 13; probablemente autoencoder disperso para interpretabilidad |
+| Parametros totales | No disponible (el modelo base Gemma 2 2B tiene ~2,6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el modelo base soporta hasta 8192 tokens) |
+| Tipos de cuantizacion | No disponible (etiqueta "quantization" presente, sin detalle) |
+| Idiomas soportados | No disponibles |
+| Licencia | research-use-access-agreement (acceso restringido, requiere aceptación) |
+| Formato de pesos | No disponible (tamaño de repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El componente central es una regresion logistica que opera sobre las activaciones de un SAE top-k entrenado sobre el residual stream de la capa 13 de `google/gemma-2-2b-it`. El SAE descompone el estado oculto del modelo en un conjunto de features dispersas y interpretables; el gate aprende una combinacion lineal de esas features que separa prompts daninos de prompts benignos. La salida es una probabilidad P(harmful) calculada exclusivamente a partir del prompt, antes de que comience la generacion.
+La información disponible indica que el modelo se construye sobre google/gemma-2-2b-it mediante fine-tuning, y que incorpora componentes de autoencoder disperso (sparse-autoencoder) orientados a interpretabilidad. El sufijo "l13" sugiere que la extracción de características se realiza en la capa 13 del transformer base, un punto intermedio habitual para obtener representaciones semánticas ricas sin la especialización excesiva de las capas finales.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de calibracion o regularizacion especificas. El modelo base, Gemma 2 2B IT, es un transformer decoder-only de Google con 2.000 millones de parametros y ajuste por instrucciones; el SAE y el gate se construyen sobre el, pero los detalles de su entrenamiento no estan documentados en la informacion proporcionada.
+El objetivo declarado en las etiquetas es la clasificación de prompts (prompt-classification) dentro de un marco de guardrails de seguridad. No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco hay información sobre el proceso de cuantización, pese a la etiqueta correspondiente.
 
 ## Capacidades
 
-- Clasificacion de seguridad de prompts: asigna una probabilidad de dano a la entrada antes de la generacion.
-- Guardrail pre-generacion: permite bloquear o filtrar peticiones antes de invocar al modelo base.
-- Interpretabilidad: al apoyarse en features de un SAE, las decisiones son potencialmente analizables a nivel de feature.
-- Integracion con el ecosistema Gemma 2 2B IT: comparte tokenizador y representaciones con el modelo base.
-- Coste bajo: al ser una regresion logistica sobre features precalculadas, la inferencia es mucho mas barata que un modelo de moderacion completo.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito; no disponible.
+- Clasificación de prompts para detección de entradas no seguras o no conformes (guardrail).
+- Interpretabilidad de representaciones internas mediante autoencoders dispersos, lo que permite auditar qué características activan la clasificación.
+- Integración como filtro previo o posterior a un modelo generativo en pipelines de seguridad.
+- Capacidad de generación de texto: no confirmada; el modelo está orientado a clasificación, aunque hereda la base Gemma 2 2B-it.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Modo "thinking" o visión/audio: no disponible.
 
 ## Casos de uso
 
-- Filtrado de entrada en chatbots: colocar el gate delante de Gemma 2 2B IT para rechazar prompts daninos antes de generar, reduciendo coste y riesgo en atencion al cliente automatizada.
-- Moderacion en pipelines de API: integrar el clasificador como paso previo en un endpoint de inferencia, de modo que solo los prompts con P(harmful) baja lleguen al modelo generativo.
-- Investigacion en interpretabilidad: usar el gate y el SAE asociado para estudiar que features del residual stream se correlacionan con contenido danino en la capa 13.
-- Evaluacion de seguridad de modelos pequenos: emplear el gate como sonda para medir la sensibilidad de Gemma 2 2B IT ante distintos tipos de prompts.
-- Prototipado de guardrails de bajo coste: desplegar el clasificador en entornos con recursos limitados donde un modelo de moderacion completo seria demasiado caro.
-- Generacion de datasets de seguridad: etiquetar automaticamente prompts como daninos o benignos para construir corpus de entrenamiento o evaluacion.
-- Defensa en profundidad: combinar el gate pre-generacion con moderacion posterior a la salida para una estrategia de seguridad en dos capas.
+- Filtrado de prompts en producción: usar el modelo como primera capa de un pipeline que evalúe cada entrada del usuario antes de pasarla a un LLM generativo, bloqueando solicitudes que activen las características de riesgo detectadas por el autoencoder disperso.
+- Auditoría de seguridad de sistemas de IA: aprovechar la interpretabilidad del autoencoder para inspeccionar qué direcciones latentes se activan en prompts clasificados como peligrosos, facilitando informes de cumplimiento.
+- Moderación de contenido en plataformas: clasificar entradas de usuarios en tiempo real dado el reducido tamaño del modelo base (2B), lo que permite despliegue en hardware modesto.
+- Investigación en interpretabilidad: utilizar la capa 13 y el autoencoder disperso como banco de pruebas para estudiar cómo se representan conceptos de seguridad en modelos Gemma 2.
+- Guardrail en entornos de acceso restringido: al requerir aceptación de condiciones, encaja en despliegues de investigación o evaluación controlada donde se exige trazabilidad del uso.
+- Detección de jailbreaks y prompt injection: clasificar intentos de manipulación antes de que alcancen al modelo principal, reduciendo la superficie de ataque en aplicaciones con tool calling.
+- Evaluación comparativa de guardrails: servir como referencia ligera frente a clasificadores más grandes en estudios de coste/eficacia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El gate en si es una regresion logistica sobre features del SAE: su coste de inferencia es minimo comparado con el modelo base.
-- Para calcular las features del SAE es necesario ejecutar el forward pass de Gemma 2 2B IT hasta la capa 13, lo que requiere cargar el modelo base.
-- VRAM estimada para el modelo base en fp16: en torno a 5-6 GB (2.000 millones de parametros); en cuantizacion de 4 bits, aproximadamente 2-3 GB (estimacion, no confirmada en la ficha).
-- Cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4090 y superiores; tambien en CPU con llama.cpp para el modelo base, aunque el flujo SAE puede requerir framework de PyTorch.
-- Opciones de despliegue: vLLM, TGI o llama.cpp para el modelo base; el gate y el SAE requieren un entorno Python con PyTorch y las librerias de SAE correspondientes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; el modelo base Gemma 2 2B requiere aproximadamente 5-6 GB en fp16 y ~2-3 GB en cuantización de 4 bits. Al ser un derivado con cabezal de clasificación, el requisito sería similar o inferior.
+- GPU recomendadas: no especificadas; por tamaño del base, cabría en RTX 3060 12 GB, RTX 4090, A100 o H100.
+- Cabe en GPU consumer: probablemente sí (gama RTX 3060/4060 en adelante), aunque no hay confirmación oficial.
+- Opciones de despliegue: no disponibles; al no publicarse pesos en el repo (0,0 GB), no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| elrashid/gate-gemma-2-2b-it-l13 | Clasificador de seguridad sobre SAE | no disponible | no disponible | MIT | Gated en HF |
-| elrashid/sae-gemma-2-2b-it-topk-l13 | SAE top-k sobre capa 13 | no disponible | no disponible | no disponible | HF |
-| Llama Guard (Meta) | Modelo de moderacion generativo | 8B (familia) | no disponible | licencia Llama | HF |
-| google/gemma-2-2b-it | Modelo generativo base | 2B | no disponible | Gemma | HF |
-
-Los modelos de moderacion generativos como Llama Guard requieren ejecutar un modelo completo para clasificar, mientras que este gate es una sonda lineal sobre features precalculadas, mucho mas ligera. La comparacion cuantitativa de rendimiento no esta disponible.
+| gate-gemma-2-2b-it-l13 | No disponible (base ~2,6B) | No disponible (base 8192) | Guardrail + interpretabilidad (SAE) | research-use-access-agreement | Restringida (gated) |
+| google/gemma-2-2b-it | ~2,6B | 8192 | LLM generativo instruct | Gemma Terms of Use | Pública |
+| Llama Guard 3 (8B) | ~8B | 128k | Clasificador de seguridad | Llama 3 Community License | Pública |
+| ShieldGemma (2B/9B/27B) | 2B-27B | 8192 | Clasificador de seguridad | Gemma Terms of Use | Pública |
 
 ## Limitaciones y advertencias
 
-- Solo clasifica el prompt de entrada; no evalua la salida generada, por lo que no sustituye a una moderacion post-generacion.
-- Depende de la calidad y cobertura del SAE subyacente; features no representadas en el SAE pueden escapar al clasificador.
-- No hay datos publicados de precision, recall ni tasas de falsos positivos/negativos.
-- No se documentan sesgos conocidos ni cobertura multilingue; el comportamiento fuera del ingles (si el SAE se entreno principalmente en ingles) es incierto.
-- Riesgo de falsos positivos que bloqueen prompts legitimos y de falsos negativos que dejen pasar contenido danino.
-- El repositorio esta en acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargarlo.
-- Licencia MIT para el gate, pero el uso del modelo base Gemma 2 esta sujeto a los terminos de Google; verificar compatibilidad para uso comercial.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion externa.
-- No apto como unica capa de seguridad en produccion; debe combinarse con otras defensas.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es descargable libremente.
+- Licencia de solo investigación (research-use-access-agreement): el uso comercial no está permitido sin autorización explícita.
+- Repositorio con 0,0 GB: los pesos pueden no estar disponibles públicamente, lo que impide verificación independiente.
+- Sin información sobre sesgos, tasas de falsos positivos/negativos ni evaluación de robustez frente a jailbreaks.
+- Riesgo de alucinación en clasificación: sin benchmarks publicados no se puede estimar la fiabilidad.
+- Idiomas soportados no declarados: no se garantiza cobertura multilingüe más allá del modelo base.
+- Al derivar de Gemma 2 2B-it, hereda las limitaciones y sesgos del modelo base, no documentadas aquí.
+- No se especifica el formato de pesos ni el proceso de cuantización, lo que dificulta la reproducibilidad.
+- El pipeline no está declarado, por lo que la interfaz de uso (text-classification u otra) no está confirmada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/elrashid/gate-gemma-2-2b-it-l13
-- SAE asociado: https://huggingface.co/elrashid/sae-gemma-2-2b-it-topk-l13
-- Modelo base: https://huggingface.co/google/gemma-2-2b-it
+- Hugging Face: https://huggingface.co/elrashid/gate-gemma-2-2b-it-l13
 - DOI: 10.57967/hf/9433
+- Modelo base: https://huggingface.co/google/gemma-2-2b-it

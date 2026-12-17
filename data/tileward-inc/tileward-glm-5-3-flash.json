@@ -43,6 +43,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "DeepSWE v1.1 (113 tasks)",
+      "metric": "tasks solved % (Z.ai reports 63.4 for the original from its own run; not side by side)",
+      "value": 64.6
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Next-word agreement with the 16-bit original (Tileward test)",
+      "metric": "same next word as the original %",
+      "value": 88.8
+    }
+  ],
   "sources": []
 }

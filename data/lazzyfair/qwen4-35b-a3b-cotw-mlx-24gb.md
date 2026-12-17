@@ -2,115 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-COTW-MLX-24GB es una cuantizacion GPTQ de 3 bits del modelo multimodal Qwen/Qwen4-35B-A3B (commit `c93e56b`), empaquetada especificamente para ejecutarse en Macs con Apple Silicon y 24 GB de memoria unificada mediante la libreria MLX. El autor es lazzyfair, bajo el sello The Code of the West (COTW), y la publicacion corresponde a la version v2 (`B2-C6`), fechada el 10 de diciembre de 2026. El objetivo es claro: hacer caber un modelo MoE multimodal cuyo peso completo en BF16 requiere unos 113,7 GB en un equipo de consumo con 24 GB de RAM, sin degradar de forma catastrofica la calidad.
+`lazzyfair/Qwen4-35B-A3B-COTW-MLX-24GB` es una cuantizacion GPTQ de 3 bits en formato MLX del modelo multimodal `Qwen/Qwen4-35B-A3B`, publicada por el usuario lazzyfair bajo el proyecto COTW (Code of the West). El objetivo es permitir la ejecucion del modelo base completo (56,8B parametros totales, arquitectura MoE con 3B activos, pesos BF16 originales de 113,7 GB) en Macs con Apple Silicon y 24 GB de memoria unificada, sin degradar el rendimiento de macOS.
 
-La relevancia de esta ficha radica en que demuestra una tecnica de compresion agresiva (3 bits) combinada con calibracion GPTQ sobre 1.048.576 tokens disjuntos, manteniendo a plena precision los controles internos de routing del MoE. El autor reporta que recupera el 47,2 % de la brecha de perplejidad combinada frente al modelo completo, y que iguala la perplejidad en codigo (2,779 frente a 2,788). Ademas incluye decodificacion especulativa mediante una cabeza MTP con K=3, vision y OCR, y tool calling nativo.
+La version actual de los pesos, denominada `B2-C6`, se calibro con GPTQ sobre 1.048.576 tokens disjuntos y sin division de expertos, y ocupa 14,15 GB de VRAM en carga (16,17 GB de pico con un prompt de 12,5K tokens) y 25 GB en disco. Incluye vision y OCR, tool calling nativo, control de modo thinking y un servidor compatible con la API de OpenAI, con decodificacion especulativa adaptativa basada en un head MTP.
 
-El modelo base es un transformer MoE (etiqueta `qwen4_moe`) con capacidades de imagen-a-texto. El nombre comercial "35B-A3B" sugiere 35 mil millones de parametros totales y 3 mil millones activos por token, aunque la model card menciona ademas "56.8B" en el texto descriptivo; el recuento de parametros no esta verificado y no debe inferirse de los pesos. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+Es relevante porque demuestra que un modelo MoE multimodal de casi 57B parametros puede ejecutarse de forma local en hardware de consumo Apple con velocidades superiores a 100 tok/s en generacion de codigo, algo tradicionalmente reservado a GPUs de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (etiqueta `qwen4_moe`), con cabeza MTP para decodificacion especulativa |
-| Parametros totales | No disponible (el nombre indica 35B; la model card menciona 56,8B; recuento sin verificar) |
-| Parametros activos | No disponible (el nombre indica A3B, ~3B activos; sin verificar) |
-| Longitud de contexto | No disponible de forma explicita (se documentan pruebas con prompts de 12,5K tokens) |
-| Tipos de cuantizacion | 3 bits, GPTQ calibrado (variante B2-C6); pesos base sin modificar salvo cuantizacion |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
+| Parametros totales | 56,8B (modelo base); 35B-A3B segun el identificador del repo |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible de forma explicita; el autor reporta pruebas con prompts de 12,5K tokens |
+| Tipos de cuantizacion | 3 bits GPTQ calibrado (B2-C6); pesos en MLX |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria MLX), con tabla de lookup de 10,88 GB en SSD |
-| Tamano del repo | 38,2 GB (25,0 GB en disco tras la carga) |
-| Memoria GPU en carga | 14,15 GB (pico de 16,17 GB con prompt frio de 12,5K tokens) |
-| Hardware objetivo | Apple Silicon (M1/M2/M3/M4), macOS arm64, 24 GB+ de memoria unificada |
-| Descargas / likes | 779 / 4 |
+| Formato de pesos | MLX safetensors (repo de 38,2 GB; 25 GB en disco tras carga) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) que integra capacidades multimodales de imagen a texto. La version COTW no reentrena el modelo: aplica cuantizacion GPTQ de 3 bits calibrada sobre 1.048.576 tokens sin solapamiento, cubriendo las 40 capas y 10.240 expertos, y mantiene a plena precision los controles internos de routing. Una innovacion destacable es la eliminacion del particionado hot/cold de kernels MoE (de 210 a 105 lanzamientos por token), lo que reduce la sobrecarga de computo. Tambien incorpora la cabeza fast-draft MTP K=3 actualizada de Qwen (`c93e56b`) para decodificacion especulativa, y una tabla de lookup de 10,88 GB que se lee directamente desde el SSD con `F_NOCACHE` para evitar que macOS consuma RAM en cache de ficheros.
+El modelo base `Qwen/Qwen4-35B-A3B` (revision `c93e56b`) es un transformer de mezcla de expertos (MoE) multimodal con 40 capas y 10.240 expertos, con 56,8B parametros totales y 3B activos por token. Esta cuantizacion `B2-C6` aplica GPTQ de 3 bits calibrado sobre 1.048.576 tokens disjuntos sin division de expertos, manteniendo los controles internos de enrutamiento a precision completa. Incluye el head de borrador rapido MTP (multi-token prediction) actualizado de Qwen para decodificacion especulativa.
 
-El pipeline de inferencia incluye capas de entrada FWHT (Fast Walsh-Hadamard Transform) que no soportan los cargadores estandar como Ollama, LM Studio o `mlx_lm.server` de serie; por eso el autor distribuye un script `run.sh` que compila un lector de SSD con clang de Apple y crea un entorno Python fijado. El servidor expone una API compatible con OpenAI en `http://127.0.0.1:8080/v1`. No se detalla en la informacion disponible la composicion del dataset de entrenamiento original ni si hubo RLHF o DPO en el modelo base.
+El runtime v2.1 anade mejoras de inferencia especificas para MLX: drafting adaptativo con compuerta de confianza (K en [1..4], tau = 0,72), ordenacion de expertos `SwitchGLU` para L >= 2 (de 64 a 16), kernel Metal de verificacion `gated_delta` de un solo dispatch, muestreo/entropia por lotes tras la verificacion y warmup del shader de verificacion. Elimina el particionado hot/cold de kernels MoE (de 210 a 105 lanzamientos por token). Una tabla de lookup de 10,88 GB se transmite desde el SSD con `F_NOCACHE` para no consumir RAM en cache de ficheros. El servidor duerme a 0,00 GB en reposo y despierta en 5,31 s.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con streaming.
-- Razonamiento con modo thinking controlable (etiquetas think) y control de esfuerzo.
-- Vision y OCR: la model card reporta 4/4 comprobaciones superadas en tareas de vision y reconocimiento optico de caracteres.
-- Tool calling / function calling nativo.
-- Capacidades de agente y razonamiento multi-paso (soporte de tool calling integrado).
-- Generacion de codigo (la model card reporta 76,8 tok/s en streaming de codigo Python).
-- Decodificacion especulativa mediante cabeza MTP K=3 para acelerar la generacion.
-- Multilingue limitado al ingles segun los metadatos; no se declaran otros idiomas.
-- Servidor compatible con OpenAI para integrarse con Open WebUI, Cursor, Cline o el SDK de `openai`.
+- Generacion de texto conversacional en ingles con modo thinking controlable (etiquetas think).
+- Vision y OCR (image-text-to-text), con 4/4 pruebas PASS reportadas por el autor.
+- Tool calling nativo tipado y decodificacion XML booleana para herramientas.
+- Razonamiento multi-paso y soporte para agentes.
+- Generacion de codigo (Python) con velocidades de hasta 109,8 tok/s en modo greedy.
+- Decodificacion especulativa adaptativa con head MTP.
+- Servidor compatible con la API de OpenAI para integracion local.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Asistente local en Mac: un desarrollador con un MacBook de 24 GB puede ejecutar un modelo multimodal de gran tamano sin conexion, gracias a la carga de 14,15 GB en GPU y al apagado a 0,00 GB en reposo. Adecuado para privacidad y trabajo sin red.
-- Generacion de codigo en el editor: integrado via API compatible con OpenAI en Cursor o Cline, el modelo soporta tool calling y streaming a 76,8 tok/s en Python, lo que permite autocompletado y refactorizacion en local.
-- Procesamiento de documentos con OCR: la capacidad de vision y OCR (4/4 PASS) permite extraer texto de imagenes y PDFs escaneados en un flujo local, sin enviar datos a la nube.
-- Atencion al cliente automatizada en local: el modelo gestiona conversaciones multi-turno con contexto de hasta 12,5K tokens probados, con tiempos de prefill de 0,23 s en cache caliente y 5,31 s de reactivacion desde reposo.
-- Agentes autonomos con herramientas: el tool calling nativo y el razonamiento multi-paso permiten construir agentes que consultan APIs o ejecutan comandos en un entorno controlado, con la ventaja de que todo el procesamiento ocurre en el equipo.
-- Prototipado e investigacion de cuantizacion: el repo incluye informes de cuantizacion y registros de verificacion (22/22 comprobaciones superadas), lo que lo convierte en una referencia practica para estudiar el impacto de GPTQ de 3 bits en modelos MoE.
-- Despliegue de demo local: el servidor compatible con OpenAI permite montar una demo de chatbot multimodal en un Mac sin infraestructura de GPU dedicada.
+- Asistente de codigo local en Mac: el modelo genera Python a 109,8 tok/s en frio y 110,9 tok/s en caliente, adecuado para autocompletado y generacion en editores sobre Apple Silicon de 24 GB.
+- Procesamiento de documentos con OCR: la capacidad image-text-to-text permite extraer texto de imagenes y PDFs escaneados en local, sin enviar datos a la nube.
+- Agentes autonomos con tool calling: el soporte nativo de function calling tipado y el razonamiento multi-paso permiten construir agentes que invocan APIs y herramientas externas desde un servidor OpenAI-compatible.
+- Chat conversacional con contexto largo: el prefill de 632 tok/s a 12,5K tokens (0,23 s en cache caliente) lo hace viable para conversaciones multi-turno con historial extenso.
+- Prototipado de aplicaciones multimodales en local: ideal para desarrolladores que necesitan iterar sobre pipelines de vision-lenguaje sin coste de API ni dependencia de red.
+- Investigacion sobre cuantizacion y decodificacion especulativa: el repo incluye informes de cuantizacion y logs de verificacion que sirven como referencia tecnica reproducible.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones del autor sobre velocidad y calidad relativa, no benchmarks estandar de la comunidad (MMLU, HumanEval, GSM8K). Se presentan tal cual, sin inventar cifras adicionales.
-
-| Metrica | Resultado reportado |
+| Metrica | Resultado |
 |---|---|
-| Perplejidad en codigo (vs. BF16) | 2,779 vs. 2,788 (practicamente igual) |
-| Brecha de perplejidad combinada recuperada | 47,2 % (61,6 % en prosa) |
+| Perplejidad en codigo (vs. BF16 2,788) | 2,779 |
+| Recuperacion de brecha de perplejidad combinada | 47,2% |
+| Recuperacion de brecha en prosa | 61,6% |
 | Trivia no vista | 24/24 |
-| KL teacher-forced en etiquetas think (vs. v1) | 0,0665 vs. 0,0593 (+12,2 %) |
-| Prefill en frio a 12,5K tokens | 632 tok/s (0,23 s en cache caliente) |
-| Streaming a temp=0,7 | 56-77 tok/s (76,8 tok/s en codigo, 57,2 tok/s en prosa) |
-| Generacion greedy | 73-93 tok/s |
-| Arranque en frio | ~63 s (6,4 s en reinicio caliente) |
-| Memoria en reposo | 0,00 GB (reactivacion en 5,31 s) |
+| Prefill a 12,5K tokens (frio) | 632 tok/s (0,23 s en cache caliente) |
+| Generacion greedy Python (frio/caliente) | 109,8 / 110,9 tok/s |
+| Generacion temp=0,7 con LRUCache | 76,8 tok/s |
+| Chat muestreado (repetition_penalty=1,12) | 58,2 tok/s |
+| Vision y OCR | 4/4 PASS |
+| KL teacher-forced en etiquetas think vs. v1 | 0,0665 vs. 0,0593 (+12,2%) |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 14,15 GB en carga, 16,17 GB de pico con prompt frio de 12,5K tokens; limite cableado de macOS de 17,16 GB.
-- Espacio en disco: ~25 GB (repo de 38,2 GB).
-- Hardware: Apple Silicon M1/M2/M3/M4 con macOS arm64 y 24 GB o mas de memoria unificada.
-- No cabe en GPUs consumer tipo RTX 4090 (24 GB VRAM) por la dependencia de MLX y del lector de SSD con `F_NOCACHE`; no esta pensado para CUDA.
-- Despliegue: exclusivamente mediante `./run.sh` del repo; no compatible de serie con Ollama, LM Studio ni `mlx_lm.server` por las capas FWHT y los sidecars de vision/MTP.
-- Latencia y throughput: ver tabla de benchmarks (56-93 tok/s en generacion, 632 tok/s de prefill en frio).
+- VRAM: 14,15 GB en carga, 16,17 GB de pico con prompt de 12,5K tokens (1,00 GB por debajo del limite wired de 17,16 GB de macOS).
+- Disco: aproximadamente 25 GB libres (repo de 38,2 GB).
+- Hardware: Apple Silicon M1/M2/M3/M4 con 24 GB o mas de memoria unificada y macOS arm64.
+- No esta pensado para GPUs NVIDIA; el formato MLX es exclusivo de Apple Silicon.
+- Despliegue: libreria MLX, servidor compatible con OpenAI incluido en el repo.
+- Latencia: despertar desde reposo en 5,31 s; prefill caliente de 12,5K tokens en 0,23 s.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de modelos comparables en la informacion proporcionada. Como referencia cualitativa, el propio modelo base Qwen/Qwen4-35B-A3B en BF16 requiere ~113,7 GB y no cabe en un Mac de 24 GB, mientras que esta version de 3 bits lo hace con una perdida de calidad parcial documentada. No se dispone de comparaciones con otras cuantizaciones (por ejemplo, GGUF de llama.cpp o variantes MLX de la comunidad) en la informacion disponible.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-COTW-MLX-24GB | no verificado (nombre: 35B-A3B) | no disponible | Apache 2.0 | MLX, Apple Silicon 24 GB |
-| Qwen/Qwen4-35B-A3B (BF16) | no verificado (nombre: 35B-A3B) | no disponible | Apache 2.0 | Requiere ~113,7 GB |
-| Otras cuantizaciones de la comunidad | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-COTW-MLX-24GB (B2-C6) | 56,8B totales / 3B activos, 3 bits | No disponible | Apache 2.0 | MLX, Apple Silicon |
+| Qwen/Qwen4-35B-A3B (BF16) | 56,8B totales / 3B activos | No disponible | Apache 2.0 | Requiere 113,7 GB de memoria |
+| Qwen4-35B-A3B-COTW-MLX-24GB (v1 B1_Hot64) | 56,8B totales / 3B activos, 3 bits | No disponible | Apache 2.0 | Version anterior, tag `v1-b1-hot64` |
+
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 3 bits introduce perdida de calidad: el autor reconoce un aumento del 12,2 % en KL teacher-forced en etiquetas think respecto a v1 y un incremento de 0,39 GB en RAM de arranque.
-- El modelo solo declara soporte de ingles; no se garantiza un rendimiento correcto en castellano u otros idiomas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la compresion agresiva; no se han publicado evaluaciones de robustez frente a alucinaciones.
-- Dependencia de hardware muy especifica: solo Apple Silicon con 24 GB+ y macOS arm64; no funciona en CUDA ni en cargadores estandar.
-- El pipeline de inferencia requiere compilar un lector de SSD con clang y usar el script `run.sh`; no es un modelo plug-and-play.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus pesos deben respetar tambien las condiciones de Qwen/Qwen4-35B-A3B.
-- El recuento de parametros no esta verificado y no debe inferirse del tamano de los pesos; la discrepancia entre 35B y 56,8B en la documentacion genera ambiguedad.
-- La fecha de publicacion (diciembre de 2026) y el ecosistema MLX implican que las herramientas de soporte pueden cambiar rapidamente.
+- Solo soporta ingles segun la model card; no hay evidencia de capacidades multilingues.
+- La cuantizacion de 3 bits introduce perdida de calidad: recupera el 47,2% de la brecha de perplejidad combinada frente a BF16, con un KL en etiquetas think un 12,2% superior a la version v1.
+- El modelo base es multimodal pero el pipeline declarado es image-text-to-text; no se documentan capacidades de audio.
+- Riesgo de alulcinacion inherente a modelos de este tamano y a la cuantizacion agresiva; no se reportan evaluaciones de seguridad.
+- Restriccion de hardware: exclusivo para Apple Silicon con MLX; no ejecutable en GPUs NVIDIA ni en CPU x86.
+- El recuento de parametros del repo (35B-A3B) no coincide con el del modelo base citado en la model card (56,8B); el autor indica que el recuento no esta verificado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen puede tener condiciones adicionales no detalladas aqui.
+- El modelo requiere 24 GB de memoria unificada; en Macs de 16 GB no es viable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lazzyfair/Qwen4-35B-A3B-COTW-MLX-24GB
+- Hugging Face: https://huggingface.co/lazzyfair/Qwen4-35B-A3B-COTW-MLX-24GB
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision v1 de respaldo: https://huggingface.co/lazzyfair/Qwen4-35B-A3B-COTW-MLX-24GB/tree/v1-b1-hot64
-- Datasheet PDF (2 paginas): ./assets/COTW-Qwen4-35B-A3B-B2-C6-Datasheet.pdf
-- Informe de cuantizacion B2-C6: ./evals/b2-c6-quantization-report.md
-- Registro de verificacion: ./evals/standalone-verification-log.md
-- Dispatch 01 (vision general): https://research.cotw-comp.com/posts/qwen4-35b-a3b-mlx-24gb/
-- Dispatch 02 (analisis profundo): https://research.cotw-comp.com/posts/qwen4-56b-on-24gb-macbook/
-- Dispatch 03 (historia): https://research.cotw-comp.com/posts/i-never-meant-to-build-a-local-model/
-- Sitio del autor: https://thecodeofthewest.us
-- Instagram del autor: https://www.instagram.com/thecodeofthewest
+- Datasheet PDF: https://huggingface.co/lazzyfair/Qwen4-35B-A3B-COTW-MLX-24GB/blob/main/assets/COTW-Qwen4-35B-A3B-B2-C6-Datasheet.pdf
+- Informe de cuantizacion: https://huggingface.co/lazzyfair/Qwen4-35B-A3B-COTW-MLX-24GB/blob/main/evals/b2-c6-quantization-report.md
+- Logs de verificacion: https://huggingface.co/lazzyfair/Qwen4-35B-A3B-COTW-MLX-24GB/blob/main/evals/standalone-verification-log.md
+- Tag backup v1: https://huggingface.co/lazzyfair/Qwen4-35B-A3B-COTW-MLX-24GB/tree/v1-b1-hot64
+- Dispatch 01: https://research.cotw-comp.com/posts/qwen4-35b-a3b-mlx-24gb/
+- Dispatch 02: https://research.cotw-comp.com/posts/qwen4-56b-on-24gb-macbook/
+- Dispatch 03: https://research.cotw-comp.com/posts/i-never-meant-to-build-a-local-model/
+- Foro mlx-lm: https://github.com/ml-explore/mlx-lm/discussions/2151
+- Web del autor: https://thecodeofthewest.us

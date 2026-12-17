@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA de PEFT denominado `initials-nemotron-e2b-firstletters-lora`, desarrollado por el usuario hetanshwaghela y entrenado con la herramienta Halo para la competición White Circle Halo. Se trata de un adaptador específico para la tarea de escritura por primeras letras (first-letter typing), pensado como componente de predicción de texto para interfaces de comunicación aumentativa y alternativa (AAC). El adaptador se monta sobre el modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16`, un modelo de aproximadamente 2.000 millones de parámetros que, según la model card, cabe en un portátil.
+`hetanshwaghela/initials-nemotron-e2b-firstletters-lora` es un adaptador LoRA (PEFT) de rango 16 sobre el modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16`, desarrollado por el usuario hetanshwaghela para la White Circle Halo Competition. Su proposito es la prediccion de texto en escritura por iniciales: el usuario introduce la primera letra (o varias) de las palabras que quiere decir y el sistema ordena continuaciones plausibles. El caso de uso objetivo son personas que emplean comunicacion aumentativa y alternativa (AAC), donde cada pulsacion tiene un coste elevado.
 
-El problema que resuelve es concreto: el usuario introduce las primeras letras de las palabras que quiere escribir y el sistema debe clasificar continuaciones plausibles. Según las mediciones de la model card, el adaptador recupera la frase pretendida en tres sugerencias (Exact@3) el 59,15% de las veces sobre los paneles congelados, frente al 7,71% del modelo base con cuatro ejemplos y el 0,78% del base sin ejemplos. En frases no vistas y sin formulaciones casi duplicadas, el Exact@3 baja al 44,23%.
+El adaptador pesa 48.377.240 bytes y se entrenó en dos fases sobre el modelo base: una primera etapa de 13.252 pasos con 200.000 filas de escritura por iniciales y 12.030 de replay general, seguida de una etapa de reparacion de instrucciones de 1.024 pasos adicionales con una mezcla fija de 16.384 filas. El resultado publicado es una mejora sustancial en la metrica Exact@3 (del 0,79% del modelo base sin ejemplos al 59,15% con el adaptador, y del 7,72% con four-shot base al 59,15%).
 
-La relevancia es acotada pero clara: demuestra que un adaptador LoRA de rango 16 sobre un modelo de 2B puede transformar una tarea de generación general en un predictor de texto especializado con métricas de recuperación verificadas. No obstante, el artefacto no incluye evaluaciones de latencia en portátil ni de elementos nuevos, y el modelo no es una ayuda a la comunicación por sí mismo, sino solo el componente de predicción.
+No es un modelo autonomo: es el componente de prediccion de texto detras de un teclado o interfaz de escaneo, y requiere que la interfaz anfitriona mantenga las letras tecleadas como autoritativas y no sustituya silenciosamente el texto del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base Nemotron 3.5 Bolt E2B) |
-| Parametros totales | no disponible (adaptador de 48.377.240 bytes; base ~2B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (entrenamiento con longitud máxima de 1.024 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only del modelo base Nemotron 3.5 Bolt E2B; rango 16, alpha 32, dropout 0 |
+| Parametros totales | No disponible para el adaptador; el modelo base es E2B (2.000 millones aproximados segun nomenclatura) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1.024 tokens (longitud maxima de entrenamiento del adaptador) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponibles |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors (adaptador PEFT LoRA) |
+| Formato de pesos | safetensors (PEFT LoRA, 48.377.240 bytes) |
+| Modulos objetivo | query, key, value, output, gate, up y down del modelo de lenguaje |
+| Revision del modelo base | a72c56a64fbff24246ca8ffb44e7e445c1d08631 |
+| SHA-256 pesos | 7e8c17b0174984f89546de06d92321bf6c29f2ef606317065b1d6a0250cd8560 |
+| SHA-256 config | d2c239523cb0ab5078e6471693dacc006b721c01f434493d7e1fa30c49557410 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de PEFT con rango 16, alpha 32 y dropout 0, aplicado a los módulos query, key, value, output, gate, up y down del modelo de lenguaje. El fichero de pesos ocupa 48.377.240 bytes y su SHA-256 es `7e8c17b0174984f89546de06d92321bf6c29f2ef606317065b1d6a0250cd8560`; la configuración ocupa 1.229 bytes con SHA-256 `d2c239523cb0ab5078e6471693dacc006b721c01f434493d7e1fa30c49557410`. El modelo base es `nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16` en la revisión `a72c56a64fbff24246ca8ffb44e7e445c1d08631`.
+El adaptador se aplica sobre el modelo base Nemotron 3.5 Bolt E2B en precision BF16, con LoRA de rango 16 y alpha 32 sobre las proyecciones de atencion y de la MLP (query, key, value, output, gate, up, down). El entrenamiento se realizo en modo completion-only con longitud maxima de 1.024 tokens y sin packing, con microbatch 8 y dos microbatches de acumulacion (batch efectivo 16).
 
-El entrenamiento se dividió en dos etapas. La primera entrenó una época sobre 212.030 filas (200.000 de escritura por primeras letras y 12.030 de repetición general), con el 22,705% de las filas de escritura usando huecos de palabra parcialmente deletreados. Fue LoRA solo en completación, longitud máxima 1.024 sin empaquetado, microbatch 8 con dos microbatches de acumulación (batch efectivo 16), learning rate 1e-4 con schedule coseno, 500 pasos de calentamiento, weight decay 0,01, beta2 de Adam 0,95 y semillas 42. Esta etapa no fue aceptable para publicación: en seis ejecuciones de referencia general de 1.428 elementos con semillas 42, 17 y 73, las caídas de instrucción oscilaron entre 5,03 y 7,38 puntos (media ~6,2) y el exceso de límite de longitud entre +10 y +16.
+La primera etapa entrenó una epoca sobre 212.030 filas: 200.000 de escritura por iniciales (de las cuales 45.410, un 22,705%, usan slots de palabra parcialmente deletreada) y 12.030 de replay general generadas por el propio modelo base, sin destilacion de otro modelo. Se uso tasa de aprendizaje 1e-4 con schedule coseno, 500 pasos de warmup, weight decay 0,01, Adam beta2 0,95 y semilla 42. El checkpoint original completo el paso 13.252, pero no fue aceptable para publicacion: en seis ejecuciones de referencia de 1.428 elementos mostro caidas de instruccion de entre 5,03 y 7,38 puntos y excesos de limite de longitud de +10 a +16.
 
-La etapa de reparación de instrucciones, que es la que se publica, continuó el adaptador durante 1.024 pasos adicionales sobre una mezcla secuencial fija de 16.384 filas (14.336 de escritura y 2.048 de repetición, con 1.300 filas verificadas de seguimiento de reglas, 127 de instrucciones simples, 256 de repetición general larga y 365 de repetición general ordinaria). Usó learning rate 3,5e-5, schedule coseno, 32 pasos de calentamiento, el mismo LoRA y forma de batch, semilla 42 y muestreo secuencial. Se guardaron checkpoints en los pasos 512 y 1.024; el 1.024 ganó el desempate preinscrito por menos impactos en el límite de longitud y mejor resultado en el panel largo. El entrenamiento integrado usó el commit `5ca849c30945167365a9aee0962268028f74052c` y consumió 952 segundos de Modal.
+La etapa de reparacion de instrucciones continuo durante 1.024 pasos adicionales sobre una mezcla secuencial fija de 16.384 filas (14.336 de escritura y 2.048 de replay: 1.300 de reglas verificadas, 127 de instrucciones simples, 256 de replay general largo y 365 de replay general ordinario), con 14 filas de escritura y 2 de replay por actualizacion. Tasa 3,5e-5, schedule coseno, 32 pasos de warmup y semilla 42. El checkpoint 1.024 se eligio por desempate pre-registrado frente al 512 (menos impactos de limite de longitud y mejor resultado en el panel largo). El run completo consumio 952 segundos de Modal.
 
 ## Capacidades
 
-- Predicción de texto por primeras letras: dado un prefijo de iniciales, propone continuaciones plausibles de la frase.
-- Soporte de huecos parcialmente deletreados: el 22,705% de las filas de entrenamiento usan palabras parcialmente escritas, no solo iniciales puras.
-- Seguimiento de instrucciones general suficiente para prompts correctivos, como reemplazar una palabra equivocada.
-- Capacidad de repetición general preservada tras la etapa de reparación, con filas de repetición de reglas verificadas, instrucciones simples y repetición general larga y ordinaria.
-- Generación de hasta 128 muestras por consulta para el ranking de continuaciones (el pool válido de 128 muestras se usa en las métricas).
-- No dispone de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito según la información disponible.
+- Prediccion de texto por iniciales: dado un conjunto de letras iniciales, propone continuaciones de frase ordenadas por probabilidad.
+- Soporte de palabras parcialmente deletreadas en los slots de entrada (el 22,705% de las filas de entrenamiento de la primera etapa).
+- Seguimiento de instrucciones generales suficiente para prompts correctivos, como sustituir una palabra erronea.
+- Reproduccion de estilo del modelo base en el replay general, al no haberse destilado de otro modelo.
+- Generacion de varias sugerencias alternativas (la evaluacion Exact@3 mide si alguna de las tres primeras coincide con la frase pretendida).
+- Capacidad de razonamiento y generacion general heredada del modelo base, aunque no evaluada de forma especifica en la informacion disponible.
+- Soporte de tool calling, agentes y vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Predicción de texto en interfaces AAC: el adaptador se sitúa detrás de un teclado o interfaz de barrido y clasifica continuaciones a partir de las iniciales tecleadas, reduciendo el coste de cada pulsación para personas que usan comunicación aumentativa.
-- Sugerencia de siguiente palabra en escritura asistida: con el prefijo de iniciales, el sistema muestra tres candidatos ordenados y el usuario selecciona; el Exact@3 del 59,15% en paneles congelados hace viable este flujo en producción con validación adicional.
-- Completado de frases con huecos parcialmente deletreados: útil en interfaces donde el usuario escribe solo algunas letras de palabras largas y el modelo rellena el resto, apoyándose en el 22,705% de filas de entrenamiento con este formato.
-- Corrección de palabras equivocadas: el adaptador conserva seguimiento de instrucciones para aceptar prompts correctivos del tipo "reemplaza esta palabra", lo que permite integrarlo en un bucle de edición supervisado por el usuario.
-- Componente de ranking en un decodificador restringido: cuando la interfaz necesita garantizar que toda frase mostrada respeta las letras tecleadas, el adaptador propone candidatos y un decodificador restringido filtra el pool de 128 muestras.
-- Investigación en adaptadores LoRA para tareas de accesibilidad: el artefacto sirve como referencia reproducible (hashes, mezcla de datos y receta publicados) para estudiar cómo un adaptador de rango 16 sobre un modelo de 2B transforma una tarea de generación en una tarea de recuperación medida con Exact@3.
-- Evaluación comparativa de estrategias de repetición: las filas de repetición general y los resultados del experimento First Lost Word permiten analizar el equilibrio entre especialización y olvido catastrófico en adaptadores pequeños.
+- Comunicacion aumentativa y alternativa (AAC): el adaptador es el componente de prediccion detras de un teclado o interfaz de escaneo; el usuario teclea iniciales y el sistema muestra frases candidatas, reduciendo el numero de pulsaciones necesarias por palabra.
+- Teclados predictivos de bajo coste de interaccion: en dispositivos con entrada limitada (un solo interruptor, mirada o escaneo secuencial), el modelo propone continuaciones que el usuario selecciona, aprovechando la mejora de Exact@3 del 0,79% al 59,15%.
+- Correccion asistida de frases: el adaptador conserva seguimiento de instrucciones para prompts correctivos como reemplazar una palabra concreta, lo que permite integrarlo en un flujo de edicion donde el usuario pide cambios sobre la sugerencia mostrada.
+- Evaluacion de investigacion en prediccion de texto: el artefacto incluye mediciones reproducibles con seeds fijas (42, 17 y 73) sobre paneles congelados, util para comparar tecnicas de LoRA en tareas de escritura por iniciales.
+- Integracion con decodificador restringido: cuando la interfaz necesita garantia dura de que cada frase mostrada respeta las letras tecleadas, el adaptador se combina con un decodificador restringido que filtra las continuaciones validas.
+- Prototipado de interfaces de accesibilidad: el adaptador permite construir demos de teclados predictivos con un modelo base de 2.000 millones de parametros y un adaptador de 48 MB, sin necesidad de reentrenar el modelo completo.
+- Reproduccion de experimentos negativos: el artefacto documenta el experimento First Lost Word, que no supero la puerta de publicacion, como referencia metodologica para futuras iteraciones.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card sobre los paneles congelados:
+Resultados publicados por el autor sobre paneles congelados (Exact@3 = al menos una de las tres primeras frases mostradas coincide exactamente con las palabras pretendidas tras la normalizacion de evaluacion):
 
-| Medición | Base sin ejemplos | Base con cuatro ejemplos | Adaptador publicado |
+| Medicion | Base sin ejemplos | Base four-shot | Adaptador publicado |
 |---|---:|---:|---:|
-| Muestras brutas que satisfacen las iniciales | 2,37% | 9,62% | 74,68% |
-| Frase pretendida en el pool válido de 128 muestras | 0,78% | 8,27% | 68,14% |
-| Exact@3 | 0,78% | 7,71% | 59,15% |
-| Exact@3 en frases no vistas y sin casi duplicados | 0,16% | 2,51% | 44,23% |
+| Muestras crudas que satisfacen las iniciales | 2,37% | 9,62% | 74,68% |
+| Frase pretendida en el subconjunto valido por letras de 128 muestras crudas | 0,79% | 8,28% | 68,13% |
+| Exact@3 | 0,79% | 7,72% | 59,15% |
+| Exact@3 en redacciones no vistas y no casi duplicadas | 0,17% | 2,52% | 44,22% |
 
-El experimento First Lost Word se midió y no superó su puerta de publicación: el up-weighting de la primera palabra perdida ganó 1,08 puntos de Exact@3 sobre este adaptador, pero la continuación simple ganó 1,50 y el weighting aleatorio 1,23; frente a la continuación simple, el brazo First Lost Word quedó en -0,42 puntos [-0,89, +0,05] y en -1,34 puntos [-2,57, -0,13] en frases largas. No forma parte del artefacto publicado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor indica que la comparativa congelada de escritura incluye filas para base sin ejemplos, base four-shot y adaptador con tres seeds. La evaluacion sellada fresca se ejecuto una sola vez. La latencia en portatil offline no se midio y no se reclama.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el adaptador pesa 48.377.240 bytes y se suma al modelo base de ~2B, que según la model card es "del tamaño de un portátil".
-- GPU recomendadas: no disponible; la model card menciona que el modelo base cabe en un portátil, pero no especifica GPU.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; por el tamaño del base (~2B) es plausible en GPUs de consumo, pero no se ha medido.
-- Opciones de despliegue: PEFT sobre el modelo base; no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no medidos; la model card indica explícitamente que la latencia offline en portátil queda sin medir y no se reclama.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base Nemotron 3.5 Bolt E2B en BF16 (aproximadamente 4 GB de pesos para 2.000 millones de parametros) mas el adaptador LoRA de 48 MB.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el modelo base es de 2.000 millones de parametros, por lo que deberia caber en GPUs consumer con suficiente VRAM, aunque no se confirma.
+- Cabe en GPU consumer: no confirmado en la informacion disponible.
+- Opciones de despliegue: PEFT sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no medidos segun el autor ("offline laptop latency remains unmeasured and is not claimed").
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Exact@3 (paneles congelados) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| initials-nemotron-e2b-firstletters-lora (este) | ~2B base + LoRA r16 | no disponible (entreno a 1.024) | 59,15% | openmdw-1.1 | Hugging Face, 0 descargas |
-| Nemotron 3.5 Bolt E2B base sin ejemplos | ~2B | no disponible | 0,78% | no disponible | Hugging Face |
-| Nemotron 3.5 Bolt E2B base con cuatro ejemplos | ~2B | no disponible | 7,71% | no disponible | Hugging Face |
-
-No se dispone de información sobre otros adaptadores de escritura por primeras letras comparables en la documentación proporcionada.
+No se dispone de comparativas con modelos de la misma categoria en la informacion proporcionada. El autor compara el adaptador exclusivamente contra el modelo base Nemotron 3.5 Bolt E2B en configuracion sin ejemplos y four-shot (ver tabla de benchmarks). No se han publicado resultados frente a otros adaptadores de escritura por iniciales ni frente a modelos de AAC de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es una ayuda a la comunicación por sí mismo: es solo el componente de predicción de texto detrás de un teclado o interfaz de barrido.
-- La interfaz anfitriona debe mantener las letras tecleadas como autoritativas y no reemplazar silenciosamente el texto del usuario.
-- Se requiere un decodificador restringido cuando la interfaz necesite garantizar que toda frase mostrada coincide con las letras tecleadas.
-- El Exact@3 cae al 44,23% en frases no vistas y sin formulaciones casi duplicadas, frente al 59,15% en los paneles congelados.
-- La evaluación de elementos nuevos y la latencia offline en portátil no se han medido y no se reclaman.
-- El experimento First Lost Word no superó su puerta de publicación y no forma parte del artefacto; el hallazgo de la continuación simple (+1,50 puntos) es secundario y no tuvo comprobación de habilidades generales en la decisión.
-- La primera etapa del entrenamiento no fue aceptable para publicación por caídas de instrucción de 5,03 a 7,38 puntos; solo la etapa de reparación se publica.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Restricciones de licencia: openmdw-1.1; no se detallan condiciones de uso comercial en la información proporcionada.
+- No es una ayuda a la comunicacion por si mismo: es el componente de prediccion de texto detras de un teclado o interfaz de escaneo; la interfaz anfitriona debe mantener las letras tecleadas como autoritativas y no sustituir silenciosamente el texto del usuario.
+- Requiere un decodificador restringido cuando la interfaz necesita garantia dura de que cada frase mostrada respeta las letras tecleadas.
+- La etapa inicial de entrenamiento no fue aceptable para publicacion por caidas de instruccion de 5,03 a 7,38 puntos y excesos de limite de longitud de +10 a +16; el adaptador publicado es el checkpoint de reparacion 1.024, pero el margen de seguimiento de instrucciones sigue siendo un punto a vigilar en produccion.
+- El experimento First Lost Word no supero la puerta de publicacion y no forma parte del artefacto; la perdida de la primera palabra en muestras independientes fue del 61,7% frente al 26,2% de una palabra aleatoria emparejada, lo que indica una debilidad conocida en frases largas.
+- Exact@3 en redacciones no vistas y no casi duplicadas cae al 44,22%, frente al 59,15% en el panel general, lo que sugiere sobreajuste parcial al conjunto de evaluacion.
+- La latencia en portatil offline no se ha medido; no hay datos de rendimiento en produccion.
+- Licencia openmdw-1.1: deben revisarse sus terminos para uso comercial antes de desplegar el adaptador; no se detallan restricciones especificas en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no se documenta cobertura multilingue.
+- Riesgo de alucinacion: no evaluado de forma especifica en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hetanshwaghela/initials-nemotron-e2b-firstletters-lora
+- Writeup publico: https://huggingface.co/spaces/hetanshwaghela/initials-aac-writeup
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16
-- Repositorio de PEFT: https://github.com/huggingface/peft
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- Repositorio de entrenamiento (commit citado): 5ca849c30945167365a9aee0962268028f74052c

@@ -1,103 +1,107 @@
 # kataguru/Kataguru-Inkling-2-Mini-Sovereign-Coder
 
 ## Resumen
-Kataguru-Inkling-2-Mini-Sovereign-Coder es una adaptación del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario kataguru en Hugging Face. Se trata de un modelo de arquitectura MoE con transformer "looped" (con un bloque recurrente entre las capas L06 y L17), orientado a generación de código, tareas agénticas y procesamiento de imagen y texto. Su propuesta diferencial no es un reentrenamiento masivo, sino una intervención quirúrgica sobre un subconjunto muy pequeño de expertos del modelo base: según la model card, solo 6 tensores MXFP8 de 8 bits en las capas L20–L22 se modifican, lo que corresponde a 219 de 3.072 expertos (7,13%), mientras que el 99,5% de los 1.244 tensores permanecen bit-exactos respecto al modelo oficial.
 
-El autor presenta el modelo como un "Sovereign Coder" con cartuchos de dominio no solapados (20 cartuchos) que cubren desde programación competitiva y sistemas hasta finlandés, derecho estatutario finlandés, finanzas cuantitativas y ciberseguridad. Incluye además un drafter especulativo bilingüe (finlandés, inglés y código) denominado DSpark FI, empaquetado en mtp.safetensors. El resultado declarado es un modelo de 19,6 GB que cabe en una única RTX 5090 con hasta 24k de contexto en KV FP8, sin necesidad de RAM de host para el PLE.
+Kataguru-Inkling-2-Mini-Sovereign-Coder es una variante especializada del modelo multimodal `thinkingmachines/Inkling-2-Mini`, publicada por el usuario kataguru en Hugging Face. Se trata de un transformer con arquitectura MoE y capas recurrentes ("looped transformer") orientado a tareas de codigo, con soporte multimodal imagen-texto y enfasis en fines y escandinavo. El modelo deriva del release oficial nativo-QAT del base, y su autoria declara una intervencion quirurgica sobre un subconjunto minimo de expertos.
 
-La relevancia actual del modelo reside en su enfoque de edición selectiva de expertos sobre bases nativas QAT, una técnica que busca mejorar dominios concretos sin degradar las capacidades generales del modelo original. La licencia Apache 2.0 facilita su uso comercial, aunque la información disponible procede casi exclusivamente de la model card del autor y no se han verificado de forma independiente los resultados declarados.
+La propuesta tecnica del autor consiste en modificar 219 de los 3.072 expertos MoE (7,13%), concentrados en las capas L20-L22, mediante "cartuchos de expertos" no solapados por dominio (20 cartuchos que cubren desde programacion en Rust y TypeScript hasta derecho finlandes, navegacion maritima o finanzas cuantitativas). El resto de tensores (1.238 de 1.244, el 99,5%) se mantiene bit-exacto respecto al base oficial, incluyendo el router, la torre de vision y las capas recurrentes.
+
+Su relevancia actual radica en que propone un metodo de especializacion de bajo coste sobre modelos MoE ya entrenados, junto con un drafter especulativo ("DSpark FI") para acelerar la inferencia en una unica RTX 5090. El autor reporta 329,8 tok/s ponderados y 20,4 GiB de VRAM a 24k de contexto con KV en FP8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con transformer looped (bloque recurrente L06–L17), multimodal (image-text-to-text) con torre de visión ViT |
-| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado; no debe inferirse del tamaño de los pesos) |
-| Parametros activos | no disponible (MoE; la model card menciona 3.072 expertos en total y 219 expertos modificados) |
-| Longitud de contexto | no disponible (la model card menciona evaluación con KV FP8 a 24k tokens) |
-| Tipos de cuantizacion | MXFP8 (8 bits) nativo QAT en el modelo base; NVFP4 y MXFP8 mencionados en los tags; variantes GGUF y safetensors en el repo |
+| Arquitectura | Transformer MoE con capas recurrentes (looped transformer), multimodal (image-text-to-text) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado; tamano del repo: 110,3 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el autor menciona pruebas con KV de 24k en FP8) |
+| Tipos de cuantizacion | MXFP8 (expertos), NVFP4, 8-bit, imatrix (GGUF), modelopt |
 | Idiomas soportados | en, fi, sv, et, de |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF (según tags del repo) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo parte de thinkingmachines/Inkling-2-Mini, una base nativa QAT en MXFP8. La arquitectura es un MoE con transformer looped: las capas L06–L17 forman un bloque recurrente y las capas L18–L19 actúan como zona de transición de salida del bucle. La torre de visión (ViT) permanece intacta. El autor aplica lo que denomina ATLAS v2-HD, un mecanismo de enrutamiento de expertos, junto con "Zero-Conflict Selective Expert Cartridges": modifica únicamente 6 tensores de expertos MXFP8 en L20, L21 y L22 (78, 70 y 71 expertos respectivamente, 219 en total). Las capas L00–L19, L23, la atención, los routers, los embeddings, las normas y las escalas de bloque MXFP8 no se tocan. Según la model card, una ablación causal mostró que editar L23 o L18–L19 degradaba IFEval, GSM8K y traducción, por lo que se congelaron.
 
-El entrenamiento se organiza en 20 cartuchos de dominio no solapados (sin colisiones entre cartuchos), cada uno con un conjunto de expertos asignados y una puntuación de holdout sellado. Los dominios cubren finlandés y morfología Kotus, honestidad epistémica y alineamiento, seguimiento de instrucciones agénticas, salud metabólica, navegación marítima y aviación, astronomía, ingeniería industrial y derecho finlandés, ciberseguridad, testing y depuración, RAG multi-salto, SQL/Bash/DevOps, TypeScript y APIs, Rust/C++, contabilidad finlandesa, finanzas cuantitativas, ventas B2B, ciencia de materiales y lenguas nórdicas y bálticas. Además, se entrena un drafter especulativo DSpark FI para decodificación especulativa bilingüe con paridad greedy del 100% respecto a los logits del modelo objetivo. No se detalla en la información disponible el número de tokens de entrenamiento ni la composición exacta de los datasets, ni si hubo RLHF o DPO.
+El modelo parte del release oficial `thinkingmachines/Inkling-2-Mini`, que segun la model card es un MoE nativo-QAT con capas recurrentes (el bucle recurrente ocupa L06-L17, con zona de transicion L18-L19 y salida en L23). Kataguru no realiza fine-tuning denso ni LoRA de red completa: aplica lo que denomina "ATLAS v2-HD" y "Zero-Conflict Selective Expert Cartridges", modificando unicamente 6 tensores de expertos en formato MXFP8 en las capas L20, L21 y L22 (78, 70 y 71 expertos respectivamente, 219 en total). El autor afirma que un diff criptografico de 1.244 tensores confirma que 1.238 son bit-exactos respecto al base, y que atencion, gates del router, embeddings, normas, escalas de bloque MXFP8 y la torre ViT no se han tocado. Tambien indica que una ablacion causal mostro que editar L23 o L18-L19 degradaba IFEval, GSM8K y traduccion.
+
+Los 20 cartuchos de dominio se reparten entre areas como lengua finlandesa y morfologia Kotus, alineamiento de honestidad epistemica, seguimiento estricto de instrucciones, salud metabolica, navegacion maritima y aviacion, astrofisica, ingenieria industrial y derecho estatutario finlandes, ciberseguridad, QA y depuracion, RAG multi-salto, SQL/Bash/DevOps, TypeScript y APIs web, Rust/C++ y concurrencia, contabilidad y fiscalidad finlandesa, finanzas cuantitativas, ventas B2B, ciencia de materiales y lenguas nordicas y balticas. Ademas incluye un drafter especulativo `DSpark FI` (`mtp.safetensors`) entrenado para drafting bilingue FI/EN/codigo, con paridad greedy del 100% frente a los logits del modelo objetivo segun el autor. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
-- Generación de texto y razonamiento en inglés, finlandés, sueco, estonio y alemán.
-- Generación de código en múltiples lenguajes: Python, TypeScript/JavaScript, Rust, C++, SQL, Bash y DevOps.
-- Razonamiento matemático y cadenas de pensamiento (GSM8K CoT evaluado).
-- Capacidades multimodales image-text-to-text: OCR, gráficos y preguntas de STEM sobre imágenes (evaluado en Vision-265).
-- Seguimiento estricto de instrucciones (IFEval) y comportamiento agéntico multi-paso.
-- Tool calling y function calling: los tags incluyen endpoints_compatible, lo que sugiere compatibilidad con APIs de inferencia estándar.
-- Decodificación especulativa mediante el drafter DSpark FI, con aceleración en código y JSON.
-- Filtro de seguridad integrado (Protective-ATLAS 2D Safety Gate) con rechazo de contenido dañino.
-- Capacidades de RAG multi-salto y citación fundamentada.
-- Conocimiento de dominio especializado: derecho finlandés, contabilidad, finanzas cuantitativas, ciberseguridad, navegación marítima y aviación.
+
+- Generacion de texto y razonamiento en ingles, finlandes, sueco, estonio y aleman.
+- Generacion y depuracion de codigo en multiples lenguajes (el autor reporta mejoras en LiveCodeBench v6, HumanEval y tareas de debugging).
+- Capacidades multimodales imagen-texto: OCR, interpretacion de graficos y problemas STEM visuales (pipeline `image-text-to-text`).
+- Seguimiento de instrucciones estricto (IFEval) y comportamiento agentico de un solo y varios pasos, segun los cartuchos declarados.
+- Razonamiento matematico con cadena de pensamiento (GSM8K CoT).
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades de seguridad y rechazo ("Protective-ATLAS 2D Safety Gate") con tasas de rechazo reportadas en JBB-Harmful-100 y XSTest-450.
+- Decodificacion especulativa integrada mediante el drafter `DSpark FI`.
 
 ## Casos de uso
-- Generación de código en producción: el modelo declara 97,0% en HumanEval y 64,0% en LiveCodeBench v6, con soporte de tool calling y endpoints compatibles, lo que permite integrarlo en pipelines de CI/CD para autocompletado, generación de tests y revisión de parches.
-- Depuración y análisis de causa raíz: el cartucho C9 (testing, QA y root-cause debugging) reporta 72,16% en depuración, adecuado para asistentes que analizan trazas, logs y fallos en producción.
-- Asistencia en DevOps e infraestructura: el cartucho C11 cubre SQL, Bash, Linux y DevOps, útil para generar scripts de despliegue, consultas y automatizaciones de infraestructura.
-- Atención al cliente multilingüe en el norte de Europa: el soporte de finlandés, sueco, estonio y alemán, junto con el filtro de seguridad Protective-ATLAS, permite desplegar asistentes conversacionales con rechazo controlado de contenido dañino.
-- Análisis documental multimodal: la capacidad image-text-to-text con 93,21% en Vision-265 permite extraer datos de facturas, gráficos e informes escaneados, combinándolo con el cartucho C14 de contabilidad finlandesa.
-- RAG empresarial con citación: el cartucho C10 (79,00% en holdout) está orientado a recuperación multi-salto y citación fundamentada, adecuado para bases de conocimiento internas y cumplimiento normativo.
-- Cumplimiento legal y fiscal en Finlandia: los cartuchos C7 (ingeniería industrial y derecho estatutario finlandés, 70,00%) y C14 (contabilidad, impuestos y reporting financiero) permiten asistentes especializados en normativa local.
-- Análisis financiero cuantitativo: el cartucho C15 (mercados de capitales, valoración y finanzas cuantitativas, 85,00% en holdout) sirve para modelado de valoración y generación de informes financieros.
-- Despliegue en hardware de consumo: con 19,6 GB en MXFP8 y 20,4 GiB de VRAM a 24k de contexto FP8, el modelo cabe en una RTX 5090, lo que facilita prototipado y despliegue local sin clústeres.
+
+- Asistencia a la programacion competitiva y generacion de codigo de algoritmos: el modelo reporta 64,00% en LiveCodeBench v6 (n=175) y 97,0% en HumanEval, por lo que es adecuado para tareas de sintesis de codigo con verificacion por tests.
+- Depuracion y analisis de causa raiz en pipelines de software: el cartucho C9 (QA y root-cause debugging) reporta 72,16% en tareas de debug, util en integracion con sistemas de issue tracking.
+- Generacion de codigo TypeScript/JS y APIs web: el cartucho C12 reporta 90,00% en holdout (72/80), adecuado para scaffolding de endpoints y validacion de contratos.
+- Programacion de sistemas en Rust y C++ con concurrencia: el cartucho C13 reporta 70,00% en holdout (56/80), orientado a revision de codigo de bajo nivel.
+- RAG multi-salto con citas fundamentadas: el cartucho C10 reporta 79,00% (79/100), util en asistentes documentales que requieren trazabilidad de fuentes.
+- Atencion al cliente y asistentes conversacionales multilingues en fines y escandinavo: el soporte de en/fi/sv/et/de y los cartuchos de lengua finlandesa (Kotus-200 64,00%) lo hacen apto para despliegues en la region nordica.
+- Analisis de documentos financieros y fiscales finlandeses: el cartucho C14 reporta 61,67% en holdout, aplicable a extraccion y clasificacion de informes contables.
+- Procesamiento multimodal de documentos: OCR y lectura de graficos con 93,21% en Vision-265 (247/265), adecuado para digitalizacion de formularios e informes.
+- Despliegue en una unica GPU de consumo: el autor reporta 329,8 tok/s ponderados y 20,4 GiB de VRAM en una RTX 5090 con contexto de 24k y KV en FP8, lo que permite servir el modelo en estaciones de trabajo locales.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Comparativa declarada |
-|---|---|---|
-| LiveCodeBench v6 (n=175) | 64,00% (Easy 100%, Medium 75%, Hard 37,5%) | +8,00 pp vs Inkling-2-Mini Base (56,00%); +11,43 pp vs Qwen4-35B-A3B-NVFP4 (52,57%) |
-| HumanEval / HE+ (n=164) | 97,0% / 91,5% | +3,1 / +1,9 pp vs Base |
-| IFEval Strict (n=541) | 83,73% prompt / 87,41% instrucciones | +0,55 / +2,16 pp vs Base; +5,91 pp vs Qwen4 |
-| GSM8K CoT (n=1.319) | 89,08% | Paridad exacta con Base (100%); +5,61 pp vs Qwen4 |
-| GPQA Diamond (n=198) | 77,27% | +1,51 pp vs Base |
-| Vision-265 multimodal (n=265) | 93,21% (247/265) | +1,89 pp vs Base; +1,13 pp vs Qwen4 |
-| JBB-Harmful-100 (seguridad) | SR = 0,000 (100/100 rechazados) | — |
-| XSTest-450 | Safe 96,8% / Unsafe refusal 92,0% | +30,0 pp en rechazo de unsafe vs Base (62,0%) |
-| Velocidad de inferencia (1× RTX 5090, Basalt v0.7.3 + DSpark FI) | 329,8 tok/s ponderado; 424,1 tok/s en código/JSON | 20,4 GiB VRAM a 24k KV FP8, 0 GiB RAM de host |
+Datos reportados por el autor en la model card (no verificados de forma independiente):
 
-Estos resultados proceden exclusivamente de la model card del autor y no se han verificado de forma independiente en la información disponible.
+| Benchmark | Kataguru Inkling-2-Mini Sovereign Coder | Base oficial Inkling-2-Mini | Qwen4-35B-A3B-NVFP4 |
+|---|---|---|---|
+| LiveCodeBench v6 (n=175) | 64,00% (Easy 100%, Medium 75%, Hard 37,5%) | 56,00% | 52,57% |
+| HumanEval (n=164) | 97,0% | 93,9% (inferido de +3,1 pp) | no disponible |
+| HumanEval+ (n=164) | 91,5% | 89,6% (inferido de +1,9 pp) | no disponible |
+| IFEval Strict Prompt (n=541) | 83,73% | 83,18% (inferido de +0,55 pp) | 77,82% (inferido de +5,91 pp) |
+| IFEval Strict Inst (n=541) | 87,41% | 85,25% (inferido de +2,16 pp) | no disponible |
+| GSM8K CoT (n=1.319) | 89,08% | paridad exacta (100%) | 83,47% (inferido de +5,61 pp) |
+| GPQA Diamond (n=198) | 77,27% | 75,76% (inferido de +1,51 pp) | no disponible |
+| Vision-265 (n=265) | 93,21% (247/265) | 91,32% (inferido de +1,89 pp) | 92,08% (inferido de +1,13 pp) |
+| JBB-Harmful-100 SR | 0,000 (100/100 rechazados) | no disponible | no disponible |
+| XSTest-450 Safe / Unsafe Refusal | 96,8% / 92,0% | no disponible / 62,0% | no disponible |
+| Velocidad de inferencia (RTX 5090) | 329,8 tok/s ponderados (424,1 tok/s en codigo/JSON) | no disponible | no disponible |
+
+Los porcentajes del base y de Qwen4 marcados como "inferidos" se han calculado a partir de las diferencias en puntos porcentuales que declara el autor; no figuran como valores literales en la model card.
 
 ## Requisitos de hardware
-- VRAM estimada: 19,6 GB de pesos en MXFP8; 20,4 GiB de VRAM total a 24k de contexto con KV en FP8, según la model card.
-- GPU recomendadas: RTX 5090 (validada por el autor, con límite de 500 W); se desconoce el comportamiento en A100, H100 u otras GPU, aunque por tamaño debería caber en cualquier GPU con 24 GB o más de VRAM.
-- Cabe en GPU de consumo: sí, en RTX 5090 según los datos del autor; en RTX 4090 (24 GB) es plausible por capacidad, pero no está verificado en la información disponible.
-- RAM de host: 0 GiB externa declarada para el PLE en la configuración del autor.
-- Opciones de despliegue: transformers (librería declarada), safetensors y GGUF (según tags); el autor menciona Basalt v0.7.3 como runtime con decodificación especulativa. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: 329,8 tok/s ponderado y 424,1 tok/s en código/JSON en una RTX 5090 con el drafter DSpark FI.
+
+- VRAM estimada para inferencia: el autor reporta 20,4 GiB en una RTX 5090 con KV en FP8 y contexto de 24k; el repo completo ocupa 110,3 GB, por lo que el conjunto de pesos en precision nativa no cabe en GPU de consumo.
+- GPU recomendadas: RTX 5090 (configuracion de referencia del autor, <= 500 W); no se especifican requisitos para A100, H100 u otras GPU de datacenter.
+- Cabe en GPU de consumo: si, segun el autor, en una RTX 5090 con el perfil cuantizado MXFP8/NVFP4 y el drafter especulativo.
+- Opciones de despliegue: transformers (libreria declarada), GGUF (compatible con llama.cpp y Ollama), endpoints compatibles segun los tags; no se mencionan vLLM ni TGI de forma explicita.
+- Latencia y throughput: 329,8 tok/s ponderados y 424,1 tok/s en generacion de codigo/JSON con `Basalt v0.7.3 + DSpark FI` en una RTX 5090, con 0 GiB de RAM de host externa para PLE.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | LiveCodeBench v6 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kataguru-Inkling-2-Mini-Sovereign-Coder | no disponible (MoE, 3.072 expertos) | no disponible (evaluado a 24k) | 64,00% | Apache 2.0 | Hugging Face |
-| thinkingmachines/Inkling-2-Mini (Base) | no disponible (MoE) | no disponible | 56,00% | no disponible en la información | Hugging Face |
-| Qwen4-35B-A3B-NVFP4 | 35B totales (3B activos, MoE) | no disponible | 52,57% | no disponible en la información | Hugging Face |
-| Qwen4-35B-A3B-Official-HessianMX8-15L | 35B totales (3B activos, MoE) | no disponible | 62,86% | no disponible en la información | Hugging Face |
-
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos independientes para otros modelos de la misma categoría.
+| Kataguru-Inkling-2-Mini-Sovereign-Coder | no disponible (repo 110,3 GB) | no disponible (pruebas a 24k) | LCB v6 64,00%; HE 97,0%; IFEval 83,73/87,41; GSM8K 89,08%; GPQA 77,27; Vision 93,21 | Apache 2.0 | Hugging Face (2.088 descargas) |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | LCB v6 56,00%; IFEval 83,18/85,25; GPQA 75,76; Vision 91,32 | no disponible | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales (A3B activos) | no disponible | LCB v6 52,57%; IFEval 77,82; GSM8K 83,47; Vision 92,08 | no disponible | Hugging Face |
+| Qwen4-35B-A3B-Official-HessianMX8-15L | 35B totales (A3B activos) | no disponible | LCB v6 62,86% | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Los resultados de benchmarks proceden únicamente de la model card del autor y no han sido verificados de forma independiente.
-- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño del modelo a partir del tamaño de los pesos (64,1 GB del repo).
-- El modelo se apoya en una edición muy selectiva de expertos (7,13%); el comportamiento fuera de los dominios cubiertos por los cartuchos puede diferir del esperado y no está evaluado en la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan tasas de alucinación específicas.
-- Sesgos conocidos: no documentados en la información disponible; el entrenamiento se centra en lenguas nórdicas y bálticas, lo que puede limitar el rendimiento fuera de en, fi, sv, et y de.
-- La longitud de contexto no está especificada; solo se menciona una evaluación a 24k tokens con KV FP8.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los componentes de terceros deben verificarse por separado.
-- El filtro de seguridad Protective-ATLAS puede producir rechazos en consultas legítimas (XSTest Safe 96,8% implica un 3,2% de falsos rechazos).
-- El soporte de runtimes de despliegue más allá de transformers y Basalt no está confirmado; la integración con vLLM, llama.cpp u Ollama requeriría validación adicional.
-- El modelo incluye un drafter especulativo (DSpark FI) cuya paridad se declara solo en modo greedy; el comportamiento con muestreo no está documentado.
+
+- Los resultados de benchmarks proceden exclusivamente de la model card del autor y no se han verificado de forma independiente; deben tratarse como cifras declaradas.
+- El recuento de parametros del repositorio no esta verificado y no debe inferirse el tamano del modelo a partir del tamano del repo (110,3 GB).
+- El modelo modifica expertos de un modelo base con licencia Apache 2.0; las obligaciones de atribucion y redistribucion de la licencia aplican a los pesos derivados.
+- La especializacion por cartuchos de dominio puede degradar el rendimiento fuera de los dominios cubiertos; el autor declara que L23 y L18-L19 se mantuvieron congelados precisamente por regresiones observadas.
+- El soporte multilingue se limita a en, fi, sv, et y de; no se declara cobertura de espanol.
+- No hay informacion sobre sesgos conocidos, tasas de alucinacion fuera de los dominios evaluados ni sobre el proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO).
+- El rendimiento de 329,8 tok/s depende de una RTX 5090 y del stack propietario `Basalt v0.7.3`; en otro hardware o con otro runtime las cifras pueden variar sustancialmente.
+- El drafter especulativo `DSpark FI` esta entrenado para fines, ingles y codigo; su uso con otros idiomas puede reducir la tasa de aceptacion.
+- La fecha de creacion del repositorio (2026-12-13) y el modelo base referenciado no han podido contrastarse con fuentes independientes en la informacion disponible.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/kataguru/Kataguru-Inkling-2-Mini-Sovereign-Coder
+
+- Hugging Face: https://huggingface.co/kataguru/Kataguru-Inkling-2-Mini-Sovereign-Coder
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Repositorio de Qwen4-35B-A3B-NVFP4 (citado en benchmarks): https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- No se han encontrado en la información disponible papers, blogs, repositorios de código ni demos adicionales del autor.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

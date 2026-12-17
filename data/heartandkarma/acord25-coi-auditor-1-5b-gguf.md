@@ -2,105 +2,100 @@
 
 ## Resumen
 
-acord25-coi-auditor-1.5b es un modelo de lenguaje de 1.500 millones de parámetros, desarrollado por el usuario heartandkarma, obtenido mediante ajuste fino supervisado (LoRA) sobre Qwen/Qwen2.5-1.5B-Instruct. Su tarea es auditar certificados de seguro ACORD 25 contra un requisito de cobertura escrito: emitir un veredicto de cumplimiento, extraer 12 campos del certificado en JSON y listar las deficiencias detectadas (huecos de límite, endosos ausentes, discrepancia de tomador o póliza caducada).
+acord25-coi-auditor-1.5b-GGUF es un modelo de lenguaje de 1.500 millones de parámetros derivado de Qwen/Qwen2.5-1.5B-Instruct mediante ajuste fino con LoRA y posterior fusión, especializado en auditar certificados de seguro ACORD 25 frente a requisitos contractuales de aseguramiento. Lo publica el usuario heartandkarma bajo licencia Apache-2.0 y se distribuye exclusivamente en formato GGUF (Q4_K_M y Q8_0) para su ejecución con llama.cpp u Ollama, incluso en CPU con aproximadamente 1 GB de RAM.
 
-El modelo resuelve un problema de automatización documental en el sector asegurador: convertir texto libre de certificados en salidas estructuradas y verificables sin depender de reglas escritas a mano. Se distribuye en formato GGUF (Q4_K_M y Q8_0), lo que permite ejecución en CPU con aproximadamente 1 GB de RAM, y su licencia Apache-2.0 no impone restricciones de acceso.
+El modelo resuelve tres tareas concretas sobre documentos de seguros: emitir un veredicto de cumplimiento (compliant_verified u otras clases), extraer 12 campos del certificado en JSON y listar banderas de deficiencia como límites insuficientes, endosos ausentes, discrepancias de tomador o caducidad. Su relevancia radica en que un modelo base de 1,5B obtiene solo un 20,0% de exactitud de veredicto en el conjunto de evaluación publicado, mientras que esta versión ajustada alcanza un 82,5% con un 100% de JSON válido según esquema.
 
-Es relevante por su enfoque en la métrica de falsos aprobados (certificados no conformes aprobados como verificados), que es el error costoso en cumplimiento. Sobre un conjunto de evaluación sintético de 200 filas, el modelo ajustado alcanza un 82,5 % de precisión exacta de veredicto frente al 20,0 % del modelo base, aunque queda por debajo de una línea base determinista de reglas (86,5 %) en entradas limpias y legibles por máquina.
+Se trata de un modelo de nicho: entrenado sobre certificados y requisitos sintéticos y ficticios, no sustituye asesoramiento legal ni opinión de cobertura, y su tarjeta advierte explícitamente de que no se publica cifra de precisión para este checkpoint concreto más allá de la evaluación de 200 filas liberada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con LoRA sobre el modelo base |
-| Parámetros totales | 1,5B (según nombre del modelo; recuento no verificado) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens en el ejemplo de uso publicado; contexto nativo del modelo base no confirmado en la información disponible |
-| Tipos de cuantización | Q4_K_M y Q8_0 (GGUF); además se menciona un GGUF f16 intermedio usado para cuantizar |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B-Instruct con ajuste fino LoRA fusionado) |
+| Parametros totales | 1.500 millones (1.5B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el ajuste se generó a partir de un merge en bf16 convertido a GGUF |
+| Formato de pesos | GGUF (libreria llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only, y se ajusta mediante LoRA sobre un corpus de 1308 filas de entrenamiento de certificados ACORD 25 y requisitos de seguro sintéticos y ficticios (sin PII). El conjunto de evaluación publicado contiene 200 filas con 0 case_id compartidos y 0 hashes SHA-256 de texto canónico compartidos con el conjunto de entrenamiento, según el archivo de procedencia del autor.
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de 1.500 millones de parámetros. Sobre esa base se aplicó un ajuste fino con LoRA (adaptador) y posteriormente se fusionaron los pesos, dando lugar a un checkpoint merged en bf16 del que se generaron las cuantizaciones GGUF Q4_K_M y Q8_0. La librería declarada es llama.cpp y el pipeline es text-generation.
 
-La salida se contrata mediante un prompt de sistema que exige un único objeto JSON con las claves id, verdict, extracted y deficiencies. El modelo se entrena con una prioridad de veredicto definida: expired_or_policy_gap > coverage_limit_shortfall > missing_endorsement_or_holder > compliant_verified. Los campos extraídos se normalizan a enteros en USD y fechas ISO, en coincidencia byte a byte con el scorer de evaluación. No se documentan en la información disponible detalles sobre volumen de tokens, composición exacta del dataset ni uso de RLHF o DPO.
+Los datos de entrenamiento son sintéticos y generados artificialmente: la tarjeta indica que los objetivos de entrenamiento proceden de un generador sintético, por lo que cualquier métrica refleja el techo del generador más que la precisión en el mundo real. El conjunto de evaluación publicado, acord25-coi-eval-200-sample, contiene 200 filas retenidas con 0 case_id compartidos y 0 SHA-256 de texto canónico compartidos con las 1.308 filas de entrenamiento, según eval/provenance.json. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es el enfoque de ajuste fino orientado a una tarea de clasificación y extracción estructurada (JSON) en un modelo pequeño, con énfasis en la tasa de falsos aprobados en cumplimiento.
 
 ## Capacidades
 
-- Generación de veredictos de cumplimiento sobre certificados ACORD 25 con cuatro etiquetas posibles.
-- Extracción estructurada de 12 campos del certificado en JSON: límites de CGL, umbrella, auto y workers' compensation, fechas de vigencia, endosos (additional insured, waiver of subrogation, primary noncontributory), tomador y asegurado nombrado.
-- Detección de deficiencias: huecos de límite, endosos ausentes, discrepancia de tomador y caducidad.
-- Salida JSON con esquema validado (100 % de JSON válido en el conjunto de evaluación).
-- Comparación numérica de límites y razonamiento sobre fechas de vigencia.
-- Soporte de conversación mediante plantilla de chat estilo ChatML (etiquetas im_start/im_end).
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo thinking.
+- Clasificación de cumplimiento de certificados de seguro ACORD 25 frente a un requisito de aseguramiento escrito, con veredicto exacto.
+- Extracción estructurada de 12 campos del certificado en formato JSON, con esquema validado (100% de JSON válido según esquema en la evaluación publicada).
+- Detección y listado de banderas de deficiencia: límites insuficientes, endosos ausentes, discrepancias de tomador y caducidad.
+- Generación de texto conversacional en inglés (hereda la naturaleza instructiva de Qwen2.5-1.5B-Instruct).
+- Soporte de ejecución en CPU mediante llama.cpp y Ollama, con endpoints compatibles.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del modelo.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling ni razonamiento multi-paso más allá de la tarea de auditoría.
 
 ## Casos de uso
 
-- Triaje de certificados en corredurías: procesar lotes de certificados ACORD 25 recibidos de asegurados y clasificarlos automáticamente en conformes o con deficiencias antes de la revisión manual, reduciendo el volumen de documentos que llegan a un técnico.
-- Validación de requisitos contractuales: comparar los límites declarados en el certificado con los mínimos exigidos en un contrato de obra o arrendamiento y generar un informe JSON de huecos de cobertura.
-- Integración en pipelines de cumplimiento: consumir la salida JSON directamente en un sistema de gestión documental o ERP, ya que el contrato de salida es estable y validable contra el scorer publicado.
-- Despliegue en entornos sin GPU: al ejecutarse en CPU con aproximadamente 1 GB de RAM en Q4_K_M, es adecuado para servidores modestos, portátiles o contenedores ligeros en oficinas de seguros.
-- Preprocesado para revisión humana: usar las deficiencias detectadas como borrador que un broker o suscriptor revisa y confirma, dado que el modelo no sustituye una opinión de cobertura.
-- Prototipado y pruebas de concepto: servir como base para evaluar la viabilidad de la automatización documental en una aseguradora antes de invertir en un motor de reglas o un modelo mayor.
+- Auditoría automatizada de certificados de seguro en procesos de alta de subcontratistas: el modelo recibe el texto del ACORD 25 y el requisito contractual, devuelve un veredicto de cumplimiento y las banderas de deficiencia, permitiendo filtrar expedientes antes de revisión humana.
+- Extracción de campos para sistemas de gestión documental: el modelo convierte el certificado en JSON con 12 campos (tomador, aseguradora, límites, fechas, endosos), integrándose en pipelines que alimentan bases de datos de pólizas.
+- Verificación de límites de cobertura en compras: dado un requisito de límite mínimo, el modelo señala shortfalls de límite y endosos ausentes, reduciendo el riesgo de aprobar pólizas insuficientes.
+- Control de caducidad y renovaciones: el modelo detecta fechas de vencimiento y banderas de expiración, útil para alertas proactivas en carteras de proveedores.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con ~1 GB de RAM en GGUF Q4_K_M, es adecuado para auditorías por lotes en servidores sin GPU o en el borde.
+- Prototipado y evaluación interna: sirve como base para construir un pipeline de compliance con revisión humana, dado su formato JSON consistente y su licencia Apache-2.0 sin archivos restringidos.
+- Integración en flujos de CI/CD documentales: el modelo puede actuar como primer filtro determinista sobre documentos de seguros antes de un grader o validador aritmético en Python.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre las 200 filas de evaluación retenidas, decodificación greedy y scorer oficial:
+Resultados publicados en la tarjeta para el split retenido de 200 filas (decodificación greedy, scorer oficial):
 
-| Modelo | Precisión exacta de veredicto | Macro-F1 | JSON válido según esquema | Tasa de falsos aprobados | Precisión de extracción |
+| Modelo | Exactitud de veredicto | Macro-F1 | JSON valido segun esquema | Tasa de falsos aprobados compliant | Exactitud de extraccion de campos |
 |---|---|---|---|---|---|
-| Base Qwen2.5-1.5B-Instruct | 20,0 % | 0,092593 | 83,0 % | 84,0 % | 95,6 % |
-| acord25-coi-auditor-1.5b (bf16 fusionado) | 82,5 % | 0,808374 | 100,0 % | 23,3 % | 100,0 % |
-| Línea base determinista de reglas | 86,5 % | 0,849891 | 100,0 % | 6,7 % | 100,0 % |
+| Base Qwen/Qwen2.5-1.5B-Instruct | 20.0% | 0.092593 | 83.0% | 84.0% | 95.6% |
+| acord25-coi-auditor-1.5b (merged bf16) | 82.5% | 0.808374 | 100.0% | 23.3% | 100.0% |
+| Baseline de reglas determinista | 86.5% | 0.849891 | 100.0% | 6.7% | 100.0% |
 
-Comportamiento por clase sobre las mismas 200 filas:
-
-| Clase | F1 base | F1 ajustado | Recall ajustado | Soporte |
-|---|---|---|---|---|
-| compliant_verified | 37,0 % | 74,1 % | 100,0 % | 50 |
-| coverage_limit_shortfall | 0,0 % | 100,0 % | 100,0 % | 45 |
-| missing_endorsement_or_holder | 0,0 % | 100,0 % | 100,0 % | 53 |
-| expired_or_policy_gap | 0,0 % | 49,3 % | 32,7 % | 52 |
-
-Fidelidad de cuantización con inferencia real en llama.cpp sobre CPU, 12 filas estratificadas (3 por clase de veredicto): JSON parseable en 12/12, veredicto Q4_K_M igual al gold en 9/12 y veredicto Q4_K_M igual al veredicto bf16 fusionado en 12/12.
+La tarjeta indica que no se publica cifra de precisión para este checkpoint específico más allá de esta evaluación, y que los números de referencia del flagship (90,0% de veredicto exacto, macro-F1 88,7, 13/13 dominios sobre 2.600 filas retenidas) corresponden a amber-enterprise-auditor-3b-GGUF, no a este modelo. El desglose por clase aparece truncado en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 1 GB de RAM en CPU con Q4_K_M (986 MB de pesos); Q8_0 ocupa 1647 MB.
-- GPU recomendadas: no se especifican; el modelo está pensado para CPU. Cualquier GPU con al menos 2 GB de memoria libre puede alojar Q4_K_M.
-- Cabe en GPU de consumo: sí, en tarjetas con 2 GB o más de VRAM; también en CPU sin GPU.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-completion), Ollama (se menciona en los tags y en el quickstart), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; las pruebas publicadas se ejecutaron en CPU con llama.cpp compilado desde fuente (commit 0f8f3d7b9).
+- VRAM/RAM estimada: aproximadamente 1 GB de RAM en CPU con GGUF Q4_K_M; Q8_0 requiere algo más de memoria (el repositorio ocupa 2,6 GB en total).
+- GPU recomendadas: no se especifican en la información; por tamaño, cualquier GPU consumer con 2-4 GB de VRAM es suficiente.
+- Cabe en GPU consumer: sí, en tarjetas de gama baja y media (por ejemplo, GTX 1650, RTX 3050, RTX 4060) y en CPU.
+- Opciones de despliegue: llama.cpp, Ollama (ollama run hf.co/heartandkarma/acord25-coi-auditor-1.5b-GGUF:Q4_K_M), endpoints compatibles.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| acord25-coi-auditor-1.5b | 1,5B | 2048 en ejemplo | Auditoría ACORD 25 | Apache-2.0 | GGUF en Hugging Face |
-| Qwen2.5-1.5B-Instruct (base) | 1,5B | contexto nativo del base | Instrucciones generales | Apache-2.0 | Hugging Face |
-| Línea base determinista de reglas (incluida por el autor) | no aplica | no aplica | Reglas escritas a mano | no disponible | Incluida en el repositorio de evaluación |
-
-No se dispone de información sobre otros modelos especializados en auditoría de certificados de seguro comparables en la documentación proporcionada.
+| acord25-coi-auditor-1.5b-GGUF | 1.5B | No disponible | 82,5% veredicto exacto, macro-F1 0,808, 23,3% falsos aprobados | Apache-2.0 | GGUF en Hugging Face |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | 1.5B | No disponible | 20,0% veredicto exacto, macro-F1 0,093, 84,0% falsos aprobados | Apache-2.0 | Hugging Face |
+| amber-enterprise-auditor-3b-GGUF | 3B | 4.096 (evaluado) | 90,0% veredicto exacto, macro-F1 88,7, 13/13 dominios | Apache-2.0 | GGUF en Hugging Face |
+| Baseline de reglas determinista | No aplica | No aplica | 86,5% veredicto exacto, macro-F1 0,850, 6,7% falsos aprobados | No aplica | Logica incluida en el pack |
 
 ## Limitaciones y advertencias
 
-- El corpus de entrenamiento y evaluación es sintético y ficticio; no se ha validado sobre certificados escaneados, con OCR, editados a mano o específicos de una aseguradora.
-- La clase más débil es expired_or_policy_gap (recall 32,7 %, precisión 100,0 %): rara vez marca como caducado un certificado vigente, pero a menudo asigna una etiqueta no conforme incorrecta.
-- En entradas limpias y legibles por máquina, una línea base determinista de reglas supera al modelo (86,5 % frente a 82,5 % de precisión exacta), por lo que su valor está en el parseo de texto libre sin reglas manuales.
-- Tasa de falsos aprobados del 23,3 %: aproximadamente uno de cada cuatro certificados no conformes podría aprobarse como verificado, lo que exige revisión humana antes de cualquier decisión de cobertura.
-- El modelo no constituye asesoramiento legal ni opinión de cobertura; su salida debe revisarse por un broker, suscriptor o abogado con licencia.
-- Solo soporta inglés; no se documentan capacidades multilingües.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- Riesgo de alucinación en campos extraídos no presentes en el texto del certificado, aunque la precisión de extracción publicada es del 100 % en el conjunto sintético.
-- No se documentan sesgos específicos más allá de los derivados de un corpus sintético.
+- Entrenado sobre certificados y requisitos sintéticos y ficticios: la precisión en documentos reales no está validada y debe re-evaluarse con documentos propios desidentificados.
+- No es asesoramiento legal ni opinión de cobertura; su salida debe revisarse antes de cualquier decisión de cobertura.
+- Tasa de falsos aprobados del 23,3%: un porcentaje relevante de certificados no conformes se certifica como compliant_verified, lo que supone un riesgo comercial directo.
+- El baseline determinista supera al modelo en veredicto exacto (86,5% frente a 82,5%) y en falsos aprobados (6,7% frente a 23,3%), por lo que el modelo no es la mejor opción para la decisión final.
+- Idioma limitado al inglés; no se documenta soporte multilingüe.
+- Longitud de contexto no disponible; la evaluación del flagship se realizó a 4.096 tokens, pero no se confirma para este checkpoint.
+- Licencia Apache-2.0 permite uso comercial, pero los datos etiquetados de evaluación, el grader determinista y las trampas plantadas no se incluyen y se venden por separado (69 USD el pack ACORD25, 199-249 USD el bundle de 13 dominios).
+- La tarjeta incluye llamadas a pago en USDC y enlaces comerciales; conviene tratarlos como información del autor y no como requisito técnico.
+- No es una herramienta de redacción o anonimización: es un clasificador de veredicto y extractor de campos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/heartandkarma/acord25-coi-auditor-1.5b-GGUF
 - Dataset de evaluación: https://huggingface.co/datasets/heartandkarma/acord25-coi-eval-200-sample
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio de llama.cpp (runtime recomendado): https://github.com/ggml-org/llama.cpp
-- Ollama (runtime alternativo): https://ollama.com
+- Demo en vivo: https://huggingface.co/spaces/heartandkarma/amber-finance-auditor-live
+- Modelo flagship 3B: https://huggingface.co/heartandkarma/amber-enterprise-auditor-3b-GGUF
+- Arena de benchmarks: https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
+- Tienda de packs de evaluación: https://amberprotocol.org/store
+- Servidor MCP: https://amberprotocol.org/mcp
+- API por petición: https://x402.amberprotocol.org
+- Auditor DID Terminal 3: https://t3.amberprotocol.org

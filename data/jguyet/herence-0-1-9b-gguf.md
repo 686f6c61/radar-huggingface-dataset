@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Herence 0.1 (9B) es un modelo de lenguaje especializado en navegación de código y preparación de cambios sobre repositorios, desarrollado por jguyet como agente interno de la herramienta Coherence. Se construye como un ajuste fino mediante LoRA sobre Qwen3.5-9B (Apache-2.0) y se distribuye en formato GGUF cuantizado a Q4_K_M, con un tamano de 5,4 GB, pensado para ejecutarse íntegramente en local con un límite de 10 GB de RAM. Su función es explorar un repositorio en modo de solo lectura con tres herramientas (`Read`, `Grep`, `Glob`) y preparar una modificación sin aplicarla, indicando qué ficheros leer o modificar y qué reglas debe respetar el cambio.
+Herence 0.1 (9B, GGUF Q4_K_M) es un modelo derivado de Qwen/Qwen3.5-9B mediante un ajuste fino con LoRA (rango 16, escala 20, aplicado sobre los ultimos 16 bloques, 21,6 M de parametros) y posterior cuantizacion a Q4_K_M. Lo desarrolla jguyet como agente interno de Coherence, una herramienta que mide como de bien un codigo fuente y su documentacion guian a agentes de programacion. El modelo explora un repositorio en modo solo lectura con tres herramientas (`Read`, `Grep`, `Glob`) y prepara un cambio sin ejecutarlo: indica que ficheros leer o modificar y que reglas debe respetar.
 
-El modelo se entrena por destilación de trazas generadas por MiMo-V2.6 Flash (309 B MoE, licencia MIT) dentro del bucle de herramientas de Coherence, sobre 158 trazas de agente recogidas en 11 repositorios públicos con licencias permisivas. El ajuste LoRA tiene rango 16, escala 20, se aplica a los últimos 16 bloques (21,6 M de parámetros) y se fusiona en el modelo base antes de la cuantización. El entrenamiento se realizó con MLX sobre un Apple M3 Max, con 0,82 épocas y parada temprana por pérdida de validación.
+La propuesta es relevante porque permite ejecutar el agente completamente en local (menos de 10 GB de RAM), de modo que el codigo auditado nunca sale de la maquina del usuario. La adaptacion se entreno por destilacion a partir de trazas generadas con MiMo-V2.6 Flash (un MoE de 309 B, licencia MIT) dentro del propio bucle de herramientas de Coherence, sobre 158 trazas de agentes en 11 repositorios publicos con licencias permisivas.
 
-La relevancia del modelo radica en su enfoque de privacidad: al ejecutarse en la máquina del usuario, el código auditado no sale del entorno local. La versión 0.1 es una vista previa que cumple 4 de los 6 criterios de aceptación fijados por el autor, y presenta limitaciones documentadas, especialmente en la retención de restricciones (20 % frente al 63 % del profesor).
+La version 0.1 es una vista previa: segun el autor, cumple 4 de los 6 criterios de aceptacion fijados para la publicacion. El modelo es solo de texto (no incluye la torre de vision del modelo base) y esta orientado a navegacion de codigo, uso de herramientas y comportamiento de agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-9B) con adaptación LoRA fusionada |
-| Parametros totales | 9B (modelo base); adaptador LoRA de 21,6 M de parámetros |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (configuración recomendada en llama-server) |
-| Tipos de cuantizacion | Q4_K_M (única publicada) |
-| Idiomas soportados | inglés, francés |
+| Arquitectura | Transformer (derivado de Qwen3.5-9B), ajuste LoRA fusionado en el modelo base |
+| Parametros totales | No disponible de forma verificada; el recuento de parametros del repo no esta verificado y no debe inferirse el tamano de pesos a partir de el. La adaptacion LoRA anade 21,6 M de parametros sobre el base |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 131072 tokens (configuracion de ejemplo en `llama-server`, con `-c 131072`) |
+| Tipos de cuantizacion | Q4_K_M (unico fichero publicado: `herence-0.1-9b-q4_k_m.gguf`, 5,4 GB) |
+| Idiomas soportados | Ingles y frances (en, fr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`herence-0.1-9b-q4_k_m.gguf`, 5,4 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B, un transformer decoder-only de la familia Qwen, y aplica un ajuste LoRA de rango 16 y escala 20 sobre los últimos 16 bloques, lo que supone 21,6 M de parámetros entrenables. El adaptador se fusiona en los pesos del modelo base y el resultado se cuantiza a Q4_K_M para su distribución en GGUF. La model card menciona una implementación diferenciable y troceada de *gated-delta* para Qwen 3.5 desarrollada específicamente para el entrenamiento con MLX.
+El modelo parte de Qwen/Qwen3.5-9B (Apache-2.0) y aplica un ajuste LoRA de rango 16 y escala 20 sobre los ultimos 16 bloques, lo que supone 21,6 M de parametros adicionales. La adaptacion se fusiona en el modelo base y el resultado se cuantiza a Q4_K_M. El entrenamiento se realizo con MLX sobre un Apple M3 Max, durante 0,82 epocas con parada temprana por perdida de validacion y una tasa de aprendizaje de 5e-5. Solo se aprenden los turnos del asistente (razonamiento, llamadas a herramientas y respuesta final); los prompts y el contenido de los ficheros quedan enmascarados.
 
-El entrenamiento se basa en destilación de trazas: el profesor MiMo-V2.6 Flash (309 B MoE, MIT) se ejecuta dentro del bucle de herramientas de Coherence para generar 158 trazas de agente sobre 11 repositorios públicos con licencias permisivas. No se usan trazas de modelos propietarios. Solo se aprende de los turnos del asistente (razonamiento, llamadas a herramientas y respuesta final), enmascarando los prompts y el contenido de los ficheros. El ajuste se realizó con MLX en un Apple M3 Max, con tasa de aprendizaje 5e-5, 0,82 épocas y parada temprana según la pérdida de validación.
+Los datos de entrenamiento son 158 trazas de agente generadas con MiMo-V2.6 Flash (MIT) sobre 11 repositorios publicos con licencias permisivas, ejecutadas dentro del bucle de herramientas de Coherence. No se usaron trazas de modelos propietarios. El autor menciona ademas una implementacion diferenciable y troceada de gated-delta para Qwen 3.5 empleada en el entrenamiento. El modelo se disena para ser usado con los prompts de Coherence; con otros prompts el comportamiento puede variar.
 
 ## Capacidades
 
-- Navegación de repositorios en modo de solo lectura mediante tres herramientas: `Read`, `Grep` y `Glob`.
-- Preparación de cambios sin aplicarlos: identificación de ficheros a leer o modificar y de las reglas que debe respetar la modificación.
-- Razonamiento multi-paso con bucle de agente y llamadas a herramientas encadenadas.
-- Soporte de tool calling y function calling compatible con clientes OpenAI.
-- Generación de texto conversacional orientada a tareas de agente.
-- Capacidades multilingües limitadas a inglés y francés.
-- No incluye visión: la torre visual del modelo base no se ha incorporado.
+- Generacion de texto y razonamiento orientado a tareas de agente.
+- Navegacion de codigo en solo lectura mediante tres herramientas: `Read`, `Grep` y `Glob`.
+- Planificacion de cambios sin ejecutarlos: seleccion de ficheros a leer o modificar y de reglas a respetar.
+- Soporte de tool calling y function calling compatible con clientes OpenAI (el autor indica que funciona con cualquier cliente OpenAI-compatible con tool calling).
+- Razonamiento multi-paso y comportamiento de agente (perfiles solo, manager y sub-agente en la evaluacion).
+- Capacidades multilingues limitadas a ingles y frances.
+- Solo texto: no incluye vision, audio ni la torre de vision del modelo base.
 
 ## Casos de uso
 
-- Auditoría de repositorios en local: el modelo explora el código con `Read`, `Grep` y `Glob` sin salir de la máquina del usuario, lo que permite auditar código privado o sujeto a confidencialidad sin enviarlo a servicios externos.
-- Preparación de cambios asistida: dado un requisito, el modelo identifica qué ficheros leer o modificar y qué reglas debe respetar el cambio, sirviendo como paso previo a la edición manual o a otro agente.
-- Integración en pipelines de revisión de código: al ser compatible con clientes OpenAI y ejecutarse con llama-server, puede conectarse a herramientas de CI/CD para generar propuestas de cambio estructuradas antes de la revisión humana.
-- Medición de la coherencia entre código y documentación: es el agente interno de Coherence, por lo que encaja en flujos que evalúan cómo la documentación guía a los agentes de programación.
-- Asistencia a desarrolladores en entornos con RAM limitada: con 5,4 GB de pesos y un objetivo de 10 GB de RAM, puede ejecutarse en portátiles y estaciones de trabajo sin GPU dedicada de gran tamano.
-- Prototipado de agentes de navegación de código: sirve como base para experimentar con bucles de herramientas y prompts de exploración de repositorios en inglés o francés.
+- Auditoria de codigo en local: el modelo explora un repositorio en modo solo lectura y propone que ficheros revisar y que reglas aplicar, sin enviar el codigo a la nube gracias a que corre en menos de 10 GB de RAM.
+- Asistente de revision de cambios: dado un repositorio y una peticion, identifica los ficheros a modificar y las restricciones que el cambio debe cumplir antes de que un desarrollador o un agente mayor lo ejecute.
+- Integracion en pipelines de CI/CD: al ser compatible con clientes OpenAI y soportar tool calling, puede invocarse como paso de analisis previo que senale ficheros afectados por un cambio propuesto.
+- Evaluacion de la calidad de la documentacion: Coherence mide como de bien el codigo y su documentacion guian al agente; Herence actua como el agente que pone a prueba esa guia.
+- Navegacion de repositorios grandes con contexto largo: con 131072 tokens de contexto puede mantener en memoria varios ficheros y reglas del proyecto durante la exploracion.
+- Prototipado de agentes de codigo locales: sirve como referencia para equipos que quieran construir agentes de exploracion de codigo que no salgan de la maquina del desarrollador.
+- Entornos con requisitos de privacidad: organizaciones que no pueden enviar codigo propietario a servicios externos pueden desplegar el modelo en local con llama.cpp o llama-server.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluación sobre 4 repositorios públicos no vistos en entrenamiento (requests, zustand, fzf, bat), con el mismo juez de restricciones (Claude) para todas las variantes:
+La evaluacion del autor cubre 4 repositorios publicos no vistos en entrenamiento (requests, zustand, fzf, bat), con las mismas tareas y prompts para todos los brazos y un juez de restricciones (Claude). Cada fila agrega los perfiles solo, manager y sub-agente.
 
-| Métrica | Herence 0.1 | Qwen3.5-9B base | Profesor | Claude | Codex |
+| Metrica | Herence 0.1 | Qwen3.5-9B base | Teacher | Claude | Codex |
 |---|---|---|---|---|---|
-| Reglas escritas como código (menor es mejor) | 0 % | 97 % | 2 % | 0 % | 1 % |
-| Llamadas a herramientas por ejecución (mediana) | 10 | 25 | 13 | 8 | 7 |
-| Ejecuciones fallidas | 0 % | 30 % | 34 % | 0 % | 0 % |
-| Ejecuciones con bucle | 19 % | 86 % | 3 % | 0 % | 1 % |
-| Ficheros esenciales abiertos | 56 % | 85 % | 80 % | 55 % | 64 % |
-| Restricciones retenidas | 20 % | 15 % | 63 % | 57 % | 57 % |
-
-El modelo base se midió solo en zustand y fzf. Cada fila agrega los perfiles solo, manager y sub-agente.
+| Reglas escritas como codigo (menor es mejor) | 0 % | 73 % | 2 % | 0 % | 1 % |
+| Llamadas a herramienta por ejecucion (mediana) | 10 | 25,5 | 13 | 8 | 7 |
+| Ejecuciones fallidas | 0 % | 21 % | 34 % | 0 % | 0 % |
+| Ejecuciones con bucle | 19 % | 71 % | 3 % | 0 % | 1 % |
+| Ficheros esenciales abiertos | 56 % | 75 % | 80 % | 55 % | 64 % |
+| Restricciones retenidas | 20 % | 12 % | 63 % | 57 % | 57 % |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 5,4 GB para los pesos Q4_K_M; el autor fija un objetivo de ejecución con 10 GB de RAM o menos.
-- GPU recomendadas: no se especifican en la información disponible; el modelo se entrena y distribuye para ejecución local, incluyendo CPU.
-- Cabe en GPU de consumo: sí, por tamano de pesos, aunque no se detallan modelos concretos.
-- Opciones de despliegue: llama.cpp mediante `llama-server` (comando documentado con `--jinja`, `-c 131072`, `-ctk q8_0`, `-ctv q8_0`, `-fa on`, `-np 1`, `--cache-ram 0`); cualquier cliente compatible con OpenAI y tool calling.
-- Latencia y throughput: no disponible.
+- RAM: el autor indica que el modelo funciona en local con 10 GB de RAM o menos; el fichero GGUF Q4_K_M ocupa 5,4 GB.
+- VRAM estimada: no disponible de forma verificada; con cuantizacion Q4_K_M de un modelo de 9B el peso ronda los 5-6 GB, pero no se publica una cifra oficial de VRAM.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el despliegue de referencia es en CPU con `llama-server`.
+- Opciones de despliegue: `llama-server` de llama.cpp (ejemplo del autor con `--jinja`, `-c 131072`, `-ctk q8_0`, `-ctv q8_0`, `-fa on`, `-np 1`, `--cache-ram 0`) y cualquier cliente OpenAI-compatible con tool calling.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Herence 0.1 | 9B (LoRA 21,6 M) | 131.072 | Apache-2.0 | GGUF Q4_K_M | Agente de navegación de código y preparación de cambios |
-| Qwen3.5-9B base | 9B | no disponible en la información | Apache-2.0 | safetensors (base) | Modelo generalista de texto |
-| MiMo-V2.6 Flash (profesor) | 309B MoE | no disponible en la información | MIT | no disponible | Modelo generalista usado como profesor |
+| Herence 0.1 (9B, GGUF) | Derivado de Qwen3.5-9B + LoRA de 21,6 M | 131072 tokens | Agente de navegacion de codigo en local | Apache-2.0 | GGUF Q4_K_M en Hugging Face |
+| Qwen3.5-9B base | 9B | No disponible | Modelo generalista | Apache-2.0 | Hugging Face |
+| MiMo-V2.6 Flash (teacher) | 309 B MoE | No disponible | Modelo generalista usado como profesor | MIT | No disponible |
+| Claude | No disponible | No disponible | Modelo propietario de agente | Propietaria | API |
+| Codex | No disponible | No disponible | Modelo propietario de agente | Propietaria | API |
 
-No se dispone de datos de benchmarks de terceros para una comparación más amplia.
+En la evaluacion del autor, Herence 0.1 reduce las llamadas a herramienta por ejecucion (mediana de 10 frente a 25,5 del base) y elimina las ejecuciones fallidas (0 % frente a 21 % del base), pero retiene menos restricciones que el profesor (20 % frente a 63 %).
 
 ## Limitaciones y advertencias
 
-- El contenido va por detrás de la forma: imita el estilo de exploración y el formato de salida del profesor, pero retiene muchas menos restricciones (20 % frente al 63 %). No debe usarse para juzgar la retención de restricciones.
-- Persisten bucles: el 19 % de las ejecuciones entra en bucle, sobre todo más allá de 15 llamadas a herramientas; las trazas de entrenamiento por encima de ese presupuesto se filtraron.
-- Sensibilidad a los prompts: los modelos pequenos reaccionan con fuerza a la redacción, por lo que conviene mantener los prompts de Coherence.
-- Solo texto: no incluye la torre visual del modelo base.
-- Idiomas limitados a inglés y francés.
-- Versión 0.1 de vista previa: cumple 4 de los 6 criterios de aceptación fijados por el autor.
-- Riesgo de alucinación y de selección incompleta de ficheros esenciales (56 % frente al 80 % del profesor).
-- Licencia Apache-2.0: permite uso comercial, pero el modelo es un derivado de Qwen3.5-9B y conserva su licencia.
+- Desfase entre forma y contenido: Herence imita el estilo de exploracion y el formato de salida del profesor, pero retiene muchas menos restricciones (20 % frente a 63 %). El autor advierte de que no debe usarse para juzgar la retencion de restricciones.
+- Persisten bucles: el 19 % de las ejecuciones entra en bucle, sobre todo por encima de 15 llamadas a herramienta; las trazas de entrenamiento por encima de ese presupuesto se filtraron.
+- Sensibilidad al prompt: los modelos pequenos reaccionan mucho al enunciado del prompt, por lo que conviene mantener los prompts de Coherence.
+- Solo texto: no incluye la torre de vision del modelo base.
+- Vista previa: la version 0.1 cumple 4 de los 6 criterios de aceptacion del autor.
+- Riesgo de alucinacion: no se publican tasas especificas; el comportamiento de agente en repositorios no vistos puede degradarse.
+- Licencia: Apache-2.0, sin restricciones comerciales conocidas; el modelo es derivado de Qwen3.5-9B (Apache-2.0) y las trazas se generaron con MiMo-V2.6 Flash (MIT) sobre repositorios con licencias permisivas.
 
 ## Enlaces
 

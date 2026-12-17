@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CGB",
-      "url": "https://www.cgb.fr/",
-      "snippet": "Retrouvez sur notre site cgb.fr toutes les nouveautés émises par la Monnaie de Paris. Que vous souhaitiez diversifier votre …"
-    },
-    {
-      "title": "GitHub - VAST-AI-Research/UniRig: [SIGGRAPH 2025] One Model to Rig Them ...",
-      "url": "https://github.com/VAST-AI-Research/UniRig",
-      "snippet": "UniRig: One Model to Rig Them All Important 🔥 Exciting News: Introducing SkinTokens! 🔥 We are thrilled to announce SkinTokens, the powerful successor to UniRig (SIGGRAPH '25). While UniRig uses separate stages for skeleton prediction and skinning, SkinTokens unifies both into a single autoregressive sequence via learned discrete skin tokens."
-    },
-    {
-      "title": "cgb.fr",
-      "url": "https://www.cgb.fr/boutiques-numismatiques.html",
-      "snippet": "Les boutiques de CGB Numismatique Paris Monnaies, billets, livres et fournitures numismatiques. 109 543 articles Grecques 650 av. …"
-    },
-    {
-      "title": "UniRig/examples/skeleton at main · VAST-AI-Research/UniRig",
-      "url": "https://github.com/VAST-AI-Research/UniRig/tree/main/examples/skeleton",
-      "snippet": "[SIGGRAPH 2025] One Model to Rig Them All: Diverse Skeleton Rigging with UniRig - VAST-AI-Research/UniRig"
-    },
-    {
-      "title": "CGB Numismatics Paris",
-      "url": "https://www.cgbfr.com/?lang=fr",
-      "snippet": "On cgb.fr you will find all the new coins issued by the Monnaie de Paris. Whether you want to diversify your wealth with gold and …"
-    }
-  ]
+  "sources": []
 }

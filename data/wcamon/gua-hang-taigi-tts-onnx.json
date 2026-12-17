@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "wcamon/gua-hang-taigi-tts-onnx",
+  "slug": "wcamon-gua-hang-taigi-tts-onnx",
+  "author": "wcamon",
+  "url": "https://huggingface.co/wcamon/gua-hang-taigi-tts-onnx",
+  "created_at": "2026-12-17T04:33:10.000Z",
+  "updated_at": "2026-12-17T04:33:44.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "nan"
+  ],
+  "tags": [
+    "onnx",
+    "taigi",
+    "taiwanese-hokkien",
+    "tts",
+    "onnxruntime-web",
+    "text-to-speech",
+    "nan",
+    "base_model:Ryanjelly/gua-hang-taigi-tts",
+    "base_model:quantized:Ryanjelly/gua-hang-taigi-tts",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 191989641,
+  "storage_human": "192 MB",
+  "context_length": null,
+  "base_model": "Ryanjelly/gua-hang-taigi-tts",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,95 +2,108 @@
 
 ## Resumen
 
-OverlapTransformer es una red neuronal ligera para reconocimiento de lugar (place recognition) sobre nubes de puntos LiDAR, empaquetada por Qualcomm para su despliegue optimizado en dispositivos con aceleradores NPU de la familia Snapdragon y Dragonwing. El modelo proyecta una nube de puntos 3D en una imagen de rango esférica y genera un descriptor global de 256 dimensiones invariante al ángulo de guiñada (yaw), pensado para recuperación por vecino más cercano en tareas de cierre de bucle (loop closure) en SLAM y robótica móvil.
+OverlapTransformer es una red neuronal ligera de reconocimiento de lugar (place recognition) sobre nubes de puntos LiDAR, desarrollada originalmente por haomo-ai y redistribuida por Qualcomm como parte de su catalogo Qualcomm AI Hub Models. El modelo proyecta una nube de puntos 3D en una imagen de rango esferica y genera un descriptor global de 256 dimensiones invariante al angulo de guiñada (yaw), pensado para recuperacion de lazos (loop closure) mediante busqueda de vecinos mas cercanos.
 
-La implementación original procede del repositorio de haomo-ai; Qualcomm distribuye únicamente los artefactos de exportación y compilación (ONNX y QNN DLC) generados con su herramienta Qualcomm AI Hub Workbench, no los pesos preentrenados, por restricciones de licencia. El modelo tiene 19,4 millones de parámetros y ocupa 74,2 MB en precisión float o 18,7 MB en cuantización w8a8.
+Con 19,4 millones de parametros y un tamano de 74,2 MB en precision float (18,7 MB en cuantizacion w8a8), OverlapTransformer esta disenado para ejecutarse en dispositivos Qualcomm (Snapdragon y Dragonwing) a traves de la NPU, con tiempos de inferencia que van de 1,9 ms a 6,8 ms en la mayoria de chipsets. Es relevante porque permite cerrar lazos en SLAM y localizacion de robots moviles directamente en el borde, sin depender de la nube.
 
-Es relevante ahora porque demuestra la viabilidad de ejecutar tareas de percepción robótica con latencias de milisegundos (entre 1,9 y 6,8 ms en la mayoría de chipsets modernos) directamente en la NPU de dispositivos móviles y embebidos, sin necesidad de GPU dedicada ni de conexión a la nube.
+Este repositorio no contiene pesos pre-exportados: por restricciones de licencia (GPL-3.0), Qualcomm distribuye solo la integracion en la libreria `ai-hub-models` para que el usuario compile y exporte el modelo con sus propios pesos y configuraciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal tipo transformer sobre imagen de rango esférica (proyección de nube de puntos LiDAR) |
+| Arquitectura | Red neuronal tipo transformer sobre imagen de rango esferica (proyeccion de nube de puntos LiDAR) |
 | Parametros totales | 19,4 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de nube de puntos) |
-| Tipos de cuantizacion | float y w8a8 (pesos y activaciones de 8 bits) |
-| Idiomas soportados | no disponible (modelo no linguistico) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; entrada = nube de puntos proyectada) |
+| Tipos de cuantizacion | float (32 bits), w8a8 (pesos y activaciones de 8 bits) |
+| Idiomas soportados | No aplica / no disponible |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no se distribuyen pesos; artefactos exportados en ONNX y QNN DLC |
-| Tamano del modelo | 74,2 MB (float), 18,7 MB (w8a8) |
-| Dimension del descriptor de salida | 256 dimensiones |
-| Etiqueta de pipeline | robotics |
+| Formato de pesos | PyTorch (libreria `pytorch`), exportable a ONNX y QNN_DLC para dispositivos Qualcomm |
 
 ## Arquitectura y entrenamiento
 
-OverlapTransformer es una red basada en transformer que opera sobre una representacion 2D de la nube de puntos LiDAR: cada nube se proyecta en una imagen de rango esferica y la red procesa esa imagen para producir un descriptor global de 256 dimensiones invariante al angulo de guiñada. Esta invariancia permite comparar descriptores mediante distancia en el espacio de embeddings y recuperar el candidato mas cercano para cierre de bucle, sin necesidad de alinear orientaciones.
+OverlapTransformer es una red de vision para nubes de puntos. Proyecta la nube LiDAR 3D en una imagen de rango esferica y aplica un backbone tipo transformer con atencion para extraer un descriptor global de 256 dimensiones. El diseno busca invarianza al angulo de guiñada, de modo que dos observaciones del mismo lugar tomadas con orientaciones distintas produzcan descriptores cercanos en el espacio de embeddings. La recuperacion de lazo se realiza por vecino mas cercano sobre esos descriptores.
 
-No se dispone en la informacion proporcionada de detalles sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones especificas de decodificacion. El repositorio de Qualcomm solo documenta el proceso de exportacion y compilacion (ONNX, QNN DLC) y las metricas de rendimiento por chipset; para la arquitectura y el entrenamiento originales debe consultarse la implementacion de haomo-ai y el paper asociado (arXiv:2203.03397).
+Los detalles concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada; el modelo original se describe en el paper arXiv:2203.03397 y en el repositorio de haomo-ai. La version de Qualcomm no reentrena el modelo: exporta y optimiza la implementacion para ejecucion en NPU de chipsets Qualcomm mediante Qualcomm AI Hub Workbench, con precision float y w8a8.
 
 ## Capacidades
 
-- Generacion de descriptores globales de 256 dimensiones a partir de nubes de puntos LiDAR proyectadas en imagenes de rango esfericas.
-- Invariancia al angulo de guiñada, lo que facilita la recuperacion de lugares sin alineacion previa de orientacion.
-- Recuperacion por vecino mas cercano para cierre de bucle (loop closure) en pipelines de SLAM.
-- Reconocimiento de lugar (place recognition) en entornos roboticos y moviles.
-- Inferencia en NPU de Qualcomm con latencias de milisegundos.
-- Soporte de cuantizacion w8a8 para reducir huella de memoria y acelerar la ejecucion.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; no es un modelo generativo.
+- Generacion de descriptores globales de 256 dimensiones a partir de nubes de puntos LiDAR proyectadas en imagen de rango esferica.
+- Reconocimiento de lugar invariante al angulo de guiñada.
+- Recuperacion de lazos (loop closure) por busqueda de vecinos mas cercanos sobre descriptores.
+- Ejecucion en NPU de dispositivos Qualcomm (Snapdragon y Dragonwing) con latencias de milisegundos.
+- Exportacion configurable a ONNX y QNN_DLC mediante la libreria `ai-hub-models`.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Cierre de bucle en SLAM LiDAR: el modelo genera un descriptor de 256 dimensiones por nube de puntos y permite recuperar el lugar previamente visitado mediante busqueda por vecino mas cercano, corrigiendo la deriva acumulada en la trayectoria.
-- Robotica movil embebida: al ejecutarse en NPU de Snapdragon o Dragonwing con latencias de 2 a 7 ms, puede integrarse en robots con presupuesto energetico y termico limitado sin GPU dedicada.
-- Reconstruccion de mapas y relocalizacion: los descriptores permiten identificar si el robot ha regresado a una zona ya mapeada, util para mantener consistencia global del mapa.
-- Vehiculos autonomos y AGV industriales: reconocimiento de lugar en tiempo real sobre LiDAR para validar la posicion estimada por odometria.
-- Drones y plataformas aereas: el tamano reducido (18,7 MB en w8a8) y la inferencia en NPU lo hacen apto para plataformas con restricciones de peso y consumo.
-- Prototipado rapido en dispositivos Qualcomm: la libreria Qualcomm AI Hub Models permite exportar con formas de entrada y pesos personalizados y perfilar el modelo en hardware real alojado.
-- Investigacion en percepcion 3D: sirve como referencia ligera para experimentar con descriptores invariantes a yaw y comparar con alternativas mas pesadas.
+- SLAM en robots moviles: OverlapTransformer aporta el modulo de deteccion de lazos para corregir la deriva acumulada de la odometria, comparando el descriptor actual con los almacenados en un mapa de descriptores y cerrando el lazo cuando la distancia en el espacio de embeddings es minima.
+- Localizacion global en vehiculos autonomos: dado un mapa previo de descriptores LiDAR, el modelo permite estimar la posicion aproximada del vehiculo en milisegundos, adecuado para inicializar la localizacion antes de refinar con ICP u otros metodos.
+- Navegacion de robots de servicio en interiores: con 18,7 MB en w8a8 y latencias de 2 a 6 ms en NPU, el modelo cabe en robots con SoC Snapdragon o Dragonwing y permite loop closure en tiempo real sin conexion a la nube.
+- Sistemas de reparto o logistica en almacenes: la recuperacion de lazos por descriptor permite reconocer pasillos y estaciones ya visitadas, util para AGVs que operan en entornos repetitivos.
+- Fusion multisensor en plataformas moviles: el descriptor de 256 dimensiones se puede combinar con odometria visual o inercial en un pipeline de localizacion, usando el descriptor LiDAR como senal de verificacion de lugar.
+- Prototipado en Qualcomm AI Hub Workbench: el modelo se puede compilar y perfilar en dispositivos alojados para validar latencia y memoria antes de desplegar en produccion, gracias a la integracion en `ai-hub-models`.
+- Investigacion en place recognition: el descriptor invariante a yaw y la implementacion de referencia en PyTorch permiten reproducir experimentos del paper arXiv:2203.03397 y comparar con otros descriptores LiDAR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (recall de place recognition, F1, etc.) en la informacion disponible. Los unicos datos publicados son de latencia y memoria de inferencia por chipset:
+No se han publicado resultados de benchmarks de precision (recall, AUC, etc.) en la informacion disponible. Si se publican datos de rendimiento de inferencia en NPU Qualcomm:
 
-| Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) |
+| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) |
 |---|---|---|---|---|
-| ONNX | float | Snapdragon 8 Elite Extreme Gen 6 Mobile | 1,955 | 0 - 155 |
-| ONNX | float | Snapdragon 8 Elite Gen 6 Mobile | 3,338 | 0 - 161 |
-| ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy | 3,239 | 0 - 157 |
-| ONNX | float | Snapdragon X2 Elite | 3,064 | 1 - 1 |
-| ONNX | float | Snapdragon 8 Gen 1 Mobile | 6,826 | 0 - 183 |
-| ONNX | w8a8 | Snapdragon 8 Elite Extreme Gen 6 Mobile | 1,898 | 0 - 131 |
-| ONNX | w8a8 | Snapdragon 8 Elite Gen 6 Mobile | 2,804 | 0 - 219 |
-| ONNX | w8a8 | Snapdragon 8 Gen 1 Mobile | 6,007 | 0 - 214 |
-| ONNX | w8a8 | Dragonwing QCS6490 | 729,833 | 10 - 13 |
-| ONNX | w8a8 | Dragonwing Q-6690 | 1217,457 | 5 - 202 |
-| QNN_DLC | float | Snapdragon 8 Elite Gen 5 For Galaxy | 3,223 | 0 - 158 |
-| QNN_DLC | float | Snapdragon 8 Gen 1 Mobile | 6,812 | 0 - 183 |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 1,957 | 0 - 156 |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | w8a8 | 1,891 | 0 - 132 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 3,24 | 0 - 157 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a8 | 2,298 | 0 - 213 |
+| Snapdragon X2 Elite | ONNX | float | 3,074 | 1 - 1 |
+| Snapdragon X Elite | ONNX | float | 5,634 | 37 - 37 |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 6,812 | 0 - 182 |
+| Dragonwing IQ-8275 | ONNX | float | 5,847 | 0 - 4 |
+| Dragonwing QCS8550 (Proxy) | ONNX | float | 5,616 | 0 - 3 |
+| Dragonwing QCS6490 | ONNX | w8a8 | 704,463 | 11 - 14 |
+| Dragonwing Q-6690 | ONNX | w8a8 | 1.165,395 | 5 - 202 |
+| Dragonwing Q-7790 | ONNX | w8a8 | 233,174 | 11 - 197 |
+| Snapdragon 7 Gen 4 Mobile | ONNX | w8a8 | 233,174 | 11 - 197 |
 
-Se observa que la cuantizacion w8a8 reduce ligeramente la latencia en los chipsets de gama alta (por ejemplo, de 3,239 a 2,299 ms en Snapdragon 8 Elite Gen 5 For Galaxy) y reduce el tamano del modelo de 74,2 a 18,7 MB, aunque en algunos chipsets de gama baja (QCS6490, Q-6690) el rendimiento empeora drasticamente, probablemente por falta de soporte optimizado para las operaciones cuantizadas.
+Los valores atipicos (QCS6490, Q-6690, Q-7790, 7 Gen 4) sugieren que en esos chipsets el modelo no se ejecuta de forma optimizada en NPU o cae a un camino mas lento; conviene validar el rendimiento en el chipset objetivo antes de desplegar.
+
+## Requisitos de hardware
+
+- VRAM estimada: no aplica en el sentido habitual; el modelo pesa 74,2 MB en float y 18,7 MB en w8a8, por lo que cabe en memoria de cualquier SoC movil moderno.
+- GPU recomendadas: el objetivo principal son las NPU de chipsets Qualcomm (Snapdragon 8 Elite, Snapdragon X Elite, Dragonwing IQ-8275, QCS8550, QCS8450, IQ-9075, etc.). No se proporcionan datos de ejecucion en GPU de escritorio.
+- Cabe en hardware consumer: si, en moviles y portatiles con Snapdragon; no hay datos para GPU consumer NVIDIA/AMD.
+- Opciones de despliegue: Qualcomm AI Hub Workbench, libreria `ai-hub-models` (exportacion a ONNX y QNN_DLC), ejecucion en NPU via QNN. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: 1,9 a 6,8 ms por inferencia en la mayoria de chipsets Qualcomm en float o w8a8; ver tabla de benchmarks para casos concretos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de precision ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas como PointNetVLAD, MinkLoc3D u otros descriptores LiDAR. Se indica "no disponible".
+No se dispone de datos comparativos de OverlapTransformer frente a otros descriptores LiDAR (por ejemplo, PointNetVLAD, MinkLoc3D o Scan Context) en la informacion proporcionada. La comparativa de precision y recall requeriria consultar el paper arXiv:2203.03397 y la literatura de place recognition LiDAR, que no forma parte de los datos disponibles.
+
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OverlapTransformer (Qualcomm) | 19,4 M | Nube de puntos LiDAR proyectada | GPL-3.0 | Pesos no distribuidos; exportable via `ai-hub-models` |
+| PointNetVLAD | No disponible | Nube de puntos LiDAR | No disponible | No disponible |
+| MinkLoc3D | No disponible | Nube de puntos LiDAR | No disponible | No disponible |
+| Scan Context | No aplica (descriptor no aprendido) | Nube de puntos LiDAR | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No se distribuyen pesos preentrenados: por restricciones de licencia, Qualcomm solo publica los artefactos de exportacion; es necesario compilar y exportar con pesos propios usando la libreria Qualcomm AI Hub Models.
-- Licencia GPL-3.0: el uso comercial implica obligaciones de copyleft sobre el codigo derivado; conviene revisar la compatibilidad con el producto antes de integrarlo.
-- El modelo esta optimizado para hardware Qualcomm (NPU via QNN); el rendimiento en otras plataformas no esta documentado y puede degradarse notablemente.
-- La cuantizacion w8a8 provoca latencias muy altas en algunos chipsets de gama baja (hasta 1217 ms en Q-6690), lo que lo hace inviable para tiempo real en esos dispositivos.
-- No es un modelo generativo: no soporta texto, codigo, vision general ni tool calling; su unica funcion es generar descriptores de lugar.
-- No hay informacion publicada sobre sesgos, tasas de alucinacion (no aplica en el sentido generativo) ni robustez frente a condiciones adversas de LiDAR (lluvia, nieve, escenas dinamicas).
-- La invariancia a yaw puede no cubrir variaciones de pitch o roll, lo que limita su uso en plataformas con actitud muy variable.
-- No se han publicado resultados de benchmarks de precision en la informacion disponible, lo que impide validar su calidad frente a alternativas.
+- Licencia GPL-3.0: impone obligaciones de copyleft; para uso comercial en producto propietario conviene revisar la compatibilidad con la politica de licencias de la empresa.
+- Los pesos pre-exportados no se distribuyen en este repositorio por restricciones de licencia; es necesario compilar y exportar el modelo con pesos propios mediante `ai-hub-models`.
+- El modelo esta especializado en place recognition LiDAR; no sirve para generacion de texto, vision general, codigo ni tareas de lenguaje.
+- Riesgo de degradacion en entornos con geometria repetitiva o cambios severos entre visitas (estaciones, vegetacion, obras), comun en descriptores globales de lugar.
+- Los tiempos de inferencia en algunos chipsets (QCS6490, Q-6690, Q-7790, Snapdragon 7 Gen 4) son ordenes de magnitud superiores al resto; validar en el hardware objetivo.
+- No hay datos publicados de precision, recall ni robustez frente a oclusiones o cambios de estacion en la informacion disponible.
+- El modelo asume proyeccion esferica de la nube de puntos; la calidad del descriptor depende de la calibracion del LiDAR y del preprocesado.
+- No se especifican sesgos conocidos ni limitaciones de idioma (no aplica).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/OverlapTransformer
-- Repositorio original (haomo-ai): https://github.com/haomo-ai/OverlapTransformer
-- Qualcomm AI Hub Models (OverlapTransformer): https://github.com/qualcomm/ai-hub-models/blob/v0.67.0/src/qai_hub_models/models/overlap_transformer
+- Paper arXiv: https://arxiv.org/abs/2203.03397
+- Implementacion original (haomo-ai): https://github.com/haomo-ai/OverlapTransformer
+- Libreria Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/overlap_transformer
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Paper (arXiv:2203.03397): https://arxiv.org/abs/2203.03397
-- Sitio de Qualcomm: https://www.qualcomm.com/
+- Qualcomm (web corporativa): https://www.qualcomm.com/
+- Qualcomm (catalogo de productos): https://www.qualcomm.com/products

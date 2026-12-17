@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 909,
+  "downloads_30d": 2658,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",
@@ -55,6 +55,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "SEC filing numeric-extraction audit (4-class verdict)",
+      "dataset": "FilingAuditBench held-out 200",
+      "metric": "Exact verdict accuracy",
+      "value": 0.825
+    },
+    {
+      "task": "SEC filing numeric-extraction audit (4-class verdict)",
+      "dataset": "FilingAuditBench held-out 200",
+      "metric": "Macro F1 (4-class)",
+      "value": 0.828143
+    }
+  ],
   "sources": []
 }

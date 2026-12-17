@@ -2,119 +2,144 @@
 
 ## Resumen
 
-Lisan v2 (لسان) es un modelo de clasificación de dialectos árabes a partir de audio, desarrollado por el usuario masterofaudio2077. Se trata de un fine-tuning del codificador del modelo CohereLabs/cohere-transcribe-2.0-nano, adaptado para la tarea de identificación de dialecto (audio-classification) sobre 19 dialectos regionales árabes más el árabe estándar moderno (MSA), lo que suma 20 etiquetas de salida.
+Lisan v2 (لسان) es un modelo de clasificación de dialectos árabes a partir de audio, desarrollado por el usuario masterofaudio2077 y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un fine-tuning del encoder de CohereLabs/cohere-transcribe-2.0-nano, con 358 millones de parámetros, que predice 19 dialectos regionales árabes o árabe estándar moderno (MSA) a partir de una entrada de voz.
 
-El modelo aborda el problema de la identificación automática de dialecto en habla árabe, una tarea relevante para sistemas de transcripción, enrutamiento lingüístico y análisis sociolingüístico, dado que el árabe presenta una variación dialectal muy marcada que degrada el rendimiento de los sistemas ASR genéricos. Se apoya en los conjuntos de datos ADI17 y ADI20 (ArabicSpeech) y reporta resultados de macro-F1 en torno al 92-93 % en sus pruebas balanceadas.
+El modelo resuelve el problema de la identificación del dialecto hablado (spoken dialect identification), una tarea relevante para sistemas de ASR multi-dialecto, enrutamiento de llamadas, moderación de contenido y análisis sociolingüístico. Es la versión reducida de Lisan v1 (1.900 millones de parámetros): con aproximadamente una quinta parte de los parámetros, Lisan v2 obtiene un macro-F1 de 92,02 en el conjunto de test balanceado de ADI, por encima del 88,90 de v1, y mantiene alrededor del 96 % del macro-F1 de v1 en el conjunto fuera de dominio NADI 2025 SLID (67,07 frente a 69,69 en 20 clases).
 
-La relevancia actual del modelo reside en su enfoque de clasificación de 20 vías con métricas publicadas (exactitud, macro-F1, weighted F1 y Cavg según pesos NIST LRE) y comparaciones cara a cara con alternativas basadas en Whisper y HuBERT. El checkpoint seleccionado fue el paso 26.500 según macro-F1 de validación. El repositorio ocupa 1,4 GB y se distribuye con licencia Apache 2.0.
+Su relevancia actual radica en que combina un tamaño compacto (358 M de parámetros, repo de 1,4 GB) con un rendimiento que supera al de todos los modelos abiertos comparados en la tabla de NADI 2025 SLID 20-way, lo que lo hace viable para despliegue en producción con recursos moderados.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (codificador de CohereLabs/cohere-transcribe-2.0-nano, fine-tuning para clasificación) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | árabe (ar), con 19 dialectos regionales más MSA |
+| Arquitectura | Encoder transformer (fine-tuning del encoder de CohereLabs/cohere-transcribe-2.0-nano) |
+| Parámetros totales | 358 millones |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Árabe (ar) y 19 dialectos/variedades etiquetados: arb, arz, acm, apc, arq, ary, aeb, ayl, apd, afb, acx, entre otros |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers, requiere custom_code) |
+| Formato de pesos | safetensors |
+| Pipeline | audio-classification |
+| Modelo base | CohereLabs/cohere-transcribe-2.0-nano |
+| Tamaño del repositorio | 1,4 GB |
+| Librería | transformers (custom_code) |
+| Datasets de entrenamiento | ArabicSpeech/ADI17, ArabicSpeech/ADI20 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del codificador de CohereLabs/cohere-transcribe-2.0-nano y se fine-tunea como clasificador de audio con 20 salidas (19 dialectos más MSA). La model card no detalla el número de tokens de audio de entrenamiento ni la composición exacta del dataset, aunque sí indica que se emplearon los corpus ArabicSpeech/ADI17 y ArabicSpeech/ADI20. El checkpoint final se seleccionó por macro-F1 de validación en el paso 26.500.
+Lisan v2 se construye mediante fine-tuning del encoder de CohereLabs/cohere-transcribe-2.0-nano, un modelo de transcripción de voz. La cabeza de clasificación se entrena para predecir 20 clases (19 dialectos regionales árabes más árabe estándar moderno). El checkpoint seleccionado es el paso 26.500, elegido por macro-F1 en el conjunto de desarrollo.
 
-Entre los detalles técnicos documentados figuran el uso de decisiones duras de dialecto para el cálculo de Cavg con los pesos de coste promedio de NIST LRE, y una evaluación que mantiene las 20 salidas en todos los benchmarks promediando macro-F1 y Cavg sobre los dialectos presentes en las referencias. No se documentan innovaciones como decodificación especulativa ni atención lineal; el modelo es un clasificador de audio estándar derivado de un encoder preentrenado.
+El entrenamiento utiliza los datasets ArabicSpeech/ADI17 y ArabicSpeech/ADI20, orientados a identificación de dialecto árabe. El extractor de características propio del modelo difiere del de Lisan v1 únicamente en el parámetro de dither (1e-5 en v1, 0.0 en v2). No se dispone de información sobre el número total de tokens de audio procesados, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card no lo detalla.
 
 ## Capacidades
 
-- Clasificación de dialecto árabe a partir de audio en 20 categorías: ALG, BAH, EGY, IRA, JOR, KSA, KUW, LEB, LIB, MAU, MOR, MSA, OMA, PAL, QAT, SUD, SYR, TUN, UAE y YEM.
-- Identificación de árabe estándar moderno (MSA) frente a variedades regionales.
-- Salida de 20 etiquetas por clip, lo que permite análisis de distribución de probabilidad entre dialectos.
-- Procesamiento de audio de entrada mediante el pipeline de audio-classification de transformers.
-- Soporte multilingüe limitado al árabe y sus variedades dialectales.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio generativo; es exclusivamente un clasificador.
+- Clasificación de dialecto árabe hablado en 20 clases: 19 dialectos regionales (egipcio, levantino, del Golfo, magrebí, marroquí, tunecino, argelino, iraquí, sudanés, etc.) más árabe estándar moderno (MSA).
+- Identificación de variedades como darija marroquí y MSA.
+- Procesamiento de audio de voz como entrada (pipeline audio-classification).
+- Funciona como clasificador de una sola etiqueta por clip de audio.
+- No dispone de capacidades de generación de texto, tool calling, agentes, visión ni razonamiento multi-paso, al ser un modelo de clasificación.
 
 ## Casos de uso
 
-- Enrutamiento de ASR por dialecto: clasificar el audio entrante antes de pasarlo a un modelo de reconocimiento de habla específico del dialecto, mejorando la precisión de transcripción en sistemas que atienden múltiples variedades árabes.
-- Análisis sociolingüístico de corpus: etiquetar automáticamente grabaciones por dialecto para estudios de variación lingüística, con métricas de F1 por dialecto ya publicadas que permiten estimar el sesgo por clase.
-- Moderación y análisis de contenido en plataformas: identificar la variedad dialectal de audio subido por usuarios para aplicar políticas o modelos de comprensión adaptados a cada región.
-- Investigación en identificación de idioma/dialecto (LID): servir como baseline reproducible con métricas Cavg compatibles con el protocolo NIST LRE en experimentos académicos.
-- Preprocesado en pipelines de subtitulado: segmentar y etiquetar audio por dialecto antes de la traducción o el subtitulado, de modo que se seleccione el modelo de traducción adecuado.
-- Control de calidad de datasets de voz: detectar discrepancias entre la etiqueta declarada y el dialecto real de una grabación para limpiar corpus de entrenamiento.
+- Enrutamiento de atención al cliente: el modelo clasifica el dialecto del hablante en la llamada entrante y permite dirigir la conversación a agentes o modelos ASR especializados en ese dialecto (por ejemplo, egipcio frente a magrebí), mejorando la precisión de la transcripción posterior.
+- Sistemas ASR multi-dialecto: como etapa previa a un sistema de reconocimiento de voz, Lisan v2 selecciona el modelo o adaptador de ASR adecuado para el dialecto detectado, lo que reduce errores de transcripción en variedades no estándar.
+- Moderación y análisis de contenido en plataformas de audio: clasificación automática de grandes volúmenes de audio árabe para segmentar por región dialectal y detectar contenido dirigido a mercados específicos.
+- Investigación sociolingüística: análisis de corpus de audio para estudiar la distribución de dialectos en grabaciones, con un macro-F1 de 92,02 en el test balanceado de ADI.
+- Indexación y búsqueda de archivos de audio: etiquetado automático de grabaciones por dialecto para facilitar búsquedas y filtrado en archivos de medios.
+- Detección de idioma hablado en pipelines de preprocesamiento: como filtro previo para confirmar que un audio está en árabe y determinar su variedad antes de aplicar modelos de traducción o subtitulado.
+- Evaluación de calidad en centros de contacto: clasificación de llamadas por dialecto para auditar la cobertura lingüística de los servicios y detectar sesgos en la atención.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card:
+Resultados en el conjunto de test balanceado de ADI (20.000 clips, 20 salidas):
 
-| Test | Clips | Accuracy | Macro-F1 | Weighted F1 | Cavg |
-|---|---:|---:|---:|---:|---:|
-| Balanced test | 20.000 | 92,22 % | 92,02 % | 92,02 % | 0,0409 |
-| Official ADI17 test | 12.150 | 91,56 % | 91,34 % | 91,36 % | 0,0451 |
-| Official ADI20 test | 2.307 | 89,55 % | 93,06 % | 93,85 % | 0,0553 |
+| Rank | Modelo | Clips | Salidas | Accuracy | Macro-F1 | Cavg |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | Lisan v2 | 20.000 | 20 | 92,22 % | 92,02 % | 0,0409 |
+| 2 | Lisan v1 | 20.000 | 20 | 89,03 % | 88,90 % | 0,0577 |
 
-Comparativa en el test oficial ADI17 (macro-F1):
+Resultados en el test oficial ADI17 (12.150 clips):
 
-| Puesto | Modelo | Clips | Salidas | Accuracy | Macro-F1 | Cavg |
+| Rank | Modelo | Clips | Salidas | Accuracy | Macro-F1 | Cavg |
 |---:|---|---:|---:|---:|---:|---:|
 | 1 | Elyadata/ADI-whisper-ADI17 | 12.150 | 17 | 95,39 % | 95,33 % | 0,0246 |
 | 2 | Elyadata/ADI-whisper-ADI20 | 12.150 | 20 | 92,40 % | 94,25 % | 0,0391 |
 | 3 | IbrahimAmin/hubert-arabic-spoken-dialect-classifier | 12.150 | 18 | 91,41 % | 91,50 % | 0,0456 |
 | 4 | Lisan v2 | 12.150 | 20 | 91,56 % | 91,34 % | 0,0451 |
 | 5 | Lisan v1 | 12.150 | 20 | 89,64 % | 89,79 % | 0,0548 |
+| 6 | NAMAA-Space/nadi26-adi20-whisper-small | 12.150 | 20 | 88,87 % | 89,22 % | 0,0591 |
+| 7 | mesoj8/whisper-large-v3-arabic-dialect-30s | 12.150 | 17 | 85,42 % | 85,19 % | 0,0769 |
 
-Comparativa en el test oficial ADI20 (macro-F1):
+Resultados en el test oficial ADI20 (2.307 clips):
 
-| Puesto | Modelo | Clips | Salidas | Accuracy | Macro-F1 | Cavg |
+| Rank | Modelo | Clips | Salidas | Accuracy | Macro-F1 | Cavg |
 |---:|---|---:|---:|---:|---:|---:|
-| 1 | Lisan v2 | 2.307 | 20 | 89,55 % | 93,06 % | 0,0553 |
-| 2 | Elyadata/ADI-whisper-ADI20 | 2.307 | 20 | 91,72 % | 90,32 % | 0,0647 |
-| 3 | Lisan v1 | 2.307 | 20 | 69,53 % | 87,10 % | 0,0976 |
-| 4 | NAMAA-Space/nadi26-adi20-whisper-small | 2.307 | 20 | 74,30 % | 79,38 % | 0,1404 |
+| 1 | Lisan v2 | 2.307 | 20 | 89,55 % | 93,06 % | No disponible |
 
-F1 por dialecto destacado (balanced test): BAH 96,49 %, MAU 95,96 %, MOR 95,85 %, SUD 95,61 %, YEM 95,21 %, frente a los más bajos JOR 72,29 %, EGY 88,47 % y QAT 88,61 %.
+Comparativa fuera de dominio en NADI 2025 SLID (25.600 clips de adaptación, 20 clases):
+
+| Rank | Modelo | Clips | Salidas | Accuracy | Macro-F1 | Cavg |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | Lisan v1 | 25.600 | 20 | 63,80 % | 69,69 % | 0,1873 |
+| 2 | Lisan v2 | 25.600 | 20 | 61,47 % | 67,07 % | 0,1998 |
+| 3 | Elyadata/ADI-whisper-ADI17 | 25.600 | 8 | 66,98 % | 62,56 % | 0,1887 |
+| 4 | Elyadata/ADI-whisper-ADI20 | 25.600 | 8 | 64,54 % | 62,42 % | 0,2026 |
+| 5 | mesoj8/whisper-large-v3-arabic-dialect-30s | 25.600 | 8 | 56,62 % | 54,85 % | 0,2479 |
+| 6 | NAMAA-Space/nadi26-adi20-whisper-small | 25.600 | 8 | 57,44 % | 54,21 % | 0,2432 |
+| 7 | IbrahimAmin/hubert-arabic-spoken-dialect-classifier | 25.600 | 8 | 58,16 % | 53,38 % | 0,2391 |
+
+Comparativa fuera de dominio en NADI 2025 SLID (25.600 clips, 8 clases restringidas a los ocho dialectos SLID):
+
+| Rank | Modelo | Clips | Salidas | Accuracy | Macro-F1 | Cavg |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | Lisan v1 | 25.600 | 8 | 76,14 % | 72,77 % | 0,1363 |
+| 2 | Lisan v2 | 25.600 | 8 | 72,77 % | 69,14 % | 0,1556 |
+| 3 | Elyadata/ADI-whisper-ADI17 | 25.600 | 8 | 66,98 % | 62,56 % | 0,1887 |
+| 4 | Elyadata/ADI-whisper-ADI20 | 25.600 | 8 | 64,54 % | 62,42 % | 0,2026 |
+| 5 | mesoj8/whisper-large-v3-arabic-dialect-30s | 25.600 | 8 | 56,62 % | 54,85 % | 0,2479 |
+| 6 | NAMAA-Space/nadi26-adi20-whisper-small | 25.600 | 8 | 57,44 % | 54,21 % | 0,2432 |
+| 7 | IbrahimAmin/hubert-arabic-spoken-dialect-classifier | 25.600 | 8 | 58,16 % | 53,38 % | 0,2391 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repo es de 1,4 GB, lo que sugiere que el modelo completo cabe en GPU de consumo, pero el autor no publica mediciones.
-- GPU recomendadas: no disponible. Por el tamaño del artefacto, una GPU de consumo con al menos 4-8 GB de VRAM sería suficiente en la práctica, aunque no hay confirmación del autor.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repo, sin datos oficiales.
-- Opciones de despliegue: transformers (requiere `trust_remote_code` por el tag custom_code); no se documentan despliegues en vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un clasificador de audio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Con 358 millones de parámetros y pesos en safetensors (repo de 1,4 GB), la inferencia en FP32 ocuparía aproximadamente 1,4 GB de pesos, y en FP16/BF16 alrededor de 0,7 GB, más el overhead del extractor de características y del runtime de transformers.
+- GPU recomendadas: no disponible. Por tamaño, el modelo es compatible con GPUs de consumo como RTX 3090, RTX 4090 o RTX 4080, así como con GPUs de datacenter (A100, H100) para procesamiento por lotes.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 2 GB o más de VRAM en FP16, aunque no se han publicado mediciones oficiales.
+- Opciones de despliegue: transformers (librería declarada, con custom_code), y en principio cualquier runtime compatible con safetensors y la arquitectura del encoder de Cohere. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Salidas | Macro-F1 ADI17 | Macro-F1 ADI20 | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Lisan v2 | cohere-transcribe-2.0-nano | 20 | 91,34 % | 93,06 % | Apache 2.0 | Hugging Face |
-| Elyadata/ADI-whisper-ADI17 | Whisper | 17 | 95,33 % | — | no disponible | Hugging Face |
-| Elyadata/ADI-whisper-ADI20 | Whisper | 20 | 94,25 % | 90,32 % | no disponible | Hugging Face |
-| NAMAA-Space/nadi26-adi20-whisper-small | Whisper small | 20 | 89,22 % | 79,38 % | no disponible | Hugging Face |
-| IbrahimAmin/hubert-arabic-spoken-dialect-classifier | HuBERT | 18 | 91,50 % | — | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Macro-F1 ADI17 | Macro-F1 NADI 2025 (20-way) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Lisan v2 | 358 M | No disponible | 91,34 % | 67,07 % | Apache 2.0 | Hugging Face |
+| Lisan v1 | 1.900 M | No disponible | 89,79 % | 69,69 % | Apache 2.0 | Hugging Face |
+| Elyadata/ADI-whisper-ADI17 | No disponible | No disponible | 95,33 % | 62,56 % (8 salidas) | No disponible | Hugging Face |
+| Elyadata/ADI-whisper-ADI20 | No disponible | No disponible | 94,25 % | 62,42 % (8 salidas) | No disponible | Hugging Face |
+| IbrahimAmin/hubert-arabic-spoken-dialect-classifier | No disponible | No disponible | 91,50 % | 53,38 % (8 salidas) | No disponible | Hugging Face |
+| NAMAA-Space/nadi26-adi20-whisper-small | No disponible | No disponible | 89,22 % | 54,21 % (8 salidas) | No disponible | Hugging Face |
+| mesoj8/whisper-large-v3-arabic-dialect-30s | No disponible | No disponible | 85,19 % | 54,85 % (8 salidas) | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Rendimiento desigual por dialecto: JOR cae a 72,29 % de F1 en el balanced test y 65,56 % en ADI17, muy por debajo de la media; EGY y QAT también quedan rezagados.
-- El test oficial ADI20 solo contiene BAH, MSA y TUN, por lo que las métricas de ese conjunto no cubren los 20 dialectos y no deben interpretarse como rendimiento global.
-- Los resultados provienen del propio autor y de su ejecución de entrenamiento; no hay validación independiente publicada.
-- Riesgo de confusión entre dialectos próximos geográficamente y entre MSA y variedades formales; la matriz de confusión está disponible pero no se ha auditado externamente.
-- Es un clasificador cerrado a 20 etiquetas: no detecta dialectos fuera de esa lista ni idiomas distintos del árabe.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base (cohere-transcribe-2.0-nano) debe verificarse por separado para confirmar compatibilidad.
-- Requiere `trust_remote_code` por el uso de código personalizado, lo que implica revisar el código antes de desplegar en producción.
-- Sin datos publicados sobre latencia, cuantización ni robustez ante ruido, canales telefónicos o audio de baja calidad.
+- Sesgos conocidos: no se han documentado sesgos específicos en la información disponible. Al entrenarse con ADI17 y ADI20, el rendimiento puede degradarse en dialectos o acentos poco representados en esos corpus.
+- Riesgo de alucinación: al ser un modelo de clasificación (no generativo), no produce texto libre; el riesgo se limita a etiquetas incorrectas, especialmente en audios cortos, ruidosos o con mezcla de dialectos.
+- Limitaciones de contexto o idioma: solo cubre árabe y sus variedades dialectales; no soporta otros idiomas. La longitud máxima de audio procesable no está especificada. En el conjunto fuera de dominio NADI 2025 SLID el macro-F1 baja a 67,07 (20-way), lo que indica una caída notable respecto a los tests dentro de dominio (92,02 en el test balanceado).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución. No obstante, el modelo base CohereLabs/cohere-transcribe-2.0-nano tiene su propia licencia que debe verificarse antes de uso comercial.
+- Caveats para producción: el modelo requiere custom_code en transformers, lo que puede complicar la integración en algunos entornos. Los resultados de NADI 2025 SLID no son resultados oficiales de leaderboard y no se comprobó el solapamiento entre clips y grabaciones de entrenamiento de ADI. El modelo se publicó en diciembre de 2026 y tiene un historial de uso muy limitado (53 descargas, 2 likes en el momento de la consulta), por lo que no existe validación comunitaria extensa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masterofaudio2077/Lisan_v2_Dialect_Classification
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 - Lisan v1: https://huggingface.co/masterofaudio2077/Lisan_Dialect_Classification
-- Baseline Elyadata ADI-whisper-ADI17: https://huggingface.co/Elyadata/ADI-whisper-ADI17
-- Baseline Elyadata ADI-whisper-ADI20: https://huggingface.co/Elyadata/ADI-whisper-ADI20
-- Baseline HuBERT: https://huggingface.co/IbrahimAmin/hubert-arabic-spoken-dialect-classifier
-- Baseline NAMAA-Space: https://huggingface.co/NAMAA-Space/nadi26-adi20-whisper-small
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Resultados NADI 2025 de v1: https://huggingface.co/masterofaudio2077/Lisan_Dialect_Classification/resolve/d8c75f1a575109418fb7ac317e7f5880a6fb5db1/head_to_head_nadi2025.csv
 - Dataset ADI17: https://huggingface.co/datasets/ArabicSpeech/ADI17
 - Dataset ADI20: https://huggingface.co/datasets/ArabicSpeech/ADI20
-- Paper referenciado (arxiv:2511.10070): https://arxiv.org/abs/2511.10070
-- Paper referenciado (arxiv:2603.21900): https://arxiv.org/abs/2603.21900
+- Elyadata/ADI-whisper-ADI17: https://huggingface.co/Elyadata/ADI-whisper-ADI17
+- Elyadata/ADI-whisper-ADI20: https://huggingface.co/Elyadata/ADI-whisper-ADI20
+- IbrahimAmin/hubert-arabic-spoken-dialect-classifier: https://huggingface.co/IbrahimAmin/hubert-arabic-spoken-dialect-classifier
+- NAMAA-Space/nadi26-adi20-whisper-small: https://huggingface.co/NAMAA-Space/nadi26-adi20-whisper-small
+- mesoj8/whisper-large-v3-arabic-dialect-30s: https://huggingface.co/mesoj8/whisper-large-v3-arabic-dialect-30s
+- Referencias arXiv citadas en las etiquetas: arxiv:2511.10070 y arxiv:2603.21900 (no se proporcionan URLs directas en la información disponible)

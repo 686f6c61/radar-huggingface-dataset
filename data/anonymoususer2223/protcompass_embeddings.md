@@ -2,86 +2,83 @@
 
 ## Resumen
 
-ProtCompass_Embeddings no es un modelo generativo al uso, sino un repositorio de artefactos de investigación publicado en Hugging Face por el usuario anónimo `Anonymoususer2223`. Contiene los embeddings congelados, las etiquetas, los registros de auditoría de entradas y los pesos preentrenados de seis codificadores de estructura que respaldan el artículo "ProtCompass: Biological Information and Predictive Utility in Protein Representations", enviado de forma anónima a ICLR 2027. El objetivo del trabajo es separar, en la evaluación de codificadores de proteínas, la señal que aprende el modelo de la información que ya está presente en la entrada o que introduce el propio protocolo de evaluación.
+ProtCompass_Embeddings no es un modelo generativo, sino un repositorio de artefactos de investigacion que respalda el articulo "ProtCompass: Biological Information and Predictive Utility in Protein Representations" (envio anonimo a ICLR 2027). Contiene embeddings congelados, etiquetas, registros de auditoria de entradas y pesos preentrenados de seis codificadores de estructura proteica, generados a partir de 33 codificadores evaluados sobre una suite de 21 sondas construida con dominios CATH 4.3 y diez tareas downstream.
 
-El repositorio cubre 33 codificadores (9 declarados de secuencia, 19 de estructura y 5 multimodales) evaluados sobre 21 sondas construidas a partir de dominios CATH 4.3 y sobre diez tareas downstream. Incluye además cohortes de confirmación sobre CATH 4.4, una tarea de interfaz reconstruida a partir de MaSIF-site, un atlas del espacio latente y controles de ablación de modalidad para ESM3 y SaProt. El tamaño total del repositorio es de 193,3 GB según la ficha de Hugging Face, con 3.040 archivos y 180,3 GB declarados en la model card.
+El objetivo del trabajo es separar tres fuentes de informacion que suelen mezclarse en la evaluacion de representaciones de proteinas: la senal aprendida por el codificador, la informacion ya presente en la entrada y la que anade el propio protocolo de evaluacion. Para ello audita que entradas lee realmente cada codificador, compara las puntuaciones de sondas estructurales con descripciones no aprendidas de las mismas entradas y controla los experimentos de borrado de conceptos por la capacidad de representacion eliminada junto con la propiedad objetivo.
 
-Es relevante ahora porque ofrece un marco reproducible para auditar qué información leen realmente los codificadores de proteínas, un problema metodológico recurrente en la literatura de protein embeddings. No obstante, conviene subrayar que se trata de un release de material suplementario de un paper anónimo en revisión, no de un modelo listo para producción.
+El repositorio ocupa 193,3 GB (180,2 GB en la release actual, con 3.028 archivos) y su interes practico radica en que permite reproducir el benchmark completo sin reentrenar los 33 codificadores, ademas de disponer de los pesos de seis codificadores de estructura con sus licencias y sumas SHA256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de embeddings y pesos de 33 codificadores; no es un modelo único) |
-| Parametros totales | no disponible (depende del codificador; el panel incluye desde ESM2-8M hasta ESM2-3B y codificadores de estructura como GVP, GCPNet y MACE) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica: dominio de proteínas) |
+| Arquitectura | No es un modelo unico: repositorio de embeddings congelados y pesos de 33 codificadores de proteinas (9 declarados de secuencia, 19 de estructura y 5 multimodales) |
+| Parametros totales | No disponible (depende del codificador; el panel incluye desde ESM2-8M hasta ESM2-3B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (los codificadores procesan secuencias y/o estructuras proteicas; el repo no declara ventana) |
+| Tipos de cuantizacion | No disponible (se distribuyen embeddings en arrays y pesos preentrenados sin cuantizar) |
+| Idiomas soportados | No aplica: el dominio es biologico (secuencias de aminoacidos y coordenadas atomicas), no lenguaje natural |
 | Licencia | MIT |
-| Formato de pesos | no disponible de forma explícita; se citan checkpoints con `SHA256SUMS` y embeddings almacenados como arrays (HDF5 para etiquetas de sondas: `probing_data/labels.h5`) |
+| Formato de pesos | Embeddings almacenados en ficheros de array (ruta `extract/embeddings/<task>/<encoder>/`), etiquetas en HDF5 (`probing_data/labels.h5`) y pesos preentrenados en `checkpoints/<encoder>/` con `SHA256SUMS`; el formato exacto de los checkpoints no se detalla |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia: agrupa los pesos preentrenados y las representaciones congeladas de 33 codificadores de proteínas. Según la auditoría de entradas incluida, 10 codificadores no leen coordenadas (solo secuencia) y 23 sí las leen (coordinate-reading). El único codificador cuya clase medida difiere de la declarada es ProstT5, declarado multimodal y leído únicamente por su pista de aminoácidos. La auditoría de cadenas laterales identifica tres codificadores que leen átomos más allá del CB.
+El repositorio no entrena un modelo propio: agrega las representaciones de 33 codificadores de proteinas preentrenados. La clasificacion declarada por el autor es de 9 modelos de secuencia, 19 de estructura y 5 multimodales, pero las analisis se agrupan segun una auditoria medida de entradas, que encuentra 10 codificadores que no leen coordenadas (solo secuencia) y 23 que si las leen. El unico codificador cuya clase medida difiere de la declarada es ProstT5, declarado multimodal y leido unicamente por su pista de aminoacidos.
 
-El material de evaluación se organiza en diez tareas downstream con embeddings pooled (2.237 archivos, 7,4 GB), un conjunto de sondas sobre 19.461 dominios CATH 4.3 (111,6 GB en 101 archivos), una variante `vframe` que conserva la dirección de los canales vectoriales para GVP, GCPNet (aleatorio y preentrenado) y MACE, controles de ablación de modalidad para ESM3 y SaProt (con estructura eliminada y con tokens 3Di barajados), cohortes de confirmación sobre CATH 4.4 (cohortes A y B) y proteínas downstream nunca usadas en desarrollo. No se detallan en la información disponible los volúmenes de datos de preentrenamiento de cada codificador, ni si hubo RLHF o DPO, dado que se reutilizan pesos de terceros.
+La suite de evaluacion cubre 21 sondas sobre 19.461 dominios de CATH 4.3, con embeddings por residuo y pooled, mas diez tareas downstream. Se incluyen controles especificos: cohortes de confirmacion sobre dominios de CATH 4.4 ausentes de CATH 4.3 (`confirmation/`, `confirmation2/`), proteinas downstream nunca usadas en desarrollo (`confirmation_downstream/`), y un experimento de ablacion de modalidad con ESM3 y SaProt a los que se retira la entrada de estructura, ademas de SaProt con tokens 3Di barajados. Tambien se almacenan embeddings con la direccion de los canales vectoriales conservada para GVP, GCPNet (aleatorio y preentrenado) y MACE (`probing_embeddings_vframe/`).
 
 ## Capacidades
 
-- Almacenamiento y distribución de embeddings de proteínas congelados para 33 codificadores sobre diez tareas downstream.
-- Embeddings por residuo y pooled sobre 19.461 dominios CATH 4.3 para evaluación mediante sondas estructurales.
-- Auditoría de entradas a nivel de encoders, de átomos y de cadenas laterales (archivos CSV `encoder_input_audit.csv`, `encoder_atom_audit.csv`, `encoder_sidechain_audit.csv`).
-- Controles de ablación de modalidad: ESM3 y SaProt sin entrada estructural, y SaProt con tokens 3Di barajados.
-- Tarea de interfaz a nivel de residuo reconstruida a partir de MaSIF-site.
-- Atlas del espacio latente con mapas 2D, pureza k-NN y CKA por capa y tarea.
-- Pesos preentrenados de seis codificadores de estructura con licencias y sumas de verificación SHA256.
-- No se documentan capacidades de generación de texto, tool calling, agentes ni multilingüismo, por no ser el propósito del repositorio.
+- Generacion de embeddings de proteinas: representaciones por residuo y pooled para 33 codificadores sobre tareas downstream y sondas estructurales.
+- Extraccion reproducible: rutas que replican el directorio de trabajo del codigo (`extract/embeddings/<task>/<encoder>/`), manifiestos por tarea con id, split, secuencia, fichero de estructura y etiqueta.
+- Auditoria de entradas: registros medidos de que atomos y que entradas lee cada codificador (`encoder_input_audit.csv`, `encoder_atom_audit.csv`, `encoder_sidechain_audit.csv`), incluida la deteccion de los tres codificadores que leen atomos mas alla de CB.
+- Evaluacion de sondas estructurales: 21 sondas sobre dominios CATH 4.3 con etiquetas, coordenadas y splits.
+- Tareas downstream: diez tareas, incluida afinidad de interaccion proteina-proteina con pares de cadenas y etiquetas (`extract/pairs/ppi_affinity_pairs.csv`).
+- Tarea de interfaz a nivel de residuo reconstruida a partir de MaSIF-site (`masif_site/`).
+- Pesos preentrenados de seis codificadores de estructura con licencias y verificacion de integridad.
+- No es un modelo de chat: no hay generacion de texto, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Evaluación metodológica de codificadores de proteínas: usar las sondas CATH 4.3 y los registros de auditoría para determinar qué parte del rendimiento de un encoder proviene de la secuencia y qué parte de la estructura, evitando atribuir a la arquitectura señal ya presente en la entrada.
-- Reproducción de resultados del paper ProtCompass: los scripts y tablas de resultados están enlazados en el repositorio de código anónimo, y los embeddings permiten recalcular las comparaciones sin reejecutar la extracción.
-- Comparación de codificadores en tareas downstream: los embeddings pooled de las diez tareas permiten entrenar cabezas ligeras y comparar 33 encoders bajo un protocolo idéntico, con manifiestos por tarea (`extract/manifest/<task>.csv`) que incluyen id, split, secuencia, fichero de estructura y etiqueta.
-- Validación fuera de distribución: las cohortes de confirmación sobre dominios CATH 4.4 ausentes de CATH 4.3 y las proteínas downstream no vistas permiten comprobar si las conclusiones se mantienen en datos no usados durante el desarrollo.
-- Análisis de representaciones en el espacio latente: el atlas (`atlas/data_v4/`) con pureza k-NN y CKA por capa sirve para estudiar qué capas codifican propiedades estructurales y cómo se alinean distintas arquitecturas.
-- Estudio de sensibilidad a la modalidad de entrada: los controles de ablación de ESM3 y SaProt permiten cuantificar cuánto del rendimiento depende de la estructura frente a la secuencia, útil para decidir qué codificador desplegar cuando no se dispone de estructuras predichas.
-- Reutilización de pesos de codificadores de estructura: los checkpoints de seis encoders con licencias y `SHA256SUMS` permiten inicializar modelos propios con verificación de integridad.
+- Reproduccion del benchmark del articulo: descargar el repositorio y ejecutar las tablas de resultados y scripts de analisis enlazados para replicar las comparaciones entre los 33 codificadores sin reentrenar nada.
+- Seleccion de codificador para una tarea concreta: usar los embeddings downstream y los manifiestos para comparar, por ejemplo, ESM2-650M frente a un codificador de estructura antes de fijar la arquitectura de un pipeline de prediccion.
+- Auditoria de fuga de informacion en evaluaciones: emplear `encoder_input_audit.csv` y `encoder_atom_audit.csv` para comprobar si un codificador declarado multimodal esta leyendo realmente coordenadas, como ocurre con ProstT5.
+- Diseno de controles de borrado de conceptos: usar los resultados de erasure controlados por capacidad de representacion como referencia metodologica al plantear experimentos propios de eliminacion de propiedades.
+- Estudio de sensibilidad a la modalidad: reutilizar los embeddings de ESM3 y SaProt con la estructura retirada o con tokens 3Di barajados para medir cuanto de la puntuacion depende de la entrada estructural.
+- Validacion en datos no vistos: emplear las cohortes de CATH 4.4 ausentes de CATH 4.3 y las proteinas downstream nunca puntuadas para comprobar generalizacion de un metodo de evaluacion.
+- Analisis de representaciones a nivel de residuo: usar `masif_site/` y las sondas por residuo para estudiar tareas de interfaz que el readout pooled oculta.
+- Reutilizacion de pesos de codificadores de estructura: los seis checkpoints con licencias y `SHA256SUMS` permiten montar un extractor de embeddings propio con verificacion de integridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card describe el diseño experimental (33 encoders, 21 sondas sobre CATH 4.3, diez tareas downstream, cohortes de confirmación en CATH 4.4) y remite las tablas de resultados al repositorio de código anónimo, pero no incluye cifras concretas de MMLU, HumanEval, GSM8K ni métricas equivalentes de proteínas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el diseno del benchmark (33 codificadores, 21 sondas sobre 19.461 dominios de CATH 4.3, diez tareas downstream) y remite a las tablas de resultados del codigo, pero no incluye cifras concretas.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 193,3 GB (180,3 GB declarados en la model card), por lo que se recomienda almacenamiento en disco de al menos 250 GB para trabajar con comodidad.
-- El subconjunto de embeddings de sondas (`probing_embeddings/`) suma 111,6 GB en 101 archivos; el de tareas downstream, 7,4 GB en 2.237 archivos.
-- Los checkpoints de los seis codificadores de estructura ocupan solo 0,16 GB, por lo que la inferencia con esos pesos es viable en GPU consumer, aunque no se especifican requisitos de VRAM en la información disponible.
-- No se detallan GPU recomendadas (A100, H100, RTX 4090) ni opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) en la información proporcionada.
-- No se proporcionan estimaciones de latencia ni throughput.
+- Almacenamiento: 193,3 GB de repositorio completo; 180,2 GB en la release actual (3.028 archivos). El bloque mayor es `probing_embeddings/` con 111,6 GB, seguido de `extract/ab_modality/` con 24,9 GB y `masif_site/` con 23,5 GB.
+- Descarga selectiva: es posible bajar solo un subconjunto (por ejemplo `checkpoints/`, 0,16 GB, o `extract/manifest/`, 0,12 GB) si no se necesita la suite completa.
+- VRAM para inferencia: no disponible. Depende del codificador elegido; el panel incluye modelos desde ESM2-8M (ancho 320) hasta ESM2-3B (ancho 2560), y codificadores de estructura cuyo consumo no se detalla.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Para el codificador de mayor tamano del panel (ESM2-3B) seria esperable una GPU de datacenter, pero el repositorio no publica requisitos.
+- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, llama.cpp, Ollama, TGI). El consumo previsto es mediante los scripts de extraccion del repositorio de codigo enlazado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Contenido | Cobertura | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ProtCompass_Embeddings | Embeddings, etiquetas, auditoría de entradas y pesos de 6 codificadores de estructura | 33 encoders, 21 sondas CATH 4.3, 10 tareas downstream | MIT | Hugging Face, 193,3 GB |
-| ProtEnv (del mismo autor) | Estructuras predichas para cuatro tareas downstream | 4 tareas | no disponible | Hugging Face Datasets |
-| Repositorio de código ProtCompass | Código, tablas de resultados y scripts de análisis | Soporte del paper | no disponible | anonymous.4open.science |
-
-No se dispone de información sobre otros repositorios comparables de embeddings de proteínas con auditoría de entradas en la documentación proporcionada.
+No disponible. El repositorio no es un modelo comparable con alternativas de la misma categoria, sino un artefacto de benchmark que agrega 33 codificadores. Las alternativas pertinentes serian los propios codificadores incluidos en el panel (ESM-1b, ESM2 en varias tallas, ProtBert, Ankh, ProstT5, SaProt, ESM3, GVP, GCPNet, MACE), cuyas comparativas estan en las tablas del articulo y no en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio corresponde a un envío anónimo a ICLR 2027 en revisión; los resultados y el material pueden cambiar antes de la versión final.
-- La model card indica que una release anterior fue eliminada; conviene verificar la integridad de los archivos descargados con `SHA256SUMS` cuando estén disponibles.
-- No se especifican sesgos conocidos ni tasas de alucinación, por no tratarse de un modelo generativo.
-- No se documentan limitaciones de contexto ni de idioma, ya que el dominio es proteínas y no texto.
-- La licencia MIT se declara en la ficha y en la model card, pero las licencias individuales de los pesos de terceros incluidos en `checkpoints/` deben consultarse por separado antes de uso comercial.
-- El tamaño del repositorio (193,3 GB) y el número de archivos (3.040) pueden dificultar la descarga y el versionado en entornos con almacenamiento limitado.
-- No se proporcionan métricas de rendimiento en la información disponible, por lo que no es posible evaluar la calidad de los codificadores sin acudir al repositorio de código.
+- No es un modelo utilizable para generacion de texto ni para tareas fuera del dominio de proteinas.
+- El articulo es un envio anonimo a ICLR 2027: los resultados no han pasado revisión por pares y el autor del repositorio es anonimo.
+- La model card advierte de que una release anterior fue eliminada; conviene verificar la seccion "Earlier release (removed)" antes de citar versiones previas.
+- La licencia MIT del repositorio no cubre necesariamente los pesos de los seis codificadores de estructura: la model card indica que los checkpoints incluyen sus propias licencias, que deben revisarse por separado antes de uso comercial.
+- Los embeddings incluidos son de codificadores de terceros; sus condiciones de uso dependen de la licencia de cada codificador original.
+- El repositorio ocupa 193,3 GB, lo que exige planificar almacenamiento y ancho de banda; la descarga completa no es viable en entornos con cuotas reducidas.
+- El tamano del repo y la fecha de actualizacion (2026-11-30) indican que puede cambiar; fijar una revision concreta para reproducibilidad.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto porque no aplican a un artefacto de embeddings; la limitacion relevante es la cobertura del benchmark (CATH 4.3/4.4 y diez tareas downstream).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Anonymoususer2223/ProtCompass_Embeddings
-- Dataset de estructuras predichas ProtEnv: https://huggingface.co/datasets/Anonymoususer2223/ProtEnv
-- Código, tablas de resultados y scripts de análisis: https://anonymous.4open.science/r/ProEmbedEva-C4F6
+- Repositorio en Hugging Face: https://huggingface.co/Anonymoususer2223/ProtCompass_Embeddings
+- Codigo, tablas de resultados y scripts de analisis: https://anonymous.4open.science/r/ProEmbedEva-C4F6
+- Estructuras predichas para cuatro tareas downstream (dataset): https://huggingface.co/datasets/Anonymoususer2223/ProtEnv

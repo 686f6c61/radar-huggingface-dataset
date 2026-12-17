@@ -2,129 +2,138 @@
 
 ## Resumen
 
-El repositorio `a8nova/adreno-llms-weights` no contiene un modelo único, sino un conjunto de pesos en formato fp16 pre-convertidos para el proyecto [adreno-llms](https://github.com/a8nova/adreno-llms), un runtime de inferencia C++/OpenCL diseñado para ejecutar modelos de lenguaje pequeños en GPUs Adreno 6xx de teléfonos Android de gama media. Los binarios utilizan un layout personalizado generado por la herramienta NNOpt y no son compatibles con Hugging Face Transformers ni PyTorch.
+`a8nova/adreno-llms-weights` es un repositorio de pesos preconvertidos en fp16 (y en un caso, formato ternario `tqb`) para una coleccion de modelos pequenos optimizados para ejecutarse en GPUs Adreno 6xx de telefonos Android no insignia. El autor, a8nova, mantiene el proyecto `adreno-llms`, un runtime C++/OpenCL que consume estos binarios mediante un layout propio generado por una herramienta llamada NNOpt. No son pesos compatibles con `transformers` ni PyTorch: el formato es propietario y solo lo entiende el runtime del repositorio de GitHub.
 
-El repositorio incluye 15 modelos distintos, desde LLMs puros (Mamba, SmolLM, Qwen) hasta modelos de audio (Whisper, Kokoro, MusicGen) y visión (Depth-Anything), todos optimizados para ejecución on-device. La relevancia actual radica en la creciente demanda de inferencia local en dispositivos móviles con recursos limitados, donde las GPUs Adreno son un objetivo habitual en Android. Los pesos están bajo licencia Apache 2.0 para los artefactos de conversión, pero cada modelo subyacente conserva su licencia original.
+El repositorio agrupa modelos de muy distinto tipo y tamano: desde SSM (Mamba, Mamba2) y transformers pequenos (SmolLM2-135M, Qwen2.5-0.5B, LFM2.5-350M, OpenELM-270M) hasta modelos de audio y vision (Whisper-tiny, Kokoro-82M, MusicGen-small, SeamlessM4T, Depth-Anything-V2-Small, Stable Audio Open Small, OpenVoiceV2, Pocket-TTS, Moonshine-tiny) y un modelo ternario de 27B (Ternary-Bonsai-2.5-27B) con torre de vision. El tamano total del repo es de 112,7 GB.
 
-El repositorio ocupa 105.2 GB y fue creado en mayo de 2026, con actualización en agosto de 2026. No registra descargas ni likes en Hugging Face, lo que sugiere que es un recurso especializado para desarrolladores que trabajan con el runtime adreno-llms.
+Su relevancia radica en que permite inferencia on-device en hardware movil modesto (por ejemplo, Adreno 618 en un Motorola Razr 2020) con tasas de decodificacion de entre 4 y 23 tokens por segundo segun el modelo, sin depender de la nube. La licencia del repositorio de artefactos es Apache 2.0, pero los pesos subyacentes tienen licencias diversas (Apache 2.0, MIT, CC-BY-NC 4.0, Apple Sample Code License, Liquid AI Open License y Stability AI Community License).
 
 ## Especificaciones tecnicas
 
-Al tratarse de un repositorio múltiple, se presentan las características generales y la tabla de modelos incluidos.
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multiple (Mamba, Transformer, SSM, etc.) |
-| Parametros totales | Desde 25M hasta ~590M segun modelo |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende de cada modelo) |
-| Tipos de cuantizacion | fp16 (binarios pre-convertidos) |
-| Idiomas soportados | No disponible (depende de cada modelo) |
-| Licencia | Apache 2.0 (artefactos de conversion); licencias originales de cada modelo |
-| Formato de pesos | Binario personalizado (model.fp16.bin) + metadatos JSON |
-
-### Modelos incluidos
-
-| Modelo | Upstream | Parametros | Decode tok/s (Adreno 618) | Licencia upstream |
-|---|---|---|---|---|
-| mamba2-130m | state-spaces/mamba2-130m | 130M | 23.18 | Apache 2.0 |
-| mamba-130m | state-spaces/mamba-130m-hf | 130M | 22.15 | Apache 2.0 |
-| smollm2-135m-instruct | HuggingFaceTB/SmolLM2-135M-Instruct | 135M | 14.57 | Apache 2.0 |
-| lfm2-5-350m-instruct | LiquidAI/LFM2.5-350M | 350M | 10.20 | Liquid AI Open License |
-| qwen2-5-0-5b-instruct | Qwen/Qwen2.5-0.5B-Instruct | 500M | 8.45 | Apache 2.0 |
-| whisper-tiny | openai/whisper-tiny | 39M | ASR (ver repo) | Apache 2.0 |
-| kokoro-82m | hexgrad/Kokoro-82M | 82M | TTS (ver repo) | Apache 2.0 |
-| musicgen-small | facebook/musicgen-small | ~590M | text→music (ver repo) | CC-BY-NC 4.0 |
-| seamless-m4t-unity-small | facebook/seamless-m4t-unity-small | ~323M | S2ST/S2TT (ver repo) | CC-BY-NC 4.0 |
-| openelm-270m-instruct | apple/OpenELM-270M-Instruct | 270M | 4.47 | Apple ASCL (solo archivos companion) |
-| openvoice-v2 | myshell-ai/OpenVoiceV2 | ~32M | voice cloning (ver repo) | MIT |
-| pocket-tts | kyutai/pocket-tts | ~100M | TTS (ver repo) | Gated upstream |
-| moonshine-tiny | UsefulSensors/moonshine-tiny | ~27M | streaming ASR (ver repo) | MIT |
-| depth-anything-v2-small | depth-anything/Depth-Anything-V2-Small-hf | ~25M | depth estimation (ver repo) | Apache 2.0 |
-| stable-audio-open-small | stabilityai/stable-audio-open-small | ~341M | text→audio (ver repo) | Stability AI Community License |
+| Arquitectura | Multiple: SSM (Mamba, Mamba2), transformer denso (SmolLM2, Qwen2.5, LFM2.5, OpenELM), encoder-decoder (Whisper, SeamlessM4T), modelos de audio (Kokoro, MusicGen, Stable Audio Open, Pocket-TTS, OpenVoiceV2), vision (Depth-Anything-V2), ASR (Moonshine), y un modelo ternario de 27B (Ternary-Bonsai-2.5-27B) con torre de vision |
+| Parametros totales | Variable por modelo: 25M (Depth-Anything-V2-Small) a 27B (Ternary-Bonsai-2.5-27B); el resto entre 27M y 590M |
+| Parametros activos | No aplica (no se describe ningun modelo MoE en la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp16 (mayoria de binarios) y formato ternario `tqb` (Bonsai 2.5 27B, Q2) |
+| Idiomas soportados | No disponible (los modelos upstream tienen cobertura variable; no se detalla) |
+| Licencia | Apache 2.0 para los artefactos de conversion; los pesos upstream tienen licencias diversas (Apache 2.0, MIT, CC-BY-NC 4.0, Apple ASCL, Liquid AI Open License, Stability AI Community License) |
+| Formato de pesos | Binarios propietarios `model.fp16.bin`, `model.tqb`, `vision.nnb`, `model.fp16.meta.json`, `tokenizer.json`, `tokenizer_vocab.bin`; no compatibles con `transformers` ni PyTorch |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene modelos entrenados, sino pesos pre-convertidos. Cada binario fue generado por NNOpt, un agente de codificacion que optimiza redes neuronales para targets embebidos Android. El proceso de conversion produce un layout de tensores personalizado que el runtime C++/OpenCL de adreno-llms consume directamente, sin pasar por el ecosistema PyTorch.
+Este repositorio no entrena modelos propios: redistribuye conversiones de pesos de modelos upstream ya entrenados. La arquitectura subyacente depende de cada entrada. Se incluyen:
 
-Los modelos subyacentes cubren varias arquitecturas: Mamba (SSM), SmolLM y Qwen (Transformer), LFM2.5 (arquitectura hibrida de Liquid AI), Whisper (encoder-decoder para ASR), Kokoro (TTS), MusicGen (autoregresivo con audio), etc. No se proporcionan detalles sobre el entrenamiento de estos modelos, ya que son los originales de cada upstream. La innovacion principal del repositorio es el formato de pesos y los kernels OpenCL optimizados para Adreno, no el entrenamiento.
+- SSM: `mamba-130m` y `mamba2-130m` (state-spaces), con 130M parametros cada uno.
+- Transformers densos: SmolLM2-135M-Instruct, Qwen2.5-0.5B-Instruct, LFM2.5-350M, OpenELM-270M-Instruct.
+- Audio y voz: Whisper-tiny (39M, ASR), Kokoro-82M (TTS), MusicGen-small (~590M, text-to-music), SeamlessM4T-unity-small (~323M, S2ST/S2TT), OpenVoiceV2 (~32M, clonacion de voz), Pocket-TTS (~100M), Moonshine-tiny (~27M, ASR en streaming).
+- Vision: Depth-Anything-V2-Small (~25M, estimacion de profundidad).
+- Audio generativo: Stable Audio Open Small (~341M, text-to-audio).
+- Modelo ternario grande: Ternary-Bonsai-2.5-27B (27B parametros, cuantizacion ternaria Q2) con torre de vision de 0,46B (`mmproj-Q8_0`).
+
+La innovacion tecnica destacable es el pipeline de conversion y el runtime C++/OpenCL, generados por NNOpt (un agente de codigo para portar y optimizar redes neuronales a Android). Los binarios usan un layout propio descrito en ficheros `model.fp16.meta.json`, y el runtime los ejecuta directamente sobre OpenCL en GPUs Adreno. No se proporcionan detalles de datos de entrenamiento, tokens vistos, ni si hubo RLHF/DPO, porque el entrenamiento corresponde a los modelos upstream y no se documenta aqui.
 
 ## Capacidades
 
-- **Generacion de texto**: modelos como SmolLM2-135M-Instruct, Qwen2.5-0.5B-Instruct y Mamba soportan generacion autoregresiva con instrucciones.
-- **Reconocimiento de voz**: Whisper-tiny y Moonshine-tiny permiten ASR (incluido streaming en el caso de Moonshine).
-- **Sintesis de voz**: Kokoro-82M y Pocket-TTS generan habla; OpenVoice-V2 permite clonacion de voz.
-- **Traduccion y conversion de voz**: Seamless-M4T-Unity-Small soporta speech-to-speech y speech-to-text.
-- **Generacion de musica y audio**: MusicGen-Small genera musica a partir de texto; Stable-Audio-Open-Small genera audio.
-- **Estimacion de profundidad**: Depth-Anything-V2-Small produce mapas de profundidad a partir de imagenes.
-- **Ejecucion on-device**: todos los modelos estan optimizados para GPUs Adreno 6xx en Android, sin conexion a internet.
+- Generacion de texto y chat: SmolLM2-135M-Instruct, Qwen2.5-0.5B-Instruct, LFM2.5-350M (instruct) y OpenELM-270M-Instruct.
+- Razonamiento y matematicas: limitado por el tamano de los modelos (135M a 500M); no hay benchmarks publicados en la informacion disponible.
+- Codigo: no se documenta soporte especifico; depende del modelo upstream.
+- Vision: estimacion de profundidad con Depth-Anything-V2-Small; torre de vision en Ternary-Bonsai-2.5-27B (`vision.nnb`).
+- Audio: ASR con Whisper-tiny y Moonshine-tiny (streaming); TTS con Kokoro-82M y Pocket-TTS; clonacion de voz con OpenVoiceV2; traduccion voz-a-voz y voz-a-texto con SeamlessM4T-unity-small; generacion de musica con MusicGen-small; generacion de audio a partir de texto con Stable Audio Open Small.
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (depende del modelo upstream; SeamlessM4T soporta multiples idiomas, pero no se detalla).
+- Modo thinking: no disponible.
+- Inferencia on-device en Android via OpenCL sobre GPU Adreno 6xx.
 
 ## Casos de uso
 
-- **Asistente de voz offline en moviles**: combinar Moonshine-tiny (ASR) + SmolLM2-135M-Instruct (respuesta) + Kokoro-82M (TTS) para un asistente completamente local en un telefono de gama media, con latencia aceptable gracias a las velocidades medidas en Adreno 618.
-- **Traduccion de voz en tiempo real**: Seamless-M4T-Unity-Small permite traducir conversaciones habladas sin conexion, util para viajeros o entornos con privacidad estricta.
-- **Generacion de musica personalizada en el dispositivo**: MusicGen-Small puede crear fragmentos musicales a partir de descripciones textuales, ideal para aplicaciones creativas sin depender de servicios en la nube.
-- **Clonacion de voz para accesibilidad**: OpenVoice-V2 permite generar voces personalizadas para usuarios con discapacidad del habla, ejecutandose localmente para proteger la privacidad.
-- **Asistente de codigo en terminales Android**: Qwen2.5-0.5B-Instruct puede integrarse en editores de codigo moviles para autocompletar o explicar fragmentos, con tool calling limitado por su tamano.
-- **Estimacion de profundidad para fotografia computacional**: Depth-Anything-V2-Small puede alimentar efectos de desenfoque o realidad aumentada en aplicaciones de camara, sin enviar imagenes a servidores.
-- **Transcripcion de reuniones en local**: Whisper-tiny transcribe audio en tiempo real en el dispositivo, adecuado para aplicaciones de notas de voz con privacidad garantizada.
+- Asistente de chat offline en telefono Android: usar SmolLM2-135M-Instruct o Qwen2.5-0.5B-Instruct con el runtime C++/OpenCL para conversaciones locales sin conexion, con 14,57 y 8,45 tok/s respectivamente en Adreno 618.
+- Transcripcion de voz en streaming: Moonshine-tiny (~27M) para ASR en tiempo real en el dispositivo, util para notas de voz o subtitulos locales.
+- Sintesis de voz: Kokoro-82M para TTS on-device en aplicaciones de accesibilidad o lectura de textos.
+- Traduccion de voz a voz: SeamlessM4T-unity-small (~323M) para traduccion simultanea en conversaciones presenciales sin salida a la nube.
+- Generacion musical y de audio: MusicGen-small y Stable Audio Open Small para crear clips de musica o efectos de sonido a partir de texto en el telefono.
+- Clonacion de voz: OpenVoiceV2 (~32M) para personalizar voces en apps de contenido o asistentes personales.
+- Estimacion de profundidad para vision: Depth-Anything-V2-Small (~25M) para efectos AR o procesado de imagen en tiempo real.
+- Razonamiento multimodal en dispositivo de gama alta: Ternary-Bonsai-2.5-27B con torre de vision en Adreno 840 (Galaxy S26+), a 7,16 tok/s, para tareas de comprension de imagen y texto sin nube.
+- Integracion en apps Android: la app Edgi descarga estos pesos y ofrece chat, vision, speech-to-text, text-to-speech, musica, traduccion de voz y clonacion de voz sin cuenta y sin subir datos.
 
 ## Benchmarks y rendimiento
 
-Las unicas mediciones publicadas son las velocidades de decodificacion (decode tok/s) para los modelos de lenguaje, obtenidas en un Motorola Razr 2020 con GPU Adreno 618, con fp16, greedy decoding, 32 tokens generados y mediana de 5 ejecuciones (fecha: 2026-05-06). No se proporcionan resultados de benchmarks estandar como MMLU o HumanEval.
+Rendimiento de decodificacion medido en Motorola Razr 2020 (Adreno 618), fp16, greedy (`temperature=0, seed=42`), generacion de 32 tokens, mediana de 5 ejecuciones en caliente, medido el 2026-05-06:
 
-| Modelo | Decode tok/s (Adreno 618) |
-|---|---|
-| mamba2-130m | 23.18 |
-| mamba-130m | 22.15 |
-| smollm2-135m-instruct | 14.57 |
-| lfm2-5-350m-instruct | 10.20 |
-| qwen2-5-0-5b-instruct | 8.45 |
-| openelm-270m-instruct | 4.47 |
+| Modelo | Parametros | Decode tok/s | Licencia upstream |
+|---|---:|---:|---|
+| mamba2-130m | 130M | 23,18 | Apache 2.0 |
+| mamba-130m | 130M | 22,15 | Apache 2.0 |
+| smollm2-135m-instruct | 135M | 14,57 | Apache 2.0 |
+| lfm2-5-350m-instruct | 350M | 10,20 | Liquid AI Open License |
+| qwen2-5-0-5b-instruct | 500M | 8,45 | Apache 2.0 |
+| openelm-270m-instruct | 270M | 4,47 | Apple ASCL |
+| bonsai-2-5-27b-q2 | 27B | 7,16 (Adreno 840, Galaxy S26+) | Apache 2.0 (Prism ML) |
 
-Para los modelos de audio y vision, el repositorio remite a las mediciones en el README del proyecto GitHub, no incluidas en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Para Whisper-tiny, Kokoro-82M, MusicGen-small, SeamlessM4T, OpenVoiceV2, Pocket-TTS, Moonshine-tiny, Depth-Anything-V2-Small y Stable Audio Open Small la model card remite al repositorio de GitHub para metricas especificas.
 
 ## Requisitos de hardware
 
-- **GPU**: Adreno 6xx (probado en Adreno 618 del Motorola Razr 2020). Compatible con Snapdragon y otros SoC con Adreno.
-- **RAM**: no especificada, pero los modelos van de 25M a 590M parametros, por lo que caben en dispositivos con 4-6 GB de RAM.
-- **Almacenamiento**: los binarios fp16 ocupan aproximadamente 2 bytes por parametro; por ejemplo, Qwen2.5-0.5B ocupa ~1 GB. El repositorio completo pesa 105.2 GB, pero solo se descargan los modelos necesarios.
-- **Sistema operativo**: Android (el runtime se despliega via scripts de Android).
-- **Opciones de despliegue**: el runtime C++/OpenCL de adreno-llms, con scripts de build y deploy para Android. No es compatible con vLLM, llama.cpp u Ollama.
-- **Latencia**: las velocidades de decodificacion indican entre 4.5 y 23 tokens por segundo, suficientes para interacciones basicas pero no para chat en tiempo real con modelos grandes.
+- GPU objetivo: Adreno 6xx en telefonos Android no insignia; el rendimiento de referencia se midio en Adreno 618 (Motorola Razr 2020). El modelo ternario de 27B se midio en Adreno 840 (Galaxy S26+).
+- VRAM estimada: no disponible de forma explicita; los modelos de 25M a 500M en fp16 ocupan aproximadamente entre 50 MB y 1 GB de pesos, y el modelo ternario de 27B en Q2 ocupa bastante menos que su equivalente fp16, pero no se da cifra exacta.
+- GPU recomendadas: Adreno 6xx para los modelos pequenos; Adreno 840 para Ternary-Bonsai-2.5-27B.
+- Cabe en GPU consumer: no aplica directamente (no es CUDA); el runtime es OpenCL para Android. No se documenta soporte para GPUs de escritorio.
+- Opciones de despliegue: runtime C++/OpenCL del repositorio `a8nova/adreno-llms` (scripts `build.sh`, `deploy_android.sh`, `run_android.sh`); app Android Edgi para uso directo. No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; 4,47 a 23,18 tok/s en Adreno 618 segun modelo, y 7,16 tok/s para el modelo de 27B en Adreno 840.
+- Almacenamiento: el repositorio completo ocupa 112,7 GB; cada modelo se descarga por separado con `scripts/fetch_weights.sh`.
 
 ## Comparativa con modelos similares
 
-No existe una comparativa directa con otras soluciones de inferencia en movil en la informacion proporcionada. Como referencia, se puede comparar con alternativas genericas:
+No hay una categoria unica: el repositorio agrupa modelos de texto, audio y vision. La comparativa mas util es entre los modelos de texto pequenos incluidos, todos ellos ejecutables on-device:
 
-| Solucion | Formato | GPU objetivo | Compatibilidad | Licencia |
-|---|---|---|---|---|
-| adreno-llms (este repo) | Binario fp16 personalizado | Adreno 6xx | Solo Android, runtime propio | Apache 2.0 (artefactos) |
-| llama.cpp | GGUF | CPU/GPU (Vulkan, Metal, CUDA) | Multiplataforma | MIT |
-| MLC-LLM | MLCEngine | Vulkan, Metal, CUDA | Multiplataforma | Apache 2.0 |
-| ExecuTorch | .pte | CPU, NPU, GPU | Android/iOS | BSD-3-Clause |
+| Modelo | Parametros | Contexto | Rendimiento (tok/s, Adreno 618) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| mamba2-130m | 130M | no disponible | 23,18 | Apache 2.0 | Incluido en el repo |
+| mamba-130m | 130M | no disponible | 22,15 | Apache 2.0 | Incluido en el repo |
+| smollm2-135m-instruct | 135M | no disponible | 14,57 | Apache 2.0 | Incluido en el repo |
+| lfm2-5-350m-instruct | 350M | no disponible | 10,20 | Liquid AI Open License | Incluido en el repo |
+| qwen2-5-0-5b-instruct | 500M | no disponible | 8,45 | Apache 2.0 | Incluido en el repo |
+| openelm-270m-instruct | 270M | no disponible | 4,47 | Apple ASCL | Solo ficheros auxiliares; pesos se descargan y convierten localmente |
+| bonsai-2-5-27b-q2 | 27B | no disponible | 7,16 (Adreno 840) | Apache 2.0 (Prism ML) | Incluido en el repo |
 
-La ventaja de adreno-llms es su optimizacion especifica para Adreno, que puede ofrecer mejor rendimiento que soluciones genericas en ese hardware, aunque a costa de un ecosistema cerrado y sin soporte para otros backends.
+No se dispone de comparativas frente a alternativas externas de la misma categoria (por ejemplo, otros runtimes on-device como llama.cpp en Android) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **No compatible con Transformers/PyTorch**: los binarios usan un layout propietario; solo funcionan con el runtime de adreno-llms.
-- **Licencias mixtas**: aunque los artefactos de conversion son Apache 2.0, los pesos subyacentes tienen licencias que pueden restringir uso comercial (CC-BY-NC para MusicGen y Seamless-M4T, Stability AI Community License para Stable-Audio, Liquid AI Open License para LFM2.5, Apple ASCL para OpenELM).
-- **OpenELM no esta completamente incluido**: solo se distribuyen archivos companion; el binario principal debe descargarse y convertirse localmente debido a restricciones de Apple.
-- **Rendimiento limitado**: los modelos mas grandes (Qwen2.5-0.5B) alcanzan solo ~8.5 tok/s en Adreno 618, lo que puede resultar lento para aplicaciones interactivas.
-- **Sin benchmarks de calidad**: no hay evaluaciones de MMLU, HumanEval u otras metricas, por lo que no se puede comparar la calidad de salida con los modelos originales.
-- **Dependencia de NNOpt**: el proceso de conversion depende de una herramienta externa (NNOpt) con contacto por email, lo que puede ser un cuello de botella para ampliar el catalogo de modelos.
-- **Sin soporte de cuantizacion adicional**: solo se ofrecen pesos fp16; no hay versiones int8 o int4, lo que limita el ahorro de memoria y ancho de banda.
+- Los binarios no son compatibles con `transformers` ni PyTorch; solo funcionan con el runtime C++/OpenCL de `a8nova/adreno-llms`. No se pueden cargar en pipelines estandar.
+- El layout de pesos es propietario y generado por NNOpt; no hay documentacion publica completa del formato mas alla de los ficheros `meta.json` incluidos.
+- Los modelos de texto son muy pequenos (135M a 500M), por lo que su calidad en razonamiento, matematicas y codigo es limitada; no hay benchmarks publicados que la respalden.
+- Riesgo de alucinacion: no se documenta, pero es esperable en modelos de este tamano.
+- Licencias heterogeneas: aunque los artefactos de conversion son Apache 2.0, varios pesos upstream son CC-BY-NC 4.0 (MusicGen-small, SeamlessM4T-unity-small), lo que restringe el uso comercial; OpenELM-270M usa Apple Sample Code License y no se redistribuye; Pocket-TTS es un repo gated; Stable Audio Open Small usa Stability AI Community License; LFM2.5 usa Liquid AI Open License. Es necesario revisar cada licencia upstream antes de uso comercial.
+- OpenELM-270M-Instruct solo incluye ficheros auxiliares; el `model.fp16.bin` debe generarse localmente con `scripts/fetch_openelm_weights.sh` y `scripts/convert_openelm_weights.py`.
+- El rendimiento medido corresponde a un dispositivo concreto (Motorola Razr 2020, Adreno 618) y a un modelo concreto (Ternary-Bonsai en Adreno 840); no se garantiza en otros dispositivos.
+- No se documentan idiomas soportados ni longitud de contexto para ningun modelo.
+- El proyecto depende de un unico autor y de un runtime no estandar; el soporte y la evolucion del formato no estan garantizados.
+- La app Edgi se distribuye via Google Play y descarga los pesos; no se detalla el modelo de privacidad mas alla de "no sube datos".
 
 ## Enlaces
 
-- Repositorio Hugging Face: [a8nova/adreno-llms-weights](https://huggingface.co/a8nova/adreno-llms-weights)
-- Proyecto GitHub: [a8nova/adreno-llms](https://github.com/a8nova/adreno-llms)
-- Modelos upstream (seleccion):
-  - [state-spaces/mamba2-130m](https://huggingface.co/state-spaces/mamba2-130m)
-  - [HuggingFaceTB/SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct)
-  - [Qwen/Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)
-  - [openai/whisper-tiny](https://huggingface.co/openai/whisper-tiny)
-  - [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
-  - [facebook/musicgen-small](https://huggingface.co/facebook/musicgen-small)
-  - [apple/OpenELM-270M-Instruct](https://huggingface.co/apple/OpenELM-270M-Instruct)
+- Repositorio en Hugging Face: https://huggingface.co/a8nova/adreno-llms-weights
+- Repositorio GitHub del runtime: https://github.com/a8nova/adreno-llms
+- App Edgi en Google Play: https://play.google.com/store/apps/details?id=com.edgi.app
+- Modelos upstream citados:
+  - https://huggingface.co/state-spaces/mamba2-130m
+  - https://huggingface.co/state-spaces/mamba-130m-hf
+  - https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+  - https://huggingface.co/LiquidAI/LFM2.5-350M
+  - https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+  - https://huggingface.co/openai/whisper-tiny
+  - https://huggingface.co/hexgrad/Kokoro-82M
+  - https://huggingface.co/facebook/musicgen-small
+  - https://huggingface.co/facebook/seamless-m4t-unity-small
+  - https://huggingface.co/apple/OpenELM-270M-Instruct
+  - https://huggingface.co/myshell-ai/OpenVoiceV2
+  - https://huggingface.co/kyutai/pocket-tts
+  - https://huggingface.co/UsefulSensors/moonshine-tiny
+  - https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+  - https://huggingface.co/stabilityai/stable-audio-open-small
+  - https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- Contacto del autor para acceso anticipado a NNOpt: a8nova@gmail.com

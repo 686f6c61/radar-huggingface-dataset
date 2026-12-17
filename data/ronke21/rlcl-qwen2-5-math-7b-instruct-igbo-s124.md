@@ -1,80 +1,86 @@
 # ronke21/rlcl-Qwen2.5-Math-7B-Instruct-igbo-s124
 
 ## Resumen
-El modelo `ronke21/rlcl-Qwen2.5-Math-7B-Instruct-igbo-s124` es un ajuste fino (fine-tuning) del modelo Qwen2.5-Math-7B-Instruct, desarrollado por el usuario ronke21 y publicado en Hugging Face. Se trata de un modelo derivado orientado a generación de texto conversacional, entrenado mediante la técnica RLCL (Reinforcement Learning with Contrastive Learning, según la nomenclatura del autor) y con una adaptación LoRA fusionada en los pesos finales. El identificador sugiere que el ajuste se ha realizado sobre datos en igbo (idioma hablado en Nigeria) y que el objetivo declarado incluye el estudio del olvido catastrófico (forgetting), tal como refleja la etiqueta `forgetting`.
 
-El modelo parte de la arquitectura Qwen2 de 7.6 mil millones de parámetros y hereda las capacidades matemáticas y de razonamiento del modelo base de Alibaba. Sin embargo, la información publicada es muy limitada: no se especifican licencia, idiomas soportados, composición del dataset ni resultados de benchmarks. El repositorio tiene 15,2 GB y los pesos están en formato safetensors, compatibles con transformers y text-generation-inference.
+`ronke21/rlcl-Qwen2.5-Math-7B-Instruct-igbo-s124` es un ajuste fino (fine-tune) del modelo Qwen2.5-Math-7B-Instruct, publicado por el usuario ronke21 en Hugging Face. El identificador y las etiquetas (`rlcl`, `forgetting`, `lora-merged`) sugieren que se trata de un experimento academico de aprendizaje continuo o regularizacion para mitigar el olvido catastrofico (catastrophic forgetting) al adaptar el modelo a un idioma de bajos recursos como el igbo, mediante tecnicas de tipo RLCL (Replay/LoRA Continual Learning) con adaptadores LoRA fusionados en los pesos finales.
 
-Es relevante ahora como ejemplo de experimentación académica sobre ajuste fino multilingüe y olvido catastrófico en modelos matemáticos, aunque su uso en producción requiere precaución dada la ausencia de documentación y su acceso restringido (gated). No se dispone de datos sobre su rendimiento real ni sobre la calidad del ajuste en igbo.
+El modelo conserva la arquitectura Qwen2 (transformer decoder-only) con 7.615.616.512 parametros, heredados integramente del modelo base, y un tamano de repositorio de 15,2 GB en formato safetensors. Su relevancia es fundamentalmente de investigacion: sirve como punto de comparacion para estudiar el equilibrio entre adaptacion linguistica a idiomas de bajos recursos y la retencion de capacidades matematicas y de razonamiento del modelo original.
+
+No es un modelo de proposito general listo para produccion: carece de model card detallada, licencia explicita, lista de idiomas declarada y resultados de evaluacion publicados, y su acceso esta restringido en el Hub.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el modelo base Qwen2.5-Math-7B-Instruct soporta 4.096 tokens nativos, ampliable; no confirmado para este ajuste) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; se podrían aplicar cuantizaciones estándar como GPTQ, AWQ o GGUF, pero no se documentan) |
-| Idiomas soportados | No disponibles (el identificador sugiere igbo, pero no se confirma) |
+| Parametros totales | 7.615.616.512 (~7,6 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-Math-7B-Instruct soporta hasta 32.768 tokens) |
+| Tipos de cuantizacion | No disponible (solo pesos safetensors en el repo) |
+| Idiomas soportados | No disponibles (el ajuste apunta al igbo, segun el identificador) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen2.5-Math-7B-Instruct |
-| Técnica de ajuste | RLCL con LoRA fusionada |
-| Acceso | Restringido (gated) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo se basa en la arquitectura Qwen2, un transformer decoder-only con 7.615.616.512 parámetros, que incorpora mejoras como RMSNorm, SwiGLU, atención con RoPE y posiblemente atención de ventana deslizante en algunas capas (características del modelo base Qwen2.5). El modelo base Qwen2.5-Math-7B-Instruct está especializado en razonamiento matemático y fue entrenado por Alibaba con datos matemáticos y de código, incluyendo técnicas de RLHF y ajuste instructivo.
 
-El ajuste realizado por ronke21 emplea la técnica denominada RLCL (probablemente Reinforcement Learning with Contrastive Learning) y fusiona una adaptación LoRA en los pesos finales. La etiqueta `forgetting` indica que el trabajo estudia el olvido catastrófico al adaptar el modelo a un nuevo idioma o dominio (igbo, según el identificador). No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO adicional ni innovaciones técnicas concretas. Tampoco se documenta si se congelaron capas o se entrenó el modelo completo tras la fusión LoRA.
+La arquitectura es la del modelo base Qwen2.5-Math-7B-Instruct: un transformer decoder-only denso de 7,6 mil millones de parametros con atencion causal estandar, disenado originalmente por Alibaba Qwen para razonamiento matematico y generacion de texto conversacional. Este repositorio no introduce cambios estructurales; las etiquetas `lora-merged` indican que se partio de adaptadores LoRA entrenados sobre el modelo base y que estos se fusionaron posteriormente en los pesos completos, de modo que el checkpoint resultante es un modelo denso estandar de 7,6 B parametros.
+
+El entrenamiento parece enmarcarse en un experimento de aprendizaje continuo con el conjunto de datos o tarea `igbo-s124` (probablemente 124 muestras o pasos de adaptacion al igbo), bajo un esquema etiquetado como `rlcl` y con enfasis en el estudio del `forgetting` (olvido de capacidades previas). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni hiperparametros del ajuste. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la fusion LoRA.
 
 ## Capacidades
-- Generación de texto conversacional y respuesta a instrucciones, heredadas del modelo base Qwen2.5-Math-7B-Instruct.
-- Razonamiento matemático y resolución de problemas, capacidad principal del modelo base.
-- Generación de código y posible soporte de tool calling (no confirmado en este ajuste).
-- Capacidades multilingües limitadas a lo que el ajuste haya preservado; el identificador sugiere especialización en igbo, pero no se documenta.
-- Posible modo de razonamiento paso a paso (thinking mode) heredado del base, no confirmado.
-- No se documentan capacidades de visión, audio ni agentes multi-paso.
+
+- Generacion de texto conversacional en el formato de chat del modelo base Qwen2.5-Math-7B-Instruct.
+- Razonamiento matematico y resolucion de problemas cuantitativos, heredados del modelo base (con posible degradacion por el ajuste).
+- Generacion de codigo y soporte de tool calling, segun las capacidades del modelo base (no verificadas tras el fine-tune).
+- Capacidad multilingue orientada al igbo, segun el identificador del repositorio, aunque sin evaluacion publicada que lo confirme.
+- Modo de razonamiento extendido y etiquetas think, heredados del modelo base.
+- No se documentan capacidades de vision, audio ni agentes multi-paso especificas de este checkpoint.
 
 ## Casos de uso
-- Investigación sobre olvido catastrófico: el modelo sirve como caso de estudio para analizar cómo un ajuste fino en un idioma de bajos recursos (igbo) afecta a las capacidades matemáticas originales. Se usaría comparando su rendimiento en benchmarks matemáticos antes y después del ajuste.
-- Experimentación con técnicas RLCL: investigadores pueden reproducir o analizar la eficacia de RLCL con fusión LoRA en modelos de 7B, evaluando la retención de conocimiento y la adaptación al nuevo idioma.
-- Prototipado de asistentes matemáticos en igbo: aunque sin garantías de calidad, podría emplearse para generar explicaciones matemáticas en igbo en entornos de investigación, siempre con revisión humana.
-- Evaluación de degradación multilingüe: útil para medir la pérdida de rendimiento en inglés y otros idiomas tras el ajuste, informando sobre estrategias de regularización.
-- Docencia y divulgación: como ejemplo práctico de fine-tuning con LoRA fusionada y acceso restringido en Hugging Face, para cursos de IA.
-- Análisis de licencias y acceso: caso de estudio sobre modelos gated y ausencia de licencia explícita, relevante para equipos de compliance en IA.
+
+- Investigacion sobre olvido catastrofico: el modelo sirve como checkpoint experimental para medir cuanto retiene de las capacidades matematicas del Qwen2.5-Math-7B-Instruct tras adaptarse al igbo, comparando con el modelo base en benchmarks como GSM8K o MATH.
+- Evaluacion de tecnicas de aprendizaje continuo: util como referencia reproducible para comparar metodos de replay, regularizacion o fusion LoRA en escenarios de bajos recursos.
+- Analisis de adaptacion a idiomas de bajos recursos: permite estudiar la calidad de generacion en igbo frente a modelos multilingues generalistas, aunque requiere evaluacion manual al no haber metricas publicadas.
+- Prototipado academico de traduccion o asistencia en igbo: en entornos de investigacion controlados, puede emplearse para generar borradores de texto en igbo y analizar su fluidez.
+- Estudio de degradacion de capacidades: sirve para cuantificar la perdida de rendimiento en tareas de codigo y matematicas cuando se ajusta un modelo especializado a un dominio linguistico distinto.
+- Base para experimentos de destilacion o mezcla de pesos: al ser un checkpoint denso estandar de 7,6 B, puede integrarse en pipelines de investigacion con transformers o vLLM para explorar tecnicas de interpolacion de modelos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en FP16: aproximadamente 15,2 GB solo para pesos, más overhead de activaciones y KV cache; se recomiendan 24 GB o más.
-- VRAM estimada en cuantización de 8 bits: alrededor de 8-9 GB; en 4 bits: alrededor de 5-6 GB (estimaciones estándar para 7,6B, no confirmadas para este modelo).
-- GPU recomendadas: NVIDIA A100 40GB, H100 80GB para FP16 sin cuantizar; RTX 4090 (24 GB) para FP16 con cuidado; RTX 3090 (24 GB) similar.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con FP16 ajustado o en RTX 4060 Ti 16GB con cuantización 8 bits; en 4 bits cabe en GPUs de 8 GB.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (etiqueta endpoints_compatible), vLLM (compatible con arquitectura Qwen2), llama.cpp/Ollama si se convierte a GGUF (no publicado).
-- Latencia y throughput estimados: no disponibles; para un 7B en A100 se esperan decenas de tokens por segundo, pero sin datos concretos.
+
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 15-16 GB solo para pesos, mas overhead de activaciones y cache KV (en torno a 18-20 GB en la practica).
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 8-9 GB; en 4 bits: aproximadamente 5-6 GB.
+- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 24GB para fp16; RTX 3090/4080 o GPUs con 12-16 GB para cuantizacion 8/4 bits.
+- Cabe en GPU de consumo (RTX 4090, 3090) en fp16 con contexto moderado, y en GPUs de 8-12 GB con cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta `text-generation-inference`), vLLM y llama.cpp/Ollama si se generan pesos GGUF (no incluidos en el repo).
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ronke21/rlcl-Qwen2.5-Math-7B-Instruct-igbo-s124 | 7,6B | No disponible | No disponible | Gated | Ajuste RLCL + LoRA, enfoque en olvido e igbo |
-| Qwen/Qwen2.5-Math-7B-Instruct | 7,6B | 4.096 tokens (ampliable) | Apache 2.0 (según modelo base) | Pública | Modelo base, especializado en matemáticas |
-| Qwen/Qwen2.5-7B-Instruct | 7,6B | 32.768 tokens (ampliable) | Apache 2.0 | Pública | Modelo generalista de la misma familia |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128.000 tokens | Llama 3.1 Community License | Pública (gated) | Alternativa generalista multilingüe |
+| ronke21/rlcl-Qwen2.5-Math-7B-Instruct-igbo-s124 | 7,6 B | No disponible | Fine-tune matematico + igbo (experimento RLCL) | No disponible | Gated en Hugging Face |
+| Qwen/Qwen2.5-Math-7B-Instruct | 7,6 B | 32.768 tokens | Modelo base matematico conversacional | Qwen (uso comercial permitido con condiciones) | Publico |
+| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 32.768 tokens | Instrucciones generales multilingues | Qwen (uso comercial permitido con condiciones) | Publico |
+| Meta-Llama-3.1-8B-Instruct | 8,0 B | 128.000 tokens | Instrucciones generales multilingues | Llama 3.1 Community License | Publico (gated) |
 
 ## Limitaciones y advertencias
-- Ausencia total de documentación sobre licencia, idiomas, dataset y evaluación; no apto para producción sin validación exhaustiva.
-- Riesgo elevado de olvido catastrófico: el ajuste en igbo puede degradar las capacidades matemáticas y de código del modelo base, tal como sugiere la etiqueta `forgetting`.
-- Posibles sesgos derivados de los datos de ajuste en igbo, no documentados.
-- Riesgo de alucinación inherente a los modelos de 7B, agravado por la falta de benchmarks.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso automatizado.
-- Sin garantías de soporte de tool calling ni de contexto largo; el contexto del base es de 4.096 tokens nativos, insuficiente para tareas de contexto amplio.
-- Restricciones de licencia para uso comercial: desconocidas, lo que impide su adopción empresarial sin aclaración legal.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha, sin validación comunitaria.
+
+- Ausencia total de model card: no hay documentacion sobre datos de entrenamiento, hiperparametros ni evaluacion, lo que impide validar su comportamiento en produccion.
+- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; ademas, al derivar de Qwen2.5-Math-7B-Instruct, podrian aplicar las condiciones de la licencia del modelo base.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Riesgo de olvido catastrofico: la propia etiqueta `forgetting` sugiere que el ajuste puede haber degradado capacidades matematicas o de codigo del modelo base; no hay metricas que lo cuantifiquen.
+- Riesgo de alucinacion: como cualquier modelo de 7,6 B sin evaluacion publicada, puede generar contenido incorrecto, especialmente en igbo, donde los datos de entrenamiento son escasos.
+- Idiomas no declarados oficialmente: aunque el identificador menciona igbo, no hay lista de idiomas soportados ni evaluacion multilingue.
+- Contexto no documentado en este checkpoint: debe asumirse el del modelo base (32.768 tokens) con cautela hasta verificacion.
+- Sin cuantizaciones publicadas: no hay GGUF ni AWQ/GPTQ en el repositorio, lo que limita el despliegue en hardware de consumo sin conversion manual.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validacion externa.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-Math-7B-Instruct-igbo-s124
+
+- Modelo en Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-Math-7B-Instruct-igbo-s124
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Math-7B-Instruct
-- Repositorio Qwen2.5 (GitHub): https://github.com/QwenLM/Qwen2.5
-- Paper Qwen2.5-Math (arXiv): no disponible en la información proporcionada
-- Blog de Qwen2.5-Math: no disponible en la información proporcionada
+- Perfil del autor: https://huggingface.co/ronke21

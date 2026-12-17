@@ -2,97 +2,95 @@
 
 ## Resumen
 
-El modelo `NYSgpt/44b-reranker-gte-modernbert` es un cross-encoder de reranking especializado en documentos científicos, desarrollado por NYSgpt (Brendan Stanton). Se obtiene por fine-tuning del modelo `Alibaba-NLP/gte-reranker-modernbert-base` (basado en ModernBERT, un encoder-only transformer moderno de 149,6 millones de parámetros) sobre un corpus de pares «revisión por pares → paper» extraído del corpus 44B. La supervisión es inusual: la consulta es el resumen escrito por un revisor experto sobre un artículo, y el positivo es el propio artículo revisado, sin etiquetas heurísticas ni generadas por LLM.
+El modelo `NYSgpt/44b-reranker-gte-modernbert` es un cross-encoder de reordenamiento (reranker) para recuperacion de informacion, afinado a partir de `Alibaba-NLP/gte-reranker-modernbert-base` mediante la libreria `sentence-transformers`. Lo publica el usuario NYSgpt y esta orientado a la puntuacion de relevancia de pares consulta-documento, con enfasis declarado en documentos cientificos y revision por pares. Al ser un cross-encoder, recibe simultaneamente consulta y pasaje y devuelve una puntuacion de relevancia, lo que lo hace adecuado para la segunda etapa de un pipeline de busqueda (recuperacion inicial seguida de reranking).
 
-El modelo resuelve el problema de seleccionar el documento correcto dentro de un conjunto de candidatos (reranking) en el ámbito académico, superando en las evaluaciones publicadas a métodos generalistas como embeddings densos de OpenAI, búsqueda híbrida y BM25. Su relevancia radica en demostrar que un modelo especializado y pequeño (149M) puede superar a alternativas mucho más grandes o genéricas en tareas de ranking de dominio, con una latencia de 41 ms por consulta en hardware auto-alojado.
+El modelo se apoya en la arquitectura ModernBERT, un transformer encoder con atencion de contexto largo, y cuenta con 149.605.633 parametros segun los metadatos del Hub, con un repositorio de 0,6 GB en formato safetensors. Su relevancia actual radica en que los rerankers basados en ModernBERT ofrecen una alternativa eficiente en coste computacional a los cross-encoders basados en BERT clasico para tareas de ranking en dominios tecnicos, y este afinado concreto apunta a literatura cientifica.
+
+La ficha se elabora con la informacion disponible en la tarjeta del Hub; el modelo tiene acceso restringido (gated) y muy poca traccion publica (0 descargas, 2 likes en el momento de la consulta), por lo que faltan datos de entrenamiento, benchmarks y evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en ModernBERT (encoder-only transformer) |
-| Parametros totales | 149.605.633 (149,6 M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens (secuencia maxima de entrenamiento); el modelo base ModernBERT soporta hasta 8192 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (probablemente ingles, dado el corpus de origen) |
-| Licencia | Apache 2.0 |
+| Arquitectura | ModernBERT (transformer encoder, cross-encoder para ranking) |
+| Parametros totales | 149.605.633 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (ModernBERT soporta hasta 8192 tokens en su configuracion base; valor exacto de este afinado no disponible) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | cc-by-nc-4.0 (uso no comercial) |
 | Formato de pesos | safetensors |
+| Libreria | sentence-transformers |
+| Pipeline | text-ranking |
+| Modelo base | Alibaba-NLP/gte-reranker-modernbert-base |
+| Tamano del repositorio | 0,6 GB |
+| Acceso | Restringido (gated) |
+| Compatibilidad | text-embeddings-inference, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en ModernBERT, un transformer encoder-only que incorpora optimizaciones modernas sobre BERT (rotary embeddings, attention con FlashAttention, normalización, etc.) y que fue presentado en el articulo «Smarter, Better, Faster, Longer: A Modern Bidirectional Encoder...» (arXiv:2412.13663). El fine-tuning parte de `Alibaba-NLP/gte-reranker-modernbert-base` (150M de parametros) y se entrena con una funcion de perdida de entropia cruzada agrupada: cada grupo contiene un positivo y siete negativos minados por similitud semantica (HNSW sobre `text-embedding-3-small`) y lexica (Postgres FTS sobre abstracts). El entrenamiento se realizo en 2 epocas con una secuencia maxima de 512 tokens, truncando consultas y documentos a 600 y 900 caracteres respectivamente, con una tasa de aprendizaje de 2e-5, en una unica NVIDIA A10G (g5.xlarge) durante 83 minutos, reduciendo la perdida de 0,4734 a 0,0883.
+El modelo es un cross-encoder basado en ModernBERT, la arquitectura encoder de Alibaba-NLP que introduce atencion de contexto largo (hasta 8192 tokens), rotary positional embeddings y mejoras de eficiencia frente a BERT clasico. Al tratarse de un reranker, la cabeza de clasificacion puntua la relevancia de un par (consulta, pasaje) en lugar de generar representaciones independientes, lo que tipicamente mejora la precision del ranking a costa de mayor coste de inferencia respecto a bi-encoders.
 
-Los datos de entrenamiento provienen de 24.177 grupos con 7 negativos por grupo, 12.058 papers distintos en entrenamiento y 3.099 papers reservados para validacion y test, con divisiones disjuntas por paper (no por par) para evitar fuga de informacion. Las fuentes son ICLR 2024, ICLR 2025 y NeurIPS 2024.
+No se dispone de informacion sobre el dataset de afinado, el numero de tokens de entrenamiento, la composicion de los datos ni si se emplearon tecnicas de RLHF, DPO o aprendizaje por contrastive ranking. Los tags indican especializacion en `scientific-documents`, `information-retrieval` y `peer-review`, lo que sugiere un ajuste orientado a literatura cientifica, pero no se detallan los corpus concretos ni el procedimiento de minado de negativos.
 
 ## Capacidades
 
-- Reranking de documentos cientificos: dado un query en prosa (resumen de una revision por pares), ordena un conjunto de candidatos y devuelve el mas relevante.
-- Especializado en dominios academicos: entrenado exclusivamente sobre revisiones de conferencias de aprendizaje automatico (ICLR, NeurIPS).
-- Manejo de consultas largas: soporta queries de ~700 caracteres (~174 tokens) de texto fluido, algo poco comun en modelos de ranking.
-- Integrable como segunda etapa en pipelines de retrieval-augmented generation (RAG) o busqueda en dos fases.
-- No genera texto: es un modelo encoder, no un LLM generativo.
-- No soporta tool calling ni agentes.
+- Puntuacion de relevancia consulta-documento mediante cross-encoder (pipeline `text-ranking`).
+- Reordenamiento de resultados en pipelines de recuperacion de informacion (segunda etapa de reranking).
+- Especializacion declarada en documentos cientificos, revision por pares e informacion academica.
+- Compatible con `text-embeddings-inference` y endpoints de Hugging Face, lo que facilita su despliegue como servicio de ranking.
+- Integracion con la libreria `sentence-transformers` mediante la clase `CrossEncoder`.
+- Capacidades multilingues: no disponibles (no se declaran idiomas soportados).
+- Tool calling, agentes, vision, audio y modo de razonamiento: no aplican a un modelo de ranking.
 
 ## Casos de uso
 
-- Busqueda de literatura cientifica: dado un resumen descriptivo de un trabajo, el modelo selecciona el paper correcto entre una lista de candidatos recuperados por BM25 o embeddings, mejorando la precision de top-1 en un 25% respecto a embeddings generalistas.
-- Revision por pares asistida: en plataformas de gestion de conferencias, puede emparejar automaticamente una revision con el articulo correspondiente, reduciendo errores administrativos.
-- Deduplicacion de documentos academicos: dado un texto que describe un paper (por ejemplo, un resumen generado por un LLM), identifica si corresponde a un articulo ya existente en una base de datos.
-- Moderacion de contenido en repositorios: verifica que una revision o comentario esta asociado al paper correcto, evitando asignaciones erroneas.
-- Asistente de investigacion personal: integrado en un sistema RAG, reranker los resultados de una busqueda inicial para mostrar los articulos mas relevantes a partir de una descripcion en lenguaje natural.
-- Recomendacion de articulos en plataformas de preprints: dado el resumen de un nuevo articulo, selecciona entre papers relacionados los que probablemente sean citados o relevantes para el autor.
+- Busqueda academica en repositorios de articulos: el modelo reordena los candidatos recuperados por un retriever (BM25 o bi-encoder) puntuando pares consulta-resumen o consulta-fragmento, mejorando la precision en la primera pagina de resultados gracias a su especializacion en literatura cientifica.
+- Revision sistematica y scoping reviews: se usa para priorizar articulos candidatos frente a una pregunta de investigacion estructurada, reduciendo el numero de documentos que un revisor humano debe examinar.
+- Asistente de revision por pares: dado un manuscrito y una consulta sobre trabajos relacionados, el reranker ordena las referencias mas pertinentes para que el revisor las consulte primero.
+- Motor de busqueda interna en plataformas editoriales: integrado en la segunda etapa de un pipeline de recuperacion para ordenar resultados de busqueda en catalogos de revistas y preprints.
+- RAG sobre documentacion cientifica: como etapa de reranking entre la recuperacion vectorial y la generacion, seleccionando los fragmentos mas relevantes para el contexto del modelo generador y reduciendo alucinaciones por contexto irrelevante.
+- Deduplicacion y agrupacion de citas: puntuando pares de fragmentos para identificar pasajes muy relacionados dentro de un corpus, util en herramientas de gestion bibliografica.
+- Filtrado de alertas bibliograficas: ordenar notificaciones de nuevos articulos segun su relevancia para los intereses declarados de un investigador.
 
 ## Benchmarks y rendimiento
 
-El modelo se evaluo sobre 3.157 consultas held-out (disjuntas de entrenamiento) sobre 1.534 papers, con una tarea de ranking de 9 candidatos (1 positivo y 8 negativos duros). Los resultados comparados con el modelo base y con otros metodos de primera etapa son:
-
-| Modelo / metodo | P@1 | P@3 | MRR | Mean rank | ms/query |
-|---|---:|---:|---:|---:|---:|
-| **44b-reranker-gte-modernbert** (este modelo) | **0,9290** | **0,9816** | **0,9563** | **1,148** | 41,1 |
-| `gte-reranker-modernbert-base` (base) | 0,8334 | 0,9262 | 0,8888 | 1,464 | 53,1 |
-| `44b-reranker-minilm-l6` (hermano, 22,7M) | 0,8654 | 0,9540 | 0,9140 | no disponible | 7,4 |
-| BM25 (busqueda lexica) | 0,8562 | no disponible | 0,9046 | no disponible | no disponible |
-| Hybrid RRF (k=60) | 0,7282 | no disponible | 0,7881 | no disponible | no disponible |
-| Dense embeddings OpenAI `text-embedding-3-small` | 0,6807 | no disponible | 0,7450 | no disponible | no disponible |
-| Azar | 0,1111 | 0,3333 | — | 5,000 | — |
-
-La tasa de error se reduce de 16,66% a 7,10% respecto al modelo base, una mejora relativa del 57,4%. La significancia estadistica se reporta con z ≈ 11,9 sobre error estandar no pareado (conservador, al ser mediciones pareadas).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 149,6M de parametros (~600 MB en fp32, ~300 MB en fp16), por lo que cabe en cualquier GPU consumer con al menos 1 GB de VRAM, e incluso en CPU.
-- GPU recomendadas: cualquier GPU moderna (NVIDIA T4, RTX 3060, A10G, etc.) es suficiente. El entrenamiento se realizo en una unica A10G (g5.xlarge) en 83 minutos.
-- Inferencia en CPU: viable, con latencia esperable de decenas de milisegundos por consulta (41 ms medidos en GPU, probablemente mas en CPU).
-- Opciones de despliegue: compatible con sentence-transformers, Text Embeddings Inference (TEI) y endpoints compatibles con Hugging Face. Puede servirse con vLLM (aunque es un encoder, no un LLM generativo) o con librerias de cross-encoders como `sentence-transformers` o `FlagEmbedding`.
-- Throughput: 41,1 ms/query medido en el hardware de evaluacion (no especificado), lo que permite ~24 consultas por segundo en un solo dispositivo.
+- VRAM estimada para inferencia: con 149,6 M de parametros en fp32 se requieren aproximadamente 0,6 GB de pesos; en fp16/bf16 unos 0,3 GB; en int8 unos 0,15 GB. A esto hay que sumar memoria para activaciones y batch, que crece con la longitud de contexto (hasta 8192 tokens en ModernBERT).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente para inferencia en fp16 con batches moderados; GPU de datacenter (A100, H100, L40S) solo son necesarias para alto throughput o contextos muy largos con batches grandes.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares; tambien es viable en CPU para volumenes bajos.
+- Opciones de despliegue: `sentence-transformers` (CrossEncoder), `text-embeddings-inference` (compatible segun los tags), endpoints de Hugging Face, y servidores propios con ONNX o PyTorch. No se declara soporte GGUF ni llama.cpp.
+- Latencia y throughput estimados: no disponibles. Al ser un cross-encoder, el coste escala con el numero de pares consulta-documento a puntuar, por lo que el throughput depende del batch y de la longitud de los pasajes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | P@1 (9-way) | Latencia | Licencia |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **NYSgpt/44b-reranker-gte-modernbert** | 149,6M | 512 (entrenamiento) | 0,9290 | 41,1 ms/query | Apache 2.0 |
-| `Alibaba-NLP/gte-reranker-modernbert-base` | 150M | 8192 (base) | 0,8334 | 53,1 ms/query | Apache 2.0 |
-| `NYSgpt/44b-reranker-minilm-l6` | 22,7M | 512 (entrenamiento) | 0,8654 | 7,4 ms/query | Apache 2.0 |
-| OpenAI `text-embedding-3-small` (embeddings densos) | no disponible | no disponible | 0,6807 | no disponible | Propietaria |
+| NYSgpt/44b-reranker-gte-modernbert | 149,6 M | No disponible (base ModernBERT hasta 8192) | Cross-encoder reranker, dominio cientifico | cc-by-nc-4.0 | Gated en Hugging Face |
+| Alibaba-NLP/gte-reranker-modernbert-base | ~149 M (base) | Hasta 8192 tokens | Cross-encoder reranker general | Apache-2.0 (segun modelo base) | Publico en Hugging Face |
+| BAAI/bge-reranker-base | ~278 M | 512 tokens | Cross-encoder reranker general | MIT | Publico en Hugging Face |
+| BAAI/bge-reranker-v2-m3 | ~568 M | 8192 tokens | Cross-encoder reranker multilingue | Apache-2.0 | Publico en Hugging Face |
 
-El modelo supera a su base en +9,6 puntos de P@1 y reduce la latencia en un 23%. Frente al modelo hermano miniLM, sacrifica ~6 puntos de P@1 a cambio de ~5,5 veces mas velocidad. Comparado con embeddings densos de OpenAI, la ventaja es de +25 puntos en P@1, aunque hay que tener en cuenta que estos embeddings no son rerankers especificos.
+Nota: los datos de los modelos comparables provienen de conocimiento general de la comunidad y no de la informacion proporcionada en esta busqueda; deben verificarse en sus tarjetas respectivas. El modelo objeto de esta ficha es un afinado del primero de la tabla, por lo que hereda su arquitectura y tamano.
 
 ## Limitaciones y advertencias
 
-- El registro de consultas es prosa larga (~700 caracteres, ~174 tokens). El modelo no ha visto consultas cortas de palabras clave; usarlo con queries tipo «transformers attention» probablemente degrade su rendimiento.
-- La evaluacion se realizo en una tarea cerrada de 9 candidatos, no en busqueda de corpus abierto. Un P@1 de 0,9290 no implica que encuentre el paper correcto entre millones de documentos.
-- Dominio limitado: entrenado exclusivamente con papers de ICLR y NeurIPS (aprendizaje automatico). Su rendimiento en otras disciplinas cientificas no esta verificado.
-- Los negativos se minaron con embeddings de OpenAI y busqueda lexica; puede haber sesgo hacia esos metodos de mineria.
-- Se detecto que el 1,5% de los positivos de test aparecen como negativos de otros queries, lo que sesga ligeramente en contra del modelo, pero no se evaluo el impacto en produccion.
-- No se proporcionan datos sobre sesgos demograficos o de idioma; el corpus es en ingles.
-- Licencia Apache 2.0 permite uso comercial sin restricciones, pero el modelo no incluye garantias.
+- Licencia cc-by-nc-4.0: prohibido el uso comercial sin autorizacion expresa; no es apta para productos o servicios de pago.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que anade friccion a despliegues automatizados.
+- No se declaran idiomas soportados; el rendimiento fuera del ingles (idioma dominante en literatura cientifica y en el modelo base) es incierto.
+- No hay benchmarks publicados ni evaluacion en dominios distintos al cientifico; el rendimiento en otros dominios (legal, financiero, web general) no esta validado.
+- Al ser un cross-encoder, la latencia crece linealmente con el numero de candidatos a reordenar; no es adecuado como retriever de primera etapa sobre corpus grandes.
+- Riesgo de sesgo heredado del modelo base y de los datos de afinado, no documentado.
+- La tarjeta no detalla el dataset de entrenamiento ni el procedimiento de negativos, lo que dificulta evaluar riesgos de sobreajuste al dominio cientifico.
+- Traccion muy baja (0 descargas, 2 likes): no hay evidencia comunitaria de robustez en produccion.
+- No se declara soporte de cuantizacion ni formatos GGUF, lo que limita opciones de despliegue en entornos con llama.cpp u Ollama.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NYSgpt/44b-reranker-gte-modernbert
-- Modelo hermano (miniLM): https://huggingface.co/NYSgpt/44b-reranker-minilm-l6
-- Corpus 44B: https://44b.nysgpt.com
-- Paper de ModernBERT: https://arxiv.org/abs/2412.13663
-- Repositorio de ModernBERT: https://github.com/AnswerDotAI/ModernBERT
-- Perfil del autor en Hugging Face: https://huggingface.co/NYSgpt/models
+- Hugging Face: https://huggingface.co/NYSgpt/44b-reranker-gte-modernbert
+- Modelo base: https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base
+- Libreria sentence-transformers: https://www.sbert.net/
+- Documentacion de text-embeddings-inference: https://huggingface.co/docs/text-embeddings-inference

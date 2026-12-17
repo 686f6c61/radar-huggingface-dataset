@@ -5,7 +5,7 @@
   "author": "FunAudioLLM",
   "url": "https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512",
   "created_at": "2025-12-15T03:48:02.000Z",
-  "updated_at": "2026-12-16T02:40:59.000Z",
+  "updated_at": "2026-12-16T04:29:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -92,7 +92,7 @@
     "region:us"
   ],
   "likes": 73,
-  "downloads_30d": 10639,
+  "downloads_30d": 10587,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,105 +2,104 @@
 
 ## Resumen
 
-EnCoRe-adapters-r1-distill-llama-8b es una coleccion de adaptadores LoRA publicada por el grupo Blablablab (Universidad de Michigan) para el modelo base deepseek-ai/DeepSeek-R1-Distill-Llama-8B. No es un modelo autonomo, sino un conjunto de adaptadores que acompanan al paper *Think Multilingual, Not Harder: A Framework for Analyzing and Teaching Code-Switched Reasoning* (arXiv:2604.15490). El objetivo es estudiar como un modelo de razonamiento debe gestionar el cambio de idioma (code-switching) durante su traza de razonamiento cuando opera en lenguas de bajos recursos.
+EnCoRe-adapters-r1-distill-llama-8b es un repositorio de adaptadores LoRA (PEFT) desarrollado por el grupo Blablablab (Universidad de Michigan, segun la URL del repositorio de codigo) sobre el modelo base deepseek-ai/DeepSeek-R1-Distill-Llama-8B. Cada adaptador corresponde a una condicion de ajuste fino en un idioma concreto, dentro de un estudio sobre razonamiento con cambio de codigo (code-switching) publicado en el paper "Think Multilingual, Not Harder: A Framework for Analyzing and Teaching Code-Switched Reasoning" (arXiv:2604.15490).
 
-Cada adaptador corresponde a una condicion de fine-tuning y a un idioma concreto, con subcarpetas nombradas `<condicion>-<idioma>`. Las seis condiciones comparadas son: razonamiento integro en ingles (`langbridge`), razonamiento monolingue en el idioma nativo (`native-bridge`), code-switching estrategico generado por el modelo profesor (`strategic-csw`), code-switching sintetico por traduccion automatica de pasos (`synthetic-csw`), traduccion automatica abierta (`mt`) y traduccion de prompts de razonamiento (`pp`).
+El problema que aborda es como ensenar a un modelo de razonamiento cuando (y si) debe cambiar de idioma durante su traza de razonamiento, comparando seis estrategias distintas en amharico, hindi, indonesio, igbo, malayo, suajili y yoruba, con el ingles como idioma de referencia. El modelo base es un transformer de 8.000 millones de parametros destilado de DeepSeek-R1 sobre Llama 3.1, con etiquetas think para el modo de razonamiento.
 
-Los idiomas cubiertos son amharico (am), hindi (hi), indonesio (id), igbo (ig), malayo (ms), suajili (sw), yoruba (yo) e ingles (en). El interes actual reside en que aborda un problema poco explorado: como preservar la capacidad de razonamiento de un modelo destilado de R1 cuando el prompt y la respuesta estan en un idioma distinto del ingles, sin degradar la calidad del razonamiento.
+Es relevante porque ofrece una comparativa sistematica y reproducible de estrategias de code-switching en modelos de razonamiento multilingues, con adaptadores de bajo rango (rank 8) que permiten cambiar el comportamiento linguistico del modelo sin reentrenar los pesos completos. El repositorio ocupa 3,4 GB e incluye un adaptador por combinacion condicion-idioma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (base: DeepSeek-R1-Distill-Llama-8B, derivado de Llama 3.1) |
-| Parametros totales | 8B en el modelo base; los adaptadores LoRA son de rango 8 sobre todas las proyecciones lineales (numero exacto de parametros del adaptador no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Llama 3.1) |
-| Tipos de cuantizacion | no disponible (entrenamiento sin cuantizacion, bf16; el modelo base admite las cuantizaciones habituales de Llama 3.1) |
-| Idiomas soportados | am, hi, id, ig, ms, sw, yo, en |
-| Licencia | llama3.1 (Llama 3.1 Community License; el modelo base sin fine-tuning se distribuye bajo MIT) |
+| Arquitectura | Transformer decoder-only (modelo base DeepSeek-R1-Distill-Llama-8B) con adaptadores LoRA |
+| Parametros totales | 8.000 millones en el modelo base; el tamano exacto de los adaptadores no esta disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible; el entrenamiento se realizo en bf16 sin cuantizacion |
+| Idiomas soportados | am (amharico), hi (hindi), id (indonesio), ig (igbo), ms (malayo), sw (suajili), yo (yoruba), en (ingles) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
 | Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-R1-Distill-Llama-8B, un transformer decoder-only de 8.000 millones de parametros obtenido por destilacion de DeepSeek-R1 sobre Llama 3.1. Sobre el se aplican adaptadores LoRA de rango 8, alpha 16 y dropout 0, insertados en todos los modulos de proyeccion lineal, sin cuantizacion. El entrenamiento se realizo con LLaMA-Factory mediante supervised fine-tuning con la plantilla `deepseekr1`, learning rate 1e-6, schedule coseno con 10 % de warm-up, 3 epocas, batch efectivo de 16, precision bf16 y semilla 42. Se selecciono el adaptador del ultimo paso de entrenamiento, sin seleccion por perdida de evaluacion.
+El modelo base es un transformer decoder-only de 8.000 millones de parametros, destilado de DeepSeek-R1 sobre Llama 3.1, que emplea etiquetas think para delimitar la traza de razonamiento. Sobre el se aplican adaptadores LoRA de rango 8, alpha 16, dropout 0, en todos los modulos de proyeccion lineal, sin cuantizacion.
 
-Los datos provienen del dataset Blablablab/EnCoRe. Las cuatro condiciones de razonamiento usan demostraciones sobre preguntas de Global MMLU generadas por el modelo profesor Qwen3-Next-80B-A3B-Thinking, con un presupuesto de un millon de tokens de etiqueta por adaptador. La condicion `mt` emplea pares de frases de NLLB y la condicion `pp` usa prompts de Global MMLU, ambas bajo el mismo presupuesto de tokens. Global PIQA se reservo exclusivamente para evaluacion. La innovacion principal no es arquitectonica sino metodologica: sistematizar seis estrategias de ensenanza de code-switching y medir su efecto en exactitud sobre MMLU Global.
+El ajuste fino se realizo con LLaMA-Factory mediante supervised fine-tuning con la plantilla `deepseekr1`, tasa de aprendizaje 1e-6, esquema coseno con 10 % de warm-up, 3 epocas, tamano de lote efectivo 16, precision bf16 y semilla 42. Se selecciono el adaptador tras el ultimo paso de entrenamiento, sin seleccion de checkpoint por perdida de evaluacion. Los datos provienen de `sft/train/<condition>/<language>/` del dataset Blablablab/EnCoRe: las cuatro condiciones de razonamiento usan demostraciones sobre preguntas de Global MMLU generadas por el modelo profesor Qwen3-Next-80B-A3B-Thinking, con un presupuesto de un millon de tokens de etiqueta por adaptador; las condiciones `mt` y `pp` usan pares de frases de NLLB y prompts de Global MMLU respectivamente, bajo el mismo presupuesto. Global PIQA se empleo solo para evaluacion.
+
+Las seis condiciones comparadas son: `langbridge` (razonamiento integramente en ingles), `native-bridge` (razonamiento nativo monolingue), `strategic-csw` (code-switching estrategico generado por el profesor), `synthetic-csw` (code-switching sintetico por traduccion automatica de pasos), `mt` (traduccion automatica abierta al ingles) y `pp` (traduccion de prompts al ingles).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso en el estilo de DeepSeek-R1 (trazas de razonamiento extensas antes de la respuesta).
+- Generacion de texto y razonamiento en modo extendido mediante etiquetas think, heredado del modelo base DeepSeek-R1-Distill-Llama-8B.
 - Razonamiento multilingue en ocho idiomas: amharico, hindi, indonesio, igbo, malayo, suajili, yoruba e ingles.
-- Control explicito del idioma del razonamiento: cada adaptador induce un comportamiento distinto (razonamiento en ingles, monolingue, code-switching estrategico o sintetico).
-- Traduccion automatica de frase (condicion `mt`) y traduccion de prompts de razonamiento (condicion `pp`).
-- Respuesta a preguntas de conocimiento general multilingue (evaluado sobre Global MMLU).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: razonamiento multi-paso si, orquestacion de agentes no documentada.
-- Capacidades de vision o audio: no disponibles.
-- Modo thinking: si, heredado del modelo base destilado de R1.
+- Comportamiento de code-switching controlable segun el adaptador elegido: razonamiento en ingles con respuesta en idioma objetivo, razonamiento nativo, code-switching estrategico o sintetico, o traduccion al ingles.
+- Evaluacion en tareas de conocimiento global (Global MMLU) y sentido comun (Global PIQA, solo evaluacion).
+- No se documenta soporte de tool calling, function calling ni uso como agente en la informacion disponible.
+- No se documenta capacidad de vision ni audio.
 
 ## Casos de uso
 
-- Investigacion sobre code-switching en LLM: usar los distintos adaptadores como condiciones controladas para medir como el idioma de la traza de razonamiento afecta a la exactitud en lenguas de bajos recursos, comparando `langbridge`, `native-bridge` y `strategic-csw` sobre el mismo conjunto de evaluacion.
-- Evaluacion comparativa de estrategias de fine-tuning multilingue: el conjunto de adaptadores permite aislar el efecto del idioma del razonamiento manteniendo constante el modelo base, el dataset y los hiperparametros.
-- Atencion al cliente en lenguas africanas y del sudeste asiatico: adaptadores como `native-bridge-sw` o `native-bridge-id` permiten responder en el idioma del usuario con razonamiento monolingue, util para mercados donde el ingles no es la lengua principal.
-- Traduccion asistida en produccion: la condicion `mt` ofrece traduccion de frase desde el idioma objetivo al ingles, integrable en pipelines de preprocesamiento o localizacion.
-- Normalizacion de prompts multilingues: la condicion `pp` traduce prompts de razonamiento al ingles antes de pasarlos a un modelo mayor, lo que puede reducir coste y latencia en sistemas con enrutado por idioma.
-- Educacion y tutoria en idiomas de bajos recursos: generar explicaciones razonadas en suajili, hindi o indonesio con trazas que el estudiante pueda seguir en su propio idioma (`strategic-csw` o `native-bridge`).
-- Analisis de sesgos linguisticos: comparar la precision por idioma (por ejemplo, 20,6 % en igbo frente a 58,8 % en indonesio) para identificar brechas de cobertura y guiar la recoleccion de datos.
+- Investigacion en razonamiento multilingue: comparar las seis condiciones de code-switching sobre un mismo modelo base permite aislar el efecto del idioma de razonamiento en la precision final, usando Global MMLU como metrica fija y comparable.
+- Sistemas de atencion al ciudadano en idiomas de bajos recursos: cargar el adaptador `native-bridge-<idioma>` permite responder y razonar en amharico, suajili, yoruba o igbo sin depender del ingles, util en administraciones publicas y ONG.
+- Evaluacion de estrategias de traduccion en pipelines de QA: los adaptadores `mt` y `pp` permiten medir si traducir la pregunta o la respuesta al ingles mejora la precision frente a razonar en el idioma original.
+- Educacion y tutoria en idiomas locales: el adaptador `strategic-csw-<idioma>` produce trazas de razonamiento que alternan idioma de forma controlada, adecuado para explicaciones didacticas que mantienen terminos tecnicos en ingles.
+- Analisis de sesgos y comportamiento linguistico: el repositorio incluye anotaciones de code-switching en el dataset EnCoRe, lo que permite estudiar cuando el modelo cambia de idioma y por que.
+- Despliegue ligero sobre GPU de consumo: al ser adaptadores LoRA de rango 8 sobre un modelo de 8B, es posible servir multiples adaptadores con un unico modelo base en vLLM, cambiando el subfolder segun el idioma y la condicion.
+- Reproducibilidad de experimentos academicos: el codigo en GitHub y la web del proyecto permiten replicar las condiciones de entrenamiento (LLaMA-Factory, plantilla deepseekr1, hiperparametros documentados).
 
 ## Benchmarks y rendimiento
 
-Resultados de exactitud sobre 500 preguntas de test de Global MMLU por idioma (una respuesta sin respuesta parseable cuenta como incorrecta). La ultima columna es el modelo base sin adaptador.
+La model card incluye precision en Global MMLU (500 preguntas de test por idioma, respuesta sin parsear cuenta como incorrecta) para algunos adaptadores, comparada con el modelo base sin adaptador:
 
-| Subcarpeta | Condicion | Idioma | Eval loss | MMLU Global acc. (%) | Base sin adaptador (%) |
+| Subfolder | Condicion | Idioma | Eval loss | Global MMLU acc. (%) | Base sin adaptador (%) |
 |---|---|---|---|---|---|
 | `langbridge-am` | Razonamiento en ingles | am | 1.228 | 23,4 | 23,2 |
 | `langbridge-hi` | Razonamiento en ingles | hi | 1.170 | 43,8 | 43,4 |
 | `langbridge-id` | Razonamiento en ingles | id | 1.203 | 58,8 | 53,8 |
 | `langbridge-ig` | Razonamiento en ingles | ig | 1.552 | 20,6 | 22,2 |
-| `langbridge-ms` | Razonamiento en ingles | ms | 1.223 | 51,8 | 51,8 |
-| `langbridge-sw` | Razonamiento en ingles | sw | no disponible | no disponible | no disponible |
+| `langbridge-ms` | Razonamiento en ingles | ms | (truncado en la informacion) | (truncado) | (truncado) |
 
-El resto de condiciones (`native-bridge`, `strategic-csw`, `synthetic-csw`, `mt`, `pp`) y los resultados de Global PIQA no estan incluidos en la informacion proporcionada; el paper remite a intervalos de confianza y analisis de comportamiento de code-switching. No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K para estos adaptadores.
+La model card indica que la perdida de evaluacion corresponde a la particion de validacion propia de cada adaptador y no es comparable entre condiciones. Las precisiones completas de las seis condiciones y los siete idiomas, junto con los intervalos de confianza y los resultados de Global PIQA, se remiten al paper. No se han publicado en la informacion disponible resultados de MMLU estandar, HumanEval, GSM8K ni otros benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 8B requiere aproximadamente 16 GB en bf16/fp16 y en torno a 5-6 GB en cuantizacion de 4 bits (estimacion estandar para un transformer de 8B; no confirmada en la informacion proporcionada). Los adaptadores LoRA anaden una huella marginal.
-- GPU recomendadas: A100 40 GB u H100 para servicio de alta concurrencia con vLLM; RTX 4090 (24 GB) o A10G suficientes para inferencia en bf16 de una sola instancia.
-- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090 y GPUs con 16 GB o mas en cuantizacion de 4 bits.
-- Opciones de despliegue: vLLM (marco usado en el paper), transformers + PEFT para carga directa de adaptadores, llama.cpp/Ollama solo si se fusionan los adaptadores en el modelo base y se convierten a GGUF.
-- Latencia y throughput: no disponibles. La configuracion de muestreo del paper es temperatura 0,6, top_p 0,95 y hasta 16.000 tokens nuevos, lo que implica generaciones largas y coste de decodificacion elevado.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo base de 8B en bf16 se situa en torno a 16 GB, y en cuantizacion de 4 bits en torno a 5-6 GB, aunque la informacion proporcionada no confirma estas cifras para este repositorio.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el paper emplea vLLM como framework de inferencia.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible.
+- Opciones de despliegue: vLLM (usado en el paper), transformers + PEFT (ejemplo de codigo en la model card con `PeftModel.from_pretrained` y `subfolder`), y descarga selectiva con `hf download --include`. No se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Muestreo recomendado en el paper: temperatura 0,6, top_p 0,95, maximo 16.000 tokens nuevos, un solo turno de usuario sin system prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EnCoRe-adapters (este) | 8B (base) + LoRA r8 | no disponible | Razonamiento multilingue con control de code-switching | llama3.1 | Hugging Face (adaptadores) |
-| deepseek-ai/DeepSeek-R1-Distill-Llama-8B | 8B | no disponible | Razonamiento destilado de R1, monolingue dominante en ingles | MIT (derivado de Llama 3.1) | Hugging Face |
-| Qwen3-Next-80B-A3B-Thinking | 80B totales (MoE) | no disponible | Modelo profesor usado para generar las demostraciones | no disponible | no disponible |
-| Llama 3.1 8B Instruct | 8B | 128K (segun especificaciones publicas de Llama 3.1) | Instruccion general multilingue | llama3.1 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| EnCoRe-adapters (este) | 8B base + LoRA rank 8 | No disponible | llama3.1 | Adaptadores de code-switching sobre DeepSeek-R1-Distill-Llama-8B |
+| deepseek-ai/DeepSeek-R1-Distill-Llama-8B | 8B | No disponible | MIT (segun la model card, derivado de Llama 3.1) | Modelo base sin adaptadores; precision de referencia en Global MMLU |
+| Qwen3-Next-80B-A3B-Thinking | 80B (MoE) | No disponible | No disponible | Modelo profesor usado para generar las demostraciones de razonamiento |
+| Llama 3.1 8B | 8B | No disponible | Llama 3.1 Community License | Ancestro del modelo base; no especializado en code-switching |
 
-La comparacion directa de rendimiento con alternativas no es posible con los datos disponibles: solo se publican exactitudes de MMLU Global para el modelo base y los adaptadores `langbridge`.
+No se dispone de comparativas de rendimiento frente a otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere cargar el modelo base DeepSeek-R1-Distill-Llama-8B y seleccionar una subcarpeta de adaptador concreta.
-- La exactitud en MMLU Global es baja en varios idiomas (20,6 % en igbo, 23,4 % en amharico), lo que limita su uso en produccion para esas lenguas.
-- En igbo, el adaptador `langbridge` rinde peor que el modelo base (20,6 % frente a 22,2 %), senal de que el fine-tuning no mejora de forma uniforme.
-- La perdida de evaluacion no es comparable entre condiciones, ya que cada adaptador se mide sobre su propio split de validacion.
-- Riesgo de alucinacion inherente al modelo base destilado de R1, especialmente en trazas de razonamiento largas (hasta 16.000 tokens).
-- Sesgos linguisticos: el modelo profesor y los datos de demostracion son en gran medida de origen ingles, lo que puede sesgar el estilo de razonamiento hacia el ingles.
-- Restricciones de licencia: los adaptadores heredan la Llama 3.1 Community License, con obligaciones de atribucion ("Built with Llama") y condiciones de uso comercial; el dataset EnCoRe tiene sus propios terminos.
-- El repositorio incluye un formulario gated (institucion, pais, uso previsto) que hay que completar para el acceso.
-- Sin datos publicados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni de rendimiento en tool calling o agentes.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
+- La perdida de evaluacion de cada adaptador se calcula sobre su propia particion de validacion, por lo que no es comparable entre condiciones.
+- El adaptador se selecciona tras el ultimo paso de entrenamiento, sin seleccion de checkpoint por perdida de evaluacion; puede no ser el punto optimo.
+- Las precisiones en Global MMLU son bajas en algunos idiomas (20,6 % en igbo, 23,4 % en amharico), lo que indica capacidad limitada en idiomas de bajos recursos.
+- La licencia llama3.1 (Llama 3.1 Community License) impone restricciones de uso comercial y obligaciones de atribucion; la model card anade un formulario de acceso con campos de institucion, pais y finalidad.
+- Los datos de entrenamiento tienen sus propios terminos, listados en la tarjeta del dataset Blablablab/EnCoRe.
+- La model card indica que el modelo base se publica bajo licencia MIT y deriva de Llama 3.1, por lo que tambien aplica la Llama 3.1 Community License.
+- La informacion sobre longitud de contexto, cuantizacion, latencia y soporte de tool calling no esta disponible.
+- Riesgo de alucinacion: no documentado en la informacion proporcionada, pero inherente a modelos de razonamiento de 8B en tareas de conocimiento global.
+- El formato de prompt requiere un unico turno de usuario sin system prompt, segun el protocolo del paper; desviarse puede degradar el rendimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Blablablab/EnCoRe-adapters-r1-distill-llama-8b
+- Hugging Face: https://huggingface.co/Blablablab/EnCoRe-adapters-r1-distill-llama-8b
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B
 - Dataset: https://huggingface.co/datasets/Blablablab/EnCoRe
 - Paper: https://arxiv.org/abs/2604.15490
 - Codigo: https://github.com/UMichBlablablab/EnCoRe
+- Web del proyecto: https://emlinking.github.io/encore/
 - LLaMA-Factory: https://github.com/hiyouga/LLaMA-Factory

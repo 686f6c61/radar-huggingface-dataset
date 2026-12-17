@@ -2,54 +2,54 @@
 
 ## Resumen
 
-KTS-Bilge-9B-Reasoning-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo experimental KTS-Bilge-9B-Reasoning, un modelo de razonamiento bilingue turco-ingles desarrollado por el autor independiente AlperKTS sobre la base BILGEM-AI/Bilge-9B-base. El modelo original parte de una arquitectura de tipo Qwen3 (segun los tags del repositorio) y ha sido afinado con instrucciones y datos de razonamiento en turco, incluyendo conjuntos de cadena de pensamiento y pares DPO.
+KTS-Bilge-9B-Reasoning-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo de razonamiento en turco e ingles KTS-Bilge-9B-Reasoning, desarrollado por el usuario independiente AlperKTS sobre el modelo base BILGEM-AI/Bilge-9B-base. El modelo esta disenado para tareas de razonamiento multi-paso, matematicas, codigo y generacion de texto en turco, con soporte tambien para ingles. Se distribuye bajo la licencia comunitaria bilge-community-1.0 y no es una publicacion oficial de TUBITAK ni de TUBITAK BILGEM.
 
-Esta version concreta aplica cuantizacion de 4 bits con `group_size=64` y `lm_head` en 8 bits, reduciendo el peso del repositorio a unos 5,4 GB y el uso de memoria a aproximadamente 5,3 GB, lo que permite ejecutarlo en Macs con memoria unificada de 8 a 16 GB mediante mlx-lm o LM Studio. Es relevante para desarrolladores que necesitan un modelo de razonamiento en turco que corra localmente en hardware de consumo Apple, sin depender de GPUs NVIDIA.
+La version MLX-4bit aplica cuantizacion de 4 bits con `group_size=64` y `lm_head` en 8 bits, ocupando aproximadamente 5,3 GB en memoria, lo que permite ejecutar el modelo en equipos Mac con Apple Silicon (serie M) mediante la libreria `mlx-lm`. El modelo base tiene 9B parametros y esta etiquetado como experimental, orientado a inferencia local en escritorio.
 
-El modelo soporta modos de pensamiento configurables (`off`, `low`, `medium`, `high`) mediante `reasoning_effort` y `enable_thinking`, y esta pensado como una version experimental de comunidad, no como un producto certificado. La licencia es `bilge-community-1.0`, propia del ecosistema Bilge.
+Su relevancia radica en ofrecer un modelo de razonamiento en turco de calidad razonable para hardware de consumo Apple, con modos de "thinking" configurables (`reasoning_effort`: high, medium, low, off) y una amplia coleccion de datasets de ajuste en turco (SFT, CoT, DPO, preguntas de examen universitario, TQUAD2, STEM, etc.).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (segun tags), con modo de razonamiento |
-| Parametros totales | 9B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 4-bit (`group_size=64`, `lm_head` 8-bit); existen variantes BF16, GGUF, MLX 8-bit, FP8 y NVFP4 en la serie |
-| Idiomas soportados | Turco (tr), ingles (en) |
-| Licencia | bilge-community-1.0 |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Arquitectura | Transformer basada en Qwen3 (según tags `qwen3`), con modo de razonamiento configurable |
+| Parametros totales | 9B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MLX 4-bit (`group_size=64`, `lm_head` en 8-bit); el autor ofrece tambien MLX 8-bit, GGUF, BF16, FP8 y NVFP4 en repositorios separados |
+| Idiomas soportados | Turco (tr) e ingles (en) |
+| Licencia | bilge-community-1.0 (licencia comunitaria de Bilge; uso comercial sujeto a sus terminos) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es BILGEM-AI/Bilge-9B-base, sobre el que AlperKTS realizo un afinado para razonamiento e instrucciones. Los tags indican arquitectura de la familia Qwen3, con soporte nativo de modo de pensamiento controlable mediante parametros de plantilla de chat (`enable_thinking`, `reasoning_effort`). La model card menciona etiquetas think para delimitar los bloques de razonamiento, que LM Studio y ml-lm pueden parsear automaticamente.
+El modelo sigue una arquitectura transformer basada en Qwen3, segun las etiquetas del repositorio, con un mecanismo de razonamiento configurable mediante `reasoning_effort` (high/medium/low/off) y `enable_thinking`. Esta disenado para alternar entre generacion directa y cadenas de razonamiento internas segun la tarea.
 
-El entrenamiento se apoya en una mezcla de datasets en turco: instrucciones generales (Marul-SFT-TR, Turkish-SFT-Dataset, Turkce-Atlas-Instruct), conversacion (turkish-chat-max-25k, turkish-chat-sft-v3), cadena de pensamiento (Turkish-CoT-Instruct-Dataset, ThinkingData-200K-Turkish), preguntas de examen universitario, TQuAD2 para comprension lectora, y varios conjuntos de pares DPO (incluyendo Turkish-STEM-DPO, orca_dpo_pairs-tr y un dataset de seguimiento de restricciones). No se especifican en la informacion proporcionada el numero total de tokens de entrenamiento ni la composicion exacta por porcentajes.
+El ajuste se realizo sobre el modelo base BILGEM-AI/Bilge-9B-base, con una coleccion extensa de datasets en turco que incluyen SFT (MarulAI/Marul-SFT-TR, turkish-chat-max-25k, turkish-chat-sft-v3, Turkce-Atlas-Instruct, Turkish-SFT-Dataset-v1.0), cadenas de pensamiento (Turkish-CoT-Instruct-Dataset, ThinkingData-200K-Turkish), preguntas de examen universitario turco, TQUAD2 (comprension lectora), y varios datasets de DPO (LFM3-1.7B-Turkish-DPO-Constraint-Following, distilabel-intel-orca-dpo-pairs-tr, Turkish-STEM-DPO-Dataset, orca_dpo_pairs-tr). No se dispone de informacion sobre el numero exacto de tokens de entrenamiento ni sobre el proceso de RLHF/DPO mas alla de la presencia de datasets DPO.
 
-La innovacion principal de esta variante es la cuantizacion MLX optimizada para Apple Silicon, con `group_size=64` y `lm_head` en 8 bits para preservar calidad en la capa de salida, manteniendo el modelo en unos 5,3 GB de memoria.
+La cuantizacion MLX 4-bit aplica 4 bits por peso con `group_size=64` y mantiene el `lm_head` en 8 bits para preservar calidad en la proyeccion final, resultando en un peso de aproximadamente 5,3 GB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modos de pensamiento configurables (`off`, `low`, `medium`, `high`).
-- Razonamiento matematico y algoritmico (el modo `medium` esta recomendado para matematicas y codigo).
-- Comprension lectora y respuesta a preguntas (entrenado con TQuAD2).
-- Conversacion multi-turno en turco e ingles.
-- Seguimiento de instrucciones y restricciones (datos DPO de constraint following).
-- Resolucion de preguntas tipo examen (datos de examenes universitarios turcos).
-- Capacidad bilingue turco-ingles; no se documentan otros idiomas.
-- Integracion con LM Studio y servidor compatible con API OpenAI via `mlx_lm.server`.
-- No se documenta soporte explicito de tool calling, function calling, vision ni audio en la informacion disponible.
+- Generacion de texto conversacional en turco e ingles.
+- Razonamiento multi-paso con modos de esfuerzo configurables (`reasoning_effort`: high, medium, low, off) y etiquetas think.
+- Resolucion de problemas matematicos y de logica (el autor recomienda el modo `medium` para matematicas y codigo).
+- Generacion de codigo y analisis de parrafos.
+- Escritura creativa, poesia y textos literarios (modo `low`).
+- Traduccion y chat rapido sin razonamiento (modo `off`).
+- Comprension lectora en turco (entrenado con TQUAD2).
+- Soporte de conversacion multi-turno mediante plantilla de chat.
+- No se documenta soporte de tool calling, function calling, vision, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Asistencia tecnica en turco: el modelo puede mantener conversaciones multi-turno y responder dudas tecnicas cotidianas usando el modo `low`, adecuado para respuestas rapidas sin razonamiento extenso.
-- Tutoria educativa: entrenado con preguntas de examen universitario y TQuAD2, puede resolver y explicar problemas de examen y comprension lectora en turco.
-- Razonamiento matematico paso a paso: con `reasoning_effort="medium"` puede abordar problemas de algebra y logica multi-paso, util en herramientas de estudio o validacion de ejercicios.
-- Prototipado local en Mac: gracias a sus ~5,3 GB de memoria, sirve para desarrollar y probar aplicaciones de IA generativa en un Mac de 8-16 GB sin GPU dedicada, usando mlx-lm o LM Studio.
-- Generacion de codigo y explicaciones algoritmicas: el modo `medium` esta orientado a matematicas y codigo, por lo que puede asistir en tareas de programacion y explicacion de algoritmos en turco.
-- Servicio local compatible con OpenAI: mediante `mlx_lm.server` se puede exponer como endpoint `/v1` y conectar herramientas existentes que usen el SDK de OpenAI, util para demos y entornos de desarrollo aislados.
-- Investigacion en NLP turco: como modelo experimental de comunidad, sirve para experimentar con modos de razonamiento y evaluar el comportamiento de la familia Bilge en tareas turcas.
+- Asistente conversacional en turco para escritorio: el modelo puede ejecutarse localmente en un Mac con Apple Silicon via `mlx-lm server` y exponer una API compatible con OpenAI, sirviendo como asistente personal en turco sin depender de la nube.
+- Resolucion de problemas matematicos y de logica: con `reasoning_effort="medium"` o `"high"`, el modelo aplica cadenas de razonamiento para resolver problemas de aritmetica, algebra y logica, util en herramientas educativas para estudiantes turcos.
+- Generacion y revision de codigo: el modelo puede asistir en tareas de programacion en turco e ingles, integrable en editores locales mediante la API de `mlx_lm.server`.
+- Redaccion y edicion literaria en turco: con `reasoning_effort="low"`, el modelo produce poesia, parrafos y textos creativos con fluidez, adecuado para escritores y editores que trabajan en turco.
+- Traduccion turco-ingles: en modo `off` (sin razonamiento), el modelo ofrece traduccion rapida con baja latencia, util para herramientas de traduccion local.
+- Comprension lectora y respuesta a preguntas sobre documentos turcos: entrenado con TQUAD2, puede responder preguntas sobre pasajes en turco, util en sistemas de FAQ o atencion al cliente.
+- Prototipado de investigacion en NLP turco: al ser un modelo abierto con licencia comunitaria y versiones en multiples formatos (BF16, GGUF, MLX, FP8, NVFP4), sirve como base para experimentos de ajuste fino o evaluacion en turco.
 
 ## Benchmarks y rendimiento
 
@@ -57,48 +57,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria estimada: aproximadamente 5,3 GB para la variante MLX 4-bit (dato de la model card); el repositorio ocupa 5,4 GB.
-- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y posteriores) con memoria unificada de 8 a 16 GB segun la model card.
-- No cabe en GPUs NVIDIA con el runtime MLX; para esas plataformas el autor ofrece variantes GGUF, FP8 y NVFP4 de la serie.
-- Opciones de despliegue: `mlx_lm.generate` (CLI), `mlx_lm.server` (API compatible con OpenAI), Python con `mlx_lm`, y LM Studio en Mac.
-- Parametros de muestreo recomendados: `temperature=0.6`, `top_p=0.95`, `top_k=20`, `repetition_penalty=1.0`, `presence_penalty=0.0`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada para inferencia: aproximadamente 5,3 GB en la version MLX 4-bit (segun la model card).
+- GPU recomendadas: Apple Silicon (serie M1, M2, M3, M4) con al menos 8 GB de memoria unificada; el modelo esta disenado especificamente para MLX.
+- Cabe en GPU de consumo Apple: si, en Mac con Apple Silicon de 8 GB o mas (con margen para el sistema, se recomienda 16 GB).
+- Para NVIDIA/CPU: el autor ofrece versiones GGUF, FP8 y NVFP4 en repositorios separados, aunque no se detallan requisitos concretos.
+- Opciones de despliegue: `mlx-lm` (CLI `mlx_lm.generate`, servidor `mlx_lm.server` con API compatible OpenAI), LM Studio (segun tags), y potencialmente llama.cpp/Ollama via la version GGUF del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KTS-Bilge-9B-Reasoning-MLX-4bit | 9B (no verificado) | no disponible | MLX 4-bit (Apple Silicon) | bilge-community-1.0 | Experimental, bilingue tr/en |
-| KTS-Bilge-9B-Reasoning (BF16) | 9B (no verificado) | no disponible | safetensors BF16 | bilge-community-1.0 | Version completa del mismo autor, mayor precision |
-| KTS-Bilge-9B-Reasoning-GGUF | 9B (no verificado) | no disponible | GGUF (CPU/NVIDIA) | bilge-community-1.0 | Misma base, para llama.cpp y similares |
-| KTS-Bilge-9B-Sohbet | 9B (no verificado) | no disponible | safetensors / GGUF | bilge-community-1.0 | Variante orientada a conversacion del mismo autor |
+| KTS-Bilge-9B-Reasoning-MLX-4bit | 9B | No disponible | tr, en | bilge-community-1.0 | Hugging Face (MLX 4-bit) |
+| KTS-Bilge-9B-Reasoning (BF16) | 9B | No disponible | tr, en | bilge-community-1.0 | Hugging Face |
+| KTS-Bilge-9B-Reasoning-GGUF | 9B | No disponible | tr, en | bilge-community-1.0 | Hugging Face |
+| BILGEM-AI/Bilge-9B-base | 9B | No disponible | tr, en | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento con modelos de otros autores.
+No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de comunidad: la model card advierte explicitamente que no debe usarse para decisiones criticas (medicas, legales o financieras).
-- No es una publicacion oficial de TUBITAK ni de TUBITAK BILGEM; no cuenta con aprobacion ni certificacion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por el caracter experimental y la cuantizacion a 4 bits.
-- Cobertura limitada a turco e ingles; no se documentan otros idiomas.
-- La longitud de contexto no esta especificada en la informacion disponible.
-- La licencia `bilge-community-1.0` es propia y distinta de licencias estandar; es necesario revisar LICENSE, NOTICE y TRADEMARK.md antes de un uso comercial.
-- La cuantizacion 4-bit puede degradar ligeramente la calidad frente a la version BF16, especialmente en tareas de razonamiento complejo.
-- El recuento de parametros (9B) procede del nombre del modelo y no esta verificado; no debe inferirse VRAM ni tamano a partir de el.
-- Solo funciona con el runtime MLX en Apple Silicon para esta variante concreta.
+- Modelo etiquetado como experimental por el autor; no se garantiza robustez en produccion.
+- No es una publicacion oficial de TUBITAK ni de TUBITAK BILGEM; no cuenta con aprobacion ni certificacion oficial.
+- Licencia bilge-community-1.0: el uso comercial esta sujeto a los terminos de dicha licencia, que deben revisarse antes de desplegar en produccion.
+- Riesgo de alucinacion inherente a modelos de 9B, especialmente en tareas de razonamiento largo o fuera de dominio.
+- Soporte limitado a turco e ingles; no se documentan otros idiomas.
+- Longitud de contexto no disponible; no se recomienda asumir ventanas largas sin verificacion.
+- La cuantizacion 4-bit puede degradar la precision en tareas matematicas o de codigo complejas frente a las versiones BF16 o 8-bit.
+- No se documenta soporte de tool calling, function calling, vision ni audio.
+- El recuento de parametros (9B) no esta verificado y procede del nombre del modelo.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit
-- Modelo base BF16: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning
-- Variante GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF
-- Variante MLX 8-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-8bit
-- Variante FP8: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-FP8
-- Variante NVFP4: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-NVFP4
-- Variante conversacional: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
-- Variante conversacional GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet-GGUF
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Hugging Face (MLX 4-bit): https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit
+- Version BF16: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning
+- Version GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF
+- Version MLX 8-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-8bit
+- Version FP8: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-FP8
+- Version NVFP4: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-NVFP4
+- Version Sohbet: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
+- Version Sohbet GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet-GGUF
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Licencia Bilge: https://bilge.gov.tr/license
-- Repositorio de licencia (LICENSE): https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit/blob/main/LICENSE
-- Aviso legal (NOTICE): https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit/blob/main/NOTICE
-- Marcas (TRADEMARK.md): https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit/blob/main/TRADEMARK.md

@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "maheshbob/calibre-qwen3-4b-forecast-lora",
+  "slug": "maheshbob-calibre-qwen3-4b-forecast-lora",
+  "author": "maheshbob",
+  "url": "https://huggingface.co/maheshbob/calibre-qwen3-4b-forecast-lora",
+  "created_at": "2026-12-13T21:20:42.000Z",
+  "updated_at": "2026-12-16T21:29:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "forecasting",
+    "white-circle-halo-competition",
+    "dataset:maheshbob/calibre-forecasting-data",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 143611042,
+  "storage_human": "144 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "maheshbob's activity - maheshmannava - Hugging Face",
+      "url": "https://huggingface.co/maheshbob/activity/all",
+      "snippet": "vor 3 Tagen ... maheshbob's activity ; maheshbob/calibre-qwen3-4b-forecast-lora · about 23 hours ago · 18 ; maheshbob/calibre-qwen3-4b-forecast-lora · about 23 hours ..."
+    },
+    {
+      "title": "maheshbob (maheshmannava) – Spaces - Hugging Face",
+      "url": "https://huggingface.co/maheshbob/spaces",
+      "snippet": "vor 4 Tagen ... maheshbob/calibre-forecasting. updated a model 1 day ago. maheshbob/calibre-qwen3-4b-forecast-lora · View all activity. Organizations. None yet ..."
+    }
+  ]
+}

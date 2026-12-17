@@ -2,82 +2,88 @@
 
 ## Resumen
 
-`RavichandraNayakar/crime-prediction-model` es un repositorio publicado en Hugging Face por el usuario RavichandraNayakar bajo licencia Apache 2.0. Por el identificador y el tamano del repositorio (1,3 GB), se trata presumiblemente de un modelo de aprendizaje automatico orientado a la prediccion de criminalidad, aunque la model card publicada no contiene ninguna descripcion funcional, arquitectonica ni de uso: unicamente incluye la declaracion de licencia.
+Crime Prediction Model es un modelo de clasificación de texto multietiqueta y multitarea desarrollado por Ravichandra Nayakar, orientado al análisis de textos legales y descripciones de incidentes delictivos. Se construye sobre un backbone InLegalBERT afinado con dos cabezas de predicción: una para clasificación multietiqueta en 20 categorías de delito y otra para clasificación multiclase en 7 categorías de severidad.
 
-No se dispone de informacion sobre la arquitectura, el numero de parametros, la longitud de contexto, los idiomas soportados ni los datos de entrenamiento. El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y las fechas de creacion y actualizacion (13 de noviembre de 2026) indican una publicacion muy reciente y sin mantenimiento posterior documentado.
+El modelo resuelve el problema de categorizar automáticamente descripciones textuales de incidentes según el tipo de delito y su gravedad asociada, lo que resulta relevante para sistemas experimentales de información legal y análisis de incidentes. Su interés radica en la combinación de un encoder especializado en dominio legal (InLegalBERT) con un enfoque multitarea que aprovecha señales compartidas entre tipo de delito y severidad.
 
-La relevancia de esta ficha es, por tanto, limitada y fundamentalmente descriptiva: sirve para dejar constancia de la existencia del artefacto y de la ausencia casi total de documentacion tecnica, un factor critico a la hora de evaluar su adopcion en cualquier flujo de trabajo serio. Cualquier uso en produccion exigiria una inspeccion directa de los pesos y una validacion empirica que el autor no ha facilitado.
+El repositorio ocupa 1,3 GB y contiene el checkpoint `fold_5_best.pt`, scripts de inferencia y configuración de umbrales por clase. El modelo está pensado exclusivamente para investigación y análisis experimental, no para conclusiones legales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | InLegalBERT con dos cabezas de predicción (multitarea) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 1,3 GB, pero no se detalla el formato) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | checkpoint PyTorch (`fold_5_best.pt`) |
+| Framework | PyTorch / transformers |
+| Categorias de delito | 20 (multietiqueta, sigmoid independiente con umbrales por clase) |
+| Categorias de severidad | 7 (multiclase, softmax) |
+| Tamano del repositorio | 1,3 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer, un modelo de gradiente boosting serializado, una red neuronal recurrente o cualquier otra familia de modelos. El tamano del repositorio (1,3 GB) es compatible con multiples escenarios, desde un transformer pequeno en precision completa hasta un conjunto de arboles de decision o un pipeline de scikit-learn con artefactos auxiliares, pero no permite inferir la arquitectura con rigor.
+El modelo emplea un encoder InLegalBERT (variante de BERT preentrenada en corpus legales) como backbone, al que se añaden dos cabezas de clasificación independientes. La cabeza de delito produce 20 salidas con activación sigmoide independiente y umbrales específicos por clase (definidos en `thresholds.json`), permitiendo que una misma entrada active múltiples categorías. La cabeza de severidad produce 7 salidas con activación softmax, seleccionando la categoría con mayor probabilidad.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como atencion lineal, decodificacion especulativa o mezcla de expertos. La model card se limita a la declaracion `license: apache-2.0` sin seccion de uso, sesgos, limitaciones o evaluacion.
+No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste con datos anotados por humanos. El checkpoint se denomina `fold_5_best.pt`, lo que sugiere un proceso de validación cruzada por folds, aunque no se detalla el esquema de entrenamiento. El repositorio incluye utilidades como `build_labels.py` para el mapeo de etiquetas y archivos de configuración (`baro_ai_label_config.json`, `baro_ai_severity_config.json`) que definen los índices de categorías.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad concreta en la informacion disponible.
-- No se especifica si el modelo realiza generacion de texto, clasificacion, regresion o prediccion de series temporales.
-- No hay evidencia de soporte de tool calling ni de function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- No se declaran idiomas soportados.
-- No se declaran capacidades multimodales (vision, audio) ni modos especiales como thinking mode.
-- El nombre del repositorio sugiere una funcion de prediccion de criminalidad, pero esta inferencia no esta respaldada por documentacion tecnica.
+- Clasificación multietiqueta de texto en 20 categorías de delito (homicidio, fraude, agresión, delito sexual, robo, secuestro, terrorismo, ciberdelito, crimen organizado, entre otras).
+- Clasificación multiclase de severidad en 7 categorías (unknown, simple, grievous, fatal, psychological, property_damage, financial).
+- Salida estructurada con puntuaciones de probabilidad para todas las categorías de delito y para la severidad predicha.
+- Procesamiento de texto en inglés exclusivamente.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades ni interfaz de uso, los siguientes escenarios son hipoteticos y requeririan validacion empirica previa:
-
-- Analisis exploratorio de datos delictivos: cargar los pesos en un entorno aislado para inspeccionar el tipo de artefacto (pesos neuronales, arboles serializados, pipeline de preprocesado) y determinar que entradas y salidas espera.
-- Prototipado de cuadros de mando de seguridad ciudadana: solo tras verificar que el modelo produce predicciones calibradas sobre datos locales, podria integrarse en un panel interno de analisis de incidencia delictiva.
-- Investigacion academica sobre sesgos en modelos predictivos: el artefacto puede servir como caso de estudio de publicaciones sin documentacion ni evaluacion, util para discutir practicas de publicacion responsable en Hugging Face.
-- Evaluacion de reproducibilidad: comprobar si el repositorio incluye tokenizador, configuracion o scripts de inferencia que permitan reproducir un resultado, como ejercicio de auditoria de artefactos abiertos.
-- Docencia sobre riesgos de modelos sin model card: usar el repositorio como ejemplo negativo en formaciones sobre gobernanza de IA y documentacion minima exigible.
-- Despliegue experimental en local: unicamente en un entorno controlado y sin datos personales, para medir latencia y comportamiento antes de considerar cualquier uso real.
-
-En ningun caso se recomienda su uso en decisiones que afecten a personas (policia predictiva, seguros, credito) sin una auditoria de sesgos y una base legal solida.
+- Investigación en clasificación de textos legales: el modelo permite categorizar descripciones de incidentes en 20 tipos de delito para estudios académicos sobre NLP legal, aprovechando el backbone InLegalBERT especializado en dominio jurídico.
+- Categorización experimental de descripciones de incidentes: en prototipos de sistemas de información, el modelo puede etiquetar automáticamente informes textuales según tipo de delito y severidad para facilitar su indexación y recuperación.
+- Análisis exploratorio de severidad: la cabeza de severidad permite agrupar incidentes en categorías de gravedad (simple, grievous, fatal, etc.) para estudios estadísticos preliminares sobre corpus de textos legales.
+- Desarrollo de sistemas NLP de información legal: sirve como componente de clasificación en pipelines experimentales que requieren etiquetado previo de textos antes de otras tareas de análisis.
+- Investigación en multi-label learning: el modelo ilustra un enfoque multitarea con umbrales por clase, útil como referencia metodológica para experimentos de clasificación multietiqueta en dominios legales.
+- Evaluación de técnicas de umbralización: los archivos `thresholds.json` y la salida de puntuaciones permiten estudiar el impacto de distintos umbrales en la precisión y el recall por categoría en contextos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse la arquitectura y el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable; el tamano del repositorio (1,3 GB) sugiere que, si se trata de un modelo neuronal, cabria en GPUs de consumo con 8-16 GB de VRAM, pero es una especulacion sin confirmar.
-- Opciones de despliegue: no disponible; se desconoce si el artefacto es compatible con vLLM, llama.cpp, Ollama, TGI o requiere un entorno Python especifico (por ejemplo, scikit-learn o XGBoost).
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1,3 GB, lo que sugiere que el modelo puede cargarse en GPUs con al menos 2-4 GB de VRAM en precisión completa, aunque no se confirma.
+- GPU recomendadas: no disponible. Por el tamaño del checkpoint, es probable que funcione en GPUs consumer como RTX 3060, RTX 4070 o superiores, pero no hay datos confirmados.
+- Cabe en GPU consumer: probablemente sí, dado el tamaño del repositorio, pero no confirmado.
+- Opciones de despliegue: el repositorio incluye `handler.py` (handler de inferencia personalizado) e `inference.py`, compatibles con el ecosistema transformers y endpoints compatibles. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado en la informacion proporcionada ningun modelo comparable de la misma categoria, tamano o tarea, ni se dispone de datos de rendimiento que permitan establecer una comparacion fundamentada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo es un fine-tuning de InLegalBERT para clasificación multitarea de delitos, y no se han identificado alternativas directas en la información disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Crime Prediction Model (InLegalBERT multitarea) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card funcional: solo consta la licencia, sin descripcion, uso previsto, limitaciones ni evaluacion.
-- Riesgo elevado de alucinacion o de comportamiento impredecible al desconocerse la tarea exacta para la que fue entrenado.
-- Sesgos desconocidos: los modelos de prediccion de criminalidad son especialmente sensibles a sesgos historicos y territoriales; sin documentacion sobre el dataset, no es posible evaluar este riesgo.
-- Idiomas y dominio no declarados: no se puede garantizar un comportamiento correcto fuera del contexto de entrenamiento original.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero no exime al usuario de responsabilidades legales sobre decisiones automatizadas, especialmente en el marco del RGPD y de la normativa europea de IA de alto riesgo.
-- Sin descargas ni validacion comunitaria: no existe evidencia externa de que el modelo funcione segun lo esperado.
-- Repositorio de 1,3 GB sin formato de pesos declarado: la integracion en pipelines estandar (transformers, vLLM) no esta garantizada.
-- Fechas de creacion y actualizacion muy proximas y sin mantenimiento posterior documentado.
+- Las predicciones dependen de la calidad, completitud e idioma del texto de entrada; textos ambiguos o incompletos pueden producir clasificaciones incorrectas.
+- El modelo puede generar clasificaciones incorrectas, incompletas o engañosas.
+- Las puntuaciones de clasificación no están garantizadas como probabilidades calibradas.
+- El modelo puede no generalizar igual de bien entre jurisdicciones, sistemas legales o estilos de redacción.
+- Las categorías de severidad son definidas por el modelo y no deben interpretarse como determinaciones legales autoritativas.
+- El modelo no sustituye a profesionales legales, investigadores ni decisiones judiciales.
+- No debe usarse como única base para acusaciones penales, determinaciones de culpabilidad, arrestos, detenciones, sentencias ni decisiones que afecten a derechos fundamentales.
+- Se requiere revisión humana y verificación independiente antes de actuar sobre cualquier predicción.
+- Aunque la licencia es Apache-2.0 (permite uso comercial), el autor restringe explícitamente el uso a investigación y aplicaciones experimentales, y desaconseja usos legales o de aplicación de la ley sin supervisión humana.
+- Solo soporta inglés; no hay soporte multilingüe documentado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/RavichandraNayakar/crime-prediction-model
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados al modelo.
+- Hugging Face: https://huggingface.co/RavichandraNayakar/crime-prediction-model
+- GitHub del autor: https://github.com/Ravichandranayakar
+- Perfil de Hugging Face del autor: https://huggingface.co/RavichandraNayakar

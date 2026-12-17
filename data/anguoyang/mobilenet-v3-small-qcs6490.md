@@ -2,99 +2,94 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje ni pesos entrenados, sino una medición de rendimiento publicada por el usuario anguoyang sobre MobileNetV3-Small, una red neuronal convolucional para clasificación de imágenes en 1000 clases. La ficha documenta la primera medición pública de este modelo sobre el SoC Qualcomm QCS6490 montado en el kit Dragonwing RB3 Gen 2 Vision Kit, usando el runtime QNN de Qualcomm. El interés radica en que el `perf.yaml` de `qai-hub-models` 0.66.0 no incluía una entrada para este dispositivo concreto, de modo que el autor cubre ese hueco con datos de latencia medidos.
+Este repositorio no contiene un modelo de lenguaje, sino una ficha de medicion de rendimiento de MobileNetV3-Small, un clasificador de imagenes convolutional de 1.000 clases, ejecutado sobre el SoC Qualcomm QCS6490 en la placa Dragonwing RB3 Gen 2 Vision Kit. El autor, anguoyang, publica el primer dato publico de inferencia de esta combinacion modelo-dispositivo, ausente en el `perf.yaml` de `qai-hub-models` 0.66.0.
 
-La arquitectura subyacente es MobileNetV3-Small, una CNN compacta con bloques de convolución separable en profundidad, atención por squeeze-and-excitation y activaciones h-swish, diseñada para inferencia en dispositivos de recursos limitados. El resultado reportado es un tiempo de inferencia estimado de 3,7 ms (3.744 µs) para una entrada de 1 × 3 × 224 × 224, en precisión fp32 exportada desde ONNX y compilada con las opciones por defecto de AI Hub, sin cuantización explícita.
+El resultado principal es un tiempo de inferencia estimado de 3,7 ms (3.744 microsegundos) para una entrada de 1 x 3 x 224 x 224, con salida de 1 x 1000 logits, en precision fp32 ONNX y runtime QNN. La medicion procede de una unica ejecucion de perfilado (`submit_inference_job(..., profile=True)`) dentro de un barrido de 28 modelos y 14 categorias.
 
-Es relevante para quienes despliegan visión por computador en hardware embebido Qualcomm: aporta una referencia reproducible (IDs de job incluidos) y forma parte de un barrido más amplio de 28 modelos en 14 categorías. No obstante, se trata de una tarjeta de medición, no de un artefacto distribuible: no publica pesos ni binarios compilados.
+Su relevancia es acotada: sirve como referencia de latencia para quien despliegue vision por computador en hardware Qualcomm de borde, pero el repositorio no distribuye pesos ni artefactos compilados, solo numeros y metodo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3-Small (CNN con convoluciones separables en profundidad, squeeze-and-excitation y h-swish) |
-| Parametros totales | no disponible en la model card (el ONNX exportado ocupa 10.183.200 bytes) |
+| Arquitectura | CNN MobileNetV3-Small (clasificacion de imagenes, 1.000 clases) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 1 × 3 × 224 × 224) |
-| Tipos de cuantizacion | no se aplicó cuantización explícita; compilación con opciones por defecto de AI Hub sobre ONNX fp32 |
-| Idiomas soportados | no aplica (clasificación de imágenes ImageNet, 1000 clases) |
-| Licencia | modelo upstream BSD-3-Clause (pytorch/vision); la tarjeta publica solo mediciones, sin pesos |
-| Formato de pesos | no se distribuyen pesos; la medición parte de un ONNX exportado (10.183.200 bytes) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | fp32 ONNX; sin cuantizacion explicita en la compilacion (opciones por defecto de AI Hub) |
+| Idiomas soportados | no aplica |
+| Licencia | BSD-3-Clause (modelo upstream, pytorch/vision); la ficha no declara licencia propia |
+| Formato de pesos | ONNX exportado (10.183.200 bytes); no se publican pesos ni artefactos compilados |
 
 ## Arquitectura y entrenamiento
 
-MobileNetV3-Small es una red convolucional pensada para eficiencia computacional en el borde. Combina bloques de convolución separable en profundidad con módulos de squeeze-and-excitation para recalibración de canales y activaciones h-swish, y su cabecera produce logits sobre las 1000 clases de ImageNet. En esta tarjeta no se documenta el proceso de entrenamiento, el número de tokens o imágenes, ni si hubo destilación o ajuste fino: la información disponible se limita al uso del modelo tal como lo define `qai-hub-models` 0.66.0.
+MobileNetV3-Small es una red neuronal convolucional disenada para eficiencia en dispositivos moviles, con bloques invertidos con activaciones h-swish y atencion por squeeze-and-excitation. El repositorio no describe el entrenamiento del modelo base; la definicion utilizada proviene de `qai-hub-models` 0.66.0 (`mobilenet_v3_small`), exportada a ONNX.
 
-La innovación del repositorio no está en el modelo, sino en el procedimiento de medición: exportación a ONNX desde la definición de `mobilenet_v3_small` de `qai-hub-models` 0.66.0, compilación con Qualcomm AI Hub y perfilado de un único grafo mediante `submit_inference_job(..., profile=True)`. El valor reportado corresponde a `execution_summary.estimated_inference_time`, es decir, una estimación por grafo y no la latencia extremo a extremo de una aplicación. Se incluyen los identificadores de job (compilación `jgnd04orp`, perfilado `jp1k29v2g`) y la fecha de medición (2026-11-21).
+La innovacion del trabajo no esta en el modelo sino en el metodo de medicion: un perfilado de grafo unico mediante la API de Qualcomm AI Hub, tomando `execution_summary.estimated_inference_time` como metrica. Se ejecuto con un arnes uniforme en un barrido nocturno de 28 modelos, con IDs de trabajo de compilacion `jgnd04orp` y de perfilado `jp1k29v2g`.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1000 clases (ImageNet) a partir de entradas RGB de 224 × 224 píxeles.
-- Inferencia en dispositivo sobre el SoC Qualcomm QCS6490 mediante el runtime QNN.
-- Perfilado por grafo a través de la API de Qualcomm AI Hub, con estimación de tiempo de ejecución.
-- Exportación a ONNX desde la definición de modelo de `qai-hub-models`.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No incluye modo thinking, visión generativa, audio ni otras modalidades más allá de la clasificación visual.
+- Clasificacion de imagenes en 1.000 clases (ImageNet) sobre entradas RGB de 224 x 224.
+- Inferencia de baja latencia en hardware de borde Qualcomm QCS6490 mediante el runtime QNN.
+- Ejecucion en precision fp32 con opciones de compilacion por defecto de AI Hub.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
+- No incluye modo de vision generativo ni audio; es un clasificador discriminativo.
 
 ## Casos de uso
 
-- Referencia de latencia para despliegues en QCS6490: usar el valor de 3,7 ms como línea base al comparar variantes cuantizadas del mismo modelo en el Dragonwing RB3 Gen 2 Vision Kit.
-- Clasificación visual en el borde: integrar MobileNetV3-Small en una aplicación de cámara del kit RB3 para etiquetar fotogramas a 224 × 224 con latencia de milisegundos por inferencia.
-- Filtrado previo en pipelines de visión: emplear la clasificación de 1000 clases como etapa de descarte rápido antes de modelos más costosos en el mismo dispositivo.
-- Validación de toolchain: comprobar que la exportación ONNX y la compilación con AI Hub funcionan correctamente sobre un dispositivo no cubierto por `perf.yaml`, usando los job IDs publicados como traza.
-- Comparación entre aceleradores: contrastar el rendimiento en QCS6490 con el de otros objetivos Dragonwing o Snapdragon incluidos en `qai-hub-models` para decidir el hardware de un producto.
-- Reproducibilidad de benchmarks internos: replicar el arnés uniforme del barrido de 28 modelos y 14 categorías para mantener una línea de referencia propia de latencias.
+- Clasificacion de imagenes en camaras de borde: el modelo procesa fotogramas de 224 x 224 en 3,7 ms estimados, lo que permite clasificar decenas de imagenes por segundo en el propio QCS6490 sin depender de la nube.
+- Control de calidad industrial en linea de produccion: con latencia sub-5 ms, se puede inspeccionar cada pieza en una cinta transportadora y descartar defectos en tiempo real.
+- Clasificacion de residuos o productos en dispositivos de bajo consumo: el modelo cabe en el presupuesto de computo de un SoC movil y se integra en flujos de vision embebida.
+- Referencia de latencia para seleccion de hardware: el dato de 3,7 ms sirve para decidir si el QCS6490 cumple el presupuesto temporal de una aplicacion antes de invertir en integracion.
+- Validacion de pipelines QNN: permite comprobar que la exportacion ONNX y la compilacion en AI Hub producen un grafo ejecutable en el Dragonwing RB3 Gen 2.
+- Benchmark comparativo entre dispositivos: al existir datos de otros objetivos Dragonwing y Snapdragon en `perf.yaml`, este numero completa la comparativa para el RB3 Gen 2.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Tiempo de inferencia estimado | 3,7 ms (3.744 µs) |
-| Entrada | 1 × 3 × 224 × 224 |
-| Salida | 1 × 1000 logits de clase |
+| Tiempo de inferencia estimado | 3,7 ms (3.744 microsegundos) |
+| Entrada | 1 x 3 x 224 x 224 |
+| Salida | 1 x 1000 logits |
 | Dispositivo | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
 | Runtime | QNN |
-| Precisión | fp32 ONNX, opciones por defecto de AI Hub (sin cuantización explícita) |
-| Fecha de medición | 2026-11-21 |
-| Job de compilación | jgnd04orp |
-| Job de perfilado | jp1k29v2g |
+| Precision | fp32 ONNX, opciones por defecto de AI Hub |
+| Fecha de medicion | 2026-11-21 |
 
-No se han publicado resultados de benchmarks de precisión (top-1, top-5) en la información disponible.
+No se han publicado resultados de exactitud (top-1, top-5) ni comparativas con otros modelos en la informacion disponible. El dato es una estimacion de perfilado por grafo, no una latencia de aplicacion extremo a extremo.
 
 ## Requisitos de hardware
 
-- Hardware de destino: Qualcomm QCS6490 en el Dragonwing RB3 Gen 2 Vision Kit; la medición es específica de ese SoC y no extrapolable directamente a otras plataformas.
-- VRAM: no aplica; el modelo se ejecuta en un SoC con memoria unificada y la tarjeta no publica cifras de memoria.
-- GPU recomendadas: no disponible; el runtime empleado es QNN, no CUDA.
-- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
-- Opciones de despliegue: Qualcomm AI Hub (compilación y perfilado) y runtime QNN en el dispositivo; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este modelo.
-- Latencia y throughput: 3,7 ms por grafo según la estimación del perfilador; el throughput no se publica y la cifra no equivale a latencia extremo a extremo.
+- Hardware objetivo: SoC Qualcomm QCS6490 en la placa Dragonwing RB3 Gen 2 Vision Kit.
+- Runtime: QNN (Qualcomm Neural Network), con compilacion a traves de Qualcomm AI Hub.
+- VRAM: no disponible; el modelo se ejecuta en el acelerador del SoC, no en GPU de escritorio.
+- GPU de escritorio: no aplica; no hay datos de ejecucion en A100, H100 ni RTX 4090.
+- Opciones de despliegue: exportacion ONNX desde `qai-hub-models` 0.66.0 y compilacion con AI Hub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 3,7 ms estimados por inferencia en el dispositivo indicado; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MobileNetV3-Small (esta ficha) | no disponible | 224 × 224 | no aplica | 3,7 ms estimados en QCS6490 (QNN, fp32) | BSD-3-Clause (upstream) | Solo mediciones; sin pesos |
-| Otras entradas de `qai-hub-models` 0.66.0 para Dragonwing/Snapdragon | no disponible | no disponible | no aplica | no disponible | no disponible | Incluidas en `perf.yaml` |
-| Resto del barrido de 28 modelos del autor | no disponible | no disponible | no aplica | no disponible en esta tarjeta | no disponible | Colección qcs-model-zoo |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MobileNetV3-Small (este repositorio) | no disponible | no aplica | 3,7 ms estimados en QCS6490 (fp32, QNN) | BSD-3-Clause (upstream) | Solo ficha de medicion; sin pesos |
+| MobileNetV3-Small en otros objetivos Dragonwing/Snapdragon | no disponible | no aplica | no disponible en esta informacion | BSD-3-Clause | Listado en `perf.yaml` de `qai-hub-models` 0.66.0 |
+| Otros modelos del barrido qcs-model-zoo (28 modelos, 14 categorias) | no disponible | no aplica | no disponible | no disponible | Repositorio `qcs-model-zoo` |
 
-No se dispone de datos comparativos adicionales en la información proporcionada.
+No hay datos suficientes para comparar exactitud ni latencia con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La cifra de 3,7 ms es una estimación por grafo del perfilador de AI Hub, no una latencia extremo a extremo de aplicación; no debe usarse como garantía de rendimiento en producción.
-- La medición se realizó en fp32 sin cuantización explícita; los resultados con cuantización INT8 u otras opciones de compilación pueden diferir y no se documentan.
-- El repositorio no distribuye pesos ni artefactos compilados, por lo que no es directamente desplegable: solo publica números y método.
-- La licencia del artefacto publicado no está declarada; la licencia BSD-3-Clause corresponde al modelo upstream de pytorch/vision.
-- El modelo subyacente clasifica únicamente 1000 clases de ImageNet y no ofrece generación de texto, razonamiento ni capacidades multilingües.
-- No se documentan sesgos, tasas de alucinación ni evaluación de precisión; al ser un clasificador, los riesgos se refieren a errores de clasificación y sesgos del dataset de entrenamiento original, no evaluados aquí.
-- Los resultados son específicos del QCS6490 y del kit RB3 Gen 2; extrapolarlos a otros SoC o revisiones de firmware carece de respaldo en la información disponible.
-- Las fechas de creación y actualización del repositorio (2026-11-23 y 2026-11-23) y de la model card (2026-11-24) deben tenerse en cuenta al evaluar la vigencia de las versiones de `qai-hub-models` empleadas (0.66.0).
+- El repositorio no publica pesos ni artefactos compilados; solo numeros y metodo.
+- La metrica es una estimacion de perfilado por grafo (`estimated_inference_time`), no una latencia de aplicacion extremo a extremo.
+- Se midio una unica configuracion: fp32 ONNX sin cuantizacion explicita; no hay datos de int8 ni de otras precisiones.
+- No se reportan metricas de exactitud, por lo que no se puede evaluar la calidad de la clasificacion.
+- La licencia del modelo upstream es BSD-3-Clause, pero el repositorio no declara licencia propia para la ficha.
+- El modelo es un clasificador de 1.000 clases; no es adecuado para tareas generativas, de razonamiento ni de lenguaje.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de idioma porque el modelo no procesa texto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/anguoyang/mobilenet-v3-small-qcs6490
-- Colección de mediciones qcs-model-zoo: https://github.com/anguoyang/qcs-model-zoo
-- Seguimiento del barrido qcs-bench: https://github.com/anguoyang/qcs-bench
-- Qualcomm AI Hub (herramienta de compilación y perfilado): no disponible en la información proporcionada
-- Paper o blog del modelo MobileNetV3: no disponible en la información proporcionada
+- Coleccion de mediciones: https://github.com/anguoyang/qcs-model-zoo
+- Seguimiento del barrido: https://github.com/anguoyang/qcs-bench
+- Solicitudes de evaluacion: https://forwarddeployedge.com/solutions/evaluation/

@@ -2,97 +2,97 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 es una cuantización de solo pesos (weight-only) en formato NVFP4 del modelo nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16, publicada por Xylolabs. El modelo base es un transformer híbrido de NVIDIA que combina capas de atención con capas Mamba-2 y una arquitectura de mezcla de expertos (MoE) con 30 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token (de ahí el sufijo A3B). Esta versión reduce el peso en disco de 63,157 GB en BF16 a 19,326 GB en NVFP4, lo que facilita su despliegue en GPUs con memoria limitada.
+NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 es una cuantizacion weight-only en formato NVFP4 (esquema W4A16) del modelo nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16, publicada por Xylolabs. Se trata de un modelo de lenguaje de arquitectura hibrida Nemotron-H que combina capas de atencion, capas Mamba-2 y capas MoE (Mixture of Experts), con un total de unos 30.000 millones de parametros de los cuales aproximadamente 3.000 millones estan activos por token. El modelo base fue desarrollado por NVIDIA y esta distribuido bajo la licencia nvidia-nemotron-open-model-license.
 
-La relevancia de esta ficha radica en que demuestra que la cuantización agresiva a 4 bits (E2M1 con escalas de grupo E4M3 de tamaño 16) puede mantener una fidelidad muy alta respecto al modelo original: la divergencia KL media medida es de 0,025714 frente a 0,027467 de una cuantización GGUF Q4_K_M de llama.cpp, con un Top-1 del 93,20 %. El modelo está pensado para servirse con vLLM en GPUs NVIDIA Blackwell o Hopper, usando el flag de cuantización `modelopt` y `trust-remote-code`.
+La version cuantizada reduce el peso en disco de 63,157 GB (BF16) a 19,326 GB repartidos en 5 shards en formato safetensors de ModelOpt, lo que facilita su despliegue en GPUs con memoria limitada. Las 5.888 proyecciones de expertos enrutados del MoE, las 46 proyecciones de expertos compartidos y las 34 proyecciones Mamba-2 se almacenan en FP4 E2M1 con escalas de grupo de 16 en E4M3, mientras que las 6 capas de atencion, las 6 capas Mamba-2 previas a la atencion, los 23 routers MoE, los embeddings, las normas y la `lm_head` se mantienen en BF16/FP32 sin cambios respecto al modelo original.
 
-Se trata de una publicación derivada, no de un modelo entrenado desde cero: hereda las capacidades, el contexto y las limitaciones del checkpoint BF16 de NVIDIA, y su licencia es la NVIDIA Nemotron Open Model License. El repositorio tiene 19,3 GB repartidos en 5 shards de safetensors y requiere `transformers` con soporte para el código personalizado de la arquitectura `nemotron_h`.
+Su relevancia actual radica en que permite ejecutar un modelo MoE de 30B con solo 3B activos en GPUs NVIDIA Blackwell o Hopper mediante vLLM, con una perdida de fidelidad medida muy baja (KL medio de 0,0257 frente a 0,0275 de una cuantizacion Q4_K_M de llama.cpp) y un tamano de repositorio notablemente menor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con capas de atención, capas Mamba-2 y mezcla de expertos (MoE); tipo `nemotron_h` con código personalizado |
-| Parametros totales | 30B (metadatos del Hub: 18.237.772.608 parámetros de pesos) |
-| Parametros activos | ~3B por token (sufijo A3B) |
+| Arquitectura | Nemotron-H hibrida (atencion + Mamba-2 + MoE) |
+| Parametros totales | 18.237.772.608 segun metadatos del Hub (denominacion comercial 30B-A3B) |
+| Parametros activos | Aproximadamente 3B (denominacion A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 weight-only (W4A16_NVFP4): E2M1 FP4 con escalas de grupo E4M3 de tamaño 16; capas de atención, routers, embeddings, norms y `lm_head` en BF16/FP32 bit-exactos |
+| Tipos de cuantizacion | NVFP4 weight-only (W4A16): E2M1 FP4 con escalas E4M3 de grupo 16; capas criticas en BF16/FP32 |
 | Idiomas soportados | no disponible |
-| Licencia | NVIDIA Nemotron Open Model License |
-| Formato de pesos | safetensors (formato ModelOpt), 5 shards, 19,326 GB |
+| Licencia | nvidia-nemotron-open-model-license |
+| Formato de pesos | safetensors (ModelOpt), 5 shards, 19,326 GB |
+| Libreria | transformers (custom_code) |
+| Pipeline | text-generation |
+| Tamano del repositorio | 19,3 GB |
+| Modelo base | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido que intercala capas de atención con capas Mamba-2 (state space model) y utiliza una capa MoE con expertos enrutados y compartidos. Según la model card, la cuantización afecta a 5.888 proyecciones de expertos MoE enrutados, 46 proyecciones de expertos compartidos y 34 proyecciones Mamba-2, todas en E2M1 FP4 con escalas E4M3 de grupo 16. Permanecen en BF16/FP32 bit-exactos las 6 capas de atención, las 6 capas Mamba-2 previas a la atención, los 23 routers MoE, los embeddings, las norms y la `lm_head`.
+La arquitectura Nemotron-H es hibrida: intercala capas de atencion con capas Mamba-2 (state space model) y capas MoE. En esta cuantizacion concreta, la model card detalla que hay 6 capas de atencion, 6 capas Mamba-2 previas a la atencion, 23 routers MoE, 5.888 proyecciones de expertos enrutados, 46 proyecciones de expertos compartidos y 34 proyecciones Mamba-2. La cuantizacion se aplica solo a las proyecciones lineales de los expertos MoE (enrutados y compartidos) y a las proyecciones Mamba-2, dejando intactas las capas de atencion, los routers, embeddings, normas y `lm_head`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada; esos datos corresponden al modelo base de NVIDIA y no se detallan en esta model card. La innovación técnica destacable de esta publicación es la propia receta de cuantización NVFP4 de ModelOpt, que preserva la precisión en los componentes sensibles (atención, routers, embeddings y cabeza de salida) mientras comprime las proyecciones de mayor tamaño.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el modelo base, ya que la model card de esta cuantizacion no los detalla. La innovacion tecnica destacable es el esquema NVFP4 weight-only con escalas de grupo 16 en E4M3, que permite comprimir a 4 bits los pesos de las capas mas grandes manteniendo la fidelidad del resto de componentes en precision original. La cuantizacion se realizo con ModelOpt y se sirve con vLLM mediante `--quantization modelopt`.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, heredada del modelo base Nemotron 3 Nano.
-- Razonamiento multi-paso y respuesta a instrucciones, según las capacidades del checkpoint BF16 original.
-- Capacidades de código y matemáticas: no detalladas en la model card de esta cuantización; deben asumirse las del modelo base.
-- Soporte de tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
-- Inferencia eficiente en memoria gracias a la cuantización W4A16, con fidelidad medida de Top-1 del 93,20 % respecto a la referencia BF16.
+- Generacion de texto conversacional (tag `conversational`).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Nemotron-3 Nano, aunque no se detallan en la model card de esta cuantizacion.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Capacidades especiales (vision, audio, modo thinking): no disponibles en la model card.
+- Inferencia eficiente en GPUs NVIDIA Blackwell y Hopper mediante vLLM.
 
 ## Casos de uso
 
-- Despliegue en producción con vLLM sobre GPUs Blackwell o Hopper: el modelo se sirve con `vllm serve ... --quantization modelopt --trust-remote-code`, lo que permite aprovechar el hardware FP4 nativo y reducir el coste por token frente al BF16.
-- Servicio de chat multi-turno con presupuesto de VRAM ajustado: al ocupar 19,326 GB en disco frente a 63,157 GB en BF16, cabe en GPUs de 24-48 GB con cuantización NVFP4, ampliando el número de réplicas por nodo.
-- Evaluación de fidelidad de cuantización: útil como referencia para comparar recetas NVFP4 frente a GGUF Q4_K_M usando las métricas KL y Top-1 publicadas en BENCHMARKS.md.
-- Investigación sobre arquitecturas híbridas Mamba-2 + atención + MoE: permite estudiar el comportamiento de estos modelos con pesos de 4 bits sin reentrenar.
-- Prototipado de asistentes conversacionales en entornos con GPUs Hopper: la combinación de contexto (no especificado) y bajo peso facilita iterar rápido en laboratorio.
-- Fine-tuning o adaptación posterior (si la licencia lo permite): partir de una base cuantizada en FP4 para tareas específicas, verificando antes las restricciones de la NVIDIA Nemotron Open Model License.
-- Benchmarking de infraestructura: medir throughput y latencia de un MoE de 30B/3B activos en formato NVFP4 para dimensionar clústeres de inferencia.
+- Despliegue de un modelo MoE de 30B en GPUs con 24-48 GB de VRAM: la cuantizacion NVFP4 reduce el peso a 19,3 GB, permitiendo ejecutar el modelo en una unica GPU consumer de gama alta o en GPUs de centro de datos con vLLM y `--quantization modelopt`.
+- Servicio de generacion de texto conversacional en produccion: el modelo esta etiquetado como `conversational` y `endpoints_compatible`, lo que facilita su integracion en endpoints de inferencia compatibles con la API de transformers.
+- Razonamiento y generacion de codigo en pipelines de desarrollo: al estar basado en Nemotron-3 Nano, hereda las capacidades del modelo base para tareas de codigo y razonamiento, con la ventaja de un menor consumo de memoria.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye datos de KL y accuracy frente a Q4_K_M de llama.cpp, util para investigadores que comparan esquemas de cuantizacion en modelos MoE hibridos.
+- Prototipado en entornos con memoria limitada: el tamano de 19,3 GB permite cargar el modelo en estaciones de trabajo con una sola GPU de 24 GB (por ejemplo, RTX 4090) usando vLLM o transformers con cuantizacion ModelOpt.
+- Investigacion sobre arquitecturas hibridas Mamba-2 + MoE: el modelo permite estudiar el comportamiento de capas SSM y MoE cuantizadas en FP4 sin necesidad de disponer del modelo BF16 completo.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card miden la fidelidad de la cuantización frente a la referencia BF16 en PyTorch sobre NVIDIA H200, no el rendimiento absoluto en tareas estándar (MMLU, HumanEval, GSM8K). Se reproducen a continuación:
+La model card incluye metricas de fidelidad de la cuantizacion medidas en NVIDIA H200 (referencia PyTorch BF16) sobre WikiText-2, chat y texto reservado:
 
-| Quant | Precision | Size (GB) | Wiki KL | Chat KL | Held KL | Mean KL | Top-1 | 33+7 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Xylolabs NVFP4 | W4A16 | 19,326 | 0,026927 | 0,020997 | 0,029219 | 0,025714 | 93,20 % | 33/33 + 7/7 |
-| Stock llama.cpp Q4_K_M | GGUF | 24,515 | 0,026800 | 0,022320 | 0,033280 | 0,027467 | 93,01 % | 31/33 |
+| Cuantizacion | Precision | Tamano (GB) | Wiki KL | Chat KL | Held KL | Mean KL | Top-1 | 33+7 |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| Xylolabs NVFP4 | W4A16 | 19,326 | 0,026927 | 0,020997 | 0,029219 | 0,025714 | 93,20% | 33/33 + 7/7 |
+| Stock llama.cpp Q4_K_M | GGUF | 24,515 | 0,026800 | 0,022320 | 0,033280 | 0,027467 | 93,01% | 31/33 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos NVFP4 ocupan 19,326 GB; con overhead de activaciones, KV cache y runtime conviene prever al menos 24 GB en configuraciones ajustadas y 32-48 GB para contextos largos o mayor batch.
-- GPU recomendadas: NVIDIA Blackwell (por soporte nativo de FP4) y Hopper (H100/H200), que es donde se midió la fidelidad. La model card indica explícitamente "NVIDIA Blackwell or Hopper GPUs".
-- ¿Cabe en consumer GPU? No hay confirmación oficial para GPUs de consumo; por tamaño (19,326 GB de pesos) encajaría en tarjetas de 24 GB o más solo si el runtime soporta NVFP4, algo que la model card no garantiza.
-- Opciones de despliegue: vLLM con `--quantization modelopt --trust-remote-code` es el método documentado. No se mencionan llama.cpp, Ollama ni TGI para este formato NVFP4.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 19,3 GB para los pesos en NVFP4, mas overhead de KV cache y activaciones; se recomienda al menos 24 GB de VRAM para contexto moderado.
+- GPU recomendadas: NVIDIA Blackwell (serie B200, RTX 50) y Hopper (H100, H200) segun la model card, que indica servir con vLLM en Blackwell o Hopper.
+- Cabe en GPU consumer: si, en GPUs con 24 GB o mas (por ejemplo, RTX 4090) siempre que el backend soporte NVFP4/ModelOpt; en GPUs Ampere o anteriores la compatibilidad con NVFP4 no esta garantizada.
+- Opciones de despliegue: vLLM con `--quantization modelopt --trust-remote-code`; transformers con `custom_code`. No se menciona soporte para llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Tamaño | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Xylolabs NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 (este) | 30B totales / ~3B activos | no disponible | NVFP4 W4A16 | 19,326 GB | NVIDIA Nemotron Open Model License | Hugging Face (Xylolabs) |
-| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | 30B totales / ~3B activos | no disponible | BF16 | 63,157 GB | NVIDIA Nemotron Open Model License | Hugging Face (NVIDIA) |
-| GGUF Q4_K_M del mismo modelo base | 30B totales / ~3B activos | no disponible | Q4_K_M (GGUF) | 24,515 GB | NVIDIA Nemotron Open Model License | Distribución GGUF de la comunidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4 | 30B totales / ~3B activos | no disponible | NVFP4 W4A16 (19,3 GB) | nvidia-nemotron-open-model-license | Hugging Face |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | 30B totales / ~3B activos | no disponible | BF16 (63,2 GB) | nvidia-nemotron-open-model-license | Hugging Face |
+| Version GGUF Q4_K_M (llama.cpp) | 30B totales / ~3B activos | no disponible | Q4_K_M (24,5 GB) | nvidia-nemotron-open-model-license | no disponible como repo concreto |
 
-La comparativa se limita al mismo modelo base en distintas precisiones porque la información proporcionada no incluye otros modelos de la misma categoría con datos verificables.
+La comparativa se limita al modelo base y a la cuantizacion GGUF Q4_K_M referenciada en la model card; no se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización, no un modelo nuevo: hereda todos los sesgos y limitaciones del checkpoint BF16 de NVIDIA, que no se detallan en esta model card.
-- Riesgo de alucinación: no cuantificado en la información disponible; la fidelidad medida (KL media 0,025714) indica baja divergencia respecto a BF16, pero no elimina el riesgo del modelo original.
-- La licencia NVIDIA Nemotron Open Model License no es de código abierto estándar; es imprescindible revisar sus términos antes de uso comercial.
-- El formato NVFP4 requiere hardware y runtime específicos (vLLM con soporte ModelOpt, GPUs Blackwell o Hopper); no es portable a llama.cpp ni a GPUs sin soporte FP4.
-- El contexto máximo, los idiomas soportados y las capacidades de tool calling no están documentados en esta model card; deben consultarse en la del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación independiente.
-- La fecha de creación del repositorio (2026-12-13) es posterior a la fecha habitual de referencia; conviene verificar la procedencia y los archivos NOTICE y MANIFEST antes de desplegar en producción.
+- La cuantizacion NVFP4 introduce una perdida de fidelidad medible (KL medio de 0,0257 frente a la referencia BF16), aceptable para la mayoria de usos pero no identica al modelo original.
+- Requiere GPUs NVIDIA Blackwell o Hopper y un backend compatible con ModelOpt (vLLM); en hardware mas antiguo o backends sin soporte NVFP4 puede no ser utilizable.
+- La licencia nvidia-nemotron-open-model-license es una licencia propia de NVIDIA con condiciones especificas; es necesario revisar el acuerdo antes de uso comercial.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idiomas soportados en la model card de esta cuantizacion.
+- El modelo depende de `custom_code` (arquitectura `nemotron_h`), lo que exige `--trust-remote-code` en los backends.
+- El numero de parametros reportado en los metadatos del Hub (18.237.772.608) no coincide con la denominacion comercial 30B-A3B; conviene verificar el conteo real antes de planificar recursos.
+- Las capas de atencion, routers, embeddings y `lm_head` permanecen en BF16/FP32, por lo que el ahorro de memoria no es proporcional en todos los componentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Licencia NVIDIA Nemotron Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv (referenciado en la model card): https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4/blob/main/accuracy-by-size.csv
-- NOTICE (referenciado en la model card): https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4/blob/main/NOTICE
-- MANIFEST (referenciado en la model card): https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3-Nano-30B-A3B-NVFP4/blob/main/MANIFEST
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
+- Repositorio Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md y accuracy-by-size.csv: referenciados en la model card, sin URL directa disponible.

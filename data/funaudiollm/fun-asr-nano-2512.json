@@ -5,7 +5,7 @@
   "author": "FunAudioLLM",
   "url": "https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512",
   "created_at": "2025-12-15T03:45:57.000Z",
-  "updated_at": "2026-12-15T23:22:52.000Z",
+  "updated_at": "2026-12-16T12:25:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

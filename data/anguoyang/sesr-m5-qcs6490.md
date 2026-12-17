@@ -2,93 +2,97 @@
 
 ## Resumen
 
-SESR-M5 es un modelo de superresolución de imagen (upscaling 4x) que forma parte del catálogo de modelos de referencia de Qualcomm AI Hub, definido en el paquete `qai-hub-models` (versión 0.66.0). La ficha que nos ocupa, publicada por el usuario anguoyang, no distribuye pesos ni artefactos compilados: es una medición independiente de terceros del rendimiento del modelo sobre el SoC Qualcomm QCS6490, montado en el kit Dragonwing RB3 Gen 2 Vision Kit. El objetivo declarado es aportar un punto de referencia en fp32 bajo un protocolo uniforme, complementando las entradas cuantizadas que ya figuran en el `perf.yaml` upstream.
+SESR-M5 es un modelo de superresolución de imágenes de factor 4x procedente del conjunto de modelos `qai-hub-models` de Qualcomm AI Hub. La ficha corresponde a una medición independiente de terceros publicada por el usuario anguoyang sobre el dispositivo Dragonwing RB3 Gen 2 Vision Kit, equipado con el SoC QCS6490. El objetivo de la publicación no es distribuir pesos, sino aportar un punto de referencia en precisión fp32 bajo un protocolo uniforme de medición, comparable con el resto de modelos de un barrido de 28 modelos y 14 categorías.
 
-El modelo resuelve la tarea clásica de superresolución: recibe una imagen RGB de 1×3×128×128 y produce una salida de 1×3×512×512, es decir, un factor de escala 4x. La medición publicada reporta un tiempo de inferencia estimado de 40,4 ms (40.357 µs) ejecutando el grafo ONNX en fp32 con las opciones de compilación por defecto de AI Hub, sin cuantización explícita. No se aportan datos sobre arquitectura interna, número de parámetros, licencia propia del artefacto publicado ni idiomas, más allá de la licencia upstream BSD-3-Clause que se cita.
+El modelo toma una imagen de entrada de 1 × 3 × 128 × 128 píxeles y genera una salida de 1 × 3 × 512 × 512 píxeles, es decir, una ampliación de 4x en cada dimensión. La inferencia se ejecuta sobre el runtime QNN de Qualcomm con un grafo ONNX en fp32 y las opciones de compilación por defecto de AI Hub, sin cuantización explícita. El tiempo de inferencia estimado medido es de 40,4 ms (40 357 µs) por grafo.
 
-La relevancia de esta ficha es acotada pero útil: no documenta un modelo nuevo, sino un punto de medida reproducible sobre hardware edge concreto (QCS6490), con identificadores de job de Qualcomm AI Hub (compilación `j5wrkrwmp`, perfilado `jg9qrq08p`) que permiten auditar el resultado. Es material de referencia para quien evalúe despliegues de superresolución en dispositivos con NPU Hexagon de gama media.
+La relevancia de esta ficha es acotada: no documenta el modelo en sí (arquitectura, entrenamiento o licencia de uso del modelo), sino una medición reproducible de rendimiento en hardware edge de Qualcomm. Para desarrolladores que evalúan despliegues de superresolución en dispositivos con QCS6490, el dato de latencia en fp32 sirve como referencia frente a las variantes cuantizadas que sí aparecen en el `perf.yaml` upstream de la versión 0.66.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de superresolución 4x; grafo ONNX exportado desde `qai-hub-models` 0.66.0) |
+| Arquitectura | no disponible (modelo de superresolución de imágenes, definición `sesr_m5` en `qai-hub-models` 0.66.0) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | fp32 en esta medición; el `perf.yaml` upstream lista variantes cuantizadas para RB3, sin detallar en la información disponible |
-| Idiomas soportados | no aplica / no disponible |
-| Licencia | upstream BSD-3-Clause; la ficha publicada no especifica licencia propia para los datos de medición |
-| Formato de pesos | ONNX (1.381.401 bytes en la exportación utilizada); no se publican pesos |
+| Tipos de cuantizacion | fp32 (ONNX sin cuantización explícita); el `perf.yaml` upstream lista variantes cuantizadas no detalladas en esta ficha |
+| Idiomas soportados | no disponible |
+| Licencia | BSD-3-Clause (licencia upstream del modelo); la ficha publicada no incluye pesos ni artefactos compilados |
+| Formato de pesos | ONNX (grafo exportado de 1 381 401 bytes); no se publican pesos |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo (número de capas, tipo de bloques, mecanismos de atención o convolución, estrategia de upsampling) ni sobre el dataset de entrenamiento, el número de tokens o imágenes vistas, o si se aplicaron técnicas de destilación o ajuste fino. La única información técnica disponible es la relativa al artefacto exportado: un grafo ONNX de 1.381.401 bytes generado desde la definición `sesr_m5` del paquete `qai-hub-models` 0.66.0, con entrada NCHW (1×3×128×128) y salida NCHW (1×3×512×512).
+No se proporciona información sobre la arquitectura interna del modelo (número de capas, bloques, mecanismos de atención o convolucionales) ni sobre el proceso de entrenamiento, el volumen de datos o la composición del dataset. Lo único que se documenta es la definición del modelo dentro de `qai-hub-models` versión 0.66.0 bajo el identificador `sesr_m5` y su exportación a ONNX.
 
-El detalle metodológico relevante es que el primer intento de exportación falló porque las entradas de muestra se alimentaban en formato channel-last (NHWC); se corrigió solicitando channel-first (NCHW), tras lo cual la exportación se completó sin cambios adicionales. La medición se realizó mediante un perfil de grafo único a través de la API de Qualcomm AI Hub (`submit_inference_job(..., profile=True)`), tomando el valor `execution_summary.estimated_inference_time` del job de perfilado. Se trata, por tanto, de una estimación por grafo y no de una latencia extremo a extremo de aplicación.
+El detalle técnico relevante de la ficha es de tipo operativo: la exportación falló en el primer intento del barrido porque las entradas de muestra se suministraban en formato channel-last (NHWC); se corrigió solicitando channel-first (NCHW), tras lo cual la exportación se completó sin cambios. La medición se realizó mediante un perfil de grafo único con la API de Qualcomm AI Hub (`submit_inference_job(..., profile=True)`), tomando el valor `execution_summary.estimated_inference_time`. Los identificadores de trabajo son `j5wrkrwmp` (compilación) y `jg9qrq08p` (perfilado).
 
 ## Capacidades
 
-- Superresolución de imagen con factor de escala 4x: transforma una entrada RGB de 128×128 píxeles en una salida de 512×512 píxeles.
-- Ejecución en hardware edge con aceleración NPU: el modelo está compilado y perfilado para el SoC Qualcomm QCS6490 mediante el runtime QNN.
-- Exportación a ONNX para su despliegue en pipelines de Qualcomm AI Hub.
-- Perfilado de rendimiento por grafo con la API de AI Hub, lo que permite obtener estimaciones de tiempo de inferencia reproducibles.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, audio ni visión general más allá del upscaling.
+- Superresolución de imágenes con factor de ampliación 4x: entrada de 128 × 128 píxeles, salida de 512 × 512 píxeles, en formato de 3 canales (RGB).
+- Inferencia en dispositivo edge sobre el SoC Qualcomm QCS6490 mediante el runtime QNN.
+- Exportación a ONNX compatible con el flujo de compilación de Qualcomm AI Hub (opciones por defecto, sin cuantización explícita).
+- Perfilado de grafo único para estimación de tiempo de inferencia por ejecución.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes, multilingüismo ni procesamiento de audio.
 
 ## Casos de uso
 
-- Restauración de imágenes en cámaras embebidas: el modelo puede aplicarse a fotogramas de baja resolución capturados por sensores de bajo coste en dispositivos IoT, generando salidas 512×512 con un coste estimado de 40,4 ms por imagen en el QCS6490.
-- Previsualización de alta resolución en visores y pantallas de dispositivos edge: permite mostrar contenido ampliado sin transmitir la imagen completa desde el sensor, reduciendo ancho de banda en enlaces limitados.
-- Upscaling en tiempo casi real en kits de visión (Dragonwing RB3 Gen 2): con ~40 ms por fotograma, el modelo es viable para flujos de vídeo de baja cadencia o procesamiento por lotes en el propio dispositivo.
-- Mejora de imágenes médicas o de inspección industrial de baja resolución: la ampliación 4x puede facilitar la revisión visual previa en campo antes de un análisis más profundo en servidor.
-- Benchmarking y selección de modelos para despliegues edge: sirve como punto de referencia fp32 para comparar con variantes cuantizadas del mismo modelo y con otros modelos de superresolución del barrido de 28 modelos y 14 categorías.
-- Validación de pipelines de compilación QNN/AI Hub: los identificadores de job publicados permiten reproducir la compilación y el perfilado como prueba de humo en integraciones de CI para hardware Qualcomm.
-- Telemetría y monitorización visual remota: ampliación de miniaturas o recortes de baja resolución en cámaras de vigilancia con recursos limitados, manteniendo el procesamiento en el dispositivo.
+- Mejora de imagen en cámaras embebidas: el modelo amplía capturas de 128 × 128 a 512 × 512 en 40,4 ms sobre QCS6490, lo que permite integrar superresolución en pipelines de captura de dispositivos con presupuesto de latencia ajustado.
+- Previsualización de imágenes en dispositivos de visión industrial: ampliación rápida de recortes de baja resolución antes de un análisis posterior, aprovechando la ejecución local en el SoC sin depender de la nube.
+- Referencia de rendimiento para decisiones de cuantización: el punto fp32 medido (40,4 ms) sirve para comparar con las variantes cuantizadas del `perf.yaml` upstream y decidir el compromiso entre precisión y latencia en producción.
+- Validación de pipelines de exportación ONNX: el caso documentado (fallo con NHWC y corrección a NCHW) es un ejemplo reutilizable para depurar exportaciones de modelos de visión en AI Hub.
+- Benchmarking reproducible en hardware edge: la metodología de grafo único con la API de AI Hub y los identificadores de trabajo publicados permiten replicar la medición en otros dispositivos QCS6490.
+- Evaluación de despliegues en kits de visión Dragonwing RB3 Gen 2: el dato permite estimar si el modelo cumple requisitos de tiempo real en aplicaciones de visión que operen sobre ese kit concreto.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Tiempo de inferencia estimado | 40,4 ms (40.357 µs) |
+| Tiempo de inferencia estimado | 40,4 ms (40 357 µs) |
 | Entrada | 1 × 3 × 128 × 128 |
 | Salida | 1 × 3 × 512 × 512 |
 | Dispositivo | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
 | Runtime | QNN |
-| Precisión | fp32 ONNX, opciones de compilación por defecto de AI Hub (sin cuantización explícita) |
-| Fecha de medición | 2026-11-19 |
-| Job de compilación | `j5wrkrwmp` |
-| Job de perfilado | `jg9qrq08p` |
+| Precision | fp32 ONNX, opciones de compilación por defecto de AI Hub (sin cuantización explícita) |
+| Fecha de medicion | 2026-11-19 |
+| Metodo | Perfil de grafo único via API de Qualcomm AI Hub (`submit_inference_job(..., profile=True)`) |
 
-No se han publicado resultados de benchmarks estándar (PSNR, SSIM, LPIPS u otras métricas de calidad de imagen) en la información disponible. La cifra de 40,4 ms corresponde a una estimación por grafo único y no a latencia extremo a extremo de aplicación; el autor advierte explícitamente que no es directamente comparable con las entradas cuantizadas del `perf.yaml` upstream.
+No se han publicado resultados de benchmarks de calidad de imagen (PSNR, SSIM, LPIPS) ni comparativas de precisión frente a otros modelos en la información disponible. El tiempo indicado es una estimación de perfilado por grafo, no una latencia extremo a extremo de aplicación.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria: no disponible. El modelo está pensado para ejecución en NPU de dispositivo (QCS6490), no en GPU de escritorio; el tamaño del grafo ONNX es de 1.381.401 bytes.
-- Hardware de referencia: Qualcomm QCS6490 (Dragonwing RB3 Gen 2 Vision Kit), con runtime QNN.
-- GPU recomendadas: no aplica; el despliegue medido es sobre NPU Hexagon del SoC. No se documentan requisitos para A100, H100 o RTX 4090.
-- Compatibilidad con GPU de consumo: no disponible; no se ha medido en GPUs de consumo.
-- Opciones de despliegue: Qualcomm AI Hub (compilación y perfilado), runtime QNN, exportación ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión de este tipo).
-- Latencia y throughput: 40,4 ms por imagen de 128×128 a 512×512 en fp32 sobre QCS6490; el throughput equivalente es de aproximadamente 24,8 imágenes por segundo en condiciones de perfilado por grafo.
+- Dispositivo medido: Dragonwing RB3 Gen 2 Vision Kit con SoC Qualcomm QCS6490.
+- Runtime utilizado: QNN (Qualcomm Neural Network), con grafo ONNX en fp32 compilado mediante Qualcomm AI Hub.
+- VRAM/RAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible; el modelo está orientado a aceleradores NPU/DSP de Qualcomm, no a GPU de escritorio.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: Qualcomm AI Hub (compilación y perfilado), runtime QNN en el dispositivo QCS6490. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de visión de este tipo.
+- Latencia y throughput estimados: 40,4 ms por inferencia de grafo único en fp32 sobre QCS6490; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye resultados de otros modelos de superresolución medidos bajo el mismo protocolo, más allá de la mención genérica a un barrido de 28 modelos y 14 categorías cuyos datos no se detallan. Tampoco se aportan cifras de las variantes cuantizadas de SESR-M5 listadas en el `perf.yaml` upstream, por lo que no es posible establecer una comparación numérica directa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SESR-M5 (esta ficha, fp32 en QCS6490) | no disponible | no aplica | 40,4 ms por imagen 128x128 a 512x512 | BSD-3-Clause (upstream) | Solo medición publicada; sin pesos en esta ficha |
+| Variantes cuantizadas de SESR-M5 en `perf.yaml` 0.66.0 | no disponible | no aplica | Entradas RB3 listadas, valores no detallados en esta ficha | BSD-3-Clause (upstream) | Listadas en `qai-hub-models` |
+| Otros modelos del barrido qcs-model-zoo (28 modelos, 14 categorías) | no disponible | no aplica | No disponible | No disponible | Repositorio `qcs-model-zoo` |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de superresolución (por ejemplo, modelos ESRGAN o similares) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ficha no publica pesos ni artefactos compilados: solo contiene números de medición y metodología, por lo que no es directamente desplegable a partir de este repositorio.
-- La cifra de 40,4 ms es una estimación de perfilado por grafo único (`estimated_inference_time`), no una latencia extremo a extremo de aplicación; el rendimiento real en producción puede diferir.
-- El resultado corresponde a fp32 y no es directamente comparable con las entradas cuantizadas del `perf.yaml` upstream, tal como advierte el propio autor.
-- No se dispone de información sobre sesgos, riesgo de alucinación (no aplica a un modelo de superresolución) ni limitaciones de idioma.
-- La licencia del modelo upstream es BSD-3-Clause, pero la ficha no especifica la licencia aplicable a los datos de medición publicados; conviene verificar antes de reutilizarlos.
-- El modelo está medido exclusivamente en el QCS6490; no hay datos de rendimiento en otros SoC, GPUs o aceleradores.
-- No se documentan métricas de calidad de imagen (PSNR, SSIM), por lo que no es posible evaluar la fidelidad del upscaling a partir de esta ficha.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria nula.
+- La ficha no publica pesos ni artefactos compilados; solo números medidos y método. No es un repositorio de modelo listo para descargar y ejecutar.
+- El tiempo de 40,4 ms es una estimación de perfilado de grafo único, no una latencia extremo a extremo de aplicación; no debe usarse como cifra de producción sin validación adicional.
+- La medición en fp32 no es directamente comparable con las entradas cuantizadas del `perf.yaml` upstream, tal como advierte la propia ficha.
+- La exportación requiere entradas en formato channel-first (NCHW); suministrar NHWC provoca fallo de exportación.
+- No hay datos de calidad de imagen (PSNR, SSIM) ni de sesgos o alucinaciones, que en un modelo de superresolución se traducirían en artefactos visuales no documentados.
+- Licencia del modelo upstream: BSD-3-Clause; las condiciones de uso comercial deben verificarse en el repositorio upstream de `qai-hub-models`, ya que esta ficha no las detalla.
+- La información disponible no permite confirmar el rendimiento en otros dispositivos ni en otras precisiones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anguoyang/sesr-m5-qcs6490
-- Colección de modelos medidos qcs-model-zoo: https://github.com/anguoyang/qcs-model-zoo
-- Seguimiento del barrido completo qcs-bench: https://github.com/anguoyang/qcs-bench
-- Paquete `qai-hub-models` (definición del modelo `sesr_m5`, versión 0.66.0): no disponible como enlace directo en la información proporcionada
-- Documentación de Qualcomm AI Hub: no disponible como enlace directo en la información proporcionada
+- Hugging Face: https://huggingface.co/anguoyang/sesr-m5-qcs6490
+- Repositorio qcs-model-zoo: https://github.com/anguoyang/qcs-model-zoo
+- Repositorio qcs-bench: https://github.com/anguoyang/qcs-bench
+- Solicitudes de evaluación: https://forwarddeployedge.com/solutions/evaluation/
+- Qualcomm AI Hub (referenciado en la ficha): no disponible como URL explícita en la información proporcionada

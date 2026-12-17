@@ -2,88 +2,84 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de IA en el sentido habitual, sino un conjunto de once grafos de ComfyUI exportados que documentan distintos pipelines de generación de vídeo con MiniMax H3. El autor, AI-KSK, publica los archivos JSON de los workflows junto con las imágenes de portada y un manifiesto SHA256, sin incluir los pesos del modelo base, los LoRA, el codificador de texto ni los VAE. El objetivo declarado es comparar rutas de aceleración y configuraciones por tramo de VRAM (24, 48 y 80 GB) para image-to-video y reference-to-video.
+AI-KSK/minimax-h3-six-times-acceleration-291 es un repositorio de flujos de trabajo (workflows) para ComfyUI, no un modelo de pesos. Lo publica el usuario AI-KSK como episodio 291 de su serie de experimentos sobre generacion de video con MiniMax H3, y su proposito es documentar donde se encuentra el equilibrio practico entre velocidad y calidad en distintos niveles de VRAM (24, 48 y 80 GB). El repositorio contiene 11 grafos JSON de ComfyUI, 419 nodos en total y 11 imagenes de portada extraidas de ejecuciones reales.
 
-La relevancia del paquete es, por tanto, documental y operativa: sirve como referencia reproducible de recetas de muestreo (6 pasos con `euler`+`beta`, 4 pasos con `er_sde` para LightX2V, 20 pasos con `res_multistep` para la comparativa INT8 W4A8) y de combinaciones de parches de atención y caché (Larry, SageAttention, LightX2V Turbo). El propio autor advierte que no se ejecutó ninguna inferencia para este paquete: no hay tiempos, cifras de VRAM medidas ni comparación de calidad, y la afirmación de "aceleración 6x" es una descripción del autor no verificada de forma independiente.
+El interes practico esta en que reune rutas de aceleracion heterogeneas: cuantizacion INT8 W4A8, LoRA turbo (LightX2V, Larry), mecanismos de atencion optimizada (SageAttention) y caching de atencion, todo sobre el mismo modelo base MiniMax H3 en sus variantes image-to-video y reference-to-video. No redistribuye pesos: los grafos referencian por nombre de fichero modelos de terceros (MiniMax H3, Qwen3-VL 32B, VAE de audio y video) que el usuario debe obtener por su cuenta.
 
-El repositorio tiene 0 GB de tamaño, 0 descargas y 0 likes en el momento de la consulta, con fecha de creación 2026-11-02 y última actualización 2026-11-16. No dispone de model card estándar con licencia, idiomas o pipeline declarados.
+La relevancia es acotada pero util: para quien ya trabaja con MiniMax H3 en ComfyUI, estos grafos sirven como referencia reproducible de configuraciones de aceleracion y como registro de que combinaciones fallan. No hay benchmark de tiempo de reloj publicado, ni parametros de modelo propios, ni pesos en el repositorio (tamano 0.0 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene grafos de ComfyUI, no pesos de modelo) |
+| Arquitectura | no disponible (el repositorio no define arquitectura; los grafos invocan MiniMax H3 de terceros) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16, int8-convrot, pruned-int8, W4A8 (mixta), nvfp4-awq (codificador de texto) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | JSON de ComfyUI (workflows); no se incluyen safetensors, GGUF ni checkpoints |
+| Tipos de cuantizacion | no disponible como modelo; los grafos referencian variantes bf16, INT8 convrot, pruned INT8 convrot, W4A8 mixed y NVFP4 AWQ de los pesos de terceros |
+| Idiomas soportados | en, zh (segun tags del repositorio) |
+| Licencia | Apache-2.0 (contenido del repositorio: grafos y notas); los pesos referenciados son de terceros bajo sus propios terminos |
+| Formato de pesos | no aplica (el repo no contiene pesos); los grafos referencian ficheros .safetensors de terceros |
 
 ## Arquitectura y entrenamiento
 
-El paquete no incluye entrenamiento ni pesos. Lo que describe son grafos de inferencia para el modelo MiniMax H3 de generación de vídeo, con un codificador de texto `qwen3vl_32b_minimax_h3_*` en bf16 (tramo de 24 GB) o en int8-convrot / nvfp4-awq (tramos superiores), un VAE de vídeo `minimax_h3_video_vae_fp16` o `minimax_h3_video_vae_int8_convrot`, y un VAE de audio `minimax_h3_audio_vae_fp32`. Los LoRA empleados son `minimax_h3_turbo_v4_step600_ema_pruned_comfyui.safetensors` a fuerza 1,0 y, en el grafo LightX2V, `minimax_h3_fl2v_lightx2v_turbo_4step_v0.1_comfy` a fuerza 0,75.
+No hay arquitectura ni entrenamiento propio que describir: el repositorio es un conjunto de grafos de ComfyUI, no un modelo entrenado. AI-KSK declara explicitamente que no entreno MiniMax H3, que no redistribuye sus pesos y que no reclama autoria sobre ellos. Lo que aporta el repositorio es el cableado de nodos, los ajustes y el registro de lo que fallo.
 
-Las variantes por VRAM usan checkpoints distintos del modelo base: `fl2va_bf16` y `ref2va_bf16` en el tramo de 24 GB, `fl2va_int8_convrot` y `ref2va_int8_convrot` en 48 GB, y `fl2va_pruned_int8_convrot` y `ref2va_pruned_int8_convrot` en 80 GB. Las recetas de muestreo son seis pasos con `euler` y `beta` (denoise 1) en los grafos con turbo-LoRA v4; cuatro pasos con `er_sde` y simple en LightX2V; y veinte pasos con `res_multistep` y simple sin LoRA en la comparativa INT8 W4A8. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF o DPO.
+Los grafos se construyen sobre MiniMax H3 en sus variantes reference-to-video e image-to-video, con un modelo de texto/vision auxiliar Qwen3-VL 32B (en variantes bf16, INT8 convrot y NVFP4 AWQ) y VAE separados de audio y video. La composicion de nodos de los 11 grafos parseados incluye 36 VAELoader, 18 VAEDecodeAudio, 18 VAEDecode, 18 SamplerCustomAdvanced, 18 BasicGuider y 18 RandomNoise, ademas de 15 nodos cargadores de LoRA. Las rutas de aceleracion exploradas son cuantizacion INT8 W4A8, LoRA turbo (LightX2V de 4 pasos y Larry Turbo), atencion optimizada con SageAttention y caching de atencion.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imagen (image-to-video) en tres tramos de VRAM: 24 GB (bf16), 48 GB (int8-convrot) y 80 GB (pruned-int8).
-- Generación de vídeo a partir de referencias (reference-to-video), con entradas adicionales de vídeo y audio (`LoadImage` + `LoadVideo` + `LoadAudio`).
-- Aceleración mediante LoRA turbo: seis pasos con `euler`+`beta` o cuatro pasos con `er_sde` en la ruta LightX2V.
-- Combinación de parches de atención y caché: Larry, SageAttention y caché en el grafo "full blood" (71 nodos, 86 enlaces).
-- Comparativa de cuantización W4A8 frente a int8-convrot en un mismo grafo con tres ramas paralelas.
-- Salida de vídeo mediante el nodo `SaveVideo` con prefijo `video/MiniMax_H3`.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo del modelo base en la información disponible.
+- Generacion de video a partir de imagen (image-to-video) y a partir de referencias (reference-to-video) mediante grafos de ComfyUI.
+- Generacion de audio asociada al video: los grafos incluyen nodos VAEDecodeAudio y referencian un VAE de audio en fp32.
+- Aceleracion por cuantizacion: comparativa INT8 W4A8 y variantes pruned frente a bf16.
+- Aceleracion por LoRA: carga de adaptadores turbo (LightX2V 4 pasos, Larry Turbo) sin recablear el grafo.
+- Aceleracion por atencion y cache: rutas con SageAttention y caching de atencion.
+- Segmentacion por nivel de VRAM: grafos especificos para 24, 48 y 80 GB.
+- Soporte multilingue limitado a en y zh segun los tags del repositorio.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking.
 
 ## Casos de uso
 
-- Evaluación de recetas de aceleración en ComfyUI: el grafo 04 (Larry Turbo, 21 nodos) permite reproducir la configuración mínima de seis pasos con `euler`+`beta` y comparar tiempos frente a la ruta sin LoRA de veinte pasos del grafo 02.
-- Despliegue en GPUs de 24 GB: los grafos 01 (I2V) y 06 (R2V) usan bf16 y VAE fp16, pensados para tarjetas de gama alta de consumo o profesional con 24 GB de VRAM.
-- Despliegue en GPUs de 48 GB: los grafos 08 (I2V) y 07 (R2V) cambian a int8-convrot y VAE int8, reduciendo la huella de memoria a costa de precisión.
-- Despliegue en GPUs de 80 GB: los grafos 11 (I2V) y 10 (R2V) emplean checkpoints pruned-int8, orientados a A100/H100 de 80 GB.
-- Investigación de cuantización: el grafo 02 confronta una rama W4A8 mixta con dos ramas int8-convrot bajo la misma receta de veinte pasos, útil para medir degradación de calidad.
-- Pruebas de stacks de atención: el grafo 03 (91 nodos, 111 enlaces) compara cuatro ramas con parches de atención y caché distintos sobre el modelo int8 con turbo-LoRA v4.
-- Integración de audio y vídeo de referencia: los grafos R2V aceptan vídeo y audio de entrada, adecuados para tareas de reestilización o transferencia de movimiento.
+- Generacion de video en GPU de 24 GB: el grafo 01 (image-to-video, 24 nodos) y el 06 (reference-to-video, 27 nodos) estan disenados para el tier de 24 GB, lo que permite producir clips en tarjetas de gama consumer alta o profesional de entrada sin recurrir a offload agresivo.
+- Comparativa de cuantizacion en produccion: el grafo 02 (62 nodos) ejecuta la comparativa INT8 W4A8, util para decidir si la perdida de calidad frente a bf16 compensa la reduccion de VRAM y el aumento de throughput en un pipeline concreto.
+- Reduccion de pasos de muestreo: los grafos 04 (Larry Turbo) y 05 (LightX2V Turbo), ambos de 21 nodos, permiten evaluar LoRA turbo de 4 pasos para bajar el coste por clip cuando la fidelidad temporal no es critica.
+- Optimizacion de atencion: el grafo 03 (91 nodos) combina Larry con SageAttention, y el 09 (71 nodos) anade caching de atencion; sirven para medir el ahorro real de estas tecnicas sobre el mismo prompt y semilla.
+- Escalado a configuraciones de 48 y 80 GB: los grafos 07, 08, 10 y 11 cubren los tiers superiores, adecuados para renderizado de mayor resolucion o mayor numero de pasos en A100/H100 o GPUs de 48-80 GB.
+- Reproduccion de experimentos: al conservar los grafos tal como se ejecutaron, con los ajustes incomodos incluidos, el repositorio sirve como referencia auditable para replicar una ejecucion o diagnosticar por que una configuracion concreta falla.
+- Depuracion por etapas: los grafos estan encadenados y permiten re-ejecutar solo la etapa que falla, lo que reduce el coste de iteracion en renders largos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ejecutó inferencia para este paquete: no hay render, tiempos, cifras de VRAM medidas ni comparación de calidad, y la cifra de "6x de aceleración" no fue medida de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. El propio repositorio declara que no publica benchmark de tiempo de reloj y que cualquier cifra sin GPU, resolucion, numero de pasos y ajustes de offload seria carente de sentido.
 
 ## Requisitos de hardware
 
-- VRAM: tres tramos declarados por el autor, 24 GB (bf16), 48 GB (int8-convrot) y 80 GB (pruned-int8).
-- GPU recomendadas: no disponible de forma explícita; por capacidad de VRAM encajan A100/H100 de 80 GB en el tramo superior, y tarjetas de 24 GB (RTX 4090, RTX 3090, A10G, L4) en el inferior.
-- Cabe en GPU de consumo: sí, en el tramo de 24 GB con los grafos 01 y 06 en bf16.
-- Despliegue: ComfyUI exclusivamente; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de vídeo de este tipo.
-- Latencia y throughput: no disponibles; el autor no aporta mediciones.
+- VRAM: el repositorio organiza los grafos en tres tiers explicitos de 24, 48 y 80 GB para image-to-video y reference-to-video.
+- GPU recomendadas: no se especifican modelos concretos; los tiers de 48 y 80 GB apuntan a A100/H100 o GPUs de 48-80 GB, y el tier de 24 GB a RTX 4090 o similar.
+- GPU consumer: si, el tier de 24 GB esta pensado para tarjetas consumer de gama alta.
+- Despliegue: ComfyUI con build reciente, mas las extensiones ComfyUI-KJNodes y ComfyMath / nodos de extraccion JSON.
+- Dependencias de pesos: los grafos resuelven los ficheros .safetensors por nombre exacto; renombrarlos o moverlos de subcarpeta rompe los loaders.
+- Latencia y throughput: no disponibles; dependen de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo MiniMax H3 subyacente que permitan una comparación cuantitativa con alternativas de generación de vídeo.
+No disponible. El repositorio no es un modelo y no publica comparativas cuantitativas frente a otros conjuntos de workflows o modelos de video.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, LoRA, codificador ni VAE; sin esos archivos los grafos no son ejecutables por sí solos.
-- No se ejecutó inferencia: la afirmación de "6x de aceleración" es una descripción del autor sin verificación independiente.
-- Los grafos de comparación (02, 03, 09) guardan varias ramas bajo el mismo prefijo de salida, lo que facilita confundir resultados al leer los vídeos generados.
-- La fuerza del LoRA difiere entre rutas (1,0 en turbo-v4, 0,75 en LightX2V); comparar tiempos sin ajustar ese parámetro invalida la comparación.
-- Licencia no declarada: no puede asumirse uso comercial sin consultar la licencia del modelo base MiniMax H3 y de los LoRA referenciados.
-- Los enlaces de entrada apuntan a RunningHub y Civitai, con posibles dependencias de servicios externos y de catálogos regionales.
-- No hay información sobre sesgos, alucinación o limitaciones idiomáticas del modelo base en la documentación disponible.
+- El repositorio no contiene pesos: sin descargar MiniMax H3, Qwen3-VL 32B y los VAE de terceros, los grafos no funcionan.
+- Los grafos resuelven los pesos por nombre de fichero exacto; un renombrado provoca fallos silenciosos o ruidosos segun el nodo.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- La licencia Apache-2.0 cubre solo los grafos y notas del repositorio; los pesos referenciados tienen sus propios terminos, que deben revisarse antes de uso comercial.
+- No hay benchmark de rendimiento publicado, por lo que las afirmaciones de "seis veces de aceleracion" del titulo no estan respaldadas por mediciones en el repositorio.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- Los tags de idioma (en, zh) describen el repositorio, no capacidades linguisticas verificadas del modelo base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-six-times-acceleration-291
-- RunningHub internacional, grafo 01 (I2V 24 GB): https://www.runninghub.ai/zh-cn/post/2086411696771522561?inviteCode=rh-v1111
-- RunningHub internacional, grafo 02 (W4A8): https://www.runninghub.ai/zh-cn/post/2086411704518406146?inviteCode=rh-v1111
-- RunningHub internacional, grafo 03 (Larry + SageAttention): https://www.runninghub.ai/zh-cn/post/2086411824722956290?inviteCode=rh-v1111
-- RunningHub internacional, grafo 04 (Larry Turbo): https://www.runninghub.ai/zh-cn/post/2086411713435492353?inviteCode=rh-v1111
-- RunningHub China, grafo 01: https://www.runninghub.cn/post/2086411696771522561/?inviteCode=rh-v1111
-- RunningHub China, grafo 02: https://www.runninghub.cn/post/2086411704518406146/?inviteCode=rh-v1111
-- RunningHub China, grafo 03: https://www.runninghub.cn/post/2086411824722956290/?inviteCode=rh-v1111
-- RunningHub China, grafo 04: https://www.runninghub.cn/post/2086411713435492353/?inviteCode=rh-v1111
-- Civitai, grafo 01: https://civitai.com/models/3033474
-- Civitai, grafo 02: https://civitai.com/models/3033475
-- Civitai, grafo 03: https://civitai.com/models/3033476
+- Hugging Face: https://huggingface.co/AI-KSK/minimax-h3-six-times-acceleration-291
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV17nuU6xE3g/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=SUJkkT6XLHI
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2086332815146311681?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2086333407625596929?inviteCode=rh-v1111

@@ -2,95 +2,99 @@
 
 ## Resumen
 
-`gemma4-e2b-it-math-sft-lora` es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base `google/gemma-4-E2B-it`, desarrollado por el usuario MSGEncrypted en el marco de la White Circle Halo Competition (pista `ft-gemma`). El adaptador especializa el modelo base en el dominio matemático mediante entrenamiento sobre el dataset `open-r1/OpenR1-Math-220k`. No se trata de un modelo completo, sino de un adaptador de 76,9 MiB que debe cargarse sobre los pesos del modelo base original. El repositorio tiene un tamaño total de 0,1 GB.
+`gemma4-e2b-it-math-sft-lora` es un adaptador LoRA de ajuste supervisado (SFT) publicado por el usuario MSGEncrypted sobre el modelo base `google/gemma-4-E2B-it`. El adaptador se ha entrenado sobre el conjunto de datos `open-r1/OpenR1-Math-220k` con el objetivo de mejorar el rendimiento del modelo base en tareas de razonamiento matematico, y forma parte de la competicion White Circle Halo Competition en la pista `ft-gemma`.
 
-El objetivo declarado por el autor es un experimento emparejado (matched experiment): el modelo base y este checkpoint se evaluaron sobre las mismas tareas, semillas y configuraciones para medir el efecto del ajuste. El autor indica explícitamente que no es una submission de competición. La relevancia práctica es limitada: se trata de un ejercicio de ajuste de bajo coste (100 pasos, 0,06 horas de reloj en una H100) que mejora ligeramente la pérdida en validación y el rendimiento en GSM8K respecto al modelo base.
+El repositorio contiene unicamente los pesos del adaptador (76,9 MiB en formato safetensors gestionado por PEFT), no un modelo completo. Para utilizarlo es necesario cargar el modelo base `google/gemma-4-E2B-it` y aplicar el adaptador encima. El entrenamiento se realizo durante 100 pasos en una unica NVIDIA H100 80GB, con un tiempo de ejecucion de 0,06 horas.
 
-No se dispone de información pública sobre la arquitectura interna, el número de parámetros ni la longitud de contexto del modelo base `google/gemma-4-E2B-it` en la información proporcionada, por lo que esos datos se marcan como no disponibles. El adaptador está pensado exclusivamente para generación de texto en inglés.
+Su relevancia radica en que documenta un experimento controlado ("matched experiment") en el que el modelo base y el checkpoint ajustado se evaluaron con las mismas tareas, semillas y configuracion, lo que permite medir de forma aislada el efecto del ajuste LoRA en el dominio matematico. Los resultados publicados muestran una mejora en GSM8K de +0,08 en exact match estricto y +0,14 en extraccion flexible sobre el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo base transformer `google/gemma-4-E2B-it`; arquitectura del base no disponible |
-| Parametros totales | No disponible (adaptador LoRA de 76,9 MiB; base no especificado) |
-| Parametros activos | No disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | No disponible (el entrenamiento usa `max_length` 2048) |
-| Tipos de cuantizacion | No disponible (entrenamiento y evaluación en bf16) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre el transformer `google/gemma-4-E2B-it` |
+| Parametros totales | No disponible (adaptador LoRA de 76,9 MiB; parametros del modelo base no disponibles) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (max_length de entrenamiento: 2048 tokens) |
+| Tipos de cuantizacion | No disponible (entrenamiento y evaluacion en bf16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA con rango `lora_r=16` y `lora_alpha=32` sobre los módulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del modelo base. El ajuste se realizó con `use_peft=True`, learning rate 1e-4, scheduler coseno, 2 pasos de warmup, 1 época y un tope de 100 pasos, con batch efectivo de 4 (batch 1 × acumulación 4), `packing=True`, `max_length=2048` y semilla 42. El entrenamiento se ejecutó con la herramienta Halo (`public.ecr.aws/whitecircle/halo:hopper-1.3.0`) sobre 1× NVIDIA H100 80GB en Modal, con un tiempo de reloj de 0,06 horas, 3.079 tokens/s en el último paso y un pico de memoria GPU de 17,1 GiB.
+El adaptador se aplica sobre el modelo base `google/gemma-4-E2B-it`, cuya arquitectura interna no se detalla en la informacion disponible. El ajuste se realiza mediante LoRA con rango `lora_r=16` y `lora_alpha=32`, aplicado a los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. La tasa de aprendizaje es de 0,0001 con planificador coseno, 2 pasos de warmup, 1 epoca, `max_steps=100`, batch de 1 con 4 pasos de acumulacion de gradiente, `max_length=2048`, empaquetado de secuencias activado y semilla 42.
 
-Los datos de entrenamiento provienen íntegramente de `open-r1/OpenR1-Math-220k`, un dataset de problemas matemáticos. La model card no detalla el número de filas ni la composición exacta del subconjunto utilizado. No se menciona el uso de RLHF, DPO ni ninguna innovación técnica adicional más allá del propio ajuste LoRA. La pérdida en validación descendió de 1,6296 (paso 0) a 1,1244 (última evaluación, paso 100 de 100), una reducción de 0,5053.
+El entrenamiento se ejecuto con la herramienta Halo (`public.ecr.aws/whitecircle/halo:hopper-1.3.0`) sobre 1x NVIDIA H100 80GB en Modal, con un tiempo total de 0,06 horas, 3.079 tokens/s en el ultimo paso y un pico de memoria GPU de 17,1 GiB. El conjunto de datos utilizado es `open-r1/OpenR1-Math-220k`. La evaluacion se realizo con lm-eval 0.4.13, backend `hf`, bf16, semilla 1234 y plantilla de chat aplicada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base.
-- Razonamiento matemático y resolución de problemas aritméticos de varios pasos, reforzado por el ajuste sobre OpenR1-Math-220k.
-- Generación de texto con plantilla de chat (la evaluación aplica el chat template del modelo).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Generacion de texto conversacional en ingles, heredada del modelo base.
+- Razonamiento matematico reforzado mediante SFT sobre `OpenR1-Math-220k`.
+- Resolucion de problemas aritmeticos de tipo GSM8K con mejora medible frente al modelo base.
+- Soporte de plantilla de chat (chat template aplicada en evaluacion).
+- Capacidad de cargarse como adaptador PEFT sobre el modelo base mediante `AutoPeftModelForCausalLM`.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Resolución de problemas matemáticos de nivel escolar y competición: el adaptador mejora GSM8K respecto al base (0,52 frente a 0,44 en exact-match estricto con 5 shots), por lo que es adecuado para asistentes de ejercicios aritméticos y algebraicos en inglés.
-- Experimentación académica sobre ajuste eficiente: con solo 100 pasos y 0,06 h en una H100, sirve como referencia reproducible para estudiar el efecto de LoRA en dominios específicos comparando contra el base con las mismas semillas y configuración.
-- Generación de cadenas de razonamiento matemático: el entrenamiento sobre OpenR1-Math-220k, un dataset orientado a trazas de razonamiento, lo hace útil para producir explicaciones paso a paso de problemas.
-- Prototipado de tutores matemáticos en inglés: al ser un adaptador ligero (76,9 MiB) sobre el base, permite desplegar un asistente especializado sin reentrenar un modelo completo.
-- Evaluación comparativa de checkpoints: útil en pipelines de evaluación con lm-eval 0.4.13 y backend `hf` en bf16 para medir deltas frente al modelo base.
-- Base para posteriores ajustes: al ser un adaptador PEFT estándar, puede cargarse con `AutoPeftModelForCausalLM` y combinarse o continuar entrenándose en otros dominios.
+- Evaluacion comparativa de tecnicas de ajuste: sirve como referencia reproducible para medir el impacto de un LoRA SFT en un dominio concreto (matematicas) frente al modelo base bajo condiciones identicas de evaluacion.
+- Fine-tuning de bajo coste en dominio matematico: al ser un adaptador de 76,9 MiB, permite distribuir y aplicar el ajuste sin duplicar los pesos del modelo base, reduciendo el coste de almacenamiento y despliegue.
+- Investigacion en competiciones de post-entrenamiento: encaja en flujos de trabajo tipo Halo Competition donde se comparan checkpoints con la misma configuracion de evaluacion y semillas.
+- Generacion asistida de soluciones matematicas en ingles: puede emplearse para resolver problemas de aritmetica escolar (GSM8K) en entornos de investigacion donde se acepte el rendimiento documentado (68% en extraccion flexible).
+- Reproduccion de experimentos: el repositorio incluye los scripts y comandos (`scripts/compose_config.py`, `modal/halo_app.py`) para replicar el entrenamiento y la evaluacion, util en estudios de reproducibilidad.
+- Punto de partida para ajustes adicionales: el adaptador puede servir como inicializacion para nuevos SFT en dominios relacionados, aprovechando el ajuste matematico ya adquirido.
+- Integracion en pipelines de investigacion con PEFT: se carga directamente con `AutoPeftModelForCausalLM.from_pretrained` en bf16 y `device_map="auto"`, lo que facilita su uso en entornos con GPU unica.
 
 ## Benchmarks y rendimiento
 
-Evaluación con lm-eval 0.4.13, backend `hf`, bf16, semilla 1234, chat template aplicado. Los resultados con `--limit` (subconjunto reducido) se excluyen del `model-index` según el autor.
+Evaluacion con lm-eval 0.4.13, backend `hf`, bf16, semilla 1234, plantilla de chat aplicada. Las filas marcadas con `--limit` corresponden a un subconjunto reducido (n=50) y estan excluidas del `model-index`.
 
-| Benchmark | Split | n | Shots | Metrica | Ajustado | Base | Delta |
-|---|---|---:|---:|---|---:|---:|---:|
-| GSM8K | test | 50 | 5 | exact_match, strict-match | 0,5200 (limit) | 0,4400 | +0,0800 |
-| GSM8K | test | 50 | 5 | exact_match, flexible-extract | 0,6800 (limit) | 0,5400 | +0,1400 |
+| Benchmark | Split | n | Shots | Metrica | Tuned | Base | Delta |
+|---|---|---|---|---|---|---|---|
+| GSM8K | test | 50 | 5 | exact_match, strict-match | 0.5200 | 0.4400 | +0.0800 |
+| GSM8K | test | 50 | 5 | exact_match, flexible-extract | 0.6800 | 0.5400 | +0.1400 |
 
-Pérdida en validación (held-out): 1,6296 en el paso 0 frente a 1,1244 en la última evaluación (paso 100), delta de -0,5053. El autor no evalúa significancia estadística. No se han publicado otros resultados de benchmarks en la información disponible.
+Perdida en el split de validacion (held-out):
+
+| Metrica | Base | Ultima evaluacion (paso 100) | Delta |
+|---|---|---|---|
+| Loss | 1.6296 | 1.1244 | -0.5053 |
+
+No se han publicado resultados de otros benchmarks (MMLU, HumanEval, etc.) en la informacion disponible. La significacion estadistica no se evalua en la model card.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 76,9 MiB; el requisito real de VRAM lo determina el modelo base `google/gemma-4-E2B-it`, cuyo tamaño no está disponible en la información proporcionada.
-- Entrenamiento realizado en 1× NVIDIA H100 80GB con un pico de 17,1 GiB de memoria GPU, lo que sugiere que el ajuste LoRA en bf16 con `max_length=2048` cabe en GPUs de 24 GB o superiores, aunque no se confirma en la model card.
-- GPU recomendadas: no disponibles de forma explícita; la única referencia es la H100 80GB usada para entrenar.
-- ¿Cabe en GPU de consumo? No confirmado; depende del tamaño del modelo base.
-- Opciones de despliegue: carga mediante `peft.AutoPeftModelForCausalLM` + `transformers` (documentado en la model card). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para este adaptador.
-- Latencia y throughput: 3.079 tokens/s en el último paso de entrenamiento (no es throughput de inferencia). No se publican métricas de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explicita; el entrenamiento registro un pico de 17,1 GiB en una H100 80GB. La inferencia en bf16 con el adaptador cargado sobre el modelo base requerira al menos la memoria del modelo base mas el adaptador (76,9 MiB).
+- GPU recomendadas: NVIDIA H100 80GB para entrenamiento (unica GPU utilizada). Para inferencia no se especifican GPU recomendadas.
+- Cabe en GPU consumer: no disponible; el pico de memoria de entrenamiento (17,1 GiB) sugiere que podria caber en GPUs consumer de 24 GB (p. ej. RTX 4090) en inferencia, pero no se confirma en la informacion disponible.
+- Opciones de despliegue: carga mediante PEFT (`AutoPeftModelForCausalLM.from_pretrained`) con `transformers` y `device_map="auto"`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 3.079 tokens/s en el ultimo paso de entrenamiento (H100 80GB). No se proporcionan cifras de latencia o throughput en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K (strict, 5-shot) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gemma4-e2b-it-math-sft-lora | No disponible (adaptador sobre base) | No disponible | 0,52 (n=50, limit) | Apache 2.0 | Hugging Face |
-| google/gemma-4-E2B-it (base) | No disponible | No disponible | 0,44 (n=50, limit) | No disponible en la información | Hugging Face |
-| Otros adaptadores matemáticos sobre Gemma | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada. El unico punto de comparacion documentado es el propio modelo base `google/gemma-4-E2B-it`, frente al que se reportan las mejoras en GSM8K y la reduccion de loss descritas en la seccion de benchmarks.
 
-No se dispone de información suficiente para comparar con alternativas de la misma categoría más allá del propio modelo base. Los datos de GSM8K corresponden a una evaluación con `--limit` sobre 50 ejemplos, por lo que no son directamente comparables con cifras de líderes de benchmark a escala completa.
+| Modelo | Parametros | Contexto | GSM8K (flexible-extract) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `MSGEncrypted/gemma4-e2b-it-math-sft-lora` | Adaptador LoRA de 76,9 MiB sobre base no disponible | No disponible | 0.6800 (n=50, limit) | Apache 2.0 | Hugging Face (30 descargas) |
+| `google/gemma-4-E2B-it` (base) | No disponible | No disponible | 0.5400 (n=50, limit) | No disponible en esta ficha | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un experimento emparejado, no una submission de competición ni un modelo validado para producción.
-- Solo se evaluó en GSM8K con 50 ejemplos (`--limit`); no hay evaluación de seguridad ni red-teaming.
-- No se evaluó en otros benchmarks matemáticos ni en tareas generales; el riesgo de degradación en capacidades fuera del dominio matemático no está medido.
-- Riesgo de alucinación inherente al modelo base, no evaluado en esta ficha.
-- Solo soporta inglés según la model card; el rendimiento en castellano no está documentado.
-- Hereda las limitaciones y los términos de licencia del modelo base; la licencia Apache 2.0 del adaptador no exime de cumplir la del base.
-- No se detalla la composición exacta del subconjunto de OpenR1-Math-220k utilizado ni se realizó una auditoría de contaminación n-gram; el autor solo afirma que los benchmarks de evaluación están catalogados como `train_policy: never`.
-- El adaptador requiere cargar el modelo base; no es un modelo autónomo.
+- El repositorio contiene solo el adaptador LoRA; es obligatorio cargar el modelo base `google/gemma-4-E2B-it` para su uso.
+- El entrenamiento se limito a 100 pasos (`max_steps=100`), por lo que el ajuste puede ser insuficiente para cambios profundos de comportamiento.
+- Las evaluaciones se realizaron con `--limit` (n=50) y una unica semilla; la model card indica explicitamente que no se evalua la significacion estadistica.
+- No se ejecutaron evaluaciones de seguridad ni de red-teaming.
+- El modelo hereda las limitaciones y terminos de licencia del modelo base.
+- El modelo esta orientado unicamente al idioma ingles.
+- La model card advierte de que la declaracion sobre el conjunto de datos se refiere a lo seleccionado, no a una auditoria de descontaminacion por n-gramas.
+- Riesgo de alucinacion: no documentado en la informacion disponible, pero aplicable por herencia del modelo base.
+- Sesgos conocidos: no documentados en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MSGEncrypted/gemma4-e2b-it-math-sft-lora
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
-- White Circle Halo Competition: https://whitecircle.com/halo/competition
-- Repositorio del adaptador (eval y halo): https://huggingface.co/MSGEncrypted/gemma4-e2b-it-math-sft-lora/tree/main/eval
+- Repositorio Hugging Face: https://huggingface.co/MSGEncrypted/gemma4-e2b-it-math-sft-lora
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it/tree/4adf15748de9e1a0097b6274cee9c15836c41c37
+- Conjunto de datos: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
+- Halo Competition: https://whitecircle.com/halo/competition

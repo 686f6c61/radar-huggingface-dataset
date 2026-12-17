@@ -1,87 +1,76 @@
 # joaoalvarenga/qwen4-35b-a3b-uncensored
 
 ## Resumen
+`joaoalvarenga/qwen4-35b-a3b-uncensored` es un experimento de abliteracion (edicion de pesos para eliminar mecanismos de rechazo) sobre el modelo base `Qwen/Qwen4-35B-A3B`, publicado por el usuario joaoalvarenga en Hugging Face. El objetivo declarado por el autor es observar como la modificacion de los pesos afecta a que peticiones rechaza el modelo. No se trata de un modelo entrenado desde cero ni de un fine-tuning supervisado, sino de una intervencion directa sobre los pesos de un modelo existente.
 
-El modelo `joaoalvarenga/qwen4-35b-a3b-uncensored` es un ajuste fino (finetune) de tipo "uncensored" derivado del modelo base `Qwen/Qwen4-35B-A3B`, publicado en Hugging Face por el usuario joaoalvarenga. Se distribuye bajo licencia MIT y en formato safetensors, con un repositorio de aproximadamente 111,9 GB. La model card publicada por el autor es prácticamente vacía: solo contiene las claves de licencia y modelo base, sin descripción, sin datos de entrenamiento y sin benchmarks.
+El modelo hereda la arquitectura MoE del base (etiqueta `qwen4_moe`), con una nomenclatura que sugiere 35B de parametros totales y 3B activos, aunque el autor no aporta ficha tecnica detallada ni verificacion de esos datos. El repositorio ocupa 111,9 GB en formato safetensors y se distribuye bajo licencia MIT. Con solo 33 descargas y 0 likes, es un artefacto experimental de baja traccion, no un modelo listo para produccion.
 
-Por el identificador y las etiquetas (`qwen4_moe`, `base_model:Qwen/Qwen4-35B-A3B`) se deduce que el modelo base emplea una arquitectura de mezcla de expertos (MoE), con una nomenclatura que sugiere un total de parámetros y un número de parámetros activos, aunque el propio repositorio advierte que el recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM. En el momento de redactar esta ficha el modelo registra 0 descargas y 0 likes, lo que indica que es una publicación reciente y sin validación comunitaria.
-
-La relevancia de esta ficha es limitada pero informativa: se trata de un ejemplo de finetune comunitario sobre un modelo MoE grande, orientado a eliminar restricciones de alineación, y sirve para ilustrar los riesgos y las comprobaciones que un desarrollador debe hacer antes de adoptar un modelo de este tipo en producción. No hay información pública que permita avalar su calidad, su comportamiento real ni su seguridad.
+Su relevancia es acotada: sirve como referencia para quienes investigan tecnicas de abliteracion y sus efectos secundarios sobre capacidad y seguridad, pero carece de documentacion de entrenamiento, benchmarks o guia de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), segun etiqueta `qwen4_moe`; detalles no disponibles |
-| Parametros totales | no disponible (el recuento del repositorio no esta verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | MoE (etiqueta `qwen4_moe` heredada del base; detalles internos no disponibles) |
+| Parametros totales | 35B (segun nomenclatura del base; no verificado en la ficha) |
+| Parametros activos | 3B (segun nomenclatura del base; no verificado en la ficha) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors en el repo) |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El autor no documenta la arquitectura interna ni el proceso de entrenamiento. La model card indica unicamente que se trata de un experimento de abliteracion sobre `Qwen/Qwen4-35B-A3B`: se editan los pesos del modelo base para alterar su comportamiento de rechazo ante determinadas peticiones. No se especifica el metodo concreto de abliteracion (por ejemplo, extraccion de direcciones de rechazo, proyeccion ortogonal, etc.), ni el numero de tokens de entrenamiento, ni si hubo RLHF o DPO. Al ser una modificacion de pesos sobre un modelo preentrenado, no hay datos de entrenamiento propios que reportar.
 
-La informacion disponible no detalla la arquitectura interna. La etiqueta `qwen4_moe` y el identificador `qwen4-35b-a3b` apuntan a un transformer con capas de mezcla de expertos, con un total de parametros y un subconjunto activo por token, pero no se especifican el numero de expertos, el mecanismo de enrutamiento, la dimension oculta ni el numero de capas. Tampoco se indica si el modelo base usa atencion lineal, decodificacion especulativa u otras innovaciones.
-
-Respecto al entrenamiento, la model card no documenta el dataset, el numero de tokens, la composicion de los datos ni si hubo fases de RLHF o DPO. El unico dato verificable es que se trata de un finetune del modelo `Qwen/Qwen4-35B-A3B`, presumiblemente orientado a reducir el rechazo de peticiones y las restricciones de alineacion, a juzgar por el sufijo "uncensored". No hay informacion sobre el metodo de ajuste (SFT, LoRA fusionado, DPO, etc.) ni sobre los hiperparametros empleados.
+La unica innovacion tecnica implicita es la propia abliteracion como intervencion post-entrenamiento. No se mencionan tecnicas adicionales como decodificacion especulativa, atencion lineal ni modos de razonamiento.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento: capacidades heredadas del modelo base, no verificadas de forma independiente en este finetune.
-- Codigo y matematicas: presumiblemente soportadas por el modelo base, sin datos publicados que lo confirmen para este ajuste.
-- Tool calling / function calling: no documentado; no se puede confirmar.
-- Agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas; los idiomas soportados figuran como no disponibles.
-- Modo thinking o etiquetas think: no documentado en la informacion disponible.
-- Vision o audio: no documentado.
-- Comportamiento "uncensored": el autor no describe el alcance de la desalineacion ni que categorias de contenido se han liberado.
+- Generacion de texto y conversacion multi-turno: heredadas del modelo base, aunque no verificadas en la ficha.
+- Razonamiento y matematicas: presumiblemente heredadas del base; sin datos de evaluacion.
+- Generacion de codigo: presumiblemente heredada del base; sin datos de evaluacion.
+- Tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no documentadas (idiomas no disponibles).
+- Capacidad especial: el proposito del modelo es reducir los rechazos del base; el autor no detalla el alcance ni la tasa de exito de esa modificacion.
 
 ## Casos de uso
+- Investigacion sobre abliteracion: el modelo sirve como caso de estudio para medir como la edicion de pesos afecta a la tasa de rechazo y a la calidad de las respuestas, comparando contra el base `Qwen/Qwen4-35B-A3B`.
+- Evaluacion de seguridad de modelos: util para probar si las tecnicas de red teaming encuentran respuestas que el base rechazaria, y para analizar el coste en capacidad de la intervencion.
+- Experimentos academicos de interpretabilidad: permite estudiar direcciones de rechazo en modelos MoE de 35B y su relacion con capas y expertos concretos.
+- Comparativas de robustez: como referencia en estudios que miden la degradacion de benchmarks (MMLU, HumanEval, GSM8K) tras abliterar.
+- Prototipado interno no productivo: en entornos de laboratorio donde se quiera explorar respuestas sin censura sobre temas sensibles con fines de analisis.
+- Base para nuevos experimentos de edicion de pesos: punto de partida para aplicar tecnicas adicionales (steering vectors, fine-tuning selectivo) y comparar resultados.
 
-- Investigacion sobre alineacion y seguridad: el modelo puede emplearse como objeto de estudio para analizar como un finetune "uncensored" modifica el comportamiento de rechazo respecto al modelo base, comparando respuestas ante prompts sensibles en un entorno controlado.
-- Evaluacion comparativa de finetunes comunitarios: util para medir la degradacion o el cambio de capacidades (razonamiento, codigo) entre el base y el ajuste, siempre que se disponga de un banco de pruebas propio.
-- Generacion creativa sin filtros editoriales: en entornos de escritura de ficcion o guiones donde el equipo asume la revision humana posterior, el modelo podria producir borradores menos restrictivos, aunque sin garantias de calidad.
-- Pruebas de robustez de sistemas de moderacion: alimentar un clasificador o filtro de contenido con las salidas de este modelo permite calibrar detectores de texto toxico o no seguro.
-- Experimentacion local con arquitecturas MoE: si el usuario dispone de hardware suficiente, sirve para probar tecnicas de cuantizacion y despliegue sobre un MoE grande, aunque el repo no incluye pesos GGUF.
-- Docencia y divulgacion: como ejemplo practico de los riesgos de adoptar modelos sin model card, sin benchmarks y con licencia permisiva sobre pesos derivados de un base de terceros.
+No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni pipelines automatizados: no hay benchmarks, ni garantias de calidad, ni documentacion de contexto o idiomas.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. El repositorio ocupa 111,9 GB en safetensors, pero el aviso del propio repo indica que no se debe inferir el tamano de pesos ni la VRAM a partir del recuento de parametros; ademas, el tamano del repo puede incluir pesos en precision alta y no refleja directamente la VRAM necesaria en inferencia.
-- GPU recomendadas: no disponible. Por el orden de magnitud del repositorio, un despliegue en precision completa requeriria probablemente varias GPU de datacenter (A100/H100 de 80 GB) o un nodo multi-GPU, pero esto es una estimacion orientativa y no un dato confirmado.
-- Compatibilidad con GPU de consumo: no confirmada. Sin pesos cuantizados publicados (GGUF, AWQ, GPTQ), no se puede garantizar su ejecucion en RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: al no haber pesos GGUF ni cuantizaciones, llama.cpp u Ollama no son viables sin conversion previa. vLLM o TGI podrian usarse si el modelo base es compatible con dichos motores, pero no esta documentado.
+- VRAM estimada: no disponible con precision. El repo ocupa 111,9 GB en safetensors, lo que sugiere pesos en precision alta (probablemente BF16/FP16) para un modelo de ~35B; la inferencia en BF16 requeriria del orden de 70-80 GB de VRAM solo para pesos, mas overhead de KV cache.
+- GPU recomendadas: no documentadas por el autor. Por tamano de pesos, encajaria en A100 80GB, H100 80GB o configuraciones multi-GPU; no se confirma.
+- Consumer GPU: no cabe en GPUs de consumo de 24 GB en precision completa; requeriria cuantizacion (GGUF/AWQ/GPTQ) no disponible en el repo.
+- Opciones de despliegue: no documentadas. Al ser safetensors de un MoE, seria compatible con vLLM o TGI si la arquitectura esta soportada, pero no se confirma.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| joaoalvarenga/qwen4-35b-a3b-uncensored | no disponible (repo 111,9 GB) | no disponible | MIT | Hugging Face, 0 descargas | Finetune sin model card ni benchmarks |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | no disponible en esta ficha | Hugging Face | Modelo de referencia del que deriva el ajuste |
-| Alternativas "uncensored" de la familia Qwen | no disponible | no disponible | variable | Hugging Face | No se dispone de datos verificados para comparar |
-
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas.
+| joaoalvarenga/qwen4-35b-a3b-uncensored | 35B totales / 3B activos (segun nomenclatura) | no disponible | MIT | Hugging Face, 33 descargas | Abliteracion experimental del base |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos (segun nomenclatura) | no disponible en la informacion | no disponible en la informacion | Hugging Face (modelo base) | Modelo original sin modificar |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para comparar con otros MoE de ~35B |
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card: no hay descripcion del entrenamiento, del dataset ni de los objetivos del ajuste, lo que impide evaluar su calidad de forma rigurosa.
-- Riesgo elevado de alucinacion y de comportamiento impredecible: al ser un finetune "uncensored" sin evaluacion publicada, no hay garantias sobre la fidelidad de sus respuestas.
-- Sesgos desconocidos: no se documenta la composicion del dataset de ajuste, por lo que no se pueden identificar sesgos de genero, raza, idioma o ideologia.
-- Idiomas no documentados: no se puede confirmar el soporte multilingue ni la calidad en castellano.
-- Licencia MIT sobre pesos derivados: aunque la licencia del repositorio es MIT, el modelo base puede tener condiciones adicionales; conviene verificar la licencia de `Qwen/Qwen4-35B-A3B` antes de un uso comercial.
-- Contenido no seguro: el sufijo "uncensored" implica que el modelo puede generar contenido que otros modelos rechazarian; no es apto para aplicaciones de cara al publico sin moderacion adicional.
-- Sin cuantizaciones publicadas: dificulta el despliegue en hardware de consumo y obliga a convertir los pesos manualmente.
-- Sin validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta; no hay retroalimentacion de terceros.
-- Recuento de parametros no verificado: el propio repositorio advierte que no se debe inferir el tamano de pesos ni la VRAM a partir de el.
+- Modelo experimental sin documentacion tecnica: no hay ficha de arquitectura, contexto, idiomas ni metodo de abliteracion.
+- Sin benchmarks: no se conoce el impacto de la abliteracion en la calidad de las respuestas ni en tareas de razonamiento o codigo.
+- Riesgo de alucinacion: no evaluado; la edicion de pesos puede degradar la calibracion del modelo.
+- Sesgos: no evaluados; la abliteracion puede amplificar respuestas sesgadas o inapropiadas al reducir los rechazos.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo base puede tener condiciones adicionales no reflejadas en la ficha; conviene revisar la licencia de `Qwen/Qwen4-35B-A3B`.
+- Caveat de produccion: no apto para despliegue productivo sin evaluacion previa de seguridad, calidad y cumplimiento normativo.
+- Traccion minima (33 descargas, 0 likes) y actualizacion reciente (diciembre de 2026): no hay evidencia de uso comunitario ni de mantenimiento.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/joaoalvarenga/qwen4-35b-a3b-uncensored
+- Hugging Face: https://huggingface.co/joaoalvarenga/qwen4-35b-a3b-uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

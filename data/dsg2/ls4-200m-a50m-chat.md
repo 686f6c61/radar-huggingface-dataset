@@ -2,78 +2,102 @@
 
 ## Resumen
 
-LS4-200M-A50M-Chat es un modelo de lenguaje publicado en Hugging Face por el usuario Dsg2 bajo licencia Apache 2.0. Su nombre sugiere una arquitectura con 200 millones de parametros totales y 50 millones de parametros activos, lo que apunta a un diseno de tipo mezcla de expertos (MoE) con activacion dispersa, aunque esta interpretacion no esta confirmada por la model card, que se limita a declarar la licencia. El repositorio, de 1,7 GB, se creo y actualizo el 24 de noviembre de 2026 y no registra descargas ni interacciones en el momento de redactar esta ficha.
+LS4-200M-A50M-Chat es un modelo de lenguaje de tipo Sparse MoE (mezcla de expertos dispersa) con 200,54 millones de parametros totales y 49,21 millones activos, desarrollado por Dsg2. Se trata de la variante Chat del checkpoint LS4-200M-A50M, obtenida mediante ajuste fino supervisado (SFT) sobre aproximadamente 100 millones de tokens de chat destilado procedente del modelo MiniCPM5-2B. El modelo esta disenado para generacion de texto en ingles con una longitud de contexto de 2048 tokens y un vocabulario de 16.384 tokens.
 
-El modelo se presenta con el sufijo "Chat", lo que indica un ajuste orientado a conversacion, pero no se ha publicado informacion sobre el proceso de alineacion, los datos de entrenamiento ni las capacidades reales. La ausencia de pipeline declarado, de idiomas soportados y de cualquier detalle tecnico en la model card limita enormemente la evaluacion.
+La relevancia de este modelo radica en su arquitectura hibrida que combina una columna vertebral transformer con atencion group-query (7 cabezas de atencion, 1 cabeza KV) y una tabla de n-gramas de 79,97 millones de parametros en cuantizacion Q4, lo que permite un modelo compacto con un coste computacional reducido. Con una densidad de inteligencia de 0,136 y un rendimiento en LAMBADA de 20,65 (el mejor de la familia LS), el modelo esta orientado a entornos con recursos muy limitados, como inferencia en CPU o GPU de gama baja, y a la investigacion sobre arquitecturas MoE de escala reducida.
 
-Su relevancia actual es, por tanto, limitada y circunstancial: se trata de un modelo pequeno con licencia permisiva que podria interesar a quien busque experimentar con arquitecturas MoE de baja activacion en entornos con recursos restringidos, pero sin garantias documentadas de calidad, procedencia de datos ni rendimiento.
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors (cuantizacion q8) y checkpoints binarios FP32 con estados de optimizador (Adam, Muon y n-gramas), lo que facilita tanto la inferencia con `transformers` como el continuo entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE con 200M totales y 50M activos, sin confirmar) |
-| Parametros totales | 200M (segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | 50M (segun el nombre del modelo; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Sparse MoE + n-gramas (transformer con atencion group-query) |
+| Parametros totales | 200.540.768 |
+| Parametros activos | 49.208.608 |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | q8 (safetensors), Q4 (tabla de n-gramas), FP32 (checkpoint binario) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el tamano del repo, 1,7 GB, es compatible con safetensors en precision completa o media, pero no se especifica) |
+| Formato de pesos | safetensors (model.q8.safetensors, 207 MB), binario FP32 (.bin, 479 MB) |
+| Dimension oculta | 224 |
+| Capas | 16 |
+| Cabezas de atencion | 7 |
+| Cabezas KV | 1 |
+| FFN | 1328 |
+| Expertos | 8 |
+| Top-k routing | 3 |
+| Vocabulario | 16.384 |
+| Optimizador | Muon 2D, AdamW para el resto |
+| Parametros backbone | 119.770.336 |
+| Parametros atencion gate | 802.816 |
+| Parametros n-grama | 79.967.616 (Q4) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador "LS4-200M-A50M" sugiere un modelo con 200 millones de parametros totales y 50 millones activos por token, patron caracteristico de las arquitecturas de mezcla de expertos con enrutamiento disperso, pero no hay documentacion que confirme esta lectura ni que describa el numero de expertos, la funcion de enrutamiento o el tipo de atencion empleada.
+La arquitectura es un transformer disperso con mezcla de expertos (8 expertos, top-k=3) combinado con una tabla de n-gramas de 79,97 millones de parametros cuantizada en Q4. La dimension oculta es de 224, con 16 capas, 7 cabezas de atencion y 1 cabeza KV (atencion group-query), y una dimension FFN de 1328. El vocabulario es de 16.384 tokens (denominado "single digits" en la model card). El backbone suma 119.770.336 parametros, a los que se anaden 802.816 parametros de atencion gate y los 79.967.616 de la tabla de n-gramas, alcanzando los 200.540.768 parametros totales con 49.208.608 activos.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones de codigo o multilingue), sobre el proceso de ajuste (SFT, RLHF, DPO) ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El sufijo "Chat" indica unicamente que el modelo ha pasado por algun tipo de ajuste conversacional, sin que se detallen los metodos ni los datos empleados.
+El entrenamiento del modelo base se realizo en dos fases: Stage A (estable) con 390.560 pasos y aproximadamente 12.000 millones de tokens, con una tasa de aprendizaje de 1,05e-3 mantenida tras un calentamiento de 1.000 pasos, a 33.523 tokens/s durante 98 horas; y Stage B (cooldown) con 104.320 pasos adicionales y aproximadamente 3.000 millones de tokens (total ~15.000 millones), con la tasa de aprendizaje decayendo de 1,05e-3 a 2,1e-5, a 31.808 tokens/s durante 28 horas. Los datos de entrenamiento incluyen fineweb-edu, Ultra-FineWeb, Ultra-FineWeb-L3, cosmopedia, OpenMathInstruct-2, finemath, datasets educativos de ajibawa-2023 y un conjunto auto-generado de aritmetica de nivel escolar (arithb, 0,9B tokens). La fase de cooldown utilizo conjuntos de evaluacion como hellaswag, ARC, PIQA, openbookqa, sciq, commonsense_qa y winogrande en sus splits de entrenamiento. El ajuste SFT se realizo sobre aproximadamente 100 millones de tokens de chat destilado de Dsg2/MiniCPM5-2B-distill.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el sufijo "Chat" sugiere un ajuste para dialogos multi-turno, aunque no se documenta su calidad ni sus limites.
-- Razonamiento y codigo: no disponible; no hay evidencia publicada.
-- Matematicas: no disponible; no hay evidencia publicada.
-- Vision o audio: no disponible; el nombre y el tamano no indican capacidades multimodales.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en la model card.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Generacion de texto en ingles con contexto de hasta 2048 tokens.
+- Razonamiento basico y respuesta a preguntas de sentido comun y conocimiento general (evaluado en HellaSwag, ARC, PIQA, OpenBookQA, SciQ, CommonsenseQA, WinoGrande).
+- Aritmetica de nivel escolar (entrenado con el conjunto arithb y evaluado en ArithMark).
+- Capacidades de chat e instrucciones gracias al ajuste SFT sobre datos destilados de MiniCPM5-2B.
+- No se menciona soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Experimentacion con arquitecturas MoE de baja activacion: dado el reducido numero de parametros activos sugerido por el nombre, el modelo podria servir para probar tecnicas de enrutamiento disperso en entornos academicos o de prototipado, siempre que se valide primero su calidad real.
-- Despliegue en dispositivos con recursos muy limitados: un modelo de 200M de parametros totales es candidato a ejecutarse en CPU o en GPU de gama baja, lo que permitiria integrarlo en aplicaciones de escritorio o embebidas con requisitos de latencia moderados.
-- Generacion de texto auxiliar en pipelines locales: podria emplearse para tareas de reescritura, resumen corto o clasificacion ligera dentro de flujos que no requieran alta precision, aprovechando su licencia Apache 2.0.
-- Base para ajuste fino (fine-tuning): al ser un modelo pequeno y permisivo, podria actuar como punto de partida para especializacion en dominios concretos con presupuestos de computo reducidos.
-- Prototipado de asistentes conversacionales: el ajuste "Chat" permitiria construir demos de dialogo en entornos de desarrollo, aunque la falta de benchmarks obliga a evaluar su comportamiento antes de cualquier uso real.
-- Investigacion sobre alineacion y evaluacion de modelos pequenos: serviria como sujeto de estudio para medir sesgos, alucinacion y robustez en modelos de baja escala con licencia abierta.
+- Investigacion en arquitecturas MoE de escala reducida: el modelo permite estudiar el efecto del enrutamiento top-k=3 con 8 expertos y la combinacion con tablas de n-gramas en un presupuesto de 200 millones de parametros, con checkpoints FP32 y estados de optimizador incluidos para reproducir el entrenamiento.
+- Inferencia en dispositivos con recursos limitados: con 49,21 millones de parametros activos y un archivo safetensors q8 de 207 MB, el modelo puede ejecutarse en CPU o en GPU de gama baja para tareas de generacion de texto en ingles con baja latencia.
+- Prototipado rapido de asistentes conversacionales en ingles: el ajuste SFT sobre 100 millones de tokens de chat destilado permite generar respuestas conversacionales basicas en entornos de desarrollo sin necesidad de infraestructura de GPU de alta gama.
+- Evaluacion comparativa de eficiencia: la metrica de densidad de inteligencia (II / sqrt(parametros activos * parametros totales)) permite comparar este modelo con otros de la familia LS y con modelos densos de tamano similar en terminos de rendimiento por parametro.
+- Educacion e investigacion academica: el modelo puede utilizarse como caso de estudio en cursos sobre modelos de lenguaje, mezcla de expertos y tecnicas de destilacion, dado que incluye checkpoints intermedios, estados de optimizador y una descripcion detallada del proceso de entrenamiento.
+- Generacion de texto para tareas de aritmetica basica: gracias al entrenamiento con el conjunto arithb (0,9B tokens de aritmetica de nivel escolar) y la evaluacion en ArithMark (36,10), el modelo es adecuado para experimentos de resolucion de operaciones aritmeticas simples en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | HellaSwag | ARC-E | ARC-C | PIQA | LAMBADA | ArithMark | II | Densidad de inteligencia |
+|---|---|---|---|---|---|---|---|---|
+| LS2.5-108M-A17M-Base | 28,24 | 36,66 | 23,21 | 57,40 | 17,89 | 37,00 | 9,89 | 0,231 |
+| LS3-300M-A18M-Base (298M A28M) | 30,31 | 44,28 | 23,98 | 60,39 | 17,56 | 38,80 | 14,53 | 0,198 |
+| LS4-200M-A50M-Base (200M A50M) | 30,38 | 46,93 | 23,89 | 60,66 | 18,55 | 35,40 | 14,08 | 0,141 |
+| LS4-200M-A50M-Instruct-Preview (200,54M A49,21M) | 29,30 | 44,65 | 24,83 | 60,45 | 20,65 | 36,10 | 13,49 | 0,136 |
+
+Los resultados de II (indice de inteligencia) se derivan de la formula del Open SLM Leaderboard y son reproducibles con la herramienta de benchmark integrada de Cudalm. La densidad de inteligencia se calcula como II / sqrt(parametros activos * parametros totales). El modelo Chat obtiene el mejor resultado de LAMBADA de la familia LS (20,65) y el mejor ARC-C (24,83), manteniendo el resto de metricas cercanas al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano declarado en el nombre (200M de parametros), en FP16 requeriria aproximadamente 0,4 GB solo para los pesos, y en cuantizacion de 4 bits alrededor de 0,1-0,2 GB, mas el coste de memoria de la cache KV, que depende de una longitud de contexto no documentada.
-- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) seria sobradamente suficiente si el modelo cabe en los rangos anteriores; tambien seria viable en CPU.
-- Cabe en GPU consumer: previsiblemente si, en practicamente cualquier GPU con al menos 2-4 GB de VRAM, aunque no hay confirmacion oficial.
-- Opciones de despliegue: no disponible. Al no documentarse el formato de pesos, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 207 MB para el archivo safetensors q8; el checkpoint FP32 binario ocupa 479 MB. La tabla de n-gramas en Q4 y los parametros activos de 49,21 millones permiten inferencia con menos de 1 GB de memoria en la mayoria de configuraciones.
+- GPU recomendadas: cualquier GPU consumer con al menos 1-2 GB de VRAM es suficiente (por ejemplo, GTX 1650, RTX 3050, RTX 4060). Tambien es viable la inferencia en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna y en muchas integradas.
+- Opciones de despliegue: `transformers` con el archivo `model.q8.safetensors`; el checkpoint FP32 binario esta pensado para la herramienta `tinylm chat` del autor. No se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible. El entrenamiento se realizo a 33.523 tokens/s en Stage A y 31.808 tokens/s en Stage B, pero no se proporcionan cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables con los que contrastar parametros, contexto, rendimiento o disponibilidad.
+| Modelo | Parametros totales | Parametros activos | Contexto | LAMBADA | Licencia |
+|---|---|---|---|---|---|
+| LS4-200M-A50M-Chat | 200,54M | 49,21M | 2048 | 20,65 | Apache 2.0 |
+| LS4-200M-A50M-Base | 200M | 50M | 2048 | 18,55 | Apache 2.0 |
+| LS3-300M-A18M-Base | 298M | 28M | no disponible | 17,56 | no disponible |
+| LS2.5-108M-A17M-Base | no disponible | 17M | no disponible | 17,89 | no disponible |
+
+La comparativa se limita a los modelos de la familia LS incluidos en la model card, ya que no se proporcionan datos de modelos externos comparables. El modelo Chat supera al base en LAMBADA (20,65 frente a 18,55) y ARC-C (24,83 frente a 23,89), con un ligero descenso en HellaSwag, ARC-E y PIQA.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, sin especificar arquitectura, datos, contexto ni proceso de entrenamiento.
-- Riesgo elevado de alucinacion: sin informacion sobre el corpus ni sobre el ajuste, no es posible estimar la fiabilidad factual del modelo.
-- Sesgos desconocidos: al no documentarse la composicion de los datos de entrenamiento, no se pueden evaluar sesgos de genero, raza, idioma o dominio.
-- Idiomas no declarados: se desconoce que lenguas cubre y con que calidad, lo que desaconseja su uso en produccion multilingue sin validacion previa.
-- Sin evidencia de rendimiento: no hay benchmarks publicados ni resultados de evaluacion independiente.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y sobre el cumplimiento de normativas aplicables.
-- Repositorio sin traccion: cero descargas y cero interacciones en el momento de la ficha, lo que reduce la probabilidad de soporte comunitario o de correccion de errores.
-- Fecha de creacion futura en los metadatos (24 de noviembre de 2026): conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible, pero al entrenarse con datasets web (fineweb-edu, Ultra-FineWeb, cosmopedia) es probable que herede sesgos presentes en esos corpus.
+- Riesgo de alucinacion: al ser un modelo de 200 millones de parametros con contexto de 2048 tokens, el riesgo de generar informacion incorrecta o inventada es elevado, especialmente en tareas de conocimiento factual.
+- Limitaciones de contexto e idioma: la longitud de contexto es de solo 2048 tokens y el modelo esta entrenado unicamente en ingles, sin soporte documentado para otros idiomas.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y distribucion, siempre que se incluya el aviso de licencia y la atribucion correspondiente.
+- Caveats para produccion: el modelo se presenta como una "Instruct-Preview" con una cantidad pequena de SFT, por lo que su calidad conversacional puede ser limitada en comparacion con modelos mas grandes. Ademas, no se documentan mecanismos de seguridad, filtrado de contenido ni evaluaciones de robustez. El despliegue en produccion requeriria validacion adicional y posiblemente ajuste fino especifico para la tarea.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Dsg2/LS4-200M-A50M-Chat
+- Modelo base: https://huggingface.co/Dsg2/LS4-200M-A50M-Base
+- Dataset de destilacion: https://huggingface.co/Dsg2/MiniCPM5-2B-distill
+- Open SLM Leaderboard: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard

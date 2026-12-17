@@ -2,109 +2,103 @@
 
 ## Resumen
 
-ncm-12gb es un conjunto de checkpoints de investigación publicados por Gianluca Meola (janlu89) que implementan un Next-Concept Model (NCM) entrenado íntegramente en una única GPU de 12 GB. La propuesta se aparta de la generación token a token habitual: un tokenizador VQ-VAE codifica un relato completo en una jerarquía de 12 niveles de códigos discretos y un generador predice esa jerarquía nivel a nivel, de lo grueso a lo fino. El repositorio agrupa tanto los tokenizadores como los generadores necesarios para reproducir el pipeline.
+ncm-12gb es un conjunto de checkpoints de investigación de Next-Concept Models (NCM), una familia de modelos generativos que producen texto de forma jerárquica, de grueso a fino. Un tokenizador VQ-VAE codifica una historia completa en una jerarquía de 12 niveles de códigos discretos y un generador predice esa jerarquía nivel a nivel. El autor es Gianluca Meola (usuario janlu89) y el trabajo se documenta en el repositorio de código "Training a Next-Concept Model on a single 12 GB GPU".
 
-La versión v0.2 (23 de noviembre de 2026) añade seis generadores con arquitectura de transformer con bucles (bloque compartido de 4 capas aplicado hasta tres veces), entrenados sobre 409.600 relatos del dataset TinyStories con el tokenizador oficial de los autores originales. Los pesos son pequeños: 36,4 M de parámetros para los tokenizadores y 88,6 M para los generadores, lo que sitúa el modelo en la categoría de investigación educativa y experimental más que en la de modelo de producción.
+El objetivo del proyecto es demostrar que un NCM puede entrenarse en una única GPU de 12 GB, con presupuestos de entrenamiento muy inferiores a los del artículo original. Los checkpoints incluyen tokenizadores de 36,4 M de parámetros y generadores de 88,6 M de parámetros, entrenados sobre TinyStories, SimpleStories y Cosmopedia. La versión 0.3 añade un tokenizador entrenado sobre un dataset mixto y tres generadores estándar de 12 capas entrenados durante 5.529.600 textos.
 
-El interés actual reside en dos frentes: la eficiencia del paradigma coarse-to-fine para generar texto estructurado con presupuestos de cómputo muy bajos, y el estudio empírico sobre crecimiento en profundidad de generadores con pesos compartidos, que muestra que ampliar capas durante el entrenamiento no degrada la perplejidad generativa.
+Es relevante ahora por su valor metodológico: documenta de forma reproducible el efecto del tokenizador, las arquitecturas con capas compartidas en bucle (looped transformer) y el crecimiento progresivo de profundidad, con resultados de perplejidad generativa publicados para cada variante. No son modelos de producción, sino checkpoints de estudio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador VQ-VAE jerarquico (12 niveles) + generador transformer con bucles (bloque compartido de 4 capas) |
-| Parametros totales | 36,4 M (tokenizador) y 88,6 M (generador) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en formato nativo del repositorio) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Next-Concept Model: tokenizador VQ-VAE jerárquico de 12 niveles + generador transformer (12 capas estándar o looped con bloque de 4 capas compartido) |
+| Parametros totales | Tokenizador: 36,4 M; generador: 88,6 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | export/ con config.yaml y pesos del framework NCM (no safetensors ni GGUF) |
+| Formato de pesos | No disponible (repo de 4,6 GB con carpetas de checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline consta de dos piezas. Primero, un tokenizador VQ-VAE con 12 niveles de cuantizacion que comprime un relato completo en una jerarquia de codigos discretos; los codebooks se inicializan a partir de los datos y las entradas muertas se reinician durante los primeros 1.200 pasos. Segundo, un generador que predice esa jerarquia nivel a nivel. Los generadores de v0.2 emplean una estructura de 4 capas iniciales, un bloque de 4 capas con pesos compartidos aplicado dos o tres veces, y 4 capas finales, lo que da lugar a 16 o 20 capas efectivas con solo 12 conjuntos de pesos.
+El modelo separa la generación en dos piezas. El tokenizador es un VQ-VAE que comprime una historia completa en una jerarquía de 12 niveles de códigos discretos; los codebooks se inicializan a partir de los datos y los códigos muertos se reinician durante los primeros 1.200 pasos. El generador predice la jerarquía nivel a nivel, con corrupción constante de 0,5, FlexAttention y tasa de aprendizaje 1e-3.
 
-El entrenamiento se realizo sobre 409.600 relatos de TinyStories, con corrupcion constante de 0,5, atencion FlexAttention y learning rate 1e-3. Se entrenaron semillas 42 y 43 para cada configuracion. La innovacion destacable es el crecimiento en profundidad: algunos generadores arrancan con 12 capas aplicadas y crecen a 16 en el paso 1.600 (o a 16 y luego a 20 en los pasos 1.067 y 2.133). Los resultados indican que crecer no degrada la calidad de forma medible: las perplejidades generativas medias de dos semillas son 24,52 (12→16) y 24,17 (12→16→20) frente a 25,10 del modelo de 16 capas entrenado desde cero. No se demuestra que crecer mejore la calidad, pero tampoco la empeora dentro del umbral del 4,7% fijado por el estudio.
+Las variantes v0.2 exploran generadores con bucle: 4 capas, un bloque de 4 capas aplicado con pesos compartidos y 4 capas finales, lo que da 16 capas aplicadas (88,6 M de parámetros). Algunas variantes crecen en profundidad durante el entrenamiento (de 12 a 16 capas en el paso 1.600, o de 12 a 16 y luego a 20 en los pasos 1.067 y 2.133). La v0.3 entrena un tokenizador sobre un dataset mixto (TinyStories, SimpleStories y Cosmopedia, piezas de hasta 128 tokens) con 480.000 pasos × 256 = 122,88 M de piezas, y tres generadores estándar de 12 capas durante 43.200 pasos × 128 = 5.529.600 textos, con una única semilla (42). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles a partir de la jerarquia de conceptos, orientada a relatos cortos estilo TinyStories.
-- Generacion no condicionada (unconditional sampling) de historias completas.
-- Prediccion jerarquica nivel a nivel, con control potencial sobre el nivel de detalle de la generacion.
-- Crecimiento en profundidad del generador durante el entrenamiento (capacidad de investigacion, no de inferencia).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking.
-- Capacidades multilingues: solo ingles.
-- No se documenta integracion con APIs de chat ni plantillas de prompt conversacionales.
+- Generación de texto en inglés, orientada a historias cortas de estilo TinyStories.
+- Generación jerárquica de grueso a fino mediante códigos discretos VQ-VAE.
+- Predicción nivel a nivel de la jerarquía de códigos del tokenizador.
+- Entrenamiento y evaluación reproducibles con tokenizadores propios y oficiales.
+- Variantes con profundidad creciente durante el entrenamiento (12 → 16 → 20 capas aplicadas).
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Investigacion sobre modelos generativos jerarquicos: el checkpoint permite reproducir el pipeline NCM completo (tokenizador + generador) y comparar perplejidades generativas con los resultados publicados.
-- Estudio de eficiencia en entrenamiento: util para analizar como afecta el crecimiento en profundidad con pesos compartidos al coste computacional medido en capas aplicadas por paso.
-- Generacion de relatos sinteticos para aumento de datos: los generadores producen historias cortas en ingles que pueden servir para aumentar corpus de dominios simples.
-- Docencia y prototipado en hardware modesto: al caber en una GPU de 12 GB, permite experimentar con VQ-VAE jerarquicos y transformers con bucles sin infraestructura dedicada.
-- Reproducibilidad de articulos: los checkpoints y config.yaml permiten replicar los experimentos de los papers arXiv:2610.14162 y arXiv:2609.19107.
-- Comparacion de tokenizadores: el repositorio incluye dos tokenizadores (receta de 38.400 pasos y de 2.400 pasos) que permiten estudiar el impacto del presupuesto de entrenamiento del tokenizador en la perplejidad final.
+- Investigación sobre tokenización jerárquica: usar los checkpoints para reproducir los experimentos de la v0.3 y comparar el efecto del tokenizador (oficial frente a mixto) sobre la perplejidad generativa.
+- Estudio de arquitecturas con pesos compartidos: evaluar los generadores looped (16 y 20 capas aplicadas) frente al generador estándar de 12 capas con el mismo presupuesto de 409.600 historias.
+- Análisis de crecimiento de profundidad: comparar las variantes que crecen de 12 a 16 capas en el paso 1.600 con las entrenadas desde cero, usando las perplejidades publicadas (24,25–24,78 frente a 25,00–25,20).
+- Reproducción en hardware modesto: entrenar o afinar variantes en una única GPU de 12 GB, que es el presupuesto declarado del estudio.
+- Generación de historias sintéticas de estilo TinyStories para aumentar datasets de entrenamiento de modelos pequeños.
+- Validación de métricas: usar los resultados de perplejidad generativa (por ejemplo, 20,59 frente a 18,66 en la variante bridge) como referencia para comprobar implementaciones propias.
 
 ## Benchmarks y rendimiento
 
-| Modelo / configuracion | Parametros | Perplejidad generativa (GPT-2 large, 1.280 muestras) |
+| Modelo / variante | Presupuesto | Perplejidad generativa |
 |---|---|---|
-| Generador 16 capas desde cero, semilla 42 | 88,6 M | 25,20 |
-| Generador 16 capas desde cero, semilla 43 | 88,6 M | 25,00 |
-| Generador 12→16 capas (crece en paso 1.600), semilla 42 | 88,6 M | 24,78 |
-| Generador 12→16 capas (crece en paso 1.600), semilla 43 | 88,6 M | 24,25 |
-| Generador 12→16→20 capas, semilla 42 | 88,6 M | 24,53 |
-| Generador 12→16→20 capas, semilla 43 | 88,6 M | 23,81 |
-| Generador 12 capas v0.1, tokenizador oficial, semilla 42 | 88,6 M | 26,04 |
-| Generador 12 capas v0.1, tokenizador propio 2.400 pasos, semilla 42 | 88,6 M | 42,76 |
-| Tokenizador 38.400 pasos + generador 51.200 relatos | 36,4 M | 91,46 |
-| Tokenizador 2.400 pasos + generador 51.200 relatos (media 2 semillas) | 36,4 M | 108,17 |
-| Modelo TinyStories publicado por los autores originales (referencia) | no disponible | 16,58 |
-| Texto real (referencia) | no disponible | 9,67 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Tokenizador 38.400 pasos (generador de 51.200 historias) | — | 91,46 |
+| Tokenizador 2.400 pasos (media de 2 semillas) | — | 108,17 |
+| Generador estándar sobre tokenizador propio 2.400 pasos | 409.600 historias | 42,76 |
+| Generador estándar sobre tokenizador oficial | 409.600 historias | 26,04 |
+| Looped 16 capas desde cero (semilla 42 / 43) | 409.600 historias | 25,20 / 25,00 |
+| Looped crecido 12 → 16 en paso 1.600 (semilla 42 / 43) | 409.600 historias | 24,78 / 24,25 |
+| Looped crecido 12 → 16 → 20 (semilla 42 / 43) | 409.600 historias | 24,53 / 23,81 |
+| Generador v0.1 de 12 capas sobre tokenizador oficial (semilla 42) | 409.600 historias | 26,04 |
+| Generador bridge v0.3 sobre texto TinyStories | 5.529.600 textos | 20,59 |
+| Generador v0.3 sobre tokenizador oficial | 5.529.600 textos | 18,66 |
+| Generador v0.3 entrenado sobre el mix | 5.529.600 textos | 184,54 (9,85× el texto mixto real) |
 
 ## Requisitos de hardware
 
-- Entrenamiento original: una unica GPU de 12 GB, segun el titulo del estudio.
-- VRAM estimada para inferencia: no disponible de forma explicita; con 88,6 M de parametros en fp32 el peso ronda los 0,35 GB, por lo que deberia caber en GPUs consumer de gama media y baja.
-- GPU recomendadas: cualquier GPU consumer con al menos 12 GB para reproducir el entrenamiento (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090); para inferencia, GPUs con 4-8 GB deberian ser suficientes.
-- Despliegue: no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; el uso previsto es mediante el repositorio de codigo github.com/janlu89/ncm-12gb con el codigo upstream de NCM fijado a un commit concreto.
+- Presupuesto declarado de entrenamiento: una única GPU de 12 GB.
+- Tamaño del repositorio: 4,6 GB, con todos los checkpoints incluidos.
+- VRAM de inferencia estimada: no disponible de forma explícita; con 88,6 M de parámetros por generador, cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: no disponibles; el estudio se diseñó para 12 GB, por lo que cualquier GPU de consumo con al menos 12 GB es suficiente para entrenar.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el uso previsto es mediante el repositorio de código.
 - Latencia y throughput: no disponibles.
-- Dependencias adicionales: requiere los ficheros de TinyStories de hazyresearch/ncm-checkpoints en artifacts/tinystories/ del repositorio de codigo, que no se redistribuyen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ncm-12gb (este) | 88,6 M generador + 36,4 M tokenizador | no disponible | VQ-VAE jerarquico + transformer con bucles | MIT | Hugging Face y GitHub |
-| TinyStories publicado por los autores originales | no disponible | no disponible | Transformer decoder estandar sobre TinyStories | no disponible | hazyresearch/ncm-checkpoints |
-| GPT-2 small | 124 M | 1.024 tokens | Transformer decoder | MIT | Amplia |
-| Modelos TinyStories de la literatura (p. ej. variantes de 1-10 M) | 1-10 M | no disponible | Transformer decoder | variable | variable |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ncm-12gb (tokenizador + generador) | 36,4 M + 88,6 M | No disponible | MIT | Hugging Face y GitHub |
+| TinyStories (modelos de referencia) | No disponible | No disponible | No disponible | No disponible |
+| Modelos NCM originales del artículo | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion directa con GPT-2 small no es del todo justa porque el pipeline NCM separa tokenizador y generador y opera sobre conceptos jerarquicos en lugar de tokens. Frente al modelo TinyStories de referencia (perplejidad 16,58), los generadores de ncm-12gb quedan por encima (23,81-25,20), lo que refleja presupuestos de entrenamiento mas cortos y una arquitectura experimental.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Checkpoints de investigacion: el propio autor indica que no son modelos de produccion y que los presupuestos de entrenamiento son cortos.
-- Solo ingles; no se documenta soporte multilingue.
-- Entrenado exclusivamente sobre TinyStories, por lo que el dominio queda restringido a relatos cortos y vocabulario simple; el riesgo de alucinacion fuera de dominio es alto.
-- Longitud de contexto no documentada, lo que impide planificar su uso en tareas de contexto largo.
-- Requiere el codigo upstream de NCM a un commit concreto y los ficheros de TinyStories de hazyresearch/ncm-checkpoints, que no se redistribuyen; el pipeline no es plug-and-play con herramientas estandar.
-- Dependencia de la revision concreta del tokenizador oficial (d342ce8a…, octubre de 2026); los generadores de v0.2 no fueron entrenados ni evaluados con la revision posterior de noviembre de 2026.
-- Licencia MIT permite uso comercial, pero la ausencia de benchmarks estandar y de documentacion sobre sesgos hace recomendable una evaluacion propia antes de cualquier despliegue.
-- Cero descargas y cero likes en el momento de la consulta, lo que sugiere ausencia de validacion externa por parte de la comunidad.
+- Son checkpoints de investigación con presupuestos muy inferiores a los del artículo original; no son modelos de producción.
+- Solo inglés.
+- El generador entrenado sobre el dataset mixto puntúa 184,54 (9,85 veces el texto mixto real) y no cumple la guarda de entropía del estudio: el 37 % de sus muestras terminan antes de tiempo. El autor lo incluye para poder verificar los números, no como modelo usable.
+- La comparación del tokenizador bridge se basa en una única semilla de entrenamiento y un único tokenizador; entre las dos ejecuciones cambian a la vez los datos de entrenamiento del tokenizador, su BPE y su exposición a TinyStories.
+- El tokenizador oficial citado es la release de octubre de 2026; los autores lo reemplazaron el 23 de noviembre de 2026 y nada del repositorio se entrenó ni evaluó con la versión nueva.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Licencia MIT: permite uso comercial, pero el estado experimental de los pesos desaconseja su uso en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/janlu89/ncm-12gb
-- Repositorio de codigo: https://github.com/janlu89/ncm-12gb
+- Repositorio de código: https://github.com/janlu89/ncm-12gb
 - CHANGELOG: https://github.com/janlu89/ncm-12gb/blob/main/CHANGELOG.md
-- Paper Next-Concept Models: https://arxiv.org/abs/2610.14162
-- Paper adicional citado: https://arxiv.org/abs/2609.19107
-- Checkpoints de los autores originales: https://huggingface.co/hazyresearch/ncm-checkpoints
-- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Artículo NCM: https://arxiv.org/abs/2610.14162
+- Artículos adicionales citados: https://arxiv.org/abs/2504.09184 y https://arxiv.org/abs/2609.19107
+- DOI v0.3: 10.5281/zenodo.24749412
 - DOI v0.2: 10.5281/zenodo.24478988
 - DOI v0.1: 10.5281/zenodo.24408541
-- Contacto del autor: gianluca.meola89@gmail.com
+- Checkpoints oficiales de TinyStories: hazyresearch/ncm-checkpoints (revisión d342ce8aaea58830eef3b8ad473664673e41f692)
+- Datasets: roneneldan/TinyStories, SimpleStories/SimpleStories, HuggingFaceTB/cosmopedia

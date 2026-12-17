@@ -2,94 +2,86 @@
 
 ## Resumen
 
-`cimo001/jhu-clsp` es una exportación a ONNX de un modelo de lenguaje enmascarado (fill-mask) basado en la familia mmBERT del grupo JHU-CLSP (Johns Hopkins University, Center for Language and Speech Processing). El repositorio contiene una única variante, `mmBERT-small`, en formato FP32 y empaquetada como `model_mask.onnx`, pensada para predicción de palabras enmascaradas en contextos multilingües. No se trata de un modelo generativo ni conversacional: su función es puntuar el token más probable en una posición oculta de una secuencia.
+`cimo001/jhu-clsp` es una exportación en formato ONNX del modelo multimodal de lenguaje mmBERT-small, desarrollado originalmente por el grupo JHU-CLSP (Johns Hopkins University Center for Language and Speech Processing). Se distribuye como un modelo de tipo `fill-mask` orientado a predicción de palabras enmascaradas (masked language modeling) y está pensado para ejecutarse con `onnxruntime` en CPU o GPU sin necesidad de infraestructura de entrenamiento.
 
-El modelo resuelve la tarea clásica de masked language modeling (MLM) al estilo BERT, pero con una modificación en el grafo: añade una entrada `mask_index` que restringe la proyección al vocabulario únicamente a la posición enmascarada. Esto reduce la salida de `[batch, length, 256000]` a `[batch, 256000]`, lo que según la model card lo hace aproximadamente cuatro veces más rápido sin alterar los valores. El vocabulario de 256 000 tokens y los ejemplos en inglés, italiano y japonés de la model card confirman un alcance multilingüe amplio.
+El repositorio incluye una variante optimizada del grafo (`model_mask.onnx`) que incorpora una entrada adicional `mask_index`, de modo que la proyección al vocabulario se calcula únicamente sobre la posición enmascarada. Esto reduce la salida de `[batch, length, 256000]` a `[batch, 256000]` y, según el autor, acelera la inferencia aproximadamente 4 veces sin alterar los valores. El modelo está etiquetado como multilingüe y se publica bajo licencia MIT, con un tamaño de repositorio de 1,1 GB en precisión FP32.
 
-Es relevante ahora por su enfoque práctico de despliegue: un artefacto ONNX autocontenido (0,6 GB) con scripts de ejemplo (`helper.py`, `example.py`) que cubren tokenización, enmascarado, batching, inferencia y softmax, ejecutable con `onnxruntime` en CPU o GPU. La licencia MIT facilita su integración en pipelines de producción sin restricciones comerciales. La información pública disponible es escasa: no se detallan datos de entrenamiento, número de parámetros ni resultados de benchmarks más allá de los ejemplos cualitativos de la model card.
+Su relevancia radica en que ofrece una vía sencilla y reproducible para desplegar un modelo de enmascarado multilingüe con vocabulario de 256.000 tokens en entornos con recursos limitados, mediante ONNX Runtime y un pipeline de tokenización e inferencia ya incluido en el propio repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (familia mmBERT); exportado a ONNX con entrada adicional `mask_index` |
-| Parametros totales | no disponible (variante "small", sin cifra publicada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo usa secuencias cortas; sin límite documentado) |
-| Tipos de cuantizacion | FP32 (unico formato publicado en el repo) |
-| Idiomas soportados | multilingue (ejemplos en ingles, italiano y japones en la model card) |
+| Arquitectura | Transformer encoder (BERT-like) para masked language modeling; no se detalla en la información disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP32 (única precisión publicada en el repositorio) |
+| Idiomas soportados | Multilingüe (etiqueta `multilingual`; el ejemplo muestra inglés, italiano y japonés) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model_mask.onnx`) + `tokenizer.json` (libreria `tokenizers`) |
-| Vocabulario | 256 000 tokens |
-| Tamano del repo | 0,6 GB |
-| Entradas del grafo | `input_ids` [batch, length], `attention_mask` [batch, length], `mask_index` [batch, 1], todas int64 |
-| Salida | logits crudos [batch, 256000]; requiere softmax |
-| Tokens especiales | `<pad>` id 0, `<mask>` id 4, anade `<bos>` y `<eos>` |
+| Formato de pesos | ONNX (`model_mask.onnx` + `model_mask.onnx_data`) y tokenizer en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer encoder bidireccional de la familia mmBERT (JHU-CLSP), orientado a representaciones contextuales y a masked language modeling. El artefacto distribuido no es el modelo original en PyTorch, sino una exportación ONNX con un grafo modificado: la proyección al vocabulario se calcula solo en la posición indicada por `mask_index`, de modo que la salida es `[batch, 256000]` en lugar de `[batch, length, 256000]`. Según la model card, los valores son idénticos y la inferencia resulta unas cuatro veces más rápida. El tokenizador se distribuye como `tokenizer.json` y se carga con la librería `tokenizers`, anadiendo `<bos>` y `<eos>`.
+La información disponible indica que el modelo base es mmBERT-small, un encoder de tipo transformer con pipeline `fill-mask` y un vocabulario de 256.000 tokens. El repositorio no documenta el número de capas, dimensiones ocultas, número de cabezas de atención ni el presupuesto de entrenamiento (tokens, composición del dataset, uso de RLHF/DPO u otras técnicas de alineamiento), por lo que estos datos deben considerarse no disponibles.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (poco probable en un modelo MLM) ni innovaciones adicionales como decodificación especulativa o atención lineal. La model card solo documenta detalles de uso: enmascarar un único token por fila (repitiendo la fila para puntuar varias posiciones), rellenar con `<pad>` y `attention_mask` 0 por lote hasta la secuencia más larga, normalizar la entrada con NFKC para obtener puntuaciones multilingües consistentes, y codificar el texto completo antes de sustituir el id del token a ocultar por `<mask>` (escribir `<mask>` dentro del texto deja un token de espacio sobrante y empeora las predicciones).
+La innovación técnica destacable de esta exportación es el grafo `model_mask.onnx`, que añade la entrada `mask_index` de forma `[batch, 1]` y restringe la proyección al vocabulario exclusivamente a la posición enmascarada. Las entradas del modelo son `input_ids`, `attention_mask` y `mask_index`, todas en `int64`. Se permite una única posición enmascarada por fila del batch; para puntuar varias posiciones del mismo texto hay que duplicar la fila. La salida son logits en bruto sobre los que se aplica softmax. El tokenizador añade `<bos>` y `<eos>`, el padding usa `<pad>` (id 0) con `attention_mask` a 0, y el token de máscara tiene id 4. Se recomienda normalizar la entrada con NFKC para obtener puntuaciones multilingües consistentes.
 
 ## Capacidades
 
-- Predicción de palabras enmascaradas (fill-mask) en contextos multilingües, con puntuaciones de probabilidad por token del vocabulario.
-- Puntuación de candidatos léxicos en una posición concreta: útil para desambiguación, corrección y ranking de hipótesis.
-- Procesamiento por lotes (`batch`) con padding y `attention_mask`, lo que permite evaluar varias secuencias o varias posiciones repetidas en una sola pasada.
-- Inferencia acelerada mediante `mask_index`: solo se proyecta la posición enmascarada, con una salida de 256 000 logits por fila.
-- Ejecución en CPU y GPU vía `onnxruntime` / `onnxruntime-gpu`, con selección de proveedor, hilos y opciones de memoria en `helper.py`.
-- Capacidades multilingües verificadas cualitativamente en inglés, italiano y japonés en los ejemplos de la model card.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso, visión ni audio: es exclusivamente un modelo MLM.
+- Predicción de palabras enmascaradas (masked language modeling) en textos multilingües.
+- Puntuación de candidatos mediante softmax sobre los logits de la posición enmascarada.
+- Procesamiento por lotes (`batch`) con padding dinámico hasta la secuencia más larga.
+- Ejecución en CPU y GPU mediante `onnxruntime` / `onnxruntime-gpu`.
+- Soporte multilingüe con vocabulario de 256.000 tokens (el ejemplo cubre inglés, italiano y japonés).
+- Pipeline de tokenización con `tokenizers` y ejemplos de uso completos en `src/helper.py` y `src/example.py`.
+- No se documentan capacidades de generación autoregresiva, tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Corrección ortográfica y léxica contextual: dado un texto con una palabra errónea o ambigua, se enmascara esa posición y se comparan los logits del token original frente a las alternativas para decidir si corregir. El vocabulario de 256 000 tokens y el soporte multilingüe lo hacen adecuado para correctores en varios idiomas.
-- Desambiguación léxica y sentido de la palabra (WSD): enmascarar el término ambiguo y usar la distribución de probabilidad sobre el vocabulario como señal de contexto para seleccionar el sentido correcto en pipelines de NLP.
-- Relleno de huecos en plantillas y formularios: en sistemas de extracción o generación controlada, puntuar candidatos para un hueco concreto (por ejemplo, topónimos o entidades) usando `mask_index` para evaluar solo esa posición.
-- Evaluación de fluidez y perplejidad de frases: calcular la probabilidad de tokens enmascarados como métrica de calidad lingüística en datasets multilingües, útil para filtrar corpus o validar traducciones.
-- Ranking de hipótesis en sistemas de ASR o traducción: puntuar cada candidato enmascarando la posición correspondiente y ordenar por probabilidad bajo el modelo.
-- Servicio ligero de inferencia MLM en producción: al ser un artefacto ONNX de 0,6 GB ejecutable con `onnxruntime` en CPU, encaja en servicios con requisitos modestos de infraestructura y licencia MIT sin restricciones comerciales.
-- Normalización y preprocesado multilingüe: combinar la normalización NFKC documentada con la tokenización para construir features consistentes en pipelines de NLP en varios idiomas.
+- Corrección ortográfica y de palabras faltantes: dado un texto con un hueco marcado con `<mask>`, el modelo devuelve una distribución sobre el vocabulario que permite elegir la palabra más probable y ofrecer alternativas ordenadas por probabilidad.
+- Autocompletado de consultas en buscadores: se enmascara el término final de una consulta y se usan las predicciones top-k como sugerencias, aprovechando el vocabulario multilingüe de 256.000 tokens.
+- Puntuación de candidatos en sistemas de recuperación: para una frase con un hueco y una lista de términos candidatos, se compara la probabilidad asignada a cada uno y se reordena la lista.
+- Detección de errores gramaticales o de colocaciones: se enmascara cada token de una frase y se mide la probabilidad del token original; los valores anómalamente bajos señalan posibles errores.
+- Etiquetado débil y aumento de datos: generar sustituciones plausibles para tokens enmascarados permite crear variantes de frases para entrenar clasificadores con menos datos etiquetados.
+- Servicio de inferencia ligero en producción: al estar exportado a ONNX con el grafo `model_mask.onnx`, puede desplegarse con `onnxruntime` en contenedores sin GPU y con latencia reducida gracias a la proyección restringida a una sola posición.
+- Análisis multilingüe comparado: el mismo pipeline permite evaluar la probabilidad de una palabra en inglés, italiano o japonés aplicando normalización NFKC, útil para estudios de cobertura léxica entre idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye ejemplos cualitativos de predicción (por ejemplo, `The capital of France is <mask>.` con 0,760337 para `▁Paris`; `La capitale dell'Italia è <mask>.` con 0,289269 para `▁Roma`; `日本の首都は<mask>です。` con 0,329165 para `東京`) y una afirmación de que la variante con `mask_index` es aproximadamente cuatro veces más rápida que el grafo original, sin cifras absolutas de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento explícito es la afirmación del autor de que el grafo `model_mask.onnx` es aproximadamente 4 veces más rápido que la variante que proyecta sobre todas las posiciones, sin cifras absolutas de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repo ocupa 0,6 GB en FP32, por lo que la inferencia cabe holgadamente en GPUs consumer y en CPU.
-- GPU recomendadas: cualquier GPU compatible con `onnxruntime-gpu` (CUDA); para un modelo "small" no se requieren A100 ni H100, bastan tarjetas de gama media o consumer.
-- Cabe en GPU consumer: sí, dado el tamano del artefacto (0,6 GB) y la variante "small"; también es viable en CPU.
-- Opciones de despliegue: `onnxruntime` (CPU) y `onnxruntime-gpu` (GPU), con selección de proveedor, hilos y opciones de memoria en `helper.py`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo MLM ONNX).
-- Latencia y throughput: no disponibles; solo se indica una mejora relativa de aproximadamente 4x con `mask_index` frente al grafo sin esa optimización.
+- VRAM estimada: no disponible con precisión; el repositorio ocupa 1,1 GB en FP32, por lo que la inferencia en GPU requiere al menos ese orden de magnitud de memoria más el overhead de ONNX Runtime.
+- GPU recomendadas: no se especifican; cualquier GPU compatible con `onnxruntime-gpu` (CUDA) es apta, incluidas RTX 4090, A100 o H100, aunque el tamaño del modelo no exige GPU de gama alta.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 2 GB o más de VRAM, dado el tamaño del repositorio en FP32.
+- Opciones de despliegue: `onnxruntime` (CPU) y `onnxruntime-gpu` (GPU); el repositorio incluye `src/helper.py` para configurar proveedor de ejecución, hilos y opciones de memoria.
+- Latencia y throughput estimados: no disponibles; solo se indica la mejora relativa de ~4x del grafo con `mask_index`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| cimo001/jhu-clsp (mmBERT-small ONNX) | no disponible ("small") | no disponible | fill-mask multilingüe | MIT | ONNX |
-| BERT-base multilingual (referencia) | ~178 M | 512 | fill-mask multilingüe | Apache 2.0 | PyTorch/safetensors |
-| XLM-RoBERTa-base (referencia) | ~278 M | 512 | fill-mask multilingüe | MIT | PyTorch/safetensors |
+| cimo001/jhu-clsp (mmBERT-small ONNX) | no disponible | no disponible | fill-mask multilingüe | MIT | ONNX |
+| Modelos BERT multilingües tipo mBERT | no disponible en esta ficha | no disponible | fill-mask multilingüe | según variante | safetensors / ONNX |
+| XLM-RoBERTa (variantes) | no disponible en esta ficha | no disponible | fill-mask multilingüe | MIT (según variante) | safetensors / ONNX |
 
-La comparativa con BERT-base multilingual y XLM-RoBERTa-base se ofrece como referencia de categoría (encoders MLM multilingües); no se dispone de datos de rendimiento comparativo para `cimo001/jhu-clsp`, por lo que no es posible establecer una comparación cuantitativa. La ventaja diferencial de este artefacto es su empaquetado ONNX con la optimización `mask_index` y su licencia MIT.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas; los parámetros, contexto y rendimiento de los modelos comparables no están documentados en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente MLM: no genera texto libre, no soporta tool calling, agentes, visión ni audio.
-- Información muy escasa: no se publican número de parámetros, datos de entrenamiento, contexto máximo ni benchmarks; la evaluación rigurosa en producción requiere pruebas propias.
-- Riesgo de sesgos: al no documentarse la composición del corpus de entrenamiento, no es posible evaluar sesgos de género, etnia o geográficos; deben auditarse antes de uso sensible.
-- Riesgo de alucinación léxica: las predicciones son distribuciones sobre 256 000 tokens y pueden favorecer candidatos plausibles pero incorrectos; conviene combinar con verificación externa.
-- Restricciones de uso del grafo: una sola posición enmascarada por fila (repetir la fila para varias posiciones), codificar el texto completo antes de sustituir por `<mask>` y normalizar con NFKC; ignorar estas reglas degrada las puntuaciones.
-- Cobertura idiomática no cuantificada: los ejemplos solo cubren inglés, italiano y japonés; el rendimiento en otras lenguas (incluido el castellano) no está documentado.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías; el artefacto se publica sin mantenimiento declarado (0 descargas, creado y actualizado el mismo día).
-- Fecha de creación declarada (2026-11-27) posterior a la fecha habitual de consulta: verificar la vigencia y procedencia del repositorio antes de integrarlo.
+- Sesgos conocidos: no documentados en la información disponible; al ser un modelo multilingüe entrenado sobre corpus web, es esperable un sesgo hacia idiomas con mayor presencia en los datos, pero no se aportan evidencias.
+- Riesgo de alucinación: limitado al ámbito de fill-mask; el modelo no genera texto libre, pero puede asignar probabilidad alta a palabras incorrectas en contextos ambiguos.
+- Limitaciones de contexto: la longitud máxima de secuencia no está documentada; el ejemplo solo muestra frases cortas.
+- Restricción operativa: solo admite una posición enmascarada por fila del batch; para puntuar varias posiciones hay que duplicar la fila, lo que incrementa el coste de cómputo.
+- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución con atribución y sin garantía; conviene conservar el aviso de copyright.
+- Caveat de producción: el repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere que no ha sido ampliamente validado por la comunidad; se recomienda evaluar el modelo en el dominio objetivo antes de desplegarlo.
+- El nombre del modelo base (`jhu-clsp`) es genérico y no identifica una versión concreta de mmBERT-small, lo que dificulta rastrear la procedencia exacta de los pesos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cimo001/jhu-clsp
-- Script de ejemplo: `mmBERT-small/src/example.py` (dentro del repositorio)
-- Constructor de sesión ONNX: `mmBERT-small/src/helper.py` (dentro del repositorio)
-- Tokenizador: `mmBERT-small/onnx/tokenizer.json` (dentro del repositorio)
-- Modelo ONNX: `mmBERT-small/onnx/model_mask.onnx` (dentro del repositorio)
-- JHU-CLSP (organización de referencia): no se ha encontrado enlace directo en la información proporcionada.
+- Repositorio del modelo base (referencia): no disponible en la información proporcionada
+- Paper de mmBERT: no disponible en la información proporcionada
+- Blog o demo: no disponible en la información proporcionada

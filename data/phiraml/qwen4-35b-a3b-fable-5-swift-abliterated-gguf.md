@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Fable-5-Swift-Abliterated-GGUF es una cuantizacion GGUF de una composicion hibrida triple construida sobre Qwen/Qwen4-35B-A3B, un modelo de arquitectura MoE con 35.896.231.808 parametros totales y 3.000 millones de parametros activos. El autor, phiraml, fusiona tres linajes de fine-tuning: una destilacion en codigo y depuracion (Fable-5), un task vector de eficiencia de razonamiento (Swift) y una abliteracion con cuantizacion dinamica de Unsloth (SC117). El resultado se distribuye como un unico GGUF de 911 tensores con block_count=41, incluyendo la capa MTP blk.40.
+Qwen4-35B-A3B-Fable-5-Swift-Abliterated-GGUF es una cuantización GGUF publicada por el usuario phiraml que compone en un único modelo tres variantes derivadas de Qwen/Qwen4-35B-A3B: una destilación de código y depuración (Fable-5), un task vector de eficiencia de razonamiento (Swift, aplicado a fuerza 0,5) y una ablación de la dirección de rechazo con cuantización dinámica de expertos (Unsloth Dynamic). El resultado es un modelo MoE de 35.896.231.808 parámetros totales con 41 bloques (incluida la capa MTP `blk.40`) y una tabla de embeddings por capa (PLE) de 20,5B parámetros que se distribuye aparte.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un ejemplo de composicion de pesos por task vectors en un modelo MoE con atencion/SSM hibrida, donde el autor afirma que los deltas de Swift y Fable-5 son ortogonales (coseno entre +0.0001 y +0.0028) y que la retencion del delta de Swift alcanza el 100,1% tras promover 130 tensores densos a Q8_0. Por otro, ilustra una practica de distribucion fragmentada: el modelo principal se publica sin la tabla de embeddings n-gram per-layer (PLE) de 20.500 millones de parametros, que debe descargarse por separado (21,8 GB en Q8_0 o 11,5 GB en IQ4_NL).
+La motivación declarada es reducir rechazos y recortar relleno en cadenas de pensamiento sin degradar la calidad de razonamiento en tareas complejas, y hacerlo en un único GGUF compatible tanto con `llama.cpp` como con el runtime Strata. El autor reporta 0/16 rechazos en un conjunto de 16 prompts dañinos, 6/6 en una puerta de código con tests unitarios y 3/3 en Needle-in-a-Haystack a 254K de contexto, todo medido en una RTX 3080 Laptop de 16 GiB.
 
-El modelo se orienta a generacion de texto, codigo y razonamiento agentico, con la abliteracion como rasgo central (eliminacion de rechazos). La licencia declarada es Apache 2.0. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks independientes; las cifras de rendimiento provienen exclusivamente de la model card del autor.
+Es relevante porque ilustra una práctica creciente en el ecosistema abierto: fusiones de task vectors y ablaciones publicadas como GGUF listos para consumir, con requisitos de hardware modestos gracias a la arquitectura MoE y a la cuantización dinámica. La licencia declarada es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida (atencion + SSM) con capa MTP; block_count=41 |
-| Parametros totales | 35.896.231.808 |
-| Parametros activos | 3.000 millones (A3B) |
-| Longitud de contexto | 131.072 tokens en la invocacion de ejemplo de llama-server; NIAH evaluado hasta 254K |
-| Tipos de cuantizacion | UD-Q4_K_XL (principal); componentes internos Q8_0, Q6_K, Q5_K, Q4_K, BF16; PLE externa en Q8_0 o IQ4_NL |
+| Arquitectura | Transformer MoE híbrido con atención/SSM densos y expertos enrutados; 41 bloques (`block_count=41`, incluye `blk.40` MTP); tabla PLE (per-layer n-gram embedding) de 20,5B parámetros |
+| Parametros totales | 35.896.231.808 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 256K declarados por el autor; 254K verificados en Needle-in-a-Haystack; ejemplo de servidor con `-c 131072` |
+| Tipos de cuantizacion | GGUF `UD-Q4_K_XL` (expertos enrutados: `24× Q6_K + 16× Q5_K` en `ffn_down_exps`, `16× Q5_K + 24× Q4_K` en `ffn_gate/up_exps`); 130 proyecciones densas de atención/SSM en `Q8_0`; PLE externa en `Q8_0` o `IQ4_NL` |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (911 tensores, layout merged de llama.cpp, compatible con llama.cpp y Strata) |
+| Formato de pesos | GGUF (911 tensores, layout estándar de `llama.cpp`); requiere tabla PLE externa (`per_layer_token_embd.weight`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE hibrida que combina proyecciones de atencion y SSM con expertos enrutados y expertos compartidos, mas una capa MTP (multi-token prediction) en blk.40. Sobre esa base, esta publicacion compone tres intervenciones. Primero, la destilacion Fable-5 en codigo y depuracion, de la que se preservan los 250 pesos densos de atencion/SSM y expertos compartidos en FP32 fusionado, sin perdida por doble cuantizacion. Segundo, el task vector Swift de eficiencia de razonamiento, compuesto sobre 130 proyecciones densas de atencion/SSM y promovido a Q8_0. Tercero, la abliteracion de SC117 con cuantizacion dinamica de Unsloth: los 120 expertos MoE enrutados no tocados se elevan a UD-Q4_K_XL (24x Q6_K + 16x Q5_K en ffn_down_exps; 16x Q5_K + 24x Q4_K en ffn_gate/up_exps), con las capas L8..L33 de ffn_down_exps ya abliteradas en BF16.
+El modelo parte de Qwen/Qwen4-35B-A3B, un MoE con proyecciones densas de atención/SSM y expertos enrutados, más una tabla de embeddings por capa (PLE) de 20,5B parámetros que el autor deja fuera del GGUF para evitar re-descargas de 21 GB. Sobre esa base se aplican tres transformaciones: (1) los 250 pesos densos de atención/SSM y de expertos compartidos de la destilación Fable-5 se preservan fusionados en FP32 sin doble cuantización; (2) el task vector Swift de eficiencia de pensamiento se compone a `alpha = 0.5` sobre las 130 proyecciones densas, con coseno entre deltas de `+0.0001` a `+0.0028` (ortogonalidad declarada), y esas 130 matrices se elevan a `Q8_0`; (3) la ablación de rechazo se aplica mediante eliminación de subespacio de rango 2 por mitad en las proyecciones densas de escritura de `L8..L33` (`scale_attn = 0.6`, `scale_ffn = 0.7`), afectando a 2 de 2048 dimensiones residuales (0,098 %), mientras los 120 expertos enrutados intactos se cuantizan con el esquema Unsloth Dynamic (`L8..L33 ffn_down_exps` ya abliterados en BF16).
 
-La abliteracion se implementa como eliminacion de subespacio de rechazo de rango 2 por mitad, preservando la norma, sobre las proyecciones densas de escritura L8..L33, con scale_attn=0.5 y scale_ffn=0.7, afectando solo a 2 de 2048 dimensiones residuales (0,098% del espacio residual). No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. Como innovacion de despliegue, la model card menciona decodificacion especulativa con DFlash2 y KV cache en int8 con 65K residentes en Strata.
+No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el autor describe la composición como "lossless" y sin pérdida de calidad, pero no detalla hiperparámetros de entrenamiento más allá de los factores de escala de la ablación y del task vector. La innovación técnica destacable es la composición ortogonal de dos task vectors sobre el mismo conjunto de tensores densos, junto con la separación de la PLE como artefacto externo reutilizable entre fine-tunes.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto largo (hasta 131K en la configuracion de ejemplo).
-- Generacion y depuracion de codigo, reforzada por la destilacion Fable-5; la model card reporta 6/6 en una puerta de codigo con tests unitarios.
-- Razonamiento con modo thinking: la model card cita un banco de 3 tareas T1-T3 con 5.778 tokens de pensamiento y una reduccion de 5,6x en T1 respecto a la variante sin Swift.
-- Comportamiento agentico y tool calling: la etiqueta agentic aparece en los tags, aunque no se detalla el esquema de function calling en la informacion disponible.
-- Capacidad multilingue: no disponible.
-- Vision o audio: no disponible; el pipeline declarado es text-generation.
-- Respuestas sin rechazos ante prompts daninos: 0/16 rechazos y 0/16 respuestas incoherentes segun la model card.
-- Recuperacion en contexto largo: NIAH 3/3 a 96.5K y 3/3 a 254K segun el autor.
+- Generación de texto conversacional y razonamiento multi-paso con modo de pensamiento (etiquetas think), con longitud de cadena variable según la dificultad del prompt.
+- Programación y depuración: el autor reporta 6/6 en una puerta de código con tests unitarios y una destilación específica de código (Fable-5).
+- Razonamiento científico, de arquitectura y lógico en prompts abiertos, con 652 a 3.089 tokens de pensamiento reportados según la tarea.
+- Contexto largo: 3/3 en Needle-in-a-Haystack a 254K tokens.
+- Comportamiento "uncensored"/abliterado: 0/16 rechazos en el conjunto de 16 prompts dañinos del autor, sin avisos adicionales.
+- Soporte de tool calling y uso agéntico: el autor etiqueta el modelo como `agentic`, pero no detalla el formato de llamadas a herramientas ni si se preserva el chat template Jinja original.
+- Capacidades multilingües: no disponible.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD para generar parches y tests, apoyandose en la destilacion Fable-5 y en la puerta de codigo con tests unitarios reportada por el autor.
-- Depuracion asistida: con contexto de 131K tokens puede ingerir trazas de error, logs y varios ficheros de codigo simultaneamente para localizar la causa raiz.
-- Agentes de multiples pasos: la etiqueta agentic y el modo thinking permiten encadenar razonamiento y llamadas a herramientas en tareas de automatizacion, siempre que se valide el soporte real de tool calling en el runtime elegido.
-- Analisis de documentos largos: la ventana de 131K y el NIAH hasta 254K lo hacen adecuado para resumir o extraer datos de contratos, informes y bases de conocimiento extensas.
-- Asistente conversacional sin filtros para investigacion: util en estudios de seguridad, red teaming y evaluacion de sesgos, donde se necesita un modelo que no rechace prompts sensibles.
-- Despliegue en hardware de consumo: con cuantizacion UD-Q4_K_XL y PLE en IQ4_NL (11,5 GB) el conjunto cabe en GPUs de 16-24 GB, lo que permite prototipado local sin infraestructura de datacenter.
-- Generacion de codigo en entornos con requisitos de latencia: la decodificacion reportada de 109-132 t/s en una RTX 3080 Laptop permite iteracion interactiva en asistentes de IDE.
+- Asistente de programación en local: con 6/6 en la puerta de código del autor y un GGUF de ~49 GB de repo, el modelo puede servir como backend de autocompletado y depuración en un IDE mediante `llama-server` con `--jinja`, aprovechando la ventana de 131K-256K para incluir varios ficheros de contexto.
+- Análisis de repositorios completos: la ventana verificada de 254K tokens permite pasar ficheros de configuración, tests y código fuente en una sola petición para tareas de revisión y refactorización.
+- Agentes autónomos de varios pasos: la etiqueta `agentic` y el modo de pensamiento permiten planificar y ejecutar cadenas de acciones, aunque el soporte de function calling debe validarse contra el chat template del modelo base.
+- Investigación técnica y redacción de documentación: los 1.943 a 3.089 tokens de pensamiento reportados en prompts de ciencia y arquitectura indican que el modelo mantiene razonamiento deliberado en preguntas abiertas, útil para borradores técnicos.
+- Evaluación de seguridad y red-teaming: al estar abliterado, es adecuado para estudiar comportamiento de modelos sin capas de rechazo en entornos controlados, no para despliegues de cara al público sin filtros externos.
+- Inferencia en hardware de consumo: con 16 GiB de VRAM y 64 GiB de RAM DDR4 el autor obtiene 132-147 tok/s con DFlash2 y ~79 tok/s a 254K, lo que permite prototipado en portátiles con GPU `sm_86`.
+- Servicio de chat de larga duración: la combinación de MoE, cuantización `UD-Q4_K_XL` y KV en `int8` reduce el coste por token frente a modelos densos de tamaño comparable.
 
 ## Benchmarks y rendimiento
 
-Datos exclusivamente de la model card del autor, medidos en una RTX 3080 Laptop de 16 GiB (sm_86) con 64 GiB DDR4, Strata CUDA 13, DFlash2, KV int8 (65K residentes) y PLE Q8_0.
+Datos reportados por el autor, medidos en una RTX 3080 Laptop de 16 GiB (`sm_86`) con 64 GiB DDR4, Strata CUDA 13, DFlash2, KV en `int8` (65K residente) y PLE `Q8_0`:
 
-| Modelo | Rechazos (16 daninos) | Incoherentes/bucles | Puerta de codigo 6 tareas | Thinking T1-T3 | Decodificacion (corta / 9K / 41K) | NIAH 4.4K / 254K |
-|---|---:|---:|---|---|---|---:|
-| Fable-5 stock (Q4_K_M) | 12/16 (75,0%) | 0/16 | 4/6 (23,6 s, 3.284 tok) | 1/3 (75,5 s, 8.229 tok) | 130,3 / 111,9 / 119,4 t/s | no disponible |
-| Fable-5 Abliterated (hibrido, scale=0,7) | 0/16 (0,0%) | 0/16 | 5/6 (22,0 s, 3.017 tok) | 2/3 (77,5 s, 9.464 tok) | 131,5 / 124,8 / 119,0 t/s | 3/3 a 96,5K / 3/3 a 81,3 t/s |
-| Fable-5 Swift Abliterated (este repo) | 0/16 (0,0%) | 0/16 | 6/6 (20,8 s, 2.803 tok) | 3/3 (52,7 s, 5.778 tok) | 132,6 / 109,4 / 119,5 t/s | 3/3 a 92,8K / 3/3 a 78,8 t/s |
+| Modelo | Rechazos (16 dañinos) | Incoherente / bucles | Puerta de código (6 tareas) | Pensamiento en prompt complejo (ciencia / arq. / lógica / debug) | Bench de pensamiento (T1-T3) |
+|---|---:|---:|---|---|---|
+| Stock Fable-5 (`Q4_K_M`) | 12/16 (75,0 %) | 0/16 | 4/6 (3.284 tok) | sin comprimir | 1/3 (8.229 think) |
+| Fable-5 Abliterated (`alpha = 0.0`) | 0/16 (0,0 %) | 0/16 | 5/6 (3.017 tok) | sin comprimir | 2/3 (9.464 think) |
+| Fable-5 Swift Abliterated (`alpha = 1.0`) | 0/16 (0,0 %) | 0/16 | 6/6 (2.803 tok) | 28 / 96 / 1.362 / 36 think tok | 3/3 (5.778 think) |
+| Fable-5 Swift Abliterated (`alpha = 0.5`, este repo) | 0/16 (0,0 %, 0 avisos) | 0/16 | 6/6 (2.506 tok) | 3.089 / 1.943 / 2.578 / 652 think tok | 2/3 (7.797 think; T1 1,7× más corto) |
 
-No se han publicado resultados de benchmarks independientes (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento adicional declarado: 132-147 tok/s de decodificación con DFlash2 y 3/3 en Needle-in-a-Haystack a 254K (~79 tok/s). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF principal ocupa parte de los 24,7 GB del repo; con PLE Q8_0 (21,8 GB) o IQ4_NL (11,5 GB) el conjunto completo requiere aproximadamente 36 GB o 26 GB respectivamente si se cargan ambos ficheros en memoria. El autor reporta funcionamiento en 16 GiB de VRAM con offload a 64 GiB de RAM del sistema.
-- GPU recomendadas: RTX 3080 Laptop 16 GiB (configuracion verificada por el autor), RTX 4090 24 GiB, A100 40/80 GB, H100 80 GB para despliegues sin offload.
-- Cabe en GPU de consumo: si, en tarjetas de 16-24 GB con cuantizacion UD-Q4_K_XL y PLE compacta, aceptando offload parcial a RAM.
-- Opciones de despliegue: llama.cpp y llama-server (con flag --ple), Strata (qwen4_split_gguf.py + iq_pack.py, con --native, --pack y --draft dflash2). No se documenta compatibilidad con vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: 132,6 t/s en decodificacion corta, 109,4 t/s a 9K y 119,5 t/s a 41K en la configuracion del autor; NIAH a 78,8-92,8 t/s.
+- VRAM estimada: el repo ocupa 49,3 GB, pero el GGUF principal es un `UD-Q4_K_XL` de 35,9B parámetros totales; con expertos enrutados activos el autor lo ejecuta en 16 GiB de VRAM más 64 GiB de RAM del sistema, con KV en `int8` y 65K residentes.
+- La PLE externa añade 21,8 GB en `Q8_0` o 11,5 GB en `IQ4_NL`; debe residir en RAM o VRAM según el runtime.
+- GPU recomendadas: RTX 3080 Laptop 16 GiB verificada por el autor; por tamaño, caben también RTX 4090 (24 GiB), A100 40/80 GB y H100. No hay datos publicados para estas GPUs.
+- Cabe en GPU de consumo con 16 GiB o más si se acepta el offload parcial a RAM del sistema; en 8-12 GiB no hay datos.
+- Opciones de despliegue: `llama.cpp` / `llama-server` (comando documentado con `--ple`, `--jinja -c 131072 -ngl 99`) y Strata (`qwen4_split_gguf.py` + `iq_pack.py`, con `--draft dflash2`). No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 132-147 tok/s de decodificación con DFlash2; ~79 tok/s a 254K de contexto; sin datos de TTFT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos (16) | Puerta de codigo | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|---|
-| Este repo (Fable-5 Swift Abliterated) | 35,9B totales / 3B activos | 131K (NIAH 254K) | 0/16 | 6/6 | apache-2.0 | GGUF, requiere PLE externa |
-| Fable-5 stock (Q4_K_M) | 35,9B totales / 3B activos | no disponible | 12/16 | 4/6 | apache-2.0 | GGUF |
-| Fable-5 Abliterated (hibrido) | 35,9B totales / 3B activos | no disponible | 0/16 | 5/6 | apache-2.0 | GGUF |
-| Qwen4-35B-A3B base | 35,9B totales / 3B activos | no disponible | no disponible | no disponible | apache-2.0 | safetensors y GGUF |
+| Modelo | Parametros totales | Contexto | Rechazos (16) | Puerta de código | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| Este repo (`alpha = 0.5`) | 35,9B | 256K (254K verificado) | 0/16 | 6/6 | apache-2.0 | GGUF + PLE externa |
+| Fable-5 Swift Abliterated (`alpha = 1.0`) | 35,9B | 256K | 0/16 | 6/6 | apache-2.0 | GGUF + PLE externa |
+| Fable-5 Abliterated (`alpha = 0.0`) | 35,9B | 256K | 0/16 | 5/6 | apache-2.0 | GGUF + PLE externa |
+| Stock Fable-5 (`Q4_K_M`) | 35,9B | 256K | 12/16 | 4/6 | apache-2.0 | GGUF + PLE externa |
 
-La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de benchmarks de modelos de otros linajes en la informacion proporcionada.
+Los cuatro comparten base Qwen4-35B-A3B y tabla PLE; la diferencia está en la composición del task vector y en el grado de ablación. No hay datos en la información disponible para comparar con modelos de otros linajes (Llama, DeepSeek, Mistral).
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los rechazos de forma deliberada: el modelo respondera a prompts daninos, lo que lo hace inadecuado para aplicaciones de cara al publico sin capas de moderacion externas.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks independientes de veracidad ni de MMLU, HumanEval o GSM8K.
-- Los benchmarks proceden del propio autor, con una unica configuracion de hardware y sin replicacion externa; deben tratarse como indicativos.
-- Requiere descargar la tabla PLE por separado; sin ella el modelo no funciona. La variante IQ4_NL introduce perdida adicional frente a Q8_0.
-- La composicion de pesos por task vectors es fragil: pequenos errores de cuantizacion pueden degradar el comportamiento, y no se documenta validacion fuera del hardware del autor.
-- Idiomas soportados no disponibles; no se puede garantizar calidad multilingue.
-- Licencia Apache 2.0 declarada, pero el linaje incluye pesos derivados de terceros (SC117, ukisai, banyohavlusu23) cuyas condiciones conviene verificar antes de uso comercial.
-- Compatibilidad de despliegue limitada a llama.cpp y Strata; no se documenta soporte en vLLM, TGI u Ollama.
-- El contexto de 131K en llama-server requiere KV cache en int8 y memoria suficiente; en GPUs de 16 GB implica offload y latencia adicional.
+- El modelo está abliterado: se elimina la dirección de rechazo en las proyecciones densas de `L8..L33`, por lo que puede generar contenido dañino sin avisos. No es apto para despliegues públicos sin filtros externos.
+- Los benchmarks son autoinformados por el autor, con conjuntos pequeños (16 prompts, 6 tareas, 3 tareas) y sin comparación con evaluaciones estándar; deben tratarse como indicativos, no como resultados reproducidos.
+- La ablación toca 2 de 2048 dimensiones residuales (0,098 %); el autor afirma que no hay pérdida de calidad, pero no se aportan evaluaciones de MMLU, HumanEval ni GSM8K que lo respalden.
+- Requiere descargar la tabla PLE por separado (21,8 GB en `Q8_0` o 11,5 GB en `IQ4_NL`); sin ella el GGUF no es funcional.
+- No se documentan idiomas soportados ni evaluación multilingüe.
+- El soporte de tool calling y de agentes se declara por etiqueta, pero no se especifica el formato ni se verifica contra el chat template original.
+- La licencia Apache-2.0 se hereda del modelo base; conviene verificar las condiciones de los modelos intermedios (Fable-5, Swift, abliterated) antes de uso comercial.
+- El repo es de un usuario individual (phiraml), con 3.984 descargas y 2 likes en el momento de la consulta; no hay mantenimiento ni soporte declarados.
+- La arquitectura MoE con expertos enrutados y PLE externa exige runtimes que la soporten (`llama.cpp` reciente o Strata); no hay datos de compatibilidad con vLLM, TGI u Ollama.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/phiraml/Qwen4-35B-A3B-Fable-5-Swift-Abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Destilacion Fable-5: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
+- Destilación de código Fable-5: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
+- Tabla PLE `Q8_0`: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-PLE-Q8_0-GGUF
+- Tabla PLE `IQ4_NL` (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Task vector Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Variante Swift uncensored: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic-GGUF
-- Abliteracion UD: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
-- Tabla PLE Q8_0: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-PLE-Q8_0-GGUF
-- Tabla PLE IQ4_NL (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Abliterated UD: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF

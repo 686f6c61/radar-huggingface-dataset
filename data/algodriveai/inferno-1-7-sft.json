@@ -5,7 +5,7 @@
   "author": "AlgoDriveAI",
   "url": "https://huggingface.co/AlgoDriveAI/Inferno-1.7-SFT",
   "created_at": "2026-12-10T12:45:28.000Z",
-  "updated_at": "2026-12-11T10:47:54.000Z",
+  "updated_at": "2026-12-16T04:17:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": 393610240,
   "parameters_human": "393.6M",

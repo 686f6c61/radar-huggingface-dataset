@@ -35,31 +35,5 @@
   "renamed_to": "xiangxin0923/pi05_lora_tacfield_pick_and_place_sim_replay_4x4",
   "renamed_at": "2026-11-29T14:48:03.702Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/;anything",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    },
-    {
-      "title": "xiangxin0923/pi05_lora_tacfield_realworld_replayed_task820 - Hugging Face",
-      "url": "https://huggingface.co/xiangxin0923/pi05_lora_tacfield_realworld_replayed_task820",
-      "snippet": "xiangxin0923 / pi05_lora_tacfield_realworld_replayed_task820 like 0 Model card FilesFiles and versions xet Community Copy to bucket new No model card Downloads last month -"
-    },
-    {
-      "title": "Google Översätt - Google Translate",
-      "url": "https://translate.google.com/?hl=sv",
-      "snippet": "Med Googles kostnadsfria tjänst kan du översätta ord, fraser och webbsidor från engelska till fler än 100 andra språk direkt."
-    },
-    {
-      "title": "xiangxin0923/pi05_lora_tacimg_realworld_replayed_task820_nostate ...",
-      "url": "https://huggingface.co/xiangxin0923/pi05_lora_tacimg_realworld_replayed_task820_nostate",
-      "snippet": "Sim-replayed Task820 (lab0903 convert). Overwrites previous weights in this repo. Serve cd/path/to/T2-VLA bash server.sh pi05_lora_tacimg_realworld_replayed_task820_nostate 29999"
-    },
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/m",
-      "snippet": "Detect language→ English Google home"
-    }
-  ]
+  "sources": []
 }

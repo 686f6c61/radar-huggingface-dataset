@@ -2,94 +2,85 @@
 
 ## Resumen
 
-ask-sql-lora es un adaptador LoRA (Low-Rank Adaptation) para generación de SQL a partir de lenguaje natural (text-to-SQL), desarrollado por atharvanagane. Se construye sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros especializado en código, y se entrena mediante QLoRA sobre el conjunto de datos Spider (variante xlangai/spider), un benchmark de referencia en traducción de preguntas en inglés a consultas SQL sobre esquemas de bases de datos relacionales.
+AskSql es un adaptador LoRA (QLoRA) de generacion de SQL a partir de lenguaje natural, desarrollado por atharvanagane y publicado en Hugging Face. Se entrena sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct mediante PEFT, con rango 16, alpha 32, 2 epocas y semilla 42, utilizando 7.345 ejemplos del dataset Spider (xlangai/spider). El objetivo es mejorar la precision de ejecucion en tareas text-to-SQL respecto al modelo base sin necesidad de reentrenar los pesos completos.
 
-El adaptador resuelve el problema de convertir preguntas en lenguaje natural en consultas SQL ejecutables, una tarea crítica para interfaces de consulta sobre bases de datos, asistentes de análisis y herramientas de business intelligence. Frente al modelo base sin ajuste, el adaptador mejora la precisión de ejecución en el conjunto de desarrollo de Spider de 64,12 a 71,08 cuando se proporcionan tres filas de ejemplo del esquema, según los datos reportados por el autor.
-
-Es relevante por su tamaño reducido (repositorio de 0,1 GB, adaptador LoRA con r=16 y alpha=32), lo que permite desplegarlo sobre el modelo base de 1,5B en hardware de consumo. La licencia Apache 2.0 facilita su uso comercial, aunque el autor advierte que la evaluación se realizó con un script simplificado y no con el evaluador oficial de Spider.
+El adaptador es relevante para desarrolladores que quieren un componente ligero (0,1 GB de repositorio) para traducir preguntas en lenguaje natural a consultas SQL sobre esquemas de bases de datos, desplegable sobre un modelo de 1.5B parametros que cabe en GPU de consumo. La evaluacion publicada en el conjunto de desarrollo de Spider (1.034 preguntas, cuantizacion 4-bit, decodificacion greedy) reporta una precision de ejecucion del 71,08 % con el adaptador y 3 filas de ejemplo, frente al 64,12 % del modelo base con las mismas filas y el 59,57 % del modelo base solo con el esquema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | No disponible (adaptador LoRA con r=16, alpha=32 sobre base de 1,5B) |
+| Arquitectura | Adaptador LoRA (QLoRA, r=16, alpha=32) sobre transformer Qwen2.5-Coder-1.5B-Instruct |
+| Parametros totales | No disponible (adaptador; el modelo base tiene 1.5B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-Coder-1.5B-Instruct, no especificada en la informacion) |
-| Tipos de cuantizacion | QLoRA (entrenamiento en 4 bits); cuantizaciones del adaptador no especificadas |
-| Idiomas soportados | No disponible (entrenado sobre Spider, predominantemente ingles) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit (usado en la evaluacion publicada); otras no disponibles |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la técnica LoRA con rango r=16 y alpha=32, aplicada sobre el modelo base Qwen2.5-Coder-1.5B-Instruct. El entrenamiento se realizó mediante QLoRA, es decir, con el modelo base cuantizado a 4 bits durante el ajuste, lo que reduce los requisitos de memoria. Se entrenó durante 2 épocas con semilla 42 sobre 7.345 ejemplos del conjunto Spider (variante xlangai/spider), un dataset de referencia para text-to-SQL que empareja preguntas en lenguaje natural con consultas SQL y esquemas de bases de datos SQLite.
+El modelo es un adaptador LoRA de bajo rango (r=16, alpha=32) entrenado con QLoRA sobre Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.5B parametros especializado en codigo. El entrenamiento se realizo durante 2 epocas con semilla 42 sobre 7.345 ejemplos del dataset Spider (xlangai/spider), un corpus estandar de text-to-SQL con esquemas de bases de datos SQLite y preguntas en lenguaje natural.
 
-No se especifica en la información disponible la composición detallada del dataset, el número de tokens de entrenamiento, ni si se aplicaron técnicas de RLHF o DPO. La innovación principal es el ajuste eficiente en parámetros sobre un modelo de código pequeño, orientado a una tarea concreta (generación de SQL) con un coste computacional bajo. El adaptador se distribuye como pesos PEFT en formato safetensors.
+No se documentan en la informacion disponible detalles sobre la composicion exacta del dataset, el uso de RLHF/DPO, la longitud de contexto durante el entrenamiento ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El adaptador se distribuye como pesos PEFT en safetensors y requiere cargar el modelo base para su uso.
 
 ## Capacidades
 
-- Generación de consultas SQL a partir de preguntas en lenguaje natural, condicionada por el esquema de la base de datos.
-- Mejora de la precisión de ejecución cuando se proporcionan filas de ejemplo del esquema (3 filas de ejemplo en la evaluación reportada).
-- Ajuste especializado sobre SQLite (el autor indica que el entrenamiento y la evaluación se limitan a SQLite).
-- Capacidades heredadas del modelo base Qwen2.5-Coder-1.5B-Instruct: generación de texto y código, aunque no se documentan explícitamente en la información disponible.
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking, visión ni audio en la información proporcionada.
-- Capacidades multilingües: no disponibles; el entrenamiento se realizó sobre Spider, predominantemente en inglés.
+- Generacion de consultas SQL a partir de preguntas en lenguaje natural y un esquema de base de datos.
+- Razonamiento sobre esquemas: el adaptador mejora el uso de filas de ejemplo del esquema (3 filas de ejemplo elevan la precision del 64,12 % al 71,08 %).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el dataset Spider es predominantemente en ingles.
+- Capacidades especiales: no se documentan modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Interfaz de consulta en lenguaje natural sobre bases de datos SQLite: el adaptador traduce preguntas de usuarios a consultas SQL ejecutables, adecuado para prototipos y herramientas internas donde el esquema se proporciona en el prompt.
-- Asistentes de análisis de datos para equipos no técnicos: un usuario formula una pregunta en lenguaje natural y el modelo genera la consulta SQL que un analista revisaría antes de ejecutar, reduciendo la barrera de acceso a datos.
-- Generación de SQL en pipelines de business intelligence: integrado en un flujo que recibe el esquema y la pregunta, genera la consulta y la ejecuta en modo de solo lectura para producir informes.
-- Herramienta educativa para aprendizaje de SQL: el adaptador puede mostrar la traducción de una pregunta a SQL, sirviendo como referencia en entornos de formación, siempre con revisión humana.
-- Automatización de consultas recurrentes sobre catálogos de datos: con el esquema fijo y ejemplos de filas, el modelo genera consultas para informes periódicos sobre bases SQLite.
-- Prototipado rápido de interfaces text-to-SQL en aplicaciones de bajo recursos: al ser un adaptador LoRA sobre un modelo de 1,5B, puede desplegarse en hardware de consumo para validar ideas antes de invertir en modelos mayores.
-- Componente de un agente de análisis que encadena generación de SQL, ejecución y resumen de resultados: el adaptador aporta la fase de traducción, aunque el autor no documenta capacidades de agente multi-paso.
+- Asistentes de consulta sobre bases de datos internas: el adaptador traduce preguntas de analistas a SQL sobre esquemas SQLite, aprovechando las filas de ejemplo para desambiguar columnas y valores; es adecuado por su tamano reducido y su mejora medida frente al modelo base.
+- Generacion de SQL en herramientas de BI: integrado en un panel que recibe la pregunta del usuario y el esquema de la tabla, el modelo produce la consulta que luego se ejecuta en modo solo lectura.
+- Educacion y formacion en SQL: el modelo puede mostrar consultas generadas a partir de enunciados en lenguaje natural para que estudiantes las revisen y comparen con su propia solucion.
+- Prototipado rapido de pipelines de datos: para equipos que necesitan convertir especificaciones en lenguaje natural en consultas de extraccion sobre bases de datos de prueba, el adaptador ofrece una linea base ligera que cabe en GPU de consumo.
+- Automatizacion de informes ad hoc: en un flujo donde el usuario describe una metrica y el sistema genera la consulta, el modelo sirve como primer paso antes de validacion humana.
+- Evaluacion comparativa de text-to-SQL: el adaptador y su script de evaluacion simplificado permiten reproducir experimentos de precision de ejecucion sobre Spider dev con un modelo de 1.5B.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card, evaluados sobre Spider dev (1.034 preguntas, 4 bits, decodificación greedy):
+Resultados publicados en Spider dev (1.034 preguntas, cuantizacion 4-bit, decodificacion greedy):
 
 | Configuracion | Precision de ejecucion |
 |---|---|
 | Modelo base, solo esquema | 59,57 |
 | Modelo base + 3 filas de ejemplo | 64,12 |
-| Este adaptador + 3 filas de ejemplo | 71,08 |
+| Adaptador AskSql + 3 filas de ejemplo | 71,08 |
 
-El autor advierte que la puntuación se obtuvo con un script simplificado de precisión de ejecución, no con el evaluador oficial de Spider. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota del autor: la puntuacion se obtuvo con un script simplificado de precision de ejecucion, no con el evaluador oficial de Spider.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador añade una sobrecarga mínima (repositorio de 0,1 GB); el modelo base de 1,5B en 4 bits requiere aproximadamente 1-2 GB de VRAM, y en precisión completa (FP16) en torno a 3-4 GB, aunque estas cifras no se especifican en la información disponible.
-- GPU recomendadas: no especificadas por el autor; por el tamaño del modelo base, cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, así como en A100 y H100 para despliegues de mayor throughput.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM, aunque no se documenta oficialmente.
-- Opciones de despliegue: al ser un adaptador PEFT, requiere cargar el modelo base Qwen2.5-Coder-1.5B-Instruct y aplicar el adaptador; compatible con librerías PEFT de Hugging Face, y potencialmente con vLLM, llama.cpp u Ollama si se fusionan los pesos, aunque no se documenta en la información disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 1.5B en 4-bit ocupa del orden de 1-2 GB, y el adaptador anade 0,1 GB de repositorio.
+- GPU recomendadas: no disponibles; por tamano, el modelo base cabe en GPU de consumo como RTX 3060, RTX 4060 o RTX 4090.
+- Cabe en GPU de consumo: si, al tratarse de un modelo base de 1.5B con adaptador LoRA.
+- Opciones de despliegue: no documentadas en la informacion disponible; al ser PEFT sobre Qwen2.5-Coder, es compatible con bibliotecas que cargan adaptadores PEFT, aunque no se confirman vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ask-sql-lora (este) | Adaptador sobre 1,5B | No disponible | Text-to-SQL (LoRA sobre Qwen2.5-Coder-1.5B) | Apache 2.0 | Hugging Face |
-| Modelo base Qwen2.5-Coder-1.5B-Instruct | 1,5B | No disponible en la informacion | Generacion de codigo general | Apache 2.0 | Hugging Face |
-| Alternativas text-to-SQL de mayor tamano | No disponible | No disponible | Text-to-SQL | No disponible | No disponible |
-
-No se dispone de datos de benchmarks comparativos con otros adaptadores text-to-SQL en la información proporcionada. La comparación más directa es con el modelo base sin ajuste, cuyos resultados se recogen en la tabla de benchmarks (64,12 frente a 71,08 de precisión de ejecución con 3 filas de ejemplo).
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia estructural, el adaptador se apoya en Qwen/Qwen2.5-Coder-1.5B-Instruct (1.5B parametros, licencia Apache 2.0), pero no se han publicado comparativas frente a otros adaptadores text-to-SQL.
 
 ## Limitaciones y advertencias
 
-- La evaluación se realizó con un script simplificado de precisión de ejecución, no con el evaluador oficial de Spider, por lo que las cifras pueden no ser directamente comparables con la literatura.
-- Entrenamiento con una sola semilla (seed 42), lo que limita la robustez estadística de los resultados.
-- Limitado a SQLite: no se documenta soporte para otros dialectos SQL (PostgreSQL, MySQL, etc.).
-- El SQL generado puede ser incorrecto; el autor recomienda ejecutarlo en modo de solo lectura.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre Spider, predominantemente en inglés, el rendimiento en otros idiomas es incierto.
-- Riesgo de alucinación: no cuantificado; como modelo generativo, puede producir consultas sintácticamente válidas pero semánticamente incorrectas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen2.5-Coder-1.5B-Instruct (Apache 2.0 según los tags) y las condiciones del dataset Spider.
-- Para producción: se recomienda validación humana y ejecución con permisos restringidos, dado que el autor no garantiza la corrección de las consultas generadas.
+- La precision de ejecucion se midio con un script simplificado, no con el evaluador oficial de Spider; los numeros no son directamente comparables con la literatura.
+- Entrenamiento con una sola semilla (42) y solo sobre SQLite; no se evalua generalizacion a otros motores SQL.
+- El SQL generado puede ser incorrecto; el autor recomienda ejecutarlo en modo solo lectura.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; el autor advierte explicitamente de que las consultas pueden ser erroneas.
+- Limitaciones de contexto o idioma: no disponibles; el dataset Spider es principalmente en ingles.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, sujeta a las condiciones del modelo base Qwen2.5-Coder-1.5B-Instruct.
+- Caveat para produccion: al ser un adaptador LoRA, requiere cargar el modelo base; no se documentan requisitos de despliegue ni pruebas fuera de Spider dev.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/atharvanagane/ask-sql-lora
-- Repositorio de código: https://github.com/atharva-nagane/ask-sql
+- Hugging Face: https://huggingface.co/atharvanagane/ask-sql-lora
+- Codigo: https://github.com/atharva-nagane/AskSql
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Dataset Spider (xlangai/spider): https://huggingface.co/datasets/xlangai/spider
+- Dataset: https://huggingface.co/datasets/xlangai/spider

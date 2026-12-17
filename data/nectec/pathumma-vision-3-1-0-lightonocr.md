@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Pathumma-vision-3.1.0-LightOnOCR es un modelo de reconocimiento optico de caracteres (OCR) especializado en documentos tailandeses, desarrollado por NECTEC (Centro Nacional de Electronica y Tecnologia Informatica de Tailandia). Se trata de un fine-tuning completo del modelo base lightonai/LightOnOCR-3-0.8B, un modelo de vision-lenguaje de aproximadamente 0,85 mil millones de parametros construido sobre la arquitectura Qwen3.5. El modelo recibe una imagen de una pagina y devuelve Markdown estructurado, con el texto en orden de lectura, encabezados y tablas representadas como HTML conservando las celdas combinadas.
+Pathumma-vision-3.1.0-LightOnOCR es un modelo de OCR y parseo de documentos tailandeses desarrollado por NECTEC (Tailandia) mediante fine-tuning completo de `lightonai/LightOnOCR-3-0.8B`. Recibe una imagen de página (escaneo, foto o página de PDF renderizada) y devuelve Markdown: texto corrido en orden de lectura, encabezados y tablas convertidas a HTML conservando celdas combinadas. Está orientado a documentos en tailandés con inglés intercalado.
 
-El problema que resuelve es concreto: la digitalizacion fiable de documentos tailandeses, un idioma con escasa representacion en modelos OCR generalistas. Frente al modelo base, este fine-tuning mejora la precision en tablas y adapta el reconocimiento a las particularidades del tailandes, incluyendo la normalizacion de caracteres como sara am. Es relevante porque combina un tamano reducido (apto para GPU de consumo) con una licencia Apache-2.0 permisiva y un rendimiento competitivo en benchmarks internos frente a alternativas como OpenThai2.2-OCR-Markdown.
+El modelo tiene 852.985.920 parámetros (aproximadamente 0,9B), se distribuye en formato safetensors con licencia Apache-2.0 y se integra en el ecosistema `transformers` (pipeline `image-text-to-text`). Su relevancia radica en cubrir un nicho poco atendido: la digitalización fiable de documentos tailandeses con tablas complejas, un caso habitual en administración pública, banca y archivos en Tailandia donde los OCR genéricos fallan con la segmentación de caracteres tailandeses y la reconstrucción de tablas.
 
-El modelo forma parte de la familia Pathumma-vision y tiene un hermano, nectec/Pathumma-vision-3.1.0, entrenado sobre los mismos datos desde otro modelo base, que obtiene puntuaciones ligeramente superiores en la mayoria de pruebas, es entre 2 y 4 veces mas rapido y ademas devuelve cajas delimitadoras por bloque.
+La model card documenta una evaluación sobre cinco conjuntos de test tailandeses con métricas de precisión de texto (distancia de edición normalizada) y TEDS para tablas, además de dos ajustes críticos de inferencia (reescalado de imágenes pequeñas y un guardia contra bucles de repetición) que elevan la precisión media de texto de 77,0 a 90,0 en ThaiOCRBench.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (qwen3_5), image-text-to-text |
-| Parametros totales | 852.985.920 (~0,85B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens de salida maxima por pagina |
-| Tipos de cuantizacion | no disponible (pesos safetensors en el repo) |
-| Idiomas soportados | Tailandes (th) con ingles mezclado (en) |
+| Arquitectura | Transformer multimodal (image-text-to-text) basada en `qwen3_5`, heredada de `lightonai/LightOnOCR-3-0.8B`; incluye torre de visión y atención lineal con ruta rápida vía `flash-linear-attention` |
+| Parametros totales | 852.985.920 (aproximadamente 0,9B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como ventana de entrada; límite de generación de 8.192 tokens nuevos por página |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Tailandés (th) con inglés intercalado (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | lightonai/LightOnOCR-3-0.8B |
-| Tamano del repo | 3,4 GB |
-| Libreria | transformers (>=5.19) |
+| Formato de pesos | safetensors (repo de 3,4 GB; librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de lightonai/LightOnOCR-3-0.8B, una arquitectura de tipo qwen3_5 para entrada imagen-texto y salida de texto. El entrenamiento consistio en un fine-tuning completo de todos los pesos durante 3 epocas con una tasa de aprendizaje de 2e-5 (la torre de vision a la mitad), con una pagina por paso de GPU en 4 GPUs y acumulacion de 2 pasos. El conjunto de entrenamiento consta de 83.547 paginas: 72.090 paginas de documentos tailandeses con objetivos Markdown/HTML y 11.457 paginas sinteticas con objetivos de cajas (el formato `grounding` del modelo base).
+El modelo parte de `lightonai/LightOnOCR-3-0.8B`, un modelo multimodal de tipo image-text-to-text con arquitectura `qwen3_5` que combina una torre de visión con un decodificador de lenguaje y dispone de una ruta rápida de atención lineal activable instalando `flash-linear-attention`. El fine-tuning fue completo (todos los pesos), durante 3 épocas, con learning rate de 2e-5 (la torre de visión a la mitad), una página por paso de GPU en 4 GPU con acumulación de 2 pasos.
 
-Los objetivos se limpiaron antes del entrenamiento: los rellenos de puntos se acortaron a `...`, se eliminaron los atributos de estilo en linea de las etiquetas de tabla, se quitaron caracteres invisibles y se descartaron dos fuentes de baja calidad. Los pesos publicados son una mezcla del 70% de los pesos afinados y el 30% de los pesos base (promedio simple), combinacion que puntuo mejor en tablas que los pesos afinados solos. El prompt `grounding` del modelo base formo parte del entrenamiento solo con paginas sinteticas, aunque la salida de cajas no se ha evaluado para este modelo.
-
-Una innovacion practica destacable es el uso de `flash-linear-attention`, que habilita la ruta rapida de la arquitectura base. Ademas, el script incluido aplica un guardia de bucle durante la decodificacion que prohibe el token que continuaria una secuencia repetitiva, problema que aparece en paginas con lineas de puntos guia o tablas largas.
+El conjunto de entrenamiento consta de 83.547 páginas: 72.090 páginas de documentos tailandeses con objetivos Markdown/HTML y 11.457 páginas sintéticas con objetivos de cajas (formato `grounding` del modelo base). Los objetivos se limpiaron antes del entrenamiento: se acortaron los rellenos de puntos (dot leaders) a `...`, se eliminaron atributos de estilo en línea de las etiquetas de tabla, se quitaron caracteres invisibles y se descartaron dos fuentes de baja calidad. Los pesos publicados son una media simple del 70% de los pesos fine-tuned y el 30% de los pesos base, mezcla que obtuvo mejor puntuación en tablas que el fine-tuned puro. El prompt `grounding` del modelo base se incluyó en el entrenamiento solo para páginas sintéticas, pero la salida de cajas no se ha evaluado en este modelo.
 
 ## Capacidades
 
-- OCR de documentos tailandeses: lee una imagen de pagina (escaneo, foto o pagina PDF renderizada) y devuelve Markdown con el texto en orden de lectura.
-- Reconocimiento de tablas: genera tablas como HTML conservando las celdas combinadas.
-- Deteccion de encabezados y estructura del documento.
-- Mezcla de tailandes e ingles en el mismo documento.
-- Normalizacion de caracteres tailandeses, incluida la conversion de sara am al caracter unico.
-- Guardia de bucle integrada en el script de inferencia para evitar repeticiones degeneradas.
-- Capacidad de grounding (cajas delimitadoras) heredada del modelo base, aunque no evaluada en este fine-tuning.
-- Decodificacion greedy con `use_cache=True` y plantilla de chat con las etiquetas think desactivadas y turno de usuario solo con imagen.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- OCR de una página por inferencia: extrae texto en orden de lectura, encabezados y estructura de documento.
+- Reconocimiento de tablas con salida en HTML, conservando celdas combinadas (merged cells).
+- Parseo de documentos tailandeses con inglés intercalado (documentos bilingües th/en).
+- Salida directa en Markdown, lista para pipelines de extracción y conversión documental.
+- Modo conversacional mediante plantilla de chat, con `enable_thinking=False` y turno de usuario solo con imagen (sin prompt de texto) en la configuración evaluada.
+- Guardia contra bucles de repetición integrado en el script de referencia (`thai_ocr.py`), que prohíbe el token que continuaría un ciclo repetitivo.
+- Normalización de caracteres tailandeses: unificación de sara am (ำ) en un único carácter.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- La salida de cajas delimitadoras (`grounding`) no está evaluada en este modelo; para cajas se recomienda el modelo hermano.
 
 ## Casos de uso
 
-- Digitalizacion masiva de archivos administrativos tailandeses: el modelo convierte lotes de escaneos en Markdown estructurado listo para indexar en un motor de busqueda o base de datos documental, gracias a su salida en orden de lectura y a la conservacion de encabezados.
-- Extraccion de tablas financieras y contables: al devolver tablas en HTML con celdas combinadas, permite reconstruir balances y facturas tailandesas en hojas de calculo o bases de datos relacionales sin perder la estructura.
-- Procesamiento de facturas y recibos: integrado en un pipeline de cuentas por pagar, extrae lineas de concepto, importes e impuestos de documentos tailandeses escaneados para su validacion automatica.
-- Construccion de corpus para entrenamiento de modelos: genera texto limpio y normalizado (sara am unificado, rellenos colapsados) a partir de PDF renderizados, util para crear datasets de PLN en tailandes.
-- Digitalizacion de documentacion regulatoria y legal: paginas con texto denso y tablas de referencia se convierten en Markdown navegable para sistemas de gestion documental o de consulta interna.
-- Accesibilidad y lectura asistida: conversion de imagenes de documentos a texto estructurado que puede reproducirse con lectores de pantalla o traducirse posteriormente.
-- Automatizacion de back office con GPU de consumo: al tratarse de un modelo de 0,85B, puede desplegarse en una unica GPU consumer para procesar colas de documentos sin depender de infraestructura de centro de datos.
+- Digitalización de archivos administrativos tailandeses: el modelo convierte escaneos de expedientes y formularios en Markdown estructurado, manteniendo encabezados y orden de lectura, lo que facilita la indexación posterior en sistemas de búsqueda documental.
+- Extracción de tablas de documentos financieros y contables: al devolver tablas en HTML con celdas combinadas preservadas, permite reconstruir balances, facturas y estados de cuenta tailandeses sin post-procesado manual de la estructura.
+- Pipeline de conversión PDF a Markdown en producción: renderizando cada página de PDF a imagen y pasándola por el modelo, se obtiene texto y tablas listos para alimentar un RAG o un almacén de conocimiento, con detección de páginas truncadas mediante el campo `truncated` del script de referencia.
+- Procesamiento de documentos bilingües th/en: contratos, manuales y normativas que mezclan tailandés e inglés se procesan en una sola pasada sin cambiar de modelo ni de idioma.
+- Automatización de back-office en banca y seguros: extracción de datos de pólizas, recibos y formularios escaneados con tablas de importes, usando el guardia de bucles para evitar fallos en documentos con rellenos de puntos o tablas largas.
+- Digitalización de material de archivo histórico con escaneos de baja resolución: el reescalado a 1.540 px del lado mayor en `thai_ocr.py` eleva la precisión media de texto de 77,0 a 90,0 en ThaiOCRBench y reduce las páginas con puntuación inferior a 50 de 32/211 a 6/211, lo que lo hace apto para fondos heterogéneos.
+- Evaluación comparativa de sistemas OCR en tailandés: los scripts y conjuntos de evaluación (SEA-DocBench, ThaiOCRBench, Pathumma DocBench/TableBench) permiten usarlo como referencia en estudios de calidad de OCR tailandés.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluacion del autor sobre cuatro conjuntos de prueba tailandeses. La puntuacion de texto es 100 x (1 - distancia de edicion total / caracteres de referencia totales) con las tablas eliminadas de ambos lados. La puntuacion de tabla es TEDS. Mayor es mejor.
+Resultados publicados en la model card (puntuaciones del equipo de NECTEC con sus propios scripts, no oficiales de los benchmarks; mayores es mejor):
 
-| Conjunto de prueba | Metrica | Tamano | Este modelo | Pathumma-vision-3.1.0 | OpenThai2.2-OCR-Markdown |
+| Conjunto de test | Metrica | Tamano | Este modelo | Pathumma-vision-3.1.0 | OpenThai2.2-OCR-Markdown |
 |---|---|---|---|---|---|
+| SEA-DocBench (Thai) | texto | 1.405 paginas | 88,7 | **89,6** | 88,7 |
 | ThaiOCRBench, document parsing | texto | 211 paginas | 88,9 | **91,3** | 88,8 |
-| ThaiOCRBench, document parsing | tabla | 144 tablas | **79,8** | 78,2 | 73,9 |
-| ThaiOCRBench, tables | tabla | 217 tablas | 71,5 | **74,3** | 70,8 |
+| ThaiOCRBench, document parsing | tabla (TEDS) | 144 tablas | **79,8** | 78,2 | 73,9 |
+| ThaiOCRBench, tables | tabla (TEDS) | 217 tablas | 71,5 | **74,3** | 70,8 |
 | Pathumma DocBench | texto | 299 paginas | 93,8 | **95,4** | 95,0 |
-| Pathumma TableBench | tabla | 360 tablas | 81,6 | **83,9** | 79,4 |
+| Pathumma TableBench | tabla (TEDS) | 360 tablas | 81,6 | **83,9** | 79,4 |
 
-El autor advierte de que estas cifras no son las oficiales de los benchmarks y no son comparables con numeros publicados, incluidos los de la model card del modelo base. El aumento de imagen pequena a 1.540 pixeles elevo la precision media de texto por pagina de 77,0 a 90,0 en ThaiOCRBench document parsing y redujo las paginas con puntuacion inferior a 50 de 32 de 211 a 6.
+Definiciones de métrica: la puntuación de texto es 100 x (1 - distancia de edición total / caracteres de referencia totales) sobre el conjunto completo, con las tablas eliminadas de ambos lados y la distancia de cada página limitada a la longitud de su referencia. La puntuación de tabla es TEDS (implementación de ThaiOCRBench), con mejor emparejamiento uno a uno entre tablas predichas y de referencia por página, ponderado por número de celdas; una tabla de referencia sin emparejamiento puntúa 0.
+
+Antes del cálculo se normalizan de forma idéntica para todos los modelos y referencias: sara am unificado en un carácter, rellenos de puntos colapsados a `...`, símbolos de casilla unificados, y se excluye una página de Pathumma DocBench con referencia corrupta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en safetensors de ~0,85B en precision completa, el modelo ocupa alrededor de 1,7 GB en fp16; el repo completo pesa 3,4 GB. En cuantizacion de 8 bits o 4 bits cabria holgadamente en GPU de 8 GB o menos, aunque el autor no publica pesos cuantizados.
-- GPU recomendadas: el autor midio en una A100 con transformers estandar, con un tiempo de 15 a 35 segundos por pagina (mas en tablas densas). Tambien es viable en RTX 4090, RTX 3090 y GPUs consumer de gama media-alta.
-- Cabe en GPU de consumo: si, dado el tamano de 0,85B; una RTX 3060 de 12 GB o superior es suficiente en fp16.
-- Opciones de despliegue: transformers >=5.19 con el script `thai_ocr.py` incluido; se recomienda instalar `flash-linear-attention` para activar la ruta rapida de la arquitectura base. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 15 a 35 segundos por pagina en una A100 con transformers; no se proporcionan cifras de throughput por lote ni en otras GPUs.
+- VRAM estimada para inferencia: no disponible de forma explícita en la documentación; con 0,9B parámetros en safetensors el peso en fp16 ronda los 1,7 GB, más el coste de la torre de visión y las activaciones de imagen de hasta 2.048 px de lado mayor.
+- GPU recomendadas: la model card reporta mediciones en una A100; no se documentan pruebas en otras GPU.
+- GPU de consumo: no se documenta si cabe en RTX 4090 u otras GPU de consumo; por tamaño de parámetros es plausible, pero no hay datos publicados.
+- Opciones de despliegue: `transformers` (>=5.19) con `torch` y `pillow`, usando el script `thai_ocr.py` del repositorio; se recomienda instalar `flash-linear-attention` para activar la ruta rápida de la arquitectura base. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 15 a 35 segundos por página en una A100 con `transformers` estándar, más tiempo en tablas densas; mediciones realizadas con `flash-linear-attention` instalado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de salida | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / salida | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Pathumma-vision-3.1.0-LightOnOCR (este) | ~0,85B | 8.192 tokens | OCR tailandes, Markdown + tablas HTML | Apache-2.0 | Hugging Face |
-| Pathumma-vision-3.1.0 | no disponible | no disponible | OCR tailandes, Markdown + cajas por bloque; 2-4x mas rapido | no disponible | Hugging Face |
-| OpenThai2.2-OCR-Markdown | no disponible | no disponible | OCR tailandes a Markdown | no disponible | no disponible |
-| lightonai/LightOnOCR-3-0.8B (base) | ~0,9B | no disponible | OCR generalista | no disponible | Hugging Face |
-
-Frente a su hermano Pathumma-vision-3.1.0, este modelo gana en la metrica de tabla de ThaiOCRBench document parsing (79,8 frente a 78,2) pero pierde en el resto de pruebas y es entre 2 y 4 veces mas lento. Frente a OpenThai2.2-OCR-Markdown, supera en todas las metricas de tabla y queda practicamente empatado o ligeramente por debajo en texto.
+| Pathumma-vision-3.1.0-LightOnOCR (este) | 0,9B | 8.192 tokens nuevos por pagina | Apache-2.0 | Hugging Face (nectec) | Mejor TEDS en ThaiOCRBench document parsing (79,8); sin cajas evaluadas |
+| Pathumma-vision-3.1.0 (hermano) | No disponible | No disponible | No disponible | Hugging Face (nectec) | Mismo dato de entrenamiento, base distinta; puntúa más alto en la mayoría de tests, 2 a 4 veces más rápido y devuelve cajas por bloque |
+| OpenThai2.2-OCR-Markdown | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada | Inferior en TEDS en las cuatro pruebas de tabla; competitivo en texto (88,7 en SEA-DocBench) |
+| lightonai/LightOnOCR-3-0.8B (base) | 0,9B | No disponible | No disponible en la informacion proporcionada | Hugging Face (lightonai) | Modelo base del fine-tuning; soporta formato `grounding` con cajas |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion en imagenes pequenas: si el lado mayor de la pagina esta por debajo de 1.540 pixeles, el modelo puede malinterpretar e inventar texto; es imprescindible ampliar la imagen antes de la inferencia.
-- Bucles de repeticion: en paginas con lineas de puntos guia o tablas largas puede repetir una secuencia corta hasta agotar el limite de tokens; el script incluye un guardia de bucle que debe mantenerse activo.
-- Truncamiento: las paginas que superan los 8.192 tokens de salida se truncan, lo que puede perder contenido en documentos muy densos.
-- Cobertura limitada de idiomas: solo tailandes con ingles mezclado; no es un modelo OCR multilingue general.
-- Salida de cajas no evaluada: aunque el entrenamiento incluyo el formato `grounding`, la salida de cajas delimitadoras no se ha evaluado para este modelo; para cajas se recomienda el modelo hermano.
-- Sesgos: no se documentan sesgos especificos, pero al entrenarse sobre documentos tailandeses puede tener un rendimiento inferior en otros dominios o variantes regionales.
-- Licencia Apache-2.0: permite uso comercial, pero se heredan las condiciones del modelo base lightonai/LightOnOCR-3-0.8B, cuyos terminos conviene revisar.
-- Benchmarks no oficiales: las cifras de evaluacion son internas del autor y no comparables con resultados publicados de otros modelos.
-- Normalizacion obligatoria: si no se usa `thai_ocr.py`, hay que aplicar `text.replace("ํา", "ำ")` para unificar sara am.
-- Dependencia de transformers >=5.19: versiones anteriores pueden no cargar el modelo correctamente.
+- Sesgos conocidos: no se documentan sesgos específicos; el entrenamiento se centra en documentos tailandeses, por lo que el rendimiento fuera de ese dominio no está caracterizado.
+- Riesgo de alucinación: la model card advierte explícitamente que en escaneos pequeños el modelo "misreads and invents text" si no se reescala la imagen; el reescalado a 1.540 px del lado mayor es obligatorio en la práctica.
+- Bucles de repetición: en páginas con rellenos de puntos o tablas largas el modelo puede repetir una secuencia corta hasta agotar el límite de tokens; el guardia de bucles de `thai_ocr.py` es necesario y todas las puntuaciones publicadas se midieron con él activo.
+- Límite de salida: 8.192 tokens nuevos por página; las páginas que lo alcanzan se marcan con `truncated=True` y pueden quedar incompletas.
+- Normalización de caracteres: si se invoca el modelo fuera de `thai_ocr.py` hay que aplicar `text.replace("ํา", "ำ")` para unificar sara am; de lo contrario las métricas y la calidad del texto se degradan.
+- Salida de cajas no evaluada: el prompt `grounding` se entrenó solo con páginas sintéticas y no se ha evaluado; para cajas se recomienda el modelo hermano.
+- Idiomas: solo tailandés con inglés intercalado; no hay soporte documentado para otros idiomas.
+- Licencia: Apache-2.0, permisiva para uso comercial, con las obligaciones estándar de atribución y aviso de licencia.
+- Benchmarks no oficiales: las puntuaciones son del equipo de NECTEC con sus propios scripts y no son comparables con resultados oficiales de los benchmarks; además, la model card está truncada en la sección de evaluación, por lo que puede faltar información sobre la comparabilidad.
+- Despliegue: no se documentan cuantizaciones ni soporte en motores de inferencia de alto rendimiento (vLLM, TGI); el único camino validado es `transformers` con el script del repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nectec/Pathumma-vision-3.1.0-LightOnOCR
 - Modelo base: https://huggingface.co/lightonai/LightOnOCR-3-0.8B
 - Modelo hermano: https://huggingface.co/nectec/Pathumma-vision-3.1.0
-- Script de inferencia: `thai_ocr.py` incluido en el repositorio del modelo
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Script de inferencia incluido en el repo: `thai_ocr.py` (descargable desde el repositorio de Hugging Face del modelo)
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios adicionales ni demos.

@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Arkon Engine 0.1 Max es un motor de ajedrez neuronal desarrollado por AlpinaAI y publicado en Hugging Face bajo la cuenta Convergent-ch. No es un modelo de lenguaje: es una red neuronal entrenada desde cero para jugar al ajedrez sobre un tablero estándar, que predice simultáneamente una política de movimientos (policy) y una evaluación de la posición (value). El checkpoint publicado contiene 20.220.242 parámetros en precisión FP32 y ocupa unos 0,2 GB.
+Arkon Engine 0.1 Max es un motor de ajedrez neuronal desarrollado por AlpinaAI (publicado bajo la organizacion Convergent-ch en Hugging Face). No es un modelo de lenguaje: es una red neuronal entrenada desde inicializacion aleatoria que, dada una posicion de tablero de ajedrez estandar, predice una politica de movimientos (move policy) y un valor de posicion (position value). Cuenta con 20.202.322 parametros y se distribuye en formato safetensors (FP32) junto con un paquete de juego para navegador y un wrapper UCI.
 
-El modelo se entrenó sobre 600.000 posiciones distintas (539.339 para entrenamiento y 60.661 reservadas por partida para validación), combinando etiquetas generadas por Stockfish 18 con posiciones de mate generadas sintéticamente. Se ejecutaron 24 épocas y se liberó el checkpoint de la época 4, la de menor pérdida de validación. La relevancia del modelo reside en su carácter de motor neuronal autocontenido y ligero: puede jugar contra un humano en el navegador, operar como motor UCI en interfaces de ajedrez y disputar partidas contra Stockfish, todo con dependencias mínimas y sin requerir el propio Stockfish para el juego local.
+Su relevancia radica en que es un ejemplo de entrenamiento from-scratch para un dominio acotado (ajedrez) con supervision de Stockfish 18 combinada con posiciones de mate generadas. El checkpoint publicado proviene de la epoca 4 de 24, seleccionada por menor perdida de validacion. El modelo se presenta como la variante "Max" de la familia Arkon 0.1, con mejoras medibles frente a Arkon 0.1 Pro en duelo directo y en tareas de mate en uno y mate en dos.
 
-La ficha se basa exclusivamente en la model card y en los metadatos del repositorio. No hay información publicada sobre licencia, idiomas ni pipeline, y el número de descargas y likes registrados es cero en el momento de la consulta.
+La ficha se centra en lo que la model card documenta; muchos datos propios de fichas de LLM (idiomas, contexto, cuantizacion) no aplican o no estan disponibles para este tipo de modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para ajedrez (policy + value); tipo exacto de capas no disponible |
-| Parametros totales | 20.220.242 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada = posicion de ajedrez) |
+| Arquitectura | Red neuronal para ajedrez (predice politica de movimientos y valor de posicion); arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | 20.202.322 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; la entrada es una posicion de tablero) |
 | Tipos de cuantizacion | no disponible (checkpoint publicado en FP32) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no aplica / no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (arkon-0.1-max.safetensors) y paquete de juego en ZIP |
+| Formato de pesos | safetensors (`arkon-0.1-max.safetensors`), mas paquete de juego en ZIP |
+
+Datos adicionales del Hub: tamano del repositorio 0.2 GB, creado el 2026-11-14, actualizado el 2026-11-30, 0 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-La model card describe una red neuronal que, dada una posición de ajedrez estándar, produce dos salidas: una política de movimientos y un valor de posición. No se detalla la topología interna (número de capas, canales, tipo de bloques residuales ni representación de entrada), por lo que ese extremo queda como no disponible. El entrenamiento partió de inicialización aleatoria, sin destilación de pesos preexistentes, y utilizó 600.000 posiciones distintas: 539.339 para entrenamiento y 60.661 para validación, separadas por partida para evitar fugas de información entre conjuntos.
+La model card describe una red neuronal que opera sobre un tablero de ajedrez estandar y produce dos salidas: una politica de movimientos y una estimacion de valor de la posicion. No se detalla en la informacion proporcionada el tipo concreto de capas (por ejemplo, si usa convoluciones, atencion o un esquema residual), por lo que ese dato queda como no disponible. Los pesos se entrenaron desde inicializacion aleatoria, sin preentrenamiento en otro dominio.
 
-Las etiquetas provienen de Stockfish 18, complementadas con posiciones de mate generadas. El entrenamiento duró 24 épocas y el checkpoint liberado corresponde a la época 4, seleccionada por presentar la menor pérdida de validación; esto sugiere un sobreajuste temprano en épocas posteriores. El buscador integrado es una búsqueda de profundidad iterativa de tipo corto, compartida entre las variantes Max y Pro en las evaluaciones comparativas. No se documentan técnicas como decodificación especulativa, atención lineal ni esquemas de RLHF/DPO, que en este dominio no aplican.
+El dataset contiene 600.000 posiciones distintas, de las cuales 539.339 se usaron para entrenamiento y 60.661 se reservaron para validacion separadas por partida. Las etiquetas combinan salidas de Stockfish 18 con posiciones de mate generadas. El entrenamiento duro 24 epocas y el checkpoint FP32 publicado corresponde a la epoca 4, la de menor perdida de validacion. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa; el motor incluye una busqueda con profundizacion iterativa (iterative deepening) para el modo de duelo con tiempo por jugada.
 
 ## Capacidades
 
-- Predicción de política de movimientos legales sobre un tablero de ajedrez estándar.
-- Evaluación de posición mediante una cabeza de valor.
-- Juego local contra un humano desde el navegador, en CPU y sin Stockfish.
-- Operación como motor UCI, utilizable desde interfaces gráficas de ajedrez compatibles.
-- Consulta puntual de movimiento a partir de una posición en notación FEN mediante `python arkon.py move "<FEN>"`.
-- Búsqueda de profundidad iterativa con límite de tiempo configurable (`--search-seconds`).
-- Duelos automáticos contra Stockfish cuando se define la variable `ARKON_STOCKFISH`, con cinco segundos por movimiento por defecto en modo `max`.
-- Resolución de mates en un movimiento y en dos movimientos a nivel de política de primer movimiento (ver benchmarks).
-
-No dispone de tool calling, capacidades multimodales, audio, visión ni modo de razonamiento textual, al no ser un modelo de lenguaje.
+- Prediccion de politica de movimientos en posiciones de ajedrez estandar.
+- Estimacion de valor de posicion (evaluacion).
+- Juego interactivo en navegador mediante un tablero local servido en `http://127.0.0.1:8793/` (el jugador lleva blancas; se selecciona pieza y destino).
+- Integracion con interfaces graficas de ajedrez mediante protocolo UCI (`python arkon.py uci`).
+- Consulta puntual de movimiento para una posicion dada en formato FEN (`python arkon.py move "<FEN>"`).
+- Duelos opcionales contra Stockfish mediante la variable de entorno `ARKON_STOCKFISH` y los modos `/?match=1` y `/?match=max`.
+- Busqueda con profundizacion iterativa en el modo `max` (requiere PyTorch con CUDA), con limite de tiempo por jugada configurable (`--search-seconds`, 5 segundos por defecto).
+- Ejecucion en CPU para el juego local en navegador, sin necesidad de Stockfish.
+- No dispone de generacion de texto, codigo, vision, audio, tool calling ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Juego casual en navegador: el paquete `Arkon-Engine-0.1-Max-play.zip` levanta un servidor local en `http://127.0.0.1:8793/` donde el usuario juega con blancas seleccionando pieza y destino; funciona en CPU y sin conexión tras instalar dependencias, lo que lo hace adecuado para demostraciones y entornos sin GPU.
-- Integración en interfaces UCI: configurando el comando `python arkon.py uci` desde la carpeta extraída, el motor queda disponible en cualquier GUI de ajedrez que hable UCI, útil para análisis de partidas y entrenamiento personal.
-- Análisis puntual de posiciones: `python arkon.py move "<FEN>"` devuelve un movimiento para una posición concreta, aprovechable en scripts de revisión de partidas o en pipelines de anotación de bases de datos de ajedrez.
-- Evaluación comparativa de motores: el modo `/?match=max` con Stockfish instalado permite disputar duelos automáticos con cinco segundos por movimiento, sirviendo como banco de pruebas para medir la fuerza relativa del modelo frente a un motor clásico.
-- Entrenamiento de mates: la política resuelve mates en uno y en dos con tasas medidas (97/113 y 21/37), por lo que puede emplearse como generador de ejercicios de táctica o como validador de problemas de mate.
-- Prototipado de motores neuronales ligeros: al ocupar 0,2 GB y 20,2 millones de parámetros, el checkpoint es viable como base para experimentos de fine-tuning o para estudiar el comportamiento de una red policy-value entrenada desde cero en un entorno de recursos limitados.
-- Demostraciones educativas de ajedrez por computadora: el paquete incluye tablero, ilustraciones de piezas y pesos, lo que permite montar una sesión divulgativa sobre motores neuronales sin infraestructura adicional.
+- Juego interactivo en local: el paquete ZIP incluye pesos, tablero de navegador y arte de piezas; el usuario ejecuta `python play.py --open` y juega contra el motor en CPU sin conexion una vez instaladas las dependencias.
+- Integracion en interfaces graficas de ajedrez: configurando el comando `python arkon.py uci` como motor UCI, el modelo puede usarse como oponente o analizador en GUIs compatibles con UCI.
+- Analisis de posiciones concretas: mediante `python arkon.py move "<FEN>"` se obtiene un movimiento sugerido para una posicion dada, util en scripts de analisis por lotes.
+- Evaluacion comparativa de motores: el modo de duelo contra Stockfish (`/?match=1` y `/?match=max`) permite medir el rendimiento relativo del motor frente a un referente clasico bajo condiciones controladas de tiempo.
+- Investigacion en aprendizaje supervisado de ajedrez: el dataset de 600.000 posiciones y los informes `evaluation.json` y `training-report.json` sirven para reproducir o comparar curvas de entrenamiento por epoca.
+- Benchmark de tareas tacticas: las puntuaciones de mate en uno (97/113) y mate en dos (21/37) permiten usar el modelo como referencia en pruebas de resolucion tactica de primer movimiento.
+- Demostraciones educativas: el despliegue en navegador con servidor local facilita mostrar el funcionamiento de un motor neuronal en charlas o clases sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Arkon 0.1 Max | Arkon 0.1 Pro |
-|---|---|---|
-| Partidas ganadas (12 aperturas pareadas, colores invertidos) | 22 | no disponible (2 empates en el cómputo global) |
-| Empates | 2 | no disponible |
-| Mate en uno resuelto (política de primer movimiento) | 97 de 113 | 81 de 113 |
-| Mate en dos resuelto (política de primer movimiento) | 21 de 37 | 10 de 37 |
+Los datos disponibles son evaluaciones internas del autor, no benchmarks estandar de la literatura:
 
-Los resultados corresponden a la evaluación publicada por el autor y están acotados a ese protocolo concreto: misma búsqueda corta para ambos motores y aperturas pareadas con colores invertidos. No se han publicado resultados de benchmarks estándar de ajedrez (Elo, CCRL, TCEC) en la información disponible.
+| Evaluacion | Arkon Engine 0.1 Max | Arkon 0.1 Pro |
+|---|---|---|
+| Duelo directo (12 aperturas emparejadas, colores invertidos, misma busqueda corta) | 22 victorias, 2 tablas | derrotas y tablas correspondientes |
+| Mate en uno (primer movimiento de la politica) | 97 de 113 | 81 de 113 |
+| Mate en dos (primer movimiento de la politica) | 21 de 37 | 10 de 37 |
+
+No se han publicado resultados de benchmarks estandar (por ejemplo, Elo frente a Stockfish, MMLU, HumanEval o GSM8K) en la informacion disponible. Los resultados anteriores son especificos de la evaluacion del autor; los detalles estan en `evaluation.json` y `training-report.json`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 20,2 millones de parámetros en FP32 el checkpoint ronda los 80 MB de pesos, por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: no se especifican modelos concretos; el autor menciona que el modo `max` con búsqueda iterativa requiere una instalación de PyTorch con soporte CUDA.
-- GPU de consumo: por tamaño, el modelo cabe con holgura en cualquier GPU de consumo moderna; no se publican requisitos mínimos ni pruebas por modelo.
-- Despliegue: ejecución local con Python 3.10 o superior y dependencias del paquete; servidor HTTP local para el tablero; modo UCI mediante `python arkon.py uci`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; el juego local funciona en CPU y los duelos con Stockfish usan cinco segundos por movimiento por defecto en modo `max`.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 20,2 millones de parametros en FP32, el peso del modelo ronda los 80 MB, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: no se especifican. El modo de duelo `max` con profundizacion iterativa requiere una instalacion de PyTorch con CUDA; el juego en navegador funciona en CPU.
+- Cabe en GPU de consumo: si, con margen amplio, dado el tamano del modelo; no se indican modelos concretos (RTX 4090, etc.) en la informacion disponible.
+- Opciones de despliegue: paquete de juego local con servidor en Python (`play.py`), wrapper UCI (`arkon.py uci`), consulta por FEN (`arkon.py move`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El modo `max` fija por defecto 5 segundos por jugada, configurable con `--search-seconds`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arkon Engine 0.1 Max | 20.220.242 | no aplica | 22 victorias y 2 empates frente a Arkon 0.1 Pro; mates 97/113 y 21/37 | no disponible | Hugging Face, pesos safetensors y paquete de juego |
-| Arkon Engine 0.1 Pro | no disponible | no aplica | 81/113 en mate en uno y 10/37 en mate en dos | no disponible | Referenciado en la model card de Max |
-| Stockfish 18 | no disponible (motor clásico, no red neuronal publicada como checkpoint) | no aplica | Usado como fuente de etiquetas y como rival en duelos | no disponible en la información | Distribución oficial en stockfishchess.org |
+| Arkon Engine 0.1 Max | 20.202.322 | no aplica (entrada de tablero) | 22-2 en duelo vs Pro; 97/113 mate en uno | no disponible | Hugging Face (Convergent-ch) |
+| Arkon 0.1 Pro | no disponible | no aplica | 81/113 mate en uno; 10/37 mate en dos | no disponible | referenciado en la model card |
+| Stockfish 18 | no aplica (motor clasico) | no aplica | usado como fuente de etiquetas y como rival opcional | no disponible en la informacion | descarga desde stockfishchess.org |
 
-La comparación con motores neuronales de ajedrez de referencia (por ejemplo, Leela Chess Zero o variantes tipo AlphaZero) no está disponible en la información proporcionada.
+No se dispone de datos de otros motores neuronales comparables (por ejemplo, variantes tipo AlphaZero o Leela Chess Zero) en la informacion proporcionada, por lo que la comparativa se limita a los elementos citados en la model card.
 
 ## Limitaciones y advertencias
 
-- Fuerza limitada: el checkpoint liberado es el de la época 4 de 24, elegido por pérdida de validación; el resto del entrenamiento no se publicó, lo que sugiere que el modelo final puede estar por debajo de su techo de entrenamiento.
-- Búsqueda corta: tanto el rival del navegador como el motor UCI usan una búsqueda corta; el modo `max` con profundidad iterativa requiere CUDA y Stockfish para los duelos, de modo que la fuerza observada depende en buena medida del buscador y no solo de la red.
-- Resultados acotados: las cifras de mates y de duelos provienen de una evaluación con protocolo propio (aperturas pareadas, colores invertidos, mismo buscador); no equivalen a una clasificación Elo estándar ni a resultados de CCRL o TCEC.
-- Sesgos: no se documentan sesgos de estilo de juego, preferencias de apertura ni comportamiento en finales; no hay información al respecto.
-- Alucinación: no aplica en el sentido de generación de texto, pero la política puede seleccionar movimientos legales de calidad deficiente en posiciones fuera de la distribución de entrenamiento; no se publican análisis de calibración de la cabeza de valor.
-- Cobertura de datos: el entrenamiento se limita a 600.000 posiciones etiquetadas por Stockfish 18 más mates generados; no se detalla la diversidad de aperturas, finales ni tipos de posición, lo que deja abierta la generalización fuera de ese conjunto.
-- Licencia: no disponible; no puede confirmarse el uso comercial ni la redistribución de pesos, tablero o ilustraciones incluidos en el ZIP.
-- Idiomas y contexto: no aplica, al no ser un modelo de lenguaje; no hay soporte multilingüe ni ventana de contexto textual.
-- Dependencias: el juego local requiere Python 3.10 o superior y la instalación de `requirements.txt`; los duelos con Stockfish exigen una instalación aparte y la variable `ARKON_STOCKFISH` apuntando al ejecutable.
-- Estado del repositorio: cero descargas y cero likes en el momento de la consulta, sin señales de adopción por parte de la comunidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica en el sentido de LLM, pero la politica puede elegir movimientos suboptimos; en mate en dos solo acierta 21 de 37 posiciones.
+- Limitaciones de contexto o idioma: no aplica; el modelo opera sobre posiciones de ajedrez, no sobre texto.
+- Restricciones de licencia: la licencia no esta indicada en la informacion disponible, por lo que no puede confirmarse el uso comercial sin consultar al autor.
+- El checkpoint publicado es de la epoca 4 de 24 (la de menor perdida de validacion), no la ultima; el rendimiento puede diferir del de otras epocas no publicadas.
+- El modo de duelo `max` con profundizacion iterativa requiere PyTorch con CUDA; en CPU el comportamiento es el de la busqueda corta del oponente de navegador.
+- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, lo que indica una validacion externa limitada.
+- Los resultados de duelo y de mate provienen de evaluaciones del propio autor y no de benchmarks independientes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Arkon-Engine-0.1-Max
-- Pesos sueltos: https://huggingface.co/Convergent-ch/Arkon-Engine-0.1-Max/blob/main/arkon-0.1-max.safetensors
-- Paquete de juego: https://huggingface.co/Convergent-ch/Arkon-Engine-0.1-Max/resolve/main/Arkon-Engine-0.1-Max-play.zip
-- Evaluación: https://huggingface.co/Convergent-ch/Arkon-Engine-0.1-Max/blob/main/evaluation.json
-- Informe de entrenamiento: https://huggingface.co/Convergent-ch/Arkon-Engine-0.1-Max/blob/main/training-report.json
-- Stockfish (descarga): https://stockfishchess.org/download/
+- Paquete de juego (ZIP): https://huggingface.co/Convergent-ch/Arkon-Engine-0.1-Max/resolve/main/Arkon-Engine-0.1-Max-play.zip
+- Pesos safetensors: `arkon-0.1-max.safetensors` (en el repositorio)
+- Informe de evaluacion: `evaluation.json` (en el repositorio)
+- Informe de entrenamiento: `training-report.json` (en el repositorio)
+- Stockfish (rival opcional): https://stockfishchess.org/download/

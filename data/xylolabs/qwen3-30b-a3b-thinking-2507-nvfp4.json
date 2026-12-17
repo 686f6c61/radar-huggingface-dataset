@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Rethinking Yield Aggregation - by Henry Lau - Saturation",
+      "url": "https://saturation.substack.com/p/rethinking-yield-aggregation",
+      "snippet": "May 8, 2025 · Rebalancing yield bearing strategies across multiple protocols is usually done only occasionally and due to limited …Read more"
+    }
+  ]
 }

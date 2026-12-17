@@ -1,76 +1,83 @@
 # Vu74269/vietocr-animesub-finetune
 
 ## Resumen
+VietSubOCR es un modelo de reconocimiento óptico de caracteres (OCR) para vietnamita, obtenido mediante ajuste fino de VietOCR con la configuración `vgg_transformer`. Lo desarrolla el usuario Vu74269 y está especializado en la lectura de subtítulos incrustados (hardsub) en episodios de anime, con fuentes habitualmente blancas o amarillas y estilos variados de contorno y sombra. La arquitectura combina un extractor de características VGG con un Transformer para el reconocimiento de secuencias.
 
-El modelo `vietocr-animesub-finetune` es un sistema de reconocimiento óptico de caracteres (OCR) para texto vietnamita, desarrollado por el usuario Vu74269. Se trata de un fine-tuning del modelo base VietOCR, concretamente de la configuración `vgg_transformer`, que combina una red VGG como extractor de características visuales con un Transformer para el reconocimiento de secuencias. El modelo ha sido entrenado específicamente para reconocer subtítulos vietnamitas extraídos de imágenes de anime, lo que lo hace útil para tareas de subtitulado automático, indexación de vídeo y procesamiento de capturas.
+El modelo se entrenó sobre un conjunto de datos propio de 16.947 muestras (90 % entrenamiento, 10 % validación) y reporta una precisión de secuencia completa del 73,6 % y una precisión por carácter del 89,9 %. El repositorio ocupa aproximadamente 0,2 GB y se distribuye bajo licencia Apache 2.0.
 
-El modelo tiene un tamaño de repositorio de 0.2 GB y se distribuye bajo licencia Apache 2.0, lo que permite su uso comercial sin restricciones adicionales. Está entrenado exclusivamente para el idioma vietnamita. Aunque el modelo no publica el número total de parámetros, su arquitectura ligera (VGG + Transformer) y el tamaño del repositorio sugieren que es un modelo de dimensiones moderadas, adecuado para despliegue en entornos con recursos limitados. Las métricas de evaluación publicadas indican una precisión del 73.6% a nivel de secuencia completa y del 89.9% a nivel de carácter, lo que refleja un rendimiento aceptable para su dominio específico.
+Es relevante como ejemplo de ajuste fino de bajo coste de un pipeline OCR existente a un dominio muy concreto (tipografía de fansub), aunque el propio autor marca esta versión como obsoleta y remite a una versión v2.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | VGG (extractor de características) + Transformer (reconocimiento de secuencias) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo OCR, no procesa texto de entrada) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | vietnamita (vi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (probablemente PyTorch, no confirmado) |
+| Formato de pesos | no disponible (framework PyTorch / VietOCR) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la configuración `vgg_transformer` de VietOCR: una red convolucional VGG actúa como backbone de extracción de características visuales y un Transformer decodifica la secuencia de caracteres reconocidos. Es un esquema encoder-decoder típico de OCR de texto en escena, sin mecanismos de atención lineal ni decodificación especulativa documentados.
 
-El modelo se basa en la arquitectura VietOCR `vgg_transformer`. La parte visual emplea una red VGG para extraer características de las imágenes de entrada, que posteriormente son procesadas por un Transformer para generar la secuencia de caracteres reconocidos. Este enfoque es estándar en OCR de escenas naturales y documentos, y permite manejar variaciones de fuente, tamaño y fondo dentro de ciertos límites.
-
-El entrenamiento se realizó sobre un conjunto de datos personalizado compuesto por imágenes de subtítulos vietnamitas extraídos de anime. Se ejecutaron 10.000 iteraciones con una división de entrenamiento/validación del 90%/10%. La validación se realizó cada 1.000 iteraciones sobre 1.000 muestras. No se menciona el uso de técnicas de refuerzo como RLHF o DPO, ni la cantidad total de datos utilizados. Tampoco se especifica el optimizador, la tasa de aprendizaje ni otras hiperparametros.
+El ajuste fino se realizó con PyTorch y VietOCR sobre 16.947 imágenes extraídas de episodios de anime con subtítulos incrustados, divididas en 90 % de entrenamiento y 10 % de validación. No se documenta el número de tokens, la composición detallada del dataset ni si se aplicó RLHF o DPO (en OCR no es habitual). El autor advierte que el conjunto de datos es pequeño y contiene algunos errores de etiquetado.
 
 ## Capacidades
-
-- Reconocimiento de texto vietnamita en imágenes, con especialización en subtítulos de anime.
-- Extracción de secuencias de caracteres completas a partir de capturas de vídeo o imágenes estáticas.
-- Manejo de variaciones moderadas de fuente, tamaño y color de fondo dentro del dominio de subtítulos.
-- Funciona como componente OCR autónomo, integrable en pipelines de procesamiento de vídeo o imágenes.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades generativas, al ser un modelo puramente discriminativo para OCR.
-- Capacidad multilingüe limitada: únicamente vietnamita.
+- Reconocimiento de texto vietnamita en imágenes, orientado a subtítulos incrustados en vídeo.
+- Manejo de tipografías habituales de fansub, principalmente en blanco o amarillo, con distintos estilos de contorno y sombra.
+- Salida de secuencia de caracteres mediante decodificación Transformer.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la lectura de imagen a texto.
+- Capacidad multilingüe limitada al vietnamita.
 
 ## Casos de uso
-
-- Extracción automática de subtítulos de anime: el modelo puede procesar fotogramas de vídeo para obtener el texto de los subtítulos, facilitando la creación de archivos de subtítulos (SRT) o la traducción automática posterior.
-- Indexación y búsqueda de vídeos: al transcribir los subtítulos, se pueden generar metadatos textuales que permitan buscar escenas concretas por su diálogo.
-- Generación de bases de datos de citas o frases: a partir de series de anime, se pueden extraer diálogos para compilar colecciones de frases célebres.
-- Verificación de subtítulos existentes: comparar el texto reconocido con subtítulos manuales para detectar errores o discrepancias.
-- Automatización de tareas de moderación de contenido: detectar texto inapropiado o sensible en capturas de anime antes de su publicación.
-- Investigación académica en OCR de dominios específicos: servir como punto de partida para fine-tuning en otros estilos de subtítulos o idiomas similares.
+- Digitalización de archivos de anime con subtítulos incrustados: el modelo convierte los hardsub en texto plano para generar pistas SRT o archivos de subtítulos editables, aprovechando que fue entrenado específicamente con ese tipo de tipografía.
+- Indexación y búsqueda de contenido en vídeo: extraer el texto de fotogramas muestreados permite construir un índice de diálogos y habilitar búsqueda por palabras clave en una biblioteca de episodios.
+- Traducción automática de fansubs: el texto reconocido se pasa a un traductor vietnamita-castellano o vietnamita-inglés como paso previo a la generación de subtítulos traducidos.
+- Control de calidad de subtítulos existentes: comparar el texto OCR con la pista de subtítulos oficial para detectar discrepancias o errores de sincronización.
+- Extracción de metadatos y rótulos: reconocer cartelas, títulos de episodio o avisos en pantalla para catalogar automáticamente una colección.
+- Investigación en OCR de dominio específico: servir como punto de partida para ajustes finos en otros idiomas o estilos tipográficos, dado su tamaño reducido (0,2 GB) y licencia permisiva.
+- Prototipado en entornos con recursos limitados: al ser un modelo pequeño basado en VGG + Transformer, puede ejecutarse en CPU o en GPU de gama media para pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-El autor proporciona dos métricas de evaluación, obtenidas sobre el conjunto de validación (1.000 muestras):
-
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Full Sequence Accuracy | 73.6% |
-| Per Character Accuracy | 89.9% |
+| Precisión de secuencia completa | 73,6 % |
+| Precisión por carácter | 89,9 % |
 
-No se han publicado resultados comparativos con otros modelos OCR en la información disponible.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
-
-No se dispone de información oficial sobre requisitos de hardware. Dado el tamaño del repositorio (0.2 GB) y la arquitectura VGG + Transformer, es razonable estimar que el modelo puede ejecutarse en CPU con un consumo de memoria inferior a 1 GB, aunque no hay datos confirmados. Para inferencia en GPU, cualquier tarjeta con al menos 2 GB de VRAM sería suficiente, pero esta cifra es especulativa. No se mencionan opciones de despliegue específicas (vLLM, llama.cpp, etc.), pero al ser un modelo PyTorch probablemente pueda servirse con frameworks de OCR como PaddleOCR o Tesseract con adaptadores, o mediante una API personalizada.
+- VRAM estimada para inferencia: no disponible en la model card; por el tamaño del repositorio (0,2 GB) y la arquitectura VGG + Transformer, es previsible que quepa en GPUs consumer de gama media, aunque no se confirma.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: no confirmada explícitamente; el tamaño reducido sugiere que sí es viable.
+- Opciones de despliegue: PyTorch / VietOCR (framework original). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa con otros modelos. El modelo base VietOCR (configuración `vgg_transformer`) es el punto de referencia natural, pero no se han publicado resultados comparativos entre este fine-tuning y el modelo original. Tampoco se conocen alternativas específicas para OCR de subtítulos vietnamitas con métricas públicas. Por tanto, la comparativa se considera no disponible.
+| Modelo | Arquitectura | Idioma | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| VietSubOCR (este modelo) | VGG + Transformer | Vietnamita | Apache 2.0 | Hugging Face (versión obsoleta, remite a v2) |
+| VietOCR `vgg_transformer` (base) | VGG + Transformer | Vietnamita | Apache 2.0 | GitHub / Hugging Face |
+| VietOCR otras configuraciones (vgg_seq2seq, etc.) | VGG + Seq2Seq | Vietnamita | Apache 2.0 | GitHub / Hugging Face |
+| Modelos OCR multilingües genéricos (p. ej. TrOCR) | Vision Transformer + Transformer | Multilingüe | Variable | Hugging Face |
+
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El modelo está entrenado exclusivamente con subtítulos de anime vietnamitas, por lo que su rendimiento puede degradarse significativamente con otros tipos de texto (documentos, carteles, escenas naturales) o con fuentes y fondos muy diferentes a los del entrenamiento.
-- La diferencia entre la precisión por carácter (89.9%) y la precisión de secuencia completa (73.6%) indica que, aunque la mayoría de caracteres se reconocen correctamente, un porcentaje notable de secuencias completas contiene al menos un error. Esto puede ser problemático en aplicaciones que requieran transcripciones exactas sin revisión posterior.
-- El modelo no soporta otros idiomas además del vietnamita, y no se ha evaluado su comportamiento con texto mixto o caracteres especiales fuera del alfabeto vietnamita.
-- La licencia Apache 2.0 permite uso comercial, pero el autor advierte que la licencia del modelo base VietOCR podría imponer restricciones adicionales; es recomendable verificar la licencia de VietOCR antes de un despliegue en producción.
-- No se han publicado detalles sobre el dataset de entrenamiento, por lo que no es posible evaluar posibles sesgos en los datos (por ejemplo, variedad de series, estilos de subtítulos, resolución de imágenes).
-- No se proporcionan instrucciones de instalación, ni código de inferencia, ni pesos en formatos estándar como safetensors o GGUF, lo que puede dificultar su integración en entornos de producción.
+- El autor indica explícitamente que esta versión está obsoleta y que existe una versión más reciente (`Vu74269/vietocr-animesub-finetune-v2`).
+- El rendimiento cae cuando las imágenes presentan fuentes, tamaños, colores, fondos o diseños muy distintos a los del conjunto de entrenamiento.
+- El conjunto de datos de ajuste fino es pequeño (16.947 muestras) y contiene errores, lo que puede introducir sesgos y ruido en las predicciones.
+- Riesgo de alucinación de caracteres en textos con bajo contraste, fondos complejos o tipografías atípicas.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia en producción.
+- Al ser un modelo de OCR y no un LLM, no ofrece razonamiento, tool calling ni contexto conversacional.
 
 ## Enlaces
-
-- [Modelo en Hugging Face](https://huggingface.co/Vu74269/vietocr-animesub-finetune)
+- Hugging Face: https://huggingface.co/Vu74269/vietocr-animesub-finetune
+- Versión v2: https://huggingface.co/Vu74269/vietocr-animesub-finetune-v2
+- Repositorio VietOCR: https://github.com/pbcquoc/vietocr
+- Licencia Apache 2.0: http://www.apache.org/licenses/LICENSE-2.0

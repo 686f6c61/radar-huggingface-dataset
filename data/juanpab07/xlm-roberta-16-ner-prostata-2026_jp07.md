@@ -2,96 +2,111 @@
 
 ## Resumen
 
-El modelo `xlm-roberta-16-ner-prostata-2026_JP07` es un adaptador LoRA publicado por el usuario Juanpab07 sobre el checkpoint `FacebookAI/xlm-roberta-large-finetuned-conll02-spanish`. Se trata, por tanto, de un ajuste fino orientado a reconocimiento de entidades nombradas (NER) en el dominio de la próstata, según indica el nombre del repositorio. El modelo base es un XLM-RoBERTa large ya afinado para NER en castellano sobre el corpus CoNLL-2002.
+`xlm-roberta-16-ner-prostata-2026_JP07` es un adaptador LoRA publicado por el usuario Juanpab07 sobre el modelo base multilingüe `FacebookAI/xlm-roberta-large`. Está orientado a reconocimiento de entidades nombradas (NER) en el dominio de próstata, segun indica su propio nombre, aunque la model card no documenta el esquema de etiquetas ni el conjunto de datos empleado. El repositorio ocupa aproximadamente 0,1 GB y contiene únicamente los pesos del adaptador en formato safetensors, no el modelo completo.
 
-El artefacto publicado no contiene pesos completos, sino un adaptador PEFT (LoRA) en formato safetensors que debe cargarse junto al modelo base. El repositorio tiene un tamaño de 0.0 GB, lo que es coherente con un adaptador de bajo rango y no con un modelo completo.
+El modelo se entrenó durante 6 epocas con un learning rate de 2e-4, batch size de 16 y optimizador AdamW fused, alcanzando en el conjunto de evaluación una pérdida de 0,0237, precisión de 0,9812, recall de 0,9852, F1 de 0,9832 y accuracy de 0,9944. Estas cifras son las declaradas por el autor en la model card y no vienen acompañadas de información sobre el dataset, la partición de evaluación ni el esquema de entidades, por lo que deben interpretarse con cautela.
 
-La relevancia de esta ficha es limitada: se trata de un experimento personal sin model card completada, sin licencia declarada y sin datos de evaluación independientes. Los resultados reportados por el autor (F1 de 0.9866 y accuracy de 0.9953 en el conjunto de evaluación) deben tomarse con cautela, ya que no se especifica el dataset de evaluación ni el esquema de etiquetas utilizado.
+Su relevancia es limitada pero clara: se trata de un ejemplo de ajuste fino ligero (PEFT/LoRA) sobre un encoder grande multilingüe para una tarea vertical muy concreta, lo que permite desplegar extracción de entidades biomédicas con un coste de almacenamiento mínimo (0,1 GB) si se dispone del modelo base. No es un modelo generativo ni un LLM conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder (XLM-RoBERTa large) con adaptador LoRA |
-| Parametros totales | no disponible (el adaptador LoRA no declara rango ni numero de parametros entrenables) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el modelo base XLM-RoBERTa large soporta 512 tokens, pero no se confirma en la model card) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; no se mencionan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible (el modelo base esta orientado a castellano, pero la model card no lo declara) |
-| Licencia | no disponible |
+| Parametros totales | No disponible (adaptador LoRA sobre base de ~560 M; el repo pesa 0,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (el base XLM-RoBERTa large admite hasta 512 tokens) |
+| Tipos de cuantizacion | No disponible (pesos safetensors del adaptador; el base admite cuantizacion estándar de transformers) |
+| Idiomas soportados | No disponible (el base es multilingüe, 100 idiomas) |
+| Licencia | MIT |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es XLM-RoBERTa large, un transformer encoder multilingue de tipo RoBERTa entrenado sobre datos multilingues, que en este caso ha sido previamente afinado para NER en castellano sobre CoNLL-2002. Sobre ese checkpoint se aplica un adaptador LoRA, lo que implica que solo se entrenan las matrices de bajo rango inyectadas en las capas del transformer, manteniendo congelados los pesos originales.
+El modelo es un adaptador LoRA (PEFT 0.22.0) montado sobre `FacebookAI/xlm-roberta-large`, un encoder Transformer de tipo RoBERTa multilingüe. No se especifica el rango del adaptador ni los módulos objetivo del LoRA. La tarea declarada es NER sobre el dominio de próstata, pero la model card no detalla el esquema de etiquetas (por ejemplo, BIO o BIOES), el número de clases ni la procedencia del corpus.
 
-Según la model card, el entrenamiento se realizó con los siguientes hiperparámetros: learning rate de 0.0002, batch size de 16 (tanto en entrenamiento como en evaluación), semilla 42, optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-08, scheduler lineal, 6 épocas y precisión mixta nativa (AMP). No se especifica el dataset de entrenamiento (aparece como "None dataset"), la composición de los datos, el esquema de etiquetas ni si hubo técnicas de regularización adicionales. Las versiones de framework declaradas son PEFT 0.22.0, Transformers 5.24.1, PyTorch 2.14.1+cu130, Datasets 5.0.1 y Tokenizers 0.23.3.
+El entrenamiento se realizó con Transformers 5.24.1, PyTorch 2.14.1+cu130, Datasets 5.0.1 y Tokenizers 0.23.3, usando precisión mixta nativa (AMP), scheduler linear, seed 42 y 6 epocas (1170 pasos totales, 195 pasos por epoca). La evolución del validation loss desciende de 0,1004 en la epoca 1 a 0,0237 en la epoca 6, con F1 creciente de 0,9154 a 0,9832. No se documenta si hubo aumento de datos, congelación de capas ni validación cruzada.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) en textos del dominio de la próstata, presumiblemente orientado a entidades biomédicas o clínicas.
-- Clasificación token a token, propia de las tareas de sequence labeling.
-- Herencia de las capacidades del modelo base XLM-RoBERTa large afinado para NER en castellano, aunque no se documentan explícitamente.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingües específicas más allá de las del modelo base.
-- No se declara modo de razonamiento (thinking mode), visión ni audio.
+- Reconocimiento de entidades nombradas (NER) en textos, presumiblemente del dominio biomédico de próstata segun el nombre del modelo.
+- Clasificación token a token mediante la cabeza de token classification del base XLM-RoBERTa large.
+- Multilingüismo heredado del modelo base (XLM-RoBERTa large cubre 100 idiomas), aunque no se confirma qué idiomas se usaron en el ajuste.
+- No soporta generación de texto, razonamiento libre, código, matemáticas ni visión.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo "thinking" ni capacidades de audio.
 
 ## Casos de uso
 
-- Extracción de entidades clínicas en informes de próstata: el adaptador podría emplearse para identificar términos como localizaciones anatómicas, hallazgos patológicos o procedimientos en textos urológicos, siempre que el esquema de etiquetas coincida con el usado en el entrenamiento.
-- Preprocesado de historiales clínicos: integración en pipelines de NLP médico para anonimizar o estructurar información de pacientes con patología prostática antes de su análisis posterior.
-- Anotación asistida de corpus biomédicos: uso del modelo como preanotador en herramientas de etiquetado para acelerar el trabajo de anotadores humanos en dominios urológicos.
-- Investigación académica en NER de dominio específico: punto de partida para experimentos de ajuste fino con LoRA en dominios clínicos restringidos.
-- Filtrado y enriquecimiento de literatura científica: extracción de entidades de resúmenes o artículos sobre cáncer de próstata para construir bases de conocimiento.
-- Prototipado rápido de sistemas de extracción de información: al ser un adaptador LoRA, permite cargar el modelo base y el adaptador con un coste de almacenamiento mínimo, lo que facilita experimentos en entornos con recursos limitados.
+- Extracción de entidades clínicas en informes de próstata: el adaptador puede etiquetar menciones de anatomía, patologías, biomarcadores (por ejemplo, PSA) y tratamientos en historiales, siempre que el esquema de etiquetas coincida con el entrenado.
+- Anonimización previa de textos médicos: combinando el NER con reglas de sustitución se pueden enmascarar nombres de pacientes y profesionales detectados por el modelo.
+- Indexación semántica de biopsias y notas quirúrgicas: las entidades extraídas alimentan un motor de búsqueda estructurado sobre registros oncológicos.
+- Investigación epidemiológica: extracción masiva de menciones de Gleason, estadio TNM o márgenes quirúrgicos de informes retrospectivos para construir cohortes.
+- Enriquecimiento de historiales electrónicos: integración como paso previo a pipelines de normalización a ontologías (SNOMED CT, UMLS) mediante mapeo posterior de las entidades.
+- Clasificación de documentos clínicos: usar las entidades detectadas como características para tareas downstream de triaje o codificación diagnóstica.
+- Procesamiento por lotes en CPU/GPU modesta: al ser un adaptador de 0,1 GB sobre un encoder de ~560 M, puede ejecutarse en entornos con recursos limitados si se dispone del modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el conjunto de evaluación (no se especifica el dataset ni el esquema de etiquetas):
+Resultados declarados por el autor en la model card (conjunto de evaluación no especificado):
 
 | Metrica | Valor |
 |---|---|
-| Loss | 0.0285 |
-| Precision | 0.9876 |
-| Recall | 0.9856 |
-| F1 | 0.9866 |
-| Accuracy | 0.9953 |
+| Loss | 0,0237 |
+| Precision | 0,9812 |
+| Recall | 0,9852 |
+| F1 | 0,9832 |
+| Accuracy | 0,9944 |
 
-Evolución durante el entrenamiento según la model card:
+Evolución por epoca (validation):
 
-| Epoca | Step | Validation loss | Precision | Recall | F1 | Accuracy |
-|---|---|---|---|---|---|---|
-| 1.0 | 195 | 0.0289 | 0.9833 | 0.9912 | 0.9872 | 0.9955 |
-| 2.0 | 390 | 0.0289 | 0.9858 | 0.9835 | 0.9847 | 0.9946 |
-| 3.0 | 585 | 0.0285 | 0.9876 | 0.9856 | 0.9866 | 0.9953 |
+| Epoca | Validation loss | Precision | Recall | F1 | Accuracy |
+|---|---|---|---|---|---|
+| 1 | 0,1004 | 0,9034 | 0,9276 | 0,9154 | 0,9714 |
+| 2 | 0,0574 | 0,9434 | 0,9632 | 0,9532 | 0,9839 |
+| 3 | 0,0336 | 0,9679 | 0,9739 | 0,9709 | 0,9906 |
+| 4 | 0,0266 | 0,9757 | 0,9819 | 0,9788 | 0,9931 |
+| 5 | 0,0247 | 0,9804 | 0,9854 | 0,9829 | 0,9940 |
+| 6 | 0,0237 | 0,9812 | 0,9852 | 0,9832 | 0,9944 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible más allá de estas métricas de validación. El model-index del repositorio aparece vacío (`results: []`).
 
 ## Requisitos de hardware
 
-- El adaptador LoRA es de tamaño mínimo (repo de 0.0 GB); el coste real de inferencia lo determina el modelo base XLM-RoBERTa large.
-- XLM-RoBERTa large tiene aproximadamente 560 millones de parámetros, por lo que en FP16 requiere del orden de 1.1 GB de VRAM solo para pesos, más memoria para activaciones y overhead.
-- Cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4070, RTX 4090, así como en A100 y H100 sin problema.
-- Despliegue posible con Transformers + PEFT, y con servidores de inferencia compatibles con PEFT como vLLM o TGI (sujeto a soporte del adaptador). No se documentan opciones GGUF ni llama.cpp.
-- No se dispone de datos de latencia ni throughput medidos.
+- VRAM estimada para inferencia: el adaptador LoRA pesa ~0,1 GB en disco; el modelo base XLM-RoBERTa large (~560 M de parámetros) ocupa ~2,2 GB en fp32, ~1,1 GB en fp16/bf16 y ~0,6 GB en int8. La VRAM total en inferencia ronda 1,5-3 GB segun precisión y batch.
+- GPU recomendadas: cualquier GPU con >=4 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema. También es viable en CPU para lotes pequeños.
+- Cabe en GPU consumer: sí, en practicamente cualquier GPU moderna (GTX 1660 6 GB en adelante) e incluso en iGPU con cuantizacion.
+- Opciones de despliegue: `transformers` + `peft` (carga del adaptador sobre el base), exportación a ONNX o a GGUF para `llama.cpp`/`ollama` tras fusionar el adaptador, y servidores de inferencia tipo TGI o vLLM si se fusiona y se sirve como encoder.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Para un encoder de 560 M en fp16 sobre una RTX 4090 se espera del orden de centenares de secuencias por segundo con batch moderado, pero es una estimación general no verificada para este adaptador.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la información proporcionada modelos comparables de la misma categoría (NER clínico en castellano con adaptadores LoRA) con datos verificables.
+No se dispone de datos comparativos publicados para este adaptador concreto. Como referencia estructural, se compara con el modelo base y con alternativas genéricas de NER biomédico:
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| xlm-roberta-16-ner-prostata-2026_JP07 | Adaptador LoRA sobre XLM-R large (~560 M base) | No disponible (base 512) | F1 0,9832 (validación propia) | MIT | Hugging Face (34 descargas) |
+| FacebookAI/xlm-roberta-large | ~560 M | 512 | No es NER por sí mismo | MIT | Hugging Face |
+| Modelos NER biomédicos tipo BioBERT/PubMedBERT | 110-340 M | 512 | Depende del corpus; no comparable directamente | MIT/Apache-2.0 | Hugging Face |
+| Modelos NER genéricos multilingües (p. ej. Davlan/bert-base-multilingual-cased-ner-hrl) | ~110-180 M | 512 | No comparable (dominio general) | MIT/Apache-2.0 | Hugging Face |
+
+La comparación de rendimiento no es rigurosa porque el conjunto de evaluación del adaptador no está documentado y las métricas son las declaradas por el autor.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: no se especifica el dataset de entrenamiento, el esquema de etiquetas, el dominio exacto ni el conjunto de evaluación.
-- Los resultados reportados (F1 0.9866) no son verificables de forma independiente y podrían reflejar sobreajuste al conjunto de evaluación o un esquema de etiquetas trivial.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido.
-- No se declaran sesgos conocidos, pero al derivar de un modelo base entrenado con datos multilingües y de un ajuste fino sobre un dataset no documentado, pueden existir sesgos de dominio y de idioma.
-- Riesgo de alucinación en la extracción de entidades: al ser un modelo de clasificación token a token, puede etiquetar incorrectamente términos ambiguos o fuera de distribución.
-- El adaptador está acoplado al checkpoint `FacebookAI/xlm-roberta-large-finetuned-conll02-spanish`; no es un modelo autónomo y requiere cargar el base.
-- No se documentan limitaciones de contexto ni de idioma más allá de las del modelo base (512 tokens en XLM-RoBERTa).
-- Para producción, se recomienda validar el modelo en un conjunto de datos propio del dominio prostático antes de confiar en las métricas declaradas.
+- La model card no documenta el conjunto de datos de entrenamiento, el esquema de etiquetas ni la partición de evaluación, por lo que las métricas (F1 0,9832) no son reproducibles ni auditables.
+- Riesgo de sobreajuste al dominio y al corpus concreto de próstata; el rendimiento fuera de ese dominio no está validado.
+- El repositorio contiene solo el adaptador LoRA: es imprescindible descargar `FacebookAI/xlm-roberta-large` y cargarlo con PEFT para usar el modelo.
+- No se especifican los idiomas cubiertos por el ajuste; aunque el base es multilingüe, el adaptador puede degradarse en idiomas no representados en el corpus de entrenamiento.
+- Riesgo de alucinación de entidades: como todo NER, puede producir falsos positivos en textos ruidosos o con terminología ambigua.
+- Licencia MIT permite uso comercial, pero debe verificarse la licencia del modelo base y de los datos de entrenamiento (no documentados).
+- No apto para uso clínico directo sin validación externa y supervisión humana.
+- Sesgos potenciales derivados del corpus de entrenamiento (sesgo de género, de centro hospitalario o de población) no evaluados.
+- El número de descargas (34) y la ausencia de likes indican un modelo experimental con poca validación comunitaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Juanpab07/xlm-roberta-16-ner-prostata-2026_JP07
-- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large-finetuned-conll02-spanish
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

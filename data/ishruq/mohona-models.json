@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ishruq/mohona-models",
+  "slug": "ishruq-mohona-models",
+  "author": "ishruq",
+  "url": "https://huggingface.co/ishruq/mohona-models",
+  "created_at": "2026-12-16T12:10:52.000Z",
+  "updated_at": "2026-12-16T15:44:12.000Z",
+  "license": "mixed-see-card",
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "bn",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "onnxruntime-web",
+    "image-classification",
+    "text-classification",
+    "knowledge-distillation",
+    "bangla",
+    "civic-tech",
+    "bn",
+    "en",
+    "dataset:NightRaven/bangla-emergency-posts",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 46418031,
+  "storage_human": "46 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

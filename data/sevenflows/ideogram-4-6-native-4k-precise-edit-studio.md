@@ -2,97 +2,92 @@
 
 ## Resumen
 
-El repositorio `sevenflows/ideogram-4-6-native-4k-precise-edit-studio` no contiene un modelo de IA con pesos descargables, sino un kit de material auxiliar (un grafo de ComfyUI, un prompt de ejemplo y documentación) para usar mediante API el modelo propietario Ideogram 4.6, desarrollado por Ideogram. El autor del repositorio, sevenflows, distribuye este "lite kit" como versión gratuita de un paquete de pago alojado en Whop, orientado a la generación de imágenes y a la edición precisa por máscaras.
+`sevenflows/ideogram-4-6-native-4k-precise-edit-studio` no es un modelo de pesos abiertos, sino un kit de flujo de trabajo (workflow) para ComfyUI que actua como cliente de la API propietaria de Ideogram 4.6, un modelo de generacion y edicion de imagenes. El repositorio, publicado por el usuario sevenflows, contiene un grafo de preparacion para texto-a-imagen en lienzo de 2K, un prompt de ejemplo (un poster de cafeteria) y documentacion con la especificacion de la llamada a la API de generacion.
 
-El modelo al que hace referencia, Ideogram 4.6, es un generador de imágenes texto-a-imagen y edición que, según la model card, alcanza resolución nativa de hasta 4096×4096 píxeles, admite edición por máscaras y encadenamiento multi-turno, y ocupa el primer puesto en la clasificación de edición de imágenes multi-paso de Rapidata (1.892 puntos, instantánea del 17 de noviembre de 2026). No se trata de un modelo de lenguaje: no hay parámetros, arquitectura ni contexto en tokens publicados en la información disponible.
+El modelo subyacente, Ideogram 4.6, se presenta como el primero en la clasificacion multi-paso de edicion de imagenes de Rapidata (snapshot de 17 de noviembre de 2026) y destaca por generar de forma nativa hasta 4096x4096, realizar ediciones con mascaras precisas y encadenar turnos de edicion. Es relevante ahora porque la generacion de imagenes de alta resolucion con control de texto y edicion selectiva se ha convertido en un requisito habitual en flujos de diseno y marketing, y este kit ofrece un punto de entrada documentado aunque limitado.
 
-La relevancia de este repositorio es, por tanto, la de un ejemplo de integración vía API con ComfyUI, no la de un modelo open source. El propio autor advierte que no incluye pesos, que la generación se ejecuta en servidores de Ideogram y que el flujo de trabajo solo se ha validado estructuralmente, sin haber generado ninguna imagen ni realizado ninguna llamada a la API.
+El repositorio tiene un tamano de 0.0 GB, cero descargas y cero likes, y su propia model card advierte de que solo se ha verificado la estructura del JSON, sin que se haya generado ninguna imagen ni realizado ninguna llamada a la API.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo propietario, solo API; no se publica la arquitectura interna) |
+| Arquitectura | no disponible (modelo de difusion propietario, sin pesos publicados) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la ventana de contexto en tokens no aplica) |
-| Tipos de cuantizacion | no disponible (no hay pesos descargables) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no hay archivos de pesos) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (sin archivos de pesos; el repositorio ocupa 0.0 GB) |
+| Formato de pesos | no disponible (acceso exclusivo via API; el kit incluye JSON de ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo Ideogram 4.6 (tipo de red, tamaño, datos de entrenamiento, número de tokens, uso de RLHF o DPO). La model card no publica ningún detalle técnico de entrenamiento ni de diseño interno; únicamente describe capacidades de producto: resolución nativa de hasta 4096×4096, edición precisa por máscaras y sesiones de edición multi-turno.
+No se ha publicado informacion sobre la arquitectura interna, el numero de parametros, los datos de entrenamiento ni el proceso de alineacion (RLHF o DPO) de Ideogram 4.6. La model card del kit indica explicitamente que el modelo es propietario y que no existen pesos descargables ni nodo de ComfyUI para el mismo: la generacion se ejecuta en los servidores de Ideogram mediante una llamada HTTP a `POST /v2/image/generate/ideogram-4-6`.
 
-El repositorio en sí contiene un grafo de ComfyUI (`Ideogram46_Lite_T2I.json`) construido con nodos del núcleo estándar, sin nodos personalizados, que prepara una petición a la API de generación de Ideogram. Según la documentación, el endpoint es `POST /v2/image/generate/ideogram-4-6` y la autenticación se realiza mediante la cabecera `Api-Key: <key>`.
+Lo unico documentado a nivel tecnico es la interfaz de la API: parametros de calidad (`Very low`, `Low`, `Medium`, `High`), resolucion de salida (2K en el borrador y 4K en el resultado final), cabecera de autenticacion `Api-Key: <key>` y soporte para edicion con mascaras y sesiones multi-turno en la version completa del kit. El grafo incluido utiliza exclusivamente nodos core de ComfyUI, sin nodos personalizados ni descargas de modelos.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con resolución nativa de hasta 4096×4096 píxeles.
-- Edición precisa mediante máscaras (precise masked edits), según la descripción del paquete completo.
-- Edición multi-turno encadenada (multi-turn chaining), según la model card.
-- Generación de logotipos con fondo transparente (recorte), incluida en el paquete de pago.
-- Control de colores exactos mediante recetas de color, incluido en el paquete de pago.
-- Renderizado de texto dentro de la imagen (la model card menciona la comprobación del "text rendering" en el flujo de ejemplo).
-- Integración con ComfyUI mediante peticiones HTTP a la API de Ideogram.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso en texto, visión de entrada ni audio.
+- Generacion de texto a imagen con resolucion nativa de hasta 4096x4096.
+- Renderizado de texto dentro de la imagen (el prompt de ejemplo exige el rotulo "CAFÉ ATLAS" en letras crema).
+- Edicion de imagenes con mascaras precisas (funcionalidad de la version completa del kit).
+- Sesiones de edicion multi-turno encadenadas, segun la descripcion del autor.
+- Generacion de logos con fondo transparente (version completa).
+- Control de paleta y recetas de color exactas (version completa).
+- No se documenta soporte de tool calling, agentes, vision de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Carteles promocionales: el prompt de ejemplo genera un póster de una cafetería de barrio con texto renderizado en la imagen ("CAFÉ ATLAS"), lo que resulta adecuado para piezas de marketing que requieren tipografía legible dentro de la imagen.
-- Edición de imágenes por máscaras: sustituir o retocar regiones concretas de una imagen sin regenerar el resto, útil en flujos de retoque fotográfico y composición publicitaria.
-- Sesiones de edición iterativa: el encadenamiento multi-turno permite refinar una imagen en varias pasadas manteniendo coherencia, adecuado para diseño gráfico iterativo.
-- Generación de logotipos con transparencia: el paquete completo incluye flujos de recorte de logotipos con fondo transparente, útil para identidad de marca.
-- Pruebas de concepto de bajo coste: el flujo de ejemplo permite generar borradores a 2K con la tarifa "Low" (0,03 USD según la model card) antes de lanzar la versión final a 4K, lo que reduce el coste de iteración.
-- Automatización de pipelines de imagen vía API: al ser un servicio HTTP, puede integrarse en scripts o en ComfyUI para generar lotes de imágenes dentro de un proceso automatizado, sin necesidad de GPU local.
-- Prototipado de material gráfico con control de color: las recetas de color exactas del paquete completo permiten fijar paletas corporativas en las imágenes generadas.
+- Prototipado rapido de carteles y posters: el flujo incluido genera un borrador en lienzo de 2K con calidad `Low` por 0,03 USD y permite reenviar el mismo prompt a 4K en calidad `Medium` por 0,12 USD para la version final, lo que reduce el coste de iteracion.
+- Diseno de identidad y rotulos: el modelo renderiza texto legible dentro de la imagen, lo que permite generar carteles con nombres de marca o rotulos de local sin retoque posterior.
+- Edicion selectiva de imagenes de producto: con la variante de edicion por mascara de la version completa se pueden modificar zonas concretas de una fotografia sin regenerar el resto del encuadre.
+- Flujos iterativos de direccion de arte: el encadenamiento multi-turno permite refinar una misma imagen en varias pasadas manteniendo la coherencia del resultado anterior.
+- Generacion de logos con transparencia: la version completa incluye un flujo especifico de recorte de logos con fondo transparente, util para entregables de marca.
+- Integracion en pipelines de automatizacion de contenido: al ser una API HTTP con autenticacion por cabecera, puede invocarse desde scripts o servicios backend para generar variantes de un mismo prompt a distintas calidades y resoluciones.
+- Evaluacion comparativa de modelos de imagen: el kit sirve como banco de pruebas reproducible para comparar la calidad de Ideogram 4.6 frente a otros generadores usando el mismo prompt y los mismos ajustes de calidad.
 
 ## Benchmarks y rendimiento
 
-La única métrica publicada en la información disponible es la posición en la clasificación de edición de imágenes multi-paso de Rapidata:
-
-| Benchmark | Ideogram 4.6 | Ideogram 4.5 | Notas |
-|---|---|---|---|
-| Rapidata multi-step image edit leaderboard | 1.892 puntos (puesto 1, instantánea 17 nov 2026) | 1.866 puntos | La diferencia de 26 puntos queda dentro de los márgenes de incertidumbre de ±32 y ±30 indicados por el autor |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de texto en la información disponible, ya que no se trata de un modelo de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento mencionado es la posicion en la clasificacion de edicion multi-paso de Rapidata: Ideogram 4.6 figura primero con 1.892 puntos (snapshot del 17 de noviembre de 2026), frente a 1.866 de Ideogram 4.5. La propia model card advierte de que la diferencia de 26 puntos queda dentro de los margenes de incertidumbre de ±32 y ±30, por lo que no puede considerarse estadisticamente significativa.
 
 ## Requisitos de hardware
 
-- No se requiere GPU local: la generación se ejecuta en los servidores de Ideogram y el cliente solo realiza peticiones HTTP.
-- Para el grafo de preparación se necesita una versión reciente de ComfyUI con nodos del núcleo estándar; no se requieren nodos personalizados ni descargas de modelos.
-- Se necesita una cuenta de Ideogram con créditos y una clave de API propia.
-- No hay estimaciones de VRAM, latencia ni throughput publicadas en la información disponible.
-- Coste por llamada según la model card (precios verificados el 21 de noviembre de 2026, pendientes de confirmar en la página oficial): Very low 0,008 USD; Low 0,03 USD a 2K y 0,06 USD a 4K; Medium 0,06 USD a 2K y 0,12 USD a 4K; High 0,10 USD a 2K y 0,20 USD a 4K.
+- No se requiere GPU local: la generacion se ejecuta en los servidores de Ideogram y el cliente solo envia peticiones HTTP.
+- ComfyUI en version reciente para cargar el grafo de preparacion, con nodos core exclusivamente.
+- No hay archivos de modelo que descargar, por lo que no aplica VRAM para inferencia local ni cuantizacion.
+- Opciones de despliegue: ComfyUI como cliente del grafo, o cualquier cliente HTTP que llame a `POST /v2/image/generate/ideogram-4-6` con la cabecera `Api-Key`.
+- Latencia y throughput: no disponibles.
+- Coste por llamada segun la model card (precios verificados el 21 de noviembre de 2026): calidad `Very low` 0,008 USD; `Low` 0,03 USD en 2K y 0,06 USD en 4K; `Medium` 0,06 USD en 2K y 0,12 USD en 4K; `High` 0,10 USD en 2K y 0,20 USD en 4K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ideogram 4.6 | no disponible | no aplica | 1.892 en Rapidata multi-step edit (puesto 1) | no disponible (propietario, solo API) | API de Ideogram |
-| Ideogram 4.5 | no disponible | no aplica | 1.866 en Rapidata multi-step edit | no disponible (propietario, solo API) | API de Ideogram |
-| Otros modelos de generación de imágenes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ideogram 4.6 (via API) | no disponible | no disponible | 1.892 en Rapidata multi-step edit (17 nov 2026) | no disponible (propietario) | Solo API |
+| Ideogram 4.5 (via API) | no disponible | no disponible | 1.866 en Rapidata multi-step edit | no disponible (propietario) | Solo API |
+| Alternativas de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+La unica comparacion documentada en la informacion proporcionada es frente a Ideogram 4.5, cuya diferencia de 26 puntos en la clasificacion de Rapidata queda dentro del margen de error. No se dispone de datos de otros generadores de imagen comparables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni modelo descargable: es un kit de material auxiliar para usar un servicio propietario por API. No es un modelo open source.
-- El flujo de trabajo solo está validado estructuralmente: el JSON se analiza y sus enlaces se validan, pero no se generó ninguna imagen ni se realizó ninguna llamada a la API durante su construcción.
-- La URL base de la API no se volvió a verificar el día de la construcción (la consulta a `https://ideogram.ai/api` falló el 21 de noviembre de 2026); debe confirmarse en `ideogram.ai/docs`.
-- Los precios indicados deben confirmarse en la página oficial de precios de Ideogram antes de usarlos.
-- La ventaja de 26 puntos sobre Ideogram 4.5 en la clasificación de Rapidata queda dentro de los márgenes de incertidumbre (±32 y ±30), por lo que no debe interpretarse como una superioridad estadísticamente sólida.
-- La versión "lite" no recibe actualizaciones, según la model card.
-- Nunca debe pegarse la clave de API en un archivo de flujo de trabajo.
-- Debe etiquetarse toda imagen generada por IA como tal cuando la plataforma o la legislación local lo exijan, y no debe editarse la fotografía de una persona real sin su permiso.
-- No se dispone de información sobre sesgos, riesgo de alucinación visual, limitaciones idiomáticas ni restricciones de licencia para uso comercial.
-- El repositorio registra 0 descargas y 0 "likes", y no tiene pipeline ni licencia declarados en Hugging Face.
+- El kit es una version "lite": solo incluye un grafo de texto a imagen en 2K; las funciones de edicion con mascara, multi-turno, logos transparentes y recetas de color exactas pertenecen a la version completa no incluida.
+- La model card reconoce que solo se ha verificado la estructura del JSON: el grafo parsea y sus enlaces son validos, pero no se ha generado ninguna imagen ni realizado ninguna llamada real a la API. Debe probarse con una cuenta propia antes de usarlo en produccion.
+- La URL base de la API no se volvio a verificar el dia de la construccion (21 de noviembre de 2026), ya que la peticion a `https://ideogram.ai/api` fallo. Debe confirmarse en ideogram.ai/docs.
+- Los precios indicados pueden haber cambiado; la propia documentacion recomienda confirmarlos en la pagina de precios de Ideogram.
+- El modelo es propietario y no tiene pesos abiertos: no es posible inferencia local, ajuste fino ni auditoria del modelo.
+- Riesgo de alucinacion en el texto renderizado dentro de las imagenes: no hay datos publicados sobre la tasa de errores ortograficos en rotulos.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia para uso comercial: no disponibles; la licencia del repositorio no esta declarada.
+- Requisito etico explicito del autor: etiquetar las imagenes generadas como IA cuando la plataforma o la legislacion local lo exija, no presentar imagenes de IA como fotografias reales y no editar fotografias de personas reales sin su permiso.
+- Nunca deben incluirse claves de API en los archivos de workflow.
+- El repositorio no tiene descargas ni likes y su tamano es de 0.0 GB, lo que refleja que solo contiene archivos de texto y JSON.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sevenflows/ideogram-4-6-native-4k-precise-edit-studio
-- Paquete completo (Whop): https://whop.com/imagelab/ideogram-4-6-native-4k-precise-edit-studio/
-- Versión gratuita de inicio (Whop): https://whop.com/imagelab/free-starter-ideogram-4-6-native-4k-precise-edit-studio/
-- Documentación de la API de Ideogram: https://ideogram.ai/docs
-- Clasificación de edición de imágenes multi-paso de Rapidata: no disponible (no se incluye URL en la información proporcionada)
+- Canal de Telegram del autor: @sevenflows
+- Documentacion de la API de Ideogram: https://ideogram.ai/docs
+- Pagina de precios de Ideogram: no disponible (mencionada en la model card sin URL concreta)
+- Clasificacion de edicion multi-paso de Rapidata: no disponible (mencionada sin URL concreta)

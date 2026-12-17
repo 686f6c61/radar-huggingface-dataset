@@ -2,50 +2,52 @@
 
 ## Resumen
 
-`tech-ak/defending-vlas` es un modelo alojado en Hugging Face por el usuario tech-ak, publicado bajo licencia Apache 2.0 y con un repositorio de 36,7 GB de pesos en formato safetensors. Por el nombre ("defending-vlas") y por el volumen de pesos, todo apunta a un modelo de vision-lenguaje-accion (VLA) orientado a robótica, probablemente un fine-tuning o adaptación de una base existente para tareas de defensa o robustez frente a perturbaciones. Sin embargo, la model card publicada no contiene más que la declaración de licencia, sin descripción, arquitectura, datos de entrenamiento ni instrucciones de uso.
+`tech-ak/defending-vlas` es un repositorio de Hugging Face publicado por el usuario `tech-ak` que acompaña al artículo "SEE-ME: Attacking and Defending Autonomous Vehicles Against Cyber-Physical Prompt Injection". No se trata de un modelo de lenguaje generativo al uso, sino de un paquete de investigación que reúne un conjunto de datos adversario de ejemplo y los pesos de varios modelos VLA (Vision-Language-Action) defendidos frente a ataques de inyección de prompt de tipo ciberfísico en vehículos autónomos.
 
-La ausencia de documentación, de pipeline declarado, de idiomas soportados y de cualquier resultado de evaluación hace imposible verificar qué contiene realmente el repositorio. El modelo tiene cero descargas y cero "likes" en el momento de la consulta, y fue creado y actualizado el mismo día (13 de diciembre de 2026), lo que sugiere una publicación reciente y sin validación comunitaria.
+El repositorio ocupa 36,7 GB y contiene pesos en formato safetensors, lo que sugiere la inclusión de varios checkpoints de modelos de visión-lenguaje-acción, probablemente de tamaño considerable. La licencia es Apache 2.0 y el único idioma declarado es inglés. La información pública disponible es mínima: no se detallan la arquitectura concreta, el número de parámetros, la longitud de contexto ni los resultados de evaluación en la model card.
 
-Por tanto, esta ficha se limita a recoger los metadatos disponibles y a marcar explícitamente como "no disponible" todo aquello que la información proporcionada no cubre. Cualquier uso en producción debería ir precedido de una inspección directa de los pesos y de una validación empírica por parte del equipo que lo adopte.
+Su relevancia radica en el área temática: la seguridad de sistemas de conducción autónoma basados en modelos VLA frente a inyecciones de prompt que combinan vectores de ataque físicos y textuales, un problema emergente a medida que estos modelos se despliegan en robótica y automoción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere vision-lenguaje-accion, sin confirmar) |
+| Arquitectura | no disponible (el repositorio agrupa pesos de modelos VLA defendidos; no se especifica la arquitectura base) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | inglés (según metadatos) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 36,7 GB |
+| Pipeline declarado | no disponible |
+| Descargas / likes | 3 / 1 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. El nombre del repositorio, `defending-vlas`, sugiere una familia de modelos vision-lenguaje-accion (VLA), un tipo de modelo que combina un codificador visual, un modelo de lenguaje y una cabeza de acciones para control robótico. El tamaño del repositorio (36,7 GB en safetensors) es compatible con un modelo de varios miles de millones de parámetros en precisión de 16 bits, pero no permite determinar el número exacto ni si se trata de un transformer denso, un MoE o una arquitectura híbrida.
+La model card no describe la arquitectura de los modelos incluidos. Por el título del artículo asociado ("SEE-ME: Attacking and Defending Autonomous Vehicles Against Cyber-Physical Prompt Injection") y por el término "VLAs" del identificador, cabe inferir que se trata de modelos de visión-lenguaje-acción orientados a conducción autónoma, pero no se proporcionan datos sobre el backbone (transformer denso, MoE u otra variante), el número de parámetros, el volumen de tokens de entrenamiento ni el uso de técnicas de alineación como RLHF o DPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. No consta información sobre innovaciones técnicas (decodificación especulativa, atención lineal, destilación, etc.). Todo ello debe considerarse no disponible hasta que el autor publique documentación adicional.
+Tampoco se detalla el procedimiento de defensa aplicado a los pesos. El repositorio incluye, según la model card, un "example adversarial dataset" junto con los pesos defendidos, lo que apunta a un pipeline de evaluación de robustez frente a inyecciones de prompt ciberfísicas. No hay información sobre la composición del dataset, el número de muestras ni las métricas de ataque y defensa empleadas.
 
 ## Capacidades
 
-- No se han documentado capacidades en la model card.
-- Por el nombre y el formato, es plausible que el modelo esté orientado a tareas de visión y acción (robótica), pero no hay confirmación.
-- Soporte de tool calling / function calling: no disponible.
+- Modelos VLA orientados a percepción visual y toma de decisiones de conducción (inferido del contexto del artículo; no confirmado en la model card).
+- Evaluación de robustez frente a inyecciones de prompt de tipo ciberfísico.
+- Inclusión de un conjunto de datos adversario de ejemplo para reproducir experimentos de ataque.
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades multilingües: solo inglés declarado.
+- Modo de razonamiento explícito, visión o audio: no disponible.
 
 ## Casos de uso
 
-Dado que no hay documentación funcional, los siguientes casos son hipótesis razonables a partir del nombre y del formato, y deben validarse empíricamente antes de cualquier despliegue:
-
-- Investigación en robótica de defensa: evaluación de políticas VLA en entornos simulados para tareas de manipulación o navegación, siempre que se confirme que el modelo acepta observaciones visuales y produce acciones.
-- Estudio de robustez adversarial: el nombre "defending" sugiere que el modelo podría haberse entrenado para resistir perturbaciones; se usaría como baseline en experimentos de ataques y defensas sobre políticas VLA.
-- Fine-tuning sobre dominios específicos: al estar en safetensors y con licencia Apache 2.0, podría servir como punto de partida para adaptaciones supervisadas en datasets propios, previa inspección de la arquitectura.
-- Reproducción de experimentos académicos: útil para replicar resultados de papers sobre VLA defensivos, si el autor publica la referencia correspondiente.
-- Benchmarking interno: comparar su comportamiento frente a otras políticas VLA en tareas de control, midiendo tasa de éxito y latencia.
-- Prototipado en laboratorio: integración en un pipeline de simulación (por ejemplo, MuJoCo o Isaac Sim) para pruebas de concepto, nunca en un sistema físico sin validación de seguridad.
+- Investigación en seguridad de modelos VLA: el repositorio permite reproducir los experimentos del artículo SEE-ME cargando los pesos defendidos y el dataset adversario para medir la tasa de éxito de ataques de inyección de prompt.
+- Evaluación comparativa de defensas: investigadores pueden contrastar el comportamiento de los modelos defendidos frente a checkpoints sin defensa en escenarios de inyección ciberfísica.
+- Desarrollo de sistemas de conducción autónoma robustos: los pesos pueden servir como punto de partida para integrar mecanismos de defensa en pipelines de percepción-acción.
+- Auditoría de robustez en robótica: el enfoque de inyección de prompt ciberfísica es transferible a otros dominios robóticos donde un atacante controla señales físicas o visuales.
+- Generación de benchmarks de seguridad: el dataset adversario de ejemplo puede reutilizarse para construir suites de evaluación propias.
+- Formación y docencia: como material de referencia para cursos sobre seguridad de IA en sistemas ciberfísicos.
 
 ## Benchmarks y rendimiento
 
@@ -53,29 +55,27 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; con 36,7 GB de pesos en safetensors, una carga en FP16 requeriría al menos ~37 GB de VRAM, lo que descarta GPUs de consumo de 24 GB sin cuantización.
-- GPU recomendadas: no disponible; por volumen, serían necesarias A100 40/80 GB, H100 o similares para una carga completa en FP16.
-- ¿Cabe en GPU de consumo? No en FP16; podría intentarse con cuantización a 8 o 4 bits, pero no hay información sobre compatibilidad.
-- Opciones de despliegue: no disponible; al no conocerse la arquitectura, no se puede confirmar soporte en vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 36,7 GB, por lo que se requiere almacenamiento equivalente y VRAM proporcional al checkpoint concreto que se cargue.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se especifican; al estar en safetensors, sería compatible con frameworks estándar de PyTorch/Hugging Face Transformers, pero no se confirma.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables a partir de la información proporcionada, y el nombre del repositorio no permite identificar con certeza la familia a la que pertenece.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (VLA defensivos frente a inyección de prompt ciberfísica) ni datos de rendimiento para establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: solo contiene la licencia, sin descripción, uso previsto ni limitaciones.
-- Cero descargas y cero "likes": no hay evidencia de uso ni validación por parte de la comunidad.
-- Arquitectura y tamaño de parámetros desconocidos: imposible planificar el despliegue con garantías.
-- Riesgo de alucinación: no evaluable sin información sobre el entrenamiento.
-- Sesgos: no documentados.
-- Idiomas: no documentados.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentación sobre el origen de los datos de entrenamiento impide descartar obligaciones adicionales.
-- El nombre sugiere aplicaciones de defensa; conviene revisar si el uso previsto cumple con la normativa aplicable en el contexto del usuario.
-- No apto para producción sin una auditoría técnica previa de los pesos y una evaluación empírica.
+- La model card es mínima: no documenta arquitectura, parámetros, contexto ni procedimiento de entrenamiento, lo que dificulta su uso en producción.
+- El repositorio parece ser un artefacto de investigación (3 descargas, 1 like), sin garantías de mantenimiento ni soporte.
+- Solo se declara inglés como idioma; no hay información sobre comportamiento en otros idiomas.
+- No se especifican sesgos conocidos ni tasas de alucinación.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), la ausencia de documentación técnica y de evaluación limita su viabilidad en entornos productivos.
+- El tamaño de 36,7 GB sugiere que puede contener varios checkpoints; no se aclara cuál es el modelo principal ni cómo seleccionarlo.
+- No se indica si los pesos defendidos son específicos de un simulador o dominio concreto, lo que podría limitar su transferencia a vehículos reales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tech-ak/defending-vlas
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/tech-ak/defending-vlas
+- Artículo asociado: "SEE-ME: Attacking and Defending Autonomous Vehicles Against Cyber-Physical Prompt Injection" (no se proporciona URL en la información disponible)

@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Jiwawa1.2-3B es un modelo de lenguaje de 3.010 millones de parametros (3,01B) especializado en razonamiento matematico, desarrollado por el equipo Jiwawa como una release experimental de investigacion. El modelo se construye comprimiendo el backbone de texto del modelo hibrido abierto Qwen3.5-4B (4,21B parametros) hasta 3,01B mediante la sustitucion de 18 capas feed-forward densas por capas MixT de red tensorial (tensor-network), seguidas de destilacion contra el profesor original y cinco etapas de SFT.
+Jiwawa1.2-3B es un modelo de lenguaje de 3,01B parámetros de solo texto desarrollado por Jiwawa, obtenido comprimiendo el backbone híbrido Qwen3.5-4B (4,21B parámetros) mediante capas MixT de redes tensoriales. El modelo está especializado en razonamiento matemático de nivel competición, tanto con cadena de pensamiento pura como con ejecución de código Python con estado (TIR). La compresión sustituye 18 de las 32 FFN densas por capas tensor-network, manteniendo 24 capas Gated DeltaNet y 8 de atención completa.
 
-La propuesta tecnica es doble. Por un lado, demuestra que es posible reducir un modelo en aproximadamente un 28% de parametros manteniendo capacidades de razonamiento matematico de nivel competicion. Por otro, se publica como "open-recipe release": no solo los pesos finales, sino todos los checkpoints intermedios, la mezcla de datos publica al 100%, los manifiestos curados, los logs de entrenamiento en W&B, el plugin de servicio vLLM en BF16 y un informe tecnico con especificacion completa para reimplementar el pipeline.
+Es una release de investigación con receta abierta: publica checkpoints por etapa, la mezcla de datos completa, logs de W&B, un plugin de serving para vLLM en BF16 y un informe técnico detallado. El entrenamiento total (compresión y post-entrenamiento en cinco etapas de SFT) procesó 41,2B tokens en unas 10.800 horas de acelerador en Sugon 8000, con un coste estimado de unos 54.000 RMB (aproximadamente 8.000 USD).
 
-La arquitectura combina atencion lineal y atencion completa (24 capas Gated DeltaNet y 8 capas de atencion completa) con 18 FFN MixT y 14 FFN SwiGLU densas. El modelo esta pensado para desplegarse en una sola GPU de consumo (RTX 5090 de 32 GB) en BF16, lo que lo hace accesible para laboratorios con recursos limitados. Su licencia Apache 2.0 permite uso comercial, aunque el autor lo posiciona explicitamente como modelo de investigacion y no como producto.
+La relevancia actual radica en su enfoque de compresión tensor-network aplicada a un modelo híbrido de atención lineal, y en su capacidad de despliegue en una única GPU de consumo (RTX 5090 de 32 GB) en BF16 con vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido (atencion lineal Gated DeltaNet + atencion completa) con FFN MixT de red tensorial |
-| Parametros totales | 3,01B (2.931.731.456 segun metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE; las FFN MixT son densas) |
-| Longitud de contexto | 262.144 posiciones de capacidad; SFT entrenado a <=128K; calidad mas alla de 128K no validada |
-| Tipos de cuantizacion | no disponible (la model card solo menciona BF16) |
+| Arquitectura | Transformer híbrido: 24 capas Gated DeltaNet + 8 capas de atención completa; 18 FFN MixT tensor-network + 14 FFN SwiGLU densas |
+| Parametros totales | 3,01B (2.931.731.456 según metadatos del Hub); comprimido desde 4,21B de Qwen3.5-4B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 posiciones de capacidad; SFT entrenado a ≤128K; calidad más allá de 128K no validada |
+| Tipos de cuantizacion | no disponible (release en BF16; no se documentan cuantizaciones) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); requiere plugin vLLM, `transformers` standalone no soportado |
+| Formato de pesos | safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer hibrido con 24 capas Gated DeltaNet (atencion lineal) y 8 capas de atencion completa. El proceso de compresion identifica las 18 FFN densas con menor "block influence" medida y las reemplaza una a una por capas MixT de red tensorial; tras cada sustitucion, los modulos comprimidos se entrenan para igualar la distribucion de salida del profesor Qwen3.5-4B congelado antes de pasar a la siguiente capa. El resultado son 18 FFN MixT y 14 FFN SwiGLU densas.
+El modelo parte de Qwen3.5-4B, un backbone híbrido con 24 capas Gated DeltaNet (atención lineal) y 8 capas de atención completa. Sobre esa base se seleccionaron las 18 FFN densas con menor influencia de bloque medida y se sustituyó cada una por una capa MixT de red tensorial. Tras cada sustitución, los módulos comprimidos se entrenaron para igualar la distribución de salida del profesor Qwen3.5-4B congelado antes de pasar a la siguiente capa, lo que da un proceso de destilación capa a capa.
 
-El post-entrenamiento consta de cinco etapas de SFT, desde razonamiento matematico en cadena de pensamiento (CoT) puro hasta uso de Python como herramienta (TIR, tool-integrated reasoning) y ajuste fino sobre soluciones verificadas. En total se procesaron 41,2B tokens en aproximadamente 10.800 horas-acelerador sobre aceleradores Sugon 8000, con un coste estimado de 54.000 RMB (unos 8.000 USD). La model card menciona etiquetas think como parte del formato de razonamiento, y el modelo soporta tanto CoT puro como TIR con estado Python. El repositorio ocupa 51,5 GB, coherente con la publicacion de checkpoints por etapa.
+El post-entrenamiento consta de cinco etapas de SFT, desde razonamiento matemático con cadena de pensamiento hasta uso de herramientas en Python y ajuste fino sobre soluciones verificadas. Los datasets declarados incluyen OpenMathReasoning, Nemotron-SFT-Math-v4, DeepScaleR-Preview-Dataset, OpenMathInstruct-2, fineweb, tulu-3-sft-mixture, OpenHermes-2.5, Magpie-Qwen2.5-Pro-1M, ultrachat_200k, glaive-code-assistant-v3 y tulu-3-sft-personas-instruction-following. No se documenta RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Razonamiento matematico de nivel competicion, tanto en cadena de pensamiento pura como en razonamiento integrado con herramienta (TIR) con Python con estado.
-- Generacion de texto conversacional y text-generation general.
-- Razonamiento multi-paso con soporte de etiquetas think para modos de pensamiento.
-- Uso de Python como herramienta para calculo y verificacion de soluciones.
-- Capacidades multilingues limitadas a ingles y chino.
-- No se documentan capacidades de vision, audio ni tool calling generico fuera del uso de Python.
+- Generación de texto y razonamiento matemático de nivel competición, con cadena de pensamiento pura.
+- Ejecución de código Python con estado (TIR, tool-integrated reasoning) para resolver problemas matemáticos.
+- Generación de código (dataset glaive-code-assistant-v3 en el entrenamiento).
+- Seguimiento de instrucciones y conversación multi-turno (ultrachat_200k, tulu-3-sft-personas).
+- Capacidad multilingüe limitada a inglés y chino.
+- Modo de razonamiento extendido mediante etiquetas think, según la model card.
+- No se documentan capacidades de visión, audio, tool calling genérico ni agentes multi-paso más allá del TIR.
 
 ## Casos de uso
 
-- Investigacion en compresion de modelos: el modelo sirve como caso de estudio reproducible de destilacion capa a capa con red tensorial, gracias a los checkpoints por etapa y los logs de W&B publicados.
-- Razonamiento matematico asistido: resolucion de problemas de competicion con CoT puro, adecuado por su entrenamiento especifico en cinco etapas de SFT sobre soluciones verificadas.
-- Verificacion simbolica con Python: el modo TIR permite al modelo escribir y ejecutar codigo Python para comprobar pasos intermedios de un problema, util en entornos de investigacion que ya dispongan de un interprete aislado.
-- Despliegue en una sola GPU de consumo: con 3,01B parametros en BF16 cabe en una RTX 5090 de 32 GB mediante vLLM y el plugin incluido, lo que facilita prototipado en laboratorios pequenos.
-- Estudio de arquitecturas hibridas: la combinacion de Gated DeltaNet y atencion completa con contexto de 262.144 posiciones permite experimentar con tareas de contexto largo, aunque la calidad mas alla de 128K no esta validada.
-- Reproduccion de pipelines de entrenamiento: el informe tecnico con especificacion completa y la mezcla de datos publica permiten a agentes de codigo o investigadores reimplementar y verificar por etapas el pipeline en stacks de entrenamiento estandar.
-- Evaluacion comparativa de modelos pequenos en matematicas: util como baseline para medir cuanto razonamiento retiene un modelo de 3B frente a su profesor de 4,2B.
+- Investigación en compresión de modelos: el modelo sirve como banco de pruebas reproducible para estudiar sustitución de FFN por capas tensor-network, con checkpoints por etapa y logs completos.
+- Resolución de problemas matemáticos de competición: apropiado para generar soluciones paso a paso con cadena de pensamiento en problemas de conteo, geometría y álgebra donde el paso crítico es elegir el principio correcto.
+- Razonamiento con herramientas Python: el soporte TIR permite integrar el modelo en pipelines que ejecutan código intermedio para verificar cálculos simbólicos o numéricos.
+- Despliegue en una sola GPU de consumo: con 3,01B parámetros en BF16 cabe en una RTX 5090 de 32 GB mediante vLLM y el plugin incluido, útil para prototipos y experimentos locales.
+- Evaluación de recetas abiertas: investigadores pueden re-implementar y verificar por etapas el pipeline de compresión y SFT usando la mezcla de datos pública y los manifiestos curados.
+- Asistencia en tareas de código y matemáticas en inglés o chino: el modelo puede emplearse en entornos educativos o de análisis técnico en esos dos idiomas, con la cautela de que la calidad más allá de 128K de contexto no está validada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card incluye una figura de rendimiento en benchmarks centrales de razonamiento matematico, pero los valores no se han transcrito en el texto proporcionado, por lo que no se presentan cifras.
+La model card incluye una figura de rendimiento en benchmarks de razonamiento matemático, pero no se proporcionan valores numéricos en el texto disponible. El autor indica explícitamente que los resultados se publican como diagnósticos y comprobaciones de reproducibilidad, no como afirmaciones de superioridad general.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en BF16, 3,01B parametros ocupan aproximadamente 6 GB de pesos; con cache KV para contexto largo la huella crece de forma considerable, aunque el modelo esta validado en una RTX 5090 de 32 GB.
-- GPU recomendadas: RTX 5090 (32 GB) como referencia de despliegue single-GPU en BF16; GPUs de datacenter como A100 o H100 no se mencionan en la model card.
-- Cabe en GPU de consumo: si, al menos en RTX 5090; no se documenta su comportamiento en GPUs con menos VRAM ni en cuantizaciones inferiores a BF16.
-- Opciones de despliegue: vLLM con el plugin BF16 incluido en el repositorio; `transformers` standalone no esta soportado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en BF16, aproximadamente 6 GB solo para pesos (3,01B × 2 bytes), más overhead de KV cache y activaciones; el autor indica despliegue en una RTX 5090 de 32 GB.
+- GPU recomendadas: NVIDIA RTX 5090 (32 GB) para BF16 con vLLM; GPUs de mayor VRAM (A100, H100) no están documentadas pero son compatibles en principio con vLLM.
+- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB según el autor; no se documenta soporte en GPUs de 24 GB o menos.
+- Opciones de despliegue: exclusivamente vLLM con el plugin incluido; `transformers` standalone no está soportado según la model card.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Jiwawa1.2-3B | 3,01B | 262.144 (SFT <=128K) | Apache 2.0 | Hibrido con FFN MixT; solo vLLM |
-| Qwen3.5-4B (profesor) | 4,21B | no disponible | no disponible | Backbone original del que se comprime |
-| Alternativas de ~3B | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
-
-No se dispone de resultados de benchmarks del modelo ni de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa.
+| Jiwawa1.2-3B | 3,01B | 262K (validado ≤128K) | Apache 2.0 | Compresión tensor-network de Qwen3.5-4B; solo vLLM |
+| Qwen3.5-4B (base) | 4,21B | no disponible en la información | no disponible en la información | Modelo profesor; arquitectura híbrida Gated DeltaNet + atención completa |
+| Alternativas de razonamiento matemático de ~3B | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de investigacion: el autor lo declara explicitamente no comercial y no orientado a leaderboards; los benchmarks se presentan como diagnostico, no como prueba de superioridad general.
-- Contexto: aunque la capacidad posicional es de 262.144 tokens, el SFT se entreno a <=128K y la calidad mas alla de 128K no esta validada.
-- Idiomas: solo ingles y chino; no hay soporte documentado de castellano ni de otros idiomas.
-- Despliegue restringido: requiere vLLM con el plugin incluido; no funciona con `transformers` standalone, lo que limita su integracion en stacks estandar.
-- Riesgo de alucinacion: no se documentan tasas ni mitigaciones especificas; como modelo de razonamiento matematico, la verificacion de soluciones con Python (modo TIR) es recomendable en produccion.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero el autor no lo posiciona como producto comercial y no ofrece garantias de calidad en ese contexto.
-- Volumen de descargas y likes muy bajo (5 descargas, 0 likes), lo que sugiere poca validacion externa por parte de la comunidad.
+- Release de investigación: el autor declara explícitamente que no es un producto comercial ni una entrada de leaderboard.
+- Calidad de contexto: aunque la capacidad posicional es de 262.144 tokens, el SFT se entrenó a ≤128K y la calidad más allá de 128K no está validada.
+- Idiomas: solo inglés y chino; no hay soporte documentado para castellano.
+- Despliegue restringido: requiere vLLM con el plugin BF16 incluido; `transformers` standalone no está soportado.
+- Riesgo de alucinación: no se documentan tasas de alucinación; en tareas matemáticas fuera del dominio de entrenamiento el comportamiento no está caracterizado.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero el autor recalca que el modelo no está pensado como producto comercial.
+- Tamaño del repo: 51,5 GB, lo que implica descargas pesadas por incluir checkpoints por etapa.
+- No se documentan cuantizaciones (GGUF, AWQ, GPTQ), lo que limita el despliegue en GPUs de menor VRAM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jiwawa/Jiwawa1.2-3B
-- Blog de release (ingles): https://huggingface.co/spaces/Jiwawa/Jiwawa1.2-Blog
+- Blog de release (inglés): https://huggingface.co/spaces/Jiwawa/Jiwawa1.2-Blog
 - Blog de release (chino): https://huggingface.co/spaces/Jiwawa/Jiwawa1.2-Blog-zh
-- Datos de post-entrenamiento: https://huggingface.co/datasets/Jiwawa/Jiwawa1.2-3B-PostTrain-Data
-- Logs de entrenamiento W&B: https://forge.coreweave.com/wandb/Jiwawa-ai/Jiwawa1.2-3b
+- Dataset de post-entrenamiento: https://huggingface.co/datasets/Jiwawa/Jiwawa1.2-3B-PostTrain-Data
+- Logs de entrenamiento en W&B: https://forge.coreweave.com/wandb/Jiwawa-ai/Jiwawa1.2-3b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

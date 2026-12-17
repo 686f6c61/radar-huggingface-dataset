@@ -2,97 +2,81 @@
 
 ## Resumen
 
-WERR System-1 Triage es un motor de clasificación y enrutamiento determinista publicado por werr-lab bajo el identificador `werr-lab/werr-system1-triage`. Se presenta como un sistema de "triage cognitivo System-1" que opera en CPU, sin uso de VRAM, con latencias declaradas por debajo de los 5 ms. No es un modelo de lenguaje generativo al uso: la model card lo describe como un motor de decisión que produce salidas categóricas (`choice`) y ordinales (`score`) sobre la base de lo que el autor denomina "Fractal Neural Synthesis", implementado en un binario propio llamado `noul` y distribuido mediante una librería también propia, `werrio`.
+WERR System-1 Triage (v3.0) es un motor de decisión y enrutamiento cognitivo de tipo "System-1" desarrollado por werr-lab, publicado en Hugging Face bajo el identificador `werr-lab/werr-system1-triage`. No es un modelo de lenguaje generativo al uso: se presenta como un clasificador determinista de etiqueta cero (zero-shot-classification) que opera mediante una "Universal Procedural Boundary Decision Map" y la técnica que el autor denomina Fractal Neural Synthesis. Su propósito es tomar decisiones categóricas (`choice`) y ordinales (`score`) en el borde (edge) con latencia inferior a 5 ms y sin consumo de VRAM, lo que lo sitúa en la categoría de motores de triaje y enrutamiento más que en la de LLM.
 
-El modelo se enmarca en la categoría de zero-shot-classification según el pipeline declarado en Hugging Face, y está orientado a tareas de enrutamiento y triage en el borde (edge). Su propuesta de valor es la determinación: mismas entradas producen mismas salidas, con huella de memoria nula en GPU y latencias de milisegundos, lo que lo sitúa en un nicho distinto al de los transformers convencionales. Los idiomas declarados son inglés y turco.
-
-La relevancia del proyecto es discutible y conviene tratarla con cautela: el repositorio acumula cero descargas y cero "likes" en el momento de la consulta, la librería (`werrio`) no es estándar, el paper referenciado (`arXiv:2609.25498`) no es verificable en la información disponible y la licencia es BSL 1.1, lo que condiciona el uso comercial. Los datos de benchmarks proceden exclusivamente de la model card del autor y no se han contrastado de forma independiente.
+El modelo se distribuye a través de la librería propia `werrio` y se evalúa sobre 1.205 trayectorias de decisión abiertas del conjunto de datos `pCwOrM/werr_open_decisions`. La propuesta resulta relevante porque apunta a un nicho concreto: decisiones de enrutamiento rápidas, deterministas y auditables en entornos con recursos muy limitados, donde un LLM sería demasiado lento o costoso. Su licencia es BSL-1.1 (Business Source License), con restricciones de uso comercial que conviene revisar antes de adoptarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el autor la denomina "Fractal Neural Synthesis"; motor determinista `noul`, no se detalla si es transformer, SSM o híbrido) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no se declara que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se declara "0 VRAM", ejecución en CPU) |
-| Idiomas soportados | Inglés (en), turco (tr) |
-| Licencia | BSL 1.1 (Business Source License 1.1) |
-| Formato de pesos | No disponible (se distribuye como binario `noul` mediante la librería `werrio`) |
+| Arquitectura | Fractal Neural Synthesis; mapa de decisión procedural (System-1, determinista) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (ejecución en CPU sin VRAM) |
+| Idiomas soportados | en, tr |
+| Licencia | BSL-1.1 (Business Source License 1.1) |
+| Formato de pesos | no disponible (binario `noul` de la librería `werrio`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna. La model card menciona "Fractal Neural Synthesis" como técnica subyacente y describe el sistema como un motor de decisión determinista que emite salidas categóricas (`choice`) y ordinales (`score`), empaquetado en el binario `noul` y consumido a través de la librería `werrio`. No se especifica si se trata de un transformer, un modelo de estados espaciales, un sistema híbrido o un mecanismo puramente simbólico o basado en reglas con componentes neuronales.
+La model card describe el sistema como un motor de triaje cognitivo "System-1" determinista, construido sobre lo que el autor llama Fractal Neural Synthesis y una "Universal Procedural Boundary Decision Map" (WERR Map v3.0). El pipeline declarado es `zero-shot-classification`, con dos tipos de salida: `choice` (categórica) y `score` (ordinal), emitidas por un binario denominado `noul`. No se detallan en la información disponible el número de parámetros, la composición del dataset de entrenamiento ni si hubo etapas de ajuste como RLHF o DPO.
 
-Tampoco se publican datos sobre el volumen de entrenamiento, la composición del corpus, la existencia de fases de RLHF o DPO, ni innovaciones de decodificación. El único dato relacionado con datos es la evaluación sobre el conjunto `pCwOrM/werr_open_decisions`, que el autor cifra en 1.205 trayectorias de decisión abiertas. Cualquier afirmación sobre el proceso de entrenamiento más allá de esto sería especulativa.
+El sistema se evalúa sobre 1.205 trayectorias de decisión del dataset `pCwOrM/werr_open_decisions`, y la documentación asociada remite a un artículo en arXiv (2609.25498 v3) titulado "Universal Procedural Boundary Decision Map: Constant-Storage Real-Time Edge Triage Across Heterogeneous Domains". La innovación declarada es el almacenamiento constante y la ejecución determinista en CPU con latencias de milisegundos, orientada a entornos edge. No se dispone de más detalles técnicos sobre la arquitectura interna en la información proporcionada.
 
 ## Capacidades
 
-- Clasificación zero-shot: asignación de etiquetas categóricas a entradas de texto sin ejemplos previos, según el pipeline declarado.
-- Salida ordinal: además de la categoría, el motor emite una puntuación (`score`) que permite ordenar o priorizar decisiones.
-- Enrutamiento y triage: selección de la ruta o acción adecuada en un flujo de decisión, orientado a sistemas agénticos.
-- Determinismo: misma entrada, misma salida, lo que facilita la reproducibilidad y la auditoría en producción.
-- Adherencia a esquemas de herramientas: la model card declara un 100 % de adherencia a esquemas de herramientas en el benchmark Sierra Tau-Bench.
-- Resistencia a inyección de prompts: se declara un 0,0 % de bypass en el benchmark JevBench.
-- Ejecución en CPU sin VRAM: apto para entornos de borde con recursos limitados.
-- Idiomas: inglés y turco.
-- No se declaran capacidades de generación de texto libre, código, matemáticas, visión ni audio.
+- Clasificación zero-shot determinista con salidas categóricas (`choice`) y ordinales (`score`).
+- Triaje y enrutamiento de decisiones en el borde (edge-triage) con latencia declarada inferior a 5 ms.
+- Ejecución en CPU sin consumo de VRAM (etiqueta `zero-vram`).
+- Adherencia a esquemas de herramientas (tool schema adherence) según la evaluación declarada en Sierra Tau-Bench.
+- Resistencia a inyección de prompt declarada (0,0 % de bypass en JevBench).
+- Soporte multilingüe limitado a inglés (en) y turco (tr).
+- No se declaran capacidades de generación de texto libre, visión, audio ni razonamiento multi-paso conversacional.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en pipelines agénticos: el motor puede decidir a qué herramienta o subagente derivar cada consulta en función de una clasificación categórica, con latencias declaradas de milisegundos que no bloquean el flujo principal.
-- Triage de tickets de soporte: clasificación zero-shot de incidencias entrantes en categorías predefinidas y asignación de una puntuación de prioridad, sin necesidad de GPU ni de ejemplos etiquetados por categoría.
-- Filtro de seguridad previo a un LLM: dado que la model card declara resistencia a inyección de prompts, podría colocarse como primera barrera que descarte o marque entradas sospechosas antes de invocar un modelo generativo de mayor coste.
-- Validación de llamadas a herramientas en agentes: el 100 % de adherencia a esquemas declarado en Sierra Tau-Bench sugiere su uso como validador determinista que comprueba que una llamada a función cumple el esquema antes de ejecutarla.
-- Clasificación en dispositivos de borde: al ejecutarse en CPU sin VRAM, encaja en gateways, routers o dispositivos con memoria limitada donde no cabe un transformer convencional.
-- Enrutamiento multilingüe inglés-turco: para productos que operan en ambos idiomas y necesitan una capa de decisión ligera y determinista.
-- Evaluación reproducible en CI: su determinismo permite integrarlo en pruebas automatizadas donde se requiere que la salida sea idéntica entre ejecuciones.
+- Enrutamiento de peticiones en el borde: el modelo puede clasificar solicitudes entrantes en categorías predefinidas en menos de 5 ms y sin GPU, lo que permite decidir a qué servicio o modelo mayor derivar cada petición en pasarelas de API o balanceadores.
+- Triaje de incidencias en sistemas de monitorización: con salidas ordinales (`score`), puede priorizar alertas o tickets según severidad de forma determinista y auditable, sin coste de inferencia en GPU.
+- Validación de esquemas de herramientas en agentes: la adherencia declarada del 100 % en Sierra Tau-Bench lo hace adecuado como capa de verificación previa a la ejecución de llamadas a herramientas en pipelines agénticos.
+- Filtrado de seguridad frente a inyección de prompt: con un 0,0 % de bypass declarado en JevBench, puede actuar como primera barrera determinista antes de pasar entradas a un LLM generativo.
+- Decisiones de control en dispositivos con recursos limitados: su ejecución en CPU sin VRAM encaja en entornos embebidos o gateways edge donde no hay GPU disponible.
+- Clasificación zero-shot en inglés y turco: útil para etiquetar contenido o intenciones en esos dos idiomas sin entrenamiento específico por tarea.
+- Evaluación reproducible de agentes: el dataset `pCwOrM/werr_open_decisions` y el motor asociado permiten construir benchmarks de decisión deterministas y repetibles.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles proceden de la model card del autor y no se han verificado de forma independiente.
-
-| Benchmark | Resultado declarado | Latencia / huella |
+| Benchmark | Resultado | Latencia / Huella |
 |---|---|---|
 | WindTunnel WebMCP | 100 % (49/49) | 3,35 ms, 0 VRAM |
-| Sierra Tau-Bench | 100 % de adherencia a esquemas de herramientas | 0,38 ms |
-| JevBench (N=231) | 93,1 % de aprobados (100 % type-safe) | 0,0 % de bypass de inyección de prompts |
+| Sierra Tau-Bench | 100 % de adherencia a esquema de herramientas | 0,38 ms |
+| JevBench (N=231) | 93,1 % de aprobados (100 % TypeSafe) | 0,0 % de bypass de inyección de prompt |
 | Jevenator 2 | Aceleración de 38,0× | Ejecución determinista solo en CPU |
 
-No se han publicado resultados en benchmarks estándar de la industria (MMLU, HumanEval, GSM8K) en la información disponible.
+Estos resultados proceden exclusivamente de la model card del autor; no se dispone de verificaciones independientes en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM: 0, según la model card; el motor se ejecuta en CPU.
-- GPU: no requiere GPU. No se especifican modelos recomendados porque no aplica.
-- GPU de consumo: no aplica; no se necesita ninguna.
-- Despliegue: binario `noul` a través de la librería `werrio`. No se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia declarada: 0,38 ms a 3,35 ms según el benchmark.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: 0 VRAM según la documentación del autor (ejecución en CPU).
+- GPU recomendadas: no aplica; el sistema declara ejecución determinista solo en CPU.
+- Cabe en GPU de consumo: sí, al no requerir GPU en absoluto.
+- Opciones de despliegue: binario `noul` de la librería `werrio`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: latencias declaradas de 0,38 ms a 3,35 ms según el benchmark, y una aceleración de 38,0× en Jevenator 2 frente a la referencia no especificada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| werr-system1-triage | No disponible | No disponible | Motor determinista de triage en CPU, clasificación zero-shot | BSL 1.1 | Hugging Face, sin descargas registradas |
-| Modelos de clasificación zero-shot basados en transformers (p. ej. familia BART-large-MNLI) | Cientos de millones | Limitado | Clasificación zero-shot neuronal en GPU/CPU | MIT o Apache 2.0 según variante | Ampliamente adoptados |
-| Clasificadores ligeros tipo fastText | Millones | N/A | Clasificación supervisada en CPU | MIT | Muy extendidos |
-| Routers basados en reglas o expresiones regulares | N/A | N/A | Determinista, simbólico | Variable | Estándar en producción |
-
-La comparación directa es difícil porque el sistema no declara parámetros ni arquitectura. Frente a los clasificadores zero-shot neuronales, su ventaja declarada es la latencia y la ausencia de VRAM; frente a los routers simbólicos, su ventaja sería la generalización semántica, aunque no hay datos independientes que lo confirmen.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (motores de triaje deterministas en el borde) ni datos de terceros para establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Verificación pendiente: no hay descargas ni "likes" registrados y los benchmarks proceden únicamente del autor; no se han replicado de forma independiente.
-- Referencia no verificable: el paper citado (`arXiv:2609.25498`) no se ha podido contrastar en la información disponible.
-- Ecosistema propietario: depende de la librería `werrio` y del binario `noul`, lo que dificulta la integración con stacks estándar (vLLM, Transformers, llama.cpp).
-- Idiomas limitados: solo inglés y turco; no se declara cobertura de castellano.
-- Licencia BSL 1.1: es una licencia de código disponible con restricciones, no una licencia open source aprobada por la OSI; el uso comercial puede estar sujeto a condiciones y a una fecha de conversión a licencia abierta que debe consultarse en el enlace de licencia.
-- Opacidad arquitectónica: la ausencia de datos sobre parámetros, contexto y entrenamiento impide evaluar riesgos de sesgo, alucinación o degradación fuera de distribución.
-- Riesgo de sobreajuste a los benchmarks propios: los conjuntos WindTunnel, JevBench y Jevenator parecen específicos del proyecto, lo que limita la comparabilidad.
-- Sin datos sobre sesgos conocidos ni sobre comportamiento en dominios distintos de los evaluados.
-- Para producción: conviene tratar las cifras de rendimiento como declaraciones del autor y validarlas en el caso de uso concreto antes de adoptar el sistema.
+- Licencia BSL-1.1: es una licencia de código fuente disponible con restricciones de uso comercial; es imprescindible revisar el texto en el repositorio antes de cualquier despliegue en producción.
+- Idiomas limitados a inglés y turco; no hay soporte declarado para castellano ni otros idiomas.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones multi-turno; su alcance es la clasificación y el enrutamiento.
+- Los benchmarks son autoinformados por el autor y no se ha localizado validación independiente en la información disponible.
+- No se detallan parámetros, contexto ni composición del entrenamiento, lo que dificulta evaluar sesgos y comportamiento fuera de distribución.
+- El ecosistema es propietario (`werrio`, binario `noul`), lo que puede limitar la portabilidad y la integración con herramientas estándar.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea fuera de las trayectorias cubiertas por el dataset de evaluación.
 
 ## Enlaces
 
@@ -100,4 +84,7 @@ La comparación directa es difícil porque el sistema no declara parámetros ni 
 - Dataset: https://huggingface.co/datasets/pCwOrM/werr_open_decisions
 - Repositorio: https://github.com/pCwOrM/werr
 - Licencia: https://github.com/pCwOrM/werr/blob/main/LICENSE
-- Paper: https://arxiv.org/abs/2609.25498
+- Paper arXiv: https://arxiv.org/abs/2609.25498
+- HF Paper: https://huggingface.co/papers/2609.25498
+- SSRN: https://dx.doi.org/10.2139/ssrn.7786198
+- Zenodo v3.0: https://doi.org/10.5281/zenodo.24664572

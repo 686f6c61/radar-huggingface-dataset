@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/cloudmini-3.3-GGUF",
+  "slug": "mradermacher-cloudmini-3-3-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/cloudmini-3.3-GGUF",
+  "created_at": "2026-12-16T21:20:01.000Z",
+  "updated_at": "2026-12-16T21:31:43.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "gemma4",
+    "multimodal",
+    "conversational",
+    "tool-calling",
+    "en",
+    "base_model:waddie/cloudmini-3.3",
+    "base_model:quantized:waddie/cloudmini-3.3",
+    "license:gemma",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7463013674,
+  "parameters_human": "7.46B",
+  "storage_bytes": 51894113696,
+  "storage_human": "51.9 GB",
+  "context_length": 131072,
+  "base_model": "waddie/cloudmini-3.3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

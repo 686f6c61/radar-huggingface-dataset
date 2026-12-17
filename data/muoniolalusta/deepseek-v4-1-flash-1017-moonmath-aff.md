@@ -1,103 +1,91 @@
 # Muoniolalusta/DeepSeek-V4.1-Flash-1017-MoonMath-aff
 
 ## Resumen
+DeepSeek-V4.1-Flash-1017-MoonMath-aff es un contenedor cuantizado en formato `affinity` (2,875 bits por peso) derivado del checkpoint comunitario MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored, a su vez basado en la release DeepSeek-V4.1-Flash del 17 de octubre. Lo publica el usuario Muoniolalusta y no es una release oficial de DeepSeek, sino una cuantizacion personal de una edicion de pesos "uncensored" de la comunidad.
 
-DeepSeek-V4.1-Flash-1017-MoonMath-aff es un contenedor cuantizado en formato propietario *affinity* (2,875 bits por peso en los expertos enrutados) del checkpoint comunitario MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored, que a su vez deriva del lanzamiento oficial DeepSeek-V4.1-Flash del 17 de octubre. Lo publica el usuario Muoniolalusta como cuantización personal, no como lanzamiento oficial de DeepSeek, y esta empaquetado especificamente para ejecutarse en dos GPU AMD Radeon AI PRO R9700 (arquitectura RDNA 4, `gfx1201`) con paralelismo tensorial TP=2.
+El modelo subyacente es un transformer MoE con 40 capas, 384 expertos enrutados, dimension oculta de 5120 y dimension intermedia de 2304. El contenedor ocupa 440,5 GB en el Hub, repartido en cinco partes de 40 GiB (191,32 GiB en total) para respetar el limite de 50 GiB por fichero, e incorpora tablas Engram y ficheros de vision ViT.
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) con 40 capas, 384 expertos enrutados, dimension oculta de 5.120 y dimension intermedia de 2.304. Incorpora rasgos poco habituales: tokens numericos nativos de esfuerzo de razonamiento (`low: 50`, `medium/default: 75`, `high: 75`, `max: 100`), tool calling mediante un formato propietario DSML (`namespace::name`), capas Engram de n-gramas (4-gramas, 8 cabezas, dimension de cabeza 256, vocabulario 129.280 reducido a 99.092) y un modulo de vision que procesa parches de 378×378 en 92 tokens visuales de dimension 5.120.
-
-Su relevancia es acotada pero clara: demuestra que es posible servir un MoE de gran tamano en hardware AMD de consumo profesional mediante un motor de inferencia alternativo (affinity), con decodificacion especulativa DSpark y un pool de expertos fijado en memoria anfitriona. El contenedor solo carga en el fork `drwolfen/deepseek-v4.1-flash-r9700-affinity` v5.6.1 o superior; no funciona en llama.cpp, vLLM ni SGLang.
+Su relevancia es acotada y muy especifica: esta disenado exclusivamente para ejecutarse en dos GPU AMD Radeon AI PRO R9700 (gfx1201, RDNA 4) con tensor parallelism 2, mediante un fork del motor `affinity` con motor Rust y kernels HIP de ROCm. No carga en llama.cpp, vLLM ni SGLang, lo que lo convierte en una pieza de nicho para experimentacion en hardware AMD, no en una opcion de despliegue generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas Engram de n-gramas y modulo de vision; 40 capas, 384 expertos enrutados |
-| Parametros totales | no disponible (el repo pesa 211 GB; el contenedor cuantizado son 191,32 GiB) |
+| Arquitectura | Transformer MoE (40 capas, 384 expertos enrutados) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible de forma explicita; los benchmarks cubren hasta 64K tokens |
-| Tipos de cuantizacion | 2,875 bpw en expertos enrutados (imatrix, codebook 2×1024); capas densas en FP8 E4M3; embeddings y LM head en BF16 (FP8 group-128 en carga con `AFF_LMHEAD_FP8=1`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | `q2p875q4` (2,875 bpw, imatrix) y `mxfp4mix` |
 | Idiomas soportados | no disponible |
-| Licencia | `deepseek-license` (etiquetada como `other` en el Hub) |
-| Formato de pesos | Contenedor `.aff` propietario del motor affinity, dividido en 5 partes de 40 GiB; sidecars `.dspark.aff` y `.engram`; codebook `.raw` |
+| Licencia | `other` / `deepseek-license` |
+| Formato de pesos | Contenedor `.aff` (affinity) + `vision.safetensors` opcional; shards base FP8 (`model-00047`, `model-00048`) y tablas Engram |
+| Dimension oculta | 5120 |
+| Dimension intermedia | 2304 |
+| Tamano del repositorio | 440,5 GB (5 partes de 40 GiB; 191,32 GiB totales) |
+| Libreria | affinity |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos con 40 capas, 384 expertos enrutados, dimension oculta de 5120 y dimension intermedia de 2304. La cuantizacion se aplica sobre los expertos enrutados con ponderacion imatrix a 2,875 bpw, cubriendo los 15.360 hashes de experto unicos contra un codebook de 2 x 1024. El contenedor anade tablas Engram (shards `model-00047` y `model-00048`) y ficheros de vision ViT (`00001` y `00002`, o `vision.safetensors` de 925,6 MiB en las versiones mas recientes del motor).
 
-La arquitectura es un transformer de mezcla de expertos con 40 capas, 384 expertos enrutados, dimension oculta 5.120 y dimension intermedia 2.304. Sobre esa base, el checkpoint incorpora dos componentes adicionales: capas Engram que modelan n-gramas de 4 elementos con 8 cabezas de dimension 256 sobre un vocabulario de 129.280 entradas reducido a 99.092, y un codificador visual que procesa entradas de 378×378 y las proyecta a 92 tokens visuales de dimension 5.120. El modelo base deriva del lanzamiento DeepSeek-V4.1-Flash del 17 de octubre, que introduce tokens numericos nativos de esfuerzo de razonamiento y tool calling en formato DSML.
-
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El checkpoint intermedio MoonMath-ai se describe como una edicion de pesos *uncensored* de forma cerrada realizada por la comunidad, es decir, una modificacion post-entrenamiento de los pesos originales sin documentacion publica del proceso. La cuantizacion aplicada por Muoniolalusta usa pesos imatrix sobre los 15.360 hashes unicos de expertos contra un codebook de 2×1024 entradas (`0cb0c6a8317ca043`), con verificacion `aff-fp8check` sobre 330 tensores densos y un error relativo maximo de 4,28e-06. La decodificacion especulativa se implementa mediante el sidecar DSpark, con 3 etapas y 384 expertos de borrador.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. La model card menciona que la release 1017 incorpora tokens nativos de "numeric reasoning-effort" y tool calling DSML. La edicion MoonMath es una modificacion de pesos "closed-form" de la comunidad, no un reentrenamiento documentado. Como innovacion tecnica del contenedor destacan la cuantizacion selectiva `mxfp4mix` (desde el motor v6.6.0) y una cache LRU de ViT con hash SHA-256 en el motor v6.12.0.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento con control numerico del esfuerzo de razonamiento mediante tokens nativos (`low`, `medium`, `high`, `max`).
-- Tool calling en formato DSML con sintaxis `namespace::name`.
-- Razonamiento numerico y matematico (el sufijo MoonMath del nombre lo sugiere, aunque no hay evaluacion publicada que lo cuantifique).
-- Procesamiento de vision: forward pass de 378×378 verificado con 92 tokens visuales y cero NaN segun `aff-vitcheck`.
-- Modelado de n-gramas mediante capas Engram, con warm-up opcional (`AFF_ENGRAM_WARM=1`).
-- Decodificacion especulativa DSpark con aceptacion medida del 99,6% en tareas de edicion de codigo y del 79,35% en el modo DSpark de 4 prompts.
-- Capacidades multilingues: no disponibles.
-- Modo *uncensored* heredado del checkpoint base, sin filtros de rechazo documentados.
+- Generacion de texto en modo base, con soporte de tool calling mediante DSML.
+- Tokens nativos de razonamiento numerico con esfuerzo ajustable ("numeric reasoning-effort").
+- Capacidades de vision mediante ficheros ViT, incluyendo multiples imagenes con `role == "tool"` en el motor v6.11.1 o superior.
+- Razonamiento matematico reforzado por la edicion MoonMath (sin datos cuantitativos publicados).
+- Edicion "uncensored": pesos modificados para reducir rechazos, sin garantia de comportamiento.
+- Soporte multilingue: no disponible.
+- Modo de pensamiento explicito: no disponible como etiqueta documentada; la model card solo menciona los tokens de esfuerzo numerico.
 
 ## Casos de uso
-
-- Servicio de inferencia en hardware AMD RDNA 4: el contenedor esta optimizado para dos Radeon AI PRO R9700 con TP=2 y kernels HIP propios, lo que permite desplegar un MoE de gran tamano en estaciones de trabajo AMD sin depender de CUDA.
-- Edicion de codigo asistida: el benchmark `code_edit tg2` alcanza 43,51 tok/s con un 99,6% de aceptacion especulativa y 8,00 tokens por bloque, lo que lo hace viable para tareas interactivas de reescritura y refactorizacion.
-- Procesamiento de documentos largos: con prefill en cache de 21.448 tok/s y decodificacion estable a 64K (46,81 tok/s), encaja en pipelines de resumen y extraccion sobre contratos, informes o expedientes extensos.
-- Agentes con tool calling: el formato DSML `namespace::name` permite orquestar llamadas a funciones en flujos multi-paso, con el presupuesto de razonamiento ajustable por peticion.
-- Analisis de imagenes tecnicas: el codificador visual de 378×378 admite clasificacion y descripcion de capturas, diagramas o documentacion escaneada dentro del mismo pipeline de texto.
-- Investigacion sobre cuantizacion extrema: el contenedor sirve como referencia reproducible (checksums SHA-256, codebook publicado, verificaciones `aff-fp8check`, `aff-vitcheck` y `aff-engramcheck`) para estudiar el impacto de 2,875 bpw en un MoE de 384 expertos.
-- Despliegue air-gapped: al ser un contenedor autocontenido con sidecars y codebook, puede servirse en entornos sin acceso al Hub una vez verificadas las cinco partes.
+- Experimentacion con cuantizacion extrema en AMD RDNA 4: el contenedor permite ejecutar un MoE de gran tamano a 2,875 bpw en dos R9700 con TP=2, un escenario que no cubren las herramientas habituales. Es adecuado para investigar el impacto de la cuantizacion imatrix en calidad.
+- Evaluacion de kernels HIP y del motor `affinity`: util para desarrolladores que trabajan en el fork Rust de drwolfen, ya que permite validar compatibilidad entre versiones del motor (v5.0.0 a v6.12.0) y formatos `q2p875q4` frente a `mxfp4mix`.
+- Pruebas de tool calling en pipelines agenticos: el soporte DSML permite integrar el modelo en flujos de llamadas a funciones, aunque solo dentro del ecosistema `affinity`.
+- Investigacion sobre ediciones "uncensored": util para estudiar como las modificaciones de pesos afectan a la tasa de rechazo y a la calidad en tareas abiertas, siempre con supervision humana.
+- Benchmarking de vision multi-imagen: con el motor v6.11.1 o superior y los shards ViT, se pueden probar cargas de imagenes en mensajes de herramienta y medir el efecto de la cache LRU.
+- Analisis de razonamiento numerico: los tokens de esfuerzo permiten comparar calidad frente a coste computacional en tareas matematicas dentro del entorno R9700.
 
 ## Benchmarks y rendimiento
-
-Medidas publicadas por el autor sobre dos Radeon AI PRO R9700 (2×32 GiB, ROCm 10.1.0-full, TP=2, 3.644 expertos residentes en VRAM y pool anfitrion de 15.360):
-
-| Benchmark | Resultado (v5.6.1) |
-|---|---|
-| `l64k tg2` (decodificacion en caliente) | 46,81 tok/s (99,8 ms/bloque) |
-| `l4k` / `l16k tg2` (decodificacion en caliente) | 46,48 tok/s |
-| `code_edit tg2` (SuffixGate dinamico) | 43,51 tok/s (99,6% aceptacion, 8,00 tok/bloque) |
-| Media DSpark de 4 prompts (`--default-effort 60`) | 23,59 tok/s (79,35% aceptacion, 3,605 tok/bloque) |
-| `p4k tg2` (decodificacion con contexto de 4K) | 18,23 tok/s |
-| Prefill en frio de 64K | 1.409 tok/s |
-| Prefill con prefijo cacheado reutilizado | 21.448 tok/s (14,4×) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica citada es una perplejidad de 1,9636 para el checkpoint hermano 1214-UNCENSORED (`q2p875q4`), no para este contenedor.
 
 ## Requisitos de hardware
-
-- VRAM: el contenedor completo ocupa 191,32 GiB, distribuidos entre dos GPU de 32 GiB (64 GiB totales) mas un pool de expertos fijado en memoria anfitriona de hasta 200.000 MiB (`--host-pool-mib`).
-- GPU soportadas: exclusivamente AMD Radeon AI PRO R9700 (`gfx1201`, RDNA 4) segun la model card; no hay soporte documentado para A100, H100 ni RTX 4090.
-- No cabe en una unica GPU de consumo; el diseno exige TP=2 y un host con al menos 24 nucleos fisicos reservados (`--cpuset-cpus=0-23,48-71`) y capacidad de fijar paginas (`--cap-add SYS_NICE`).
-- Motor de despliegue: solo el fork `drwolfen/deepseek-v4.1-flash-r9700-affinity` v5.6.1 o superior del motor affinity. No es compatible con llama.cpp, vLLM, SGLang, Ollama ni TGI.
-- Latencia y throughput: 99,8 ms por bloque en decodificacion a 64K, 46,81 tok/s en caliente y 1.409 tok/s en prefill en frio de 64K.
-- Configuracion de cache: `--prefix-cache-gib 64`, `--kv-size 327680`, `--kv-commit 262144`.
+- VRAM estimada: el contenedor ocupa 191,32 GiB en disco; se disena para dos Radeon AI PRO R9700 (32 GB cada una, 64 GB en total) con TP=2, por lo que el modelo no cabe en una sola GPU consumer.
+- GPU recomendadas: exclusivamente AMD Radeon AI PRO R9700 (gfx1201, RDNA 4). No hay soporte documentado para A100, H100 ni RTX 4090.
+- Compatibilidad consumer: no cabe en GPU consumer convencionales; requiere el par de R9700.
+- Despliegue: solo mediante el fork `drwolfen/deepseek-v4.1-flash-r9700-affinity` del motor `affinity` (v6.12.0 recomendado). No funciona en llama.cpp, vLLM, Ollama ni TGI.
+- Dependencias: ROCm 10.1.0-full con HIP C ABI, motor Rust de 19 crates, `--host-pool-mib 240000` para `mxfp4mix`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-MoonMath-aff | no disponible (MoE 384 expertos, 40 capas) | hasta 64K medidos | deepseek-license | Solo affinity v5.6.1+ en AMD RDNA 4 | Cuantizacion 2,875 bpw, uncensored |
-| DeepSeek-V4.1-Flash-1017 (original) | no disponible | no disponible | deepseek-license | Ecosistema estandar (vLLM, SGLang, etc.) | Pesos completos, sin edicion comunitaria |
-| MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored | no disponible | no disponible | no disponible | Segun el checkpoint base | Edicion de pesos uncensored, sin cuantizar |
-| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible | No hay datos suficientes para una comparacion cuantitativa |
+| DeepSeek-V4.1-Flash-1017-MoonMath-aff (este) | MoE 40 capas, 384 expertos | no disponible | 2,875 bpw affinity | deepseek-license | Solo motor affinity en RDNA 4 |
+| DeepSeek-V4.1-Flash-1214-UNCENSORED-aff | MoE, misma familia | no disponible | `q2p875q4` + `vision.safetensors` | deepseek-license | Motor affinity v6.11.0+ |
+| DeepSeek-V4.1-Flash-1017-UNCENSORED-affinity-2.875bpw | MoE, misma familia | no disponible | 2,875 bpw | deepseek-license | Motor affinity v5.0.0+ |
+| DeepSeek-V4.1-Flash-0925 (contenedor affinity) | MoE, misma familia | no disponible | 2,875 bpw | deepseek-license | Motor affinity v5.0.0+ |
+
+Las alternativas comparables son otros contenedores de la misma familia publicados por el mismo autor; no hay datos publicados para comparar con modelos de otros ecosistemas.
 
 ## Limitaciones y advertencias
-
-- El contenedor solo funciona en el fork especifico del motor affinity; cualquier otro runtime fallara al cargar el formato `.aff`.
-- Requiere hardware AMD RDNA 4 concreto (R9700); no hay soporte para CUDA ni para GPU de consumo convencionales.
-- Es una cuantizacion personal de un checkpoint comunitario modificado, no un lanzamiento oficial de DeepSeek; no hay garantia de mantenimiento ni de soporte.
-- El checkpoint base es una edicion *uncensored* de pesos de origen no documentado: no se conoce el proceso de entrenamiento ni los datos empleados, lo que agrava el riesgo de sesgos y de contenido inapropiado en produccion.
-- Riesgo de alucinacion no evaluado: no se han publicado resultados de benchmarks de fidelidad, MMLU, HumanEval ni GSM8K.
-- Idiomas soportados no documentados; no se puede asumir calidad multilingue fuera del ingles sin evaluacion.
-- La licencia `deepseek-license` impone restricciones de uso comercial que deben revisarse antes de cualquier despliegue productivo; ademas, la redistribucion de pesos modificados puede estar sujeta a condiciones adicionales.
-- El modelo requiere un host con ~200 GB de memoria anfitriona para el pool de expertos y 64 GiB de VRAM, lo que limita su uso a estaciones de trabajo de gama alta.
-- La decodificacion especulativa DSpark anade un sidecar de 5,22 GiB y depende de ajustes finos (`AFF_SPEC_BACKOFF`, `AFF_DRAFT_HEAD_INT4`) cuya configuracion incorrecta degrada el throughput.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta; no existe validacion independiente de las medidas publicadas.
+- Licencia `deepseek-license` con restricciones comerciales; revisar los terminos antes de cualquier uso en produccion.
+- Es una cuantizacion personal de una edicion "uncensored" de la comunidad, no una release oficial de DeepSeek; la calidad y la seguridad no estan garantizadas.
+- Dependencia total del motor `affinity` y del fork de drwolfen: no hay soporte en llama.cpp, vLLM ni SGLang, lo que limita la portabilidad.
+- Regla estricta de emparejamiento: no mezclar `.aff`, `.dspark.aff`, tablas Engram ni shards ViT entre revisiones (1214, 1017-MoonMath, 1017-UNCENSORED, 0925).
+- La cuantizacion a 2,875 bpw implica perdida de precision frente a FP8; el impacto en calidad no esta cuantificado en la informacion disponible.
+- Riesgo de alucinacion y sesgos: no hay evaluaciones publicadas; el caracter "uncensored" agrava el riesgo de contenido inapropiado.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingue.
+- Hardware muy restringido: solo dos R9700 con ROCm 10.1.0-full; no hay soporte para NVIDIA.
+- La model card recomienda la release 1214 sobre esta 1017 para nuevos despliegues.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Muoniolalusta/DeepSeek-V4.1-Flash-1017-MoonMath-aff
-- Checkpoint base intermedio: https://huggingface.co/MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored
-- Repositorio del motor y kernels: https://github.com/drwolfen/deepseek-v4.1-flash-r9700-affinity
-- Motor affinity original: https://codeberg.org/StillDeadcode/affinity
+- Hugging Face: https://huggingface.co/Muoniolalusta/DeepSeek-V4.1-Flash-1017-MoonMath-aff
+- Modelo base: https://huggingface.co/MoonMath-ai/DeepSeek-V4.1-Flash-1017-uncensored
+- Release recomendada 1214: https://huggingface.co/Muoniolalusta/DeepSeek-V4.1-Flash-1214-UNCENSORED-aff
+- Contenedor hermano 1017-UNCENSORED: https://huggingface.co/Muoniolalusta/DeepSeek-V4.1-Flash-1017-UNCENSORED-affinity-2.875bpw
+- Contenedor 0925: https://huggingface.co/Muoniolalusta/DeepSeek-V4.1-Flash-UNCENSORED-affinity-2.875bpw
+- Motor affinity (fork R9700): https://github.com/drwolfen/deepseek-v4.1-flash-r9700-affinity
+- Release v6.12.0: https://github.com/drwolfen/deepseek-v4.1-flash-r9700-affinity/releases/tag/v6.12.0
+- Proyecto affinity original: https://codeberg.org/StillDeadcode/affinity

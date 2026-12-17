@@ -51,16 +51,5 @@
   "renamed_to": "OpenRAL/rskill-xvla-franka_panda-libero_spatial",
   "renamed_at": "2026-12-09T04:24:52.076Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-xvla-franka_panda-libero_spatial-bf16 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-xvla-franka_panda-libero_spatial-bf16",
-      "snippet": "Instructions to use OpenRAL/rskill-xvla-franka_panda-libero_spatial-bf16 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "OpenRAL/rskill-smolvla-franka_panda-libero_spatial-bf16 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-smolvla-franka_panda-libero_spatial-bf16",
-      "snippet": "Paper for OpenRAL/rskill-smolvla-franka_panda-libero_spatial-bf16 SmolVLA: A Vision-Language-Action Model for Affordable and Efficient Robotics Paper • 2506.01844 •Published Jun 2, 2025• 162"
-    }
-  ]
+  "sources": []
 }

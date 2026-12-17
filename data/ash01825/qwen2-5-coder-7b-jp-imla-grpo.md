@@ -2,105 +2,102 @@
 
 ## Resumen
 
-El modelo `ash01825/qwen2.5-coder-7b-jp-imla-grpo` es un ajuste fino (post-entrenamiento) del checkpoint `Qwen/Qwen2.5-Coder-7B-Instruct` de Alibaba, realizado por el usuario independiente ash01825. El ajuste se ha llevado a cabo sobre seis tareas de entrenamiento derivadas del articulo arXiv:2611.09980 (Wang & Lu, 2026), centrado en metodos bayesianos de imagen con el esquema JP-IMLA (Jeffreys Prior - Iterative Maximum Likelihood Algorithm). El objetivo es que un modelo de codigo de proposito general aprenda a implementar correctamente rutinas de inferencia bayesiana en PyTorch, un dominio en el que el modelo base falla sistematicamente.
+`ash01825/qwen2.5-coder-7b-jp-imla-grpo` es un ajuste fino del modelo base `Qwen/Qwen2.5-Coder-7B-Instruct` (7.615.616.512 parametros) realizado por el autor ash01825. El objetivo del ajuste es especializar el modelo en la escritura de un `sampler.py` funcional que implemente el metodo de muestreo de imagenes de Langevin implicito (JP-IMLA) descrito por Wang y Lu (2026) en el articulo arXiv:2611.09980. El entrenamiento consistio en un calentamiento LoRA de una epoca y 40 pasos de GRPO mediante `GRPOTrainer` de TRL con vLLM colocalizado, sobre seis tareas de entrenamiento de un entorno Harbor.
 
-El proceso combina un calentamiento de SFT con LoRA sobre las tareas `train-01` a `train-04`, seguido de 40 pasos de GRPO (Group Relative Policy Optimization) con TRL y vLLM colocado sobre una GPU H100-80GB. El resultado es un checkpoint fusionado en BF16 que mejora de forma medible la fiabilidad en tareas de codigo cientifico con verificadores estrictos, pasando de un `p@1` de 0.0000 en el modelo base a 0.5000 en la media macro de las cuatro tareas de evaluacion retenidas.
+El modelo es relevante como caso de estudio de refinamiento por refuerzo (RL) aplicado a generacion de codigo cientifico en un dominio muy acotado: no busca mejoras generales de programacion, sino resolver tareas concretas de un verificador estricto. Los resultados held-out muestran una mejora de 0/12 a 6/12 tareas aprobadas respecto al modelo base, aunque el autor atribuye casi toda la ganancia al calentamiento LoRA y advierte de que la contribucion de GRPO es ruido estadistico con solo 12 muestras.
 
-Es relevante porque demuestra un ciclo completo de RL con entorno verificable aplicado a un modelo de 7.600 millones de parametros, con un coste de entrenamiento declarado de 2,91 dolares y unos 44 minutos en una sola GPU. El modelo esta publicado con licencia Apache 2.0, aunque su especializacion es muy estrecha y no sustituye al modelo base para uso general.
+La licencia es Apache 2.0, los pesos se distribuyen en safetensors (checkpoint BF16 fusionado) y el repositorio ocupa 15.2 GB. El modelo esta especializado en el formato de prompt y las tareas de este entorno concreto, por lo que no debe esperarse una mejora general en programacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), ajustado con LoRA + GRPO |
+| Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 7.615.616.512 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-7B-Instruct) |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16; no se listan GGUF ni otras variantes) |
-| Idiomas soportados | no disponible (el modelo base soporta multiples idiomas, pero la model card no lo declara) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint fusionado en BF16) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoint BF16 fusionado en safetensors) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16 fusionado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen2.5-Coder-7B-Instruct: un transformer decoder-only denso de 7.600 millones de parametros, con atencion por causalidad estandar y tokenizador BPE de Qwen. El autor no modifica la arquitectura; el post-entrenamiento se aplica sobre el checkpoint existente. El pipeline tiene dos fases. Primero, un calentamiento de SFT de una epoca con LoRA (`r=32`, `alpha=64`, `lr=2.5e-4`, `bs=2`) estrictamente sobre `train-01..03` (x6) y `train-04-jp-imla-standard` (x8), dejando `train-05`, `train-06` y todas las tareas `eval-*` fuera del entrenamiento. Despues, 40 pasos de GRPO con TRL `GRPOTrainer` y vLLM colocado, en una sola GPU Modal H100-80GB, con `G=8`, 4 prompts por paso, pesos de tarea `[1, 2, 1, 5, 5, 5]` (enfatizando `train-04..06`), `beta=0.02` y `lr=1e-5`. El coste declarado es de aproximadamente 44 minutos y 2,91 dolares.
+El modelo parte de `Qwen/Qwen2.5-Coder-7B-Instruct`, un transformer decoder-only de la familia Qwen2 con 7.615.616.512 parametros. El ajuste se realizo en dos fases. Primero, un calentamiento LoRA de una epoca con r = 32, alpha = 64 y tasa de aprendizaje 2.5e-4 sobre soluciones de referencia de las tareas `train-01` a `train-04` exclusivamente; las tareas `train-05`, `train-06` y todas las held-out permanecieron sin ver. Segundo, 40 pasos de GRPO con `GRPOTrainer` de TRL y vLLM colocalizado en una H100 80GB en Modal: 4 prompts por paso, 8 muestras por prompt, beta = 0.02 y tasa de aprendizaje 1e-5. El entrenamiento duro 44 minutos y costo aproximadamente 2.91 dolares. Las tres tareas completas de JP-IMLA se muestrearon cinco veces mas que las faciles.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el diseno del entorno de recompensa: verificadores estrictos que comprueban propiedades espectrales, rugosidad de las muestras, sensibilidad a la semilla y certificados de la Proposicion 16 del articulo de referencia. El autor incluye ademas una auditoria explicita de reward hacking con baselines estaticos (`nop`, `map_deterministic`, `map_plus_noise`, `sp_myula`) que puntuan 0.0000 en las nueve tareas de CPU, y una prueba de red-team con seis atajos estaticos bloqueados por los verificadores. La recompensa media inicial de los primeros 8 pasos subio de 0.383 a 0.929 (pico 0.989, KL media 0.00826).
+La recompensa de entrenamiento incorpora credito parcial ademas del verificador estricto: en las tareas de TV se otorga credito por dispersion, patron de incertidumbre espacial, R-hat y distancia a la media de referencia, con la recompensa estricta contando un 30%. El credito por aprobar solo las comprobaciones gaussianas esta limitado a 0.3 para evitar que un sampler que ignore el termino TV se estabilice con una puntuacion aceptable. La recompensa de entrenamiento paso de 0.38 (media de los primeros 8 pasos) a 0.93 (ultimos 8), con una KL media de 0.008. El autor documenta explicitamente el riesgo de reward hacking y las salvaguardas: el verificador estricto asigna 0 a respuestas vacias, estimaciones TV-MAP repetidas, MAP con ruido coloreado y certificado falso de convergencia, y al sampler explicito del articulo con varianza inflada.
 
 ## Capacidades
 
-- Generacion de codigo Python/PyTorch para rutinas de inferencia bayesiana de imagen (JP-IMLA, TV-MAP, muestreo MCMC).
-- Implementacion de operadores espectrales (`rfft2`, `irfft2`) y manejo correcto de formas de medio espectro.
-- Razonamiento multi-paso guiado por verificadores: el modelo ha sido entrenado para producir codigo que pase comprobaciones automaticas de propiedades matematicas.
-- Generacion de muestras MCMC con cadenas multiples y control de estado RNG (parcialmente resuelto: ver limitaciones).
-- Capacidades generales de codigo heredadas del modelo base Qwen2.5-Coder-7B-Instruct (generacion, explicacion y depuracion de codigo en lenguajes habituales).
-- Soporte de tool calling y function calling: no disponible de forma explicita en la model card; se hereda del modelo base pero no se ha validado tras el ajuste.
-- Modo thinking o etiquetas think: no disponible.
-- Capacidades de vision o audio: no disponibles.
-- Capacidades multilingues: no declaradas; el ajuste se ha realizado sobre tareas tecnicas en ingles.
+- Generacion de codigo Python especializado en implementaciones de samplers de Langevin implicito (JP-IMLA) para el entorno Harbor asociado al articulo arXiv:2611.09980.
+- Implementacion de `sampler.py` conforme a las ecuaciones de actualizacion del articulo de Wang y Lu (2026), incluyendo tareas gaussianas y de variacion total (TV).
+- Manejo de operadores de la API del entorno, formas de `rfft2`, estados aleatorios por cadena y certificados de convergencia (R-hat, mapas de dispersion).
+- Capacidad de razonamiento matematico aplicado a inferencia bayesiana y muestreo MCMC, limitada al dominio del articulo.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: no disponible (no se documenta modo thinking, vision ni audio).
 
 ## Casos de uso
 
-- Implementacion de algoritmos bayesianos de imagen en produccion cientifica: el modelo genera rutinas PyTorch para reconstruccion MAP y muestreo tipo MYULA que pasan verificadores estrictos de propiedades espectrales, lo que reduce el tiempo de integracion en pipelines de investigacion.
-- Generacion de codigo de referencia para articulos: dado el enunciado de un metodo (por ejemplo, el sobre de Picard-Moreau), el modelo produce una implementacion ejecutable que sirve como punto de partida reproducible.
-- Educacion y formacion en metodos MCMC: el modelo puede explicar y escribir paso a paso la construccion de cadenas de Markov con ruido coloreado y correccion de complementariedad, util en cursos de estadistica computacional.
-- Automatizacion de pruebas de codigo cientifico: integrado en un pipeline de CI que ejecuta los verificadores del autor, el modelo puede iterar sobre su propia salida hasta satisfacer las comprobaciones.
-- Prototipado rapido de experimentos de imagen: el modelo escribe scripts que cargan datos, aplican el operador directo y ejecutan la inferencia, adecuado para laboratorios con recursos limitados.
-- Generacion de codigo de proposito general en Python: al estar basado en Qwen2.5-Coder-7B-Instruct, conserva capacidad para tareas de programacion cotidianas (scripts, tests, refactorizaciones), aunque sin garantia de mejora respecto al base.
-- Investigacion en RL con entornos verificables: el checkpoint y los logs sirven como caso de estudio reproducible de GRPO con verificadores estrictos y auditoria de reward hacking.
+- Generacion de samplers de Langevin implicito para tareas del entorno Harbor: el modelo produce un `sampler.py` que el verificador estricto evalua contra comprobaciones gaussianas y de variacion total; es adecuado porque fue entrenado especificamente sobre esas tareas y su formato de prompt.
+- Reproduccion de resultados del articulo arXiv:2611.09980: util para investigadores que quieran generar implementaciones de referencia del metodo JP-IMLA y compararlas con las del articulo, dado que el modelo incorpora las ecuaciones de actualizacion en las notas de referencia del prompt.
+- Estudio de refinamiento por refuerzo en codigo cientifico: sirve como caso practico de pipeline LoRA + GRPO con verificador estricto y recompensa con credito parcial, documentado con curvas de recompensa y logs de evaluacion.
+- Evaluacion de reward hacking en entornos RL: el modelo y su verificador permiten reproducir los intentos de atajo documentados (TV-MAP repetido, MAP con ruido coloreado, sampler explicito con varianza inflada) y comprobar que el verificador estricto les asigna 0.
+- Docencia y formacion en metodos MCMC: el modelo puede generar implementaciones didacticas de samplers gaussianos 48x48 con precondicionadores no vistos, tarea en la que el modelo aprobo 3/3 tras el calentamiento.
+- Generacion de codigo para tareas de variacion total con desenfoque, ruido y prior nuevos: el modelo aprobo 3/3 tras GRPO en la tarea held-out de TV, lo que lo hace util para explorar variantes del sampler con terminos TV.
+- Integracion en pipelines de evaluacion automatica: el modelo se puede cargar con `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`, `torch_dtype="auto"`, `device_map="auto"`) y alimentar con el `instruction.md` de cada tarea para generar candidatos que el verificador puntua.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion retenida publicados en la model card (`p@1` con `T=0.0`, `m@3` con `T=0.7`). La columna "Frontier" corresponde a un agente de frontera (Maritime `codex`) incluido como referencia por el autor.
+Resultados held-out con verificador estricto, temperatura 0.7, 3 muestras por tarea:
 
-| Tarea retenida | Base p@1 | Base m@3 | SFT p@1 | SFT m@3 | GRPO p@1 | GRPO m@3 | Frontier p@1 | Frontier m@3 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| eval-01-gauss-48-mismatch | 0.0000 | 0.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| eval-02-tv-48-unseen | 0.0000 | 0.0000 | 1.0000 | 0.6667 | 1.0000 | 1.0000 | 0.0000 | 0.6667 |
-| eval-03-pimla-picard-moreau | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 1.0000 | 1.0000 |
-| eval-04-imaging-256-gpu | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 1.0000 | 1.0000 |
-| Media macro | 0.0000 | 0.0000 | 0.5000 | 0.4167 | 0.5000 | 0.5000 | 0.7500 | 0.9167 |
+| Tarea held-out | Base | Warm-up | Warm-up + GRPO | Modelo frontier |
+|---|---:|---:|---:|---:|
+| 48x48 gaussiana, precondicionador no visto | 0/3 | 3/3 | 3/3 | 3/3 |
+| 48x48 TV, nuevo desenfoque, ruido y prior | 0/3 | 2/3 | 3/3 | 2/3 |
+| Algoritmo 1 (Picard, envolvente de Moreau) | 0/3 | 0/3 | 0/3 | 3/3 |
+| 256x256 en GPU | 0/3 | 0/3 | 0/3 | 3/3 |
+| **Total** | **0/12** | **5/12** | **6/12** | **11/12** |
+| Greedy, tareas aprobadas | 0/4 | 2/4 | 2/4 | n/a |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos son los de las tareas especificas del entorno de entrenamiento.
+Notas del autor: el modelo base nunca llego a las matematicas (uso `torch.zeros(..., generator=)`, llamo a operadores con argumentos faltantes, errores de forma en `rfft2` e importo modulos inexistentes). El calentamiento corrigio la mayoria de esos fallos y explica casi toda la ganancia. Tras GRPO, las salidas greedy en tareas held-out son identicas a las del calentamiento; la diferencia es una muestra adicional aprobada en la tarea de TV, que el autor considera ruido con 12 muestras. El modelo falla dos tareas: en el Algoritmo 1 obtiene mal la forma de medio espectro de `rfft2` (17 frente a 32); en la tarea 256x256 reutiliza un unico estado aleatorio para todas las cadenas, de modo que todas salen identicas y la dispersion falla la puerta (0.33 frente al rango permitido 0.6-2.5). En la tarea held-out de TV, la respuesta greedy del modelo entrenado tiene R-hat 1.002 y un mapa de desviacion con correlacion 0.84 con la referencia tras suavizado 3x3 (0.49 en bruto); su dispersion es 0.72 frente a una referencia de 0.88, aproximadamente un 19% estrecha, dentro de la puerta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 15,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda al menos 24 GB.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 8 GB; en 4 bits: alrededor de 4-5 GB (no se publican pesos cuantizados, habria que generarlos con herramientas externas).
-- GPU recomendadas: H100-80GB o A100-80GB para entrenamiento o inferencia de alta concurrencia; L4 o A10G para inferencia en BF16 con un solo usuario; RTX 4090 (24 GB) para BF16 en modo single-stream.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en BF16 y en RTX 3090/4080 (16-24 GB) con cuantizacion 8 o 4 bits.
-- Opciones de despliegue: `transformers` con `device_map="auto"` (documentado por el autor), vLLM (usado en el entrenamiento), TGI y llama.cpp/Ollama previa conversion a GGUF.
-- Latencia y throughput: no se publican mediciones. El entrenamiento GRPO uso vLLM colocado en una H100-80GB con `G=8` y 4 prompts por paso durante 40 pasos en unos 44 minutos.
-- La tarea `eval-04-imaging-256-gpu` se ejecuto en una GPU Modal L4, lo que confirma que el modelo puede correr en tarjetas de gama media para inferencia de un solo ejemplo.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 7.615.616.512 parametros en BF16 el peso ocupa aproximadamente 15.2 GB, por lo que se requiere al menos ese margen mas memoria para activaciones y cache KV.
+- GPU recomendadas: no disponible; el entrenamiento se realizo en una H100 80GB en Modal.
+- Cabe en GPU consumer: no disponible de forma explicita; el checkpoint BF16 de 15.2 GB no cabe en GPUs consumer de 8-12 GB sin cuantizacion, y no se documentan cuantizaciones GGUF.
+- Opciones de despliegue: carga con `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`, `torch_dtype="auto"`, `device_map="auto"`); durante el entrenamiento se uso vLLM colocalizado con TRL. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Especializacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento held-out | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ash01825/qwen2.5-coder-7b-jp-imla-grpo | 7,6 B | no disponible | Apache 2.0 | Codigo cientifico bayesiano (JP-IMLA) | Hugging Face, 37 descargas |
-| Qwen/Qwen2.5-Coder-7B-Instruct | 7,6 B | no disponible en la informacion proporcionada | Apache 2.0 | Codigo de proposito general | Hugging Face, ampliamente usado |
-| Qwen/Qwen2.5-Coder-32B-Instruct | 32 B | no disponible en la informacion proporcionada | Apache 2.0 | Codigo de proposito general | Hugging Face |
-| Agente de frontera Maritime `codex` (referencia del autor) | no disponible | no disponible | no disponible | Agente generalista con herramientas | Referenciado en la model card |
+| ash01825/qwen2.5-coder-7b-jp-imla-grpo | 7.615.616.512 | no disponible | 6/12 | apache-2.0 | Hugging Face |
+| Qwen/Qwen2.5-Coder-7B-Instruct (base) | 7.615.616.512 | no disponible | 0/12 | apache-2.0 | Hugging Face |
+| Modelo frontier (no identificado) | no disponible | no disponible | 11/12 | no disponible | no disponible |
 
-El modelo ajustado supera al base en las tareas especificas del entorno (media macro `p@1` 0.5000 frente a 0.0000) y supera al agente de frontera en `eval-02-tv-48-unseen` (`m@3` 1.0000 frente a 0.6667), pero queda por detras en `eval-03` y `eval-04`. Frente al Qwen2.5-Coder-32B-Instruct, el autor documenta que este ultimo falla con errores de runtime en los cuatro intentos de atajo no-MCMC del red-team, aunque no se comparan resultados en las tareas completas.
+El modelo base y el ajustado comparten arquitectura y numero de parametros; la diferencia es el calentamiento LoRA y el GRPO sobre las tareas del entorno. El modelo frontier, ejecutado a traves de la plantilla Codex de Maritime como una sola llamada de chat sin herramientas, obtiene 11/12 pero no permite fijar temperatura y su unico fallo devolvio codigo sin la funcion requerida.
 
 ## Limitaciones y advertencias
 
-- Especializacion muy estrecha: el ajuste se ha realizado sobre seis tareas concretas de inferencia bayesiana de imagen; fuera de ese dominio no hay garantia de mejora respecto al modelo base.
-- Fallos persistentes documentados: `eval-03` falla por un desajuste de forma en `rfft2` (17 frente a 32) y `eval-04` reutiliza el mismo estado RNG entre cadenas (`<sigma_hat> = 0.327` frente al rango esperado `[0.6, 2.5]`) y produce valores no finitos en la sonda espectral con `rho_TV = 0`.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar codigo sintacticamente plausible pero incorrecto; los verificadores del autor son la unica garantia de correccion y no se distribuyen como parte del checkpoint.
-- Sesgos conocidos: no documentados en la model card; se heredan los del modelo base Qwen2.5-Coder-7B-Instruct.
-- Limitaciones de idioma: la model card no declara idiomas soportados; el entrenamiento se ha hecho sobre tareas tecnicas en ingles y el comportamiento en castellano no esta evaluado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el uso en produccion requiere validacion propia.
-- Trazabilidad limitada: el modelo tiene 37 descargas y 0 likes en el momento de la ficha, sin revision independiente; los resultados de benchmarks proceden unicamente del autor.
-- El checkpoint esta en BF16 y no se publican versiones cuantizadas; el despliegue en hardware limitado requiere conversion manual.
-- El modelo base Qwen2.5-Coder-7B-Instruct puede tener sus propias limitaciones de contexto y tokenizacion que este ajuste no corrige.
+- El modelo esta especializado en las tareas y el formato de prompt de este entorno; el autor advierte explicitamente de que no debe esperarse una mejora general en programacion.
+- La contribucion de GRPO es debil: con 12 muestras held-out, la diferencia entre calentamiento y calentamiento + GRPO es una sola muestra, que el autor califica de ruido. Se necesitaria un entrenamiento mas largo y mas muestras para afirmar que GRPO ayudo.
+- El modelo falla dos de las cuatro tareas held-out: el Algoritmo 1 (forma de medio espectro de `rfft2`, 17 frente a 32) y la tarea 256x256 en GPU (reutiliza un unico estado aleatorio para todas las cadenas, dispersion 0.33 frente al rango permitido 0.6-2.5).
+- Riesgo de reward hacking: la recompensa de entrenamiento incluye credito parcial; el autor documenta las salvaguardas del verificador estricto, pero el riesgo persiste en entornos con recompensas parciales.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible de forma especifica; el modelo base cometio errores de API y de formas en `rfft2` antes del calentamiento.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia para uso comercial: licencia Apache 2.0, sin restricciones adicionales documentadas en la model card.
+- Caveat para produccion: el modelo no debe desplegarse como asistente de programacion general; su uso previsto es la generacion de `sampler.py` para las tareas del entorno Harbor asociado al articulo arXiv:2611.09980.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ash01825/qwen2.5-coder-7b-jp-imla-grpo
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Dataset de entrenamiento: https://huggingface.co/datasets/ash01825/neurips26-rl-jp-imla-2611.09980
-- Repositorio de reproduccion: https://github.com/ash01825/repro-2611-09980
-- Explicador interactivo (Space): https://huggingface.co/spaces/ash01825/neurips26-explainer-pimla-2611.09980
+- Dataset del entorno de entrenamiento: https://huggingface.co/datasets/ash01825/neurips26-rl-jp-imla-2611.09980
 - Articulo de referencia: https://arxiv.org/abs/2611.09980v1
+- Repositorio de codigo y logs: https://github.com/ash01825/repro-2611-09980
+- Space de reproduccion: https://huggingface.co/spaces/ash01825/neurips26-repro-2611.09980

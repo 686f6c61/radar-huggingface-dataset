@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4",
   "created_at": "2026-12-16T11:25:34.000Z",
-  "updated_at": "2026-12-16T11:26:01.000Z",
+  "updated_at": "2026-12-16T11:33:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

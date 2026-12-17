@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por el equipo Qwen (Alibaba). Esta ficha concreta describe la variante publicada por el usuario gbuzhf en Hugging Face: una cuantización GGUF UD-Q4_K_XL del modelo base, modificada mediante una edición de rechazo (abliteration) para eliminar las respuestas de negativa, y empaquetada junto con un fork parcheado de llama.cpp (`llama-q4-cp10`) que permite servir el modelo con 8 GB de VRAM y 32 GB de RAM.
+`gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF` es una cuantización GGUF de Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parámetros totales con 3.000 millones activos, publicado por el usuario gbuzhf sobre los pesos cuantizados de Unsloth. La particularidad del repositorio es que aplica una edición de "abliteración" (ablación direccional de rechazo) sobre 78 tensores del modelo, tomada de OpenUncensored, para reducir las negativas del modelo a petición sin reentrenar.
 
-El modelo resuelve el problema de ejecutar un MoE de gran tamaño en hardware de consumo. Con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, la variante cuantizada a Q4_K_XL ocupa un espacio manejable, y el fork de llama.cpp añade decodificación especulativa por n-gramas, expertos en CPU con work-stealing y kernels de atención dispersa que permiten alcanzar hasta 425.984 tokens de contexto en una GPU de 8 GB.
+El repositorio no se limita al archivo de pesos: incluye un llama.cpp parcheado (`llama-q4-cp10`), lanzadores para servir el modelo con 262.144 tokens de contexto en una GPU de 8 GB de VRAM más 32 GB de RAM del sistema, una plantilla de chat denominada Arrow y varios conjuntos de benchmarks y demos. La licencia declarada es Apache-2.0, la misma que los pesos originales.
 
-La relevancia actual reside en la combinación de tres factores: la licencia Apache-2.0 (permite uso comercial), la capacidad de ejecutarse en portátiles con GPU de gama media y el contexto extremo habilitado por las modificaciones del runtime. El autor documenta un caso de uso de agente autónomo que generó un juego en three.js de 1.781 líneas en 73 minutos sobre un RTX 3070 Ti Laptop.
+Su relevancia práctica es que demuestra inferencia de un MoE de 35B con contexto de hasta 425.984 tokens (con K/V en `q4_1`) en hardware de consumo, con ganancias medidas frente al llama.cpp estándar de +27% en decodificación en chat, +34% tras un prompt de 93k tokens y +128% en copia literal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE); detalles de atención no disponibles |
-| Parametros totales | 35.000 millones (según nomenclatura del modelo; recuento no verificado) |
-| Parametros activos | aproximadamente 3.000 millones (según nomenclatura A3B) |
-| Longitud de contexto | hasta 425.984 tokens con `llama-q4-cp10` y K/V en q4_1; 262.144 tokens con K/V en q8_0 |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (dos shards); también disponible IQ3_XXS (GSQ-RCO de ISTA-DASLab) y una variante de alta precisión con K/V en F16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE híbrido con Gated DeltaNet (atención lineal) y atención estándar; expertos enrutados y experto compartido |
+| Parámetros totales | 35.000 millones (según el identificador del modelo; recuento no verificado) |
+| Parámetros activos | 3.000 millones (según el identificador del modelo; recuento no verificado) |
+| Longitud de contexto | Hasta 425.984 tokens con K/V en `q4_1`; 262.144 tokens con K/V en `q8_0` |
+| Tipos de cuantización | `UD-Q4_K_XL` (Unsloth Dynamic, dos shards, 36,2 GB); también IQ3_XXS de ISTA-DASLab (GSQ-RCO) y variante de alta precisión con K/V en F16 y gates DeltaNet en F32 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), dos shards: `Qwen4-35B-A3B-UD-Q4_K_XL-ablit-00001-of-00002.gguf` y `...-00002-of-00002.gguf`; tamaño total del repo 131,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture of Experts: de los 35.000 millones de parámetros totales, solo unos 3.000 millones se activan por token, lo que reduce el coste computacional de la inferencia a cambio de requerir memoria para todos los expertos. La model card menciona gates DeltaNet en la variante de alta precisión (en F32), lo que sugiere componentes de atención lineal o híbrida, aunque no se detalla la composición exacta de las capas.
+El modelo base es Qwen4-35B-A3B, un MoE de 35B totales y 3B activos que combina capas de Gated DeltaNet (atención lineal con estado recurrente) con capas de atención clásica, más un experto compartido y 256 expertos enrutados por capa. La edición de abliteración sustituye 78 tensores: la salida de Gated DeltaNet (`ssm_out`, 20 tensores), la salida de atención (`attn_output`, 6), el `ffn_down_shexp` del experto compartido (26) y el `ffn_down_exps` de los 256 expertos enrutados (26). La transformación es `W' = W - 1,5 B Bᵀ W` sobre el lado de salida de anchura 2.048, con B formado por dos direcciones ortonormales por tensor y aplicada en las capas 8 a 33.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. La modificación abliterated aplica una edición de direcciones de rechazo sobre 78 tensores, y el fork `llama-q4-cp10` permite aplicarla en tiempo de carga mediante la variable `LLAMA_ABLIT_DIRS` con un fichero de direcciones de 427 KB. Las innovaciones técnicas documentadas pertenecen al runtime, no al modelo: decodificación especulativa por n-gramas (hasta +128% en copia literal), atención dispersa en prefill y decode, caché de expertos calientes y reparto de expertos entre GPU y CPU.
+El procedimiento de edición es destacable por su rigor: cada tensor se tomó en BF16 desde el GGUF BF16 de Unsloth, se editó en float64 y se recuantizó con el cuantizador de ggml al tipo original (Q8_0, Q6_K o Q5_K) usando la imatrix de Unsloth, incluida la imatrix por experto para los expertos enrutados. El autor justifica no descomprimir-editar-recomprimir: en un tensor experto de la capa 20 (Q6_K) ese atajo añade un 37% más de error de redondeo (0,0245 frente a 0,0178 relativo). Como comprobación, la misma receta sin editar reconstruye los 52 tensores Q8_0 byte a byte y los 26 tensores K-quant de expertos al 97,7-99,9% de bytes con el mismo error. Los 19,0 GB fuera de los 78 tensores son idénticos al shard 1 de Unsloth. No se dispone de datos sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO).
+
+La variante de alta precisión mantiene K/V de atención en F16, los gates de DeltaNet en F32, el embedding en Q8_0 y la tabla n-gram de Unsloth en Q8_0 (error de fila 0,5% frente a 7,6%), con 10,6 GB más de disco.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento (thinking), con velocidades de 24,5 t/s en modo thinking según el autor.
-- Generación de código: el autor documenta la escritura de un juego completo en three.js de 1.781 líneas y 71 KB en una sola pasada.
-- Uso como agente autónomo multi-paso: el caso documentado incluye 39 ejecuciones en navegador, 10 comprobaciones de visión y 19 parches sin intervención humana.
-- Capacidades de visión: la demo menciona comprobaciones visuales realizadas por el agente, aunque no se detalla si la visión es nativa del modelo o se realiza mediante herramientas externas.
-- Memoria persistente en formato Arrow (plantilla de chat Arrow 4.2.2) para sesiones de agente largas.
-- Contexto extremo: hasta 141.814 tokens utilizados en una llamada real y 425.984 tokens máximos configurados.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento en modo "thinking" (etiquetas think), con velocidades medidas de 24,5 t/s en fase de pensamiento.
+- Generación de código: en la demo el agente escribió 1.781 líneas (71 KB) de JavaScript/three.js en una sola pasada y las depuró con 19 parches.
+- Uso de herramientas y agentes multi-paso: la demo emplea Hermes Agent con 39 ejecuciones en navegador y 10 comprobaciones de visión.
+- Contexto largo de hasta 425.984 tokens, con 141.814 tokens usados en la última llamada de la demo.
+- Multilingüe: no disponible (los idiomas del modelo base no se documentan en la información proporcionada).
+- Sin censura: la edición de abliteración elimina las direcciones de rechazo en las capas 8-33, orientada a reducir negativas a petición.
+- Decodificación especulativa por n-gram (sin MTP) y plantilla de chat Arrow 4.2.2.
 
 ## Casos de uso
 
-- Desarrollo de agentes autónomos de programación: el modelo puede mantener sesiones de decenas de miles de tokens con memoria Arrow y ejecutar ciclos de escritura, prueba y depuración. El caso documentado (juego completo en 73 minutos) demuestra su idoneidad para tareas de código de larga duración en hardware de consumo.
-- Servicio de inferencia en portátiles con GPU de 8 GB: gracias al fork `llama-q4-cp10` y al reparto de expertos entre GPU y CPU, se puede desplegar un MoE de 35B en un RTX 3070 Ti Laptop con 32 GB de RAM, algo inviable con llama.cpp estándar a contextos largos.
-- Procesamiento de documentos extensos: con 262.144 tokens de contexto en q8_0 o 425.984 en q4_1, el modelo puede ingerir libros completos, bases de código o expedientes sin fragmentación.
-- Generación de código en producción con contexto de repositorio: la ventana de contexto permite incluir múltiples ficheros y el historial de cambios; la velocidad de 27,1 t/s en código es suficiente para asistentes interactivos.
-- Investigación sobre alineación y edición de comportamiento: la variante abliterated, con la edición aplicable en tiempo de carga, permite estudiar el efecto de eliminar direcciones de rechazo sin modificar los pesos en disco.
-- Copia y transformación literal de texto: la decodificación especulativa por n-gramas alcanza 138,9 t/s en copia literal, útil para tareas de reescritura, formateo o extracción estructurada sobre textos largos.
-- Despliegue en entornos con restricciones de hardware: la licencia Apache-2.0 y la posibilidad de ejecución en CPU+GPU mixta facilitan su uso en estaciones de trabajo sin GPUs de datacenter.
+- Agentes de programación autónomos: el modelo puede escribir, ejecutar y depurar proyectos completos en una sesión larga; la demo de un dungeon crawler en three.js se completó en 73 min 13 s desde un único prompt, con 15k tokens de diseño y 141k tokens de contexto en la última llamada.
+- Asistentes con memoria de sesión extensa: con 262.144 tokens en `q8_0` o 425.984 en `q4_1` cabe un historial de agente con transcripciones, archivos de memoria `.arrow` y salidas de herramientas sin compactación frecuente.
+- Inferencia en equipos de consumo: los lanzadores permiten servir el modelo en 8 GB de VRAM (por ejemplo, RTX 3070 Ti Laptop) más 32 GB de RAM, lo que habilita prototipos locales de un MoE de 35B.
+- Procesamiento de documentos largos: la ventana de 425k tokens permite analizar repositorios, expedientes o libros completos en una sola pasada, con la penalización de velocidad conocida (19 t/s a ~140k tokens en la demo).
+- Generación de código en pipelines de CI/CD: el formato GGUF y el llama.cpp parcheado permiten integrar el modelo en scripts de revisión o generación de parches con tool calling, aunque la ausencia de datos de benchmarks de código impide garantizar calidad.
+- Investigación sobre abliteración y alineación: el repositorio documenta la receta exacta (direcciones, fuerza 1,5, capas 8-33) y las comprobaciones de error de cuantización, útil para reproducir o evaluar el efecto de la ablación direccional.
+- Chat sin filtros de rechazo en entornos controlados: la variante sin censura reduce las negativas a petición, adecuada para investigación de seguridad o generación creativa, con las advertencias legales correspondientes.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de velocidad del runtime, no benchmarks de calidad (MMLU, HumanEval, GSM8K no están publicados en la información disponible).
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos son de rendimiento de inferencia, comparando el llama.cpp parcheado `llama-q4-cp10` con el llama.cpp estándar en el mismo commit, sobre RTX 5060 Ti 16 GB, Xeon E5-2696 v4, 63 GB de RAM, Linux, con ISTA GSQ-RCO IQ3_S, contexto de 262k y K/V en `q8_0`:
 
-| Metrica | llama.cpp estandar | llama-q4-cp10 | Variacion |
+| Métrica | llama.cpp estándar | llama-q4-cp10 | Diferencia |
 |---|---|---|---|
-| Decode en chat sin contexto (mediana de 6 chats, 512 tokens) | 29,0 t/s | 36,9 t/s | +27% |
-| Decode tras prompt de 93k tokens | 22,1 t/s | 29,6 t/s | +34% |
-| Copia literal de 3,3k tokens (n-gram drafts) | 61,0 t/s | 138,9 t/s | +128% |
-| Prefill con prompt de 93k tokens | 1.070 t/s | 911 t/s | -15% |
+| Decodificación, chat | 29,0 t/s | 36,9 t/s | +27% |
+| Decodificación tras prompt de 93k tokens | 22,1 t/s | 29,6 t/s | +34% |
+| Copia literal | 61,0 t/s | 138,9 t/s | +128% |
+| Prefill, prompt de 93k tokens | 1.070 t/s | 911 t/s | -15% |
 
-Equipo de la medición: RTX 5060 Ti 16 GB, Xeon E5-2696 v4, build Linux, todos los expertos de las 41 capas en CPU. En el portátil con RTX 3070 Ti de 8 GB, el build de Windows decodifica a 40-45 t/s en los mismos tres chats.
+En la demo sobre RTX 3070 Ti Laptop 8 GB (i7-12700H, 32 GB de RAM, Windows 11) con IQ3_S y contexto de 425.984 tokens: 27,1 t/s generando código, 24,5 t/s en modo pensamiento y 19 t/s a ~140k tokens de contexto.
 
 ## Requisitos de hardware
 
-- VRAM: 8 GB suficientes para el modelo cuantizado con expertos en CPU y contexto de hasta 425.984 tokens (K/V en q4_1); 16 GB permiten todas las capas de expertos en GPU según la medición con RTX 5060 Ti.
-- RAM del sistema: 32 GB recomendados para alojar los expertos en CPU.
-- GPU recomendadas: RTX 3070 Ti Laptop (8 GB), RTX 5060 Ti (16 GB); no hay datos para A100 o H100 en la información disponible.
-- Cabe en GPU de consumo: sí, en GPUs de 8 GB o más con el fork `llama-q4-cp10`.
-- Opciones de despliegue: llama.cpp parcheado (`llama-q4-cp10`, con binarios para Windows y Linux en el repo); no se mencionan vLLM, TGI ni Ollama.
-- Almacenamiento: el repo completo ocupa 131,5 GB; la variante de alta precisión añade 10,6 GB.
-- Latencia y throughput: 27,1 t/s en código, 24,5 t/s en thinking, 19 t/s a ~140k tokens de contexto, 40-45 t/s en el portátil de 8 GB.
+- VRAM: el `UD-Q4_K_XL` ocupa 36,2 GB en disco; con descarga parcial de capas a RAM del sistema el autor lo sirve en 8 GB de VRAM más 32 GB de RAM. La variante IQ3_XXS cabe igualmente en 8 GB de VRAM con 32 GB de RAM para 425.984 tokens.
+- GPU recomendadas: RTX 3070 Ti Laptop 8 GB (demo verificada), RTX 5060 Ti 16 GB (benchmarks verificados). Para el Q4_K_XL completo en GPU se necesita una GPU de 48 GB o superior (A6000, A100 80 GB, H100), aunque no se documenta en la información disponible.
+- Cabe en GPU de consumo: sí, en 8 GB con offload a RAM del sistema; en 16 GB con cuantizaciones IQ3 y contexto moderado.
+- Despliegue: llama.cpp con el binario parcheado `llama-q4-cp10` (tarballs para Windows y Linux en el repositorio), lanzadores incluidos para 262.144 y 425.984 tokens, plantilla Arrow 4.2.2; vLLM, Ollama y TGI no están documentados para este repositorio.
+- Latencia y throughput: 27,1 t/s en código y 24,5 t/s en pensamiento en la demo; 36,9 t/s en chat con el parche frente a 29,0 t/s sin él; prefill de 911-1.070 t/s con prompt de 93k tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (esta ficha, abliterated GGUF) | 35B totales / ~3B activos | hasta 425.984 tokens (runtime parcheado) | Apache-2.0 | GGUF en Hugging Face |
-| unsloth/Qwen4-35B-A3B-GGUF (modelo base de la cuantización) | 35B totales / ~3B activos | no disponible | Apache-2.0 | GGUF en Hugging Face |
-| ISTA-DASLab GSQ-RCO IQ3_XXS de Qwen4-35B-A3B | 35B totales / ~3B activos | no disponible | Apache-2.0 | IQ3_XXS en el mismo repo |
-
-No se dispone de datos de benchmarks de calidad para establecer una comparación de rendimiento con alternativas. Las otras dos entradas son variantes del mismo modelo base, no modelos distintos.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este repositorio (Qwen4-35B-A3B UD-Q4_K_XL abliterated) | 35B totales / 3B activos | Hasta 425.984 tokens | 36,9 t/s decodificación (parche); sin benchmarks de calidad | Apache-2.0 | GGUF en Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | No disponible en la información | No disponible | Apache-2.0 | GGUF en Hugging Face |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / 3B activos | No disponible | No disponible | No disponible | Hugging Face |
+| ISTA-DASLab Qwen4-35B-A3B GSQ-RCO IQ3_XXS | 35B totales / 3B activos | 425.984 tokens con el lanzador de este repo | 36,9 t/s decodificación (misma configuración) | No disponible | Incluido en este repositorio |
 
 ## Limitaciones y advertencias
 
-- La edición abliterated elimina las respuestas de rechazo, lo que implica que el modelo puede generar contenido que el modelo original rechazaría; no hay evaluación de seguridad publicada.
-- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K), por lo que el rendimiento real en tareas estándar es desconocido.
-- El contexto máximo de 425.984 tokens depende del fork `llama-q4-cp10` y de K/V en q4_1; con llama.cpp estándar o K/V en q8_0 el límite baja a 262.144 tokens.
-- El prefill es un 15% más lento que en llama.cpp estándar en el equipo medido, lo que penaliza prompts largos.
-- La variante de alta precisión ocupa 10,6 GB más de disco y provoca compactaciones de contexto más frecuentes en sesiones de agente largas.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
-- No hay información sobre sesgos, idiomas soportados ni calidad multilingüe.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo modificado.
-- El despliegue requiere binarios parcheados específicos; no se documenta compatibilidad con vLLM, TGI u Ollama.
+- La abliteración elimina direcciones de rechazo en las capas 8-33; puede degradar la coherencia, la precisión en tareas sensibles y la calibración del modelo, y no hay benchmarks de calidad que cuantifiquen el impacto.
+- Riesgo de alucinación: no hay evaluación publicada de fidelidad ni de tasas de alucinación para este modelo ni para su base.
+- El contexto de 425.984 tokens exige K/V en `q4_1`, lo que reduce la precisión de la atención; con K/V en `q8_0` el máximo documentado es 262.144 tokens.
+- La variante de alta precisión consume 10,6 GB más de disco y provoca compactaciones de contexto más frecuentes en sesiones de agente largas.
+- El rendimiento del parche tiene un coste: el prefill cae un 15% frente al llama.cpp estándar.
+- El recuento de parámetros (35B/3B) proviene del identificador y no está verificado; no debe usarse para inferir tamaño de pesos ni VRAM.
+- Licencia Apache-2.0 en los pesos, pero el uso comercial de una variante sin censura requiere revisar las políticas del proveedor y la legislación aplicable; los idiomas soportados no están documentados.
+- El repositorio depende de un llama.cpp parcheado y de lanzadores propios; no hay soporte documentado en vLLM, Ollama ni TGI.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF
-- Modelo base de la cuantización: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Demo del juego (Space): https://huggingface.co/spaces/gbuzhf/torchlight-depths
-- Directorio de la demo y transcripción: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF/tree/main/demo_dungeon-crawler
+- Repositorio Hugging Face: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF
+- Modelo base cuantizado: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Edición de rechazo de origen: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Demo jugable: https://huggingface.co/spaces/gbuzhf/torchlight-depths
+- Carpeta de la demo y transcripción: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF/tree/main/demo_dungeon-crawler
 - Benchmarks stock vs cp10: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF/tree/main/benchmarks/stock-vs-cp10
 - Variante de alta precisión: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF/tree/main/high-precision
-- Variante ISTA IQ3_XXS uncensored: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF/tree/main/ISTA-GSQ-RCO-IQ3_XXS-Uncensored
+- Variante ISTA IQ3_XXS sin censura: https://huggingface.co/gbuzhf/Qwen4-35B-A3B-UD-Q4_K_XL-abliterated-GGUF/tree/main/ISTA-GSQ-RCO-IQ3_XXS-Uncensored

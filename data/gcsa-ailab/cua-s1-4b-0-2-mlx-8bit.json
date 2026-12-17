@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/cua-s1-4b-0.2-MLX-8bit",
   "created_at": "2026-12-15T05:07:11.000Z",
-  "updated_at": "2026-12-15T05:10:20.000Z",
+  "updated_at": "2026-12-16T11:13:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",

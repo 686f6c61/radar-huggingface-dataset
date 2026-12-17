@@ -2,112 +2,115 @@
 
 ## Resumen
 
-M31-Labs/eos-embed-omni es una familia de modelos de embeddings de recuperación (retrieval) diseñada para integrarse con el ecosistema Eos, la cuantización TurboQuant y la base de datos vectorial CorkscrewDB. Resuelve el problema de la búsqueda semántica de bajísimo coste computacional: sus artefactos se empaquetan como ficheros únicos `.mll` (formatos `XPBT` y `XSTE`) que se ejecutan sin runtime de Python, sin ONNX y sin CGO, con kernels GEMV en ensamblador AVX2/NEON para CPU y aceleración opcional en CUDA, Metal y Vulkan.
+M31-Labs/eos-embed-omni (v2.1.0) es una familia de modelos de embeddings de recuperación (retrieval) de propósito general y para código, publicada por M31-Labs y empaquetada en archivos únicos con extensión `.mll` (formatos propietarios `XPBT` y `XSTE`). El modelo está co-diseñado para el runtime Eos, la cuantización TurboQuant (QAT de 4 bits con Block-FWHT) y la base de datos CorkscrewDB, que combina búsqueda híbrida BM25 con recorte Matryoshka de dimensiones. Su propuesta principal es ofrecer recuperación de alta calidad sin runtime de Python, sin ONNX y sin CGO, ejecutándose en CPU con ensamblador AVX2/NEON y aceleración opcional en CUDA, Metal y Vulkan.
 
-La versión 2.0.0 publica dos artefactos: una variante estática de 7,85 MiB (basada en Model2Vec con vocabulario WordPiece de 30.522 tokens, SVD y SIF, sin capas transformer) con dimensión nativa 256, y una variante neuronal de 3 capas de 18,39 MiB (BERT de 3 capas con pooling `masked_mean`) con dimensión nativa 384. Ambos soportan truncamiento Matryoshka a 64, 128 y 256 dimensiones (y 384 en el caso neuronal) y cuantización Q8 con entrenamiento consciente de cuantización TQ4 de 4 bits.
+La familia incluye seis artefactos principales que abarcan desde un modelo estático Model2Vec de 7,9 MB (30.522 tokens WordPiece con SVD, SIF y cuantización QAT 4/4/2) hasta un BERT de 24 capas y 335M parámetros en 325,1 MB (Q8). Todas las variantes admiten recorte Matryoshka (64, 128, 256, 384, 512, 768 o 1024 dimensiones según el modelo) y compresión vectorial TurboQuant de 4 bits con retención de calidad declarada entre el 94,1% y el 99,9% frente a la versión densa. Además, se publica una familia Omni-563K de ~555 KB con tabla de embeddings de 1 bit por coordenada y pooling `focus_rotation`.
 
-El modelo es relevante porque demuestra que un embedder de recuperación competitivo en BEIR puede ocupar menos de 20 MiB y ejecutarse en CPU sin dependencias, lo que habilita búsqueda híbrida BM25 + vectorial en dispositivos con recursos muy limitados. Está orientado a inglés y código, con licencia Apache-2.0.
+El modelo es relevante ahora porque aborda un nicho concreto: despliegues de búsqueda semántica en entornos con restricciones de tamaño, sin dependencias de Python y con evaluación pública sobre BEIR (SciFact, NFCorpus, FiQA) y NanoBEIR. Su licencia Apache-2.0 facilita la integración comercial, aunque el ecosistema de ejecución (Eos, CorkscrewDB) es propio del autor y no estándar.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Dos variantes: `XSTE` estática (Model2Vec: WordPiece + SVD + SIF, sin capas transformer) y `XPBT` neuronal (BERT de 3 capas con pooling `masked_mean`) |
-| Parámetros totales | No disponible (los artefactos se miden por tamaño: 7,85 MiB y 18,39 MiB) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q8 con entrenamiento consciente de cuantización TQ4 de 4 bits (Block-FWHT); Matryoshka a 64, 128, 256 y 384 dimensiones |
-| Idiomas soportados | Inglés (`en`) y código |
+| Arquitectura | BERT (variantes mini 3L, pro 12L y large 24L) y Model2Vec estático (variante static); pooling `masked_mean` o `focus_rotation` según variante |
+| Parametros totales | 110M (pro-12l), 335M (large-24l); no disponible para mini-3l y static-256 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la model card no declara ventana de contexto para esta familia; el flagship de 32k es otro modelo) |
+| Tipos de cuantizacion | TurboQuant QAT 4 bits (Block-FWHT, esquemas 4/4/2 y 4/4/2/2), Q4 y Q8; tabla de 1 bit por coordenada en la familia Omni-563K |
+| Idiomas soportados | en, code |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.mll` (paquetes sellados `XPBT` / `XSTE`), sin ONNX ni runtime de Python |
+| Formato de pesos | `.mll` (paquetes `XPBT` / `XSTE`), `.omni` (archivo único de la familia Omni-563K), `SHA256SUMS.txt` |
 
 ## Arquitectura y entrenamiento
 
-La variante estática `eos-embed-omni-static-256-q8` sigue el enfoque Model2Vec: parte del vocabulario WordPiece de `BAAI/bge-small-en-v1.5` (30.522 tokens) y genera embeddings de token mediante reducción SVD, combinados con ponderación SIF, sin ninguna capa transformer. La variante neuronal `eos-embed-omni-mini-3l-q8` es un BERT de 3 capas inicializado en caliente desde `TaylorAI/bge-micro-v2`, con pooling `masked_mean` y dimensión nativa 384. Ambas incorporan proyección Matryoshka para permitir truncar el vector a 64, 128 o 256 dimensiones (y 384 en la neuronal) con pérdida controlada de calidad.
+La familia se divide en dos ramas arquitectónicas. La rama estática (`eos-embed-omni-static-256-q8`) usa Model2Vec: un vocabulario WordPiece de 30.522 tokens con embeddings derivados por SVD, ponderación SIF y cuantización TurboQuant QAT 4/4/2 en Q8, con dimensión nativa de 256 y recorte Matryoshka a 64 y 128. La rama contextual usa BERT de 3, 12 o 24 capas con pooling `masked_mean`, entrenado con LoRA más un término de anclaje (anchor) en las variantes pro y large, y cuantización QAT 4/4/2/2 con Block-FWHT. Las dimensiones nativas son 384 (mini-3l), 768 (pro-12l) y 1024 (large-24l), todas con recortes Matryoshka.
 
-El entrenamiento utilizó un corpus multi-dominio de 80.000 pares con filtrado estricto de fuga de datos de BEIR y destilación listwise por divergencia KL desde `BAAI/bge-reranker-v2-m3` como profesor. La cuantización TQ4 (4 bits, Block-FWHT) se aplica con entrenamiento consciente de cuantización y patrones de bloque `4/4/2` (estática) y `4/4/2/2` (neuronal). El resultado se sella en un único fichero `.mll` que incluye pesos y metadatos, ejecutable con `CGO_ENABLED=0` en CPU mediante kernels GEMV en ensamblador AVX2/NEON, con aceleración GPU en CUDA, Apple Silicon Metal y Vulkan.
+El entrenamiento se realizó sobre un corpus multidominio de 80.000 pares con filtrado estricto de fuga de datos de BEIR y destilación listwise por divergencia KL desde `BAAI/bge-reranker-v2-m3`. La cuantización TurboQuant es consciente de la cuantización (QAT) y se declara una compresión de vectores de 7,68× a 7,88× en 4 bits, con retención de calidad frente a la versión densa. La familia Omni-563K empaqueta un vocabulario WordPiece de 8.192 tokens, una tabla de embeddings de 1 bit por coordenada y pooling contextual `focus_rotation` en unos 555 KB, ejecutable de forma nativa en Go sin Python ni ONNX.
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación semántica densa (dense retrieval) en inglés y código.
-- Búsqueda híbrida: combinación de BM25 con vectores TurboQuant TQ4 para ranking final.
-- Truncamiento Matryoshka: un mismo modelo produce vectores de 64, 128, 256 y 384 dimensiones según necesidades de almacenamiento y latencia.
-- Cuantización Q8 y TQ4 con retención de calidad medida (98,4 %–99,9 % en varias combinaciones dataset/dimensión).
-- Ejecución sin dependencias: sin Python, sin ONNX, sin CGO; binario único `.mll` con kernels AVX2/NEON en CPU.
-- Aceleración GPU opcional en CUDA, Apple Silicon Metal y Vulkan.
-- Integración nativa con CorkscrewDB (Go SDK) y con la CLI `eos`.
-- Soporte de código como dominio de recuperación (tag `code`), útil para búsqueda en repositorios y documentación técnica.
+- Generación de embeddings de texto para recuperación semántica (retrieval) en inglés y código.
+- Búsqueda híbrida: los artefactos están co-diseñados con CorkscrewDB para combinar vectores densos con BM25; la model card reporta puntuaciones híbridas superiores a las densas en la variante estática.
+- Recorte Matryoshka de dimensiones: 64, 128, 256, 384, 512, 768 o 1024 según el artefacto, permitiendo equilibrar calidad y huella de almacenamiento.
+- Cuantización TurboQuant de 4 bits con retención declarada del 94,1% al 99,9% de la calidad densa.
+- Ejecución sin runtime de Python, sin ONNX y sin CGO en CPU (ensamblador AVX2/NEON), con aceleración GPU en CUDA, Apple Silicon Metal y Vulkan.
+- Integración mediante CLI de Eos (`eos pull`, `eos embed --dim`) y SDK de Go de CorkscrewDB (`OpenEosOmniMini3LProvider`).
+- No se declaran capacidades de generación de texto, razonamiento, tool calling, agentes, visión ni audio: es un modelo exclusivamente de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en dispositivos de borde: el artefacto estático de 7,85 MiB cabe en memoria de un microcontrolador o móvil y permite recuperación densa sin conexión, usando la variante `static-256-q8` con truncamiento a 64 dimensiones.
-- Búsqueda híbrida en bases de datos documentales: combinar BM25 con los vectores TQ4 del modelo neuronal de 3 capas para obtener nDCG@10 de 0,6597 en SciFact, adecuado para motores de búsqueda internos con corpus científicos o técnicos.
-- Indexación de código en repositorios: el tag `code` y la variante neuronal permiten construir un índice vectorial de funciones y ficheros para asistentes de desarrollo, con vectores de 128 dimensiones que reducen el almacenamiento a la mitad.
-- RAG de bajo coste en producción: el modelo estático sustituye a embedders de cientos de MiB en pipelines RAG donde el presupuesto de VRAM/RAM es mínimo, manteniendo retención TQ4 del 94,1 %–98,4 %.
-- Deduplicación y clustering de documentos: los embeddings Matryoshka permiten un pipeline en dos fases (clustering rápido a 64 dimensiones, refinamiento a 256) sobre corpus de noticias o tickets de soporte.
-- Búsqueda en aplicaciones Go nativas: mediante el SDK de CorkscrewDB (`OpenEosOmniMini3LProvider`) se integra un embedder sin cadenas de Python en servicios backend escritos en Go, simplificando el despliegue en contenedores.
-- Filtrado previo en sistemas de recomendación: usar la variante estática como primera etapa de recuperación de candidatos y un reranker (por ejemplo, el propio `bge-reranker-v2-m3`) como segunda etapa.
+- Búsqueda semántica en aplicaciones Go sin dependencias de Python: la variante `mini-3l-q8` (18,4 MB) o `pro-12l-q8` (107,5 MB) se integra mediante el SDK de CorkscrewDB con `OpenEosOmniMini3LProvider` y dimensión configurable (64 a 384), evitando añadir un servicio Python al despliegue.
+- Recuperación de código en herramientas de desarrollo: el modelo soporta el idioma `code` y puede indexar fragmentos de repositorio para búsqueda por similitud semántica dentro de un IDE o un pipeline de revisión.
+- Búsqueda híbrida BM25 + vectorial en bases documentales: CorkscrewDB combina las puntuaciones densas del modelo con BM25; en la variante estática la model card reporta mejoras claras (por ejemplo, 0,2240 híbrido frente a 0,1407 denso en FiQA).
+- Despliegue en entornos con memoria muy limitada: la familia Omni-563K (~555 KB) permite ejecutar búsqueda semántica embebida en binarios Go, dispositivos edge o contenedores mínimos sin extracción de archivos temporales.
+- Indexación a gran escala con control de coste de almacenamiento: el recorte Matryoshka a 128 o 256 dimensiones con TurboQuant 4 bits reduce el vector entre 22× y 30× respecto a fp32 a dimensión completa, según declara la model card.
+- Reranking y filtrado previo en pipelines RAG: los embeddings de 768 o 1024 dimensiones (`pro-12l-q8`, `large-24l-q8`) pueden usarse como primera etapa de recuperación antes de un reranker más costoso.
+- Búsqueda multilingüe: no aplica; el modelo solo declara inglés y código, por lo que no es adecuado para corpus en castellano sin evaluación adicional.
 
 ## Benchmarks y rendimiento
 
-Resultados BEIR (nDCG@10) publicados en la model card, evaluados en el harness Eos + TurboQuant.
+Resultados BEIR `nDCG@10` publicados en la model card (Denso / TurboQuant 4 bits / Retención):
 
-Variante estática `eos-embed-omni-static-256-q8` (7,85 MiB):
+| Modelo | Tamano | SciFact | NFCorpus | FiQA |
+|---|---:|---:|---:|---:|
+| `eos-embed-omni-static-256-q8` | 7,9 MB | 0,5117 / 0,5034 (98,4%) | 0,2435 / 0,2397 (98,4%) | 0,1407 / 0,1324 (94,1%) |
+| `eos-embed-omni-mini-3l-q8` | 18,4 MB | 0,6235 / 0,6175 (99,0%) | 0,2908 / 0,2906 (99,9%) | 0,2105 / 0,2048 (97,3%) |
+| `eos-embed-omni-pro-12l-q4` | 55,2 MB | 0,6848 / 0,6625 (96,7%) | 0,3342 / 0,3267 (97,8%) | 0,3040 / 0,3007 (98,9%) |
+| `eos-embed-omni-pro-12l-q8` | 107,5 MB | 0,7334 / 0,7228 (98,5%) | 0,3715 / 0,3652 (98,3%) | 0,3811 / 0,3715 (97,5%) |
+| `eos-embed-omni-large-24l-q4` | 165,2 MB | 0,6940 / 0,6837 (98,5%) | 0,3332 / 0,3306 (99,2%) | 0,3705 / 0,3634 (98,1%) |
+| `eos-embed-omni-large-24l-q8` | 325,1 MB | 0,7327 / 0,7229 (98,7%) | 0,3772 / 0,3717 (98,5%) | 0,4297 / 0,4234 (98,5%) |
 
-| Dataset | Dense | TQ4 | Retención TQ4 | Híbrido (BM25 + TQ4) | Referencia `potion-8m-q8` (Dense / TQ4 / Híbrido) |
-|---|---:|---:|---:|---:|---|
-| SciFact | 0,5117 | 0,5034 | 98,4 % | 0,6597 | 0,5039 / 0,4886 / 0,6496 |
-| NFCorpus | 0,2435 | 0,2397 | 98,4 % | 0,3147 | 0,2440 / 0,2427 / 0,3154 |
-| FiQA | 0,1407 | 0,1324 | 94,1 % | 0,2240 | 0,1655 / 0,1550 / 0,2454 |
+Recorte Matryoshka con TurboQuant 4 bits:
 
-Variante neuronal `eos-embed-omni-mini-3l-q8` (18,39 MiB):
+| Modelo | SciFact 256d | SciFact 128d | NFCorpus 256d | NFCorpus 128d | FiQA 256d | FiQA 128d |
+|---|---:|---:|---:|---:|---:|---:|
+| `eos-embed-omni-mini-3l-q8` | — | 0,5523 | — | 0,2403 | — | 0,1620 |
+| `eos-embed-omni-pro-12l-q8` | 0,6869 | 0,6407 | 0,3367 | 0,2966 | 0,3379 | 0,2764 |
+| `eos-embed-omni-large-24l-q8` | 0,6756 | 0,6310 | 0,3408 | 0,2967 | 0,3754 | 0,3176 |
 
-| Dataset | Dim | Dense | TQ4 | Retención TQ4 | Recall@100 TQ4 | Referencia 6L `arctic-xs-q8` (Dense / TQ4) |
-|---|---:|---:|---:|---:|---:|---|
-| SciFact | 384 | 0,6235 | 0,6175 | 99,0 % | 0,8827 | 0,6479 / 0,6162 (95,1 %) |
-| SciFact | 128 | 0,5735 | 0,5523 | 96,3 % | 0,8510 | no disponible (sin MRL) |
-| NFCorpus | 384 | 0,2908 | 0,2906 | 99,9 % | 0,2920 | 0,3087 / 0,3008 (R@100 0,2665) |
-| NFCorpus | 128 | 0,2509 | 0,2403 | 95,8 % | 0,2476 | no disponible (sin MRL) |
-| FiQA | 384 | 0,2105 | 0,2048 | 97,3 % | 0,5221 | no disponible |
-| FiQA | 128 | 0,1802 | 0,1620 | 89,9 % | 0,4418 | no disponible |
+Familia Omni-563K (512 dimensiones, `focus_rotation`):
+
+| Archivo | Tamano | BEIR 6 tareas | NanoBEIR 8 tareas | Híbrido 14 tareas |
+|---|---:|---:|---:|---:|
+| `omni-563k-refined.omni` | 554.900 B | 0,36513 | 0,58729 | 0,51377 |
+| `omni-563k-retdistill.omni` | 555.193 B | 0,36234 | 0,59028 | 0,51667 |
+| `omni-563k-retbinary.omni` | 555.120 B | 0,36348 | 0,58401 | — |
+
+No se han publicado resultados de benchmarks adicionales (por ejemplo MMLU o HumanEval) en la información disponible; el modelo es de embeddings y no de generación.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: los artefactos ocupan 7,85 MiB (estático) y 18,39 MiB (neuronal); la inferencia en CPU requiere únicamente esos pesos más el espacio de trabajo de los kernels GEMV.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica aceleración en CUDA, Apple Silicon Metal y Vulkan, por lo que cabe en cualquier GPU compatible con esos backends (incluidas consumer como RTX 4090 o Apple M-series).
-- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño de los pesos.
-- Opciones de despliegue: CLI `eos` (`eos pull`, `eos embed`), SDK de CorkscrewDB en Go (`OpenEosOmniMini3LProvider`) y ejecución directa del fichero `.mll` sin runtime de Python ni ONNX.
+- VRAM estimada para inferencia: no disponible de forma explícita; por tamaño de artefacto, la variante estática (7,9 MB) y la mini (18,4 MB) caben en cualquier GPU consumer, la pro (55,2–107,5 MB) y la large (165,2–325,1 MB) también caben holgadamente en GPUs de 4 GB o más.
+- GPU recomendadas: no se especifican modelos concretos; la model card declara aceleración en CUDA, Apple Silicon Metal y Vulkan.
+- CPU: ejecución nativa con ensamblador AVX2/NEON y `CGO_ENABLED=0`, sin Python ni ONNX; la familia Omni-563K corre en Go puro.
+- Opciones de despliegue: CLI de Eos (`eos pull`, `eos embed`), SDK de Go de CorkscrewDB (`OpenEosOmniMini3LProvider`), y uso embebido como proveedor por defecto en CorkscrewDB. No se mencionan vLLM, llama.cpp, Ollama ni TGI (el formato `.mll` es propietario).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros / tamaño | Dimensión | Contexto | SciFact nDCG@10 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `eos-embed-omni-static-256-q8` | 7,85 MiB, 0 capas | 256 (MRL 64/128/256) | no disponible | 0,5117 dense / 0,5034 TQ4 | Apache-2.0 | Hugging Face (`.mll`) |
-| `eos-embed-omni-mini-3l-q8` | 18,39 MiB, 3 capas | 384 (MRL 64/128/256/384) | no disponible | 0,6235 dense / 0,6175 TQ4 | Apache-2.0 | Hugging Face (`.mll`) |
-| `minishlab/potion-8m` | ~8M parámetros | 256 | no disponible | 0,5039 dense / 0,4886 TQ4 | MIT | Hugging Face (Model2Vec) |
-| `Snowflake/snowflake-arctic-embed-xs` | 6 capas, ~22M | 384 | no disponible | 0,6479 dense / 0,6162 TQ4 | Apache-2.0 | Hugging Face (safetensors) |
-| `BAAI/bge-small-en-v1.5` | 6 capas, ~33M | 384 | 512 | no disponible en esta ficha | MIT | Hugging Face (safetensors) |
+| Modelo | Parametros | Contexto | Rendimiento BEIR declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `M31-Labs/eos-embed-omni` (pro-12l-q8) | 110M | no disponible | SciFact 0,7334; NFCorpus 0,3715; FiQA 0,3811 (denso) | Apache-2.0 | Hugging Face, formato `.mll` propietario |
+| `BAAI/bge-reranker-v2-m3` | no disponible | no disponible | usado como profesor de destilación; no se reportan sus cifras en la model card | no disponible en la información | Hugging Face |
+| `M31-Labs/eos-embed-omni-qwen3-0.6b` (flagship del mismo autor) | 600M | 32k | FiQA 0,4520; retención SciFact TQ4 100,1% | no disponible en la información | Hugging Face |
+
+No se dispone de comparativas con otros modelos de embeddings (por ejemplo, familias E5, BGE o GTE) en la información proporcionada; las cifras anteriores no son directamente comparables entre sí porque provienen de harness distintos.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés y código; no hay soporte multilingüe declarado.
-- Longitud de contexto: no documentada en la model card; conviene validar el comportamiento en documentos largos antes de usarlo en producción.
-- La variante estática (sin capas transformer) tiene calidad notablemente inferior en FiQA (0,1407 dense), por debajo de la referencia `potion-8m-q8` (0,1655); no es adecuada para dominios financieros o de opinión sin reranking.
-- La retención TQ4 cae al 89,9 % en FiQA a 128 dimensiones, lo que puede degradar la recuperación si se combina truncamiento Matryoshka agresivo con cuantización de 4 bits.
-- Riesgo de alucinación: no aplica directamente (es un embedder, no un generador), pero los vectores pueden producir falsos positivos en recuperación semántica; se recomienda reranking.
-- Sesgos: no se documentan evaluaciones de sesgo; al entrenarse con 80.000 pares multi-dominio y destilar de `bge-reranker-v2-m3`, hereda los sesgos del profesor y del corpus.
-- Licencia Apache-2.0 permite uso comercial, pero se deben preservar los avisos de las dependencias upstream (`bge-small-en-v1.5` MIT, `bge-micro-v2` MIT, `bge-reranker-v2-m3` Apache-2.0).
-- El formato `.mll` y el ecosistema Eos/CorkscrewDB son propietarios de este proyecto; la portabilidad a otros frameworks (por ejemplo, sentence-transformers) no está documentada.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte comunitario aún por validar.
-- Los tiers mayores (base-6l, pro-12l, large-24l, qwen3-0.6b) aún no están publicados; sus resultados BEIR están pendientes.
+- Idiomas: solo inglés y código; no hay evaluación ni soporte declarado para castellano u otros idiomas.
+- Ecosistema propietario: los pesos están en formatos `.mll` (`XPBT`/`XSTE`) y `.omni` que requieren el runtime Eos o CorkscrewDB; no son compatibles con bibliotecas estándar como sentence-transformers, transformers u ONNX Runtime.
+- Contexto: la model card no declara longitud máxima de secuencia para esta familia; para contexto de 32k remite a otro modelo (`eos-embed-omni-qwen3-0.6b`).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden producir recuperaciones irrelevantes en dominios fuera de la distribución de entrenamiento (80.000 pares multidominio).
+- Sesgos: no se documentan análisis de sesgo en la información disponible.
+- Licencia: Apache-2.0 permite uso comercial, pero la model card está truncada en la sección de avisos upstream; conviene revisar el texto completo antes de producción.
+- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la librería `eos` no es estándar; el soporte comunitario y la documentación externa son limitados.
+- Las cifras de retención TurboQuant y de compresión (7,68×–7,88×, 22×–30×) son declaraciones del autor en su propio harness; no se han verificado de forma independiente en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/M31-Labs/eos-embed-omni
-- Modelo upstream del vocabulario y inicialización estática: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Modelo upstream del backbone de 3 capas: https://huggingface.co/TaylorAI/bge-micro-v2
-- Profesor de destilación listwise: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Referencia comparativa estática: https://huggingface.co/minishlab/potion-8m
-- Referencia comparativa neuronal: https://huggingface.co/Snowflake/snowflake-arctic-embed-xs
-- Benchmark BEIR: https://github.com/beir-cellar/beir
+- Modelo flagship relacionado: https://huggingface.co/M31-Labs/eos-embed-omni-qwen3-0.6b
+- Profesor de destilación citado: `BAAI/bge-reranker-v2-m3` (no se proporciona URL en la información disponible)
+- Manifiestos de benchmarks y checksums mencionados en la model card: `benchmark_manifest.json`, `benchmark_manifest_pro_v1.json`, `omni_563k_manifest.json`, `SHA256SUMS.txt` (incluidos en el repositorio)
+- Repositorios de Eos y CorkscrewDB: no se proporcionan URL en la información disponible

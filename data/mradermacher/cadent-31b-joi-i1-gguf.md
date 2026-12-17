@@ -2,74 +2,90 @@
 
 ## Resumen
 
-Cadent-31B-Joi-i1-GGUF es una cuantizacion en formato GGUF del modelo Cadent-31B-Joi, publicada por el usuario mradermacher, especializado en generar versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles. El modelo base, alojado en el repositorio forJoi/Cadent-31B-Joi, no cuenta con model card publica en la informacion disponible, por lo que los detalles sobre arquitectura, entrenamiento y capacidades no pueden confirmarse.
+Cadent-31B-Joi-i1-GGUF es una colección de cuantizaciones GGUF, generadas con método imatrix (i1), del modelo base forJoi/Cadent-31B-Joi, un modelo de lenguaje de aproximadamente 30,7 mil millones de parámetros etiquetado por su autor como perteneciente a la familia "gemma4". La publicación la mantiene mradermacher, un conocido cuantizador de la comunidad open source, y su propósito es facilitar la ejecución local del modelo en hardware de consumo mediante formatos comprimidos de distintos tamaños y calidades.
 
-El nombre sugiere un modelo de aproximadamente 31 mil millones de parametros, aunque los metadatos del Hub indican un total de 6.850.770 parametros de pesos, una discrepancia que no puede resolverse con los datos proporcionados. La publicacion ofrece un amplio conjunto de cuantizaciones que abarca desde IQ1_S hasta Q6_K, lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta configuraciones de servidor.
-
-La relevancia de esta ficha es limitada: el repositorio registra cero descargas y cero likes en el momento de la consulta, y el tamano del repo aparece como 0.0 GB. Se trata, por tanto, de una publicacion reciente o de muy baja difusion cuyo contenido real no puede verificarse a partir de la informacion disponible.
+El modelo base está orientado a conversación, razonamiento y modo "thinking" (etiquetas think), con soporte declarado únicamente para chino (zh) en la model card. La relevancia de esta ficha radica en que ofrece un abanico muy amplio de cuantizaciones, desde IQ1_S (7,3 GB) hasta Q6_K (25,3 GB), lo que permite desplegar un modelo de 31B en GPUs de gama alta de consumo o en configuraciones con memoria unificada. La licencia declarada es Apache 2.0, lo que facilita el uso comercial, aunque no se dispone de información detallada sobre arquitectura interna, datos de entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 31B segun el nombre; metadatos del Hub indican 6.850.770 |
+| Arquitectura | no disponible (etiquetado como "gemma4" en los tags) |
+| Parametros totales | 30.697.345.596 (~30,7B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (método imatrix i1) |
+| Idiomas soportados | chino (zh) según la model card; no se detallan otros |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en formato transformers/HF |
+| Tamano del repositorio | 334,8 GB (incluye todas las cuantizaciones) |
+| Modelo base | forJoi/Cadent-31B-Joi |
+| Vision | sí, según la model card (los ficheros mmproj están en el repositorio estático) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Cadent-31B-Joi. El repositorio de cuantizacion no incluye model card descriptiva, y los unicos metadatos tecnicos son las etiquetas internas del proceso de conversion (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), que indican que la conversion se realizo desde pesos en formato Hugging Face y que los tensores de salida fueron cuantizados.
+No se dispone de información detallada sobre la arquitectura interna del modelo base. Los tags de la model card lo etiquetan como "gemma4", lo que sugiere una arquitectura derivada o compatible con la familia Gemma, pero no se especifica si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-El unico dato relevante sobre el proceso es que las cuantizaciones son de tipo weighted/imatrix, es decir, generadas con una matriz de importancia que asigna mayor precision a los tensores mas sensibles. Esto suele mejorar la calidad de las cuantizaciones de baja precision (IQ1, IQ2, Q3) respecto a las cuantizaciones estandar. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
+La innovación técnica destacable de esta publicación concreta es el uso de cuantización imatrix (i1), un método que emplea una matriz de importancia calculada sobre datos de calibración para reducir el error de cuantización en modelos grandes. El repositorio incluye el fichero `Cadent-31B-Joi.imatrix.gguf` (0,1 GB) para que los usuarios puedan generar sus propias cuantizaciones. Además, la model card indica que el modelo base es multimodal (visión), con ficheros mmproj disponibles en el repositorio estático de cuantizaciones.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No consta soporte multilingue declarado.
-- No consta modo thinking, vision ni audio.
-- La unica capacidad verificable es la de inferencia en formato GGUF mediante llama.cpp y herramientas compatibles.
+- Generación de texto en chino, con etiquetas de razonamiento y modo "thinking" (etiquetas think).
+- Conversación multi-turno (tag "conversational").
+- Razonamiento explícito mediante modo thinking.
+- Capacidad de visión según la model card (ficheros mmproj en el repositorio estático).
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: solo chino declarado; no se detallan otros idiomas.
 
 ## Casos de uso
 
-- Despliegue local en hardware de consumo: las cuantizaciones IQ2 y IQ3 permiten ejecutar un modelo de gran tamano en GPUs con 8-16 GB de VRAM mediante llama.cpp u Ollama, aunque con perdida de calidad respecto a los pesos originales.
-- Evaluacion comparativa de cuantizaciones: el amplio rango de variantes (desde IQ1_S hasta Q6_K) permite medir el impacto de la precision en tareas concretas antes de fijar una configuracion de produccion.
-- Prototipado offline en estaciones de trabajo sin acceso a la nube: al ser un unico fichero GGUF, se puede distribuir y ejecutar sin dependencias de servicios externos.
-- Integracion en pipelines de inferencia con llama.cpp: la API de llama.cpp permite servir el modelo en entornos con CPU o GPU mixtas, util para pruebas de concepto.
-- Investigacion sobre cuantizacion: el uso de imatrix permite estudiar como afecta la matriz de importancia a la perplejidad en modelos de este tamano.
-- Archivado y reproducibilidad: al conservar las distintas variantes en un mismo repositorio, se facilita la reproduccion de experimentos con una version concreta del modelo.
+- Asistente conversacional en chino para atención al cliente: el modelo puede gestionar diálogos multi-turno con modo thinking para respuestas razonadas, desplegado localmente con llama.cpp u Ollama usando cuantizaciones Q4_K_M (18,8 GB) o Q5_K_M (21,9 GB) en GPUs de 24 GB.
+- Razonamiento asistido en entornos con requisitos de privacidad: al ejecutarse localmente en GGUF, permite procesar consultas sensibles sin enviar datos a la nube, usando el modo thinking para tareas de análisis.
+- Prototipado de aplicaciones de IA en chino: desarrolladores que necesiten un modelo de 31B para experimentar con prompts, agentes o pipelines conversacionales pueden usar cuantizaciones ligeras (IQ2_M, 11 GB) en GPUs de 12-16 GB.
+- Investigación sobre cuantización: el repositorio ofrece 24 variantes de cuantización más el fichero imatrix, lo que lo convierte en un banco de pruebas para evaluar el impacto de distintos métodos de cuantización en calidad y velocidad.
+- Despliegue en estaciones de trabajo con memoria unificada: en equipos tipo Apple Silicon con 32-64 GB de memoria unificada, las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar el modelo completo con contexto razonable.
+- Evaluación de modelos multimodales en local: si se descargan los ficheros mmproj del repositorio estático, el modelo puede usarse para tareas de visión en chino combinadas con razonamiento, aunque no hay documentación detallada de su rendimiento en esta modalidad.
+- Integración en pipelines de inferencia compatibles con GGUF: mediante llama.cpp, Ollama o servidores compatibles con la API de OpenAI (tag "endpoints_compatible"), el modelo puede servir como backend de aplicaciones existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision, ya que el tamano real de los pesos no puede confirmarse (el repo figura con 0.0 GB). Para un modelo de aproximadamente 31B, las cuantizaciones Q4_K_M requeririan del orden de 18-20 GB de VRAM, IQ2_M en torno a 10-12 GB y Q6_K alrededor de 25-27 GB, como estimacion orientativa sujeta a verificacion.
-- GPU recomendadas: no disponible. Para un modelo de ese tamano, serian adecuadas A100 40/80 GB, H100 80 GB o RTX 4090 24 GB para cuantizaciones medias.
-- GPU de consumo: probablemente viable en RTX 3090/4090 (24 GB) con cuantizaciones Q4 o inferiores; en GPUs de 8-12 GB solo cabrian las variantes IQ1/IQ2.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (según cuantización): IQ1_S ~7,3 GB; IQ2_M ~11 GB; IQ3_M ~14,5 GB; Q4_K_M ~18,8 GB; Q5_K_M ~21,9 GB; Q6_K ~25,3 GB. Añadir overhead de contexto KV cache (variable según longitud de contexto, no disponible).
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M/Q5_K_M; RTX 3090 (24 GB) equivalente; GPUs de 16 GB para IQ3_M o IQ4_XS; GPUs de 12 GB para IQ2_M o Q2_K (con calidad reducida).
+- Cabe en GPU de consumo: sí, desde cuantizaciones IQ2/IQ3 en GPUs de 12-16 GB hasta Q4_K_M/Q5_K_M en GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y endpoints.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables de la misma categoria para establecer una comparacion rigurosa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base forJoi/Cadent-31B-Joi no incluye benchmarks ni comparativas publicadas en la información disponible, por lo que no es posible establecer una comparación rigurosa con alternativas de la misma categoría.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Cadent-31B-Joi-i1-GGUF | ~30,7B | no disponible | Apache 2.0 | GGUF (imatrix) | Cuantizaciones de forJoi/Cadent-31B-Joi |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | Sin datos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, por lo que no puede confirmarse el uso comercial. Es imprescindible verificar la licencia del modelo base forJoi/Cadent-31B-Joi antes de cualquier despliegue en produccion.
-- Existe una discrepancia entre el nombre (31B) y los metadatos del Hub (6.850.770 parametros) que no puede resolverse con la informacion disponible; conviene inspeccionar los tensores del GGUF antes de asumir un tamano.
-- Las cuantizaciones de baja precision (IQ1, IQ2, Q3) degradan la calidad de forma significativa; no se recomiendan para tareas que requieran razonamiento complejo o generacion de codigo.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de idioma del modelo base.
-- El repositorio registra cero descargas y cero likes, y el tamano aparece como 0.0 GB, lo que sugiere que el contenido puede no estar completamente subido o que la publicacion es muy reciente.
-- Al no existir model card del modelo base, no puede confirmarse el soporte de tool calling ni el comportamiento en modo agente.
+- Sesgos conocidos: no disponible; no hay documentación sobre sesgos del modelo base.
+- Riesgo de alucinación: no cuantificado; al ser un modelo de 31B sin benchmarks publicados, no hay evidencia de su fiabilidad en tareas factuales.
+- Limitaciones de contexto o idioma: solo se declara chino (zh) como idioma soportado; el contexto máximo no está documentado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base forJoi/Cadent-31B-Joi, ya que la model card no detalla condiciones adicionales.
+- Caveats para producción: las cuantizaciones de baja calidad (IQ1_S, IQ1_M, Q2_K_S) degradan notablemente la calidad según las notas del propio cuantizador ("for the desperate", "very low quality"); para producción se recomienda Q4_K_M o superior. El repositorio ocupa 334,8 GB, por lo que conviene descargar solo la cuantización necesaria. No hay garantías de soporte de tool calling ni de agentes, al no estar documentados.
+- La fecha de creación del repositorio (2026-12-13) es posterior a la fecha actual en algunos contextos; se reproduce tal cual aparece en los metadatos.
 
 ## Enlaces
 
-- Repositorio de cuantizacion: https://huggingface.co/mradermacher/Cadent-31B-Joi-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Cadent-31B-Joi-i1-GGUF
 - Modelo base: https://huggingface.co/forJoi/Cadent-31B-Joi
+- Repositorio de cuantizaciones estáticas (incluye mmproj para visión): https://huggingface.co/mradermacher/Cadent-31B-Joi-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#Cadent-31B-Joi-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,87 +2,85 @@
 
 ## Resumen
 
-DiffusorRT para Android · Qwen3-MDLM-0.6B es un paquete de ejecución compilado para desplegar el modelo Qwen3-0.6B en su variante de difusión MDLM (Masked Diffusion Language Model) sobre la NPU Hexagon V79 del SoC Qualcomm Snapdragon 8 Elite (SM8750). Lo publica el usuario Inaba2Meguru y deriva del checkpoint `dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1`, que conserva la autoría original. No es un checkpoint de Transformers al uso, sino un artefacto de inferencia empaquetado para una aplicación Android concreta (DiffusorRT), con binarios de contexto `qnn.htp` generados con QAIRT 2.45.0.260326.
+DiffusorRT-Android-Qwen3-MDLM-0.6B-V79 es un paquete de ejecución compilado para Android que contiene los pesos en FP16 del modelo Qwen3-0.6B-diffusion-mdlm-v0.1 (publicado por dllm-hub) convertidos a binarios de contexto qnn.htp para la NPU Hexagon V79 de Qualcomm, generados con QAIRT 2.45.0.260326. Lo publica el usuario Inaba2Meguru dentro del proyecto DiffusorRT, una aplicación de inferencia local en teléfono.
 
-El modelo subyacente parte de la arquitectura Qwen3 con 0,6 mil millones de parámetros, adaptada a decodificación por difusión de máscaras en lugar de generación autorregresiva token a token. El paquete incluye los pesos en FP16, la tarjeta de modelo de la app (`phone.json`) y los activos del tokenizador (`bpe.json`), todo dentro del directorio `package/`. Su relevancia reside en que ejemplifica el despliegue de modelos de difusión de lenguaje en hardware móvil de gama alta, ejecutando la inferencia en la NPU en lugar de la CPU o la GPU.
+El modelo subyacente es un Qwen3 de 0,6 mil millones de parámetros adaptado a difusión de tipo MDLM (Masked Diffusion Language Model), es decir, genera texto mediante un proceso iterativo de desenmascarado en lugar de decodificación autorregresiva clásica. El paquete está pensado para dos funciones concretas en la app: chat y "Polish" (reescritura de un fragmento seleccionado mediante difusión).
 
-La licencia es Apache 2.0 y el repositorio ocupa 4,4 GB. El uso previsto declarado es chat y "Polish" (reescritura de un fragmento seleccionado mediante difusión). Los binarios de contexto solo funcionan en la NPU de ese SoC específico, por lo que no es un modelo portable a otros dispositivos.
+Su relevancia es de nicho pero técnica: demuestra la ejecución de un modelo de difusión de lenguaje de 0,6B en la NPU de un SoC móvil concreto (Snapdragon 8 Elite, SM8750), con artefactos listos para integrar en una app Android. No es un checkpoint de Transformers utilizable directamente en un servidor; es un artefacto de despliegue específico de hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3 adaptado a difusión de máscaras (MDLM); decodificación no autorregresiva |
-| Parametros totales | 0,6 mil millones (600M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (pesos en FP16); binarios de contexto QNN para NPU Hexagon |
-| Idiomas soportados | no disponible (la model card menciona chat y "Polish" como tareas, no idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Binarios de contexto QNN (`qnn.htp`) para Hexagon V79, más `phone.json` y `bpe.json`; no es safetensors ni GGUF |
+| Arquitectura | Transformer de difusión enmascarada (MDLM) derivado de Qwen3-0.6B |
+| Parametros totales | ~0,6 mil millones (según el nombre del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP16 (pesos en el paquete); binarios qnn.htp compilados para Hexagon V79 |
+| Idiomas soportados | No disponibles en la información proporcionada (la model card menciona chat y Polish) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Binarios de contexto qnn.htp (QAIRT 2.45.0.260326) + `phone.json` y `bpe.json`; no es safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-0.6B en su variante de difusión MDLM publicada por dllm-hub. En lugar de generar tokens de forma autorregresiva, un MDLM enmascara tokens y los reconstruye de forma iterativa mediante un proceso de difusión sobre secuencias enmascaradas, lo que permite refinar un span completo en paralelo. Esta variante se emplea en la app para chat y para la reescritura de un fragmento seleccionado ("Polish"), aprovechando la naturaleza bidireccional del proceso de difusión.
+El modelo base es dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1, una adaptación del Qwen3-0.6B a un esquema de difusión enmascarada (MDLM): el texto se genera de forma iterativa desenmascarando tokens, en lugar de predecir el siguiente token de izquierda a derecha. La model card no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-El paquete de este repositorio no contiene información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si hubo RLHF o DPO; esos detalles pertenecen al checkpoint upstream `dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1` y no se reproducen aquí. La innovación técnica destacable es la compilación del modelo a binarios de contexto QNN (QAIRT 2.45.0.260326) para ejecutarse en la NPU Hexagon V79 del Snapdragon 8 Elite, con pesos en FP16.
+El paquete publicado no contiene los pesos originales en formato estándar, sino los artefactos compilados para la NPU Hexagon V79 mediante QAIRT 2.45.0.260326, junto con la configuración de la app (`phone.json`) y el tokenizador (`bpe.json`). La model card indica que el paquete de ejecución está en `package/` y que la integración en la app se guía por `android-pack.json`, que detalla rutas, tamaños y SHA-256 de cada archivo, además de referencias a un paquete para iPhone (4,34 GB en total). Los binarios de contexto solo se ejecutan en la NPU de ese SoC.
 
 ## Capacidades
 
-- Generación de texto mediante difusión de máscaras (MDLM), no autorregresiva.
-- Chat conversacional en la app DiffusorRT.
-- Reescritura de un fragmento seleccionado ("Polish") mediante difusión sobre el span seleccionado.
-- Ejecución en NPU Hexagon V79 (Snapdragon 8 Elite, SM8750) mediante binarios de contexto QNN.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generación de texto mediante difusión enmascarada (decodificación iterativa no autorregresiva).
+- Modo chat.
+- Función "Polish": reescritura de un fragmento de texto seleccionado mediante difusión.
+- Ejecución local en la NPU Hexagon V79 de Snapdragon 8 Elite (SM8750).
+- Soporte de tool calling, agentes, visión, audio o razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Chat en dispositivo móvil: la app DiffusorRT integra el paquete para mantener conversaciones en el teléfono, ejecutando la inferencia en la NPU Hexagon V79 y evitando el envío de datos a la nube.
-- Reescritura de texto seleccionado ("Polish"): el usuario selecciona un fragmento y el modelo lo regenera mediante difusión, útil para edición rápida en aplicaciones de escritura o correo.
-- Asistentes de escritura offline: al ejecutarse localmente en el SoC, permite sugerencias y reescritura sin conexión de red.
-- Prototipado de modelos de difusión de lenguaje en móvil: sirve como referencia para evaluar MDLM de 0,6B en NPU Qualcomm frente a decodificación autorregresiva.
-- Integración en apps Android mediante `android-pack.json`: el desarrollador fija un commit del repositorio y lee las rutas, tamaños y SHA-256 de cada archivo para colocarlos en `Android/data/ai.diffusorrt.phone/files/models/qwen3-mdlm-v79/`.
-- Evaluación de latencia y comportamiento en hardware móvil: útil para medir el rendimiento de la difusión de máscaras en la NPU frente a CPU/GPU en el mismo dispositivo.
-- Distribución empaquetada para despliegue: el paquete incluye tarjeta de modelo (`phone.json`) y tokenizador (`bpe.json`), lo que simplifica la puesta en marcha en la app.
+- Chat local en Android sin conexión: la app DiffusorRT puede usar el paquete para mantener conversaciones en el propio teléfono, aprovechando la NPU Hexagon V79 y evitando enviar datos a la nube.
+- Reescritura de texto seleccionado ("Polish"): el usuario selecciona un fragmento en la app y el modelo lo reescribe mediante difusión, útil para edición rápida de borradores o correos.
+- Integración en aplicaciones Android con Snapdragon 8 Elite: el paquete incluye `phone.json`, `bpe.json` y `android-pack.json`, lo que facilita fijar una revisión concreta y verificar la integridad de los archivos por SHA-256.
+- Prototipado de modelos de difusión de lenguaje en móvil: sirve como referencia para investigadores que quieran medir el rendimiento de un MDLM de 0,6B en NPU móvil frente a decodificación autorregresiva.
+- Evaluación de despliegue con QAIRT: el paquete documenta la versión exacta de QAIRT (2.45.0.260326) y el SoC objetivo, lo que permite reproducir el flujo de compilación a binarios qnn.htp.
+- Demostración de inferencia privada en dispositivo: al ejecutarse íntegramente en el teléfono, encaja en escenarios donde no se permite salida de datos, como notas personales o documentos internos.
+- Comparación de latencia y calidad entre chat y Polish: la model card señala que los resultados de hardware, cuando se reportan, son específicos del dispositivo y del prompt, por lo que el paquete sirve para hacer esas mediciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados de hardware, cuando se reportan, son específicos del dispositivo y del prompt.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que los resultados de hardware, cuando se reportan, son específicos del dispositivo y del prompt.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el modelo se ejecuta en la NPU Hexagon V79, no en GPU.
-- GPU recomendadas: no aplica; los binarios de contexto QNN solo se ejecutan en la NPU del SoC Qualcomm Snapdragon 8 Elite (SM8750, Hexagon V79).
-- Compatibilidad con GPU de consumo: no; no está pensado para RTX 4090 ni similares, sino para el SoC móvil indicado.
-- Opciones de despliegue: app DiffusorRT para Android con binarios de contexto QNN (QAIRT 2.45.0.260326); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; dependen del dispositivo y del prompt según la propia model card.
-- Tamaño del paquete: 4,4 GB en total (4,40 GB según `android-pack.json`).
+- SoC obligatorio: Snapdragon 8 Elite (SM8750) con NPU Hexagon V79; los binarios de contexto qnn.htp solo se ejecutan en esa NPU.
+- VRAM/RAM: no disponible de forma explícita; el paquete completo ocupa 4,34 GB según la model card, y el repositorio en Hugging Face ocupa 5,7 GB.
+- GPU de escritorio: no aplica; no hay pesos en safetensors ni GGUF para ejecutar en A100, H100 o RTX 4090.
+- Opciones de despliegue: aplicación DiffusorRT para Android con QAIRT 2.45.0.260326; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen del dispositivo y del prompt según la propia model card.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DiffusorRT Android Qwen3-MDLM-0.6B (este) | 0,6B | no disponible | Binarios QNN para Hexagon V79 | Apache 2.0 | Hugging Face, solo NPU SM8750 |
-| dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1 (upstream) | 0,6B | no disponible | Checkpoint de difusión | no disponible | Hugging Face |
-| Qwen3-0.6B (autorregresivo original) | 0,6B | no disponible | safetensors, GGUF (comunidad) | Apache 2.0 | Hugging Face |
+| DiffusorRT-Android-Qwen3-MDLM-0.6B-V79 | ~0,6B | No disponible | qnn.htp (NPU Hexagon V79) | Apache-2.0 | Solo Android/Snapdragon 8 Elite |
+| dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1 | ~0,6B | No disponible | Pesos upstream (no detallado) | No disponible | Hugging Face, checkpoint de referencia |
+| Qwen3-0.6B (autorregresivo) | ~0,6B | No disponible | Safetensors, GGUF | Apache-2.0 | Amplia, multiplataforma |
 
-La comparativa se limita a estos tres por falta de datos publicados de benchmarks y de contexto en la información disponible.
+La comparativa se limita a estos tres por ser los únicos relacionados en la información disponible; no hay datos de benchmarks que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Los binarios de contexto solo se ejecutan en la NPU del Snapdragon 8 Elite (SM8750, Hexagon V79); no son portables a otros SoC ni a GPU de escritorio.
-- No es un checkpoint de Transformers: no puede cargarse directamente con `transformers`, vLLM ni llama.cpp.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas del modelo base en la información disponible.
-- El rendimiento depende del dispositivo y del prompt; no se han publicado cifras reproducibles.
-- El uso comercial está permitido por la licencia Apache 2.0, pero los derechos del checkpoint upstream pertenecen a sus autores originales (dllm-hub), que conservan sus derechos.
-- Para integración en la app es necesario fijar un commit del repositorio y verificar los SHA-256 de cada archivo según `android-pack.json`.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- El paquete solo funciona en la NPU Hexagon V79 del Snapdragon 8 Elite (SM8750); no es portable a otros SoC ni a GPU de escritorio.
+- No es un checkpoint de Transformers: no se puede cargar directamente con `transformers`, vLLM o llama.cpp.
+- La model card no documenta sesgos, idiomas soportados ni riesgos de alucinación; al ser un modelo de 0,6B, cabe esperar precisión limitada en tareas complejas.
+- Los resultados de hardware reportados, si existen, son específicos del dispositivo y del prompt, por lo que no deben generalizarse.
+- La licencia Apache-2.0 aplica al paquete, pero los pesos originales y la atribución pertenecen a dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1 en la revisión c8d24a3f; conviene revisar el LICENSE del repositorio.
+- El repositorio tiene 0 descargas y 0 likes, y no hay pipeline declarado; es un artefacto reciente y poco validado por la comunidad.
+- Para integrar en una app hay que fijar una revisión concreta y verificar rutas, tamaños y SHA-256 mediante `android-pack.json`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Inaba2Meguru/DiffusorRT-Android-Qwen3-MDLM-0.6B-V79
-- Modelo base upstream: https://huggingface.co/dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1
-- Revisión upstream referenciada: https://huggingface.co/dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1/tree/c8d24a3f4adaeef46881b450e1bf7d1005203bd7
+- Repositorio en Hugging Face: https://huggingface.co/Inaba2Meguru/DiffusorRT-Android-Qwen3-MDLM-0.6B-V79
+- Modelo base: https://huggingface.co/dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1
+- Revisión del modelo base citada: https://huggingface.co/dllm-hub/Qwen3-0.6B-diffusion-mdlm-v0.1/tree/c8d24a3f4adaeef46881b450e1bf7d1005203bd7
+- Licencia del repositorio: https://huggingface.co/Inaba2Meguru/DiffusorRT-Android-Qwen3-MDLM-0.6B-V79/blob/main/LICENSE

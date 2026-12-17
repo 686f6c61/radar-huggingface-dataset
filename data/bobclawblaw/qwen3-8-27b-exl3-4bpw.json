@@ -5,7 +5,7 @@
   "author": "BobClawblaw",
   "url": "https://huggingface.co/BobClawblaw/Qwen3.8-27B-EXL3-4bpw",
   "created_at": "2026-12-07T14:43:41.000Z",
-  "updated_at": "2026-12-14T23:41:50.000Z",
+  "updated_at": "2026-12-17T03:05:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 54,
   "trending_score": 0,
   "parameters": 8430253296,
   "parameters_human": "8.43B",

@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF",
   "created_at": "2026-08-19T09:59:41.000Z",
-  "updated_at": "2026-12-16T07:38:55.000Z",
+  "updated_at": "2026-12-16T12:04:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-GGUF-Archive",
+  "renamed_at": "2026-12-17T04:23:31.207Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,105 +2,126 @@
 
 ## Resumen
 
-DreamShaper XL VAE encoder NPU es un artefacto de inferencia derivado del codificador del VAE de DreamShaper XL v2 Turbo (un `AutoencoderKL` de SDXL), convertido a binarios de contexto QNN para ejecutarse en la NPU Hexagon de los chips Snapdragon recientes. No es un modelo generativo completo: es únicamente la mitad del VAE que transforma una imagen de entrada en su representación latente, y está pensado para que la aplicación Android LATAS pueda iniciar una generación image-to-image desde una foto directamente en la NPU del dispositivo.
+`jaygensi/dreamshaper-xl-vae-encoder-npu` es un paquete de binarios de contexto QNN (w8a16) que contiene la mitad **encoder** del VAE de DreamShaper XL v2 Turbo (un `AutoencoderKL` de SDXL), convertida para ejecutarse en la NPU Hexagon de chips Snapdragon recientes. Lo publica el usuario jaygensi para que la aplicacion Android LATAS pueda iniciar una generacion image-to-image desde una foto en sus modelos NPU XL de 768 px y 1024 px, cargando el binario en la NPU solo durante esa operacion.
 
-El autor, jaygensi, ha compilado ocho binarios independientes, uno por combinación de tamaño de imagen (768 x 768 o 1024 x 1024) y generación de chip (Snapdragon 8 Gen 2 SM8550, 8 Gen 3 SM8650, 8 Elite SM8750 y 8 Elite Gen 5 SM8850). Cada binario ocupa entre 55 y 80 MB y está cuantizado a pesos de 8 bits y activaciones de 16 bits (w8a16) mediante las herramientas QAIRT 2.51 de Qualcomm.
+No es un modelo generativo completo ni un checkpoint de difusion: es un artefacto de despliegue especifico de hardware. Cada grafo tiene un tamano de imagen fijo y cada binario solo carga en la generacion de NPU para la que fue compilado, por lo que el repositorio contiene diez ficheros (cinco chips x dos resoluciones), de entre 55,6 MB y 82,1 MB cada uno, con un total de 0,7 GB en el repo.
 
-Su relevancia es acotada pero técnica: demuestra un flujo completo de exportación de un VAE SDXL a ONNX, cuantización y compilación a binarios HTP para Hexagon v73, v75, v79 y v81. El propio autor advierte que ninguno de los binarios se ha ejecutado todavía en un teléfono real y que la calidad solo se ha medido parcialmente en el simulador HTP de Qualcomm.
+Su relevancia es de nicho pero concreta: demuestra el flujo de cuantizacion y compilacion con QAIRT 2.51 hacia HTP para Hexagon v73, v75, v79 y v81, e incluye hashes SHA-256 por fichero. El autor advierte explicitamente de que ninguno de los binarios se ha ejecutado todavia en un telefono.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VAE de SDXL (`AutoencoderKL`), solo el codificador, exportado a ONNX y compilado como grafo QNN HTP |
-| Parametros totales | no disponible (el codificador del VAE de SDXL ronda decenas de millones; el autor no publica el recuento) |
+| Arquitectura | VAE encoder de SDXL (`AutoencoderKL` de DreamShaper XL v2 Turbo), exportado a ONNX fp32 con wrapper NHWC y compilado a QNN HTP context binary |
+| Parametros totales | no disponible (el repo pesa 0,7 GB en total; cada binario entre 55,6 MB y 82,1 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | w8a16: pesos 8 bits por fila, activaciones 16 bits, calibracion min-max |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | CreativeML Open RAIL++-M (con restricciones de uso de la Attachment A) |
-| Formato de pesos | binarios de contexto QNN (`.bin`) para Hexagon v73/v75/v79/v81; no hay safetensors ni GGUF en el repo |
-| Tamano del repo | 0,5 GB |
-| Entrada | `image` `[1, S, S, 3]` NHWC RGB en [0, 1] mapeado a [-1, 1], uint16 punto fijo (escala 1/65535), S = 768 o 1024 |
-| Salida | `latent` `[1, S/8, S/8, 4]` NHWC, media de la distribucion latente multiplicada por 0,13025, uint16 punto fijo |
-| Tamanos de imagen | un grafo por tamano: 768 x 768 o 1024 x 1024 |
-| Chips soportados | SM8550 (Hexagon v73, soc id 43), SM8650 (v75, 57), SM8750 (v79, 69), SM8850 (v81, 87) |
+| Longitud de contexto | no aplica; entrada de imagen fija de 768 x 768 o 1024 x 1024 |
+| Tipos de cuantizacion | w8a16: pesos de 8 bits por fila, activaciones de 16 bits, calibracion min-max; E/S en punto fijo uint16 (escala 1/65535) |
+| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
+| Licencia | openrail++ |
+| Formato de pesos | QNN context binary (`.bin`) para HTP; no se distribuyen safetensors ni GGUF |
+
+Tabla de ficheros del repositorio:
+
+| Fichero | Tamano de imagen | Chip | Hexagon | QNN soc id | Bytes |
+|---|---|---|---|---|---|
+| `vae-encoder-768-sm8550.bin` | 768 x 768 | Snapdragon 8 Gen 2 (SM8550) | v73 | 43 | 55.611.392 |
+| `vae-encoder-768-sm8650.bin` | 768 x 768 | Snapdragon 8 Gen 3 (SM8650) | v75 | 57 | 55.611.392 |
+| `vae-encoder-768-sm8750.bin` | 768 x 768 | Snapdragon 8 Elite (SM8750) | v79 | 69 | 57.204.736 |
+| `vae-encoder-768-sm8850.bin` | 768 x 768 | Snapdragon 8 Elite Gen 5 (SM8850) | v81 | 87 | 56.725.504 |
+| `vae-encoder-768-sm8845.bin` | 768 x 768 | Snapdragon 8 Gen 5 (SM8845), experimental | v81 | 97 | 57.212.928 |
+| `vae-encoder-1024-sm8550.bin` | 1024 x 1024 | Snapdragon 8 Gen 2 (SM8550) | v73 | 43 | 78.340.096 |
+| `vae-encoder-1024-sm8650.bin` | 1024 x 1024 | Snapdragon 8 Gen 3 (SM8650) | v75 | 57 | 76.943.360 |
+| `vae-encoder-1024-sm8750.bin` | 1024 x 1024 | Snapdragon 8 Elite (SM8750) | v79 | 69 | 78.557.184 |
+| `vae-encoder-1024-sm8850.bin` | 1024 x 1024 | Snapdragon 8 Elite Gen 5 (SM8850) | v81 | 87 | 80.125.952 |
+| `vae-encoder-1024-sm8845.bin` | 1024 x 1024 | Snapdragon 8 Gen 5 (SM8845), experimental | v81 | 97 | 82.104.320 |
+
+Interfaz del grafo:
+
+| Elemento | Shape | Tipo |
+|---|---|---|
+| Entrada `image` | `[1, S, S, 3]` NHWC RGB en [0, 1], mapeada internamente a [-1, 1]; S = 768 o 1024 | uint16 en punto fijo (escala 1/65535) |
+| Salida `latent` | `[1, S/8, S/8, 4]` NHWC, media de la distribucion latente ya multiplicada por 0,13025 | uint16 en punto fijo |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se ha entrenado: es una conversión del codificador del VAE de DreamShaper XL v2 Turbo, que a su vez hereda el VAE de Stable Diffusion XL. La arquitectura subyacente es el codificador convolucional de un `AutoencoderKL` de SDXL, con su escala latente propia (factor 0,13025) y latentes de mayor dimensionalidad que los de SD 1.x, motivo por el que el autor señala explícitamente que el codificador de SD 1.x no sirve como sustituto.
+El artefacto no entrena nada: parte de los pesos del encoder VAE de DreamShaper XL v2 Turbo, un `AutoencoderKL` estandar de SDXL con latentes de 4 canales y factor de compresion espacial 8. El proceso de conversion consta de tres pasos documentados por el autor: exportacion de los pesos de diffusers a ONNX en fp32 con un wrapper NHWC que normaliza la imagen a [-1, 1] y escala la media latente por 0,13025 (el factor que espera el UNet); cuantizacion con las herramientas QAIRT 2.51 de Qualcomm con pesos de 8 bits por fila, activaciones de 16 bits y calibracion min-max; y compilacion a binarios de contexto HTP para Hexagon v73, v75, v79 y v81.
 
-El proceso de conversión consta de tres etapas documentadas en la model card: exportación de los pesos de diffusers a ONNX en fp32 con un wrapper NHWC que mapea la imagen a [-1, 1] y multiplica la media latente por el factor de escala; cuantización con QAIRT 2.51 (pesos de 8 bits por fila, activaciones de 16 bits, calibración min-max sobre 37 imágenes a 768 px y 13 a 1024 px generadas por las propias builds NPU XL, recortadas al centro y reescaladas); y compilación a binarios de contexto HTP para las cuatro generaciones de Hexagon. No hay RLHF, DPO ni ajuste fino alguno. Los scripts de exportación están en el repositorio LATAS (`tools/npu_finetune/export_vae_encoder.py`, `convert_quantize_compile.sh`, `compile_chip.sh`, guía en `docs/npu-sdxl.md`).
+La calibracion de los ocho ficheros originales uso 37 imagenes a 768 px y 13 a 1024 px, generadas por los builds NPU XL, recortadas al centro y escaladas; son ilustraciones del propio modelo, no fotografias. Los dos ficheros SM8845 anadidos el 2026-12-02 son una cuantizacion separada, no derivada del mismo modelo cuantizado, con 36 muestras a 768 px y 14 a 1024 px (18 y 7 imagenes, cada una tambien espejada) procedentes de builds CyberRealistic XL y de Hyper-SD / SDXL-Lightning en PC, de estilo mayoritariamente fotografico. El encoder devuelve la media determinista de la distribucion latente, no una muestra. El decoder correspondiente no esta en este repo: forma parte de cada zip NPU XL como `vae.bin`.
 
 ## Capacidades
 
-- Codificación image-to-image: convierte una foto RGB de 768 x 768 o 1024 x 1024 en su latente de 96 x 96 x 4 o 128 x 128 x 4, listo para alimentar el UNet de SDXL.
-- Salida determinista: devuelve la media de la distribución latente, no una muestra, lo que elimina la variabilidad estocástica del muestreo del VAE.
-- Ejecución en NPU: los binarios están compilados para el acelerador Hexagon de Snapdragon, no para CPU ni GPU.
-- Integración con LATAS: pensado para que la app Android descargue el binario correspondiente a su chip y tamaño de imagen la primera vez que se envía una foto con un modelo NPU XL, y lo cargue en la NPU solo para esa imagen.
-- Cobertura de cuatro generaciones de SoC y dos resoluciones, con un fichero por combinación (ocho en total).
-- No soporta generación de texto, tool calling, razonamiento multi-paso, agentes ni capacidades multilingües: es un componente de visión especializado.
+- Codificacion de imagen a latente SDXL: convierte una imagen RGB cuadrada de 768 x 768 o 1024 x 1024 en un latente de 4 canales a 1/8 de resolucion, escalado por 0,13025.
+- Punto de partida para image-to-image: el latente resultante alimenta el UNet de SDXL en el flujo de la app LATAS.
+- Ejecucion en NPU Hexagon via QNN HTP, con un grafo por chip y tamano de imagen.
+- Salida determinista (media latente), sin muestreo estocastico.
+- No soporta texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un componente de vision.
+- No incluye decoder, UNet, text encoder ni scheduler.
 
 ## Casos de uso
 
-- Image-to-image en Android sobre NPU: la app LATAS usa este codificador para transformar una foto del usuario en latentes y arrancar la difusión desde ahí, aprovechando el Hexagon en lugar de la CPU y reduciendo el consumo energético frente a la inferencia en CPU.
-- Reducción de latencia en el arranque de una generación: al ejecutar el codificador en la NPU, la fase previa al muestreo del UNet se descarga del procesador principal, lo que en un móvil se traduce en menos calor y mejor respuesta percibida.
-- Flujos de edición fotográfica en dispositivo: aplicaciones de retoque que parten de una imagen real y aplican estilización o variaciones controladas sin enviar la foto a un servidor, con la ventaja de privacidad que eso conlleva.
-- Prototipado de pipelines SDXL en hardware Qualcomm: sirve como pieza de referencia para desarrolladores que quieran compilar sus propios VAEs a binarios QNN siguiendo los scripts publicados en LATAS.
-- Pruebas de cuantización w8a16 en NPU: útil para investigar el impacto de la calibración min-max y de los pesos de 8 bits en la fidelidad del latente dentro de un pipeline de difusión.
-- Distribución selectiva por chip: el esquema de un fichero por SoC y resolución permite a una app descargar solo el binario necesario (55-80 MB) en lugar de empaquetar todos, algo relevante para el tamaño de las aplicaciones móviles.
+- Image-to-image en movil con aceleracion NPU: la app LATAS descarga el binario correspondiente a su chip y resolucion la primera vez que se envia una foto con un modelo NPU XL y lo carga en la NPU solo para esa imagen, reduciendo el coste de codificar la foto en CPU.
+- Integracion en pipelines de generacion SDXL on-device: cualquier app Android que ejecute SDXL sobre QNN puede usar este encoder para obtener el latente inicial de una foto antes de la fase de denoising.
+- Prototipado de flujos de conversion Qualcomm: los binarios y sus hashes sirven como referencia reproducible de un pipeline QAIRT 2.51 (ONNX fp32 con wrapper NHWC, w8a16 por fila, calibracion min-max, compilacion HTP para v73/v75/v79/v81).
+- Verificacion de compatibilidad por SoC: la tabla de soc ids (43, 57, 69, 87, 97) permite comprobar que binario acepta el DSP de un dispositivo concreto antes de distribuirlo.
+- Evaluacion de cuantizacion en simulador: el resultado publicado (similitud coseno 0,9991 en dos imagenes de validacion a 768 px) sirve como linea base para comparar recetas de cuantizacion alternativas del VAE de SDXL.
+- Uso experimental en Snapdragon 8 Gen 5: los ficheros SM8845 permiten probar la ruta soc id 97, separada de la del 8 Elite Gen 5 (soc id 87), cuyo DSP rechaza el binario de 87 segun el issue 7516 de google-ai-edge/LiteRT.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Similitud coseno | 0,9991 y 0,9991 | Binario 768 px SM8550 (Hexagon v73) frente al codificador fp32, simulador HTP x86, 2 imagenes reservadas |
-| Error relativo | 4,0 % y 4,2 % | Mismas condiciones |
-| Error absoluto maximo | 1,0 y 1,3 | Mismas condiciones |
-| Binarios 1024 px | no evaluados | No ejecutados en el simulador (aprox. una hora por imagen) |
-| Binarios v75, v79, v81 | no evaluados | Compilados desde los mismos modelos cuantizados, sin ejecucion |
+Calidad medida por el autor en el simulador HTP x86 de Qualcomm (no en telefono), con el binario de 768 px para Hexagon v73 frente al encoder fp32, sobre 2 imagenes reservadas no incluidas en la calibracion:
 
-El autor compara el error relativo (en torno al 4 %) con el del codificador de SD 1.x (aproximadamente el 1 %) y lo considera pequeño frente al ruido que el image-to-image introduce antes del muestreo, pero advierte que la valoración se hizo con esas dos cifras y no inspeccionando las imágenes resultantes.
+| Metrica | Imagen 1 | Imagen 2 |
+|---|---|---|
+| Similitud coseno | 0,9991 | 0,9991 |
+| Error relativo | 4,0 % | 4,2 % |
+| Error absoluto maximo | 1,0 | 1,3 |
+
+Para los ficheros SM8845 a 768 px, en el mismo simulador y con 2 imagenes reservadas:
+
+| Metrica | Imagen 1 | Imagen 2 |
+|---|---|---|
+| Similitud coseno | 0,9982 | 0,9993 |
+| Error relativo | 5,95 % | 3,78 % |
+| Error absoluto maximo | 1,49 | 1,43 |
+
+No hay resultados para los binarios de 1024 px (no se ejecutaron en el simulador, aproximadamente una hora por imagen) ni para los binarios v75, v79 y v81 (compilados desde los mismos modelos cuantizados pero no ejecutados). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un encoder VAE.
 
 ## Requisitos de hardware
 
-- NPU Hexagon de Snapdragon 8 Gen 2 (SM8550, v73), 8 Gen 3 (SM8650, v75), 8 Elite (SM8750, v79) u 8 Elite Gen 5 (SM8850, v81); un binario solo carga en la generación de NPU para la que fue compilado.
-- Runtime QNN de Qualcomm necesario para ejecutar los ficheros; tiene licencia propia y no se incluye en el repositorio.
-- Tamano por binario: 55,6 MB (768 px SM8550), 55,6 MB (768 px SM8650), 57,2 MB (768 px SM8750), 56,7 MB (768 px SM8850), 78,3 MB (1024 px SM8550), 76,9 MB (1024 px SM8650), 78,6 MB (1024 px SM8750) y 80,1 MB (1024 px SM8850).
-- No es desplegable en GPU de escritorio, vLLM, llama.cpp, Ollama ni TGI: son binarios de contexto HTP, no pesos en safetensors ni GGUF.
-- No cabe ni tiene sentido en una GPU consumer tipo RTX 4090; el hardware objetivo es el SoC móvil.
-- Latencia y throughput: no disponibles; el autor no ha ejecutado los binarios en un teléfono y en el simulador HTP cada imagen tarda aproximadamente una hora.
+- VRAM: no disponible; el modelo esta pensado para memoria de NPU, no para GPU. Cada binario ocupa entre 55,6 MB y 82,1 MB en disco y se carga en la NPU solo durante la codificacion.
+- GPU recomendadas: no aplica. El artefacto solo se ejecuta en NPU Hexagon de Snapdragon 8 Gen 2 (SM8550), 8 Gen 3 (SM8650), 8 Elite (SM8750), 8 Elite Gen 5 (SM8850) y, de forma experimental, 8 Gen 5 (SM8845).
+- Compatibilidad con GPU de consumo: no aplica; no se distribuyen pesos en safetensors ni GGUF para ejecucion en CUDA o CPU.
+- Opciones de despliegue: QNN / QAIRT en Android sobre el HTP de Hexagon; el autor menciona la app LATAS como consumidor. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El autor solo indica que la ejecucion en el simulador x86 tarda aproximadamente una hora por imagen a 1024 px, dato que no es representativo del rendimiento en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Resolucion | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jaygensi/dreamshaper-xl-vae-encoder-npu | Codificador VAE SDXL en binarios QNN | 55-80 MB por binario | 768 o 1024 px | CreativeML Open RAIL++-M | Hugging Face, 0 descargas |
-| Lykon/dreamshaper-xl-v2-turbo | Modelo SDXL completo (UNet + VAE) | no disponible en la informacion | 1024 px (SDXL) | CreativeML Open RAIL++-M | Hugging Face, modelo base de este artefacto |
-| Codificador VAE de SD 1.x en NPU | Codificador VAE SD 1.x para QNN | no disponible | no disponible | no disponible | Mencionado por el autor como incompatible (otro VAE, otra escala latente, latentes menores) |
+| `jaygensi/dreamshaper-xl-vae-encoder-npu` | Encoder VAE SDXL en QNN HTP (w8a16) | no disponible (binarios de 55,6 a 82,1 MB) | Imagen fija de 768 x 768 o 1024 x 1024 | openrail++ | Hugging Face, 10 binarios por chip y resolucion |
+| Encoder VAE de `Lykon/dreamshaper-xl-v2-turbo` | Encoder VAE SDXL en fp32 (diffusers) | no disponible | Imagen configurable, latentes de 4 canales a 1/8 | openrail++ | Hugging Face |
+| Encoder VAE de SD 1.x | Encoder VAE SD 1.x | no disponible | Imagen configurable | CreativeML OpenRAIL-M | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas alternativas en la informacion proporcionada, salvo la comparacion cualitativa del error relativo (4 % frente a aproximadamente el 1 % del codificador de SD 1.x).
+La comparativa relevante es con el encoder original de DreamShaper XL v2 Turbo: mismo modelo base y misma licencia, pero en fp32 y sin compilacion por chip; el artefacto de jaygensi anade cuantizacion w8a16 y compilacion HTP a cambio de fijar resolucion y generacion de NPU. El encoder de SD 1.x no es intercambiable, segun el autor, porque SDXL usa otro VAE, otra escala latente y latentes de mayor tamano. No hay datos publicados de modelos comparables de encoder VAE compilados para NPU en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ninguno de los ocho binarios se ha ejecutado en un telefono real; la validacion se limita al simulador HTP x86 y solo para el binario de 768 px en SM8550.
-- Los binarios de 1024 px no se han ejecutado en el simulador y los de v75, v79 y v81 no se han ejecutado en absoluto.
-- Error relativo de aproximadamente el 4 %, superior al del codificador de SD 1.x (aproximadamente el 1 %); la calidad no se ha evaluado visualmente sobre imagenes generadas.
-- La calibracion se hizo con ilustraciones del propio modelo, no con fotografias, lo que puede afectar al rendimiento en el caso de uso principal (image-to-image desde fotos).
-- Un binario solo funciona en la generacion de NPU para la que fue compilado y con un unico tamano de imagen; no hay flexibilidad de resolucion.
-- Requiere el runtime QNN de Qualcomm, con licencia independiente no incluida.
-- Licencia CreativeML Open RAIL++-M con restricciones de uso de la Attachment A; el uso comercial esta permitido dentro de esos terminos y cualquier redistribucion debe imponer las mismas restricciones.
-- El codigo de la app y los scripts (LATAS) estan bajo AGPL v3 con terminos de atribucion adicionales, distinta de la licencia de los binarios.
-- Al ser la media de la distribucion latente y no una muestra, el codificador es determinista; no reproduce el muestreo estocastico del VAE original.
-- Riesgo de sesgos y alucinacion: no aplica en el sentido habitual de un modelo de lenguaje, pero el VAE hereda los sesgos visuales de DreamShaper XL v2 Turbo y de SDXL en la representacion de personas y escenas.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- Ninguno de los diez binarios se ha ejecutado en un telefono; la unica medicion es en simulador x86 y solo para el binario de 768 px de Hexagon v73.
+- Los binarios de 1024 px no se probaron en el simulador y los de v75, v79 y v81 no se ejecutaron en ningun entorno.
+- Los ficheros SM8845 son experimentales, compilados para soc id 97 y no probados en dispositivo; el DSP del Snapdragon 8 Gen 5 rechaza el binario de soc id 87 (issue 7516 de google-ai-edge/LiteRT).
+- Un context binary solo carga en la generacion de NPU para la que se compilo y cada grafo tiene un tamano de imagen fijo: no hay fallback ni reutilizacion entre chips o resoluciones.
+- El error relativo del encoder cuantizado (4,0-4,2 % a 768 px, frente a aproximadamente 1 % del encoder de SD 1.x) es mayor que el del VAE original; el autor lo considero aceptable frente al ruido que anade image-to-image, pero lo juzgo solo con dos imagenes, sin inspeccion visual de las imagenes generadas.
+- La calibracion de los ocho ficheros originales uso ilustraciones del propio modelo, no fotografias; los SM8845 usaron imagenes mayoritariamente fotograficas. El sesgo de dominio de la calibracion puede afectar a la precision en entradas fuera de ese estilo.
+- Licencia openrail++: impone avisos de modificacion (el autor documenta los cambios) y restricciones de uso comercial y de contenido; conviene revisar sus terminos antes de distribuir el binario en una app.
+- El repositorio no incluye decoder, UNet, text encoder ni scheduler: es un componente parcial y no puede generar imagenes por si solo.
+- No hay garantia de soporte en otros SoC Snapdragon ni en versiones de Hexagon distintas de v73, v75, v79 y v81.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jaygensi/dreamshaper-xl-vae-encoder-npu
+- Repositorio en Hugging Face: https://huggingface.co/jaygensi/dreamshaper-xl-vae-encoder-npu
 - Modelo base: https://huggingface.co/Lykon/dreamshaper-xl-v2-turbo
-- Repositorio LATAS (app Android, motor y scripts de conversion): https://github.com/joglezn/LATAS
-- Guia de conversion NPU SDXL: `docs/npu-sdxl.md` dentro del repositorio LATAS
-- Script de exportacion: `tools/npu_finetune/export_vae_encoder.py` dentro del repositorio LATAS
-- Stable Diffusion XL (Stability AI): no se proporciona enlace en la informacion disponible
-- Qualcomm QAIRT SDK / QNN runtime: no se proporciona enlace en la informacion disponible
+- Issue de LiteRT citado por el autor (google-ai-edge/LiteRT, issue 7516): https://github.com/google-ai-edge/LiteRT/issues/7516
+- Aplicacion LATAS: no disponible (sin enlace en la informacion proporcionada)
+- Paper, blog o demo adicionales: no disponible

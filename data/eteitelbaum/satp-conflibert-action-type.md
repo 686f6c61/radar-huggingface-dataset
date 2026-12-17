@@ -2,99 +2,97 @@
 
 ## Resumen
 
-El modelo `satp-conflibert-action-type` es un clasificador de texto en inglés especializado en la codificación de eventos de conflicto, concretamente en la identificación del tipo de acción violenta registrada en incidentes del conflicto maoísta en la India. Lo desarrolla Emmanuel Teitelbaum (George Washington University) y se construye mediante fine-tuning del modelo base ConfliBERT (`snowood1/ConfliBERT-scr-cased`), un BERT especializado en texto político. La tarea es multi-etiqueta: dado un resumen de incidente, predice qué acciones ocurrieron entre un conjunto cerrado (asalto armado, detención, atentado, sabotaje de infraestructura, rendición, incautación y secuestro).
+El modelo `satp-conflibert-action-type` es un clasificador de texto basado en BERT, desarrollado por el usuario `eteitelbaum` (vinculado al proyecto Maoist Conflict Monitor de la Universidad George Washington), que identifica el tipo de accion en incidentes de violencia politica. Se trata de un ajuste fino de ConfliBERT (`snowood1/ConfliBERT-scr-cased`), un modelo preentrenado especificamente sobre corpus de conflicto politico, sobre resumenes de incidentes codificados manualmente del South Asia Terrorism Portal (SATP) relativos a la insurgencia maoista en India.
 
-El modelo es relevante como pieza de infraestructura para la investigación cuantitativa en ciencias políticas y estudios de conflicto: automatiza la codificación de eventos que tradicionalmente se realiza a mano, reduciendo coste y tiempo en proyectos de monitorización de violencia política. Forma parte del proyecto Maoist Conflict Monitor y se entrena sobre resúmenes codificados manualmente del South Asia Terrorism Portal (SATP).
+La tarea es clasificacion multi-etiqueta con siete categorias: asalto armado, arresto, atentado con bomba, infraestructura, rendicion, incautacion y secuestro. El modelo tiene 109.086.727 parametros (arquitectura BERT base con vocabulario cased) y una longitud maxima de entrada de 512 tokens. Es relevante porque forma parte de un flujo de codificacion automatizada de eventos de conflicto que busca reducir el coste del codificado manual, y acompaña a un articulo de trabajo con codigo y datos publicos.
 
-Se trata de un modelo BERT base (109 millones de parámetros, arquitectura transformer encoder-only) con contexto de 512 tokens, entrenado durante 2 épocas con semilla 42. Su ámbito es deliberadamente estrecho: una sola insurgencia, una sola fuente y un solo idioma, lo que condiciona tanto su utilidad como sus límites.
+El modelo esta pensado como herramienta de asistencia a codificadores humanos, no como sustituto, y su rendimiento reportado en test es de micro-F1 0.941, macro-F1 0.924 y exactitud de subconjunto 0.885.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (BERT base, cased) |
-| Parámetros totales | 109.086.727 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | BERT (encoder transformer, cased) |
+| Parametros totales | 109.086.727 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (longitud maxima de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; cuantizable a int8/FP16 con herramientas estandar de transformers) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | GPL-3.0 |
 | Formato de pesos | safetensors |
-| Tarea | Clasificación de texto multi-etiqueta |
-| Modelo base | snowood1/ConfliBERT-scr-cased |
-| Umbral de decisión | Probabilidad sigmoide >= 0,5 por etiqueta |
-| Tamaño del repositorio | 0,4 GB |
+| Pipeline | text-classification (multi-etiqueta) |
+| Modelo base | `snowood1/ConfliBERT-scr-cased` |
+| Tamano del repositorio | 0,4 GB |
+| Umbral de decision | probabilidad sigmoide >= 0,5 por etiqueta |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base con casing preservado, heredado de ConfliBERT, un checkpoint preentrenado sobre corpus de texto político. Sobre esa base se realiza un fine-tuning supervisado para clasificación multi-etiqueta con activación sigmoide independiente por etiqueta (no softmax), lo que permite que un mismo incidente active varias categorías simultáneamente. La longitud máxima de secuencia es de 512 tokens, coherente con el límite posicional de BERT.
+El modelo es un ajuste fino de un encoder BERT cased sobre el modelo base ConfliBERT-scr-cased, especializado en texto de conflicto politico. La cabeza de clasificacion es multi-etiqueta con activacion sigmoide y umbral de decision 0,5 por etiqueta. La longitud maxima de secuencia es de 512 tokens.
 
-El conjunto de entrenamiento procede de resúmenes de incidentes codificados a mano del SATP sobre la insurgencia maoísta india: 7.930 incidentes de entrenamiento, 1.005 de validación y 986 de test (el mismo conjunto de test que el artículo de referencia). El entrenamiento se realizó durante 2 épocas con semilla 42, seleccionando la mejor época por micro-F1 en validación. No se documenta en la información disponible el uso de RLHF, DPO ni aumentación de datos.
+El entrenamiento se realizo sobre resumenes de incidentes del South Asia Terrorism Portal (SATP) codificados manualmente, relativos a la insurgencia maoista en India. El conjunto se divide en 7.930 incidentes de entrenamiento, 1.005 de validacion y 986 de test (el mismo conjunto de test que el articulo de referencia). La configuracion de produccion fue de 2 epocas, semilla 42 y longitud maxima 512. La mejor epoca se selecciono por micro-F1 en validacion. No se indica en la informacion disponible si hubo tecnicas adicionales como RLHF, DPO o aumento de datos.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de tipo de acción en resúmenes de incidentes de conflicto: asalto armado, detención, atentado, sabotaje de infraestructura, rendición, incautación y secuestro.
-- Codificación de eventos de violencia política a partir de texto en inglés.
-- Salida de probabilidades por etiqueta con umbral configurable (por defecto 0,5).
-- Integración directa con la librería `transformers` mediante `pipeline("text-classification")`.
-- Capacidad de procesar resúmenes de hasta 512 tokens.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking.
+- Clasificacion multi-etiqueta de incidentes de conflicto en siete categorias: asalto armado, arresto, atentado con bomba, infraestructura, rendicion, incautacion y secuestro.
+- Procesamiento de texto en ingles con entradas de hasta 512 tokens.
+- Asistencia a la codificacion de eventos de conflicto (event coding) sobre resumenes narrativos.
+- Integracion directa con el pipeline `text-classification` de Hugging Face Transformers.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento extendido (es un clasificador encoder puro).
 
 ## Casos de uso
 
-- Codificación asistida de incidentes para investigación en ciencias políticas: el modelo preetiqueta resúmenes del SATP y un codificador humano revisa y corrige, reduciendo el esfuerzo manual en proyectos de bases de datos de conflicto.
-- Monitorización de violencia política en la India: integrado en un pipeline que ingiere resúmenes de prensa o boletines y clasifica automáticamente el tipo de acción para alimentar paneles de seguimiento.
-- Construcción de series temporales de eventos: al clasificar grandes volúmenes de incidentes de forma consistente, permite agregar recuentos por tipo de acción y estudiar tendencias del conflicto maoísta.
-- Validación de codificaciones existentes: comparar las predicciones del modelo con codificaciones manuales previas para detectar discrepancias y revisar casos dudosos.
-- Filtrado y triaje de corpus: descartar o priorizar documentos según el tipo de acción detectado antes de un análisis cualitativo más profundo.
-- Réplica y extensión metodológica: servir como referencia reproducible (semilla 42, 2 épocas, longitud 512) para experimentos de codificación automática de eventos en otros conflictos o fuentes.
+- Codificacion automatizada de incidentes en bases de datos de conflicto: el modelo clasifica resumenes del SATP en las siete categorias de accion, lo que permite pre-etiquetar grandes volumenes de incidentes antes de la revision humana y reducir el tiempo de codificado.
+- Monitorizacion de la insurgencia maoista en India: integrado en el proyecto Maoist Conflict Monitor, permite generar series temporales y geograficas de tipos de accion a partir de fuentes periodisticas y de seguridad.
+- Analisis cuantitativo de violencia politica para investigacion: investigadores pueden procesar corpus historicos de SATP y obtener variables dependientes consistentes para estudios de conflicto, con micro-F1 0.941 en el dominio de entrenamiento.
+- Sistemas de alerta temprana: al clasificar incidentes en tiempo casi real, el modelo puede alimentar paneles que detecten aumentos de categorias concretas (por ejemplo, atentados o secuestros) en distritos especificos.
+- Filtrado y enrutado de noticias de seguridad: el clasificador puede separar resumenes relevantes de conflicto de otros textos y dirigirlos a los analistas o categorias adecuadas.
+- Anotacion asistida en proyectos de etiquetado: el modelo propone etiquetas con probabilidad sigmoide >= 0,5 que un codificador humano confirma o corrige, acelerando la creacion de nuevos conjuntos de datos.
+- Evaluacion comparativa de fuentes: al aplicarse a resumenes de distintas fuentes (periodicos, informes oficiales), permite medir diferencias de cobertura y encuadre entre ellas, siempre que se tenga en cuenta la limitacion de dominio.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test (986 incidentes), según la model card:
+| Conjunto | Metrica | Este modelo | Articulo de referencia |
+|---|---|---|---|
+| Test (986 incidentes) | micro-F1 | 0,941 | 0,942 |
+| Test (986 incidentes) | macro-F1 | 0,924 | no disponible |
+| Test (986 incidentes) | subset accuracy | 0,885 | no disponible |
 
-| Métrica | Este modelo | Artículo de referencia |
-|---|---|---|
-| Micro F1 | 0,941 | 0,942 |
-| Macro F1 | 0,924 | No disponible |
-| Subset accuracy | 0,885 | No disponible |
-
-El modelo iguala prácticamente el resultado del artículo (diferencia de 0,001 en micro-F1). No se han publicado en la información disponible resultados por etiqueta ni comparaciones con otros modelos en benchmarks estándar (MMLU, GLUE, etc.), que además no aplicarían a esta tarea especializada.
+El mejor checkpoint se selecciono por micro-F1 en validacion. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el modelo es un clasificador especifico de dominio y no un modelo generativo de proposito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,45 GB de pesos; en FP16 alrededor de 0,22 GB. Con overhead de activaciones y tokenizador, cabe holgadamente en menos de 2 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060 o superior ofrece margen de sobra. Para alto throughput, A10G, L4 o A100.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: `transformers` (pipeline nativo), Hugging Face Text Generation Inference no aplica (es clasificación); alternativas válidas son TorchServe, FastAPI + `transformers`, ONNX Runtime y `optimum`. No se documenta soporte GGUF/llama.cpp en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo (BERT base, 512 tokens) se espera latencia de milisegundos por lote en GPU, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en FP32 (109 M de parametros), alrededor de 0,25 GB en FP16 y menos de 0,2 GB en int8. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente; funciona en CPU con latencia aceptable para volumenes moderados. No requiere A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en practicamente cualquier tarjeta moderna (GTX 1650, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: Hugging Face `pipeline("text-classification")`, Transformers con PyTorch, ONNX Runtime, y servidores de inferencia como TGI o vLLM para clasificacion (aunque para un modelo de 109 M parametros no son necesarios). No se distribuye en GGUF, pero puede convertirse con herramientas de la comunidad.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; para un BERT base de 109 M parametros en GPU consumer se espera un throughput alto (cientos o miles de textos por segundo en lotes), pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| satp-conflibert-action-type | 109 M | 512 tokens | Clasificación multi-etiqueta de acciones de conflicto | GPL-3.0 | Hugging Face |
-| snowood1/ConfliBERT-scr-cased (base) | 109 M | 512 tokens | Modelo de lenguaje político (preentrenamiento) | No disponible en la información | Hugging Face |
-| BERT base cased (estándar) | 109 M | 512 tokens | Clasificación de texto genérica | Apache 2.0 | Hugging Face |
+| `eteitelbaum/satp-conflibert-action-type` | 109 M | 512 tokens | Clasificacion multi-etiqueta de acciones en incidentes de conflicto | GPL-3.0 | Hugging Face |
+| `snowood1/ConfliBERT-scr-cased` (base) | ~110 M | 512 tokens | Modelo preentrenado de dominio de conflicto politico; requiere ajuste fino | no disponible en la informacion | Hugging Face |
+| BERT base cased estandar | ~110 M | 512 tokens | Clasificacion de texto generica en ingles | Apache-2.0 | Hugging Face |
 
-No se dispone en la información proporcionada de otros clasificadores de eventos de conflicto directamente comparables con métricas publicadas. La comparación con ConfliBERT base y BERT estándar es estructural (misma arquitectura y tamaño), no de rendimiento en esta tarea concreta.
+No se dispone en la informacion proporcionada de otros clasificadores especificos de codificacion de eventos de conflicto con los que comparar directamente; la comparativa con BERT base y ConfliBERT se ofrece como referencia arquitectonica y de dominio, no como comparativa de rendimiento en la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Entrenado únicamente con resúmenes en inglés del SATP sobre la insurgencia maoísta india: se espera una precisión notablemente inferior en otras fuentes, regiones o conflictos.
-- Las categorías raras son las menos fiables; el macro-F1 (0,924) es inferior al micro-F1 (0,941), lo que indica peor rendimiento en etiquetas poco representadas.
-- Las predicciones están pensadas para asistir a codificadores humanos, no para sustituirlos; no debe usarse como fuente única de verdad en producción.
-- Riesgo de alucinación de etiquetas: al ser un clasificador multi-etiqueta con umbral fijo, puede activar categorías espurias en textos ambiguos o fuera de dominio.
-- Sesgos potenciales derivados de la fuente (SATP) y de la codificación manual original, no documentados cuantitativamente en la model card.
-- Licencia GPL-3.0, heredada del modelo base: impone obligaciones de copyleft que pueden condicionar su uso en productos propietarios o servicios comerciales cerrados; conviene revisar la compatibilidad antes de integrarlo.
-- Ventana de contexto limitada a 512 tokens: resúmenes más largos deben truncarse o dividirse, con posible pérdida de información.
-- Solo inglés: no soporta otros idiomas.
-- Modelo con 0 descargas y 0 likes en el Hub en el momento de la consulta; no hay evidencia de uso en producción por terceros.
+- Entrenado sobre resumenes en ingles del SATP de una sola insurgencia (maoista en India); se espera menor precision en otras fuentes, regiones o conflictos.
+- Las categorias raras son las menos fiables; el macro-F1 (0,924) es inferior al micro-F1 (0,941), lo que indica peor rendimiento en etiquetas poco frecuentes.
+- Riesgo de alucinacion: al ser un clasificador, no genera texto, pero puede asignar etiquetas incorrectas con alta confianza en textos fuera de dominio; las predicciones estan pensadas para asistir a codificadores humanos, no para reemplazarlos.
+- Limitacion de idioma: solo ingles; no soporta castellano ni otros idiomas.
+- Limitacion de contexto: 512 tokens; resumenes mas largos deben truncarse o dividirse, lo que puede perder informacion relevante.
+- Restricciones de licencia: GPL-3.0, heredada del modelo base; implica obligaciones de copyleft para obras derivadas y puede ser problematico en productos comerciales cerrados. Debe revisarse con cuidado antes de uso comercial.
+- El modelo no es generativo ni conversacional; no debe usarse para tareas de generacion, razonamiento o agentes.
+- El umbral de decision 0,5 por etiqueta es una regla fija; en aplicaciones con costes asimetricos de falsos positivos y falsos negativos conviene calibrar umbrales por categoria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eteitelbaum/satp-conflibert-action-type
 - Modelo base ConfliBERT: https://huggingface.co/snowood1/ConfliBERT-scr-cased
-- Repositorio del proyecto Maoist Conflict Monitor: https://github.com/eteitelbaum/maoist-conflict-monitor
-- Código de entrenamiento: https://github.com/eteitelbaum/code-satp/blob/production-models/models/classification-models/train_production.py
-- Repositorio de código y datos del artículo: https://github.com/eteitelbaum/code-satp
+- Proyecto Maoist Conflict Monitor: https://github.com/gw-code-satp/maoist-conflict-monitor
+- Codigo de entrenamiento (`train_production.py`): https://github.com/gw-code-satp/satp-classification/blob/main/models/classification-models/train_production.py
+- Repositorio del articulo (codigo y datos): https://github.com/gw-code-satp/satp-classification
+- Cita del articulo de trabajo: Teitelbaum, Emmanuel; Shaik, Mohiddin Bacha; Sharma, Shiva Chakrabarty (2026), "The Limits and Promise of Automated Event Coding: Evidence from the South Asia Terrorism Portal", working paper, George Washington University.

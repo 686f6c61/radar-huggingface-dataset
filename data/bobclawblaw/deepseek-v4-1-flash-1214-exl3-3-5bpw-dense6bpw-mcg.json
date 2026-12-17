@@ -5,7 +5,7 @@
   "author": "BobClawblaw",
   "url": "https://huggingface.co/BobClawblaw/DeepSeek-V4.1-Flash-1214-EXL3-3.5bpw-dense6bpw-mcg",
   "created_at": "2026-12-15T06:06:03.000Z",
-  "updated_at": "2026-12-15T06:22:48.000Z",
+  "updated_at": "2026-12-17T03:03:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 131517076434,
   "parameters_human": "131.52B",

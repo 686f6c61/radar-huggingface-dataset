@@ -2,95 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF es una compilacion cuantizada en formato GGUF del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con capacidad vision-lenguaje desarrollado originalmente por el equipo Qwen de Alibaba. La version que nos ocupa ha sido modificada por el usuario Abiray para eliminar los mecanismos de rechazo (abliteration) y cuantizada con las rejillas GSQ-RCO de ISTA-DASLab, incorporando una matriz de importancia (imatrix) para preservar la calidad en bits bajos.
+Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF es una colección de cuantizaciones GGUF del modelo Qwen4-35B-A3B (familia Qwen4, desarrollada por Alibaba/Qwen) publicada por el usuario Abiray. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token (de ahí el sufijo A3B), con capacidad vision-language (pipeline image-text-to-text). Esta variante concreta aplica dos modificaciones sobre el modelo original: una cuantización no uniforme GSQ-RCO (procedente de ISTA-DASLab) y una edición de pesos de tipo "abliterated" (eliminación de la dirección de rechazo en el espacio de activaciones, con delta de rango 2 atenuado por QSA) procedente de OpenUncensored.
 
-El modelo parte de dos fuentes: la cuantizacion GSQ-RCO de ISTA-DASLab y el delta de abliteracion de rango 2 de OpenUncensored. La innovacion principal de esta ficha es que las ediciones de abliteracion se han horneado directamente en los pesos GGUF, de modo que los ficheros cargan en llama.cpp, KoboldCpp, LM Studio y Ollama estandar sin necesidad de forks ni vectores de control en tiempo de ejecucion. El resultado es un modelo de 20.480 millones de parametros reales (segun safetensors) con contexto nativo para vision y texto, empaquetado en cuatro cuantizaciones de 2 y 3 bits que ocupan entre 13,8 y 17,3 GB.
+El resultado son ficheros GGUF que cargan directamente en llama.cpp, KoboldCpp, LM Studio, Ollama y PolyStrata sin fork ni vector de control en tiempo de ejecución, lo que simplifica el despliegue en entornos locales. La relevancia práctica está en que ofrece un modelo MoE multimodal de 35B en un rango de 11,9 a 18,7 GiB de VRAM según la cuantización, permitiendo ejecutarlo en GPUs de consumo de 16-24 GB, algo poco habitual en modelos de esta categoría.
 
-La relevancia actual radica en que ofrece una via practica para desplegar un MoE multimodal de gran tamano en hardware de consumo, con perdidas de perplejidad marginales respecto a las cuantizaciones stock y con un sesgo de rechazo reducido. El repo acumula 85.759 descargas y 46 likes, lo que indica una adopcion notable dentro de la comunidad de modelos sin censura.
+La licencia declarada es Apache 2.0. El repositorio ocupa 169,6 GB e incluye múltiples builds (Q3_K_XXS, Q3_K, Q3_K_XL, Q4_K_S, IQ2_S, IQ3_XXS, Q2_K_XL y otros) con mediciones de perplejidad y KLD sobre WikiText-2 frente a los shards originales de ISTA-DASLab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con atencion QSA y Gated DeltaNet (SSM), vision-lenguaje |
-| Parametros totales | 20.480.458.752 |
-| Parametros activos | no disponible (etiquetado A3B, ~3B activos por token) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), vision-language |
+| Parametros totales | 20.480.458.752 (metadatos del Hub; la nomenclatura del modelo indica 35B-A3B, discrepancia no resuelta en la información disponible) |
+| Parametros activos | ~3B (según nomenclatura A3B; no confirmado en metadatos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S |
+| Tipos de cuantizacion | GGUF: Q3_K_XXS, Q3_K, Q3_K_XL, Q4_K_S, IQ2_S, IQ3_XXS, Q2_K_XL (rango 2,75-4,50 bpw); tensores de atención y shared-expert modificados en Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (shards de 2 partes + shard ngram-Q8_0.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas (bloques 0 a 39) mas una cabeza MTP de decodificacion especulativa en el bloque 40. Combina capas de atencion QSA (6 proyecciones de salida en los bloques 11, 15, 19, 23, 27 y 31) con capas de estado recurrente Gated DeltaNet (20 proyecciones `ssm_out`), ademas de expertos enrutados y compartidos. La cabeza MTP (`blk.40.*`) se actualizo en diciembre de 2026 con los pesos de Qwen (commit `e45bb95`) para mejorar la aceptacion de `--spec-type draft-mtp --spec-draft-n-max 3`.
+El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts con atención estándar y expertos compartidos, según se deduce de la mención a "shared-expert tensors" en la model card. La variante aquí publicada incorpora dos modificaciones sobre los pesos:
 
-El proceso de construccion de esta ficha parte de los shards GSQ-RCO de ISTA-DASLab y aplica una interpolacion en BF16 de la forma `W_stock + alpha * (W_uncensored - W_stock)` sobre 78 de los 911 tensores (capas 8 a 33, escritores residuales). Los coeficientes son alpha=0.40 para las 6 proyecciones QSA (fuerza efectiva 0.60 frente a 1.50 del modelo OpenUncensored), y alpha=0.85 para las 20 proyecciones Gated DeltaNet, 26 proyecciones down de expertos compartidos y 26 proyecciones down de expertos enrutados. Los 833 tensores restantes se copian byte a byte desde ISTA-DASLab, verificado con SHA-256 por tensor. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset original en la informacion proporcionada.
+1. **Cuantización GSQ-RCO**: rejillas de cuantización no uniformes procedentes de ISTA-DASLab, con los 52 tensores modificados de atención y expertos compartidos almacenados en Q8_0 para preservar precisión.
+2. **Abliteration de rango 2 con atenuación QSA**: delta de abliteración copiado de OpenUncensored/Qwen4-35B-A3B-Uncensored, que elimina la dirección de rechazo en el espacio de activaciones. Los edits van integrados en los pesos GGUF, sin necesidad de runtime adicional.
+
+Los builds de diciembre de 2026 incorporan la cabeza MTP (Multi-Token Prediction) de Qwen (`blk.40.*`, commit e45bb95) en los cuatro builds K, y los cuatro builds IQ se actualizaron in-place mediante `mtp-patch-20261207.bin` de ISTA-DASLab, con verificación SHA-256 de los 881 tensores principales. La evaluación de calidad se realizó con `llama-perplexity` sobre WikiText-2 (8 chunks, n_ctx=512) frente a los shards originales de ISTA-DASLab, con KLD y Top-1 como métricas complementarias.
+
+No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: el pipeline es image-text-to-text, por lo que acepta imagenes y texto como entrada.
-- Razonamiento multi-paso con modo thinking: la model card menciona mediciones de rechazo con "Thinking Off" y "Thinking On", lo que implica soporte de etiquetas think.
-- Codigo y matematicas: capacidades esperables en la familia Qwen4, aunque no se detallan en la informacion disponible.
-- Tool calling y function calling: no confirmado explicitamente en la informacion proporcionada.
-- Soporte de agentes: la cabeza MTP de decodificacion especulativa facilita flujos iterativos, pero no se documenta un modo agente nativo.
-- Capacidades multilingues: no disponible.
-- Modo sin censura: abliteracion aplicada con fuerza efectiva reducida (0.60 en QSA, 1.275 en GDN y MoE) respecto al modelo OpenUncensored original.
-- Decodificacion especulativa: soporte de `--spec-type draft-mtp` con hasta 3 tokens de borrador.
+- Generación de texto y razonamiento en un modelo MoE de gran escala.
+- Capacidad vision-language (pipeline image-text-to-text): procesamiento de imágenes y texto combinados.
+- Decodificación con Multi-Token Prediction (cabeza MTP incluida en los builds de diciembre de 2026).
+- Comportamiento "uncensored/abliterated": reducción de los rechazos del modelo base ante solicitudes sensibles.
+- Ejecución local en llama.cpp, KoboldCpp, LM Studio, Ollama y PolyStrata sin fork ni vector de control.
+- Soporte de cuantizaciones escalares (K) e IQ para distintos compromisos de VRAM/calidad.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: las cuantizaciones IQ2_S (13,81 GB) e IQ3_S (17,34 GB) caben en tarjetas de 16 a 24 GB, permitiendo ejecutar un MoE multimodal de 20.480 millones de parametros en una RTX 4090 o similar con llama.cpp u Ollama.
-- Investigacion sobre alineacion y rechazo: el modelo permite estudiar como la abliteracion afecta a la perplejidad y a la tasa de rechazo con un control de alpha=0.0 documentado, util para papers sobre edicion de pesos.
-- Generacion de descripciones de imagenes sin filtros: el pipeline image-text-to-text permite captioning y analisis visual en dominios donde los modelos alineados rechazan contenido (arte, medicina, ficcion adulta).
-- Prototipado de asistentes conversacionales: la ventana de contexto y el modo thinking permiten conversaciones multi-turno, aunque la longitud exacta de contexto no esta documentada.
-- Evaluacion comparativa de cuantizaciones: los datos de PPL y KLD publicados por el autor permiten reproducir experimentos sobre el impacto de mezclar tensores GSQ con `llama-quantize` estandar.
-- Fine-tuning ligero sobre GGUF: aunque el formato no es ideal para entrenamiento, sirve como base para LoRAs aplicados sobre el modelo safetensors subyacente.
-- Despliegue en entornos sin conectividad: al cargar en LM Studio o KoboldCpp sin dependencias de red, es adecuado para laboratorios aislados.
+- **Inferencia local en GPU de consumo (16-24 GB)**: con Q3_K_XL (16,83 GiB) o Q4_K_S (18,67 GiB) el modelo cabe en una RTX 4090 o en un Mac con 32 GB de memoria unificada, permitiendo ejecutar un MoE de 35B sin infraestructura de servidor.
+- **Asistente multimodal en escritorio**: el pipeline image-text-to-text permite integrar el modelo en aplicaciones de escritorio que combinen descripción de imágenes con generación de texto, usando KoboldCpp o LM Studio como backend.
+- **Investigación sobre abliteration y cuantización**: el repositorio publica mediciones de PPL, KLD y Top-1 frente a los shards originales, lo que lo convierte en un banco de pruebas para estudiar el impacto de la cuantización no uniforme y la edición de pesos en modelos MoE.
+- **Prototipado de agentes conversacionales sin filtros**: para casos donde se requiere un modelo que no rechace solicitudes por contenido sensible (por ejemplo, generación de ficción o análisis de contenido), con la advertencia de que el abliteration puede degradar la calidad en tareas generales.
+- **Despliegue en entornos con VRAM limitada**: los builds IQ2_S (11,92 GiB) y Q2_K_XL (13,39 GiB) permiten ejecutar el modelo en GPUs de 16 GB con contexto amplio, a costa de mayor KLD (0,109 en IQ2_S).
+- **Evaluación comparativa de cuantizaciones**: los datos de PPL y KLD permiten elegir el build óptimo según el compromiso calidad/VRAM; por ejemplo, Q4_K_S obtiene la PPL más baja (7,0258) mientras Q3_K_XL obtiene el KLD más bajo (0,07064) y el Top-1 más alto (89,71 %).
+- **Integración en pipelines de generación de código o texto con llama.cpp**: al cargar en llama.cpp estándar, puede integrarse en servidores HTTP compatibles con la API de OpenAI que expone llama.cpp, aunque no se documenta soporte de tool calling.
 
 ## Benchmarks y rendimiento
 
-| Quant | Tamano fichero | GPU estimada | PPL stock | PPL este build | Delta PPL | KLD medio vs stock | Top-1 igual |
-|---|---|---|---|---|---|---|---|
-| IQ2_S | 13,81 GB | 11,92 GiB | 7,6046 | 7,5858 | -0,0189 | 0,10923 | 86,77% |
-| Q2_K_XL | 15,39 GB | 13,39 GiB | 7,4028 | 7,2802 | -0,1226 | 0,10937 | 86,13% |
-| IQ3_XXS | 16,34 GB | 14,27 GiB | 7,2937 | 7,1134 | -0,1803 | 0,10117 | 88,14% |
-| IQ3_S | 17,34 GB | 15,20 GiB | 7,1670 | 7,1537 | -0,0133 | 0,08727 | 89,71% |
+Los únicos datos publicados son mediciones de perplejidad y KLD sobre WikiText-2 (8 chunks, n_ctx=512) frente a los shards originales de ISTA-DASLab, con el shard ngram-Q8_0.gguf emparejado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-Control de abliteracion nula sobre IQ3_S (vs stock IQ3_S): PPL 7,2971, KLD medio 0,06491, Top-1 igual 90,98%. Delta neto de abliteracion: PPL -0,1434, KLD +0,02236, Top-1 -1,27%. La mayor parte del KLD bruto (0,06491) proviene de mezclar tensores IQ4_XS estandar con tensores GSQ IQ3_S en las 26 capas `ffn_down_exps` editadas.
+| Quant | Tamano | VRAM estimada | PPL stock | PPL propio | Diff PPL | KLD medio | Top-1 |
+|---|---|---|---|---|---|---|---|
+| Q3_K_XXS | 15,06 GB | 13,08 GiB | 7,6956 | 7,6690 | -0,0266 | 0,13948 | 86,13 % |
+| Q3_K | 17,38 GB | 15,24 GiB | 7,2071 | 7,1451 | -0,0621 | 0,09023 | 88,72 % |
+| Q3_K_XL | 19,08 GB | 16,83 GiB | 7,1588 | 7,1640 | +0,0052 | 0,07064 | 89,71 % |
+| Q4_K_S | 21,06 GB | 18,67 GiB | 7,0720 | 7,0258 | -0,0462 | 0,07630 | 88,38 % |
+| IQ2_S | 13,81 GB | 11,92 GiB | 7,6046 | 7,5858 | -0,0189 | 0,10923 | 86,77 % |
+| Q2_K_XL | 15,39 GB | 13,39 GiB | 7,4028 | 7,28 | no disponible | no disponible | no disponible |
+
+Nota: los datos de Q2_K_XL están incompletos en la información proporcionada. El build IQ3_XXS se menciona en la tabla de selección rápida (14,27 GiB, PPL 7,1134, tamaño 16,34 GB) pero no aparece en la tabla de mediciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 11,92 GiB (IQ2_S) y 15,20 GiB (IQ3_S) para el shard principal, excluyendo el embedding de tokens (1,02 GB en RAM) y anadiendo la cabeza MTP (~0,49 GB). El consumo real depende de la longitud de contexto y la precision del KV cache.
-- GPU recomendadas: RTX 4090 (24 GB) para IQ3_S con contexto amplio; RTX 4080 o 3090 (16-24 GB) para IQ2_S e IQ3_XXS; A100 o H100 para despliegues con contexto largo o batching.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas con las cuantizaciones de 2 y 3 bits.
-- Opciones de despliegue: llama.cpp, KoboldCpp, LM Studio y Ollama estandar. No requiere fork ni vector de control en tiempo de ejecucion.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM estimada**: entre 11,92 GiB (IQ2_S) y 18,67 GiB (Q4_K_S) según el build, más el shard ngram-Q8_0.gguf y el contexto.
+- **GPU recomendadas**: RTX 4090 (24 GB) para Q4_K_S o Q3_K_XL; RTX 4080/4070 Ti (16 GB) para IQ3_XXS, Q3_K o IQ2_S; Mac con 32 GB o más de memoria unificada para los builds K.
+- **Cabe en GPU de consumo**: sí, desde 16 GB de VRAM con los builds IQ o Q3_K; en 24 GB con Q4_K_S.
+- **Opciones de despliegue**: llama.cpp (estándar, sin fork), KoboldCpp, LM Studio, Ollama, PolyStrata. Requiere emparejar el shard 1 con un shard renombrado o enlazado simbólicamente como `00002-of-00002` del directorio `ngram/`.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
+- **Almacenamiento**: el repositorio completo ocupa 169,6 GB; cada build individual pesa entre 13,81 y 21,06 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Abiray) | 20,48B | no disponible | GGUF IQ2_S a IQ3_S | apache-2.0 | Abliterado, MTP, vision |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | no disponible | no disponible | GGUF GSQ-RCO | apache-2.0 | Base stock sin abliterar |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible | no disponible | safetensors | apache-2.0 | Abliteracion a fuerza 1.50, 2/100 rechazos |
-| mradermacher/Qwen4-35B-A3B-i1-GGUF | no disponible | no disponible | GGUF i1 | apache-2.0 | Fuente de la imatrix limpiada |
+| Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF | 35B-A3B (MoE) | no disponible | Apache 2.0 | GGUF, 181.945 descargas | Cuantización GSQ-RCO + abliteration |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B-A3B (MoE) | no disponible | Apache 2.0 | GGUF | Modelo base de cuantización, sin abliteration |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B-A3B (MoE) | no disponible | Apache 2.0 | no disponible | Modelo base de abliteration, sin cuantización GSQ-RCO |
+| Abiray/Qwen4-35B-A3B-Uncensored-abliterated-i1-GGUF | 35B-A3B (MoE) | no disponible | Apache 2.0 | GGUF | Variante con imatrix estándar y quants de mayor bit (Q5_K_M, Q6_K, Q8_0) |
+
+No se dispone de datos de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteracion reduce la tasa de rechazo pero puede aumentar la probabilidad de generar contenido danino, sesgado o inexacto; no es apta para produccion sin moderacion externa.
-- El KLD medio de 0,087-0,109 frente a las cuantizaciones stock indica una divergencia de distribucion no trivial; el Top-1 se mantiene entre el 86% y el 90%, por lo que hay degradacion medible.
-- La mezcla de tensores IQ4_XS con GSQ IQ3_S en las 26 capas `ffn_down_exps` explica la mayor parte del KLD bruto; no es una cuantizacion GSQ pura.
-- La longitud de contexto, los idiomas soportados y el rendimiento en benchmarks estandar (MMLU, HumanEval, GSM8K) no estan documentados en la informacion disponible.
-- El repo requiere emparejar el shard 1 con un shard `00002-of-00002` renombrado o enlazado simbolicamente (engram shard) para cargar correctamente.
-- Licencia apache-2.0 permite uso comercial, pero el contenido generado sin filtros puede violar normativas locales o terminos de servicio de plataformas.
-- La fecha de creacion (diciembre de 2026) y la referencia a Qwen4 indican un modelo muy reciente; la comunidad aun no ha publicado evaluaciones independientes.
+- **Abliteration**: la edición de pesos para eliminar rechazos puede degradar la calidad en tareas generales y aumentar la probabilidad de respuestas inapropiadas o dañinas; no se han publicado evaluaciones de seguridad del modelo editado.
+- **Discrepancia de parámetros**: los metadatos del Hub indican 20.480.458.752 parámetros, mientras que la nomenclatura del modelo indica 35B-A3B; no se resuelve en la información disponible.
+- **Contexto e idiomas**: no se documenta la longitud de contexto ni los idiomas soportados.
+- **Riesgo de alucinación**: no evaluado en la información proporcionada.
+- **Sesgos conocidos**: no documentados; el abliteration puede alterar el comportamiento del modelo en dominios sensibles.
+- **Licencia Apache 2.0**: permite uso comercial, pero el modelo base y las ediciones de terceros pueden tener condiciones adicionales no reflejadas en la model card.
+- **Emparejamiento de shards**: requiere renombrar o enlazar simbólicamente el shard ngram como `00002-of-00002`; un error en este paso impide la carga.
+- **Calidad de cuantizaciones bajas**: IQ2_S y Q2_K_XL presentan KLD más altos (0,109 en IQ2_S) y Top-1 más bajos (86,77 %), con mayor degradación esperada en tareas complejas.
+- **Dependencia de MTP**: los builds de diciembre de 2026 requieren la cabeza MTP de Qwen; versiones anteriores de llama.cpp pueden no soportarla.
+- **Repositorio de 169,6 GB**: requiere espacio en disco considerable si se descargan todos los builds.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF
-- Modelo base GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Modelo base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantización GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo Uncensored de OpenUncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
 - Variante imatrix i1: https://huggingface.co/Abiray/Qwen4-35B-A3B-Uncensored-abliterated-i1-GGUF
-- Fuente de imatrix: https://huggingface.co/mradermacher/Qwen4-35B-A3B-i1-GGUF
+- Directorio ngram: https://huggingface.co/Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF/tree/main/ngram

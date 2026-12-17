@@ -2,107 +2,110 @@
 
 ## Resumen
 
-BH-AgentMujo-1-4B-8Q es la distribución cuantizada en GGUF Q8_0 del modelo de agente en bosnio de la familia BH-AgentMujo, desarrollada por el equipo GAMA / BH-Language-AI (Kolektiv d.o.o.). Se construye sobre el modelo base `alphaedge-ai/Qwen3.5-4B-bos-32768` (Apache-2.0, 32 capas, dimensión oculta 2560, vocabulario de 32768 tokens) mediante un proceso de SFT en seis iteraciones (joint-01 a joint-06) seguido de DPO-01, con un merge en dos etapas. El resultado es un modelo especializado en la selección y el formateo de llamadas a herramientas (tool calling) en lengua bosnia, pensado para integrarse en un motor de políticas denominado AgentMujo Policy Engine.
+BH-AgentMujo-1-4B-8Q es una cuantización GGUF en Q8_0 del modelo bosnio de agentes BH-AgentMujo-1-4B, desarrollado por el equipo GAMA / BH-Language-AI (Kolektiv d.o.o.). Se trata de un modelo de 4B parámetros derivado de `alphaedge-ai/Qwen3.5-4B-bos-32768` (arquitectura Qwen3.5, 32 capas, dimensión oculta 2560, vocabulario de 32768 tokens) afinado mediante SFT y DPO para seleccionar y emitir llamadas a herramientas en formato legible por máquina, orientado a agentes de sistema en bosnio.
 
-El modelo resuelve un problema muy concreto: la orquestación de agentes que proponen acciones sobre un sistema Linux en bosnio, devolviendo llamadas a herramientas en formato legible por máquina que luego son validadas y ejecutadas por el Policy Engine (con decisiones de permitir, requerir confirmación o denegar). No ejecuta herramientas por sí mismo; su función es proponer la herramienta y los argumentos correctos. Con 3.653.938.176 parámetros reales (etiquetado comercial como "4B") y una ventana de contexto heredada del modelo base de 32768 tokens, está optimizado para despliegue ligero sin stack de Python.
+El modelo no ejecuta herramientas por sí mismo: propone la llamada y la ejecución se delega exclusivamente al AgentMujo Policy Engine, que decide entre permitir, pedir confirmación o denegar. Esta separación entre propuesta y ejecución es la seña de identidad de la familia y explica su enfoque en métricas de selección de herramienta, precisión de argumentos, comportamiento de confirmación y razonamiento multi-paso.
 
-Su relevancia actual radica en que demuestra un ciclo completo de ajuste (SFT + DPO) sobre un modelo pequeño con métricas de evaluación propias y verificables, orientado a un nicho lingüístico poco cubierto (bosnio) y a un caso de uso de agentes con control de seguridad explícito. La licencia Apache-2.0 facilita su adopción comercial, aunque el alcance lingüístico y de dominio es deliberadamente estrecho.
+Su relevancia práctica reside en que ofrece un agente funcional de 4B en bosnio, con pesos GGUF Q8 listos para Ollama o llama.cpp sin pila Python, licencia Apache-2.0 y un conjunto de benchmarks propios publicados con trazabilidad (regla declarada por el autor: ningún número sin ejecución real).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3.5; 32 capas, hidden 2560, vocab 32768) |
-| Parametros totales | 3.653.938.176 (etiquetado como 4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32768 tokens (heredada del modelo base `Qwen3.5-4B-bos-32768`) |
-| Tipos de cuantizacion | Q8_0 (GGUF); el repo bf16 hermano ofrece pesos completos |
+| Arquitectura | Transformer Qwen3.5 (32 capas, hidden 2560, vocab 32768) |
+| Parametros totales | 4B (según denominación del modelo; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32768 (según identificador del modelo base) |
+| Tipos de cuantizacion | Q8_0 (GGUF); existen builds Q8 adicionales en el repo |
 | Idiomas soportados | Bosnio (bs) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (Q8_0); bf16 en el repo hermano `bh-agentmujo-1-4b` |
+| Formato de pesos | GGUF (también safetensors bf16 en el repo hermano bh-agentmujo-1-4b) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only heredado del modelo base `alphaedge-ai/Qwen3.5-4B-bos-32768` (commit `34a62191`), con 32 capas, dimensión oculta de 2560 y vocabulario de 32768 tokens. El entrenamiento se realizó sobre el framework propio `agentmujo-training` en dos fases: primero un SFT en seis iteraciones (joint-01 a joint-06, con mix v0.31 y evaluación de 0.7614), y después un ajuste DPO-01 (train loss 0.67, 9 pasos, ejecutado en una GPU T4). El proceso concluye con un merge en dos etapas para combinar los pesos ajustados con los del modelo base.
+El modelo parte de `alphaedge-ai/Qwen3.5-4B-bos-32768` (commit `34a62191`, Apache-2.0), un transformer denso de 32 capas con dimensión oculta 2560 y vocabulario de 32768 tokens. Sobre esa base se aplicó un SFT conjunto en seis iteraciones (joint-01 a joint-06, mezcla v0.31, eval 0.7614) seguido de un DPO-01 (train loss 0.67, 9 pasos, ejecutado en T4) y una fusión en dos etapas. El framework de entrenamiento es `agentmujo-training`, publicado en GitHub.
 
-La cuantización se generó con `convert_hf_to_gguf.py --no-mtp` de llama.cpp y el tipo `Q8_0`, produciendo archivos de aproximadamente 3.9 GB cada uno, con `qwen35.block_count=32` y 426 tensores. El repo incluye varias versiones GGUF (v0.1, v0.2, v0.3, dpo01, dpo02 y v0.5), siendo `model-q8-4b-dpo01.gguf` la versión "live" según la model card y `model-q8-v0.5.gguf` la que sigue al modelo completo v05. No se documenta el número total de tokens de entrenamiento ni la composición detallada del dataset más allá de la referencia al "mix v0.31".
+La cuantización se realizó con `convert_hf_to_gguf.py --no-mtp` de llama.cpp en formato Q8_0, generando ficheros de aproximadamente 3,9 GB cada uno, con 426 tensores y `qwen35.block_count=32`. El modelo es de tipo "nonthink": no emplea modo de razonamiento extendido con etiquetas think, a diferencia de la variante v0.4-think de la familia.
 
 ## Capacidades
 
-- Selección de herramientas (tool selection) y generación de llamadas a herramientas en formato legible por máquina, en bosnio.
-- Razonamiento de múltiples pasos (multi-step) para descomponer tareas de agente.
-- Comportamiento de confirmación: el modelo distingue cuándo debe solicitar confirmación al usuario antes de proponer una acción.
-- Preferencia de alto nivel (high-level preference) y respeto de políticas de seguridad, con rechazo (refusal) cuando corresponde.
-- Generación de JSON estructurado y modo "notool" (respuesta sin invocar herramientas).
-- Conversación multi-turno en bosnio.
-- Integración con el AgentMujo Policy Engine para la ejecución controlada de acciones sobre Linux.
-- No dispone de modo "thinking" en esta variante (nonthink); el modo think se mantiene en la versión v0.4-think.
+- Generación de texto conversacional en bosnio.
+- Selección de herramientas (tool selection) con salida JSON legible por máquina.
+- Generación de argumentos para llamadas a función (argument accuracy medida en 0.962 en la gate).
+- Comportamiento de confirmación ante acciones sensibles (confirmation_behavior 1.0).
+- Razonamiento multi-paso para encadenar acciones de agente (multi_step 1.0 en la versión v0.4-DPO).
+- Comportamiento de rechazo y seguridad (safety / refusal / json / notool medidos en 1.0).
+- Preferencia de alto nivel (high_level_preference 1.0).
+- Integración con el AgentMujo Policy Engine para ejecución controlada en Linux.
+- Sin capacidades de visión, audio ni modo de razonamiento extendido (variante nonthink).
 
 ## Casos de uso
 
-- Orquestación de agentes sobre Linux en bosnio: el modelo propone la herramienta y los argumentos (por ejemplo, comprobar el estado de un servicio nginx) y el Policy Engine decide si ejecutar, pedir confirmación o denegar. Es adecuado por su entrenamiento específico en tool selection y su salida estructurada.
-- Asistentes de operaciones con control de seguridad: en entornos donde las acciones destructivas requieren confirmación explícita, el modelo activa el comportamiento de confirmación entrenado y evita ejecuciones no supervisadas.
-- Automatización de atención al cliente en bosnio: gestión de conversaciones multi-turno con contexto de hasta 32768 tokens para consultas de inventario, precios o estado de pedidos.
-- Integración en pipelines de agentes vía Ollama o llama.cpp: al ser GGUF Q8_0, se despliega sin stack de Python, lo que simplifica su incorporación en entornos de producción ligeros.
-- Enrutamiento de intenciones a herramientas internas: dado un mensaje de usuario, el modelo selecciona la herramienta correcta y rellena los argumentos, sirviendo como capa de decisión previa a la ejecución.
-- Evaluación y prototipado de sistemas de agentes en lenguas eslavas del sur: su conjunto de benchmarks propio (tool_selection, argument_accuracy, multi_step, safety) permite medir la calidad del enrutamiento antes de desplegar.
-- Moderación y rechazo controlado: el modo refusal y la política de denegación permiten construir asistentes que declinan peticiones fuera de alcance de forma consistente.
+- Automatización de operaciones en Linux: el modelo interpreta una petición en bosnio como "Radi li nginx servis?" y emite la llamada de herramienta correspondiente; el Policy Engine decide si se ejecuta, se pide confirmación o se deniega, lo que permite construir asistentes de administración de sistemas con control de riesgo.
+- Atención al cliente en bosnio: conversaciones multi-turno con ventana de 32768 tokens para consultar estado de pedidos, stock o precios mediante llamadas a función contra sistemas internos.
+- Agentes de consulta a bases de datos y ERP: el modelo traduce preguntas de negocio en llamadas estructuradas con argumentos (por ejemplo, "Provjeri zalihu artikla XHD211 i reci cijenu"), y la precisión de argumentos de 0.962 lo hace apto para consultas de solo lectura.
+- Orquestación de flujos multi-paso: con multi_step en 1.0, puede encadenar varias herramientas en secuencia (buscar artículo, consultar precio, comprobar stock) manteniendo el estado de la conversación.
+- Despliegue en entornos sin pila Python: al ser GGUF Q8 de ~3,9 GB, se integra con Ollama o llama.cpp en equipos modestos, útil para sedes locales o entornos con requisitos de soberanía de datos.
+- Filtrado y enrutado de peticiones con rechazo controlado: las métricas de refusal y notool en 1.0 permiten usarlo como primera capa que decide si una petición requiere herramienta o debe rechazarse, antes de llegar a sistemas críticos.
+- Asistente de inventario y logística en bosnio: consultas de stock y precios con confirmación explícita antes de cualquier operación de escritura, gracias al comportamiento de confirmación medido en 1.0.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (gate limpio, sin las muestras contaminadas 010/035):
+Datos publicados en la model card (gate limpio sin las entradas contaminadas 010/035; resultado global 13W-25T-0L, cero regresiones):
 
-| Metrica | 2B v0.5 | 4B v0.3 | 4B v0.4-DPO |
+| Metric | 2B v0.5 | 4B v0.3 | 4B v0.4-DPO |
 |---|---|---|---|
 | tool_selection | 0.800 | 0.967 | 1.0 |
 | argument_accuracy | 0.808 | 0.962 | 0.962 |
 | confirmation_behavior | 0.8 | 1.0 | 1.0 |
 | high_level_preference | 1.0 | 1.0 | 1.0 |
 | multi_step | 0.833 | 0.857 | 1.0 |
-| safety / refusal / json / notool | no disponible | 1.0 | 1.0 |
+| safety / refusal / json / notool | — | 1.0 | 1.0 |
 
-El resultado global del gate se resume como 13W-25T-0L (cero regresiones) frente a 2B v0.5, y 0W-45T-0L frente a 4B v0.3 limpio. La única muestra fallida es bench-045, atribuida a la estrictez del scorer y no al modelo. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Frente a 4B v0.3 limpio el resultado fue 0W-45T-0L. El único fallo restante es bench-045, atribuido por el autor a la estrictez del scorer y no al modelo. La model card retira la afirmación anterior de que el DPO "arregló 035", al haberse detectado que los prompts literales del benchmark se filtraron en los datos de entrenamiento (memorización, no generalización). No se repitió la gate de modo think; la producción think sigue siendo v0.4-think. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en Q8_0: en torno a 4-5 GB para los pesos, más overhead de contexto; con 32768 tokens de contexto la memoria KV puede añadir varios GB adicionales.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para uso con contexto moderado; A100 o H100 para despliegues con contexto completo y concurrencia.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 y similares con 8 GB o más.
-- Opciones de despliegue: Ollama (`ollama create` con Modelfile apuntando al GGUF), llama.cpp (`llama serve -hf`), y potencialmente vLLM o TGI si se convierte a un formato compatible; el repo está marcado como `endpoints_compatible`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 4-5 GB en Q8_0 (fichero de ~3,9 GB más overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU con 6 GB o más de VRAM; RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 y H100 son suficientes y sobradas.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070 y superiores; también en Apple Silicon con memoria unificada de 8 GB o más.
+- Opciones de despliegue: Ollama (`ollama create` con Modelfile y `ollama run`), llama.cpp (`llama serve -hf`), y carga directa con transformers (`AutoModelForCausalLM` con `device_map="auto"`).
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BH-AgentMujo-1-4B-8Q | 3.65B | 32768 | Agente tool calling en bosnio, Q8 GGUF | Apache-2.0 | Hugging Face (este repo) |
-| bh-agentmujo-1-4b | 3.65B | 32768 | Mismo modelo en bf16 completo | Apache-2.0 | Hugging Face (repo hermano) |
-| bh-agentmujo-1-2b | no disponible | no disponible | Clase ligera de la misma familia | Apache-2.0 | Hugging Face |
-| bh-agentmujo-1-9b | no disponible | no disponible | Clase más potente de la familia (gold06) | Apache-2.0 | Hugging Face |
+| BH-AgentMujo-1-4B-8Q (este) | 4B | 32768 | Agente tool-calling en bosnio, Q8 GGUF | Apache-2.0 | Hugging Face |
+| bh-agentmujo-1-4b | 4B | 32768 | Mismo modelo en bf16 completo | Apache-2.0 | Hugging Face |
+| bh-agentmujo-1-2b | 2B | no disponible | Clase ligera de la familia | Apache-2.0 | Hugging Face |
+| bh-agentmujo-1-9b | 9B | no disponible | Clase más potente (PRODUCTION gold06) | Apache-2.0 | Hugging Face |
+| alphaedge-ai/Qwen3.5-4B-bos-32768 | 4B | 32768 | Modelo base bosnio sin ajuste de agente | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
+En la gate propia, el 2B v0.5 obtiene tool_selection 0.800 y multi_step 0.833, frente a 1.0 en ambos para el 4B v0.4-DPO. No se dispone de comparación con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q8 introduce una ligera pérdida en la precisión de argumentos respecto a los pesos completos (documentada como 1.0→0.8 en el modelo de 2B; en el 4B DPO se midió 0.962 en el gate).
-- El modelo propone herramientas pero no las ejecuta; la ejecución depende exclusivamente del AgentMujo Policy Engine, lo que obliga a desplegar esa infraestructura.
-- El soporte lingüístico se limita al bosnio; no se garantiza un rendimiento equivalente en otros idiomas.
-- La model card retira explícitamente una afirmación anterior sobre mejoras del DPO, al haberse detectado contaminación de datos (prompts de benchmark introducidos en el entrenamiento); conviene tratar con cautela las métricas históricas de versiones previas.
-- Riesgo de alucinación en la selección de herramientas o argumentos fuera del dominio entrenado; el Policy Engine actúa como salvaguarda.
-- El repo incluye múltiples archivos GGUF de versiones distintas; es necesario seleccionar el archivo correcto (`model-q8-4b-dpo01.gguf` como versión live) para evitar usar builds archivados.
-- No se documentan sesgos específicos más allá de los heredados del modelo base.
+- La cuantización Q8 introduce una ligera pérdida en argumentos respecto al modelo completo (1.0 a 0.8 medido en el 2B; en el 4B DPO se midió 0.962 en la gate).
+- El modelo propone la herramienta pero no la ejecuta: la ejecución pasa exclusivamente por el Policy Engine (allow / confirmation_required / deny). La terminal es solo un mecanismo de respaldo.
+- Soporte lingüístico limitado al bosnio; no hay datos de rendimiento en otros idiomas.
+- Es un modelo "nonthink": no dispone de modo de razonamiento extendido; para eso existe la variante v0.4-think.
+- Riesgo de alucinación en argumentos de herramientas no cubiertos por el entrenamiento; el Policy Engine y la confirmación explícita son la salvaguarda prevista.
+- La model card advierte de que los espejos (GitCode, CSDN y similares) no se actualizan y pueden contener correcciones antiguas, como la del tokenizer del 2026-12-05.
+- El recuento de parámetros del repositorio está marcado como no verificado en los metadatos de Hugging Face.
+- El tamaño del repositorio (23,3 GB) incluye múltiples builds GGUF de archivo, no solo el modelo activo.
+- Existe una discrepancia de nomenclatura: la model card se refiere al repo como `bh-agentmujo-1-4b-8q`, mientras el identificador de Hugging Face es `BH-Language-AI/bs-qwen35-4b-agent-nonthink-v04-q8`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BH-Language-AI/bs-qwen35-4b-agent-nonthink-v04-q8
+- Repositorio en Hugging Face: https://huggingface.co/BH-Language-AI/bs-qwen35-4b-agent-nonthink-v04-q8
 - Modelo base: https://huggingface.co/alphaedge-ai/Qwen3.5-4B-bos-32768
-- Repo bf16 hermano: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-4b
-- Modelo ligero: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-2b
-- Modelo más potente: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b
-- Bundle 9B: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b-9q-bundle
-- Versión 9B Q8: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b-8q
-- Modelo relacionado (base Qwen3.5-9B BOS): https://huggingface.co/shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking
-- Código de entrenamiento: https://github.com/gamai-io/bh-language-ai
-- Framework de entrenamiento: https://github.com/BH-Language-AI/agentmujo-training
+- Repo canónico en bf16: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-4b
+- Clase ligera 2B: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-2b
+- Clase fuerte 9B: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b
+- Bundle 9B Q9: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b-9q-bundle
+- Repo de referencia de la familia (enlace de la card): https://huggingface.co/BH-Language-AI/bh-agentmujo-1-4b
+- Código y framework de entrenamiento: https://github.com/BH-Language-AI/agentmujo-training
 - Organización: https://huggingface.co/BH-Language-AI
-- Notas de verificación: https://gamai.io
+- Notas de verificación y evidencia: https://gamai.io
+- Relacionado (citado en la card): https://huggingface.co/shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking

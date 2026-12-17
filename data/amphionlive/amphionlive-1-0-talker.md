@@ -2,66 +2,66 @@
 
 ## Resumen
 
-AmphionLive-1.0-Talker es el componente de síntesis de voz en streaming del sistema AmphionLive-1.0, un agente de interacción por voz full-duplex de código abierto desarrollado por el equipo AmphionLive. Su función es convertir en habla el texto generado por el módulo Thinker durante llamadas conversacionales en tiempo real, trabajando de forma acoplada a un codificador de audio Nemotron en streaming.
+AmphionLive-1.0-Talker es el componente de síntesis de voz en streaming del sistema AmphionLive-1.0, un stack de conversación full-duplex desarrollado por el equipo AmphionLive. Su función es convertir en audio el texto generado por el módulo "Thinker" durante llamadas en tiempo real, actuando como el motor TTS compartido entre los distintos checkpoints del sistema. Está afinado a partir de Dots TTS SOAR con condicionamiento de voz por referencia fija, lo que permite mantener una identidad de voz estable a lo largo de la conversación.
 
-El modelo se ha afinado a partir de Dots TTS SOAR con condicionamiento de voz por referencia fija, lo que permite mantener una identidad vocal consistente a lo largo de la conversación. El núcleo del Talker (`model.safetensors`) se distribuye en BF16, mientras que el vocoder y el codificador de hablante conservan precisión FP32 original. El paquete incluye tokenizer, configuración del modelo y estadísticas de normalización latente.
+El paquete contiene el núcleo del Talker en BF16 (unos 2.198 millones de parámetros según los metadatos del Hub), junto con el vocoder y el codificador de hablante en FP32, el tokenizador, la configuración del modelo y las estadísticas de normalización latente. El repositorio ocupa 14 GB e incluye checksums de exportación (`export.json`) y el manifiesto de los artefactos originales en FP32 (`SOURCE_MANIFEST.json`).
 
-Con 2.198.091.778 parámetros totales y un repositorio de 14,0 GB, el Talker no es un modelo autónomo: requiere emparejarse con uno de los cuatro checkpoints Thinker (0.6B, 1.7B, 4B o 9B) y con el encoder de streaming para formar el servidor de voz completo. Su relevancia actual radica en ser una pieza abierta (Apache 2.0) de un stack full-duplex, un área donde la mayoría de soluciones comerciales permanecen cerradas.
+Su relevancia radica en que forma parte de un pipeline de voz completo y abierto (licencia Apache 2.0) que combina un codificador Nemotron en streaming, uno de los cuatro checkpoints Thinker (0.6B, 1.7B, 4B o 9B) y este Talker, con métricas de consumo de memoria publicadas para despliegue en una única A100 de 80 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (componente TTS derivado de Dots TTS SOAR; pipeline `dots_tts`) |
-| Parametros totales | 2.198.091.778 |
+| Arquitectura | TTS en streaming basado en Dots TTS SOAR, con núcleo tipo transformer y vocoder + codificador de hablante separados |
+| Parametros totales | 2.198.091.778 (metadatos del Hub, pesos completos) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (núcleo Talker), FP32 (vocoder y speaker encoder); NF4 para proyecciones de atención y MLP del Talker vía `--talker-llm-quantization nf4` con cómputo BF16 |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | BF16 (núcleo Talker), FP32 (vocoder y codificador de hablante); el servidor soporta cuantización NF4 de las proyecciones de atención y MLP del Talker con cómputo en BF16 |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 núcleo; FP32 vocoder y speaker encoder) |
+| Formato de pesos | safetensors (`model.safetensors` en BF16; vocoder y speaker encoder en FP32) |
 
 ## Arquitectura y entrenamiento
 
-El Talker es un componente de síntesis de voz en streaming que forma parte de una arquitectura de agente conversacional full-duplex. Se ha obtenido mediante fine-tuning de Dots TTS SOAR con condicionamiento de voz por referencia fija, lo que fija la identidad vocal del hablante durante la interacción. El paquete incluye tokenizer, configuración del modelo y estadísticas de normalización latente, además de un vocoder y un codificador de hablante en FP32.
+El Talker es un sintetizador de voz en streaming derivado de Dots TTS SOAR y ajustado con condicionamiento de voz por referencia fija. El paquete separa tres piezas: el núcleo del Talker (`model.safetensors`, en BF16), el vocoder y el codificador de hablante (ambos en FP32), además del tokenizador, la configuración y las estadísticas de normalización latente. El servidor de AmphionLive lo ejecuta como un componente compartido en proceso, con un Thinker que produce texto y un Talker que lo convierte en audio de forma continua dentro de la sesión full-duplex.
 
-El sistema completo AmphionLive combina un encoder de streaming Nemotron, un Thinker (LLM de 0.6B a 9B parámetros según checkpoint) y este Talker compartido, que convierte el texto del Thinker en audio en tiempo real. El entrenamiento se apoya en el dataset EmiliaDuplex. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. El repositorio incluye `export.json` con checksums y `SOURCE_MANIFEST.json` con los artefactos originales en FP32.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La model card sí menciona el dataset EmiliaDuplex (en ediciones completa y compacta) como recurso asociado al proyecto, y el repositorio incluye un manifiesto de los artefactos originales en FP32 junto con checksums de la exportación. El servidor soporta además cuantización NF4 de las proyecciones de atención y MLP del Talker manteniendo el cómputo en BF16, lo que reduce el pico de VRAM entre 1,9 y 2,0 GiB según el checkpoint Thinker emparejado.
 
 ## Capacidades
 
-- Síntesis de voz en streaming a partir de texto generado por el Thinker durante llamadas full-duplex.
-- Condicionamiento de voz por referencia fija para mantener una identidad vocal consistente.
-- Integración con encoder de streaming Nemotron y con los cuatro checkpoints Thinker (0.6B, 1.7B, 4B, 9B).
-- Soporte de cuantización NF4 en las proyecciones de atención y MLP del Talker para reducir memoria en GPU.
-- Inclusión de vocoder y speaker encoder en FP32 para preservar calidad de audio.
-- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, multilingüismo, visión ni audio de entrada.
+- Síntesis de voz en streaming: convierte el texto generado por el Thinker en audio durante llamadas full-duplex.
+- Condicionamiento de voz por referencia fija: mantiene una identidad de voz consistente a lo largo de la sesión.
+- Integración con el stack AmphionLive: se empareja con un codificador Nemotron en streaming y con cualquiera de los cuatro checkpoints Thinker (0.6B, 1.7B, 4B, 9B).
+- Ejecución compartida en proceso: un único Talker sirve a la sesión del servidor de voz.
+- Soporte de cuantización NF4 en las proyecciones de atención y MLP del Talker con cómputo BF16.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento, al tratarse de un componente TTS.
 
 ## Casos de uso
 
-- Agentes de voz full-duplex: el Talker convierte en habla las respuestas del Thinker en tiempo real, permitiendo conversaciones interactivas con latencia de streaming sobre una única GPU A100 80 GB.
-- Asistentes telefónicos automatizados: con condicionamiento de voz por referencia fija se mantiene una identidad vocal estable en llamadas multi-turno, adecuado para atención al cliente.
-- Sistemas de lectura de texto generado: integrado con un Thinker de 0.6B o 1.7B, permite narrar contenido generado dinámicamente con un consumo de VRAM de 13,1 a 15,2 GiB en BF16.
-- Prototipado de investigación en interacción por voz: al ser Apache 2.0 y formar parte de un stack abierto, sirve para experimentar con agentes conversacionales full-duplex sin depender de APIs cerradas.
-- Despliegue en servidores con GPU de 80 GB: el perfil medido con caché Thinker de 8.192 slots, una sesión y un worker Talker encaja en A100 80 GB, útil para servicios de voz internos.
-- Evaluación comparativa de TTS en streaming: al estar emparejado con checkpoints Thinker de distinto tamaño, permite medir el impacto del LLM en la calidad y latencia del habla final.
+- Atención al cliente por voz en tiempo real: el Talker sintetiza las respuestas del Thinker dentro de una llamada full-duplex, manteniendo la voz de referencia fija durante toda la conversación gracias al condicionamiento por referencia.
+- Asistentes de voz integrados en aplicaciones: se despliega el servidor de AmphionLive con un Thinker pequeño (0.6B o 1.7B) y este Talker para obtener respuestas habladas con un pico de GPU de 13,1 a 15,2 GiB en BF16 sobre una A100 de 80 GB.
+- Sistemas de lectura de texto generado en streaming: el Talker convierte en audio la salida incremental del Thinker sin esperar a que la respuesta completa esté generada.
+- Prototipado de agentes conversacionales: al ser un componente separado y con licencia Apache 2.0, permite sustituir el Thinker por otros checkpoints del proyecto (hasta 9B) sin cambiar el motor de voz.
+- Despliegue con restricciones de memoria: la cuantización NF4 del Talker reduce el pico de GPU a 11,2 GiB con el Thinker de 0.6B y a 13,3 GiB con el de 1.7B, lo que facilita ejecutar el servidor completo en GPUs de menor capacidad.
+- Investigación en conversación full-duplex: el proyecto publica el dataset EmiliaDuplex y una página de demostración, lo que permite reproducir y evaluar el pipeline completo de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
-La model card sí incluye mediciones de memoria de despliegue del servidor completo (una sesión, A100 80 GB, caché Thinker de 8.192 slots):
+La model card sí incluye mediciones de consumo de memoria del servidor completo (una sesión, caché del Thinker de 8.192 slots, un Talker compartido en proceso, una fila DiT de 64 parches, subtítulos en directo desactivados, A100 de 80 GB):
 
-| Checkpoint | BF16 pico GPU (GiB) | BF16 pico RAM host (GiB) | NF4 Talker pico GPU (GiB) | NF4 Talker pico RAM host (GiB) |
-|---|---:|---:|---:|---:|
+| Checkpoint Thinker | BF16 pico GPU (GiB) | BF16 pico RAM host (GiB) | NF4 Talker pico GPU (GiB) | NF4 Talker pico RAM host (GiB) |
+| --- | ---: | ---: | ---: | ---: |
 | 0.6B (checkpoint anterior) | 13,1 | 19,2 | 11,2 | 19,1 |
 | 1.7B | 15,2 | 19,4 | 13,3 | 19,4 |
 | 4B | 19,9 | 19,2 | 18,0 | 19,4 |
 | 9B | 28,4 | 20,4 | 26,5 | 20,4 |
 
-Estimaciones de pesos del backbone Thinker (solo pesos, sin componentes compartidos):
+También se publican estimaciones de solo pesos del backbone Thinker (sin componentes compartidos, adaptadores, cabezas ni buffers de ejecución):
 
 | Backbone Thinker | Pesos BF16 o FP16 (GiB) | Pesos FP32 (GiB) |
-|---|---:|---:|
+| --- | ---: | ---: |
 | 0.6B | 1,11 | 2,22 |
 | 1.7B | 3,20 | 6,41 |
 | 4B | 7,49 | 14,98 |
@@ -69,45 +69,49 @@ Estimaciones de pesos del backbone Thinker (solo pesos, sin componentes comparti
 
 ## Requisitos de hardware
 
-- VRAM estimada: el servidor completo medido requiere entre 13,1 GiB (Thinker 0.6B, BF16) y 28,4 GiB (Thinker 9B, BF16) en pico; con NF4 Talker baja a 11,2–26,5 GiB.
-- RAM host: pico medido de 16,6–20,4 GiB según checkpoint.
-- GPU recomendadas: NVIDIA A100 80 GB para los perfiles medidos; los checkpoints 0.6B y 1.7B dejan margen amplio en GPUs de 24 GB o más.
-- GPU de consumo: los perfiles 0.6B y 1.7B (13,1–15,2 GiB en BF16) podrían caber en RTX 4090 (24 GB) o similares, aunque no se han publicado mediciones en esas tarjetas.
-- Opciones de despliegue: servidor CUDA de AmphionLive (`model_serving/`), con descarga vía `hf download` y configuración en `config/model.yaml` (`dots_path`, `talker_bridge: false`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este componente.
-- Latencia y throughput: no se han publicado cifras de latencia ni throughput en la información disponible.
+- VRAM estimada: el paquete del Talker por sí solo ronda los 2,2 mil millones de parámetros en BF16 (aproximadamente 4,4 GB de pesos) más el vocoder y el codificador de hablante en FP32; el servidor completo con un Thinker emparejado requiere entre 11,2 y 28,4 GiB de VRAM según checkpoint y perfil de cuantización.
+- GPU recomendadas: las mediciones publicadas se hicieron en una NVIDIA A100 de 80 GB; el perfil de 0.6B con Talker NF4 (11,2 GiB) y el de 1.7B con Talker NF4 (13,3 GiB) dejan margen en GPUs de 16 GB o superiores.
+- Cabe en GPU de consumo: con el perfil NF4 del Talker y Thinker de 0.6B o 1.7B, el pico de 11,2 a 13,3 GiB es compatible con tarjetas de 16 GB como la RTX 4080 o la RTX 4090; los checkpoints de 4B y 9B (18,0 y 26,5 GiB en NF4) quedan fuera de las GPU de consumo habituales.
+- RAM de host: los picos medidos se sitúan entre 16,6 y 20,4 GiB según el checkpoint.
+- Opciones de despliegue: el proyecto se sirve mediante el directorio `model_serving/` del repositorio AmphionLive en GitHub, con descarga vía `hf download` y configuración en `config/model.yaml` (`dots_path` y `talker_bridge: false`). No se documentan en la información disponible integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; la model card solo indica que las mediciones se realizaron con un proceso de servidor en frío y una respuesta en streaming.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones comparables de otros TTS en streaming en la información proporcionada, por lo que la comparación cuantitativa no está disponible. Cualitativamente:
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia del propio ecosistema, el Talker se empareja con cuatro checkpoints Thinker del mismo proyecto:
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AmphionLive-1.0-Talker | 2,20B | No disponible | Apache 2.0 | Hugging Face |
-| Dots TTS SOAR (modelo base) | No disponible | No disponible | Apache 2.0 | Hugging Face |
-| Alternativas TTS en streaming | No disponible | No disponible | No disponible | No disponible |
+| Componente | Parametros | Papel en el sistema | Licencia |
+| --- | --- | --- | --- |
+| AmphionLive-1.0-Talker | 2,20B (pesos completos) | Síntesis de voz en streaming | Apache 2.0 |
+| AmphionLive-1.0-0.6B | 0,6B | Thinker (generación de texto) | Apache 2.0 |
+| AmphionLive-1.0-1.7B | 1,7B | Thinker | Apache 2.0 |
+| AmphionLive-1.0-4B | 4B | Thinker | Apache 2.0 |
+| AmphionLive-1.0-9B | 9B | Thinker | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere emparejarse con un encoder Nemotron de streaming y uno de los cuatro checkpoints Thinker para funcionar.
-- Los datos de memoria y rendimiento están medidos en un perfil concreto (una sesión, A100 80 GB, caché de 8.192 slots); más sesiones concurrentes, cachés mayores o más workers elevan el consumo.
-- El perfil de 1.7B requirió un prompt de saludo en inglés y mayor sesgo de apertura para obtener respuesta tras un timeout en la prueba estándar, lo que sugiere fragilidad en el arranque de la conversación.
-- No se documentan idiomas soportados ni sesgos conocidos del modelo.
-- Riesgo de alucinación y errores de pronunciación no cuantificado en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el Talker deriva de Dots TTS SOAR (también Apache 2.0); conviene revisar los términos de los artefactos fuente.
-- La cuantización NF4 del Talker reduce VRAM pero puede afectar a la calidad del audio; no se han publicado evaluaciones subjetivas (MOS) al respecto.
+- Sesgos conocidos: no se documentan en la información disponible; al ser un modelo TTS, hereda las características de las voces de referencia y de los datos de habla empleados en el ajuste.
+- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto, pero el Talker depende del texto producido por el Thinker, de modo que errores o artefactos del texto se trasladan al audio.
+- Limitaciones de contexto e idioma: la longitud de contexto y la lista de idiomas soportados no están disponibles en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las condiciones de los artefactos de terceros incluidos (vocoder, codificador de hablante y base Dots TTS SOAR) antes de producción.
+- Dependencia del stack: el Talker no funciona de forma aislada; requiere el servidor AmphionLive, un codificador Nemotron en streaming y uno de los checkpoints Thinker.
+- Consumo de memoria sensible a la configuración: más sesiones concurrentes, cachés del Thinker más largas, más filas o parches DiT, más workers del Talker o subtítulos en directo elevan el uso de memoria por encima de los picos medidos.
+- Ejecución en CUDA: el servidor CUDA actual expone ejecución del Thinker en BF16; las columnas FP16 y FP32 de la documentación son solo para dimensionar pesos.
+- El repositorio ocupa 14 GB, por lo que la descarga y el almacenamiento requieren planificación.
 
 ## Enlaces
 
-- [Hugging Face: AmphionLive/AmphionLive-1.0-Talker](https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker)
-- [Repositorio y documentación en GitHub](https://github.com/AmphionTeam/AmphionLive)
-- [Guía de serving en GPU](https://github.com/AmphionTeam/AmphionLive/blob/main/model_serving/README.md#the-checkpoint)
-- [Dataset EmiliaDuplex](https://huggingface.co/datasets/AmphionLive/EmiliaDuplex)
-- [Todos los checkpoints AmphionLive](https://huggingface.co/AmphionLive)
-- [Checkpoint Thinker 0.6B](https://huggingface.co/AmphionLive/AmphionLive-1.0-0.6B)
-- [Checkpoint Thinker 1.7B](https://huggingface.co/AmphionLive/AmphionLive-1.0-1.7B)
-- [Checkpoint Thinker 4B](https://huggingface.co/AmphionLive/AmphionLive-1.0-4B)
-- [Checkpoint Thinker 9B](https://huggingface.co/AmphionLive/AmphionLive-1.0-9B)
-- [Modelo base Dots TTS SOAR](https://huggingface.co/dots-studio/dots.tts-soar)
-- [Paper AmphionLive (arXiv 2612.13684)](https://arxiv.org/abs/2612.13684)
-- [Revisión original en FP32](https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker/tree/728a2898160910ff22a4bd8df27fbe0ae32ad033)
-- [Vídeo de demo](https://github.com/user-attachments/assets/015eff0a-51cc-449b-afa2-a86dda7dd1e7?raw=1)
+- Modelo en Hugging Face: https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker
+- Paper (arXiv): https://arxiv.org/abs/2612.13684
+- Repositorio GitHub: https://github.com/AmphionTeam/AmphionLive
+- Guía de servicio GPU: https://github.com/AmphionTeam/AmphionLive/blob/main/model_serving/README.md
+- Dataset EmiliaDuplex: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex
+- Dataset EmiliaDuplex-Compact: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex-Compact
+- Página de demostración: https://emiliaduplex.github.io/
+- Demo en vivo: https://amphionlive.github.io/
+- Checkpoint Thinker 0.6B: https://huggingface.co/AmphionLive/AmphionLive-1.0-0.6B
+- Checkpoint Thinker 1.7B: https://huggingface.co/AmphionLive/AmphionLive-1.0-1.7B
+- Checkpoint Thinker 4B: https://huggingface.co/AmphionLive/AmphionLive-1.0-4B
+- Checkpoint Thinker 9B: https://huggingface.co/AmphionLive/AmphionLive-1.0-9B
+- Revisión original en FP32: https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker/tree/728a2898160910ff22a4bd8df27fbe0ae32ad033
+- Todos los checkpoints: https://huggingface.co/AmphionLive

@@ -5,7 +5,7 @@
   "author": "Aitherium",
   "url": "https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE",
   "created_at": "2026-12-06T19:41:28.000Z",
-  "updated_at": "2026-12-16T07:44:48.000Z",
+  "updated_at": "2026-12-16T17:25:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

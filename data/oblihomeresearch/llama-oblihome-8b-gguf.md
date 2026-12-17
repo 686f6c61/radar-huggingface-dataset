@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Llama-ObliHome-8B-GGUF es una cuantización en formato GGUF del modelo meta-llama/Llama-3.1-8B-Instruct, publicada por el usuario ObliHomeResearch en Hugging Face. Se trata, por tanto, de una redistribución de pesos derivada del modelo instructivo de Meta, no de un modelo entrenado desde cero: la model card únicamente declara los campos de licencia y modelo base, sin aportar información sobre el proceso de cuantización, los datasets empleados ni ninguna modificación de pesos.
+Llama-ObliHome-8B-GGUF es un ajuste fino (fine-tuning) de meta-llama/Llama-3.1-8B-Instruct orientado a domotica (smart home) y privacidad, desarrollado por ObliHomeResearch. El modelo se especializa en dos tareas concretas sobre comandos en ingles: identificar dispositivos y acciones solicitadas, y reescribir comandos para reducir la divulgacion de datos personales antes de enviarlos a servicios externos. La distribucion se realiza unicamente en formato GGUF cuantizado a Q4_K_M para inferencia local con llama.cpp.
 
-El modelo subyacente, Llama 3.1 8B Instruct, es un transformer decoder-only denso de 8.030.261.312 parámetros con una ventana de contexto de 128.000 tokens, diseñado para conversación, instrucciones y tool calling. La versión publicada aquí conserva la licencia Llama 3.1 y se distribuye en un repositorio de 4,9 GB, lo que sugiere pesos cuantizados (probablemente en Q4 o Q5) aunque el autor no especifica el esquema exacto.
+El entrenamiento se llevo a cabo con QLoRA sobre el split de entrenamiento del dataset ObliHome-Datasets, tras lo cual el adaptador se fusiono con el modelo base y el resultado se cuantizo. El repositorio ocupa 4,9 GB e incluye pesos y tokenizador en un unico fichero, sin necesidad de descargar el modelo base ni un adaptador separado. Con 8.030.261.312 parametros, hereda la arquitectura y la ventana de contexto de Llama 3.1 8B Instruct.
 
-Su relevancia es limitada: el repositorio no registra descargas ni likes en el momento de la consulta, no incluye documentación técnica y no aporta ninguna innovación sobre el modelo original. Para la mayoría de casos de uso conviene acudir directamente a los GGUF oficiales de Meta o a cuantizaciones de referencia de la comunidad (por ejemplo, las de bartowski o lmstudio-community), que sí documentan el método de cuantización y ofrecen múltiples variantes.
+Su relevancia radica en que aborda un problema practico poco cubierto por modelos generalistas: la fuga de informacion personal en comandos de voz o texto enviados a asistentes en la nube. Al ejecutarse en local y ofrecer una tarea explicita de reescritura, permite desplegar asistentes de domotica con menor exposicion de datos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.1 8B Instruct) |
-| Parámetros totales | 8.030.261.312 |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | 128.000 tokens (según el modelo base; no confirmado en esta publicación) |
-| Tipos de cuantización | GGUF; el nivel exacto (Q4_K_M, Q5_K_M, etc.) no está documentado |
-| Idiomas soportados | no disponible en la publicación; el modelo base soporta oficialmente inglés, alemán, francés, italiano, portugués, hindi, español y tailandés |
+| Arquitectura | Transformer decoder-only (derivada de Llama 3.1 8B Instruct) |
+| Parametros totales | 8.030.261.312 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base, no confirmada en la model card) |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en este repositorio) |
+| Idiomas soportados | ingles (en) |
 | Licencia | llama3.1 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (fichero ObliHome_Q4_K_M.gguf con pesos y tokenizador) |
 
 ## Arquitectura y entrenamiento
 
-La publicación no documenta ningún entrenamiento propio. La arquitectura corresponde a Llama 3.1 8B Instruct: un transformer decoder-only con atención por grupos (GQA, 32 cabezas de consulta y 8 de clave/valor), normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El modelo base fue entrenado por Meta con aproximadamente 15 billones de tokens y posteriormente alineado mediante SFT y RLHF con DPO, según la documentación oficial de Llama 3.1.
+El modelo parte de meta-llama/Llama-3.1-8B-Instruct, un transformer decoder-only de 8.030.261.312 parametros. El ajuste se realizo con QLoRA sobre el split de entrenamiento del dataset ObliHomeResearch/ObliHome-Datasets, un conjunto orientado a comandos de domotica en ingles. Posteriormente, el adaptador LoRA se fusiono con el modelo base y el resultado se cuantizo a Q4_K_M para inferencia local.
 
-El único procesamiento aplicado por ObliHomeResearch es la conversión a GGUF, presumiblemente mediante llama.cpp. No hay información sobre el método de cuantización, la calibración empleada, la verificación de perplejidad ni pruebas de degradación respecto al modelo original, lo que impide evaluar la fidelidad de la cuantización.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales. La innovacion principal no es arquitectonica, sino de aplicacion: el modelo incorpora dos tareas seleccionables mediante el mensaje de sistema, una que comienza por "Identify" (identificacion de dispositivo y accion) y otra que comienza por "Rewrite" (reescritura de comandos para minimizar la divulgacion de detalles personales). La model card advierte de que la salida puede incluir una linea `map:` con los datos originales, que debe mantenerse en local.
 
 ## Capacidades
 
-Las capacidades enumeradas derivan del modelo base, no de documentación propia de esta publicación:
-
-- Generación de texto conversacional multi-turno en modo instructivo.
-- Razonamiento, matemáticas y generación de código a nivel de un modelo de 8B.
-- Tool calling y function calling con plantillas de chat de Llama 3.1.
-- Capacidad de seguir instrucciones y desempeñar tareas de agente con razonamiento multi-paso.
-- Multilingüismo oficial en ocho idiomas (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés).
-- Ventana de contexto larga de 128.000 tokens en el modelo base.
-- Sin capacidades de visión ni audio.
+- Identificacion de dispositivos y acciones en comandos de domotica en ingles (tarea "Identify").
+- Reescritura de comandos para reducir la divulgacion de datos personales (tarea "Rewrite").
+- Generacion de texto conversacional heredada del modelo base Llama 3.1 8B Instruct.
+- Ejecucion local mediante llama.cpp, sin dependencia de servicios en la nube.
+- Soporte de inferencia en un unico fichero GGUF con tokenizador incluido.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
+- Tool calling y function calling: no documentados en la informacion disponible.
+- Modo de razonamiento (thinking): no documentado en la informacion disponible.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional local: desplegado con llama.cpp u Ollama en una estación de trabajo, permite mantener conversaciones multi-turno sin conexión a internet, aprovechando la ventana de contexto del modelo base para historiales largos.
-- Generación de código en entornos con GPU de consumo: un modelo de 8B cuantizado en GGUF cabe en GPUs de 8-12 GB de VRAM y puede integrarse en editores o scripts de automatización sin depender de APIs externas.
-- Procesamiento por lotes de documentos largos: la ventana de 128.000 tokens del modelo base permite resumir o extraer información de contratos, informes o transcripciones en una sola pasada.
-- Prototipado rápido de agentes con tool calling: la plantilla de chat de Llama 3.1 permite definir herramientas en JSON y orquestar llamadas en pipelines de automatización internos.
-- Traducción y atención al cliente multilingüe: útil para soporte en español, inglés, francés, alemán, italiano o portugués, aunque la calidad debe validarse por idioma.
-- Evaluación comparativa de cuantizaciones: sirve como variante adicional para medir la degradación de perplejidad frente al modelo original, siempre que se documente el esquema de cuantización, cosa que aquí no ocurre.
+- Asistente de domotica local: el modelo recibe comandos en ingles del tipo "apaga las luces del salon" y devuelve la accion y el dispositivo identificados, ejecutandose en llama.cpp sin enviar el comando original a la nube.
+- Privacidad por diseno en asistentes de voz: antes de reenviar un comando a un servicio externo, la tarea "Rewrite" sustituye nombres, ubicaciones y otros datos personales por marcadores genericos, manteniendo la intencion del comando.
+- Enrutamiento de comandos en un hub IoT: el modelo clasifica cada comando en dispositivo y accion, permitiendo que un sistema de automatizacion decida que actuador activar sin exponer el texto original.
+- Filtrado previo en pipelines de telemetria: los comandos capturados por microfonos o interfaces de chat se reescriben antes de almacenarse en logs, reduciendo el riesgo de fuga de informacion personal en registros.
+- Prototipado de asistentes de hogar en entornos de investigacion: al ser un GGUF de ~5 GB, se puede cargar en un portatil con llama.cpp para evaluar flujos de identificacion y reescritura sin infraestructura GPU dedicada.
+- Auditoria de divulgacion de datos: la tarea "Rewrite" permite comparar el comando original con el reescrito y medir que detalles personales se eliminarian antes de un envio externo.
+- Integracion en agentes de automatizacion del hogar: el modelo puede actuar como primer eslabon de un pipeline multi-paso que identifica la accion y luego delega la ejecucion en reglas o servicios locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas de perplejidad, MMLU, HumanEval ni GSM8K, ni comparaciones con el modelo original sin cuantizar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 5 y 7 GB para cuantizaciones Q4, y entre 6 y 9 GB para Q5/Q6, asumiendo un archivo de 4,9 GB más overhead de contexto. Para contexto completo de 128.000 tokens se requiere mucha más memoria (decenas de GB) por la caché KV.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más de VRAM para cuantizaciones bajas y contextos moderados.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y vLLM (este último requiere pesos sin cuantizar o AWQ/GPTQ, no GGUF estándar).
-- Latencia y throughput: no disponibles; dependen del hardware y del esquema de cuantización, que no está documentado.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB con la cuantizacion Q4_K_M publicada (el repositorio ocupa 4,9 GB); el modelo base en precision completa requeriria del orden de 16 GB en FP16/BF16.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM para Q4_K_M; para el modelo base sin cuantizar, A100, H100 o GPUs de 24 GB o superiores.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM o mas (por ejemplo, RTX 3060, RTX 4060, RTX 4070, RTX 4090) usando Q4_K_M.
+- Opciones de despliegue: llama.cpp (libreria declarada en el repositorio); tecnicamente compatible con cualquier runtime que cargue GGUF, aunque no se documentan otras opciones en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-ObliHome-8B-GGUF | 8,03 B | 128.000 (heredado) | llama3.1 | GGUF | Repositorio sin descargas ni documentación |
-| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128.000 | llama3.1 | safetensors | Oficial, documentado y mantenido por Meta |
-| bartowski/Meta-Llama-3.1-8B-Instruct-GGUF | 8,03 B | 128.000 | llama3.1 | GGUF (múltiples niveles Q2-Q8) | Cuantización de referencia con documentación detallada |
-| Mistral-7B-Instruct-v0.3 | 7,25 B | 32.000 | Apache 2.0 | safetensors, GGUF | Alternativa con licencia permisiva |
+| Llama-ObliHome-8B-GGUF | 8.030.261.312 | no disponible | Domotica y privacidad (fine-tuning QLoRA de Llama 3.1 8B Instruct) | llama3.1 | GGUF Q4_K_M en Hugging Face |
+| meta-llama/Llama-3.1-8B-Instruct | 8.030.261.312 | no disponible en la informacion proporcionada | Asistente generalista | llama3.1 | Pesos originales en Hugging Face |
+| Otros modelos de domotica ajustados sobre Llama 3.1 8B | no disponible | no disponible | Domotica | variable | no disponible |
+
+La comparativa se limita al modelo base, ya que no se dispone de datos de otros ajustes finos comparables en la informacion proporcionada. Frente a Llama-3.1-8B-Instruct, este modelo anade las tareas de identificacion y reescritura de comandos de domotica, pero restringe el uso principal al ingles y se distribuye unicamente en GGUF Q4_K_M.
 
 ## Limitaciones y advertencias
 
-- La publicación no documenta el esquema de cuantización, por lo que se desconoce la pérdida de calidad respecto al modelo original.
-- No hay métricas de evaluación ni pruebas de fidelidad; no se puede garantizar que los pesos estén íntegros o correctamente convertidos.
-- Riesgo de alucinación inherente al modelo base, especialmente en tareas factuales y contextos largos.
-- Sesgos heredados de los datos de entrenamiento de Llama 3.1, no evaluados en esta publicación.
-- Licencia Llama 3.1: permite uso comercial con restricciones (política de uso aceptable, obligación de atribución "Built with Llama" y límite de 700 millones de usuarios mensuales para licenciatarios).
-- El repositorio no registra descargas ni actividad de la comunidad, lo que reduce la confianza en su mantenimiento y trazabilidad.
-- Para producción se recomienda usar los pesos oficiales de Meta o cuantizaciones de referencia con documentación verificable.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Llama 3.1 8B Instruct, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: la model card recomienda revisar la salida antes de usarla, lo que implica que la identificacion de dispositivos o acciones puede ser incorrecta.
+- Limitaciones de contexto o idioma: el modelo esta orientado al ingles; no se documenta soporte para otros idiomas. La longitud de contexto no se especifica en la model card.
+- Restricciones de licencia: licencia llama3.1, con las condiciones de uso de la Llama 3.1 Community License; es necesario revisar sus terminos para uso comercial.
+- Caveat de privacidad: la salida puede contener una linea `map:` con los datos personales originales; la model card indica explicitamente que debe mantenerse en local.
+- Formato unico: solo se publica la cuantizacion Q4_K_M en GGUF; no hay versiones en safetensors ni otras cuantizaciones en este repositorio.
+- Uso de la tarea: para seleccionar "Identify" o "Rewrite" hay que copiar el mensaje de sistema correspondiente de un registro de entrenamiento; no se documenta una interfaz alternativa.
+- Madurez del proyecto: el repositorio tiene 345 descargas y 0 likes en el momento de la consulta, lo que sugiere un proyecto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ObliHomeResearch/Llama-ObliHome-8B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/ObliHomeResearch/Llama-ObliHome-8B-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/ObliHomeResearch/ObliHome-Datasets
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Documentación oficial de Llama 3.1: https://ai.meta.com/blog/meta-llama-3-1/
-- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp

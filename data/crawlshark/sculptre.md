@@ -2,100 +2,106 @@
 
 ## Resumen
 
-Sculptre es un modelo neuronal muy compacto (41.501 parametros) desarrollado por crawlshark que convierte tres clausulas breves en ingles en un diorama 3D coloreado en formato GLB. No genera geometria directamente: su funcion es predecir los nombres de tres props y sus direcciones de colocacion relativas a un prop central, y luego un motor Python externo llamado Sculta lee las medidas, valida el plan contra el prompt y construye y verifica la geometria resultante.
+Sculpture (identificador `crawlshark/sculptre` en el Hub) es un sistema de generacion de escenas 3D procedurales a partir de texto en ingles, desarrollado por el usuario crawlshark. No es un modelo generativo de malla en el sentido habitual: se trata de una red neuronal muy pequena (41.501 parametros) que predice los nombres de tres props y sus direcciones de colocacion a partir de tres clausulas cortas en ingles, y un pipeline en Python que interpreta esas predicciones, las valida contra el prompt y llama al motor geometrico Sculta para construir y verificar la escena, exportandola en GLB con color.
 
-El modelo resuelve un problema acotado de planificacion espacial: dado un prompt como "Center the orchard tree. Place the crystal cluster 300 mm to the right. Place the mushroom 400 mm behind.", el clasificador identifica los objetos de un catalogo cerrado (24 nombres repartidos en cuatro familias: living space, village, woodland y marketplace) y las relaciones direccionales (left, right, front, behind) con separaciones enteras entre 160 y 910 mm. Es relevante como ejemplo de pipeline hibrido entre red neuronal minima y generacion procedural verificable, con metricas de exito publicadas y latencias en CPU.
+La relevancia del proyecto es metodologica mas que de escala: demuestra que una red de 41.501 parametros entrenada desde cero sobre datos sinteticos (9.600 filas de entrenamiento y 1.200 de validacion del dataset `crawlshark/text-to-3d`) puede resolver con exactitud del 100% una tarea de planificacion espacial estructurada, con inferencia en CPU en menos de 1 ms para el planificador y del orden de 190-600 ms para el pipeline completo de prompt a GLB en un portatil con CPU Apple M3.
 
-La arquitectura es un codificador de clausulas compartido con posiciones de palabra y presencia agrupada de palabras, una capa oculta de 128 unidades y clasificadores separados de objeto y direccion. Se distribuye en safetensors y ONNX, con licencia CC-BY-SA-4.0, y esta pensado para ejecutarse en CPU sin GPU.
+El modelo esta publicado en formato ONNX (166.854 bytes) y safetensors/PyTorch (166.484 bytes), con licencia CC-BY-SA-4.0, y forma parte de un ecosistema que incluye una demo en Space, un benchmark de latencia en CPU y un repositorio de evaluacion reproducible. El alcance linguistico es exclusivamente ingles y el dominio esta restringido a cuatro familias de props predefinidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de clausulas con capa oculta de 128 unidades y clasificadores separados de objeto y direccion |
+| Arquitectura | Red neuronal feed-forward con codificador compartido de clausulas (posiciones de palabra y presencia agregada de palabras), capa oculta de 128 unidades y clasificadores separados de objeto y direccion |
 | Parametros totales | 41.501 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada de tres clausulas cortas en ingles) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch y grafo ONNX en FP32) |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como ventana de tokens; el modelo procesa tres clausulas cortas en ingles con un esquema fijo de posiciones de palabra |
+| Tipos de cuantizacion | No disponible; se publican pesos FP32 (ONNX y PyTorch) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | safetensors, ONNX (model.onnx, 166.854 bytes), PyTorch (166.484 bytes) |
+| Formato de pesos | ONNX (`model.onnx`, 166.854 bytes) y PyTorch/safetensors (166.484 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red neuronal minima de 41.501 parametros que actua como planificador. Un codificador de clausulas compartido combina posiciones de palabra y presencia agrupada de palabras, pasa por una capa oculta de 128 unidades y alimenta dos cabezas de clasificacion: una para el nombre del objeto y otra para la direccion relativa. El modelo no genera malla 3D; la geometria la produce Sculta, un motor procedural externo (GPL-3.0-or-later, revision 74e1f9d) que el pipeline invoca tras validar el plan.
+La arquitectura es un codificador de clausulas compartido que combina posiciones de palabra y presencia agregada de palabras, seguido de una capa oculta de 128 unidades y dos cabezas de clasificacion independientes: una para el nombre del objeto y otra para la direccion de colocacion. El modelo se entrena desde cero sobre 9.600 filas sinteticas de planificacion espacial del dataset `crawlshark/text-to-3d` (coleccion `spatial`), con 1.200 filas de validacion, ocho epocas y optimizador AdamW. Existen dos variantes: una entrenada solo con los prompts originales y otra aumentada con dos reformulaciones generadas por fila de entrenamiento.
 
-El entrenamiento parte de cero sobre 9.600 filas espaciales sinteticas del dataset crawlshark/text-to-3d (coleccion spatial), con 1.200 filas de validacion. Se ejecutaron dos variantes: una solo con los prompts originales y otra aumentada que anade dos reformulaciones generadas por fila de entrenamiento. Ambas usan ocho epocas y el optimizador AdamW. Los layouts de test reservan right con behind y left con front, y ambas ordenaciones de esos pares se excluyen del entrenamiento; los dos patrones de reescritura tambien se excluyen del aumento. El conjunto de test son los mismos 1.200 layouts en las tres condiciones.
+La evaluacion es especialmente rigurosa en cuanto a fuga de datos: los layouts de test reservan las combinaciones derecha-con-detras y izquierda-con-delante, y ambas ordenaciones de esos pares se excluyen del entrenamiento; los dos patrones de reescritura tambien se excluyen de la aumentacion. La variante aumentada alcanza el 100% de acierto exacto en nombres de los tres props y ambas direcciones tanto en prompts originales como en las reescrituras 4 y 5, frente al 100%, 35,83% y 87,50% de la variante sin aumentar. Todos los 1.200 prompts de test originales pasaron ademas comprobaciones de plan y dimensiones, ejecucion geometrica estricta, comprobaciones de colocacion y verificacion de cabecera y materiales del GLB, con hasta 12 intentos procedurales por escena. La puerta de publicacion exige al menos 95% en cada test de planificacion y en escenas completas, una puntuacion sumada de planificacion superior al baseline y como maximo un 2% de fallos de construccion o prediccion.
 
 ## Capacidades
 
-- Prediccion de nombres de props de un catalogo cerrado de 24 objetos en cuatro familias (living space, village, woodland, marketplace).
-- Prediccion de direcciones relativas (left, right, front, behind) respecto al prop central.
-- Manejo de separaciones enteras entre 160 y 910 mm (400 mm por defecto) y longitudes de eje mayor entre 600 y 1.550 mm.
-- Generacion de planes JSON editables y escenas GLB coloreadas mediante el motor Sculta.
-- Verificacion de plan, dimensiones, colocacion, cabecera GLB y materiales, con hasta 12 intentos procedurales por prompt.
-- Ejecucion en CPU con latencias de milisegundos en el clasificador.
-- No soporta tool calling, agentes, vision, audio ni razonamiento multi-paso general.
+- Prediccion de tres nombres de props y dos direcciones de colocacion relativa a partir de tres clausulas en ingles separadas por puntos o puntos y coma.
+- Direcciones soportadas: izquierda, derecha, delante (Y negativa) y detras.
+- Interpretacion de distancias de separacion en milimetros (valores enteros entre 160 y 910 mm, con 400 mm por defecto).
+- Longitud opcional por prop mediante tres frases adicionales en orden de prop, con valores entre 600 y 1.550 mm.
+- Generacion de escenas 3D procedurales con color y exportacion a GLB mediante el motor Sculta.
+- Validacion del plan contra el prompt y comprobaciones geometricas y de materiales antes de exportar.
+- Reproducibilidad mediante semilla (`--seed`) para variar proporciones de los props.
+- Ejecucion en CPU sin GPU, con inferencia ONNX de una sola llamada sobre caracteristicas codificadas.
+- No dispone de tool calling, modo de razonamiento, vision, audio ni capacidades de agente multi-paso.
 
 ## Casos de uso
 
-- Generacion de dioramas 3D para prototipado rapido: el modelo convierte tres clausulas en un plan de props y Sculta produce un GLB coloreado listo para previsualizar en un visor.
-- Poblar escenas de videojuegos o entornos virtuales con props de catalogo: la salida JSON permite ajustar posiciones y longitudes antes de exportar la geometria.
-- Creacion de assets para demostraciones y material docente: la latencia de prompt a GLB (mediana de 191 ms en un portatil Apple M3) permite iterar en tiempo real sobre variaciones de seed.
-- Validacion automatica de pipelines procedurales: el modelo sirve como caso de prueba de un flujo que verifica plan, geometria y materiales con criterios de aceptacion medibles.
-- Integracion en herramientas de autoría 3D: el plan JSON y el codigo fuente Sculta editable se pueden incorporar a un editor para que el usuario refine manualmente el resultado.
-- Pruebas de regresion de modelos pequenos: los benchmarks de planificacion y las comprobaciones estrictas de geometria permiten usar Sculptre como referencia en CI para detectar degradaciones en pipelines de generacion 3D.
+- Generacion rapida de dioramas para prototipado de videojuegos: el pipeline convierte tres frases en una escena GLB con props colocados y validados en menos de un segundo en CPU, lo que permite iterar sobre composiciones de escena sin abrir un editor 3D.
+- Poblado de escenas de referencia para pruebas de motores de render: al fijar una semilla y variar los prompts se obtienen conjuntos reproducibles de escenas con geometria verificada, utiles como fixtures de test en pipelines graficos.
+- Educacion y demostracion de planificacion espacial neurosimbolica: el modelo ilustra como una red de 41.501 parametros puede predecir un plan estructurado y delegar la geometria a un motor determinista, con metricas de exactitud y paridad ONNX/PyTorch publicadas.
+- Generacion de assets para visualizacion arquitectonica o de interiores: la familia Interior (chair, table, stool, bookshelf, sideboard, lounge chair) permite montar composiciones de mobiliario con longitudes controladas entre 600 y 1.550 mm.
+- Creacion de escenas de mercado o almacen: la familia Marketplace (crate, barrel, chest, pallet, signpost, oil drum) sirve para generar utileria y decorados con separaciones configurables entre 160 y 910 mm.
+- Integracion en herramientas de autoria asistida por texto: el modelo ONNX de 166.854 bytes puede embeberse en una aplicacion de escritorio o en el navegador (la demo usa ONNX y ensambla mallas fijas del dataset localmente) para ofrecer generacion de escenas sin servidor GPU.
+- Evaluacion de robustez de pipelines de generacion 3D: el script `stress.py` prueba 120 combinaciones aleatorias y cuatro prompts invalidos, lo que permite usar el sistema como banco de pruebas de validacion de entradas.
 
 ## Benchmarks y rendimiento
 
-Resultados de planificacion sobre los mismos 1.200 layouts de test (acuerdo exacto para los tres nombres de prop y ambas direcciones):
+Exactitud de planificacion (acuerdo exacto en los tres nombres de props y ambas direcciones sobre los mismos 1.200 layouts de test):
 
-| Entrenamiento | Prompts originales | Rewrite 4 | Rewrite 5 |
+| Entrenamiento | Prompts originales | Reescritura 4 | Reescritura 5 |
 |---|---:|---:|---:|
 | Solo originales | 100% | 35,83% | 87,50% |
 | Aumentado | 100% | 100% | 100% |
 
-Todos los 1.200 prompts originales de test pasaron las comprobaciones de plan y dimensiones, la ejecucion estricta de geometria, las comprobaciones de colocacion y las de cabecera y materiales GLB, con hasta 12 intentos procedurales cada uno. El umbral de publicacion exige al menos 95% en cada test de planificacion y en escenas completas, una puntuacion sumada de planificacion superior a la linea base y como maximo un 2% de fallos de construccion o prediccion.
+Latencia en un portatil con CPU Apple M3, mediana / percentil 95 en milisegundos, batch size 1, 100 prompts de test tras cinco calentamientos y worker persistente de Sculta:
 
-Latencias medianas / percentil 95 en milisegundos sobre un portatil Apple M3 (CPU), batch de uno y worker Sculta persistente:
-
-| Condiciones | Solo ONNX (ms) | Planificador PyTorch (ms) | Prompt a GLB (ms) |
+| Condiciones de test | Solo ONNX (ms) | Planificador PyTorch (ms) | Prompt a GLB (ms) |
 |---|---:|---:|---:|
 | Tras trabajos de batch y navegador | 0,135 / 0,406 | 0,731 / 3,199 | 191,325 / 963,827 |
 | Con tests de navegador | 0,202 / 0,903 | 1,048 / 9,862 | 399,815 / 2.100,875 |
 | Durante renderizado y auditoria | 0,283 / 6,807 | 1,251 / 26,006 | 612,090 / 3.139,454 |
 
-La paridad FP32 entre PyTorch y ONNX se comprobo sobre 3.600 entradas de test: todas las predicciones de objeto y relacion coincidieron, con una diferencia absoluta maxima de logits inferior a 0,000008.
+Paridad ONNX/PyTorch: el modelo ONNX FP32 coincide con todas las predicciones de objeto y relacion en 3.600 entradas de test, con una diferencia absoluta maxima de logits inferior a 0,000008. La tabla de cifras de referencia publicadas en la model card aparece truncada en la informacion disponible, por lo que no se incluyen sus valores.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU; no requiere GPU. Los pesos PyTorch ocupan 166.484 bytes y el grafo ONNX 166.854 bytes, sin contar librerias de runtime, assets ni Sculta.
-- Entorno recomendado: Python 3.11, Git, Node.js 20 o superior y la CLI de Hugging Face, en macOS o Linux.
-- Cabe en cualquier maquina consumer; las latencias publicadas se midieron en un portatil Apple M3.
-- Opciones de despliegue: script local en Python con PyTorch u ONNX Runtime, y demo en navegador con ONNX y WebAssembly/WebGL.
-- Throughput y latencia: mediana de 0,135 ms por llamada al clasificador ONNX y de 191 ms de prompt a GLB en condiciones normales; en carga alta la mediana sube a 612 ms.
+- Inferencia en CPU: el modelo ONNX ocupa 166.854 bytes y el planificador PyTorch 166.484 bytes; ambos excluyen librerias de runtime, assets y Sculta.
+- VRAM estimada: no aplica en la practica; el modelo cabe en memoria de cualquier CPU moderna y no requiere GPU.
+- GPU recomendadas: no se especifican; el proyecto esta disenado para ejecucion en CPU (mediciones sobre Apple M3).
+- Compatibilidad con GPU consumer: irrelevante por tamano; cualquier GPU podria ejecutarlo, pero no aporta ventaja frente a CPU.
+- Opciones de despliegue: inferencia ONNX directa (usada en la demo de navegador), planificador PyTorch en Python 3.11 con el motor Sculta (revision `74e1f9d`, GPL-3.0-or-later), y el pipeline `build.py` con `--out` y `--seed`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 0,135 a 0,283 ms para una llamada ONNX al clasificador; 0,731 a 1,251 ms para el planificador PyTorch; 191 a 612 ms de prompt a GLB en memoria, excluyendo arranque, renderizado de preview y escritura a disco.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Sculptre no es un generador text-to-3D generativo al uso, sino un planificador de 41.501 parametros acoplado a un motor procedural externo, por lo que la comparacion directa con modelos text-to-3D de mayor escala requeriria datos que no estan disponibles.
+No se han publicado en la informacion disponible comparativas con otros sistemas de text-to-3D. El propio proyecto solo reporta una comparacion interna entre la variante entrenada con prompts originales y la variante aumentada, ademas de una tabla de "cifras de referencia publicadas" que aparece truncada. Por tanto, la comparativa con alternativas externas se considera no disponible.
+
+| Sistema | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sculpture (crawlshark) | 41.501 | No disponible (tres clausulas) | 100% de exactitud de planificacion en test; 191-612 ms prompt a GLB en CPU M3 | CC-BY-SA-4.0 | ONNX y PyTorch en Hugging Face; demo en Space |
+| Alternativas de text-to-3D | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo acepta ingles y un catalogo cerrado de 24 props y cuatro direcciones; no generaliza a objetos o relaciones fuera de ese vocabulario.
-- El modelo no genera geometria: depende de Sculta (GPL-3.0-or-later) para construir las escenas, lo que anade una dependencia externa y obligaciones de licencia propias.
-- Los prompts deben seguir el formato de tres clausulas con separaciones enteras entre 160 y 910 mm y longitudes entre 600 y 1.550 mm; las entradas fuera de rango se rechazan.
-- La variante sin aumento cae al 35,83% en el patron Rewrite 4, lo que muestra sensibilidad a reformulaciones no vistas durante el entrenamiento.
-- La licencia CC-BY-SA-4.0 impone atribucion y compartir igual para usos derivados, lo que puede condicionar el uso comercial.
-- No hay datos publicados sobre sesgos, tasas de alucinacion en el sentido generativo ni comportamiento fuera del dominio espacial; el riesgo principal es la prediccion incorrecta de props o direcciones, mitigada por las comprobaciones del pipeline.
-- El modelo es experimental (0 descargas y 0 likes en el momento de la consulta) y no debe tratarse como componente de produccion sin validacion propia.
+- Dominio cerrado: solo reconoce los 24 nombres de props de las cuatro familias documentadas (Living space, Village, Woodland, Marketplace); cualquier otro objeto queda fuera del alcance.
+- Idioma: unicamente ingles, con un esquema de prompt muy estricto (tres clausulas, direcciones y separaciones en rangos concretos); las entradas fuera de formato se consideran invalidas.
+- Riesgo de alucinacion estructural: el modelo puede predecir un plan sintacticamente valido pero geometricamente inviable; el pipeline lo mitiga con comprobaciones de plan, dimensiones, colocacion y materiales, y hasta 12 intentos procedurales.
+- Dependencia de Sculta: la geometria no la genera la red neuronal, sino un motor externo con licencia GPL-3.0-or-later, lo que condiciona la distribucion de cualquier producto derivado.
+- Licencia CC-BY-SA-4.0 para los pesos: obliga a atribucion y a compartir bajo la misma licencia las obras derivadas, con las implicaciones que ello tiene en uso comercial.
+- Tamano de muestra y evaluacion: los resultados del 100% provienen de 1.200 layouts sinteticos; no hay evidencia publicada de generalizacion a prompts reales de usuarios fuera del esquema documentado.
+- Sin cuantizaciones publicadas ni soporte multilingue; el rendimiento en idiomas distintos del ingles no esta caracterizado.
+- La model card indica que el modelo ONNX cubre solo el clasificador, no el pipeline completo de generacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/crawlshark/sculptre
-- Demo en vivo: https://huggingface.co/spaces/crawlshark/sculptre-studio
-- Descarga ONNX: https://huggingface.co/crawlshark/sculptre/resolve/main/model.onnx
-- Dataset de entrenamiento: https://huggingface.co/datasets/crawlshark/text-to-3d
+- Demo en Space: https://huggingface.co/spaces/crawlshark/sculpture-studio
+- ONNX: https://huggingface.co/crawlshark/sculpture/resolve/main/model.onnx
+- Dataset: https://huggingface.co/datasets/crawlshark/text-to-3d
 - Motor Sculta: https://github.com/wrong-nebula/sculta
-- Benchmark de latencia CPU: latency.json (en el repositorio del modelo)
-- Metricas: metrics.json (en el repositorio del modelo)
-- Resultados de paridad PyTorch/ONNX: parity.json (en el repositorio del modelo)
+- Benchmark de latencia: https://huggingface.co/crawlshark/sculpture/blob/main/latency.json (referenciado como `latency.json` en la model card)

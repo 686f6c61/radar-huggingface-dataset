@@ -2,95 +2,97 @@
 
 ## Resumen
 
-UltraBERT-jev-380m-sqrt-softplus es un modelo de decisión (decision model) construido a partir de UltraBERT-380M de dmis-lab. No genera texto: recibe un estado (uno o varios pasajes de contexto), una pregunta y una lista de opciones, y selecciona una opción en un único forward pass. Cada opción se puntúa a partir de los logits del token de máscara colocado delante de ella, usando la receta de puntuación " yes" menos " no", normalizada mediante raíz cuadrada de softplus dividida por la suma sobre opciones.
+UltraBERT-JEV 380M (sqrt-softplus) es un modelo de decisión de tipo encoder desarrollado por el usuario Athekunal, obtenido mediante fine-tuning completo de dmis-lab/UltraBERT-380M. No genera texto: lee un estado (uno o varios pasajes), una pregunta y una lista de opciones, y selecciona una opción en un único forward pass puntuando cada opción a partir de los logits del token de máscara situado delante de ella.
 
-El modelo lo publica el usuario Athekunal en Hugging Face y está afinado a partir del trabajo LLM-as-Jev (arXiv:2610.02076). Es relevante para tareas de selección múltiple, clasificación guiada por contexto y evaluación automática de respuestas, porque evita la generación autoregresiva y el coste asociado: una sola pasada del encoder basta para emitir la decisión.
+La receta de entrenamiento combina una función de puntuación basada en la diferencia de logits entre los tokens " yes" y " no", transformada con una softplus de raíz cuadrada y normalizada sobre las opciones. Se entrenó durante una época (batch 32, learning rate 1.5e-5) sobre la mezcla Reason+Long de 13 datasets del trabajo LLM-as-Jev, con Nimble añadido. El checkpoint reporta un 73,2 % de precisión media en dev y un 71,9 % en test sobre esos 13 datasets.
 
-Con 429.966.336 parámetros reales (safetensors) y licencia Apache 2.0, es un encoder compacto orientado a inglés, con un límite de entrada de 10.240 tokens durante el entrenamiento. Su rendimiento declarado es del 73,2 % de precisión media en el split de desarrollo y 71,9 % en el de test sobre 13 conjuntos de datos.
+Su relevancia radica en que ofrece una alternativa determinista y de bajo coste computacional a los LLM generativos para tareas de selección múltiple y clasificación con contexto largo (hasta 10.240 tokens en entrenamiento), con pesos de 430 millones de parámetros y licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (UltraBERT-380M), cabeza de masked LM para puntuar opciones |
-| Parametros totales | 429.966.336 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 10.240 tokens máximo en entrenamiento (no se declara ventana mayor) |
-| Tipos de cuantizacion | Pesos publicados en safetensors; el autor recomienda explícitamente fp32 y advierte que bf16 altera los resultados hasta 8 puntos |
-| Idiomas soportados | Inglés |
+| Arquitectura | Encoder transformer (UltraBERT), con fine-tuning completo para fill-mask |
+| Parámetros totales | 429.966.336 (metadatos del Hub) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 10.240 tokens en entrenamiento; longitud máxima nativa no disponible |
+| Tipos de cuantización | No disponible (el autor recomienda explícitamente cargar en fp32; bf16 degrada hasta 8 puntos en MuSiQue) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,7 GB) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer (UltraBERT-380M) con fine-tuning completo para una tarea de selección de opciones. El prompt se construye con un token de máscara delante de cada opción; la puntuación de la opción k se obtiene de los logits del token de máscara correspondiente. La receta de puntuación de este checkpoint concreto es: raíz cuadrada de softplus de (logit " yes" − logit " no"), dividida por la suma de esa cantidad sobre todas las opciones. La decisión final es la opción con mayor puntuación.
+El modelo parte de dmis-lab/UltraBERT-380M, un encoder transformer de 430 millones de parámetros, y se somete a fine-tuning completo con una tarea de fill-mask modificada: se inserta un token de máscara delante de cada opción candidata y se puntúa cada opción con los logits de ese token de máscara. La puntuación final es la softplus de la raíz cuadrada de la diferencia entre los logits de " yes" y " no", dividida por la suma de las puntuaciones de todas las opciones. La opción elegida es la de mayor puntuación.
 
-El entrenamiento consistió en una época con batch 32 y learning rate 1,5e-5 sobre la mezcla Reason+Long de 13 conjuntos de datos del trabajo LLM-as-Jev, con Nimble añadido. No se documentan fases de RLHF ni DPO; el ajuste es supervisado sobre la tarea de decisión. Los cuatro checkpoints de la familia comparten datos, ajustes y prompt, y difieren únicamente en la función de puntuación y la pérdida (softmax sobre " yes", softmax sobre " yes"−" no", sigmoide normalizada y raíz cuadrada de softplus normalizada).
+El entrenamiento se realizó durante una época con batch size 32 y learning rate 1.5e-5 sobre la mezcla Reason+Long de 13 datasets del trabajo LLM-as-Jev (arXiv:2610.02076), con el dataset Nimble añadido. El prompt de entrenamiento es fijo: `State: ...` seguido de la pregunta y una lista de opciones con el formato `[k] <mask> opción`. El autor advierte que el modelo debe usarse con ese formato exacto y con los tokens " yes" y " no", y que no se debe pasar `trust_remote_code=True` porque el código remoto del repo base nombra los pesos de forma distinta y dejaría pesos sin cargar. Se probó con transformers 5.20.2 y torch 2.9. La configuración completa está en `training_config.yaml`.
 
 ## Capacidades
 
-- Selección de una opción entre varias dado un estado y una pregunta, en un único forward pass sin generación de texto.
-- Clasificación binaria y de múltiples opciones mediante el mismo formato de prompt (máscara delante de cada opción).
-- Razonamiento guiado por contexto: el campo `state` admite una lista de pasajes (contratos, hechos, contexto documental) concatenados con línea en blanco.
-- Puntuación de opciones individuales (vector de scores s_k) además de la elección final, útil para umbrales o ranking.
-- Soporte de entradas largas de hasta 10.240 tokens.
-- No soporta tool calling ni function calling, no es un modelo generativo y no expone modo thinking, visión ni audio.
+- Selección de una opción entre varias candidatas en un único forward pass, sin generación de texto.
+- Tareas de decisión con estado multi-pasaje: el campo `state` acepta una lista de pasajes (contratos, contexto más hechos, etc.), cada uno seguido de línea en blanco.
+- Clasificación binaria y de opción múltiple (por ejemplo, preguntas de sí/no o elección entre alternativas).
+- Manejo de contexto largo: entradas de hasta 10.240 tokens en entrenamiento, adecuado para documentos extensos.
+- Puntuación continua por opción (`s_k`), lo que permite umbralizar o rankear opciones además de elegir la máxima.
+- No soporta tool calling, agentes, generación de texto, visión ni audio.
+- No proporciona justificación ni razonamiento de la elección.
 
 ## Casos de uso
 
-- Evaluación automática de respuestas: dado un enunciado y una respuesta candidata, el modelo decide si es correcta comparando opciones "Yes"/"No" con el contexto como estado; es adecuado por su bajo coste (una pasada) frente a un juez generativo.
-- Selección múltiple en benchmarks: sustituir un LLM juez por este encoder para puntuar opciones A/B/C/D en conjuntos tipo MMLU, con la ventaja de latencia y coste.
-- Verificación de hechos contra documentos: pasar el contrato o el texto fuente como `state` y formular preguntas de sí/no sobre afirmaciones extraídas; el límite de 10.240 tokens permite incluir pasajes extensos.
-- Triaje de tickets o incidencias: clasificar un caso descrito en texto largo en una de varias categorías predefinidas, sin generación y con salida determinista.
-- Enrutado de consultas en pipelines RAG: decidir a qué índice o herramienta corresponde una consulta entre opciones enumeradas, como paso previo barato a un modelo generativo.
-- Anotación asistida de datasets: preetiquetar pares contexto-pregunta-opciones para revisión humana, aprovechando la salida de scores para priorizar casos ambiguos.
-- Control de calidad en extracción de datos: comprobar si un campo extraído coincide con el documento de origen mediante preguntas de verificación binaria.
+- Revisión de contratos y cláusulas: dado un contrato como `state` y una pregunta del tipo "¿Esta cláusula permite la rescisión unilateral?", el modelo elige entre opciones predefinidas en un solo forward pass, con coste muy inferior al de un LLM generativo.
+- Verificación de hechos sobre contexto largo: se pasa un conjunto de pasajes y una afirmación con opciones "Yes"/"No"; el modelo decide si el contexto respalda la afirmación, aprovechando la ventana de hasta 10.240 tokens.
+- Enrutado y clasificación en pipelines: seleccionar la categoría o intención correcta entre una lista cerrada de etiquetas, integrándolo como paso de clasificación previo a un sistema mayor.
+- Evaluación automática de respuestas: puntuar si una respuesta candidata cumple un criterio comparándola con opciones de veredicto, útil en pipelines de evaluación de modelos.
+- Filtrado de documentos en recuperación: decidir si un fragmento recuperado es relevante para una consulta, con opciones "Yes"/"No", como re-ranker binario de bajo coste.
+- Triage de tickets o incidencias: clasificar un ticket (con historial multi-pasaje en `state`) en una de varias categorías operativas definidas como opciones.
+- Control de calidad en anotación: verificar etiquetas humanas comparando la decisión del modelo con la etiqueta propuesta en conjuntos de datos de selección múltiple.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Precision media (13 datasets) |
+| Métrica | Resultado |
 |---|---|
-| Split de desarrollo | 73,2 % |
-| Split de test | 71,9 % |
-| Seis benchmarks externos (p. ej. MMLU, BoolQ) | aproximadamente 58–60 % |
+| Precisión media en dev (13 datasets) | 73,2 % |
+| Precisión media en test (13 datasets) | 71,9 % |
+| Rendimiento en 6 benchmarks externos (MMLU, BoolQ, etc.) | Aproximadamente 58–60 % |
 
-No se han publicado en la información disponible resultados desglosados por dataset (MMLU, HumanEval, GSM8K u otros) ni comparaciones numéricas con modelos alternativos.
+No se han publicado resultados desglosados por dataset ni comparativas con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en fp32 (recomendado por el autor), unos 1,7 GB de pesos más activaciones; en la práctica cabe en GPUs con 8 GB o más. En bf16 el peso baja a aproximadamente 0,9 GB, pero el autor advierte de pérdidas de hasta 8 puntos de precisión.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; A100, H100, RTX 4090, RTX 3090 o superiores funcionan sobradamente. También es viable en CPU para volúmenes moderados.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores.
-- Opciones de despliegue: `transformers` 5.20.2 con `torch` 2.9 (incluyen la clase UltraBERT); no debe usarse `trust_remote_code=True` porque el código remoto del repo base nombra los pesos de forma distinta y quedarían sin cargar. Al ser un encoder de una sola pasada, es compatible con servidores de inferencia tipo TGI o batch en script; no se documentan integraciones con vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: alrededor de 1,7 GB de pesos más activaciones; el repo ocupa 1,7 GB. El autor recomienda fp32 y advierte que bf16 degrada la precisión (hasta 8 puntos en MuSiQue).
+- GPU recomendadas: cualquier GPU con al menos 2–3 GB de VRAM libre para fp32; cabe en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090.
+- Despliegue: compatible con transformers (probado con transformers 5.20.2 y torch 2.9). No se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un encoder con fill-mask y código específico de la clase UltraBERT, las opciones de despliegue están limitadas a transformers.
+- Latencia y throughput: no disponibles en la información proporcionada. Al ser un único forward pass sin generación, la latencia esperada es baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ultrabert-jev-380m-sqrt-softplus | 429,9 M | 10.240 tokens (entrenamiento) | Decisión sobre opciones, inglés | Apache 2.0 | Hugging Face |
-| ultrabert-jev-380m-softmax-yes | 429,9 M (misma base) | 10.240 tokens | Decisión, puntuación con logit " yes" y softmax | Apache 2.0 | Hugging Face |
-| ultrabert-jev-380m-softmax-yesno | 429,9 M (misma base) | 10.240 tokens | Decisión, puntuación " yes"−" no" con softmax | Apache 2.0 | Hugging Face |
-| ultrabert-jev-380m-sigmoid-norm | 429,9 M (misma base) | 10.240 tokens | Decisión, sigmoide normalizada | Apache 2.0 | Hugging Face |
+| Athekunal/ultrabert-jev-380m-sqrt-softplus | 430 M | hasta 10.240 tokens en entrenamiento | Decisión / fill-mask | Apache 2.0 | Hugging Face |
+| Athekunal/ultrabert-jev-380m-softmax-yes | 430 M | hasta 10.240 tokens en entrenamiento | Decisión / fill-mask | Apache 2.0 | Hugging Face |
+| Athekunal/ultrabert-jev-380m-softmax-yesno | 430 M | hasta 10.240 tokens en entrenamiento | Decisión / fill-mask | Apache 2.0 | Hugging Face |
+| Athekunal/ultrabert-jev-380m-sigmoid-norm | 430 M | hasta 10.240 tokens en entrenamiento | Decisión / fill-mask | Apache 2.0 | Hugging Face |
+| dmis-lab/UltraBERT-380M (base) | 430 M | no disponible | Encoder base | no disponible en la información | Hugging Face |
 
-Los cuatro checkpoints comparten datos, ajustes y prompt; la diferencia está en la función de puntuación y la pérdida. No se dispone de datos para comparar con encoders de decisión de otros autores.
+Los cuatro checkpoints JEV comparten datos, ajustes y prompt, y difieren únicamente en la función de puntuación y la pérdida. No se dispone de comparativas de rendimiento entre ellos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado solo en inglés; el rendimiento fuera de ese idioma y de la mezcla de entrenamiento cae a aproximadamente 58–60 % en seis benchmarks externos.
-- Entradas limitadas a 10.240 tokens en entrenamiento; textos más largos requieren truncado o troceado.
-- El modelo no ofrece justificación de su elección: solo devuelve la opción y los scores.
-- Cargar los pesos en bf16 degrada la precisión hasta 8 puntos en documentos largos (caso MuSiQue); es obligatorio usar fp32 para reproducir los números publicados.
-- Es imprescindible usar el prompt exacto con los tokens " yes" y " no" y una máscara por opción; un uso estándar de fill-mask no reproduce los resultados.
-- No debe pasarse `trust_remote_code=True`: el código remoto del repo base no carga correctamente los pesos.
-- Riesgo de sesgo y alucinación no cuantificado en la información disponible; al ser una tarea de selección cerrada, el riesgo de inventar contenido es menor, pero puede elegir opciones incorrectas con alta confianza.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar los avisos de atribución correspondientes.
-- Repo con 0 descargas y 0 likes en el momento de la consulta; sin validación externa conocida.
+- Entrenado y evaluado solo en inglés; el rendimiento fuera de la mezcla de entrenamiento baja a aproximadamente 58–60 % en seis benchmarks externos como MMLU y BoolQ.
+- Las entradas de entrenamiento fueron de como máximo 10.240 tokens; entradas más largas pueden degradar el rendimiento.
+- No proporciona razones ni justificación de su elección, lo que limita su uso en escenarios que requieran explicabilidad.
+- El prompt debe usarse exactamente como se especifica, con los tokens " yes" y " no"; un uso genérico de fill-mask no reproduce los resultados.
+- Debe cargarse en fp32: bf16 altera los resultados hasta 8 puntos en MuSiQue.
+- No pasar `trust_remote_code=True`: el código remoto del repo base nombra los pesos de forma distinta y dejaría pesos sin cargar.
+- Riesgo de alucinación no aplica en el sentido generativo (no genera texto), pero sí puede seleccionar opciones incorrectas fuera de su dominio de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Athekunal/ultrabert-jev-380m-sqrt-softplus
+- Modelo en Hugging Face: https://huggingface.co/Athekunal/ultrabert-jev-380m-sqrt-softplus
 - Modelo base: https://huggingface.co/dmis-lab/UltraBERT-380M
+- Paper UltraBERT-JEV: https://arxiv.org/abs/2611.17867v1
 - Paper LLM-as-Jev: https://arxiv.org/abs/2610.02076
 - Checkpoint softmax-yes: https://huggingface.co/Athekunal/ultrabert-jev-380m-softmax-yes
 - Checkpoint softmax-yesno: https://huggingface.co/Athekunal/ultrabert-jev-380m-softmax-yesno

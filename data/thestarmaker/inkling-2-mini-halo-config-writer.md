@@ -2,106 +2,97 @@
 
 ## Resumen
 
-Inkling 2 Mini, Halo config writer es un adaptador LoRA sobre el modelo base thinkingmachines/Inkling-2-Mini, desarrollado por el usuario thestarmaker (con @samshapley como lider de equipo) para la competicion Halo en la pista `ft-inkling`. El adaptador resuelve un problema muy concreto: traducir una descripcion en ingles de un entrenamiento SFT a un fichero de configuracion YAML valido para el comando `halo launch sft` de la herramienta Halo. No es un modelo de proposito general, sino un especialista en generacion de configuraciones cuyo arbitro es el propio parser de Halo.
+Inkling 2 Mini Halo config writer es un adaptador LoRA (PEFT) publicado por el usuario thestarmaker sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su tarea es muy concreta: recibe una descripcion en ingles de un entrenamiento (fine-tuning) y devuelve el fichero YAML de configuracion que espera el comando `halo launch sft` de Halo, una herramienta de entrenamiento open source. El adaptador se entrena con SFT sobre un bucle en el que el propio parser de Halo actua como arbitro: una respuesta solo cuenta como resuelta si el parser acepta el YAML completo y todos los pares clave-valor solicitados son correctos.
 
-La relevancia es acotada pero interesante como caso de estudio: demuestra como un modelo pequeno con un adaptador LoRA de rango 64 puede pasar de resolver 0 de 240 peticiones (modelo base sin tocar) a resolver 74,3 de media con el adaptador, gracias a un bucle de entrenamiento en el que la propia herramienta valida cada respuesta y los errores se convierten en filas de entrenamiento. La arquitectura subyacente es la del modelo base Inkling-2-Mini, del que esta ficha no dispone de especificaciones detalladas mas alla de que el adaptador se aplica sobre "la torre de texto" (text tower) de atencion.
-
-El adaptador se distribuye con licencia Apache 2.0, en formato safetensors compatible con PEFT, con un tamano de repositorio de 0,1 GB. Su ambito es estrictamente el ingles y la superficie de configuracion de Halo 1.3.0.
+El modelo se publica en el contexto de la White Circle Halo Competition (track `ft-inkling`) y su relevancia es acotada pero clara: demuestra un caso de uso de generacion de configuraciones estructuradas validada por un parser, con un salto medido de 0,0 a 74,3 sobre 240 peticiones retenidas frente al modelo base sin adaptar. El repo ocupa 0,1 GB y se distribuye con licencia Apache 2.0. No es un modelo generalista, sino un especialista de dominio que se apoya en las capacidades del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre el modelo base thinkingmachines/Inkling-2-Mini; rango 64, alpha 128, aplicado a la atencion de la torre de texto |
-| Parametros totales | no disponible (el adaptador LoRA ocupa 0,1 GB en repositorio; los parametros del modelo base no se detallan) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (filas de entrenamiento empaquetadas a 4096 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles unicamente (peticiones en ingles; superficie de configuracion de Halo 1.3.0) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre el modelo base thinkingmachines/Inkling-2-Mini; rango 64, alpha 128, aplicado a la atencion de la torre de texto |
+| Parametros totales | No disponible (el adaptador pesa 0,1 GB; los parametros del modelo base no se detallan en la informacion) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible (el entrenamiento usa filas empaquetadas de 4.096 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles unicamente (las peticiones en ingles son el unico caso soportado segun la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 y alpha 128 aplicado sobre las capas de atencion de la torre de texto del modelo base Inkling-2-Mini. El entrenamiento se realizo con Halo SFT, con learning rate 1e-4 y schedule coseno, 3 epocas, filas empaquetadas de 4096 tokens, en una sola GPU y con semilla 1. La receta completa esta en `loop_memory/configs/writer-final.yaml` y las filas de entrenamiento en el dataset `samuelshapley/halo-config-writer-data`.
+El adaptador es un LoRA de rango 64 y alpha 128 aplicado a las capas de atencion de la torre de texto del modelo base Inkling 2 Mini. El entrenamiento se realizo con Halo SFT, learning rate 1e-4 con decaimiento coseno, 3 epocas, filas empaquetadas de 4.096 tokens, una sola GPU y semilla 1. La receta esta en `loop_memory/configs/writer-final.yaml` y los datos en `thestarmaker/halo-config-writer-data`.
 
-La innovacion principal es el bucle de datos: Halo actua como juez en cada paso. Las filas provienen de peticiones de practica redactadas a partir del manual de Halo y de configuraciones de ejemplo, generadas por el Inkling 2 Mini sin tocar y por Claude (mostrandole solo el manual y los ejemplos); de configuraciones que Halo rechazo y se completaron a partir de su propio mensaje de error; de filas de reparacion que emparejan una configuracion erronea con el error real de Halo; y de ajustes practicados junto con el ajuste del que dependen. En la ultima ronda, el modelo entrenado intento 2000 peticiones de practica nuevas, Halo califico cada respuesta y los 238 fallos (con el error real de Halo para los 57 rechazos) se convirtieron en filas de entrenamiento. No se menciona RLHF ni DPO; es SFT supervisado con validacion automatica.
+El dataset se construye en un bucle iterativo donde Halo califica cada paso: peticiones de practica redactadas a partir del manual de Halo y de configuraciones de ejemplo del repositorio (generadas por el Inkling 2 Mini sin adaptar y por Claude con acceso solo al manual y a los ejemplos), configuraciones rechazadas por Halo completadas a partir del mensaje de error real de Halo, filas de reparacion que emparejan una configuracion incorrecta con el error real, y ajustes practicados junto al ajuste del que dependen. En la ultima ronda, el modelo entrenado intento 2.000 peticiones de practica nuevas nunca vistas; Halo califico cada respuesta y los 238 fallos (con el error real de Halo para los 57 rechazos) se convirtieron en filas de entrenamiento. Destaca el uso del parser como recompensa verificable, un esquema de auto-juego con verificador determinista.
 
 ## Capacidades
 
-- Generacion de configuraciones YAML para el comando `halo launch sft` a partir de una descripcion en lenguaje natural.
-- Cumplimiento estricto de nombres, tipos y opciones validas que exige el parser de Halo.
-- Reparacion de configuraciones rechazadas: con un turno de reparacion (la configuracion rechazada vuelve junto con el error de Halo), mejora de 74,3 a 84,2 en peticiones vistas y de 67,2 a 72,5 en no vistas en modo greedy.
-- Generalizacion a ajustes no vistos: cada peticion no vista incorpora dos o tres ajustes que ninguna peticion de entrenamiento escrita a mano solicito, practicados mediante peticiones generadas desde el manual de Halo.
-- Razonamiento y codigo generales del modelo base preservados en gran medida (MMLU subset 79,7, comprension lectora 93,0, seguimiento de instrucciones 92,5, llamadas a funcion escritas 100).
-- No soporta tool calling como capacidad destacada del adaptador; las llamadas a funcion solo aparecen como metrica de no degradacion del modelo base.
-- Sin capacidades multimodales, de audio ni modo thinking documentadas.
+- Generacion de configuraciones YAML para `halo launch sft` a partir de una descripcion en lenguaje natural.
+- Razonamiento sobre ajustes dependientes: el adaptador practica ajustes junto al ajuste del que dependen.
+- Reparacion de configuraciones rechazadas a partir del mensaje de error de Halo (soporta un turno de reparacion).
+- Generacion de configuraciones para ajustes vistos y no vistos en entrenamiento (los no vistos incluyen dos o tres ajustes que ninguna peticion de entrenamiento escrita a mano pidio).
+- Capacidades heredadas del modelo base: la model card reporta evaluaciones de MMLU, comprension lectora, seguimiento de instrucciones y llamadas a funciones escritas, lo que indica que el adaptador conserva parte de esas habilidades.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido en el adaptador.
 
 ## Casos de uso
 
-- Generacion de configuraciones de entrenamiento SFT: un ingeniero describe en ingles el entrenamiento que quiere lanzar y el adaptador devuelve el YAML que `halo launch sft` acepta, evitando consultar el manual de Halo para cada clave y valor.
-- Asistente dentro de pipelines de CI: integrar el adaptador como paso previo a `halo launch sft` para que las configuraciones generadas por otros sistemas se validen y corrijan automaticamente antes de consumir GPU.
-- Autoreparacion de configuraciones: cuando Halo rechaza una configuracion, reenviarla junto con el mensaje de error al adaptador para obtener una version corregida, aprovechando su entrenamiento especifico en filas de reparacion.
-- Formacion de nuevos usuarios de Halo: el adaptador traduce descripciones coloquiales a configuraciones validas, lo que sirve como capa de onboarding para quien no conoce la superficie de configuracion de Halo 1.3.0.
-- Generacion de variantes de configuracion: a partir de una descripcion base, producir configuraciones con ajustes alternativos (por ejemplo, distintos tamanos de lote o learning rates) que el parser acepte, para comparar experimentos.
-- Banco de pruebas de herramientas de validacion: usar el adaptador como generador de configuraciones validas e invalidas para testear el propio parser de Halo y sus mensajes de error.
-- Prototipado rapido de recetas de ajuste fino: describir en una frase el experimento deseado y obtener una configuracion de partida que luego se revisa a mano, reduciendo el tiempo hasta el primer `halo launch sft`.
+- Generacion de configuraciones de entrenamiento en pipelines internos: un desarrollador describe en ingles el SFT que quiere lanzar y el adaptador devuelve el YAML listo para `halo launch sft`, eliminando la consulta manual del manual de Halo.
+- Asistente de linea de comandos para Halo: integrado en una CLI, el adaptador traduce una peticion en lenguaje natural a configuracion y, si Halo la rechaza, reutiliza el error para una segunda pasada de reparacion (la model card reporta 84,2 en ajustes vistos y 72,5 en no vistos con un turno de reparacion en modo greedy).
+- Reparacion automatica de configuraciones fallidas: dado un YAML rechazado y el error real de Halo, el adaptador produce una version corregida; util en un bucle de reintento con verificador.
+- Generacion de configuraciones para combinaciones de ajustes no vistas: el adaptador generaliza a ajustes que no aparecieron en las peticiones escritas a mano (67,2 de media en 120 peticiones no vistas).
+- Prototipado rapido de experimentos de fine-tuning: para equipos que iteran sobre recetas de SFT, el adaptador acelera la escritura de configuraciones validas antes de consumir GPU.
+- Evaluacion de tecnicas de auto-juego con verificador: el adaptador sirve como caso de estudio reproducible de entrenamiento donde un parser determinista actua como recompensa.
+- Filtrado previo en herramientas de formacion: antes de lanzar un entrenamiento, el adaptador puede generar la configuracion y el parser de Halo validarla, reduciendo errores de sintaxis y de claves.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 240 peticiones reservadas, evaluadas con `bash loop_memory/score.sh <adapter or base> <seed>` en la imagen publica de Halo sobre una RTX PRO 6000, temperatura 0,3 y tres semillas de muestreo:
+Evaluacion sobre 240 peticiones retenidas, con `bash loop_memory/score.sh <adapter or base> <seed>` en la imagen publica de Halo sobre una RTX PRO 6000, temperatura 0,3 y tres semillas de muestreo:
 
-| Metrica | Inkling 2 Mini sin tocar | Este adaptador (media, sd) |
+| Metrica | Inkling 2 Mini sin adaptar | Este adaptador (media, sd) |
 |---|---|---|
-| Las 240 peticiones resueltas | 0,0 | 74,3 (0,4) |
+| 240 peticiones resueltas | 0,0 | 74,3 (0,4) |
 | Ajustes vistos, 120 peticiones | 0,0 | 81,4 (1,0) |
 | Ajustes no vistos, 120 peticiones | 0,0 | 67,2 (0,9) |
 
-Con un turno de reparacion (configuracion rechazada devuelta con el error de Halo, una vez), en modo greedy: vistos 84,2; no vistos 72,5.
+Con un turno de reparacion (una configuracion rechazada vuelve con el error de Halo, una sola vez), en modo greedy: 84,2 en vistos y 72,5 en no vistos.
 
-Ruido de entrenamiento, greedy, las 240 peticiones: este adaptador (semilla de entrenamiento 1) 76,7; los mismos datos con semilla 0, 69,2. La ronda anterior a la autopractica puntuo 73,3 y 67,5 con las mismas dos semillas, y 55,0 en no vistos con ambas, frente a 70,0 y 59,2 aqui.
+Ruido de entrenamiento, modo greedy, 240 peticiones: semilla de entrenamiento 1, 76,7; los mismos datos con semilla 0, 69,2. La ronda anterior al auto-juego puntuo 73,3 y 67,5 con esas dos semillas, y 55,0 en no vistos en ambas, frente a 70,0 y 59,2 aqui. Este adaptador es el mejor de dos semillas de entrenamiento, elegido sobre el conjunto de test; las puntuaciones del conjunto visto varian hasta 12 puntos entre semillas de entrenamiento.
 
-Comprobacion general contra el modelo sin tocar (mismos prompts):
+Comprobacion general frente al modelo sin adaptar (mismas peticiones):
 
-| Tarea | Modelo base | Adaptador |
+| Tarea | Base | Adaptador |
 |---|---|---|
 | Subconjunto MMLU | 75,0 | 79,7 |
 | Comprension lectora | 93,7 | 93,0 |
-| Seguimiento de instrucciones calificado por reglas (40 items) | 95,0 | 92,5 |
-| Llamadas a funcion escritas | 100 | 100 |
+| Seguimiento de instrucciones con reglas (40 items) | 95,0 | 92,5 |
+| Llamadas a funciones escritas | 100 | 100 |
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,1 GB; el requisito real de VRAM lo determina el modelo base Inkling-2-Mini, cuyas especificaciones no estan disponibles en la informacion proporcionada.
-- La evaluacion oficial se ejecuto en una RTX PRO 6000 con la imagen publica de Halo.
-- El entrenamiento del adaptador se realizo en una sola GPU con filas empaquetadas de 4096 tokens.
+- El adaptador pesa 0,1 GB; el requisito real de VRAM lo marca el modelo base Inkling 2 Mini, cuyos parametros no se detallan en la informacion disponible.
+- La evaluacion se realizo en una RTX PRO 6000, con temperatura 0,3 y tres semillas de muestreo.
+- La model card menciona una comprobacion de lanzamiento con 18 configuraciones aceptadas: 7 entrenaron, 3 chocaron con limites de memoria de una tarjeta y 7 fueron rechazadas al lanzar (5 porque la peticion pedia algo que el modelo no puede hacer, 2 porque el LoRA no tenia modulos objetivo).
 - No se dispone de datos de latencia ni throughput.
-- Opciones de despliegue: al ser un adaptador PEFT en safetensors, se carga con la libreria `peft` sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- No hay informacion sobre si el modelo base cabe en GPU de consumo; no disponible.
+- Opciones de despliegue: la informacion solo documenta el flujo de Halo (`halo launch sft`) y la libreria PEFT; no se detallan vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre adaptadores comparables en la misma categoria (generacion de configuraciones para Halo). La unica comparacion documentada es contra el modelo base sin adaptar:
-
-| Modelo | Tipo | Peticiones resueltas (240) | Ajustes no vistos | Licencia |
-|---|---|---|---|---|
-| Inkling 2 Mini sin tocar | Modelo base | 0,0 | 0,0 | no disponible |
-| Este adaptador (LoRA) | Adaptador SFT | 74,3 (media) | 67,2 (media) | Apache 2.0 |
+No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia interna, la model card compara el adaptador con el modelo base sin adaptar (Inkling 2 Mini) y con generaciones previas del propio bucle de entrenamiento, con los resultados recogidos en la seccion de benchmarks. No se dispone de datos de parametros, contexto ni licencia de posibles alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El parser de Halo comprueba nombres, tipos, opciones y rechazos en tiempo de carga, pero no carga un modelo. En una prueba de lanzamiento de 18 configuraciones aceptadas (3 pasos de entrenamiento en una GPU, fuente de datos sustituida), 7 entrenaron, 3 chocaron con limites de memoria de una tarjeta y 7 fueron rechazadas al lanzar: 5 porque la peticion pedia algo que ese modelo no puede hacer y 2 porque el LoRA no tenia modulos objetivo, algo que ninguna peticion nombra.
-- Las configuraciones omiten el marcador de respuesta de la familia (`assistant_message_template`), que la perdida por defecto de Halo necesita y que ninguna peticion nombra.
-- Alrededor de un tercio de las peticiones con ajustes no vistos siguen siendo erroneas, sobre todo configuraciones que Halo acepta pero que omiten un ajuste o eligen el valor equivocado.
-- Solo acepta peticiones en ingles y solo cubre la superficie de configuracion de Halo 1.3.0.
-- El adaptador fue elegido entre dos semillas de entrenamiento sobre el conjunto de test; las puntuaciones en el conjunto visto varian hasta 12 puntos entre semillas de entrenamiento, lo que indica sensibilidad al azar del entrenamiento.
-- Riesgo de alucinacion en claves o valores no cubiertos por el manual o los ejemplos de Halo; no hay datos sobre sesgos.
-- Sin garantias de que una configuracion aceptada por el parser produzca un entrenamiento exitoso en hardware real.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Inkling-2-Mini tiene su propia licencia, no disponible en esta informacion.
+- El parser de Halo comprueba nombres, tipos, opciones y rechazos en tiempo de carga, pero no carga un modelo: una configuracion aceptada puede fallar despues al lanzar. En la comprobacion de 18 configuraciones aceptadas, 7 entrenaron, 3 chocaron con limites de memoria de una tarjeta y 7 fueron rechazadas al lanzar.
+- Las configuraciones generadas omiten el marcador de respuesta de la familia (`assistant_message_template`), que la funcion de perdida por defecto de Halo necesita y que ninguna peticion nombra.
+- Dos rechazos de la comprobacion de lanzamiento se debieron a que el LoRA no tenia modulos objetivo, algo que ninguna peticion nombra.
+- Alrededor de un tercio de las peticiones con ajustes no vistos siguen siendo incorrectas, sobre todo configuraciones que Halo acepta pero que omiten un ajuste o eligen el valor equivocado.
+- Solo admite peticiones en ingles y la superficie de configuracion de Halo 1.3.0.
+- El adaptador se eligio como el mejor de dos semillas de entrenamiento sobre el conjunto de test, y las puntuaciones del conjunto visto varian hasta 12 puntos entre semillas; hay que esperar ruido de entrenamiento.
+- El repositorio tiene 29 descargas y 0 likes en el momento de la consulta, y no consta pipeline declarado.
+- Licencia Apache 2.0, sin restricciones adicionales documentadas para uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thestarmaker/inkling-2-mini-halo-config-writer
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Dataset de entrenamiento: https://huggingface.co/datasets/samuelshapley/halo-config-writer-data
+- Dataset: https://huggingface.co/datasets/thestarmaker/halo-config-writer-data
 - Repositorio de Halo: https://github.com/whitecircle/halo

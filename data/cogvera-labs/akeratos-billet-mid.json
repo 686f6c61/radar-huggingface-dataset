@@ -22,8 +22,8 @@
     "reproducibility",
     "text-generation",
     "en",
-    "base_model:Cogvera-Labs/Akeratos-Billet",
-    "base_model:finetune:Cogvera-Labs/Akeratos-Billet",
+    "base_model:cogvera-labs/Akeratos-Billet",
+    "base_model:finetune:cogvera-labs/Akeratos-Billet",
     "license:apache-2.0",
     "region:us"
   ],

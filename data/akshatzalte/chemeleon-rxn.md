@@ -2,88 +2,86 @@
 
 ## Resumen
 
-CheMeleon-Rxn es un codificador D-MPNN preentrenado de Chemprop que opera sobre grafos condensados de reacción (Condensed-Graph-of-Reaction, CGR). Convierte un SMILES de reacción con mapeo atómico en un embedding de reacción de 2048 dimensiones, que después se ajusta fino sobre datos de propiedades de reacción como barreras de activación, energías de reacción, rendimientos o constantes de velocidad. Lo desarrolla Akshat S. Zalte (MIT) como reentrenamiento independiente de la receta del artículo asociado, publicado en ChemRxiv en 2026.
+CheMeleon-Rxn es un codificador D-MPNN de Chemprop preentrenado sobre grafos condensados de reacción (Condensed-Graph-of-Reaction, CGR) para la predicción de propiedades de reacciones químicas. Lo desarrolla Akshat S. Zalte (MIT) como recodificación independiente de la receta del artículo "Descriptor-Based Pre-Training Improves Reaction Property Prediction" (ChemRxiv, 2026), y se distribuye bajo licencia MIT.
 
-El modelo es relevante porque traslada el paradigma de los modelos fundacionales con preentrenamiento autosupervisado al dominio de la química de reacciones, donde los datos etiquetados son escasos y caros de obtener. En lugar de entrenar desde cero con pocos cientos de reacciones, el usuario parte de un codificador ya expuesto a aproximadamente 2 millones de reacciones mapeadas y solo necesita ajustar la cabeza de predicción.
+El modelo transforma un SMILES de reacción con mapeo atómico en un embedding de reacción de 2048 dimensiones que después se afina (fine-tuning) sobre datos propios de propiedades de reacción: alturas de barrera, energías de reacción, rendimientos o constantes de velocidad. Con 8,9 M de parámetros y una arquitectura de message passing de profundidad 6, está pensado para escenarios de pocos datos (low-data regimes), donde el preentrenamiento autosupervisado sobre descriptores de Mordred aporta una ventaja estadísticamente comparable a la reportada en el artículo original.
 
-Arquitectura: `BondMessagePassing` de Chemprop 2.3.1 con agregación por media, tamaño oculto 2048 y profundidad 6, con un total de 8,9 millones de parámetros. No es un modelo de lenguaje: no genera texto ni mantiene conversaciones, sino que produce representaciones vectoriales de reacciones para regresión supervisada.
+Su relevancia radica en que traslada el paradigma de los "foundation models" de moléculas a reacciones químicas, con un checkpoint ligero (8,9 M de parámetros) que cabe en cualquier GPU y que se integra directamente en el ecosistema Chemprop 2.3.1. El corpus de preentrenamiento procede en su mayor parte de la base comercial Pistachio (NextMove Software) y, por tanto, no es redistribuible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Chemprop `BondMessagePassing` (D-MPNN) sobre grafo condensado de reacción, agregación por media |
+| Arquitectura | Chemprop 2.3.1 `BondMessagePassing` (D-MPNN) con agregación por media, profundidad 6, LeakyReLU |
 | Parametros totales | 8,9 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo sobre grafos moleculares, no sobre secuencias de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (entrada: SMILES de reacción con mapeo atómico) |
+| Longitud de contexto | no disponible (modelo de grafos, no de secuencia de texto) |
+| Tipos de cuantizacion | no disponible (checkpoint en punto flotante PyTorch, `chemeleon_rxn_mp.pt`) |
+| Idiomas soportados | no disponible (entrada: SMILES de reacción con mapeo atómico) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (`chemeleon_rxn_mp.pt`), compatible con el formato de CheMeleon (`chemeleon_mp.pt`) |
+| Formato de pesos | PyTorch (`chemeleon_rxn_mp.pt`, mismo formato que `chemeleon_mp.pt` de CheMeleon) |
 
 ## Arquitectura y entrenamiento
 
-El codificador es un D-MPNN (`BondMessagePassing`) con tamaño oculto 2048, 6 capas de paso de mensajes y activación LeakyReLU. La entrada se featuriza con `CondensedGraphOfReactionFeaturizer` en modo `REAC_DIFF`, que colapsa reactivos y productos en un único grafo y codifica la diferencia de estados como atributo de cada átomo; se conservan los hidrógenos explícitos (`keep_h=True`). La salida es un embedding de reacción de 2048 dimensiones.
+La arquitectura es un D-MPNN (Directed Message Passing Neural Network) de Chemprop 2.3.1 con `BondMessagePassing`, tamaño oculto de 2048, 6 capas de paso de mensajes y activación LeakyReLU. La entrada es un SMILES de reacción con mapeo atómico, featurizado con `CondensedGraphOfReactionFeaturizer` en modo `REAC_DIFF` y con hidrógenos explícitos (`keep_h=True`). El resultado es un embedding de reacción de 2048 dimensiones que se conecta a una cabeza de regresión durante el fine-tuning.
 
-El preentrenamiento es autosupervisado: regresión sobre descriptores de Mordred de la reacción, con el objetivo compuesto `[Σ reactivos ‖ (Σ productos − Σ reactivos)]` y enmascaramiento aleatorio del 70 % de las dianas en cada paso. El corpus consta de aproximadamente 2 millones de reacciones con mapeo atómico, extraídas principalmente de Pistachio (base de datos comercial de NextMove Software), por lo que los datos de entrenamiento no pueden publicarse; el resto proviene de conjuntos públicos. El ajuste fino debe hacerse con tasa de aprendizaje plana de 1e-4 (`init_lr = max_lr = final_lr = 1e-4`): el schedule Noam por defecto de Chemprop, que alcanza 1e-3, puede destruir los pesos preentrenados.
+El preentrenamiento es autosupervisado: regresión sobre descriptores de Mordred de la reacción en la forma `[Σ reactivos ‖ (Σ productos − Σ reactivos)]`, con el 70 % de los objetivos enmascarados aleatoriamente en cada paso. El corpus contiene aproximadamente 2 M de reacciones con mapeo atómico, procedentes en su mayoría de Pistachio (base comercial de NextMove Software) y del resto de conjuntos públicos de reacciones. El checkpoint distribuido aquí es un reentrenamiento independiente realizado en MIT bajo su propia licencia de Pistachio, con rendimiento aguas abajo estadísticamente comparable al del artículo.
 
 ## Capacidades
 
-- Generación de embeddings de reacción de 2048 dimensiones a partir de SMILES con mapeo atómico.
-- Regresión de propiedades de reacción tras ajuste fino: barreras de activación, energías de reacción, rendimientos, constantes de velocidad y otras magnitudes escalares.
-- Aprendizaje en regímenes de pocos datos gracias al preentrenamiento sobre ~2 M de reacciones.
-- Integración nativa con el ecosistema Chemprop 2.3.1 (`MPNN`, `ReactionDatapoint`, `ReactionDataset`, escalado de dianas).
-- No soporta tool calling, agentes, razonamiento multi-step ni generación de texto.
-- No dispone de capacidades multilingües, visión ni audio.
+- Codificación de reacciones químicas: convierte un SMILES de reacción con mapeo atómico en un embedding de 2048 dimensiones.
+- Predicción de propiedades de reacción tras fine-tuning: alturas de barrera, energías de reacción, rendimientos, constantes de velocidad y otras propiedades escalares.
+- Aprendizaje en régimen de pocos datos: el preentrenamiento sobre descriptores reduce la dependencia de grandes conjuntos etiquetados.
+- Integración nativa con Chemprop 2.3.1 (`ReactionDatapoint`, `ReactionDataset`, `MPNN`).
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, ni razonamiento multi-turno, ni capacidades multilingües.
+- No incluye modo de razonamiento (thinking) ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Predicción de barreras de activación: ajuste fino sobre un conjunto propio de reacciones elementales para estimar energías de activación y acelerar el cribado de rutas en química computacional.
-- Predicción de rendimientos de reacción: entrenamiento con datos de laboratorio para priorizar condiciones experimentales antes de ejecutar la síntesis.
-- Estimación de energías de reacción: regresión sobre diferencias energéticas entre reactivos y productos para filtrar candidatos termodinámicamente viables.
-- Predicción de constantes de velocidad: ajuste sobre cinéticas medidas para alimentar modelos cinéticos detallados en ingeniería de reacciones.
-- Cribado virtual de reacciones en descubrimiento de fármacos: uso del embedding como representación previa en pipelines de selección de transformaciones sintéticas.
-- Modelado de química medioambiental y atmosférica: predicción de rutas de degradación y velocidades de reacción en fase gas o acuosa, aprovechando el preentrenamiento sobre reacciones diversas.
-- Punto de partida para modelos de propiedad de reacción en entornos con pocos datos etiquetados, donde entrenar desde cero con un D-MPNN ofrece un rendimiento inferior.
+- Predicción de alturas de barrera en catálisis: se afina el encoder con un conjunto propio de energías de activación calculadas por DFT y se usa para priorizar candidatos antes de cálculos costosos.
+- Estimación de energías de reacción para cribado de vías sintéticas: el embedding de 2048 dimensiones permite entrenar cabezas de regresión con cientos de reacciones etiquetadas.
+- Predicción de rendimientos en química de flujo: útil para optimización de condiciones con datos experimentales escasos, aprovechando el preentrenamiento sobre ~2 M de reacciones.
+- Modelado de constantes de velocidad en cinética química: regresión sobre datos experimentales o calculados para alimentar modelos cinéticos detallados.
+- Priorización en descubrimiento de reacciones: ordenar grandes librerías de reacciones propuestas por probabilidad de ser favorables antes de validación experimental.
+- Investigación metodológica en ML para química: punto de partida reproducible (licencia MIT, código público) para estudiar transferencia desde descriptores clásicos a propiedades de reacción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que el rendimiento aguas abajo es estadísticamente comparable al reportado en el artículo asociado, sin cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que el rendimiento aguas abajo de este checkpoint es estadísticamente comparable al reportado en el artículo de ChemRxiv, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB con los 8,9 M de parámetros en fp32; el cuello de botella es el tamaño del lote y la longitud de las reacciones, no el modelo.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema.
-- Cabe holgadamente en GPU de consumo, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: Chemprop 2.3.1 con PyTorch; no aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB; el modelo tiene 8,9 M de parámetros y el checkpoint en punto flotante ocupa del orden de decenas de MB.
+- GPU recomendadas: cualquier GPU con soporte CUDA, incluidas GTX 1060, RTX 3060, RTX 4090, A100 o H100; el modelo no requiere GPU de gama alta.
+- Cabe holgadamente en GPU de consumo y también puede ejecutarse en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: carga directa con PyTorch y Chemprop 2.3.1 (`torch.load` del checkpoint y `nn.BondMessagePassing`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Entrada | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CheMeleon-Rxn | 8,9 M | SMILES de reacción mapeado (CGR) | no aplica | MIT | Hugging Face |
-| CheMeleon (Burns et al., 2026) | no disponible | SMILES molecular | no aplica | no disponible | Hugging Face / código |
-| D-MPNN de Chemprop entrenado desde cero | configurable | SMILES molecular o de reacción | no aplica | MIT (Chemprop) | Código abierto |
-| Modelos de lenguaje químico (p. ej. basados en transformers sobre SMILES) | cientos de millones a miles de millones | texto/SMILES | miles de tokens | variable | variable |
+| CheMeleon-Rxn | 8,9 M | SMILES de reacción con mapeo atómico (CGR, `REAC_DIFF`) | no aplica | MIT | Hugging Face, código en GitHub |
+| CheMeleon (moléculas) | no disponible | SMILES de molécula | no aplica | no disponible | Hugging Face |
+| Chemprop D-MPNN desde cero | variable | SMILES de reacción o molécula | no aplica | MIT (Chemprop) | PyPI / GitHub |
 
-La comparación con modelos de lenguaje químico no es directa: CheMeleon-Rxn no genera secuencias, solo produce embeddings para regresión. Frente a un D-MPNN entrenado desde cero, la ventaja es el preentrenamiento sobre ~2 M de reacciones; frente a CheMeleon original, la diferencia es que aquí el grafo es de reacción (CGR) en lugar de molecular.
+CheMeleon-Rxn se distingue de CheMeleon por operar sobre reacciones (grafos condensados de reacción) en lugar de moléculas individuales, y de un Chemprop entrenado desde cero por incorporar preentrenamiento autosupervisado sobre ~2 M de reacciones, lo que mejora el rendimiento en regímenes de pocos datos según el artículo asociado.
 
 ## Limitaciones y advertencias
 
-- Las reacciones deben estar con mapeo atómico; sin mapeo el modelo no puede procesarlas correctamente.
+- Las reacciones deben estar con mapeadas atómicamente; sin mapeo atómico el modelo no es aplicable.
 - La featurización debe coincidir exactamente con la del preentrenamiento: modo `REAC_DIFF` y `keep_h=True`.
-- El ajuste fino con el schedule Noam por defecto de Chemprop puede destruir los pesos preentrenados; es obligatorio usar tasa plana de 1e-4.
-- Los datos de preentrenamiento no son públicos (Pistachio es comercial), lo que limita la reproducibilidad completa y la auditoría del corpus.
-- Riesgo de sesgo hacia la distribución de reacciones de Pistachio: el rendimiento puede degradarse en clases de reacción poco representadas.
-- Riesgo de alucinación en el sentido de predicciones fuera de dominio sin señal de incertidumbre calibrada; conviene validar con conjuntos de test representativos.
-- Licencia MIT para el checkpoint, pero la licencia de los datos subyacentes (Pistachio) no se transfiere; revisar términos antes de uso comercial en dominios sensibles.
-- No es un modelo de propósito general: no responde preguntas, no genera texto y no debe presentarse como asistente conversacional.
+- El fine-tuning debe hacerse con tasa de aprendizaje plana de 1e-4 (`init_lr = max_lr = final_lr = 1e-4`); el schedule Noam por defecto de Chemprop puede destruir los pesos preentrenados.
+- Los datos de preentrenamiento provienen en su mayoría de Pistachio (base comercial) y no se redistribuyen; esto puede afectar a la reproducibilidad completa del entrenamiento.
+- Riesgo de alucinación en el sentido de extrapolación fuera de la distribución química del corpus de preentrenamiento: predicciones poco fiables para clases de reacción poco representadas.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia MIT del checkpoint no exime de las restricciones de la licencia de Pistachio sobre los datos de entrenamiento originales.
+- El modelo no es un modelo de lenguaje: no debe usarse para generación de texto, agentes ni tareas fuera de la predicción de propiedades de reacción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/akshatzalte/chemeleon-rxn
 - Código: https://github.com/MSDLLCpapers/chemeleon-rxn
-- Artículo: https://chemrxiv.org/doi/full/10.26434/chemrxiv.15008692
-- DOI: https://doi.org/10.26434/chemrxiv.15008692
-- Artículo de CheMeleon: https://doi.org/10.1021/acs.jcim.6c01546
+- Artículo (ChemRxiv): https://chemrxiv.org/doi/full/10.26434/chemrxiv.15008692/v1
+- Zenodo: https://doi.org/10.5281/zenodo.23923145
+- Artículo de CheMeleon (J. Chem. Inf. Model.): https://doi.org/10.1021/acs.jcim.6c01546

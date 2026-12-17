@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/Qwen4-35B-A3B-Uncensored",
   "created_at": "2026-12-11T07:41:51.000Z",
-  "updated_at": "2026-12-15T05:16:21.000Z",
+  "updated_at": "2026-12-16T12:04:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "GCSA-AiLab/Qwen4-35B-A3B-Uncensored-Archive",
+  "renamed_at": "2026-12-17T04:23:39.048Z",
   "benchmarks": [],
   "sources": []
 }

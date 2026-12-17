@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "CrisC4/vit-frijol",
+  "slug": "crisc4-vit-frijol",
+  "author": "CrisC4",
+  "url": "https://huggingface.co/CrisC4/vit-frijol",
+  "created_at": "2026-12-16T22:33:10.000Z",
+  "updated_at": "2026-12-16T22:40:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "vit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 85800963,
+  "parameters_human": "85.8M",
+  "storage_bytes": 343227052,
+  "storage_human": "343 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

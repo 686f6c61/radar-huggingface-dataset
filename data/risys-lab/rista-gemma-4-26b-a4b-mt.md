@@ -2,96 +2,100 @@
 
 ## Resumen
 
-RISTA-Gemma-4-26B-A4B-MT es un checkpoint intermedio del pipeline de entrenamiento RISTA, desarrollado por RISys-Lab (Khalifa University, Emiratos Árabes Unidos) sobre el modelo base google/gemma-4-26B-A4B-it. Se trata de la etapa de mid-training (MT) de un ajuste fino en cuatro fases orientado a inteligencia de amenazas ciberneticas (cyber threat intelligence, CTI). El modelo se publica exclusivamente para investigacion sobre las distintas etapas del entrenamiento; para uso aplicado el autor remite al modelo final RISTA-Gemma-4-26B-A4B.
+RISTA-Gemma-4-26B-A4B-MT es un checkpoint intermedio de la pipeline de ajuste fino RISTA, desarrollado por RISys-Lab (Khalifa University, EAU) sobre el modelo base google/gemma-4-26B-A4B-it. Corresponde a la etapa de mid-training (MT) de un proceso de cuatro fases (MT, SFT1, SFT2 y RL con GRPO) orientado a ciberseguridad y cyber threat intelligence (CTI). El modelo tiene 25.805.936.206 parámetros totales segun los metadatos del Hub, con arquitectura MoE (la nomenclatura A4B indica 4B parámetros activos) y una ventana de contexto no disponible en la informacion proporcionada.
 
-El modelo conserva la arquitectura, el tokenizer y la plantilla de chat del release RISTA, lo que implica que la plantilla activa el modo de razonamiento (thinking) por defecto. Los pesos se distribuyen en bfloat16 y el repositorio ocupa 51,6 GB, con 25.805.936.206 parametros totales segun los metadatos del Hub (arquitectura MoE con parametros activos, segun la nomenclatura A4B del modelo base).
+El checkpoint se publica exclusivamente para investigacion sobre las etapas de entrenamiento; el autor recomienda usar la version final RISTA-Gemma-4-26B-A4B para aplicaciones. En esta fase MT el modelo ha visto texto del dominio CTI junto con datos generales de replay (591.333 filas de chat, 1 epoca), todo con thinking desactivado, pero sin entrenamiento especifico de respuestas ni de trazas de razonamiento. Los pesos estan en bfloat16 y el repo ocupa 51,6 GB.
 
-La relevancia de esta publicacion es metodologica: permite inspeccionar que ocurre tras una primera fase de adaptacion al dominio CTI (591.333 filas de chat, 1 epoca) antes de cualquier entrenamiento supervisado especifico de tarea o de razonamiento. El autor advierte que en esta etapa las habilidades generales estan muy por debajo del modelo base y que el modelo suele dejar la respuesta final dentro del texto de razonamiento.
+Su relevancia es doble: por un lado, documenta de forma transparente el efecto de cada etapa de post-entrenamiento en un modelo de razonamiento; por otro, pone a disposicion publica los datasets de todas las fases (RISys-Lab/RISTA-Datasets) y un benchmark propio (RISys-Lab/RISTA-Benchmark).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (herencia de google/gemma-4-26B-A4B-it) |
-| Parametros totales | 25.805.936.206 |
-| Parametros activos | no disponible (la nomenclatura A4B del modelo base sugiere aproximadamente 4B activos, sin confirmacion en la informacion proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0, con la pagina de licencia de Gemma 4 como referencia |
+| Arquitectura | MoE derivada de Gemma 4 (nomenclatura A4B: 4B parametros activos); detalles internos no disponibles |
+| Parametros totales | 25.805.936.206 (segun metadatos del Hub) |
+| Parametros activos | 4B (segun la nomenclatura A4B del nombre del modelo) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0, con la pagina de licencia de Gemma 4 como referencia |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-26B-A4B-it, un transformer con mezcla de expertos segun la nomenclatura del modelo base, y aplica un ajuste fino completo (full fine-tuning) sobre texto en cuatro etapas. La etapa MT, que es la que se publica aqui, consiste en mid-training sobre texto del dominio CTI mas datos generales de replay: 591.333 filas de chat, 1 epoca, todas con thinking desactivado. No incluye entrenamiento de respuestas especificas de tarea ni trazas de razonamiento.
+El modelo parte de google/gemma-4-26B-A4B-it y se ajusta con fine-tuning completo sobre texto en cuatro etapas secuenciales: MT (mid-training sobre texto CTI mas replay general, 591.333 filas de chat, 1 epoca), SFT1 (301.203 filas de respuestas CTI cortas y directas con thinking desactivado, 1 epoca), SFT2 (92.500 filas con trazas de razonamiento, 2 epocas) y RL con GRPO y recompensas verificables (200 pasos). Este checkpoint corresponde unicamente a la primera etapa, MT, por lo que no ha recibido entrenamiento especifico de respuestas ni de razonamiento.
 
-Las etapas posteriores del pipeline, documentadas pero no incluidas en este checkpoint, son: SFT1 (301.203 filas de respuestas CTI cortas y directas, thinking off, 1 epoca), SFT2 (92.500 filas con trazas de razonamiento, 2 epocas) y RL con GRPO y recompensas verificables (200 pasos), que da lugar al modelo final RISTA. El entrenamiento se realizo con Halo 1.3.0 en el marco de la competicion White Circle Halo, track ft-gemma. Los pesos se distribuyen en bfloat16 y la plantilla de chat activa thinking por defecto.
+El entrenamiento se realizo con la herramienta Halo 1.3.0 en el marco de la competicion White Circle Halo (track ft-gemma). La plantilla de chat y el tokenizador son los de la release RISTA y activan thinking por defecto; los ajustes de muestreo recomendados son temperature 1.0, top_p 0.95 y top_k 64. No se dispone de informacion sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) en la documentacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles sobre dominio de ciberseguridad e inteligencia de amenazas.
-- Procesamiento de entrada imagen-texto (pipeline image-text-to-text heredado del modelo base), aunque el ajuste se realizo solo sobre texto.
-- Modo de razonamiento (thinking) activado por defecto por la plantilla de chat, si bien en esta etapa el modelo no ha sido entrenado para producir respuestas finales separadas del razonamiento.
-- Capacidad de continuar el pipeline de entrenamiento: sirve como punto de partida para las etapas SFT1, SFT2 y RL.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Generacion de texto conversacional en ingles con la plantilla de chat de Gemma 4.
+- Exposicion a texto del dominio de ciberseguridad y cyber threat intelligence (CTI) tras la fase de mid-training, aunque sin entrenamiento de tareas concretas.
+- Capacidad multimodal heredada del modelo base: el pipeline declarado es image-text-to-text, con entrada de imagen y texto.
+- Modo thinking activado por defecto en la plantilla de chat, aunque en esta etapa el modelo no ha sido entrenado para producir respuestas finales tras el razonamiento.
+- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Investigacion sobre etapas de entrenamiento: comparar el comportamiento del checkpoint MT con el modelo base y con las etapas SFT1, SFT2 y RL para aislar el efecto de cada fase sobre el dominio CTI.
-- Analisis de olvido catastrofico: el autor reporta una caida de habilidades generales (media general 76,0 frente a 91,9 del base Gemma con thinking activado) que puede estudiarse como caso de degradacion inducida por mid-training.
-- Estudio de extraccion de respuestas en modelos con razonamiento: dado que el modelo deja la respuesta final dentro del texto de razonamiento, sirve para disenar y evaluar tecnicas de parsing y extraccion.
-- Reproduccion de pipelines de ajuste fino completo: el checkpoint permite reanudar el entrenamiento desde la etapa MT con los mismos datos y hiperparametros documentados.
-- Generacion de texto de dominio CTI para tareas auxiliares de anotacion o aumento de datos, con supervision humana y asumiendo calidad inferior a la del modelo final.
-- Evaluacion comparativa de checkpoints intermedios en benchmarks publicos de CTI (CTI-15), donde el modelo obtiene 60,3 frente a 63,1 del base y 70,5 del RISTA final.
+- Investigacion sobre etapas de post-entrenamiento: el checkpoint permite aislar el efecto de la fase de mid-training frente a las fases SFT y RL, comparando el mismo modelo en cada etapa con el mismo harness de evaluacion.
+- Analisis de dominio CTI en modo exploratorio: el modelo ha visto texto de ciberseguridad y puede servir para estudiar como se distribuye esa informacion en los pesos antes de aplicar SFT, util para disenar datasets de la siguiente fase.
+- Reproduccion de la pipeline RISTA: al estar publicos los datasets de todas las etapas (RISys-Lab/RISTA-Datasets) y el codigo en GitHub, el checkpoint sirve como punto de partida verificable para replicar o modificar el mid-training.
+- Evaluacion de extraccion de respuestas con thinking: dado que el modelo tiende a dejar la respuesta final dentro del texto de razonamiento, es un caso de estudio practico para desarrollar parsers y harness de evaluacion robustos.
+- Base para experimentos de replay general: permite medir cuanto del conocimiento general del modelo base sobrevive tras el mid-training en dominio (media general reportada de 76,0 frente a 91,9 del base de Gemma con thinking activado).
+- Referencia para la competicion Halo: el checkpoint se entreno con Halo 1.3.0 para el track ft-gemma, por lo que es util para participantes que quieran comparar configuraciones de entrenamiento dentro de ese marco.
+- No se recomienda para aplicaciones en produccion: el autor indica explicitamente que para uso aplicado se utilice el modelo final RISys-Lab/RISTA-Gemma-4-26B-A4B.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los del autor, medidos con su propio harness y con thinking activado:
+Los unicos datos publicados en la model card corresponden a evaluaciones propias del autor con su harness y tres semillas:
 
-| Benchmark | RISTA-Gemma-4-26B-A4B-MT | Gemma 4 26B-A4B-it (base) | RISTA (final) |
+| Evaluacion | RISTA-Gemma-4-26B-A4B-MT | Gemma 4 26B-A4B-it (base) | RISTA (final) |
 |---|---|---|---|
-| CTI-15 (peso equitativo) | 60,3 | 63,1 | 70,5 |
-| Media general (harness del autor, 3 semillas) | 76,0 | 91,9 | no disponible |
+| Media general (thinking on) | 76,0 | 91,9 | No disponible en esta ficha |
+| CTI-15 (thinking on, peso igual) | 60,3 | 63,1 | 70,5 |
 
-El autor senala que la media general del checkpoint MT esta parcialmente penalizada por el problema de extraccion de respuestas (respuestas vacias o parciales cuando thinking esta activo). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor advierte que la media general de 76,0 esta parcialmente infravalorada porque, con thinking activado, el checkpoint suele dejar la respuesta final dentro del texto de razonamiento y devolver una respuesta vacia o parcial.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 52 GB solo para pesos, mas memoria para cache KV y activaciones; se recomienda un minimo de 80 GB para inferencia comoda.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para bfloat16. Para cuantizacion a 8 bits o 4 bits serian necesarias aproximadamente 26 GB o 13 GB respectivamente, aunque el autor no publica pesos cuantizados.
-- GPU de consumo: no cabe en GPU de consumo de 24 GB en bfloat16; seria viable en 4 bits en tarjetas de 24 GB (RTX 4090, RTX 3090) si se generan cuantizaciones propias, sin soporte oficial documentado.
-- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan documentados para este checkpoint.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita en la documentacion. Como referencia orientativa a partir de los 25,8B parametros totales en bfloat16 (unos 51,6 GB de pesos), la inferencia completa requiere del orden de 60 GB o mas de VRAM; con cuantizacion a 8 bits rondaria los 26-30 GB y a 4 bits los 14-18 GB, aunque el modelo no publica cuantizaciones oficiales.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, encaja en GPUs de datacenter como A100 80 GB o H100, o en configuraciones multi-GPU.
+- Cabe en GPU de consumo: no disponible de forma confirmada; con cuantizacion agresiva a 4 bits podria ser viable en GPUs de 24 GB, pero no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles (tag endpoints_compatible). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CTI-15 | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento CTI-15 | Licencia | Estado |
 |---|---|---|---|---|---|
-| RISTA-Gemma-4-26B-A4B-MT | 25,8B totales (MoE) | no disponible | 60,3 | apache-2.0 (licencia Gemma 4) | Checkpoint intermedio |
-| RISTA-Gemma-4-26B-A4B | 25,8B totales (MoE) | no disponible | 70,5 | apache-2.0 (licencia Gemma 4) | Modelo final recomendado |
-| google/gemma-4-26B-A4B-it | 25,8B totales (MoE) | no disponible | 63,1 | licencia Gemma 4 | Modelo base generalista |
+| RISTA-Gemma-4-26B-A4B-MT | 25,8B totales / 4B activos | No disponible | 60,3 | Apache 2.0 (Gemma 4) | Checkpoint intermedio |
+| google/gemma-4-26B-A4B-it | 25,8B totales / 4B activos | No disponible | 63,1 | Apache 2.0 (Gemma 4) | Modelo base |
+| RISys-Lab/RISTA-Gemma-4-26B-A4B | 25,8B totales / 4B activos | No disponible | 70,5 | Apache 2.0 (Gemma 4) | Modelo final recomendado |
 
-No se dispone de datos de otros modelos especializados en CTI en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Con thinking activado, el checkpoint a menudo deja la respuesta final dentro del texto de razonamiento y devuelve una respuesta vacia o parcial; la extraccion basada solo en la respuesta subestima su rendimiento.
-- Las habilidades generales estan muy por debajo del modelo base en esta etapa (media general 76,0 frente a 91,9), y solo las etapas posteriores las recuperan.
-- El rendimiento en CTI-15 es inferior tanto al modelo base (60,3 frente a 63,1) como al modelo final RISTA (70,5).
-- No ha recibido entrenamiento supervisado de tareas ni de razonamiento, por lo que no debe usarse en produccion.
-- Idioma limitado al ingles.
-- Riesgo de alucinacion en contenido de ciberseguridad no cuantificado en la informacion disponible.
-- Licencia: derivado de Gemma 4, distribuido bajo Apache 2.0 con la pagina de licencia de Gemma 4 como referencia; conviene revisar los terminos de uso comercial de dicha licencia antes de cualquier explotacion.
-- El autor recomienda explicitamente usar el modelo final RISTA-Gemma-4-26B-A4B para aplicaciones.
+- Con thinking activado, el checkpoint deja a menudo la respuesta final dentro del texto de razonamiento y devuelve una respuesta vacia o parcial; extraer la respuesta solo del campo de respuesta subestima su rendimiento real.
+- Las habilidades generales estan muy por debajo del modelo base en esta etapa (media general 76,0 frente a 91,9 con thinking activado en el harness del autor), en parte por el punto anterior; las etapas posteriores las recuperan.
+- En benchmarks publicos de CTI con thinking activado (CTI-15, peso igual) obtiene 60,3, por debajo del base (63,1) y del modelo final RISTA (70,5).
+- Es un checkpoint intermedio de investigacion: el autor recomienda usar RISys-Lab/RISTA-Gemma-4-26B-A4B para aplicaciones.
+- Idioma limitado al ingles segun los metadatos; no se documentan capacidades multilingues.
+- Riesgo de alucinacion y sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 con la pagina de licencia de Gemma 4 como referencia; conviene revisar los terminos de esa pagina antes de uso comercial.
+- No se han publicado cuantizaciones oficiales ni guias de despliegue en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RISys-Lab/RISTA-Gemma-4-26B-A4B-MT
 - Modelo final RISTA (recomendado): https://huggingface.co/RISys-Lab/RISTA-Gemma-4-26B-A4B
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Datasets (en preparacion): https://huggingface.co/datasets/RISys-Lab/RISTA-Datasets
+- Paper o writeup: https://rista-cyber-threat-intelligence.lovable.app
+- Codigo: https://github.com/RISys-Lab/RISTA
+- Rama de la competicion Halo: https://github.com/naufalso/halo/tree/ft-gemma
+- Coleccion RISTA: https://huggingface.co/collections/RISys-Lab/rista-robust-intelligence-security-threat-analysis
+- Datasets: https://huggingface.co/datasets/RISys-Lab/RISTA-Datasets
+- Benchmark: https://huggingface.co/datasets/RISys-Lab/RISTA-Benchmark
 - Competicion White Circle Halo: https://whitecircle.com/halo/competition
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Perfil del autor principal: https://github.com/naufalso

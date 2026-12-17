@@ -2,87 +2,91 @@
 
 ## Resumen
 
-MAS-BIT es un sistema multiagente para decodificación end-to-end de cerebro a texto (brain-to-text), desarrollado por XinjieZhang. Decodifica frases a partir de actividad neuronal intracortical empleando tres agentes de lenguaje que comparten el decodificador de texto Qwen3-ASR-1.7B: un *experto neuronal* que lee representaciones continuas del encoder, un *experto fonético* que lee posteriores de fonemas y un *árbitro* que combina sus mensajes latentes con evidencia neuronal directa para producir la frase final.
+MAS-BIT es un sistema multiagente para decodificacion end-to-end de actividad neuronal intracortical a texto (brain-to-text). Lo desarrolla un equipo academico encabezado por Xinjie Zhang (con Nima Mesgarani entre los coautores) y se apoya en el decodificador de texto Qwen3-ASR-1.7B como base congelada, sobre el que se anaden adaptadores LoRA y modulos especificos de dominio neuronal.
 
-El modelo se entrena de forma conjunta sobre los participantes T12 (Brain-to-Text '24) y T15 (Brain-to-Text '25) y decodifica de forma greedy, sin léxico, sin modelo de n-gramas ni reranker externo de lenguaje. El checkpoint liberado (184 MB) contiene únicamente los encoders neuronales, los readouts de fonemas, el proyector neuronal, los embeddings de fonema y de rol, y los adaptadores LoRA de los tres agentes; los pesos de Qwen3-ASR-1.7B se descargan por separado.
+El sistema emplea tres agentes que comparten ese decodificador: un experto neuronal que lee representaciones continuas del encoder, un experto fonetico que lee posteriores de fonemas y un arbitro que combina los mensajes latentes de ambos con evidencia neuronal directa para producir la frase final. Un unico modelo se entrena conjuntamente sobre los participantes T12 (Brain-to-Text '24) y T15 (Brain-to-Text '25), y decodifica de forma greedy sin lexico, sin modelo n-gram ni reranker externo.
 
-Es relevante porque demuestra que un sistema multiagente ligero, apoyado en un decodificador ASR de 1.7B parámetros, puede alcanzar tasas de error de palabra (WER) por debajo del 4 % en el benchmark Brain-to-Text '25 sin depender de modelos de lenguaje externos, un resultado competitivo en el estado del arte de interfaces cerebro-computadora (BCI) para habla.
+Su relevancia radica en que demuestra que un sistema multiagente con un backbone de reconocimiento de voz de 1.7B parametros puede alcanzar tasas de error de palabra (WER) del 6.929% en Brain-to-Text '24 y del 3.606%/3.892% (publico/privado) en Brain-to-Text '25, sin depender de componentes externos de lenguaje. El repositorio publicado solo contiene los pesos especificos del sistema (184 MB el checkpoint y 61 MB los pesos de inicializacion), no los pesos de Qwen3-ASR-1.7B.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema multiagente sobre decodificador transformer Qwen3-ASR-1.7B con adaptadores LoRA; encoders neuronales y readouts de fonemas propios |
-| Parámetros totales | No disponible (checkpoint liberado de 184 MB; el decodificador base Qwen3-ASR-1.7B se descarga aparte) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Sistema multiagente sobre decodificador Qwen3-ASR-1.7B con LoRA; incluye encoders neuronales, readouts de fonemas, proyector neuronal y embeddings de fonema y de rol |
+| Parametros totales | No disponible (el checkpoint publicado pesa 184 MB; el backbone Qwen3-ASR-1.7B se descarga por separado) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el checkpoint se publica en safetensors; inferencia en precisión simple según la model card) |
-| Idiomas soportados | No disponible (los benchmarks Brain-to-Text son en inglés, pero no se declara formalmente) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`mas_bit.safetensors`, 184 MB; `init.safetensors`, 61 MB) |
+| Formato de pesos | safetensors (`mas_bit.safetensors` de 184 MB e `init.safetensors` de 61 MB) |
 
 ## Arquitectura y entrenamiento
 
-MAS-BIT es un sistema multiagente compuesto por tres agentes que comparten el decodificador de texto Qwen3-ASR-1.7B mediante adaptadores LoRA. El *experto neuronal* consume representaciones continuas del encoder neuronal; el *experto fonético* consume posteriores de fonemas; y el *árbitro* integra los mensajes latentes de ambos junto con evidencia neuronal directa para generar la frase. El checkpoint incluye encoders neuronales, readouts de fonemas, un proyector neuronal, embeddings de fonema y de rol, y los LoRA de los tres agentes.
+MAS-BIT es un sistema multiagente construido sobre el decodificador de texto de Qwen3-ASR-1.7B. Tres agentes comparten ese decodificador: un experto neuronal que consume representaciones continuas del encoder, un experto fonetico que consume posteriores de fonemas y un arbitro que fusiona los mensajes latentes de ambos agentes con evidencia neuronal directa para generar la frase. El checkpoint liberado incluye los encoders neuronales, los readouts de fonemas, el proyector neuronal, los embeddings de fonema y de rol, y los adaptadores LoRA de los tres agentes. Los pesos de Qwen3-ASR-1.7B no se distribuyen en este repositorio y deben descargarse del repositorio oficial de Qwen.
 
-El entrenamiento se realiza de forma conjunta sobre dos participantes de interfaces intracorticales: T12 (Brain-to-Text '24) y T15 (Brain-to-Text '25). El fichero `init.safetensors` contiene los pesos iniciales del entrenamiento, correspondientes a los encoders neuronales y readouts de fonemas de los checkpoints BIT liberados de T12 y T15. La decodificación es greedy y prescinde de léxico, modelo de n-gramas y reranker externo de lenguaje, lo que constituye la innovación principal frente a pipelines clásicos de decodificación de habla desde señales neuronales. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
+El entrenamiento es conjunto sobre los participantes T12 (Brain-to-Text '24) y T15 (Brain-to-Text '25) con un unico modelo. La decodificacion es greedy y en precision simple, sin lexico, sin modelo n-gram y sin reranker de lenguaje externo, lo que constituye la principal innovacion tecnica declarada: el sistema obtiene resultados competitivos sin los componentes de post-procesado linguistico habituales en decodificacion neuronal. El archivo `init.safetensors` contiene los pesos iniciales del entrenamiento (encoders neuronales y readouts de fonemas de los checkpoints BIT liberados de T12 y T15). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Decodificación de frases completas a partir de actividad neuronal intracortical (brain-to-text).
-- Decodificación sin léxico, sin modelo de n-gramas y sin reranker externo de lenguaje.
-- Decodificación greedy en precisión simple.
-- Integración multiagente con roles diferenciados (experto neuronal, experto fonético, árbitro).
-- Entrenamiento conjunto multi-participante (T12 y T15).
-- No se documentan capacidades de tool calling, agentes de propósito general, visión, audio ni modo de razonamiento extendido.
-- Capacidades multilingües: no disponibles.
+- Decodificacion de actividad neuronal intracortical a texto (brain-to-text) de forma end-to-end.
+- Tres roles especializados coordinados: experto neuronal, experto fonetico y arbitro.
+- Decodificacion greedy sin lexico, sin modelo n-gram y sin reranker externo.
+- Entrenamiento conjunto multi-participante (T12 y T15) en un unico modelo.
+- Generacion de salidas en los formatos de submission de los benchmarks Brain-to-Text '24 y Brain-to-Text '25.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (el termino "multiagente" se refiere a la arquitectura interna de decodificacion, no a agentes conversacionales).
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Decodificación de habla asistida para personas con parálisis severa: el sistema traduce la actividad intracortical en texto, permitiendo comunicación escrita a usuarios con implantes de electrocorticografía o arrays intracorticales, aprovechando que decodifica sin léxico ni reranker externo.
-- Investigación en neuroprótesis del habla: sirve como línea base reproducible para comparar arquitecturas multiagente frente a pipelines con modelo de lenguaje externo, usando los formatos de submission de Brain-to-Text '24 y '25.
-- Evaluación de generalización entre participantes: al entrenarse conjuntamente sobre T12 y T15, permite estudiar la transferencia de representaciones neuronales entre sujetos y sesiones.
-- Desarrollo de decodificadores de fonemas: los readouts de fonemas y el experto fonético pueden reutilizarse como componente en sistemas que necesiten posteriores fonéticos a partir de señal neuronal.
-- Reproducción de resultados académicos: el script `eval.py` genera directamente `t12_holdout.txt` y `t15_holdout.csv`, los formatos de submission de ambos benchmarks, facilitando la verificación independiente del WER publicado.
-- Integración en pipelines de investigación BCI: el checkpoint ligero (184 MB) más el decodificador Qwen3-ASR-1.7B permite desplegar el sistema en entornos de laboratorio con recursos moderados frente a modelos de lenguaje de mayor tamaño.
+- Decodificacion de habla intentada en interfaces cerebro-computador: el modelo convierte actividad neuronal intracortical en frases, lo que permite a personas con perdida del habla recuperar comunicacion mediante un sistema que no depende de un lexico ni de un modelo de lenguaje externo.
+- Investigacion en neuroprotesis del habla: sirve como linea base reproducible para comparar arquitecturas de decodificacion neuronal sobre los benchmarks Brain-to-Text '24 y '25, con WER de referencia del 6.929% y del 3.606%/3.892%.
+- Evaluacion de sistemas multiagente en dominios cientificos: el diseno de tres agentes con un arbitro que fusiona evidencia heterogenea (representaciones continuas y posteriores de fonemas) es un caso de estudio para arquitecturas de fusion de modalidades.
+- Reproduccion de resultados academicos: el repositorio incluye script de evaluacion (`eval.py`) y formatos de submission, lo que facilita replicar los numeros publicados en el paper arXiv:2611.29457.
+- Desarrollo de pipelines de decodificacion sin post-procesado linguistico: util en entornos donde no se puede desplegar un modelo de lenguaje externo por restricciones de latencia, privacidad o recursos, ya que el sistema decodifica de forma greedy y autocontenida.
+- Punto de partida para fine-tuning en nuevos participantes: el archivo `init.safetensors` permite inicializar el entrenamiento con los encoders y readouts de los checkpoints BIT de T12 y T15, facilitando adaptaciones a nuevos sujetos o datasets.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (WER en holdout, decodificación greedy en precisión simple):
+Resultados publicados en la model card (WER en holdout, decodificacion greedy en precision simple):
 
 | Benchmark | Holdout WER |
 |---|---|
-| Brain-to-Text '24 (T12) | 6,929 % |
-| Brain-to-Text '25 (T15), leaderboard público | 3,606 % |
-| Brain-to-Text '25 (T15), leaderboard privado | 3,892 % |
+| Brain-to-Text '24 (T12) | 6.929% |
+| Brain-to-Text '25 (T15), leaderboard publico | 3.606% |
+| Brain-to-Text '25 (T15), leaderboard privado | 3.892% |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado en la informacion disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) ni comparativas numericas con otros sistemas de decodificacion neuronal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint propio ocupa 184 MB y requiere además cargar Qwen3-ASR-1.7B, por lo que el consumo vendrá dominado por el decodificador base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tamaño del decodificador base (1.7B) es plausible en GPUs de consumo con memoria suficiente, pero no se confirma en la información proporcionada.
-- Opciones de despliegue: el repositorio de código oficial (`eval.py`) con el entorno propio, la carpeta de datos y `weights/Qwen3-ASR-1.7B`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El checkpoint especifico pesa 184 MB, pero la inferencia requiere ademas los pesos de Qwen3-ASR-1.7B (backbone de 1.7B parametros), por lo que el consumo real dependera de la precision y del backend empleado.
+- GPU recomendadas: no disponible. Por el tamano del backbone (1.7B), es razonable esperar que quepa en GPU de consumo, pero la informacion proporcionada no confirma requisitos minimos ni modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: el flujo documentado usa `hf download` para obtener el checkpoint y `python eval.py --eval_split holdout` desde el repositorio de codigo; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de decodificación brain-to-text con los que contrastar parámetros, contexto, rendimiento o licencia.
+No se han proporcionado datos de modelos comparables en la informacion disponible. La model card solo reporta resultados frente a los benchmarks Brain-to-Text '24 y '25, sin tablas comparativas con otros sistemas de decodificacion neuronal. El unico punto de referencia estructural es el backbone Qwen/Qwen3-ASR-1.7B, sobre el que MAS-BIT anade modulos especificos de dominio.
 
 ## Limitaciones y advertencias
 
-- Requiere datos de actividad neuronal intracortical; no es un modelo de texto de propósito general.
-- Depende de los encoders neuronales y readouts de fonemas específicos de los participantes T12 y T15; el rendimiento en otros sujetos o configuraciones de implante no está documentado.
-- Los resultados publicados corresponden a WER en holdout de dos benchmarks concretos; no hay evidencia de generalización fuera de ellos.
-- No se documentan sesgos, riesgos de alucinación ni comportamiento multilingüe.
-- La licencia MIT permite uso comercial, pero el modelo base Qwen3-ASR-1.7B se distribuye por separado y queda sujeto a su propia licencia.
-- El checkpoint no incluye los pesos de Qwen3-ASR-1.7B; es necesario descargarlos aparte para la inferencia.
-- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en producción.
+- Dominio muy especifico: el modelo decodifica actividad neuronal intracortical y no es un modelo de texto general; no debe esperarse que responda a prompts convencionales.
+- Dependencia de datos neuronales: requiere senales intracorticales preprocesadas con los encoders y formatos esperados por el pipeline; no se documenta en la informacion disponible el procedimiento completo de adquisicion y preprocesado.
+- Entrenado solo con dos participantes (T12 y T15): la generalizacion a otros sujetos, implantes o protocolos no esta demostrada en la informacion disponible.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un decodificador de senales, los errores se miden como WER, pero no se reportan analisis de errores cualitativos.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto o idioma: no disponibles; los idiomas soportados no se especifican.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero los pesos de Qwen3-ASR-1.7B se rigen por su propia licencia y deben descargarse por separado.
+- Caveat de produccion: el checkpoint publicado no incluye los pesos del backbone; cualquier despliegue debe gestionar ambas descargas y verificar compatibilidad de versiones del repositorio de codigo.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema muy incipiente, sin validacion comunitaria extensa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/XinjieZhang/MAS-BIT
-- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
+- Hugging Face: https://huggingface.co/XinjieZhang/MAS-BIT
 - Paper: https://arxiv.org/abs/2611.29457
-- Código: https://github.com/BaochaiXue/Multi_Agent_System_for_BraIn_to_Text
+- Codigo: https://github.com/BaochaiXue/Multi_Agent_System_for_BraIn_to_Text
+- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B

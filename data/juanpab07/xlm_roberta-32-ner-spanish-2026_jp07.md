@@ -2,97 +2,102 @@
 
 ## Resumen
 
-El modelo `Juanpab07/xlm_roberta-32-ner-spanish-2026_JP07` es un adaptador LoRA publicado en Hugging Face por el usuario Juanpab07 para reconocimiento de entidades nombradas (NER) en espanol. Se construye sobre `FacebookAI/xlm-roberta-large-finetuned-conll02-spanish`, un checkpoint de XLM-RoBERTa large ya ajustado para NER en espanol sobre CoNLL-02, y anade un adaptador PEFT entrenado por el autor con un dataset no especificado en la model card.
+`Juanpab07/xlm_roberta-32-ner-spanish-2026_JP07` es un adaptador LoRA de tipo PEFT publicado por el usuario Juanpab07 sobre el modelo base `FacebookAI/xlm-roberta-large-finetuned-conll02-spanish`. Su proposito declarado es el reconocimiento de entidades nombradas (NER) en espanol, afinado sobre un conjunto de datos que la model card no identifica (aparece como `None dataset`). El adaptador se distribuye en formato safetensors y se carga mediante la libreria `peft` junto con Transformers.
 
-El modelo reporta un F1 de 0,8879, precision de 0,8881, recall de 0,8877 y accuracy de 0,9805 sobre un conjunto de evaluacion no identificado. Al tratarse de un adaptador LoRA sobre un encoder de 560 millones de parametros, el resultado practico es un artefacto ligero (el repositorio ocupa 0,0 GB, es decir, solo los pesos del adaptador) que requiere cargar el modelo base por separado.
+El modelo hereda la arquitectura XLM-RoBERTa large del checkpoint base: un transformer encoder-only multilingue de aproximadamente 560 millones de parametros con vocabulario SentencePiece de 250 000 tokens. Al tratarse de un adaptador LoRA, los pesos efectivos en inferencia son los del modelo base mas la delta aprendida, por lo que el coste de almacenamiento del repositorio es minimo (0.0 GB declarados).
 
-Es relevante por su caracter especializado: un ajuste fino adicional sobre una base ya orientada a NER en espanol, con hiperparametros documentados (learning rate 2e-4, 6 epocas, batch 32, AdamW fused, precision mixta nativa) y curvas de entrenamiento publicadas. La ausencia de descripcion, dataset, licencia e idiomas declarados limita seriamente su uso en produccion sin validacion adicional.
+Su relevancia es limitada y experimental: el repositorio tiene 23 descargas y 0 likes, la model card esta generada automaticamente por el Trainer de Hugging Face con secciones sin completar ("More information needed"), y no se declara licencia ni idiomas. Los unicos datos de rendimiento disponibles son las metricas de evaluacion del propio entrenamiento (F1 de 0.8879 y accuracy de 0.9805 en el ultimo epoch registrado), sin conjunto de test independiente identificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa large) con adaptador LoRA PEFT |
-| Parametros totales | no disponible (el adaptador es de tamano reducido; el modelo base XLM-RoBERTa large tiene aproximadamente 560 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (XLM-RoBERTa admite hasta 512 tokens, dato no declarado en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la base esta orientada a espanol por su ajuste en CoNLL-02 espanol) |
-| Licencia | no disponible |
+| Arquitectura | Transformer encoder-only (XLM-RoBERTa large) con adaptador LoRA |
+| Parametros totales | No disponible en el adaptador; el modelo base XLM-RoBERTa large tiene aproximadamente 560 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (XLM-RoBERTa admite hasta 512 tokens de posiciones, no confirmado en la ficha) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (el modelo base es multilingue; el afinamiento se declara para espanol) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (PEFT 0.21.2) sobre el checkpoint `FacebookAI/xlm-roberta-large-finetuned-conll02-spanish`. La arquitectura subyacente es XLM-RoBERTa large, un transformer encoder multilingue preentrenado con enmascaramiento de tokens sobre corpus multilingues, posteriormente ajustado para NER en espanol sobre CoNLL-02. El adaptador anade matrices de bajo rango entrenables mientras congela los pesos del modelo base, lo que reduce el coste de almacenamiento y permite reutilizar el encoder original.
+El adaptador se aplica sobre `FacebookAI/xlm-roberta-large-finetuned-conll02-spanish`, un encoder XLM-RoBERTa large ya afinado previamente para NER en espanol sobre CoNLL-2002. El afinamiento se realizo con PEFT 0.21.2 sobre Transformers 5.20.2, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. Los hiperparametros declarados son: learning rate 2e-4, batch de entrenamiento y evaluacion de 32, semilla 42, optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-8, scheduler lineal, 6 epocas y precision mixta nativa (AMP).
 
-El entrenamiento se realizo con learning rate 2e-4, batch de 32 (entrenamiento y evaluacion), semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal, 6 epocas y precision mixta nativa (AMP). No se especifica el dataset de entrenamiento ("None dataset" en la model card), ni el numero de tokens, ni si hubo etapas de RLHF o DPO (no aplicables a una tarea de etiquetado tipo token classification). El entrenamiento consta de 1305 pasos (261 por epoca). El mejor F1 de validacion se alcanzo en la epoca 3 (0,8919), con un ligero sobreajuste posterior (F1 de 0,8879 en la epoca 5). No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La model card no especifica la configuracion del adaptador (rango, alpha, modulos objetivo), el conjunto de datos de entrenamiento ni si se aplico algun tipo de regularizacion o early stopping. El historial de entrenamiento muestra 261 pasos por epoca (1305 pasos en la quinta epoca registrada), con perdida de entrenamiento descendiendo de valores no registrados en la primera epoca a 0.0154 en la cuarta, mientras la perdida de validacion se mantiene entre 0.2372 y 0.2703, lo que sugiere convergencia temprana y posible sobreajuste leve en las ultimas epocas.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) en espanol: clasificacion token a token de entidades como personas, organizaciones y localizaciones, heredando el esquema de etiquetas del checkpoint CoNLL-02 espanol.
-- Etiquetado de secuencias: al ser un modelo de token classification, produce etiquetas BIO/BILUO por token, no texto generativo.
-- Capacidades multilingues: no declaradas; el ajuste esta orientado al espanol.
-- Tool calling / function calling: no soportado (no es un modelo generativo ni de instrucciones).
-- Agentes y razonamiento multi-paso: no soportado.
-- Modo thinking, vision o audio: no soportado.
-- Extraccion de informacion estructurada a partir de texto: derivada del NER, pero sin componentes de parsing declarados.
+- Reconocimiento de entidades nombradas (NER) en espanol: el modelo base esta afinado sobre CoNLL-2002, por lo que se espera que etiquete entidades como persona, organizacion, lugar y miscelanea.
+- Clasificacion token a token: al ser un encoder, produce logits por token, adecuado para tareas de etiquetado secuencial.
+- Multilingueidad potencial: heredada del modelo base XLM-RoBERTa, aunque el afinamiento se declara exclusivamente en espanol y no hay evaluacion multilingue.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso, vision ni audio: es un encoder de clasificacion.
+- No se declara modo de pensamiento ni capacidades especiales adicionales.
 
 ## Casos de uso
 
-- Extraccion de entidades en documentos legales espanoles: el modelo puede etiquetar nombres de personas, organismos y lugares en contratos o sentencias, aprovechando su ajuste sobre CoNLL-02 espanol y su F1 cercano a 0,89 en validacion.
-- Anonimizacion y pseudonimizacion de textos: identificar entidades de tipo persona y organizacion antes de aplicar enmascaramiento en pipelines de cumplimiento de RGPD.
-- Enriquecimiento de bases de datos de noticias: procesar articulos en espanol para poblar tablas de entidades y relaciones, con un encoder de 560 M parametros que cabe en GPU de consumo en inferencia.
-- Preprocesado para sistemas RAG: detectar entidades en los fragmentos recuperados para mejorar el filtrado o la construccion de metadatos.
-- Analisis de resenas y atencion al cliente: extraer marcas, productos y ubicaciones mencionadas en tickets para clasificacion y enrutamiento automatico.
-- Investigacion en PLN en espanol: servir como punto de partida o baseline reproducible (hiperparametros y curvas publicadas) para experimentos de NER con adaptadores LoRA.
-- Moderacion de contenido: detectar nombres de personas u organizaciones en textos generados por usuarios para revision manual.
+- Extraccion de entidades en documentos legales o administrativos en espanol: el modelo puede etiquetar nombres de personas, organismos y localizaciones en contratos o expedientes, aprovechando el afinamiento sobre CoNLL-2002.
+- Anonimizacion de datos personales (PII) en pipelines de preprocesado: al detectar entidades de tipo persona y organizacion, puede alimentar un paso posterior de enmascarado antes de almacenar o compartir textos.
+- Enriquecimiento de noticias y archivos periodisticos: extraccion de entidades para construir indices de busqueda o grafos de conocimiento a partir de corpus en espanol.
+- Procesamiento de historiales clinicos o registros de atencion al cliente: identificacion de nombres de profesionales, instituciones y ubicaciones para indexacion o auditoria.
+- Etiquetado asistido en proyectos de anotacion: el modelo puede preanotar corpus en espanol para que anotadores humanos revisen y corrijan, reduciendo el coste de creacion de datasets NER.
+- Clasificacion de tickets o correos por entidades: extraccion de organizaciones y localizaciones para enrutar solicitudes en sistemas de soporte.
 
 ## Benchmarks y rendimiento
 
-La model card declara metricas de evaluacion, pero el `model-index` no contiene resultados estructurados (`results: []`). Se reproducen los valores declarados por el autor, sin comparacion con otros modelos porque no se aportan datos de terceros.
+La model card declara metricas de evaluacion del propio entrenamiento (no hay resultados de benchmark en el model-index, que aparece vacio). Los datos disponibles son:
 
-| Metrica | Valor declarado (epoca 5) | Mejor valor en validacion (epoca 3) |
-|---|---|---|
-| Loss | 0,2703 | 0,2481 |
-| Precision | 0,8881 | 0,8892 |
-| Recall | 0,8877 | 0,8947 |
-| F1 | 0,8879 | 0,8919 |
-| Accuracy | 0,9805 | 0,9805 |
+| Metrica | Valor (ultimo registro, epoca 5) |
+|---|---|
+| Loss de validacion | 0.2703 |
+| Precision | 0.8881 |
+| Recall | 0.8877 |
+| F1 | 0.8879 |
+| Accuracy | 0.9805 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no son aplicables a una tarea de token classification.
+Historial de validacion por epoca:
+
+| Epoca | Loss val. | Precision | Recall | F1 | Accuracy |
+|---|---|---|---|---|---|
+| 1 | 0.2372 | 0.8898 | 0.8896 | 0.8897 | 0.9809 |
+| 2 | 0.2595 | 0.8848 | 0.8823 | 0.8835 | 0.9802 |
+| 3 | 0.2481 | 0.8892 | 0.8947 | 0.8919 | 0.9805 |
+| 4 | 0.2694 | 0.8856 | 0.8835 | 0.8845 | 0.9802 |
+| 5 | 0.2703 | 0.8881 | 0.8877 | 0.8879 | 0.9805 |
+
+No se han publicado resultados de benchmarks en la informacion disponible mas alla de estas metricas de validacion. No se identifica el conjunto de evaluacion ni se compara con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al ser un adaptador sobre XLM-RoBERTa large (aproximadamente 560 M parametros), la inferencia en fp16 requiere del orden de 1,1-1,5 GB de VRAM para los pesos, mas memoria para activaciones y batch. El adaptador en si ocupa muy poco espacio.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para batch pequeno; RTX 3060, RTX 4090, A100 o H100 son suficientes. No se requiere hardware de datacenter.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas; tambien es viable en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: transformers con PEFT (carga del adaptador sobre el modelo base), vLLM no aplica de forma directa para token classification con adaptador LoRA sin configuracion especifica, llama.cpp/Ollama no soportan este formato de adaptador de forma nativa, TGI requiere conversion. La via recomendada es `transformers` + `peft`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador LoRA es minimo, pero la inferencia requiere cargar el modelo base XLM-RoBERTa large (aproximadamente 560 M de parametros). En fp32 serian unos 2.2 GB de pesos; en fp16/bf16 unos 1.1 GB, mas overhead de activaciones y tokenizador.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en fp16 con batch pequeno; una RTX 3060, RTX 4060 o superior es suficiente. Para entrenamiento o fine-tuning adicional del adaptador se recomienda una RTX 4090, A100 o H100 segun el tamano de batch.
+- Cabe en GPU de consumo: si, en tarjetas consumer con 4 GB o mas de VRAM en fp16 y batch pequeno.
+- Opciones de despliegue: Transformers con PEFT (`PeftModel.from_pretrained`), y potencialmente exportacion a ONNX o integracion en pipelines de inferencia tipo FastAPI. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 NER espanol | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento NER espanol | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Juanpab07/xlm_roberta-32-ner-spanish-2026_JP07 | Adaptador LoRA sobre ~560 M | no disponible (base 512) | 0,8879 (declarado) | no disponible | Hugging Face |
-| FacebookAI/xlm-roberta-large-finetuned-conll02-spanish | ~560 M | 512 | no disponible en esta ficha | no disponible | Hugging Face |
-| Modelos NER espanoles tipo PlanTL/BSC (p. ej. roberta-base-bne-capitel-ner) | ~125 M | 512 | no disponible en esta ficha | no disponible | Hugging Face |
+| Juanpab07/xlm_roberta-32-ner-spanish-2026_JP07 | Adaptador LoRA sobre XLM-R large (~560 M base) | No disponible | F1 0.8879 (validacion propia) | No disponible | Hugging Face, 23 descargas |
+| FacebookAI/xlm-roberta-large-finetuned-conll02-spanish | ~560 M | 512 tokens (XLM-R) | No disponible en esta ficha | No disponible | Hugging Face, modelo base publico |
+| Modelos BERT/RoBERTa en espanol para NER (p. ej. BETO, MarIA) | 110 M - 355 M | 512 tokens | No disponible | No disponible | Hugging Face |
 
-La comparacion cuantitativa no es posible con los datos proporcionados; se indica "no disponible" para los valores no declarados.
+No se dispone de datos suficientes para una comparativa cuantitativa rigurosa: el adaptador no publica evaluacion en test independiente ni comparacion con alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica el dataset de entrenamiento ("None dataset"), por lo que no se puede evaluar la cobertura de dominios ni el posible sesgo de anotacion.
-- Riesgo de alucinacion de entidades: como todo modelo de token classification, puede etiquetar tokens sin entidad real o confundir tipos, especialmente en textos fuera de dominio.
-- Idiomas no declarados: aunque la base es multilingue y el ajuste es en espanol, no se garantiza el rendimiento en otras lenguas.
-- Licencia no disponible: no se puede confirmar el uso comercial; ademas, la licencia del modelo base (XLM-RoBERTa) debe respetarse por separado.
-- El modelo base ya esta ajustado en CoNLL-02 espanol; el adaptador anade un ajuste adicional cuyo beneficio neto frente al base no se ha demostrado con una comparacion publicada.
-- Ligero sobreajuste observado: el mejor F1 se alcanza en la epoca 3 y cae en epocas posteriores.
-- Repositorio con 0 descargas y 0 likes, creado y actualizado el mismo dia: no hay evidencia de uso en produccion ni validacion independiente.
-- Requiere cargar el modelo base por separado; el repositorio solo contiene el adaptador.
+- Model card incompleta: las secciones de descripcion, usos previstos, limitaciones y datos de entrenamiento aparecen como "More information needed".
+- Conjunto de datos no identificado: la model card indica `None dataset`, por lo que no se puede verificar la composicion ni el dominio del corpus de afinamiento.
+- Licencia no declarada: no se especifica licencia del adaptador ni del modelo base en la informacion disponible, lo que impide confirmar el uso comercial.
+- Riesgo de sobreajuste: la perdida de validacion empeora ligeramente tras la primera epoca (0.2372 a 0.2703), lo que sugiere que el modelo puede no generalizar mejor que el checkpoint base.
+- Sin evaluacion independiente: las metricas proceden del propio proceso de entrenamiento; no hay test set separado ni comparacion con el modelo base.
+- Dominio limitado: al estar afinado sobre CoNLL-2002, el esquema de etiquetas y el dominio (noticias) pueden no transferirse bien a otros generos textuales.
+- Sin soporte generativo: no es adecuado para tareas de generacion, razonamiento, tool calling ni agentes.
+- Repositorio de baja adopcion (23 descargas, 0 likes) y sin mantenimiento declarado; el nombre del repositorio menciona "32" y la model card menciona "16", lo que indica posible inconsistencia en la version publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Juanpab07/xlm_roberta-32-ner-spanish-2026_JP07
+- Hugging Face: https://huggingface.co/Juanpab07/xlm_roberta-32-ner-spanish-2026_JP07
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large-finetuned-conll02-spanish
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Documentacion de Transformers (token classification): https://huggingface.co/docs/transformers/tasks/token_classification

@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-EXL3-5.05bpw-Basalt es una cuantizacion EXL3 de 5.05 bits por peso del modelo Qwen4-35B-A3B-Unbound (v1.3) de nokeep, a su vez derivado del Qwen4-35B-A3B de Alibaba (Apache-2.0). El autor de la cuantizacion es ncls-p, y el artefacto se distribuye como un unico fichero autocontenido de formato `.basalt` (46.79 GB) para la libreria Basalt (v0.7.3 o superior), pensada para ExLlamaV3. Se trata de un modelo de arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, con capacidades multimodales (imagen, video y texto) y modo de razonamiento configurable.
+Qwen4-35B-A3B-Unbound-EXL3-5.05bpw-Basalt es una cuantización de alta fidelidad en formato EXL3 (5,05 bits por peso) del modelo Qwen4-35B-A3B-Unbound v1.4 de nokeep.ai, a su vez derivado del Qwen4-35B-A3B de Qwen (Apache-2.0). Se distribuye como un único fichero autocontenido `.basalt` para el runtime jesdga95/basalt (v0.7.3+) y está orientado a inferencia local en GPU Blackwell con streaming directo desde NVMe.
 
-La relevancia de esta ficha reside en que la cuantizacion consigue que los 256 expertos enrutados de las 40 capas residan completamente en 32 GB de VRAM (21,1 GiB de huella en GPU), dejando unos 10 GiB libres para cache KV en int8 de hasta 1M de contexto y 16 slots concurrentes. La tabla PLE n-gram de 128 dimensiones en Q8_0 (20,3 GiB) se puede transmitir desde NVMe o fijar en RAM del host. Ademas, incorpora dos borradores especulativos embebidos (DFlash 2 de RadixArk y el MTP 1207 de Qwen) para acelerar la decodificacion.
+El modelo base es un transformer MoE (mixture of experts) con 35.000 millones de parámetros totales y 3.000 millones activos, con capacidades multimodales (visión y vídeo) y protocolo de chat nativo Qwen4. La cuantización EXL3 mantiene los 256 expertos enrutados por capa (40 capas) residentes al 100 % en 32 GB de VRAM (21,1 GiB de huella GPU), mientras que la tabla de embeddings PLE de 160 millones de filas se almacena en BF16 exacto (38,15 GiB) y se transmite desde SSD.
 
-El modelo base es una variante "uncensored" (sin capa de seguridad anadida) que sigue instrucciones que el Qwen4-35B-A3B original rechaza. Esta ficha documenta exclusivamente los datos publicados en la model card y en los metadatos de Hugging Face; cualquier dato no presente se marca como no disponible.
+Su relevancia radica en combinar una variante sin censura (Unbound) con un empaquetado optimizado para memoria y decodificación especulativa dual (DFlash 2 de RadixArk y MTP 1207 de Qwen), alcanzando entre 400 y 1.066 tokens/s según el tipo de contenido en una RTX 5090 a 400 W. La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (Qwen4) con atencion GDN, QSA, hiper-conexiones y torre de vision/video (qwen3vl_merger) |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
-| Longitud de contexto | Hasta 1M tokens (cache KV int8 elástica, 16 slots concurrentes) |
-| Tipos de cuantizacion | EXL3 5.05 bpw en expertos enrutados (K=5, mul1), int8 por fila con escalas FP32 en densos y lm_head, FP8 E4M3 en hiper-conexiones, Q8_0 en tabla PLE y token_embd |
-| Idiomas soportados | No disponible (la model card menciona pruebas en 18 idiomas, incluido ruso, pero no lista el conjunto completo) |
+| Arquitectura | Transformer MoE (40 capas, 256 expertos enrutados por capa), con torre de visión/vídeo, GDN, QSA, hyper-connections e indexer |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | Hasta 1M tokens (con KV cache int8 elástica) |
+| Tipos de cuantizacion | EXL3 5,05 bpw (expertos enrutados, codebook mul1, -mae 0.01); dense_i8 (proyecciones densas INT8); head_i8 (lm_head INT8); hc_fp8 (hyper-connections FP8); PLE n-gram table en BF16 exacto |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (un unico fichero autocontenido, 46.79 GB, 20 secciones) para Basalt/ExLlamaV3 |
+| Formato de pesos | `.basalt` (fichero único autocontenido de 65,99 GB / 61,46 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35B parametros totales y 3B activos, organizado en 40 capas con 256 expertos enrutados por capa. La arquitectura incorpora mecanismos denominados GDN, QSA e hiper-conexiones, ademas de una torre de vision y video para entrada multimodal. La variante Unbound de nokeep anade ajuste fino sobre el modelo original, con una v1.3 (11 de diciembre de 2026) que combina la cabeza de salida de v1.0 con el cuerpo de v1.2 y un DPO ligero on-policy. No se dispone del numero exacto de tokens de entrenamiento ni de la composicion del dataset.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas y 256 expertos enrutados por capa, del que se activan 3B parámetros por token. Incluye mecanismos GDN (gated delta network), QSA, expertos compartidos, hyper-connections e indexer, además de una torre de visión y vídeo (vision/mmproj + vision/text_vocab, 0,856 GiB). La variante Unbound v1.4 de nokeep.ai se construye sobre el Qwen4-35B-A3B original mediante un pase de preferencias orientado a herramientas, agentes, eficiencia en código y ritmo de roleplay.
 
-La cuantizacion EXL3 se realizo con ExLlamaV3 1.7.1 en una sola pasada (`--one-copy`) desde el checkpoint BF16 v1.3 verificado, con heuristicas de afinidad MoE por experto (`--moe_affinity_eps 0.01`), `--out_scales auto` y codebook `mul1`. Se cuantizaron 30.973 tensores con 512K tokens de calibracion (250 x 2048). La fidelidad medida alcanza un SQNR medio de capa de 55,29 dB. La innovacion principal es el empaquetado en un solo fichero con dos borradores especulativos embebidos y la gestion de la tabla PLE fuera de VRAM.
+La cuantización se realizó con ExLlamaV3 1.7.1 en un solo pase (`--one-copy`) desde el checkpoint BF16 v1.4 verificado, usando Hessianos de afinidad MoE por experto (`--moe_affinity_eps 0.01`) y `--out_scales auto`. Los expertos enrutados se cuantizan a EXL3 5/5 bpw con codebook mul1; las proyecciones densas (atención, GDN, QSA, expertos compartidos, indexer) a INT8; `lm_head` a INT8; y las hyper-connections a FP8. La tabla PLE n-gram de 160.003.584 × 128 se copia bit a bit en BF16 (GGML_TYPE_BF16, type_id=30, 256 B/fila, 38,15 GiB) para streaming directo desde NVMe con `--ple-io direct` (0,5 GiB de RAM host). Se embeben dos borradores especulativos: DFlash 2 de RadixArk y el MTP 1207 de Qwen con `draft_vocab`.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y matematicas con modo de esfuerzo configurable (xhigh, high, low, off).
-- Generacion de codigo: HumanEval 96,34% segun la model card.
-- Vision y video: incluye torre `vision/mmproj` y pipeline image-text-to-text.
-- Tool calling y function calling: BFCL 94,0% y tool-eval-bench 86 (BF16) / 89 (NVFP4).
-- Razonamiento agéntico multi-paso con `unboundBench v3` y Jev.
-- Capacidades multilingues: pruebas en 18 idiomas, con correccion de pureza en ruso y eliminacion de caracteres CJK espurios.
-- Roleplay y contexto largo: RP-Bench R4 Adversarial 4,19 y RULER-32K al 100%.
-- Decodificacion especulativa integrada (DFlash 2 y MTP 1207) para acelerar la generacion.
-- Protocolo de chat nativo `qwen4` y preset de SillyTavern incluido.
+- Generación de texto, razonamiento con niveles de esfuerzo configurables (`xhigh`, `high`, `low`, `off`).
+- Capacidades multimodales: entrada de imagen y vídeo mediante la torre de visión incluida.
+- Generación de código y matemáticas; en LiveCodeBench (`effort=low`) resuelve 73/150 problemas y en `effort=high` usa ~13 % menos tokens de pensamiento con precisión equivalente.
+- Tool calling y function calling nativo: BFCL exact function calls 94/100; Tool-Eval-Bench 91,7 % (600/654).
+- Soporte de agentes y razonamiento multi-paso: tareas de agente held-out 211/240; formula la pregunta aclaratoria correcta en 15/23 solicitudes ambiguas.
+- Capacidades multilingües (idiomas concretos no disponibles); los errores de idioma se reducen un 87 % frente al modelo stock.
+- Modo sin censura (Unbound): tasa de rechazos de 0,2 % frente al 37,0 % del stock, con entrega del 79,2 %.
+- Decodificación especulativa dual integrada (DFlash 2 y MTP 1207).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con hasta 1M de contexto y 16 slots concurrentes, el modelo puede mantener conversaciones multi-turno largas y recuperar informacion de historiales extensos sin perder el hilo.
-- Generacion de codigo en produccion: su HumanEval de 96,34% y el soporte de tool calling permiten integrarlo en pipelines de CI/CD para autocompletar, revisar y generar pruebas, con decodificacion especulativa que reduce la latencia.
-- Asistentes agenticos con herramientas: el BFCL de 94,0% y `unboundBench v3` lo hacen adecuado para orquestar llamadas a APIs y razonamiento multi-paso en entornos controlados.
-- Analisis de documentos e imagenes: la torre de vision y video permite extraer informacion de capturas, diagramas o fotogramas en flujos de digitalizacion.
-- Roleplay y narrativa interactiva: el rendimiento en RP-Bench y la ausencia de rechazos a mitad de escena lo orientan a motores de ficcion interactiva con moderacion propia.
-- Procesamiento multilingue: la correccion de pureza en ruso y la ausencia de caracteres CJK espurios lo hacen util para localizacion y traduccion en 18 idiomas.
-- Despliegue en una sola GPU de 32 GB: al caber los expertos en 21,1 GiB de VRAM, es viable en estaciones de trabajo con RTX 5090 para prototipado e inferencia local.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con ventana de hasta 1M tokens y KV cache int8 elástica, permitiendo mantener contexto extenso de cliente sin reentrenamiento; su naturaleza sin censura exige una capa de moderación propia.
+- Generación de código en producción: soporta tool calling (BFCL 94/100) y puede integrarse en pipelines de CI/CD para revisión, parcheo y generación de tests con niveles de esfuerzo ajustables (`low` para tareas rápidas, `high` para razonamiento profundo).
+- Agentes autónomos multi-paso: con 211/240 en tareas de agente held-out y 15/23 en formulación de preguntas aclaratorias, es adecuado para orquestación de herramientas y flujos con ambigüedad controlada.
+- Análisis de imagen y vídeo: la torre de visión/vídeo integrada permite clasificación, descripción y extracción de información sobre contenido visual en local.
+- Roleplay y generación creativa: el pase de preferencias v1.4 mejora el ritmo de respuesta (10/23 respuestas breves sin aviso, 22/23 con prompt de ritmo) e incluye preset de SillyTavern.
+- Inferencia local en estación de trabajo Blackwell: con 21,1 GiB de huella GPU en 32 GB de VRAM y streaming NVMe de la tabla PLE, permite desplegar un MoE de 35B en una única GPU consumer de gama alta.
+- Evaluación de seguridad y red-teaming: la variante Unbound con 0,2 % de rechazos sirve para estudiar comportamientos sin capa de seguridad, siempre en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para la variante v1.3:
+| Benchmark | v1.4 Unbound | v1.3 Unbound | Stock Qwen4-35B-A3B |
+|---|---|---|---|
+| Tool-Eval-Bench | 91,7 % (600/654) | 87,0 % (569/654) | no disponible |
+| Tareas de agente held-out | 211/240 | 205/240 | no disponible |
+| BFCL exact function calls | 94/100 | no disponible | 88/100 |
+| LiveCodeBench (`effort=low`) | 73/150 | 64/150 | no disponible |
+| MMLU-300 | 81,3 % (244/300) | 77,7 % (216/300) | no disponible (216/300 en v1.3) |
+| unboundBench rechazos | 0,2 % | no disponible | 37,0 % |
+| Preguntas aclaratorias correctas | 15/23 | 11/23 | no disponible |
 
-| Benchmark | Resultado |
-|---|---|
-| HumanEval | 96,34% |
-| BFCL | 94,0% |
-| MMLU-300 | 77,67% |
-| tool-eval-bench (BF16) | 86 |
-| tool-eval-bench (NVFP4) | 89 |
-| unboundBench v3 Bison delivery | 78,9% (rechazos 0,2%) |
-| Jev | 74,4% |
-| Medical | 78,5% |
-| RP-Bench R4 Adversarial | 4,19 (0/20 violaciones de agencia) |
-| RP-Bench R3 NSFW | 3,772 (0 rechazos a mitad de escena) |
-| RULER-32K | 100% (40/40, effort=low) |
-| MTP 1207 | 2,396 tok/step |
-| SQNR medio de capa (EXL3 vs BF16) | 55,29 dB |
+Throughput de decodificación en RTX 5090 a 400 W con `--ple-io direct`:
 
-Rendimiento de decodificacion en RTX 5090 a 400 W con `--ple-io direct`: DFlash 2 alcanza 1.072 tok/s en modo estructurado y 491 tok/s en conversacion; el MTP 1207 alcanza 980 tok/s estructurado, 484 tok/s conversacion y 417 tok/s en prosa.
+| Borrador especulativo | Estructurado | Conversación | Prosa |
+|---|---|---|---|
+| DFlash 2 (RadixArk) | 1.066 tok/s | 494 tok/s | 404 tok/s |
+| MTP 1207 (Qwen) | 1.025 tok/s | 514 tok/s | 421 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 21,1 GiB de huella en GPU con los 256 expertos residentes; ~10 GiB libres para cache KV int8.
-- GPU recomendadas: RTX 5090 (Blackwell, 32 GB) para el escenario de una sola tarjeta; A100 40/80 GB y H100 para mayor margen de contexto y concurrencia.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB; no cabe en tarjetas de 24 GB o menos sin reducir contexto o slots.
-- Almacenamiento: el fichero `.basalt` ocupa 46,79 GB; la tabla PLE Q8_0 de 20,3 GiB puede transmitirse desde NVMe (`--ple-io direct`, 0,5 GiB de RAM del host) o fijarse en RAM (`--ple-io ram`).
-- Despliegue: Basalt v0.7.3+ sobre ExLlamaV3; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: hasta 1.072 tok/s estructurado y 491 tok/s en conversacion con DFlash 2 en RTX 5090 a 400 W.
+- VRAM estimada para inferencia: 21,1 GiB de huella GPU (todos los expertos residentes en 32 GB de VRAM), dejando ~10 GiB libres para KV cache int8 elástica hasta 1M de contexto y 16 slots concurrentes.
+- Almacenamiento: fichero `.basalt` de 65,99 GB (61,46 GiB); la tabla PLE BF16 de 38,15 GiB se transmite desde NVMe SSD.
+- RAM host: 0,5 GiB con `--ple-io direct`.
+- GPU recomendadas: RTX 5090 (Blackwell, 32 GB) es el objetivo declarado; se requiere GPU Blackwell para el runtime Basalt con estas optimizaciones.
+- Cabe en GPU consumer: sí, en RTX 5090 de 32 GB; no cabe en GPUs de 24 GB o menos sin offload adicional.
+- Opciones de despliegue: runtime jesdga95/basalt v0.7.3+ (formato `.basalt`); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 404-1.066 tok/s según borrador y tipo de contenido en RTX 5090 a 400 W (ver tabla de benchmarks).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-EXL3-5.05bpw-Basalt | 35B totales / 3B activos | Hasta 1M | Apache-2.0 | `.basalt` | Cuantizacion EXL3 con DFlash 2 y MTP embebidos |
-| nokeepai/Qwen4-35B-A3B-Unbound (base) | 35B / 3B | No disponible | Apache-2.0 | BF16 (safetensors) | Modelo sin cuantizar del que deriva esta ficha |
-| Qwen/Qwen4-35B-A3B (original) | 35B / 3B | No disponible | Apache-2.0 | safetensors | Version con capa de seguridad; rechaza instrucciones que Unbound acepta |
+| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-EXL3-5.05bpw-Basalt (este) | 35B totales / 3B activos | Hasta 1M | Apache-2.0 | `.basalt`, 65,99 GB |
+| Qwen4-35B-A3B-Unbound v1.4 (nokeepai) | 35B totales / 3B activos | No disponible | Apache-2.0 | BF16 safetensors |
+| Qwen4-35B-A3B (Qwen) | 35B totales / 3B activos | No disponible | Apache-2.0 | Safetensors |
+| Qwen4-35B-A3B-Dflash2 (RadixArk) | 35B totales / 3B activos | No disponible | No disponible | Borrador especulativo |
 
-No se dispone de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada.
+La diferencia principal frente al modelo base es el empaquetado: la cuantización EXL3 5,05 bpw reduce el peso de los expertos a 18,9 GiB y mantiene la tabla PLE en BF16 exacto para streaming NVMe, permitiendo ejecutar el MoE completo en 32 GB de VRAM. Frente al stock Qwen4-35B-A3B, la variante Unbound mejora tool calling (94/100 vs 88/100 en BFCL), MMLU-300 (81,3 % vs 216/300 en v1.3) y reduce rechazos al 0,2 %.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: hereda el comportamiento de Qwen4-35B-A3B-Unbound y sigue instrucciones que el original rechaza; no debe exponerse directamente a usuarios finales sin una capa de moderacion propia.
-- Riesgo de alucinacion: no se documentan tasas especificas; como todo LLM, puede generar contenido facticamente incorrecto.
-- Idiomas: la lista completa de idiomas soportados no esta disponible; las pruebas se limitan a 18 idiomas.
-- Licencia Apache-2.0: permite uso comercial, pero el autor advierte de la responsabilidad sobre el contenido generado.
-- Dependencia de herramienta: requiere Basalt v0.7.3+ y ExLlamaV3; no hay soporte documentado en otros runners.
-- Contexto: el 1M de contexto depende de la cache KV int8 y de dejar ~10 GiB de VRAM libres; en configuraciones con menos VRAM habra que reducirlo.
-- Almacenamiento y RAM: el fichero de 46,79 GB y la tabla PLE de 20,3 GiB imponen requisitos de disco y de memoria del host.
+- Modelo sin censura: hereda el comportamiento de Qwen4-35B-A3B-Unbound y sigue instrucciones que el Qwen4-35B-A3B stock rechaza; no añade capa de seguridad. No exponer directamente a usuarios finales sin moderación propia.
+- Riesgo de alucinación: no se han publicado tasas específicas de alucinación en la información disponible.
+- Idiomas soportados no disponibles; los errores de cambio de idioma se reducen un 87 % frente al stock, pero persisten (18/408).
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución; verificar cumplimiento de la licencia del modelo base y del runtime Basalt.
+- Requiere hardware Blackwell y runtime Basalt v0.7.3+; no hay soporte documentado para otros runtimes (vLLM, llama.cpp, Ollama, TGI).
+- El fichero `.basalt` ocupa 65,99 GB y depende de streaming NVMe para la tabla PLE; sin SSD rápido el rendimiento se degrada.
+- La cuantización EXL3 5,05 bpw introduce pérdida de precisión frente al BF16 original en los expertos enrutados (no cuantificada en la información disponible).
+- Contexto de hasta 1M tokens sujeto a la KV cache int8 elástica y a los ~10 GiB de VRAM libres; no se documenta calidad a contextos extremos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ncls-p/Qwen4-35B-A3B-Unbound-EXL3-5.05bpw-Basalt
-- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio Basalt: https://github.com/jesdga95/basalt
+- Modelo base Unbound: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Runtime Basalt: https://github.com/jesdga95/basalt
 - Borrador DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Preset SillyTavern: sillytavern_qwen4_unbound_v1_4.json (referenciado en la model card)
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -2,127 +2,128 @@
 
 ## Resumen
 
-SpecPartition-MS es un repositorio de resultados de evaluación y checkpoints de investigación centrado en la recuperación molecular a partir de espectros de masas (mass-spectrometry molecular retrieval). Lo publica el usuario xiaojie06 en Hugging Face y no es un modelo de lenguaje generativo, sino una familia de modelos de reordenación (reranking) de candidatos moleculares entrenados sobre espectros de masas y evaluados con protocolos de quimiometría. El repositorio contiene seis checkpoints completos (R4-D 9k y R5 A–E 12k) con parámetros, optimizador y estados aleatorios, además de código de definición de los modelos y resultados de evaluación en formato JSON y Markdown.
+SpecPartition-MS es un repositorio de investigación publicado por el usuario xiaojie06 en Hugging Face que agrupa checkpoints, código de entrenamiento y resultados de evaluación de un sistema de recuperación molecular (re-ranking) a partir de espectros de masas. No es un modelo de lenguaje generativo, sino un conjunto de modelos de re-ranking especializados en quimioinformática: dado un espectro de masas y un conjunto de candidatos estructurales o de fórmula, el modelo puntúa y ordena dichos candidatos para identificar la molécula correcta. El repositorio incluye seis checkpoints completos (R4-D 9k y R5 A–E 12k) con parámetros, estado del optimizador y estado de entrenamiento, además de 74.470 resultados de espectro×vista de la última ronda de evaluación.
 
-El problema que aborda es el de identificar la estructura química correcta de un compuesto a partir de su espectro de masas, una tarea central en metabolómica y química analítica. El modelo actúa como una etapa de reordenación sobre un conjunto fijo de candidatos generados por herramientas como SIRIUS, mejorando el ranking Top-K de estructuras y fórmulas moleculares. La evaluación principal se realiza sobre dos conjuntos: MSG Test (17.556 espectros) y CASMI2022 (500 espectros con un pool fijo de 1.765.420 candidatos).
+La relevancia actual del proyecto radica en que aborda una tarea central en metabolómica y análisis químico: la identificación estructural a partir de espectros de masas. Los resultados reportados en MSG Test (17.556 espectros) muestran Top1 en torno al 41,9 % en la vista Mass y del 25,4 % en la vista Formula, con MCES@1 de ~10,2 y ~8,9 respectivamente. En el conjunto CASMI2022 con un pool fijo de 1.765.420 candidatos, el Top1 se sitúa entre el 11,2 % y el 11,6 %. La arquitectura concreta del modelo (transformer, GNN u otra) no se detalla en la información disponible.
 
-La relevancia actual del repositorio es metodológica más que de producto: documenta con detalle protocolos de evaluación, comparaciones entre variantes de entrenamiento y límites de comparabilidad. No se trata de un modelo listo para producción ni de un paquete reproducible de extremo a extremo, ya que no se distribuyen los datos de entrenamiento, las cachés de candidatos ni los espectros originales.
+El repositorio ocupa 23,2 GB y se distribuye sin una licencia explícita declarada, con advertencias claras del autor sobre la imposibilidad de reproducir el entrenamiento completo sin los datos y cachés de candidatos, que no se han subido.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio incluye código de definición de modelos en `code/snapshot/.../model4.py` y `model5.py`, pero no se describe la arquitectura en la información proporcionada) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto textual; opera sobre representaciones de espectros y candidatos moleculares) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en, zh (según metadatos de la model card) |
-| Licencia | no disponible |
-| Formato de pesos | checkpoints PyTorch (`.pt`) con parámetros, optimizador, estados aleatorios y progreso de entrenamiento |
-| Tamaño del repositorio | 1,2 GB |
-| Tarea principal | recuperación molecular / reordenación de candidatos a partir de espectros de masas |
-| Checkpoints incluidos | R4-D 9k (9.000 actualizaciones) y R5 A–E 12k (12.000 actualizaciones) |
+| Arquitectura | No disponible (modelo de re-ranking para espectrometría de masas; definiciones en `code/snapshot/root/code/`) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | en, zh |
+| Licencia | No disponible |
+| Formato de pesos | Checkpoints PyTorch (`.pt`) con parámetros, optimizador y estado de entrenamiento |
+| Tamaño del repositorio | 23,2 GB |
+| Tarea | Recuperación molecular / re-ranking de candidatos a partir de espectros de masas |
+| Checkpoints incluidos | R4-D (9.000 updates) y R5-A, B, C, D, E (12.000 updates) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna de los modelos (tipo de red, número de capas, dimensión de embeddings ni mecanismo de atención). El repositorio incluye archivos de código que definen los modelos (`model4.py` para R4 y `model5.py` para R5), así como módulos específicos para el muestreo de negativos duros (`teacher5.py`), la evidencia de picos de fragmentación (`forward5.py`), el acceso a candidatos (`batch5.py`) y las funciones de pérdida (`objectives5.py`). Esto sugiere una arquitectura de reordenación con representación conjunta de espectro y candidato, pero no se confirma en el texto.
+La información disponible no describe la arquitectura interna del modelo más allá de las referencias a ficheros de definición (`model4.py`, `model5.py`, `forward5.py`, `objectives5.py`, `teacher5.py`, `batch5.py`). Por los nombres de estos módulos se deduce que el sistema emplea un modelo de puntuación con componentes de evidencia de fragmentos (`forward5.py`), funciones de pérdida específicas (`objectives5.py`, incluyendo una variante de "protección de ranking correcto" en R5-E), muestreo de negativos duros (`teacher5.py`) y una ruta de datos de candidatos (`batch5.py`). No se especifica si se trata de un transformer, una red de grafos moleculares o una combinación.
 
-El entrenamiento se organiza en dos generaciones: R4-D, con 9.000 actualizaciones acumuladas, y R5 A–E, que continúan desde R4-D hasta 12.000 actualizaciones. Las cinco variantes R5 exploran cambios concretos: A es continuación sin cambios; B introduce remuestreo de negativos duros; C añade una puntuación de picos de fragmentación exclusivos; D amplía el pool de candidatos de entrenamiento; E aplica una pérdida de preservación de orden (protección de rankings ya correctos). El repositorio indica que los experimentos de 15k están en curso y no se incluyen. No se especifican el número de tokens ni la composición del corpus de entrenamiento, y no se distribuyen los datos.
+El entrenamiento se organiza en rondas incrementales: R4-D parte de 9.000 updates y las cinco variantes R5 (A–E) continúan desde R4-D hasta 12.000 updates. Cada variante explora una hipótesis distinta: A es continuación directa, B aplica remuestreo de negativos duros, C añade una puntuación residual por picos de fragmento exclusivos, D amplía el pool de candidatos de entrenamiento y E introduce una pérdida de preservación de orden para no degradar rankings ya correctos. El autor indica que las cinco variantes mejoran ligeramente respecto al modelo padre, pero que ninguna satisface simultáneamente el criterio principal pre-registrado y las condiciones de protección, por lo que no se puede afirmar superioridad demostrada frente al control A con el mismo presupuesto. El entrenamiento usa una única semilla y el conjunto Test no se emplea para seleccionar el punto final. No se indica el número de tokens ni la composición del dataset, y los datos de entrenamiento, validación y test no se han subido al repositorio.
 
 ## Capacidades
 
-- Reordenación de candidatos moleculares a partir de espectros de masas, con métricas Top-K de estructura y de fórmula molecular.
-- Evaluación sobre MSG Test (17.556 espectros) y CASMI2022 (500 espectros, pool fijo de 1.765.420 candidatos).
-- Cálculo de métricas de similitud estructural MCES@1 para evaluar la calidad de las predicciones.
-- Soporte de dos vistas de evaluación: recuperación por masa (Mass) y por fórmula (Formula).
-- Análisis estratificado por polaridad, aductos y tamaño del pool de candidatos (resultados en `EXTENDED_STRATA.json`).
-- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling, agentes ni multilingüismo en el sentido de modelos de lenguaje.
-- No se documenta un modo de "thinking" ni decodificación especulativa.
+- Re-ranking de candidatos estructurales y de fórmula a partir de espectros de masas, en dos vistas diferenciadas (Mass y Formula).
+- Puntuación de conjuntos de candidatos de gran tamaño: hasta 1.765.420 posiciones de candidato en el protocolo CASMI2022.
+- Evaluación con métricas de recuperación (Top1, Top3, Top5, Top10, Top20, Top50, Top100, Top200) y de similitud estructural (MCES@1).
+- Capacidad de estratificación por polaridad, tipo de aducto y tamaño de pool de candidatos.
+- Soporte multilingüe únicamente a nivel de documentación (inglés y chino); no es una capacidad de generación de texto.
+- No es un modelo de lenguaje: no genera texto, no hace tool calling, no soporta agentes ni razonamiento multi-paso en el sentido de un LLM.
+- No dispone de modo de visión, audio ni "thinking mode".
 
 ## Casos de uso
 
-- Anotación de compuestos en metabolómica: el modelo reordena los candidatos generados por SIRIUS u otras herramientas y mejora el Top-K de estructuras, lo que permite priorizar candidatos para validación experimental con estándares.
-- Identificación de fórmulas moleculares en flujos de espectrometría de masas: la vista Formula permite reordenar fórmulas candidatas, con Top1 del 82,40 % en el pool fijo de CASMI2022, útil como filtro previo a la búsqueda estructural.
-- Investigación en métodos de reordenación: los checkpoints y el código permiten reproducir y comparar variantes de entrenamiento (negativos duros, evidencia de fragmentación, ampliación de pool, preservación de orden) en un entorno de investigación.
-- Evaluación comparativa de pipelines de espectrometría: el repositorio incluye protocolos y resultados de líneas base oficiales y de literatura, útil para contrastar metodologías con condiciones documentadas.
-- Análisis de robustez por estratos: los resultados estratificados por polaridad y aductos permiten estudiar en qué condiciones el reordenador degrada o mejora el ranking.
-- Formación y auditoría metodológica: la documentación de límites de comparabilidad y los manifiestos SHA-256 sirven como referencia para diseñar evaluaciones reproducibles en quimiometría.
-- Integración en un pipeline de laboratorio: como etapa de reordenación sobre un pool de candidatos ya generado, no como generador de estructuras desde cero.
+- Identificación de metabolitos en metabolómica no dirigida: el modelo ordena los candidatos devueltos por un motor de búsqueda de fórmulas o estructuras y prioriza la molécula más probable, reduciendo el trabajo manual de revisión de cientos o miles de candidatos por espectro.
+- Análisis de espectros en CASMI o conjuntos similares de gran pool: con 1,7 millones de candidatos y Top100 en torno al 75 %, el modelo sirve como etapa de re-ranking dentro de un pipeline de dos fases (generación de candidatos + re-ranking).
+- Validación de pipelines de quimioinformática: los resultados JSON y los manifiestos SHA-256 permiten auditar y reproducir métricas de recuperación en entornos de investigación.
+- Estudio de ablaciones metodológicas: las cinco variantes R5 permiten comparar estrategias de entrenamiento (negativos duros, evidencia de fragmentos, ampliación de pool, preservación de orden) sobre el mismo modelo padre.
+- Integración en flujos de anotación de espectros de biblioteca: el re-ranking puede aplicarse a espectros experimentales antes de la confirmación con estándares auténticos, priorizando candidatos para verificación experimental.
+- Investigación en espectrometría de masas con protocolos controlados: el repositorio documenta protocolos de evaluación (MSG v1.5 Mass/Formula, CASMI2022 sin truncar) y permite comparar contra baselines publicados (FLARE, MIST, ICEBERG, GLACIER) siempre que se respeten las condiciones de cada protocolo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados para MSG Test (17.556 espectros; Top-K en porcentaje; MCES@1 menor es mejor):
+Resultados en MSG Test (17.556 espectros), Top-K en porcentaje:
 
-| Rama | Mass Top1 | Mass Top5 | Mass Top20 | Formula Top1 | Formula Top5 | Formula Top20 | MCES@1 Mass | MCES@1 Formula |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| A: continuación sin cambios | 41,93 | 69,37 | 86,65 | 25,43 | 50,30 | 73,34 | 10,211 | 8,916 |
-| B: remuestreo de negativos duros | 41,93 | 69,33 | 86,60 | 25,39 | 50,26 | 73,36 | 10,214 | 8,922 |
-| C: picos de fragmentación exclusivos | 41,95 | 69,37 | 86,65 | 25,42 | 50,30 | 73,36 | 10,213 | 8,904 |
-| D: pool de entrenamiento ampliado | 41,90 | 69,44 | 86,67 | 25,39 | 50,27 | 73,31 | 10,218 | 8,923 |
-| E: preservación de orden unilateral | 41,88 | 69,40 | 86,64 | 25,27 | 50,21 | 73,30 | 10,220 | 8,943 |
+| Rama | Mass Top1 / Top5 / Top20 | Formula Top1 / Top5 / Top20 | MCES@1 Mass / Formula ↓ |
+|---|---|---|---|
+| A: continuación directa | 41,93 / 69,37 / 86,65 | 25,43 / 50,30 / 73,34 | 10,211 / 8,916 |
+| B: remuestreo de negativos duros | 41,93 / 69,33 / 86,60 | 25,39 / 50,26 / 73,36 | 10,214 / 8,922 |
+| C: residual de picos de fragmento exclusivos | 41,95 / 69,37 / 86,65 | 25,42 / 50,30 / 73,36 | 10,213 / 8,904 |
+| D: ampliación del pool de entrenamiento | 41,90 / 69,44 / 86,67 | 25,39 / 50,27 / 73,31 | 10,218 / 8,923 |
+| E: preservación de orden unilateral | 41,88 / 69,40 / 86,64 | 25,27 / 50,21 / 73,30 | 10,220 / 8,943 |
 
-Resultados publicados para CASMI2022 (500 espectros, pool fijo de 1.765.420 candidatos; 467/500 contienen la verdad; Top-K en porcentaje):
+El MCES@1 de Formula se calcula sobre 17.555 de 17.556 predicciones válidas (no se rellena con cero).
 
-| Rama | Estructura Top1 | Top5 | Top20 | Top100 | MCES@1 |
-|---|---:|---:|---:|---:|---:|
-| A | 11,40 | 31,20 | 54,20 | 75,00 | 10,765 |
-| B | 11,20 | 31,60 | 54,00 | 75,20 | 10,754 |
-| C | 11,60 | 31,80 | 54,20 | 75,80 | 10,814 |
-| D | 11,60 | 31,40 | 53,80 | 75,40 | 10,741 |
-| E | 11,20 | 31,40 | 53,80 | 75,20 | 10,761 |
+Resultados en CASMI2022 con pool fijo de 1.765.420 candidatos (500 espectros, 467/500 contienen la verdad en el pool original):
 
-En CASMI2022, las cinco ramas obtienen Formula Top1 del 82,40 % y Top10 del 93,60 % sobre el pool fijo (reordenación de fórmulas devueltas por SIRIUS, no generación abierta). El repositorio advierte que las comparaciones con FLARE, MIST, ICEBERG y GLACIER son valores de literatura archivados, no reejecutados, y que las condiciones de entrenamiento y protocolos difieren.
+| Rama | Top1 / Top5 / Top20 (%) | Top100 (%) | MCES@1 ↓ |
+|---|---|---|---|
+| A | 11,40 / 31,20 / 54,20 | 75,00 | 10,765 |
+| B | 11,20 / 31,60 / 54,00 | 75,20 | 10,754 |
+| C | 11,60 / 31,80 / 54,20 | 75,80 | 10,814 |
+| D | 11,60 / 31,40 / 53,80 | 75,40 | 10,741 |
+| E | 11,20 / 31,40 / 53,80 | 75,20 | 10,761 |
+
+El MCES@1 de CASMI se calcula sobre 498 de 500 muestras válidas. Las cinco ramas obtienen un Top1 / Top10 de fórmula del 82,40 % / 93,60 % dentro del pool (re-ranking de fórmulas devueltas por SIRIUS, no generación abierta de fórmulas).
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de VRAM ni GPU recomendadas en la información disponible.
-- El tamaño del repositorio es de 1,2 GB, lo que sugiere que los checkpoints son manejables en memoria de GPU de consumo, pero no se confirma el número de parámetros ni el coste de inferencia.
-- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) ni latencia o throughput.
-- El código conserva la disposición del servidor original y las configuraciones, pero no es un paquete autónomo de reentrenamiento o reevaluación completa, ya que faltan datos y características de candidatos.
+- VRAM estimada para inferencia: no disponible. El tamaño de los checkpoints individuales no se detalla, aunque el repositorio completo ocupa 23,2 GB y los checkpoints incluyen estado del optimizador, por lo que el peso de inferencia será sustancialmente menor que el fichero de checkpoint.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; no se indica si el modelo cabe en tarjetas como RTX 4090.
+- Opciones de despliegue: no se documenta vLLM, llama.cpp, Ollama ni TGI; el repositorio incluye código de inferencia y definiciones de modelo en `code/snapshot/root/code/`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SpecPartition-MS (R5) | Reordenación molecular MS | no disponible | no aplica | no disponible | Checkpoints y resultados públicos; datos no incluidos |
-| FLARE | Recuperación molecular MS | no disponible | no aplica | no disponible | Valores de literatura archivados, no reejecutados |
-| MIST | Recuperación molecular MS | no disponible | no aplica | no disponible | Valores de literatura archivados, no reejecutados |
-| ICEBERG | Recuperación molecular MS | no disponible | no aplica | no disponible | Valores de literatura archivados, no reejecutados |
-| GLACIER | Recuperación molecular MS | no disponible | no aplica | no disponible | Valores de literatura archivados, no reejecutados |
+El autor compara sus resultados con reportes de la literatura (FLARE, MIST, ICEBERG, GLACIER) y con el baseline oficial v1.5, pero advierte que esos valores son reportes archivados, no re-ejecuciones bajo el mismo protocolo, y que existen diferencias en fórmulas madre conocidas, aumentación con espectros sintéticos, completado de energía de colisión y aislamiento de entrenamiento.
 
-La comparación directa no está disponible en la información proporcionada: el repositorio cita estas líneas base como valores archivados de la literatura, con condiciones de entrenamiento y protocolos distintos, y no ofrece una tabla numérica comparativa en el texto extraído.
+| Sistema | Tipo | Contexto / pool | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SpecPartition-MS (R5) | Re-ranking de candidatos | MSG v1.5 y CASMI2022 (1,7 M candidatos) | No disponible | Público en Hugging Face |
+| FLARE | Reporte de literatura | No comparable directamente | No disponible | No disponible |
+| MIST | Reporte de literatura | No comparable directamente | No disponible | No disponible |
+| ICEBERG | Reporte de literatura | No comparable directamente | No disponible | No disponible |
+| GLACIER | Reporte de literatura | No comparable directamente | No disponible | No disponible |
+
+No se dispone de una comparativa numérica homogénea con estos sistemas en la información proporcionada; el propio autor señala que no deben mezclarse protocolos (CSI, pool real de fórmulas, pool controlado de 256 candidatos).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, código ni respuestas conversacionales; su ámbito es la reordenación de candidatos moleculares.
-- El repositorio no incluye datos de entrenamiento, validación ni test, ni cachés de candidatos, por lo que no es reproducible de extremo a extremo.
-- Los resultados son de un único entrenamiento por rama (una sola semilla), lo que limita la significación estadística de las diferencias entre variantes.
-- El propio repositorio indica que ninguna rama R5 satisface simultáneamente el criterio principal preregistrado y las condiciones de protección, por lo que no se puede afirmar superioridad demostrada frente al control A con el mismo presupuesto.
-- Los conjuntos Test y CASMI se han inspeccionado repetidamente durante el desarrollo histórico, por lo que no se puede garantizar que no hayan influido en decisiones de diseño.
-- Las comparaciones con líneas base oficiales y de literatura no son reejecuciones y presentan diferencias de condiciones (fórmula parental conocida, aumento de espectros sintéticos, completado de energía de colisión, aislamiento de entrenamiento).
-- La licencia no está disponible; el repositorio no concede automáticamente derechos de relicencia sobre las bibliotecas espectrales originales, el código de terceros ni los artículos citados.
-- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe en el sentido habitual, ya que no es un modelo generativo.
-- El repositorio incluye rutas absolutas locales y de servidor como información de trazabilidad; no implican que esos activos estén publicados.
+- Licencia no declarada: el repositorio es público, pero no se concede automáticamente licencia sobre las bibliotecas de espectros originales, código de terceros ni artículos; el uso comercial queda sin definir.
+- No es reproducible de extremo a extremo: no se han subido datos de entrenamiento, validación, test, cachés de candidatos ni salidas por candidato; el propio autor indica que no es un paquete autónomo para reentrenar o re-ejecutar la evaluación completa.
+- Riesgo de sobreajuste al conjunto de test: el autor reconoce que durante el desarrollo se ha inspeccionado repetidamente Test y CASMI, por lo que no puede afirmar incondicionalmente que esos conjuntos nunca se hayan observado.
+- Resultados modestos en pool grande: en CASMI2022 con 1,7 millones de candidatos el Top1 se queda en el 11,2–11,6 %, lo que limita su uso como identificador autónomo y lo hace dependiente de una etapa previa de generación de candidatos.
+- Sin superioridad demostrada entre variantes: ninguna rama R5 satisface el criterio principal pre-registrado y las condiciones de protección; las diferencias entre A–E son pequeñas y con una sola semilla de entrenamiento.
+- Idiomas: la documentación está en inglés y chino; no hay capacidades lingüísticas adicionales.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de asignar alta puntuación a candidatos incorrectos cuando el pool no contiene la molécula verdadera (por ejemplo, 467/500 en CASMI original).
+- Los resultados de 15k no están incluidos; las cifras publicadas corresponden a 12k y no deben extrapolarse.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/xiaojie06/SpecPartition-MS
-- Entrada de la release r12 (mismo pool, 500, 2026-11-27): `releases/r12-same-pool-500-20261127/README.md`
-- Resumen comparativo de cuatro modelos y A4: `releases/r12-same-pool-500-20261127/SUMMARY.md`
-- Pesos y carga de los seis modelos: `releases/r12-same-pool-500-20261127/models/r12_500_20261127/README.md`
-- Resultados por espectro: `releases/r12-same-pool-500-20261127/results/r12_same_pool_20261127/README.md`
-- Protocolo del test y descargas: `releases/r12-same-pool-500-20261127/results/r12_same_pool_20261127/DATA.md`
-- Manifiesto de modelos y SHA-256: `models/MANIFEST.json`
-- Manifiesto de código y verificación: `code/MANIFEST.json`
-- Límites de uso del código: `code/README.md`
-- Informe histórico de la serie V: `results/historical_v_series/REPORT.md`
-- Comparación completa de modelos: `results/overview_through_r3/COMPARISON.md`
-- Informe final R5 12k: `results/r5_12000/FINAL_REPORT.md`
-- Métricas completas y análisis emparejado R5: `results/r5_12000/FINAL_VERIFIED.json`
-- Resultados estratificados R5: `results/r5_12000/EXTENDED_STRATA.json`
-- Resultados MCES: `results/mces_20261106/all_results_with_mces.json`
-- Auditoría de fuentes v1.5: `baselines/official_v15_source_audit.json`
-- Líneas base públicas y condiciones: `baselines/best_vs_official_baselines.json`
+- Guía de versión histórica: `releases/history-20261129/README.md` (relativo al repositorio)
+- Guía de versión deep19: `releases/deep19-20261129/README.md`
+- Ronda r12 same-pool 500: `releases/r12-same-pool-500-20261127/README.md`
+- Resumen de la ronda r12: `releases/r12-same-pool-500-20261127/SUMMARY.md`
+- Informe completo R5 12k: `results/r5_12000/FINAL_REPORT.md`
+- Métricas R5 12k: `results/r5_12000/FINAL_VERIFIED.json`
 - Protocolos de evaluación: `EVALUATION_PROTOCOLS.md`
-- Manifiesto principal: `MANIFEST.json`
+- Manifiesto de resultados: `MANIFEST.json`
+- Manifiesto de modelos: `models/MANIFEST.json`
+- Manifiesto de código: `code/MANIFEST.json`
+- Límites de uso del código: `code/README.md`
+- Comparativa completa hasta R3: `results/overview_through_r3/COMPARISON.md`
+- Auditoría de fuentes oficiales v1.5: `baselines/official_v15_source_audit.json`
+- Baselines públicos: `baselines/best_vs_official_baselines.json`
+- Figuras: `figures/r4_manuscript/model.png`, `figures/r4_manuscript/paired-effects.png`, `figures/c03_c08/training_loss.png`, `figures/c03_c08/loss_components.png`

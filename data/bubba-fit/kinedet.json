@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "bubba-fit/kinedet",
+  "slug": "bubba-fit-kinedet",
+  "author": "bubba-fit",
+  "url": "https://huggingface.co/bubba-fit/kinedet",
+  "created_at": "2026-12-17T01:50:44.000Z",
+  "updated_at": "2026-12-17T01:50:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "object-detection",
+    "coreml",
+    "tflite",
+    "litert",
+    "yolox",
+    "edge-ai",
+    "mobile",
+    "fitness",
+    "sports",
+    "gym",
+    "biomechanics",
+    "kinedet",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 40513254,
+  "storage_human": "41 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Real-Gym Equipment Detection (8 classes)",
+      "dataset": "Locked Real-Gym v2 Holdout (79 wide scenes, 371 boxes, 19 negatives)",
+      "metric": "mAP@0.50 (Real v2)",
+      "value": 27.85
+    },
+    {
+      "task": "Real-Gym Equipment Detection (8 classes)",
+      "dataset": "Locked Real-Gym v2 Holdout (79 wide scenes, 371 boxes, 19 negatives)",
+      "metric": "mAP@0.50 (Legacy Real)",
+      "value": 31.51
+    },
+    {
+      "task": "Real-Gym Equipment Detection (8 classes)",
+      "dataset": "Locked Real-Gym v2 Holdout (79 wide scenes, 371 boxes, 19 negatives)",
+      "metric": "mAP@0.50 (Blender v2 Synthetic)",
+      "value": 91.25
+    },
+    {
+      "task": "Real-Gym Equipment Detection (8 classes)",
+      "dataset": "Locked Real-Gym v2 Holdout (79 wide scenes, 371 boxes, 19 negatives)",
+      "metric": "Empty-Frame False Positives (conf >= 0.30)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

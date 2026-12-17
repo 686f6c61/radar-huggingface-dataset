@@ -2,112 +2,107 @@
 
 ## Resumen
 
-Tileward-Kimi-K3.1-Pro-TWX2.5 es una compresion del modelo Kimi K3.1 Pro de Moonshot AI realizada por Tileward Inc. mediante su metodo propietario TWX2.5. El resultado es un checkpoint que ocupa 1.008,3 GB en disco, un 35 % menos (1,5x de compresion) que los 1.561,3 GB del modelo original tal y como lo publica Moonshot, y que se almacena directamente en 4 bits. Segun el autor, la perdida de calidad es de apenas una decima en MMLU (90,5 frente a 91,1) y de dos tareas en SWE-bench Verified y DeepSWE.
+Tileward-Kimi-K3.1-Pro-TWX2.5 es una version comprimida y cuantizada a 4 bits del modelo Kimi K3.1 Pro de Moonshot AI, desarrollada por Tileward Inc. mediante su metodo propietario de compresion TWX2.5. La compresion reduce el peso en disco de 1.561,3 GB a 1.008,3 GB (un 35 % menos, factor 1,5x) manteniendo la arquitectura MoE del modelo original y con una perdida de rendimiento inferior a un punto en MMLU (90,5 frente a 91,1).
 
-La relevancia de esta ficha es doble. Por un lado, documenta una tecnica de compresion agresiva aplicada a un modelo frontera, con metricas declaradas de fidelidad (88,4 % de coincidencia en la siguiente palabra respecto al original) y de comportamiento agentico (llamadas a herramientas correctas, tareas de codigo resueltas). Por otro, es un caso claro de publicacion restringida: los pesos no estan disponibles en Hugging Face y solo se entregan bajo peticion, lo que condiciona por completo su evaluacion y su uso en produccion.
+El modelo esta pensado para despliegues de inferencia de gran escala donde el coste de almacenamiento y de memoria por tarjeta grafica es el cuello de botella. Segun los datos del autor, la compresion permite cargar 128,1 GiB por tarjeta frente a los 192,5 GiB del original, lo que multiplica por casi tres la capacidad de cache KV por GPU (6.086.715 tokens frente a 2.135.421) y reduce el numero de GPUs necesarias para servir el modelo.
 
-No se dispone de informacion publica sobre la arquitectura interna, el numero de parametros, la longitud de contexto ni los idiomas soportados del modelo base en la informacion proporcionada; todos esos datos figuran como no disponibles en esta ficha.
+Es relevante ahora porque demuestra que la cuantizacion agresiva a 4 bits sobre modelos MoE de frontera puede preservar capacidades de agente de codigo (SWE-bench Verified, DeepSWE, Terminal-Bench 2.0) con perdidas de uno o dos casos sobre centenares, algo critico para equipos que quieren autoalojar modelos de razonamiento y codigo sin la infraestructura del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la de moonshotai/Kimi-K3.1-Pro) |
+| Arquitectura | MoE (transformer de mezcla de expertos, heredada del modelo base) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (formato propietario TWX2.5); no se documentan otros |
-| Idiomas soportados | no disponible |
-| Licencia | kimi-k3.1-pro (license: other, con enlace a la licencia del modelo base) |
-| Formato de pesos | no disponible; los pesos no se publican en el repositorio (entrega bajo peticion) |
-| Tamano en disco | 1.008,3 GB |
-| Modelo base | moonshotai/Kimi-K3.1-Pro |
-| Metodo de compresion | TWX2.5 (Tileward) |
-| VRAM por tarjeta en la configuracion de referencia | 128,1 GiB (frente a 192,5 GiB del original) |
-| Capacidad de cache KV (90 % por tarjeta) | 6.086.715 tokens (frente a 2.135.421 del original) |
+| Longitud de contexto | no disponible (la cache medida admite 6.086.715 tokens al 90 % de cada tarjeta) |
+| Tipos de cuantizacion | 4 bits (formato TWX2.5 propietario de Tileward) |
+| Idiomas soportados | en |
+| Licencia | other (Kimi K3.1 Pro License) |
+| Formato de pesos | no disponible (pesos no publicados en Hugging Face; disponibles bajo peticion) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la informacion disponible la arquitectura del modelo base Kimi K3.1 Pro (tipo de transformer, si emplea mezcla de expertos, atencion lineal u otras innovaciones), ni los datos de entrenamiento, numero de tokens, composicion del corpus o si hubo RLHF/DPO. Tileward tampoco detalla el funcionamiento interno de TWX2.5 mas alla de describirlo como una compresion a 4 bits que reduce el peso en disco un 35 % y que, segun sus mediciones, mantiene el rendimiento dentro de un punto en MMLU.
+El modelo hereda la arquitectura MoE de Kimi K3.1 Pro de Moonshot AI. Tileward no ha publicado detalles sobre el numero de expertos, la dimension de las capas ni la composicion del dataset original; la unica informacion tecnica disponible es que el modelo se distribuye ya almacenado en 4 bits mediante el esquema TWX2.5, que reduce el espacio en disco un 35 % respecto al original y rebaja la memoria cargada por tarjeta de 192,5 GiB a 128,1 GiB.
 
-Lo que si documenta el autor es el efecto de la compresion sobre el despliegue: el checkpoint cargado por tarjeta pasa de 192,5 GiB a 128,1 GiB en una configuracion de ocho tarjetas, y la cache KV al 90 % de ocupacion por tarjeta crece de 2.135.421 a 6.086.715 tokens. Es decir, la compresion no solo reduce el espacio en disco, sino que libera memoria por tarjeta y multiplica por aproximadamente 2,85 la capacidad de contexto en cache en la misma configuracion de hardware.
+No hay datos publicados sobre el proceso de entrenamiento, el numero de tokens vistos, el uso de RLHF o DPO, ni sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). La unica innovacion documentada es el propio metodo de compresion TWX2.5, que segun el autor mantiene la fidelidad de la distribucion de siguiente token en un 88,4 % de coincidencia con el modelo original y limita la tasa de hechos inventados al 0,1 % frente al 0,0 % del original.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas de conocimiento general, con un 90,5 de accuracy en MMLU (5-shot) declarado por el autor.
-- Razonamiento agentico de codigo: resuelve 381 de 500 incidencias en SWE-bench Verified, 87 de 113 tareas en DeepSWE y 62 de 78 tareas en Terminal-Bench 2.0.
-- Uso de herramientas (tool calling): 600 de 600 llamadas correctas con esfuerzo de pensamiento bajo y 598 de 600 con esfuerzo alto, segun las mediciones del autor.
-- Redaccion de documentos con baja tasa de hechos inventados: 0,1 % frente al 0,0 % del original.
-- Dos niveles de esfuerzo de razonamiento (low / high thinking effort), segun la tabla de evaluacion del autor.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles en la informacion proporcionada.
+- Generacion de texto en ingles con calidad cercana al modelo original (MMLU 90,5 frente a 91,1).
+- Razonamiento de codigo y resolucion de issues reales: SWE-bench Verified con 381 de 500 issues resueltos (76,2 %).
+- Agente de codigo multi-paso: DeepSWE con 87 de 113 tareas resueltas (77,0 %) y Terminal-Bench 2.0 con 62 de 78 tareas resueltas (79,5 %).
+- Tool calling / function calling: 1.198 de 1.200 llamadas correctas en el test de Tileward (99,8 %), con 600/600 en esfuerzo de pensamiento bajo y 598/600 en alto.
+- Modo de pensamiento con dos niveles de esfuerzo (low / high thinking effort), segun la tabla comparativa del autor.
+- Capacidad de mantener coherencia factual al redactar documentos: 0,1 % de hechos inventados en el test de Tileward.
+- Soporte multilingue limitado al ingles segun la etiqueta `language: en` de la model card.
+- No hay evidencia publicada de capacidades de vision, audio ni de etiquetas think explicitas en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de codigo en produccion: el modelo puede integrarse en pipelines que resuelven incidencias sobre repositorios reales, dado su rendimiento declarado en SWE-bench Verified (381/500) y DeepSWE (87/113), con una perdida de solo dos tareas respecto al original.
-- Automatizacion de terminal y operaciones: Terminal-Bench 2.0 mide tareas ejecutadas en entornos de terminal; con 62/78 tareas resueltas, el modelo es adecuado para agentes que ejecutan comandos, depuran entornos y completan flujos de administracion de sistemas.
-- Orquestacion de herramientas en asistentes: con 600/600 y 598/600 llamadas correctas en los dos niveles de esfuerzo, encaja en asistentes que dependen de function calling fiable (APIs, bases de datos, servicios internos).
-- Generacion documental con control de alucinacion: la tasa declarada de 0,1 % de hechos inventados al redactar documentos lo hace apto para borradores tecnicos, informes y resumenes donde la fidelidad factual es critica.
-- Despliegue en infraestructura de ocho GPU con contexto largo: al liberar 64,4 GiB por tarjeta frente al original y multiplicar por 2,85 la cache KV, permite sesiones de agente con historiales muy largos en el mismo hardware.
-- Evaluacion comparativa de tecnicas de compresion: util como referencia para equipos de investigacion que midan el impacto de la cuantizacion a 4 bits sobre modelos frontera, gracias a las metricas de fidelidad publicadas (88,4 % de coincidencia en la siguiente palabra).
+- Agente de resolucion de issues en repositorios: el modelo resuelve el 76,2 % de los 500 issues de SWE-bench Verified, por lo que es adecuado para pipelines que abren PRs automaticos sobre bugs reales con revision humana posterior.
+- Automatizacion de tareas de terminal y DevOps: con un 79,5 % de exito en Terminal-Bench 2.0, puede ejecutar comandos y secuencias de shell en entornos controlados para tareas de mantenimiento, limpieza de logs o despliegues repetitivos.
+- Orquestacion de herramientas en asistentes internos: la tasa de acierto en tool calling del 99,8 % (1.198 de 1.200) lo hace apto para agentes que encadenan APIs, consultas a bases de datos y acciones sobre sistemas internos con esfuerzo de pensamiento bajo para reducir latencia.
+- Generacion de codigo en produccion con contexto muy largo: la cache ampliada a 6.086.715 tokens al 90 % de cada tarjeta permite mantener conversaciones o sesiones de refactorizacion sobre repositorios extensos sin truncar el contexto.
+- Redaccion tecnica con control factual: la tasa de 0,1 % de hechos inventados en el test de Tileward lo hace util para generar documentacion, informes o resumenes donde la fidelidad a las fuentes es critica.
+- Evaluacion comparativa de cuantizaciones: al ser una version comprimida del modelo original con metricas publicadas frente a el, sirve como referencia para equipos que evaluan si merece la pena desplegar una version cuantizada a 4 bits en lugar del modelo completo.
+- Servicio de inferencia autoalojado con restricciones de memoria: la reduccion de 192,5 GiB a 128,1 GiB por tarjeta permite desplegar el modelo en configuraciones de 8 GPUs con menor huella de memoria, o aumentar el batch y la longitud de contexto en la misma infraestructura.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Benchmark | Kimi K3.1 Pro | TWX2.5 |
-|---|---|---|
-| MMLU (5-shot), accuracy | 91,1 | 90,5 |
-| SWE-bench Verified, resueltas de 500 | 383 | 381 |
-| DeepSWE, resueltas de 113 | 89 | 87 |
-| Terminal-Bench 2.0, resueltas de 78 | 60 | 62 |
-| Llamadas a herramientas correctas, esfuerzo bajo (de 600) | 600 | 600 |
-| Llamadas a herramientas correctas, esfuerzo alto (de 600) | 600 | 598 |
-| Hechos inventados en redaccion documental (menor es mejor) | 0,0 % | 0,1 % |
-| Coincidencia con la siguiente palabra del original | – | 88,4 % |
-| Tamano en disco | 1.561,3 GB | 1.008,3 GB |
-| Cargado por tarjeta | 192,5 GiB | 128,1 GiB |
-| Tokens en cache KV al 90 % por tarjeta | 2.135.421 | 6.086.715 |
-
-El autor indica que las evaluaciones de MMLU se realizaron en una sesion sobre ocho tarjetas y las de codigo en una segunda sesion, con una sola ejecucion por prueba. No se han publicado resultados de otros benchmarks (HumanEval, GSM8K, MATH, etc.) en la informacion disponible.
+| Benchmark | Original (Kimi K3.1 Pro) | TWX2.5 | Metrica |
+|---|---|---|---|
+| MMLU (5-shot, 14.042 preguntas) | 91,1 | 90,5 | accuracy % |
+| SWE-bench Verified (500 issues) | 383 resueltos (76,6 %) | 381 resueltos (76,2 %) | issues resueltos % |
+| DeepSWE (113 tareas) | 89 resueltos (78,8 %) | 87 resueltos (77,0 %) | tareas resueltas % |
+| Terminal-Bench 2.0 (78 tareas) | 60 resueltos (76,9 %) | 62 resueltos (79,5 %) | tareas resueltas % |
+| Tool calls (test Tileward, 1.200 llamadas) | 1.200 | 1.198 (99,8 %) | llamadas correctas % |
+| Hechos inventados (test Tileward) | 0,0 % | 0,1 % | tasa de error % (menor es mejor) |
+| Coincidencia de siguiente palabra | – | 88,4 % | % de coincidencia con el original |
+| Peso en disco | 1.561,3 GB | 1.008,3 GB | tamaño |
+| Memoria cargada por tarjeta | 192,5 GiB | 128,1 GiB | memoria |
+| Tokens en cache (90 % de cada tarjeta) | 2.135.421 | 6.086.715 | tokens |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 1.008,3 GB y, en la configuracion de referencia del autor, carga 128,1 GiB por tarjeta en un sistema de ocho GPU; el total agregado ronda 1 TB de memoria.
-- GPU recomendadas: la configuracion medida emplea ocho tarjetas con al menos 128,1 GiB libres cada una para los pesos, lo que apunta a aceleradores de clase H100/H200 o A100 de 80 GB en configuracion multi-nodo; no se especifica el modelo exacto de GPU en la informacion disponible.
-- GPU de consumo: no cabe en ninguna GPU de consumo actual; el checkpoint completo exige agregacion de memoria de aproximadamente 1 TB.
-- Opciones de despliegue: no se documentan en la informacion disponible (ni vLLM, ni llama.cpp, ni Ollama, ni TGI); el formato de pesos tampoco se especifica.
-- Latencia y throughput: no disponibles. Como referencia de capacidad, la cache KV admite 6.086.715 tokens al 90 % de ocupacion por tarjeta en la configuracion de ocho tarjetas.
+- Memoria cargada por tarjeta segun el autor: 128,1 GiB por GPU en la configuracion de referencia de 8 tarjetas, frente a 192,5 GiB del modelo original.
+- Peso total en disco: 1.008,3 GB, ya almacenado en 4 bits.
+- GPUs recomendadas: no disponibles de forma explicita, pero la medicion del autor sobre 8 tarjetas con 128,1 GiB cargados por tarjeta implica GPUs de 141 GB o superiores (clase H200 o similar); no cabe en GPUs de consumo como RTX 4090 (24 GB).
+- Opciones de despliegue: no disponibles en la informacion proporcionada; el autor no publica pesos en Hugging Face y los ofrece bajo peticion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano en disco | MMLU (5-shot) | SWE-bench Verified | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kimi K3.1 Pro (Moonshot AI) | 1.561,3 GB | 91,1 | 383/500 | Kimi K3.1 Pro License | Pesos publicados en Hugging Face |
-| Tileward Kimi K3.1 Pro TWX3 | 1.178,4 GB | 90,5 | no disponible | Kimi K3.1 Pro License | Bajo peticion |
-| Tileward Kimi K3.1 Pro TWX2.5 | 1.008,3 GB | 90,5 | 381/500 | Kimi K3.1 Pro License | Bajo peticion |
+| Modelo | Peso en disco | MMLU (5-shot) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kimi K3.1 Pro (Moonshot AI) | 1.561,3 GB | 91,1 | Kimi K3.1 Pro License | Pesos publicos en Hugging Face |
+| Tileward Kimi K3.1 Pro TWX3 | 1.178,4 GB | 90,5 | Kimi K3.1 Pro License | Bajo peticion |
+| Tileward Kimi K3.1 Pro TWX2.5 | 1.008,3 GB | 90,5 | Kimi K3.1 Pro License | Bajo peticion |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No hay datos publicados en la informacion disponible sobre otros modelos comparables de la misma categoria (mismo tamano o misma tarea de agente de codigo).
 
 ## Limitaciones y advertencias
 
-- Los pesos no estan publicados en Hugging Face: el acceso es solo bajo peticion mediante reserva de una llamada con un ingeniero, lo que impide su evaluacion independiente y su uso directo en produccion sin acuerdo previo.
-- Las metricas de MMLU, SWE-bench, DeepSWE, Terminal-Bench y fidelidad proceden del propio autor y no estan verificadas de forma independiente (el campo `verified` del model-index es `false`).
-- Las evaluaciones de codigo se basan en una sola ejecucion por prueba, sin intervalos de confianza ni repeticiones, por lo que la varianza no esta cuantificada.
-- La licencia es `other` con nombre `kimi-k3.1-pro` y enlace a la licencia del modelo base; las condiciones exactas de uso comercial dependen de ese documento y no se detallan en la informacion disponible.
-- La tasa de hechos inventados sube del 0,0 % al 0,1 % y las llamadas a herramientas con esfuerzo alto caen de 600 a 598, lo que indica una degradacion pequena pero medible frente al original.
-- La coincidencia del 88,4 % en la siguiente palabra implica que aproximadamente una de cada nueve continuaciones difiere del modelo original, con posible impacto en tareas de generacion abierta.
-- No hay informacion sobre sesgos, idiomas soportados, limites de contexto efectivos ni comportamiento fuera de los benchmarks medidos.
-- El despliegue exige infraestructura multi-GPU de aproximadamente 1 TB de memoria agregada, lo que restringe su uso a entornos con hardware de datacenter.
+- Los pesos no se publican en Hugging Face: el acceso es bajo peticion mediante reunion con un ingeniero de Tileward, lo que impide descarga directa y automatizacion.
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`); no hay evaluacion independiente.
+- La compresion introduce una perdida medible: 0,6 puntos en MMLU, dos issues menos en SWE-bench Verified, dos tareas menos en DeepSWE y dos llamadas de herramienta erroneas de 1.200.
+- La tasa de hechos inventados sube de 0,0 % a 0,1 %, lo que, aunque pequeña, supone un riesgo no nulo en aplicaciones donde la exactitud factual es critica.
+- El modelo solo declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- La licencia es la Kimi K3.1 Pro License (etiquetada como `other`), por lo que las condiciones de uso comercial deben revisarse en el enlace de licencia del modelo base antes de desplegarlo en produccion.
+- No se han publicado datos sobre sesgos conocidos, longitud de contexto nominal, parametros totales, parametros activos ni requisitos de hardware detallados.
+- El modelo base tiene fecha de creacion 2026-11-16 y de actualizacion 2026-11-30, con 0 descargas y 0 likes en el momento de la consulta, lo que indica una disponibilidad muy reciente y poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Kimi-K3.1-Pro-TWX2.5
+- Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Kimi-K3.1-Pro-TWX2.5
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
 - Licencia del modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/LICENSE
-- Variante TWX3: https://huggingface.co/Tileward-Inc/Tileward-Kimi-K3.1-Pro-TWX3
-- Articulo de investigacion: https://tileward.com/research/a-smaller-kimi-k3-1-pro/
-- Metodologia de evaluacion: https://tileward.com/evals/#compressed-model-k31-pro
+- Version TWX3: https://huggingface.co/Tileward-Inc/Tileward-Kimi-K3.1-Pro-TWX3
+- Web de Tileward: https://tileward.com
+- Investigacion R-013: https://tileward.com/research/a-smaller-kimi-k3-1-pro/
+- Evaluaciones: https://tileward.com/evals/
+- Evaluaciones del modelo comprimido: https://tileward.com/evals/#compressed-model-k31-pro
 - Investigacion de Tileward: https://tileward.com/research/
-- Sitio del autor: https://tileward.com
-- Reserva para acceso a pesos: https://calendar.app.google/hg2DzFTxKJgwFWm19
+- Reserva de reunion con ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19

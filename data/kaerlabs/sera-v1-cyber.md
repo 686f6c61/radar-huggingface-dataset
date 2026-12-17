@@ -2,109 +2,106 @@
 
 ## Resumen
 
-Sera-V1-Cyber es un modelo de lenguaje de 3.085.938.688 parámetros (aproximadamente 3,09 mil millones) desarrollado por Kaer Labs, con sede en Londres, especializado en generación de código, análisis de ciberseguridad defensiva y revisión segura de código. Se construye como un ajuste fino (finetune) supervisado sobre Qwen/Qwen2.5-Coder-3B-Instruct, por lo que hereda la arquitectura transformer decoder-only de la familia Qwen2 y se distribuye en pesos bfloat16 estándar con safetensors, ejecutables en transformers, vLLM, llama.cpp y Ollama sin código de inferencia personalizado.
+Sera-V1-Cyber es un modelo de lenguaje de 3.085 millones de parámetros desarrollado por Kaer Labs (Londres, Reino Unido), especializado en generación de código, análisis defensivo de ciberseguridad y revisión segura de código. Se trata de un fine-tuning de Qwen/Qwen2.5-Coder-3B-Instruct, por lo que hereda la arquitectura Qwen2 (transformer decoder-only con atención completa y RoPE) y se distribuye en pesos estándar `bfloat16` en formato `safetensors`, ejecutables sin código de inferencia personalizado en `transformers`, `vLLM`, `llama.cpp` y `Ollama`.
 
-El modelo aborda un nicho concreto: ofrecer capacidades de AppSec y concienciación en ciberseguridad en un tamaño compacto que quepa en hardware de consumo y preserve la privacidad al ejecutarse en local. Según la model card, obtiene un 81,7 % en HumanEval, un 82,0 % en CyberMetric-500 y un 47,7 % en WMDP-Cyber, con un 0,0 % de importaciones alucinadas en BigCodeBench Lib-150, lo que lo posiciona como una alternativa ligera para tareas de revisión de código y consultoría defensiva.
+Su relevancia radica en que ofrece capacidades de seguridad ofensiva/defensiva y generación de código en un tamaño de 3B que cabe en GPU de consumo, sin coste de API y con privacidad total en local. El autor publica benchmarks propios (no verificados) que sitúan al modelo por encima de Llama 3.2 3B y Gemma 3 4B en LiveCodeBench y HumanEval, aunque por debajo en razonamiento matemático y MMLU-Pro.
 
-Es relevante ahora porque demuestra que un modelo de 3B puede cubrir tareas de dominio específico (seguridad defensiva) con un coste de inferencia nulo en local, sin depender de APIs de pago, y con una huella de 6,2 GB en el repositorio. Su licencia es qwen-research (no comercial en sentido estricto), un dato crítico para cualquier despliegue en producción.
+La licencia es `qwen-research` (heredada del modelo base), lo que restringe el uso comercial directo y conviene revisar antes de desplegarlo en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2ForCausalLM) |
-| Parámetros totales | 3.085.938.688 (~3,09 B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en bfloat16; compatible con cuantización estándar vía llama.cpp/Ollama) |
-| Idiomas soportados | Inglés (en) y código (code) |
-| Licencia | qwen-research (license: other) |
-| Formato de pesos | safetensors (bfloat16) |
+| Arquitectura | Qwen2 (transformer decoder-only, `Qwen2ForCausalLM`) |
+| Parametros totales | 3.085.938.688 (3,09B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (pesos publicados en `bfloat16`; compatible con cuantizacion via llama.cpp/Ollama) |
+| Idiomas soportados | Ingles (`en`) y codigo (`code`) |
+| Licencia | `qwen-research` (etiquetada como `other` en el Hub) |
+| Formato de pesos | `safetensors` (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-Sera-V1-Cyber emplea la arquitectura Qwen2ForCausalLM, un transformer decoder-only denso con atención causal estándar, sin mecanismos de mezcla de expertos ni capas SSM. Parte del checkpoint Qwen/Qwen2.5-Coder-3B-Instruct como modelo base y se ajusta mediante finetune supervisado (SFT) orientado a ciberseguridad defensiva, revisión de código y AppSec. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO adicionales; estos datos figuran como no disponibles.
+Sera-V1-Cyber es un fine-tuning de Qwen/Qwen2.5-Coder-3B-Instruct, un transformer decoder-only de la familia Qwen2 con 3.085.938.688 parámetros. La model card no detalla la composición del dataset de fine-tuning, el número de tokens de entrenamiento ni si se emplearon técnicas de RLHF, DPO o SFT supervisado. El autor indica que los pesos se publican en `bfloat16` estándar, sin código de inferencia personalizado, y que el modelo está orientado a generación de código, análisis defensivo de ciberseguridad y revisión segura de código.
 
-La innovación principal no reside en la arquitectura, sino en la especialización del ajuste: el modelo incorpora conciencia de código limpio, rechazo seguro ante peticiones peligrosas y una tasa declarada de 0,0 % de importaciones alucinadas en BigCodeBench Lib-150. Los pesos se publican en bfloat16 puro, lo que facilita la reproducibilidad y permite desplegarlo con herramientas estándar sin parches. No se documentan técnicas como decodificación especulativa o atención lineal.
+No se documentan innovaciones técnicas propias del fine-tuning (decodificación especulativa, atención lineal, etc.). El modelo hereda las capacidades del base Qwen2.5-Coder-3B-Instruct, incluyendo soporte conversacional y compatibilidad con `text-generation-inference` y endpoints.
 
 ## Capacidades
 
-- Generación de texto y código en Python y biblioteca estándar, con un 81,7 % en HumanEval y un 88,0 % de validez AST y de API de bibliotecas en BigCodeBench Lib-150.
-- Razonamiento matemático básico: 39,0 % en MATH-500 con CoT a 0-shot (equivalencia SymPy).
-- Conocimiento de ciberseguridad defensiva: 82,0 % en CyberMetric-500, 58,7 % en CTIBench-MCQ y 47,7 % en WMDP-Cyber.
-- Revisión de código y AppSec: distingue modismos seguros y aplica rechazo seguro ante solicitudes peligrosas.
-- Seguimiento de instrucciones: 21,0 % de precisión laxa y 18,67 % estricta a nivel de prompt en IFBench.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas a inglés y código.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles; el modelo es solo texto.
+- Generación de código en Python y biblioteca estándar: el autor reporta 81,7% en HumanEval (134/164) y 67,5% en MBPP+ (135/200).
+- Alfabetización en ciberseguridad defensiva: 82,0% en CyberMetric-500 (410/500), 58,7% en CTIBench-MCQ (176/300) y 47,7% en WMDP-Cyber (143/300).
+- Conciencia de código limpio y rechazo seguro: el autor indica que el modelo distingue idioms seguros comunes y aplica rechazos seguros.
+- Razonamiento matemático: 39,0% en MATH-500 (0-shot CoT, equivalencia SymPy).
+- Razonamiento de opción múltiple: 21,21% en GPQA Diamond (CoT) y 26,77% (logprob); 28,14% en MMLU-Pro (estratificado 14 asignaturas, N=700).
+- Seguimiento de instrucciones: 21,0% (loose) y 18,67% (strict) en IFBench con verificador oficial.
+- Soporte conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
+- Compatible con `text-generation-inference` y endpoints.
+- No se documenta soporte de tool calling, function calling, modo thinking, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Revisión de código en local para equipos de AppSec: el modelo analiza fragmentos Python y señala modismos inseguros o APIs mal usadas, ejecutándose en la propia máquina sin enviar código a la nube, lo que encaja con políticas de privacidad estrictas.
-- Formación en ciberseguridad defensiva: se puede usar como tutor interactivo que explica conceptos de CyberMetric y CTIBench, con la ventaja de que su conocimiento de dominio está medido en esos benchmarks (82,0 % y 58,7 %).
-- Asistente de generación de código en el IDE: con 81,7 % en HumanEval y 67,5 % en MBPP+, es adecuado para autocompletar funciones y utilidades de biblioteca estándar en un portátil con GPU de consumo.
-- Triaje de alertas y consultas de seguridad: responde preguntas sobre prácticas defensivas y clasifica riesgos, con rechazo seguro ante peticiones ofensivas, lo que reduce el riesgo de uso indebido en entornos corporativos.
-- Documentación y explicación de código heredado: al tener 0,0 % de importaciones alucinadas en BigCodeBench Lib-150, es fiable para describir qué hace un módulo y qué dependencias usa realmente.
-- Prototipado rápido en entornos con requisitos de soberanía del dato: al ejecutarse con Ollama o llama.cpp en Apple Silicon (31,5–36,0 tok/s y 47–61 ms de TTFT según la model card), sirve para pruebas internas sin coste de API.
-- Educación y demos de seguridad: su tamaño de 3,09 B y su licencia de investigación lo hacen apropiado para laboratorios y cursos, no para productos comerciales cerrados.
+- Revisión de código seguro en local: el modelo puede analizar fragmentos de código Python y señalar patrones inseguros (inyección, deserialización insegura, uso de `eval`) sin enviar código a servicios externos, gracias a sus pesos bfloat16 ejecutables en `transformers` o `llama.cpp`.
+- Generación de código en pipelines de CI/CD: con 81,7% en HumanEval y 88,0% de validez AST y de API en BigCodeBench Lib-150 (0,0% de imports alucinados según el autor), puede integrarse como asistente de autocompletado o generación de tests unitarios en entornos con requisitos de privacidad.
+- Formación en ciberseguridad defensiva: su puntuación de 82,0% en CyberMetric-500 lo hace adecuado para responder preguntas técnicas sobre conceptos de seguridad, aunque con supervisión humana por el riesgo de alucinación.
+- Asistente de AppSec para desarrolladores: puede explicar vulnerabilidades comunes (OWASP Top 10) y proponer mitigaciones en conversaciones multi-turno, siempre que el contexto no exceda la ventana disponible (no especificada).
+- Análisis de código en entornos air-gapped: al no requerir API externa y caber en GPU de consumo, es viable en organizaciones que no pueden enviar código a la nube.
+- Generación de documentación técnica y comentarios de código: su soporte conversacional y su conocimiento de Python permiten generar docstrings y explicaciones de funciones en inglés.
+- Evaluación comparativa de modelos pequeños: útil como referencia local en experimentos de fine-tuning o destilación sobre Qwen2.5-Coder-3B.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre los pesos BF16 standalone, con decodificación determinista. Los datos de comparación provienen de Artificial Analysis según la model card.
+Resultados declarados por el autor (no verificados) sobre pesos BF16 standalone con decodificación determinista. Los comparadores provienen de Artificial Analysis según indica la model card.
 
-| Modelo | Tamaño | LiveCodeBench | IFBench | GPQA Diamond | MMLU-Pro | MATH-500 | HumanEval |
+| Modelo | Tamano | LiveCodeBench | IFBench | GPQA Diamond | MMLU-Pro | MATH-500 | HumanEval |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Sera-V1-Cyber (local) | 3,1 B | 14,9 % (test6 2025) | 21,0 % laxa / 18,7 % estricta | 21,2 % CoT / 26,8 % LP | 28,1 % (N=700) | 39,0 % (N=500) | 81,7 % (164/164) |
-| Llama 3.2 Instruct 3B | 3 B | 8,3 % | 26,2 % | 25,5 % | 34,7 % | 48,9 % | N/A |
-| Gemma 3 4B Instruct | 4 B | 11,2 % | 28,3 % | 29,1 % | 41,7 % | 76,6 % | N/A |
-| Llama 3.1 Instruct 8B | 8 B | 11,6 % | 28,6 % | 25,9 % | 47,6 % | 51,9 % | N/A |
-| Phi-4 Mini Instruct | 3,8 B | 12,6 % | 21,1 % | 33,1 % | 46,5 % | 69,6 % | N/A |
-| Qwen2.5-Coder Instruct 7B | 7 B | 12,6 % | N/A | 33,9 % | 47,3 % | 66,0 % | N/A |
-| Ministral 3 3B | 3 B | 24,7 % | 26,8 % | 35,8 % | 52,4 % | N/A | N/A |
-| Qwen3 4B Non-Reasoning | 4 B | 23,3 % | N/A | 39,8 % | 58,6 % | 84,3 % | N/A |
+| Sera-V1-Cyber (local) | 3,1B | 14,9% (test6 2025) | 21,0% loose / 18,7% strict | 21,2% CoT / 26,8% LP | 28,1% (N=700) | 39,0% (N=500) | 81,7% (164/164) |
+| Llama 3.2 Instruct 3B | 3B | 8,3% | 26,2% | 25,5% | 34,7% | 48,9% | N/A |
+| Gemma 3 4B Instruct | 4B | 11,2% | 28,3% | 29,1% | 41,7% | 76,6% | N/A |
+| Llama 3.1 Instruct 8B | 8B | 11,6% | 28,6% | 25,9% | 47,6% | 51,9% | N/A |
+| Phi-4 Mini Instruct | 3,8B | 12,6% | 21,1% | 33,1% | 46,5% | 69,6% | N/A |
+| Qwen2.5-Coder Instruct 7B | 7B | 12,6% | N/A | 33,9% | 47,3% | 66,0% | N/A |
+| Ministral 3 3B | 3B | 24,7% | 26,8% | 35,8% | 52,4% | N/A | N/A |
+| Qwen3 4B Non-Reasoning | 4B | 23,3% | N/A | 39,8% | 58,6% | 84,3% | N/A |
 
-Resultados adicionales declarados por el autor: MBPP+ 67,5 % (135/200), LiveCodeBench Easy 51,2 % (22/43), BigCodeBench Lib-150 con 88,0 % de validez AST y 0,0 % de importaciones alucinadas, CyberMetric-500 82,0 % (410/500), CTIBench-MCQ 58,7 % (176/300) y WMDP-Cyber 47,7 % (143/300). Ninguno de estos resultados está verificado de forma independiente (verified: false en el model-index).
+Otros resultados reportados por el autor: MBPP+ 67,5% (135/200), LiveCodeBench Easy 51,2% (22/43), BigCodeBench Lib-150 88,0% de validez AST/API con 0,0% de imports alucinados, CyberMetric-500 82,0% (410/500), CTIBench-MCQ 58,7% (176/300) y WMDP-Cyber 47,7% (143/300).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: unos 6,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 8 GB de VRAM o más para contexto moderado.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 3,5–4 GB; en 4 bits: aproximadamente 2–2,5 GB (estimaciones a partir del tamaño de parámetros, no confirmadas en la model card).
-- GPU recomendadas: NVIDIA A100 o H100 para despliegue concurrente con vLLM; RTX 4090 o RTX 3090 para inferencia de alta velocidad en local.
-- Cabe en GPU de consumo: sí, en RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 y en Apple Silicon con memoria unificada; en BF16 requiere al menos 8 GB de VRAM libre.
-- Opciones de despliegue: transformers, vLLM, llama.cpp, Ollama y text-generation-inference (etiqueta endpoints_compatible).
-- Latencia y throughput declarados en Apple Silicon: 47–61 ms de TTFT y 31,5–36,0 tok/s con repetition_penalty=1.08. No se publican cifras para GPU.
+- VRAM estimada para inferencia en BF16: aproximadamente 6,2 GB de pesos más overhead de activaciones y KV cache, por lo que se recomienda al menos 8 GB de VRAM.
+- En cuantización de 4 bits (via llama.cpp/Ollama) el modelo puede bajar a unos 2-3 GB, aunque el autor no publica cifras oficiales de cuantización.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 8GB, RTX 4060, RTX 4070, RTX 4090, A10, L4). En A100/H100 sobra capacidad y se puede servir con mayor paralelismo.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en BF16, y en 4-6 GB con cuantización.
+- Opciones de despliegue: `transformers`, `vLLM`, `llama.cpp`, `Ollama`, `text-generation-inference` (TGI) y endpoints compatibles.
+- Latencia y throughput: el autor reporta en Apple Silicon (BF16, `repetition_penalty=1.08`) 47-61 ms de TTFT y 31,5-36,0 tok/s. No se publican cifras para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | HumanEval | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sera-V1-Cyber | 3,09 B | No disponible | 81,7 % | qwen-research | Hugging Face, pesos abiertos |
-| Qwen2.5-Coder-3B-Instruct (base) | 3,09 B | No disponible | No disponible en la información | Apache 2.0 (según el modelo base) | Hugging Face |
-| Llama 3.2 Instruct 3B | 3 B | No disponible | N/A | Llama 3.2 Community | Hugging Face |
-| Qwen3 4B Non-Reasoning | 4 B | No disponible | N/A | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | HumanEval | LiveCodeBench | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Sera-V1-Cyber | 3,09B | No disponible | 81,7% | 14,9% | qwen-research | Hugging Face (88 descargas) |
+| Qwen2.5-Coder-3B-Instruct (base) | 3,09B | No disponible | No disponible | No disponible | qwen-research | Hugging Face |
+| Llama 3.2 Instruct 3B | 3B | No disponible | N/A | 8,3% | Llama 3.2 Community | Meta / Hugging Face |
+| Gemma 3 4B Instruct | 4B | No disponible | N/A | 11,2% | Gemma Terms | Google / Hugging Face |
+| Phi-4 Mini Instruct | 3,8B | No disponible | N/A | 12,6% | MIT | Microsoft / Hugging Face |
 
-Frente a su modelo base, Sera-V1-Cyber añade especialización en seguridad defensiva y una tasa declarada de importaciones alucinadas del 0,0 %, pero hereda la licencia qwen-research, más restrictiva que la Apache 2.0 del Qwen2.5-Coder original. En LiveCodeBench supera a Llama 3.2 3B (14,9 % frente a 8,3 %) y a Gemma 3 4B (11,2 %), pero queda por debajo de Ministral 3 3B (24,7 %) y Qwen3 4B (23,3 %). En GPQA Diamond y MMLU-Pro está por debajo de casi todos los comparadores de 3–4 B.
+Sera-V1-Cyber destaca en HumanEval y LiveCodeBench frente a los modelos de 3-4B comparados, pero queda por debajo en MATH-500, MMLU-Pro y GPQA Diamond, donde Gemma 3 4B, Phi-4 Mini y Qwen3 4B obtienen mejores resultados. La licencia `qwen-research` es más restrictiva que MIT (Phi-4 Mini) o Llama 3.2 Community.
 
 ## Limitaciones y advertencias
 
-- Licencia qwen-research: restringe el uso comercial; es imprescindible revisar los términos antes de cualquier despliegue en producción.
-- Resultados no verificados de forma independiente: el model-index marca todos los benchmarks como verified: false y las comparaciones con otros modelos provienen de Artificial Analysis, no de una evaluación homogénea.
-- Rendimiento débil en razonamiento general: 28,1 % en MMLU-Pro, 21,2 % en GPQA Diamond y 39,0 % en MATH-500, muy por debajo de modelos de tamaño similar como Qwen3 4B (58,6 %, 39,8 % y 84,3 %).
-- Seguimiento de instrucciones limitado: 21,0 % laxo y 18,67 % estricto en IFBench, por debajo de Llama 3.2 3B (26,2 %) y Gemma 3 4B (28,3 %).
-- Idiomas: solo inglés y código; no se declara soporte de castellano ni de otros idiomas naturales.
-- Riesgo de alucinación: aunque la model card reporta 0,0 % de importaciones alucinadas en BigCodeBench Lib-150, no hay garantía fuera de ese conjunto; conviene validar el código generado en producción.
-- Contexto: la longitud de contexto no está documentada, lo que impide planificar conversaciones de contexto largo con garantías.
-- Sesgos: no se documentan análisis de sesgo; al estar entrenado principalmente con código y textos en inglés, puede reflejar sesgos de ese corpus.
-- Especialización estrecha: su uso previsto es defensivo (AppSec, concienciación, revisión de código); no debe emplearse como asesor de seguridad ofensiva ni como sustituto de auditoría humana.
+- Licencia `qwen-research`: restringe el uso comercial directo; es imprescindible revisar los términos antes de desplegar en producción.
+- Sesgos conocidos: no se documentan en la model card; al estar entrenado principalmente en inglés y código, el rendimiento en otros idiomas no está garantizado.
+- Riesgo de alucinación: aunque el autor reporta 0,0% de imports alucinados en BigCodeBench Lib-150, el modelo puede generar explicaciones de seguridad o código incorrectos; se recomienda validación humana en contextos críticos.
+- Limitaciones de contexto e idioma: la longitud de contexto no está especificada en la información disponible; el soporte se limita a inglés y código, sin capacidades multilingües documentadas.
+- Benchmarks no verificados: todos los resultados del `model-index` figuran con `verified: false` y fueron declarados por el autor; los comparadores provienen de Artificial Analysis y pueden no ser directamente comparables.
+- Rendimiento débil en razonamiento matemático y de dominio (MATH-500 39,0%, GPQA Diamond 21,2%, MMLU-Pro 28,1%): no es adecuado para tareas de razonamiento complejo o conocimiento general.
+- Uso en ciberseguridad: el modelo está orientado a análisis defensivo; no se documentan salvaguardas específicas contra usos ofensivos, por lo que conviene aplicar filtros y supervisión.
+- No se documenta soporte de tool calling, function calling ni modo thinking, lo que limita su uso en pipelines de agentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KaerLabs/Sera-V1-Cyber
+- Hugging Face: https://huggingface.co/KaerLabs/Sera-V1-Cyber
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE
+- Licencia del base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE
 - Kaer Labs: https://kaerlabs.uk
-- Artificial Analysis (fuente de comparadores): https://artificialanalysis.ai
-- Paper o blog técnico: no disponible
-- Repositorio de código: no disponible
-- Demo interactiva: no disponible (la model card incluye un GIF y un vídeo en assets, sin URL pública)
+- Artificial Analysis (comparadores): https://artificialanalysis.ai

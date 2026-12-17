@@ -2,104 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-phone es una cuantización extrema del modelo Qwen4-35B-A3B de Alibaba Qwen, empaquetada por el colectivo off-grid-ai para ejecución íntegra en un teléfono Android. Se trata de un transformer con arquitectura mixture-of-experts (MoE) de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, comprimido hasta unos 23 GB mediante cuantización selectiva: los expertos enrutados se reducen a unos 2 bits por peso, mientras que atención, expertos compartidos, normas y embeddings se mantienen en un tronco GGUF de mayor precisión.
+Qwen4-35B-A3B-Phone es una cuantización extrema de Qwen4-35B-A3B (modelo base de Qwen, arquitectura Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos por token) publicada por off-grid-ai para ejecutar inferencia completa en un teléfono Android de gama media. El pack ocupa 24,5 GB e incluye el tronco en GGUF (atención, expertos compartidos, normas y embeddings), los 40 × 256 expertos enrutados a unos 2 bits en formato propietario `.nvq`, pesos de router y densos en formatos optimizados para ARM, y un módulo de visión a Q8_0 de 614 MB.
 
-El objetivo del proyecto es claro: inferencia privada, sin nube ni suscripción, en hardware móvil de gama media. El autor reporta 11,9 tokens por segundo en código y entre 9 y 12 tokens por segundo en chat sobre un OnePlus Nord AC2001 (Snapdragon 765G, 12 GB de RAM), con un consumo de 7,9 GB de memoria. La pieza técnica diferencial es un esquema de decodificación especulativa basado en la cabeza de predicción multi-token (MTP) de Qwen4, reentrenada para 4 expertos por token, que permite verificar hasta 10 tokens candidatos en una sola pasada.
+La propuesta es relevante porque demuestra que un MoE de 35B puede correr íntegramente en dispositivo con 12 GB de RAM, sin nube ni suscripción, manteniendo un 87,4 % de coincidencia con el token top del modelo completo en texto no visto. Combina tres técnicas: expertos a ~2 bits ajustados contra el modelo full, caché de expertos "calientes" en RAM con el resto leído de flash, y decodificación especulativa mediante una cabeza de multi-token prediction (MTP) reentrenada para 4 expertos por token, que borra hasta 10 tokens y verifica en una pasada, rindiendo 3-4 tokens por pasada en código.
 
-La relevancia del modelo es doble: por un lado demuestra que un MoE de 35B puede caber y funcionar en un dispositivo de 2020; por otro, establece un patrón de empaquetado (tronco + expertos + router + cabezas de borrador) que otros pueden replicar. La licencia Apache 2.0 del modelo base se mantiene, lo que facilita su reutilización comercial.
+En un OnePlus Nord AC2001 (Snapdragon 765G, 12 GB) reporta 11,9 tok/s en código, 9-12 tok/s en chat y 7,9 GB de RAM usados. La licencia es Apache 2.0 y los pesos se distribuyen como un conjunto heterogéneo de ficheros GGUF, `.nvq` y binarios auxiliares, no como un único safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), modelo base Qwen4-35B-A3B |
-| Parametros totales | 35B (según nombre del modelo base; recuento sin verificar) |
-| Parametros activos | Aproximadamente 3B por token (según nombre del modelo base) |
+| Arquitectura | Mixture-of-Experts (Qwen4-35B-A3B), transformer con 40 capas de expertos enrutados y 256 expertos por capa; incluye torre de visión y cabeza MTP para decodificación especulativa |
+| Parametros totales | 35.000 millones (según nombre del modelo base; recuento no verificado) |
+| Parametros activos | 3.000 millones por token (4 expertos enrutados por token en esta cuantización, frente a 8 en el modelo original) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos enrutados a ~2 bits (NVQ2 v3hi); tronco GGUF; router y densos en IQ4 y formatos propietarios; cabezas de borrador en Q2R |
+| Tipos de cuantizacion | Expertos enrutados a ~2 bits (`.nvq`); tronco en GGUF; router y densos en formatos propietarios (iq4, q2r, h4s300); torre de visión a Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tronco, router, densos, MTP) y NVQ (expertos enrutados); archivos auxiliares .bin y .gguf |
+| Formato de pesos | GGUF + `.nvq` (expertos) + `.bin` (ranking de expertos y vocabulario draft); repo de 24,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35B parámetros totales y ~3B activos por token, organizado en 40 capas con 256 expertos enrutados por capa (según la nomenclatura del pack: "40 × 256 routed experts"). El pack incluye además un tronco con atención, expertos compartidos, normas y embeddings; un router en formato GGUF; pesos densos específicos para QKV; y una cabeza de predicción multi-token (MTP) reentrenada para generar borradores de decodificación especulativa.
+El modelo base es un transformer MoE con 40 capas y 256 expertos enrutados por capa, del que esta ficha solo describe la cuantización. El pack separa el tronco (`trunk-slim.gguf`: atención, expertos compartidos, normas y embeddings) de los expertos enrutados (`qwen4-experts-nvq2-v3hi.nvq`, 40 × 256 expertos a ~2 bits), ajustados para que sus salidas se mantengan próximas a las del modelo completo. Un fichero `nvq-rank-chat.bin` ordena los expertos por frecuencia de activación para mantener los más usados residentes en RAM y leer el resto de almacenamiento flash cuando se invocan.
 
-La innovación principal no está en el entrenamiento del modelo base, sino en el proceso de cuantización y adaptación: cada experto enrutado se comprime a ~2 bits mediante un esquema NVQ ("tuned against the full model"), es decir, ajustado para que las salidas se mantengan próximas al modelo de referencia. El pack incluye un archivo `nvq-rank-chat.bin` que registra qué expertos se activan con más frecuencia, de modo que el motor mantiene los más "calientes" en RAM y carga el resto desde almacenamiento flash bajo demanda. Además, el motor enruta cada token por 4 expertos en lugar de 8, decisión que según el autor mantiene la calidad y mejora la velocidad en el dispositivo.
-
-El esquema de decodificación especulativa usa la cabeza MTP reentrenada (`nord-mtp-h4s300.gguf`, `mtp2-exp-q2r.gguf`, `nord-draft-vocab.bin`) para proponer hasta 10 tokens candidatos, que el modelo principal verifica en una sola pasada, produciendo aproximadamente 3 a 4 tokens aceptados por pasada en código. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre la composición del dataset, más allá de que el pack fue validado con "temperatura guard" en una competición de velocidad de dos rondas.
+La aceleración clave es la decodificación especulativa con la cabeza MTP de Qwen4, reentrenada para enrutar 4 expertos por token (`nord-mtp-h4s300.gguf`, `mtp2-exp-q2r.gguf`, `nord-draft-vocab.bin`). El "guesser" borra hasta 10 tokens y el modelo los verifica en una sola pasada, produciendo 3-4 tokens por pasada en código. No se dispone de datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, con rendimiento reportado de 9 a 12 tokens por segundo en chat.
-- Generación de código, con 11,9 tokens por segundo en el dispositivo de referencia y una tasa de coincidencia del 87,4% en el token superior respecto al modelo completo sobre texto no visto.
-- Razonamiento y respuestas de tipo asistente, heredadas del modelo base Qwen4-35B-A3B.
-- Decodificación especulativa integrada mediante cabeza MTP reentrenada, que acelera la generación en código.
-- Ejecución totalmente local en Android, sin conexión a red ni servicios en la nube.
-- Servidor de chat accesible desde otros dispositivos de la red local (el kit arranca un servidor de chat).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
-- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
+- Generación de texto y chat multi-turno en local, con 9-12 tok/s en el dispositivo de referencia.
+- Generación de código con decodificación especulativa activa (11,9 tok/s en Snapdragon 765G).
+- Razonamiento con multi-token prediction: la cabeza MTP propone hasta 10 tokens y el modelo verifica en una pasada.
+- Visión: entrada de imagen estilo OpenAI (`image_url` con JPEG o PNG en base64), procesada por la torre de visión a Q8_0 (614 MB) en unos 17 s por foto a 144 tokens; respuesta completa en ~33 s.
+- Enrutamiento Mixture-of-Experts con 4 expertos activos por token (frente a 8 en el original), con caché de expertos calientes en RAM.
+- Capacidad multilingüe: no disponible (los idiomas no se listan en la model card).
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Asistente de código en el propio teléfono: el modelo escribe código a ~12 tokens/s en un Snapdragon 765G, suficiente para autocompletar funciones, explicar fragmentos o generar tests en un editor móvil sin enviar código a la nube. Es adecuado por su velocidad en código y su privacidad total.
-- Chat privado sin conexión: con 9-12 tokens/s y 7,9 GB de RAM, puede sostener conversaciones multi-turno en un dispositivo de gama media sin tráfico de red, útil en entornos con conectividad restringida o para usuarios con requisitos de confidencialidad.
-- Servidor de inferencia doméstico: el kit arranca un servidor de chat accesible desde otros dispositivos de la red local, de modo que el teléfono actúa como backend de IA para portátiles y tablets del hogar.
-- Prototipado y evaluación de MoE en el borde: investigadores pueden usar el pack para medir latencia, throughput y calidad de un MoE de 35B con cuantización a 2 bits en hardware móvil real, sin infraestructura de GPU.
-- Educación y demostraciones: permite mostrar en un aula o taller cómo funciona un modelo de lenguaje de gran escala ejecutándose íntegramente en un dispositivo de consumo, con métricas reproducibles.
-- Reutilización de hardware antiguo: convierte un teléfono Android de 2019 en adelante (con soporte ARMv8.2 dot-product y ~30 GB libres) en un nodo de inferencia, evitando el descarte de dispositivos y el coste de GPU dedicada.
-- Procesamiento de datos sensibles en el dispositivo: al no salir los datos del teléfono, encaja en flujos donde la normativa impide el envío a servicios externos (sanidad, legal, finanzas personales).
+- Asistente de código sin conexión: el modelo puede integrarse en un servidor de chat local arrancado en el teléfono y consumido desde otros dispositivos de la red, generando código a ~12 tok/s sin salida a internet ni coste por token; adecuado para desarrolladores que trabajan en entornos aislados o con datos sensibles.
+- Chat privado en dispositivo: conversaciones multi-turno íntegramente en el teléfono (7,9 GB de RAM en el caso de referencia), sin suscripción ni nube; apropiado para usuarios con requisitos de privacidad estrictos.
+- Preguntas sobre imágenes en local: enviar una foto como `image_url` en base64 y obtener una descripción o respuesta en ~33 s; útil para accesibilidad, lectura de documentos o inspección visual sin enviar imágenes a terceros.
+- Despliegue en hardware obsoleto: reutilizar teléfonos Android de 2019 en adelante con ARMv8.2 dot-product y ~30 GB libres como nodos de inferencia domésticos, reduciendo residuos electrónicos.
+- Prototipado de agentes en el borde: usar el modelo como backend de un servidor local accesible desde otros dispositivos para experimentar con pipelines de agentes en un entorno controlado y sin coste de API.
+- Investigación en cuantización MoE: el pack sirve como referencia reproducible de cuantización a 2 bits con ajuste contra el modelo full, decodificación especulativa con MTP y gestión de expertos entre RAM y flash.
+- Evaluación de calidad de cuantización: la métrica de coincidencia del token top con el modelo completo (87,4 % en texto no visto) permite comparar configuraciones de cuantización y enrutamiento en el propio dispositivo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son mediciones en dispositivo, no benchmarks estándar de la comunidad:
+La model card solo publica métricas de velocidad y fidelidad en el dispositivo de referencia (OnePlus Nord AC2001, Snapdragon 765G, 12 GB). No hay resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Velocidad en código | 11,9 tok/s | OnePlus Nord AC2001, Snapdragon 765G, 12 GB RAM |
-| Velocidad en chat | 9-12 tok/s | Mismo dispositivo |
-| Coincidencia de token superior con el modelo completo | 87,4% | Texto no visto en ajuste |
-| RAM utilizada | 7,9 GB | Mismo dispositivo |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Velocidad en código | 11,9 tok/s |
+| Velocidad en chat | 9-12 tok/s |
+| Coincidencia con el token top del modelo completo (texto no visto) | 87,4 % |
+| RAM usada | 7,9 GB |
+| Visión: lectura de foto (144 tokens) | ~17 s |
+| Visión: respuesta completa | ~33 s |
 
 ## Requisitos de hardware
 
-- RAM: 12 GB permite los números reportados (7,9 GB en uso). Con menos RAM el motor mantiene menos expertos en memoria y lee el resto desde almacenamiento, con la consiguiente pérdida de velocidad.
-- Almacenamiento: aproximadamente 30 GB libres necesarios para el pack de 23 GB más el espacio de trabajo del motor.
-- CPU: Android rooteado desde ~2019 en adelante, con soporte ARMv8.2 dot-product.
-- GPU dedicada: no aplica; la inferencia es en CPU del teléfono. No se dispone de datos para A100, H100 o RTX 4090, ya que el pack está diseñado para ARM móvil.
-- Cabe en GPU de consumo: no disponible; el formato (NVQ + GGUF con motor específico) no está pensado para CUDA.
-- Opciones de despliegue: el motor propietario del kit `qwen4-phone` (GitHub de off-grid-ai) sobre Android; no se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 11,9 tok/s en código y 9-12 tok/s en chat en el dispositivo de referencia; con decodificación especulativa se aceptan ~3-4 tokens por pasada en código.
+- RAM: 12 GB recomendados para las cifras publicadas; con menos RAM el motor mantiene menos expertos en memoria y lee el resto de almacenamiento, con mayor latencia.
+- Almacenamiento: ~30 GB libres para el pack de 24,5 GB y el espacio de trabajo.
+- CPU: Android rooteado desde ~2019, con soporte ARMv8.2 dot-product.
+- GPU: no se especifican GPU de escritorio; la inferencia es sobre CPU ARM del teléfono (el helper de visión usa los dos núcleos grandes).
+- Despliegue: motor y scripts del kit en `github.com/off-grid-ai/qwen4-phone`; el pack se descarga con `pack/fetch.sh` verificando cada fichero contra `pack/manifest.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (11,9 tok/s en código, 9-12 tok/s en chat, ~33 s por respuesta con imagen).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Despliegue movil |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-phone (este) | 35B | ~3B | no disponible | Apache 2.0 | Si, Android rooteado, ~23 GB |
-| Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache 2.0 | No en formato original; requiere GPU |
-| Cuantizaciones GGUF convencionales de MoE 30B+ | 30-35B | variable | variable | segun base | Parcial; Q4 típico no cabe en 12 GB de RAM movil |
-
-La comparativa con alternativas concretas de la misma categoría (modelos MoE de ~30-35B cuantizados para borde) no está disponible en la información proporcionada. La diferencia clave frente al modelo base es el empaquetado: cuantización selectiva a 2 bits de expertos, ranking de expertos calientes y decodificación especulativa con MTP reentrenada.
+No se dispone de datos de modelos comparables en la información proporcionada para construir una comparativa con parámetros, contexto, rendimiento y licencia verificables. El único punto de referencia es el modelo base Qwen4-35B-A3B, del que esta cuantización conserva el 87,4 % de coincidencia en el token top a cambio de ejecutarse en 7,9 GB de RAM y ~24,5 GB de almacenamiento.
 
 ## Limitaciones y advertencias
 
-- Requiere Android rooteado; no funciona en dispositivos sin root ni en iOS.
-- Necesita soporte ARMv8.2 dot-product y unos 30 GB libres; por debajo de 12 GB de RAM la velocidad cae al leer expertos desde flash.
-- La cuantización a ~2 bits de los expertos introduce degradación: solo el 87,4% de coincidencia en el token superior con el modelo completo sobre texto no visto, lo que implica divergencias acumulativas en generaciones largas.
-- El enrutamiento a 4 expertos por token (frente a 8) es una decisión de compromiso velocidad/calidad; puede afectar a tareas que dependan de la capacidad completa del MoE.
-- Sesgos conocidos: no disponible en la información proporcionada; hereda los del modelo base Qwen4-35B-A3B.
-- Riesgo de alucinación: no cuantificado en la información disponible; previsible en un modelo de 35B con expertos a 2 bits.
-- Idiomas soportados: no disponible; la model card está en inglés y no detalla cobertura lingüística.
-- Longitud de contexto: no disponible; el pack no documenta la ventana efectiva tras la cuantización.
-- Restricciones comerciales: la licencia Apache 2.0 del modelo base se mantiene, pero el motor y los scripts del kit pueden tener licencia propia no especificada en la información disponible; conviene revisar el repositorio `qwen4-phone` antes de un uso comercial.
-- El proyecto tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta; es un artefacto reciente (diciembre de 2026) sin validación independiente de la comunidad.
-- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- La cuantización a ~2 bits de los expertos y el enrutamiento a 4 expertos por token (frente a 8 en el original) degradan la calidad: solo el 87,4 % de coincidencia con el token top del modelo completo en texto no visto.
+- El pack no es un único fichero estándar: requiere el motor y los scripts del kit, un Android rooteado y ARMv8.2 dot-product; no funciona con runtimes genéricos como llama.cpp, vLLM u Ollama.
+- El rendimiento publicado corresponde a un único dispositivo (OnePlus Nord AC2001, Snapdragon 765G, 12 GB); en teléfonos con menos RAM la lectura de expertos desde flash aumenta la latencia.
+- La torre de visión tarda ~17 s por imagen y ~33 s por respuesta completa, lo que limita su uso interactivo.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe.
+- No hay información sobre tool calling, function calling ni comportamiento en agentes multi-paso.
+- Riesgo de alucinación inherente a un modelo de lenguaje; no se documentan mitigaciones específicas en la model card.
+- Sesgos conocidos: no disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen4-35B-A3B y los componentes del kit deben verificarse por separado.
+- El recuento de parámetros del repo no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/off-grid-ai/qwen4-35b-a3b-phone
-- Repositorio del kit y motor: https://github.com/off-grid-ai/qwen4-phone
+- Hugging Face: https://huggingface.co/off-grid-ai/qwen4-35b-a3b-phone
+- Repositorio del kit: https://github.com/off-grid-ai/qwen4-phone
+- Motor de visión: https://github.com/off-grid-ai/qwen4-phone/tree/main/engine/vision
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

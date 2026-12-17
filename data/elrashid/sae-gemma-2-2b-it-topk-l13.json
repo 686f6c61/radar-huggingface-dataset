@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/sae-gemma-2-2b-it-topk-l13 · Hugging Face",
-      "url": "https://huggingface.co/elrashid/sae-gemma-2-2b-it-topk-l13",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "elrashid/gate-gemma-2-2b-it-l13 · Hugging Face",
-      "url": "https://huggingface.co/elrashid/gate-gemma-2-2b-it-l13",
-      "snippet": "A SAE safety gate for google/gemma-2-2b-it: logistic regression over sparse-autoencoder features of the layer-13 residual stream, scoring P (harmful) from the prompt before generation starts."
-    }
-  ]
+  "sources": []
 }

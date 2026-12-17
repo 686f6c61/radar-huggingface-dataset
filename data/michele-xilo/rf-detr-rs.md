@@ -2,49 +2,52 @@
 
 ## Resumen
 
-RF-DETR ONNX es un repositorio de exportaciones en formato ONNX del modelo RF-DETR de Roboflow, un detector de objetos y segmentador de instancias basado en arquitectura transformer. El modelo original RF-DETR combina un backbone DINOv2 con un decoder transformer para tareas de deteccion y segmentacion, y estas exportaciones estan pensadas para su consumo desde el crate de Rust `rf-detr-rs`, lo que permite integrar deteccion de objetos en aplicaciones nativas sin depender de Python en tiempo de inferencia.
+RF-DETR en formato ONNX es un paquete de exportaciones del modelo RF-DETR (Real-Time Detection Transformer) desarrollado originalmente por Roboflow, publicado en el repositorio `michele-xilo/rf-detr-rs`. Incluye cabezales de deteccion de objetos y de segmentacion de instancias en cuatro escalas (nano, small, medium y large), todas entrenadas sobre las clases de COCO. El paquete no introduce un modelo nuevo: es una conversion a ONNX de los pesos oficiales de Roboflow para su uso en entornos de inferencia sin dependencias de PyTorch.
 
-El repositorio lo publica el usuario michele-xilo y contiene ocho ficheros ONNX: cuatro variantes de deteccion (nano, small, medium y large) y cuatro de segmentacion de instancias con los mismos tamanos. Todas las variantes estan entrenadas sobre las clases de COCO y comparten la licencia Apache 2.0 de los pesos originales de Roboflow. El tamano total del repositorio es de aproximadamente 1,0 GB.
+La relevancia de esta publicacion radica en que facilita el despliegue de un detector transformer en tiempo real en runtimes ligeros (ONNX Runtime, servidores en Rust o C++, edge devices) sin necesidad de cargar el framework de entrenamiento. El repositorio ocupa aproximadamente 1,0 GB y se distribuye bajo licencia Apache 2.0, con 0 descargas y 1 like en el momento de la consulta.
 
-La relevancia de este repositorio es practica: RF-DETR se distribuye habitualmente como pesos PyTorch, y estas exportaciones ONNX permiten desplegar el modelo en entornos con runtime ONNX (Rust, C++, C#, Node.js mediante bindings) y en aceleradores compatibles con ONNX Runtime, lo que amplia el abanico de plataformas donde se puede ejecutar deteccion y segmentacion de instancias en tiempo real.
+La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada: la model card solo describe los ficheros incluidos y su tarea. Los datos no disponibles se indican explicitamente a lo largo de la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (RF-DETR de Roboflow, backbone DINOv2 + decoder transformer) |
-| Parametros totales | no disponible (cuatro tamanos: nano, small, medium, large) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos ONNX sin cuantizar de forma explicita) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Arquitectura | Transformer de deteccion (RF-DETR, familia DETR); detalles internos no disponibles |
+| Parametros totales | no disponible (cuatro variantes: nano, small, medium, large) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (exportacion ONNX; cuantizacion no documentada) |
+| Idiomas soportados | no disponible (modelo de vision) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (ficheros `.onnx`) |
+| Tarea | Deteccion de objetos e instancia de segmentacion |
+| Clases | COCO |
+| Tamano del repositorio | ~1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-RF-DETR es un detector de objetos basado en transformer desarrollado por Roboflow. La arquitectura combina un backbone de extraccion de caracteristicas DINOv2 con un decoder transformer que predice directamente las cajas delimitadoras y las clases, siguiendo el paradigma de deteccion end-to-end sin necesidad de componentes como NMS en el pipeline de post-proceso. El repositorio incluye variantes con cabeza de deteccion y variantes con cabeza de segmentacion de instancias, todas con las clases del dataset COCO.
+La model card indica unicamente que se trata de exportaciones ONNX de RF-DETR de Roboflow, con cabezales de deteccion y de segmentacion de instancias sobre las clases de COCO. No se documenta en la informacion proporcionada el numero de parametros por variante, la composicion del dataset de entrenamiento, el numero de tokens o imagenes vistas, ni si se aplicaron tecnicas de ajuste fino posteriores.
 
-No se dispone de informacion detallada en la documentacion proporcionada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset mas alla de COCO, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de ajuste. El modelo original de Roboflow se entrena sobre datos de deteccion de objetos, y estas exportaciones ONNX son conversiones de los pesos originales, no reentrenamientos. No se documentan innovaciones tecnicas adicionales mas alla de las propias del modelo RF-DETR original.
+RF-DETR pertenece a la familia de detectores basados en transformer (DETR), que emplean un backbone de extraccion de caracteristicas y un decoder transformer con consultas aprendidas para predecir cajas y etiquetas de forma conjunta. Sin embargo, esta ficha no puede confirmar detalles concretos como el backbone, el mecanismo de matching de predicciones o las innovaciones de entrenamiento, ya que no aparecen en la informacion disponible. Se recomienda consultar el repositorio oficial de Roboflow para obtener esa informacion.
 
 ## Capacidades
 
-- Deteccion de objetos: localizacion y clasificacion de instancias sobre las 80 clases de COCO.
-- Segmentacion de instancias: variantes `seg-*` que producen mascaras por instancia ademas de las cajas.
-- Multiples tamanos: nano, small, medium y large para ajustar el equilibrio entre precision y coste computacional.
-- Inferencia via ONNX Runtime: ejecutable en multiples lenguajes y plataformas (Rust mediante `rf-detr-rs`, C++, C#, Python, etc.).
-- Sin dependencia de Python en produccion si se usa un runtime ONNX nativo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision.
+- Deteccion de objetos en imagenes con las clases de COCO, en cuatro escalas (nano, small, medium, large).
+- Segmentacion de instancias mediante los ficheros `rf-detr-seg-*.onnx`.
+- Ejecucion en runtime ONNX, lo que permite inferencia sin PyTorch.
+- Soporte multilingue: no aplica (modelo de vision).
+- Tool calling / function calling: no disponible.
+- Capacidades de agente o razonamiento multi-paso: no disponibles.
+- Modo thinking, vision adicional o audio: no disponible.
 
 ## Casos de uso
 
-- Deteccion de objetos en aplicaciones de escritorio nativas: mediante el crate `rf-detr-rs` y ONNX Runtime, se puede integrar deteccion en tiempo real en aplicaciones Rust sin embeber un interprete Python.
-- Vision por computador en dispositivos edge: las variantes nano y small, exportadas a ONNX, permiten desplegar deteccion en hardware con recursos limitados usando ONNX Runtime o aceleradores como TensorRT.
-- Segmentacion de instancias en pipelines de analisis de imagen: las variantes `seg-*` permiten obtener mascaras por objeto para tareas de conteo, medicion de areas o analisis de escenas.
-- Procesamiento por lotes en servidores: la variante large ofrece mayor precision para tareas de anotacion automatica o pre-etiquetado de datasets.
-- Integracion en sistemas de videovigilancia o analitica de video: deteccion frame a frame con un runtime ONNX optimizado y modelos de tamano reducido.
-- Automatizacion de control de calidad industrial: deteccion de defectos o piezas en lineas de produccion usando las clases de COCO como base o como referencia para fine-tuning posterior.
-- Prototipado rapido en entornos no-Python: al estar en ONNX, se puede consumir desde Node.js, C# o Java sin reescribir el modelo.
+- Despliegue en edge devices y sistemas embebidos: los ficheros ONNX pueden ejecutarse con ONNX Runtime en dispositivos sin GPU o con aceleracion limitada, usando la variante nano o small para minimizar latencia y memoria.
+- Integracion en servicios escritos en Rust o C++: al no depender de PyTorch, el modelo se integra en backends de alto rendimiento mediante bindings de ONNX Runtime, lo que encaja con el nombre del repositorio (`rf-detr-rs`).
+- Analisis de imagenes en pipelines de vision por computador: deteccion de objetos COCO en flujos de video o lotes de imagenes para tareas de conteo, localizacion y filtrado.
+- Segmentacion de instancias en aplicaciones de inspeccion visual: los modelos `rf-detr-seg-*` permiten obtener mascaras por objeto, utiles en control de calidad o analisis de escenas.
+- Prototipado rapido en notebooks o scripts: la carga directa de un `.onnx` con ONNX Runtime simplifica la evaluacion sin instalar el stack de entrenamiento.
+- Servidores de inferencia ligeros: al ser ficheros ONNX estandar, pueden servirse con runtimes compatibles (ONNX Runtime Server, Triton con backend ONNX) en contenedores pequenos.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +55,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del tamano (nano a large) y de la resolucion de entrada. El repositorio completo ocupa 1,0 GB, lo que sugiere que cada variante individual es sustancialmente menor.
-- GPU recomendadas: no disponible en la documentacion. Al ser ONNX, es compatible con cualquier GPU soportada por ONNX Runtime (CUDA, TensorRT, DirectML) o por el proveedor de ejecucion elegido.
-- Cabe en GPU consumer: previsiblemente si para las variantes nano y small, aunque no se documentan requisitos concretos.
-- Opciones de despliegue: ONNX Runtime (Rust, C++, C#, Python, Node.js), TensorRT, OpenVINO, DirectML; el crate `rf-detr-rs` como integracion especifica en Rust.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada; depende de la variante (nano a large) y del runtime ONNX empleado.
+- GPU recomendadas: no disponible. Al ser modelos ONNX, pueden ejecutarse en CPU y en GPU compatibles con ONNX Runtime (CUDA, DirectML, TensorRT).
+- Cabe en consumer GPU: no disponible; las variantes nano y small son las candidatas mas probables para GPUs de consumo, pero no hay datos confirmados.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), Triton Inference Server con backend ONNX, y cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamanos | Clases | Formato | Licencia |
-|---|---|---|---|---|---|
-| RF-DETR ONNX (este repo) | Deteccion + segmentacion transformer | nano, small, medium, large | COCO (80) | ONNX | Apache 2.0 |
-| YOLOv8 / YOLO11 (Ultralytics) | Deteccion CNN | n, s, m, l, x | COCO (80) | PyTorch, ONNX, TensorRT | AGPL-3.0 / comercial |
-| DETR / Deformable DETR | Deteccion transformer | unico | COCO (80) | PyTorch | Apache 2.0 |
-| RT-DETR (Baidu) | Deteccion transformer en tiempo real | r18, r34, r50, r101 | COCO (80) | PyTorch, ONNX | Apache 2.0 |
-
-La comparativa se limita a caracteristicas estructurales; no se dispone de datos de rendimiento (mAP, latencia) en la informacion proporcionada para comparar numericamente.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de RF-DETR en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas como YOLO, DETR o RT-DETR. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Solo detecta las 80 clases de COCO; no cubre clases personalizadas sin fine-tuning adicional.
-- No se documentan sesgos especificos, pero al entrenarse sobre COCO hereda los sesgos de representacion de dicho dataset.
-- Riesgo de alucinacion: como todo detector, puede producir falsos positivos y cajas con baja confianza; se requiere umbralizacion y post-proceso adecuados.
-- No es un modelo de lenguaje: no procesa texto ni soporta instrucciones en lenguaje natural.
-- La licencia Apache 2.0 permite uso comercial, pero los pesos originales son de Roboflow y conviene verificar los terminos del proyecto original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de validacion por parte de la comunidad.
-- No se documentan versiones de ONNX Runtime compatibles ni opsets concretos; puede requerir verificacion de compatibilidad en produccion.
-- El rendimiento real de las exportaciones ONNX puede diferir del modelo PyTorch original; no se aportan metricas de paridad.
+- La informacion publicada es minima: no hay datos de parametros, entrenamiento, benchmarks ni cuantizacion. Cualquier evaluacion de rendimiento debe hacerse de forma empirica.
+- El modelo esta limitado a las clases de COCO; no cubre clases personalizadas sin reentrenamiento.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos (es un modelo de vision, no generativo de texto).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los pesos son de Roboflow y se recomienda verificar los terminos del repositorio oficial.
+- El repositorio tiene 0 descargas y 1 like, lo que sugiere que es una publicacion reciente o poco validada por la comunidad.
+- No se especifica la version de opset ONNX ni las dimensiones de entrada esperadas; conviene consultar los metadatos de cada `.onnx` antes de integrarlo en produccion.
+- El nombre del repositorio (`rf-detr-rs`) y el comando de descarga de la model card (`rf-detr-onnx`) no coinciden; verificar el identificador correcto antes de descargar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/michele-xilo/rf-detr-rs
-- Proyecto RF-DETR de Roboflow: https://github.com/roboflow/rf-detr
-- Crate `rf-detr-rs`: https://github.com/michele-xilo/rf-detr-rs
-- Licencia Apache 2.0 del proyecto original: https://github.com/roboflow/rf-detr/blob/develop/LICENSE
+- Repositorio oficial de RF-DETR (Roboflow): https://github.com/roboflow/rf-detr
+- Licencia Apache 2.0 en el repositorio de Roboflow: https://github.com/roboflow/rf-detr/blob/develop/LICENSE

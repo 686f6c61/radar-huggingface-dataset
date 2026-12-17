@@ -2,98 +2,91 @@
 
 ## Resumen
 
-`ronke21/rlcl-gemma-2-9b-it-igbo-s124` es un ajuste fino (fine-tuning) del modelo `google/gemma-2-9b-it` publicado por el usuario ronke21 en Hugging Face. Por los tags del repositorio (`rlcl`, `forgetting`, `lora-merged`) y el sufijo `igbo-s124`, se trata de un experimento de investigación centrado en el olvido catastrófico (catastrophic forgetting) durante el ajuste fino en un idioma de bajos recursos, en este caso el igbo, aplicando una técnica denominada RLCL (siglas no documentadas en la información disponible) sobre un adaptador LoRA que posteriormente se ha fusionado con los pesos base.
+`ronke21/rlcl-gemma-2-9b-it-igbo-s124` es un ajuste fino (fine-tune) del modelo `google/gemma-2-9b-it` publicado por el usuario ronke21 en Hugging Face. El identificador y las etiquetas (`rlcl`, `forgetting`, `lora-merged`) indican que se trata de un experimento de aprendizaje continuo con regularizacion (probablemente *Replay/Learning without Catastrophic Forgetting* o una variante RLCL) orientado al idioma igbo, con adaptadores LoRA fusionados en los pesos base.
 
-El modelo conserva la arquitectura Gemma 2 del original: un transformer decoder-only de aproximadamente 9.240 millones de parámetros (9.241.705.984 según los safetensors del repositorio), con atención por ventanas alternas y soporte de contexto largo. El repositorio ocupa 18,5 GB, lo que corresponde a los pesos en precisión de 16 bits.
+El modelo conserva la arquitectura y el tamano del Gemma 2 9B Instruct original (9.241.705.984 parametros), por lo que hereda su ventana de contexto y su tokenizador. Su relevancia es fundamentalmente de investigacion: sirve para estudiar olvido catastrofico y adaptacion multilingue de bajo recurso sobre un modelo instruct ya entrenado, no como un modelo de produccion generalista.
 
-Su relevancia es acotada y experimental: no es un modelo de producción ni un lanzamiento oficial de Google, sino una variante de investigación publicada con acceso restringido (gated). No se han publicado resultados de benchmarks, licencia explícita ni lista de idiomas soportados en la información disponible, por lo que cualquier evaluación de su calidad debe realizarse empíricamente.
+La ficha se redacta con la informacion disponible en los metadatos del Hub; la model card no aporta detalles sobre datos de entrenamiento, hiperparametros ni evaluaciones, por lo que muchos campos se marcan como "no disponible".
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2) |
-| Parámetros totales | 9.241.705.984 (~9,24 B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el base Gemma 2 9B soporta 8.192 tokens) |
-| Tipos de cuantización | No disponible (pesos publicados en safetensors, presumiblemente bf16/fp16) |
-| Idiomas soportados | No disponibles (el ajuste se orienta al igbo, sin lista oficial) |
-| Licencia | No disponible (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer decoder-only (Gemma 2), con atencion alterna local/global y logit soft-capping |
+| Parametros totales | 9.241.705.984 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Gemma 2 9B soporta 8.192 tokens) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan GGUF ni AWQ) |
+| Idiomas soportados | no disponibles (el identificador sugiere igbo; el modelo base es multilingue) |
+| Licencia | no disponible en los metadatos del Hub (acceso restringido, gated) |
+| Formato de pesos | safetensors (libreria transformers) |
+| Tamano del repositorio | 18,5 GB |
 | Modelo base | google/gemma-2-9b-it |
-| Técnica de ajuste | RLCL + LoRA fusionado (lora-merged) |
-| Acceso | Gated (restringido) |
-| Tamaño del repositorio | 18,5 GB |
+| Tipo de ajuste | LoRA fusionado (lora-merged) |
+| Pipeline | text-generation |
+| Acceso | restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 2 9B: un transformer decoder-only con normalización RMSNorm, activaciones GeGLU, atención con ventanas locales y globales alternadas, y embeddings rotatorios (RoPE). El modelo base es la variante instruction-tuned (`gemma-2-9b-it`), por lo que hereda el formato conversacional y el tokenizador de SentencePiece de Gemma.
+El modelo parte de `google/gemma-2-9b-it`, un transformer decoder-only denso de 9,24 mil millones de parametros. Gemma 2 introduce atencion alterna entre capas locales y globales, *logit soft-capping* y *grouped-query attention*, lo que reduce el coste de inferencia frente a un transformer clasico del mismo tamano. El ajuste publicado mantiene esa arquitectura intacta: las etiquetas `lora-merged` indican que se entreno un adaptador LoRA sobre el modelo base y despues se fusiono en los pesos, de modo que el checkpoint resultante es un modelo completo en safetensors, no un adaptador separado.
 
-Sobre ese base se ha aplicado un ajuste fino con LoRA que después se ha fusionado en los pesos principales, según el tag `lora-merged`. El tag `rlcl` sugiere el uso de una técnica de regularización o currículo de aprendizaje destinada a mitigar el olvido catastrófico (`forgetting`) al especializar el modelo en igbo. El sufijo `s124` podría indicar un identificador de semilla, paso o configuración experimental, pero no se documenta. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO adicionales. Tampoco se especifican hiperparámetros del LoRA (rango, alpha, capas objetivo).
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos, el metodo de optimizacion ni si hubo etapas de RLHF o DPO adicionales. Las etiquetas `rlcl` y `forgetting` sugieren un protocolo de aprendizaje continuo con regularizacion para mitigar el olvido catastrofico al adaptar el modelo al igbo, pero los detalles experimentales (tamano del conjunto de replay, coeficientes de regularizacion, numero de pasos) no estan documentados en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato instruction-tuned, heredado de Gemma 2 9B IT.
-- Comprensión y generación en igbo, presumiblemente mejorada respecto al base tras el ajuste.
-- Razonamiento general y respuesta a instrucciones en los idiomas cubiertos por el modelo base (no verificados tras el ajuste).
-- Generación de código y matemáticas heredada del base, con riesgo de degradación por olvido catastrófico.
-- Soporte de tool calling y function calling: no confirmado en esta variante; el base Gemma 2 IT no lo soporta de forma nativa estructurada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Modo thinking, visión o audio: no disponibles (Gemma 2 9B es solo texto).
-- Capacidades multilingües: no verificadas; el ajuste en igbo puede haber alterado el equilibrio idiomático del base.
+- Generacion de texto conversacional en formato instruct, heredada de Gemma 2 9B IT.
+- Razonamiento y respuesta a instrucciones en el idioma principal del modelo base (ingles y otros idiomas europeos).
+- Adaptacion experimental al igbo, segun sugiere el identificador del repositorio (no verificable con datos publicados).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (el modelo base Gemma 2 IT no lo documenta de forma nativa).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; el modelo base es multilingue pero el ajuste puede haber degradado idiomas no incluidos en el entrenamiento.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles; Gemma 2 9B IT es solo texto.
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: sirve como artefacto reproducible para estudiar cómo el ajuste fino en un idioma de bajos recursos afecta al rendimiento en inglés y en tareas generales del modelo base.
-- Procesamiento de lengua igbo: generación y resumen de texto en igbo para proyectos de preservación lingüística o divulgación, siempre con validación humana por la falta de benchmarks.
-- Evaluación comparativa de técnicas de regularización: útil para contrastar RLCL frente a otras estrategias (replay de datos, EWC, LoRA de bajo rango) en experimentos académicos.
-- Prototipado de asistentes conversacionales en igbo: despliegue experimental en entornos controlados para medir calidad percibida antes de invertir en un ajuste más robusto.
-- Traducción asistida igbo-inglés: como componente de un pipeline con revisión posterior, dado que no hay métricas publicadas de calidad de traducción.
-- Docencia y experimentación con transformers: ejemplo práctico de fusión de LoRA y despliegue con `transformers` o TGI para cursos de ajuste fino.
-- Análisis de sesgos y deriva lingüística: estudio de cómo un ajuste monolingüe altera la distribución de respuestas del modelo base en otros idiomas.
+- Investigacion sobre olvido catastrofico: el checkpoint permite comparar el rendimiento en ingles y en tareas generales antes y despues del ajuste LoRA, midiendo la degradacion introducida por la adaptacion al igbo.
+- Experimentos de adaptacion a idiomas de bajo recurso: sirve como punto de partida para replicar el protocolo RLCL con otros idiomas o con conjuntos de datos de distinto tamano.
+- Evaluacion de tecnicas de fusion de LoRA: al estar los adaptadores fusionados en safetensors, se puede analizar el efecto de la fusion sobre los pesos originales de Gemma 2.
+- Generacion de texto en igbo para prototipos: util como base para construir un asistente conversacional en igbo, siempre que se valide la calidad con hablantes nativos antes de cualquier uso real.
+- Banco de pruebas de pipelines de transformers y TGI: el modelo es compatible con `text-generation-inference` y `endpoints_compatible`, por lo que puede desplegarse en infraestructura estandar para comparar latencia y throughput frente al base.
+- Docencia y formacion: ejemplo practico de fine-tuning con LoRA fusionado sobre un modelo instruct de 9B, reproducible en una GPU consumer con cuantizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16/fp16: aproximadamente 18,5 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB para inferencia con contexto corto.
-- VRAM estimada en cuantización de 8 bits: en torno a 10-11 GB; en 4 bits (si se generan pesos GGUF/AWQ, no publicados), aproximadamente 6-7 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para producción; RTX 4090 (24 GB) viable en bf16 con contexto moderado.
-- GPU de consumo: RTX 3090/4090 (24 GB) en bf16; RTX 4080/4070 Ti (16 GB) solo con cuantización de 8 bits o inferior; GPUs de 8-12 GB requerirían cuantización de 4 bits no publicada en el repo.
-- Opciones de despliegue: `transformers` (soporte nativo), Text Generation Inference (tag `text-generation-inference` y `endpoints_compatible`), vLLM (compatible con arquitectura Gemma 2), llama.cpp/Ollama solo si se generan pesos GGUF propios.
-- Latencia y throughput: no disponibles; sin datos publicados ni mediciones en la información proporcionada.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 18-20 GB, suficiente para una A100 40 GB, H100 o RTX 4090 de 24 GB (con margen ajustado).
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 10-11 GB; cabe en RTX 4080, RTX 3090 y GPUs de 12 GB o mas.
+- VRAM estimada en cuantizacion 4 bits (GGUF q4): aproximadamente 6-7 GB; cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB y GPUs consumer de gama media.
+- GPU recomendadas: A100 40 GB o H100 para produccion; RTX 4090 para inferencia local en bf16; RTX 3090/4080 para cuantizacion 8 bits.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta `text-generation-inference`), y en principio llama.cpp/Ollama si se generan conversiones GGUF, aunque no se publican en el repo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ronke21/rlcl-gemma-2-9b-it-igbo-s124 | ~9,24 B | No disponible | No disponible | Gated | Ajuste experimental en igbo con RLCL |
-| google/gemma-2-9b-it | ~9,24 B | 8.192 tokens | Gemma Terms of Use | Público (gated) | Base oficial instruction-tuned |
-| google/gemma-2-9b | ~9,24 B | 8.192 tokens | Gemma Terms of Use | Público (gated) | Base preentrenado sin instrucciones |
-| meta-llama/Llama-3.1-8B-Instruct | ~8,03 B | 131.072 tokens | Llama 3.1 Community License | Público (gated) | Alternativa de tamaño similar con contexto mucho mayor |
+| ronke21/rlcl-gemma-2-9b-it-igbo-s124 | 9,24 B | no disponible (base: 8.192) | no disponible (gated) | Hugging Face, acceso restringido | Ajuste LoRA fusionado para igbo con protocolo RLCL |
+| google/gemma-2-9b-it | 9,24 B | 8.192 | Gemma Terms of Use | Hugging Face, gated | Modelo base instruct multilingue |
+| google/gemma-2-2b-it | 2,61 B | 8.192 | Gemma Terms of Use | Hugging Face, gated | Version mas ligera para GPUs consumer |
+| Meta-Llama-3.1-8B-Instruct | 8,03 B | 131.072 | Llama 3.1 Community License | Hugging Face | Alternativa instruct de tamano similar con contexto mucho mayor |
 
-La comparación con Llama 3.1 8B Instruct es relevante por tamaño y categoría, aunque este último ofrece contexto muy superior y una licencia explícita. Frente al Gemma 2 9B IT oficial, la variante de ronke21 no documenta mejoras medibles ni licencia propia, por lo que su uso en producción no está justificado sin evaluación previa.
+No hay datos de rendimiento publicados para el modelo ajustado, por lo que la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de mejora en igbo ni de magnitud del olvido en otros idiomas.
-- Riesgo alto de olvido catastrófico: el propio tag `forgetting` indica que el ajuste puede degradar capacidades del base en inglés, código y matemáticas.
-- Licencia no especificada: al derivar de Gemma 2, se heredan presumiblemente los Gemma Terms of Use, pero el repositorio no lo declara; el uso comercial queda en una zona gris hasta confirmarlo con el autor.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad automática.
-- Idiomas no declarados: no hay lista oficial; el comportamiento multilingüe tras el ajuste es incierto.
-- Riesgo de alucinación: sin evaluación, se asume el del base Gemma 2 9B IT, potencialmente agravado por el ajuste en un dominio limitado.
-- Sesgos: el dataset de ajuste en igbo no está documentado, por lo que no se pueden evaluar sesgos de género, etnia o religión introducidos.
-- Sin cuantizaciones publicadas: no hay GGUF, AWQ ni GPTQ en el repositorio, lo que complica el despliegue en hardware de consumo.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria; tratar como artefacto de investigación no auditado.
-- Fecha de creación futura en los metadatos (2026-11-27): posible inconsistencia en el registro, a verificar antes de citarlo.
+- No se documenta la licencia en los metadatos; el acceso esta restringido (gated) y las condiciones reales deben consultarse en la model card antes de cualquier uso.
+- El ajuste puede haber degradado capacidades del modelo base en ingles y otros idiomas (olvido catastrofico), algo que las propias etiquetas `forgetting` sugieren.
+- Riesgo de alucinacion: no evaluado; al ser un fine-tune de bajo recurso, la probabilidad de respuestas incorrectas en igbo es alta sin validacion humana.
+- No hay informacion sobre sesgos, toxicidad ni evaluaciones de seguridad.
+- No se publican datos de entrenamiento, por lo que no se puede verificar la procedencia ni la calidad del corpus utilizado.
+- El modelo es solo texto; no soporta vision, audio ni tool calling documentado.
+- Uso en produccion desaconsejado sin una evaluacion previa exhaustiva: el repositorio tiene 0 descargas y 0 likes, sin senales de validacion por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ronke21/rlcl-gemma-2-9b-it-igbo-s124
+- Hugging Face: https://huggingface.co/ronke21/rlcl-gemma-2-9b-it-igbo-s124
 - Modelo base: https://huggingface.co/google/gemma-2-9b-it
-- Documentación de Gemma 2 (Google): https://ai.google.dev/gemma/docs/gemma-2
-- Paper de Gemma 2: https://arxiv.org/abs/2408.00118
-- Repositorio de transformers: https://github.com/huggingface/transformers
-- Text Generation Inference: https://github.com/huggingface/text-generation-inference
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

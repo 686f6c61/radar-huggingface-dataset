@@ -2,98 +2,103 @@
 
 ## Resumen
 
-sql-metric-auditor-1.5b es un modelo especializado de auditoría de correctitud de métricas SQL, desarrollado por el usuario heartandkarma y publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un fine-tuning mediante LoRA del modelo base Qwen2.5-1.5B-Instruct, orientado a detectar un fallo silencioso muy común en entornos de business intelligence: consultas SQL que se ejecutan sin error y devuelven cifras, pero que calculan la métrica de forma incorrecta. El modelo recibe el DDL del almacén de datos, una nota de granularidad de la métrica, la pregunta de negocio y una consulta candidata, y devuelve JSON estricto identificando el defecto.
+sql-metric-auditor-1.5b es un modelo de 1.500 millones de parámetros ajustado con LoRA sobre Qwen/Qwen2.5-1.5B-Instruct, especializado en auditar la corrección de métricas en consultas SQL. Su tarea es recibir el DDL del almacén de datos, la nota de granularidad de la métrica, la pregunta de negocio y una consulta candidata, y devolver un JSON estricto que identifica si la consulta es correcta o contiene un defecto. Se centra en dos fallos que distorsionan paneles de BI en producción: `join_fanout_double_count` (uniones a tablas hijas por debajo de la granularidad del hecho que multiplican filas y agregan de más) y `missing_required_scope_or_window_bug` (ausencia de filtro de inquilino o de ventana temporal).
 
-El modelo se centra en dos modos de fallo que explican buena parte de la deriva de métricas en producción: el fan-out por join (`join_fanout_double_count`), que multiplica filas de la tabla de hechos al unir una tabla hija por debajo de la granularidad, y la ausencia de filtro de ámbito o ventana temporal (`missing_required_scope_or_window_bug`), que agrega filas fuera del segmento solicitado. Es relevante porque aborda una tarea de clasificación estructurada muy concreta con un modelo pequeño que puede ejecutarse en CPU, lo que facilita su integración en pipelines de validación de analítica sin depender de infraestructura de GPU.
-
-El modelo se distribuye en formato GGUF con dos cuantizaciones (Q4_K_M y Q8_0), es compatible con llama.cpp y Ollama, y está pensado exclusivamente para inglés. Su tamaño de 1.5B parámetros y su entrenamiento breve (207 pasos, 4,1 minutos en una A100) lo sitúan como una herramienta de nicho para equipos de analytics engineering más que como un modelo de propósito general.
+El modelo se distribuye en formato GGUF para llama.cpp y Ollama, con cuantizaciones Q4_K_M (986 MB) y Q8_0 (1.647 MB), lo que permite ejecutarlo en CPU. El ajuste se realizó durante 3 épocas sobre 1.094 filas sintéticas sin fuga de datos, con 207 pasos de entrenamiento y una pérdida final de 0,1574. Es relevante porque aborda un problema de calidad de datos poco cubierto por modelos generalistas: consultas que se ejecutan sin error pero devuelven cifras incorrectas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-1.5B-Instruct), fine-tuning LoRA |
-| Parametros totales | 1.5B (según nombre del modelo y base; recuento no verificado) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct, ajuste LoRA) |
+| Parametros totales | 1,5B (según nombre del modelo; recuento no verificado) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (valor usado en los ejemplos de la model card con `-c 4096`) |
-| Tipos de cuantizacion | Q4_K_M (986 MB), Q8_0 (1647 MB) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 (GGUF); pesos fusionados en bf16/f16 como referencia |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se fusionó a bf16 antes de cuantizar |
+| Formato de pesos | GGUF (llama.cpp); safetensors no disponible en este repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de la familia Qwen2.5, y se adapta mediante LoRA con fine-tuning supervisado durante 3 épocas sobre 1094 filas de entrenamiento con garantía de cero fuga (zero-leakage) respecto al conjunto de evaluación. El entrenamiento completo constó de 207 pasos, con una duración de 4,1 minutos en una única NVIDIA A100 y una pérdida final de 0,1574. Tras el entrenamiento, los pesos LoRA se fusionaron al modelo base en bf16 y posteriormente se cuantizaron a GGUF en dos variantes.
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5B parámetros con licencia Apache-2.0, y se ajusta mediante LoRA durante 3 épocas sobre 1.094 filas sintéticas sin fuga de datos (verificado con ids y SHA-256 canónicos en `eval/provenance.json`). El entrenamiento constó de 207 pasos, 4,1 minutos en una NVIDIA A100, con pérdida final de 0,1574. Tras el ajuste, los pesos se fusionaron a bf16 y se cuantizaron a GGUF en Q4_K_M y Q8_0.
 
-La tarea se formula como clasificación de texto estructurada: el prompt se construye con dos turnos de chat (system y user) y el turno de usuario incluye cinco campos fijos: `### Dialect`, `### Schema DDL`, `### Metric grain / cardinality`, `### Business question` y `### Candidate SQL`. La salida esperada es JSON estricto conforme al esquema SQLMetricBench v1.0 (JSON Schema 2020-12) incluido en el repositorio. La model card declara una fidelidad de cuantización Q4_K_M frente a f16 fusionado medida con llama.cpp real, aunque no se detallan los valores numéricos de esa comparación en el texto proporcionado.
+La tarea es de clasificación estructurada: el modelo emite JSON válido conforme al esquema `SQLMetricBench v1.0 audit-record schema` (JSON Schema 2020-12), indicando veredicto (pass/fail) y tipo de defecto en tres clases. El autor advierte explícitamente que los datos de entrenamiento son sintéticos y generados por el mismo generador que las filas de evaluación, por lo que las métricas reflejan un "techo de generador sintético" y no precisión en datos reales.
 
 ## Capacidades
 
-- Auditoría de correctitud de métricas SQL: clasifica una consulta candidata como correcta o defectuosa y, en caso de defecto, identifica el tipo.
-- Detección de fan-out por join (`join_fanout_double_count`): identifica uniones con tablas hijas por debajo de la granularidad de la tabla de hechos que inflan agregados.
-- Detección de ámbito o ventana faltante (`missing_required_scope_or_window_bug`): detecta la ausencia de filtros de tenant o de rango de fechas.
-- Salida JSON estricta: la model card declara un 100% de JSON válido según esquema en el conjunto de evaluación.
-- Soporte de dialectos SQL: el prompt incluye un campo de dialecto (el ejemplo usa PostgreSQL); no se especifica la lista completa de dialectos soportados.
-- Ejecución en CPU mediante llama.cpp y Ollama, además de servidor compatible con la API de chat completions de OpenAI (`llama-server`).
-- No se declaran capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Auditoría de corrección de métricas SQL: detecta `join_fanout_double_count` y `missing_required_scope_or_window_bug`.
+- Salida en JSON estricto conforme a un esquema publicado (100% de JSON válido según el autor).
+- Clasificación de veredicto pass/fail y de tipo de defecto en 3 clases.
+- Decisión de actuar o abstenerse (act/abstain) según la información proporcionada.
+- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Validación previa a producción de consultas de BI: integrar el modelo en un paso de CI/CD que, ante cada nueva consulta de métrica, compruebe el DDL, la nota de granularidad y la pregunta de negocio, y bloquee el despliegue si el veredicto es defectuoso. Su formato JSON estricto facilita el parseo automático.
-- Revisión de dashboards existentes: ejecutar el auditor sobre el catálogo de consultas de un almacén de datos para detectar métricas con fan-out por join o sin filtro de tenant, priorizando las correcciones por impacto.
-- Guardrail en asistentes text-to-SQL: colocar el modelo como verificador posterior a la generación de una consulta por un LLM mayor, de modo que las consultas con defectos de granularidad o de ámbito se rechacen antes de ejecutarse.
-- Auditoría de migraciones de dialecto: al traducir consultas entre motores SQL, comprobar que la semántica de agregación y los filtros de ventana se preservan, usando el campo de dialecto del prompt.
-- Formación y revisión de analistas: generar pares de consultas correctas y defectuosas con su diagnóstico para materiales de formación sobre granularidad de métricas y fan-out.
-- Despliegue en entornos sin GPU: al ejecutarse en CPU con la cuantización Q4_K_M (986 MB), puede correr en servidores de integración continua o en estaciones de trabajo de analistas sin acelerador dedicado.
-- Monitorización de calidad de datos en pipelines: usar el servidor compatible con la API de chat completions para incorporar la auditoría como servicio interno invocado por orquestadores de datos.
+- Revisión previa de consultas en pipelines de BI: insertar el modelo como paso de validación antes de publicar una consulta en un panel; recibe DDL, nota de granularidad y consulta candidata, y devuelve JSON con veredicto y defecto, evitando que cifras infladas lleguen a producción.
+- Control de calidad en analítica de producto: auditar consultas de métricas de negocio (ingresos, usuarios activos) para detectar uniones a tablas hijas por debajo de la granularidad del hecho que duplican filas.
+- Verificación de filtros de inquilino y ventana temporal: comprobar que las consultas multi-inquilino incluyen el predicado de alcance y el rango de fechas solicitado antes de ejecutarlas.
+- Puerta de CI/CD para modelos de datos: integrar el auditor en un flujo que valide consultas versionadas en un repositorio de analytics engineering, bloqueando fusiones que introduzcan defectos de métrica.
+- Asistente de revisión para ingenieros de datos: ofrecer una segunda opinión estructurada sobre consultas propuestas por herramientas de text-to-SQL, con salida JSON fácil de parsear.
+- Ejecución local en CPU: desplegar el modelo con llama.cpp u Ollama en estaciones de trabajo sin GPU para auditar consultas de forma privada, gracias a las cuantizaciones Q4_K_M (986 MB) y Q8_0 (1.647 MB).
+- Evaluación de modelos text-to-SQL: usar el auditor como juez auxiliar para medir la corrección métrica de consultas generadas por otros sistemas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente), sobre 200 filas retenidas de SQLMetricBench:
+Datos declarados por el autor (no verificados) sobre SQLMetricBench held-out 200:
 
 | Metrica | Modelo ajustado | Base Qwen2.5-1.5B-Instruct |
 |---|---|---|
 | Exact verdict accuracy (pass/fail) | 99,0% | 47,0% |
 | Verdict macro-F1 | 0,9889 | 0,3652 |
-| Defect-type accuracy (3 clases) | 99,0% | 0,0% |
+| Defect-type accuracy (3-class) | 99,0% | 0,0% |
 | Defect-type macro-F1 | 0,9899 | 0,0000 |
 | Falso "pass" en consultas defectuosas | 1,5% | 29,5% |
 | JSON válido según esquema | 100,0% | no disponible |
 
-No se han publicado en la información disponible resultados en benchmarks estándar como MMLU, HumanEval o GSM8K.
+Nota del autor: todas las cifras se miden sobre filas sintéticas producidas por el mismo generador que las filas de entrenamiento, sin ruido OCR ni documentos reales; representan un techo de generador sintético, no precisión en el mundo real. No hay cifra de precisión publicada para este checkpoint concreto más allá de las anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en CPU; en GPU, la cuantización Q4_K_M (986 MB) y Q8_0 (1647 MB) dejan un consumo de memoria moderado, aunque la model card no publica cifras de VRAM medidas.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU consumer con suficiente memoria libre para el archivo GGUF y el contexto de 4096 tokens debería ser suficiente.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas con 4 GB o más de memoria, aunque el dato no está confirmado en la información disponible.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (mediante Modelfile) y endpoints compatibles con la API de chat completions de OpenAI.
-- Latencia y throughput: no disponibles. El autor solo reporta el tiempo de entrenamiento (4,1 minutos en una A100), no métricas de inferencia.
+- VRAM estimada: no disponible de forma oficial; por tamaño de archivo, Q4_K_M ocupa 986 MB y Q8_0 1.647 MB, por lo que la inferencia cabe en memoria de CPU o en GPU consumer con 2-4 GB de VRAM.
+- GPU recomendadas: no disponible; el autor indica ejecución en CPU mediante llama.cpp u Ollama. El entrenamiento se realizó en una NVIDIA A100.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM (no confirmado por el autor).
+- Opciones de despliegue: llama.cpp, Ollama; endpoints compatibles según etiqueta `endpoints_compatible`.
+- Latencia y throughput: no disponible.
+- Fidelidad de cuantización: el repo incluye `eval/quant_fidelity.json` con la concordancia Q4_K_M frente a f16 fusionado, ejecutada con llama.cpp real (valores no incluidos en la información disponible).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de auditoría de correctitud de métricas SQL en la documentación proporcionada. Como referencia del modelo base:
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sql-metric-auditor-1.5b | 1.5B | 4096 | Auditoría de métricas SQL | Apache-2.0 | GGUF |
-| Qwen2.5-1.5B-Instruct (base) | 1.5B | 32768 (según ficha del base) | Propósito general | Apache-2.0 | safetensors, GGUF |
-| Alternativas especializadas en text-to-SQL | no disponible | no disponible | Generación de SQL | no disponible | no disponible |
+| sql-metric-auditor-1.5b | 1,5B | no disponible | Auditoría de métricas SQL (JSON) | Apache-2.0 | GGUF en HF |
+| Qwen2.5-1.5B-Instruct (base) | 1,5B | no disponible | Generación de texto general | Apache-2.0 | HF |
+| amber-enterprise-auditor-3b-GGUF | 3B (según nombre) | no disponible | Auditoría empresarial | no disponible | GGUF en HF |
+
+El modelo base obtiene 47,0% de exact verdict accuracy frente al 99,0% del ajustado en la misma evaluación declarada por el autor. El modelo de 3B de la misma familia publica cifras de referencia (90,0% exact verdict, macro-F1 88,7) en su propia tarjeta, no en esta.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el modelo solo cubre dos tipos de defecto (fan-out por join y ámbito/ventana faltante); no detecta otros errores de SQL como semántica incorrecta de agregados, errores de sintaxis o uniones erróneas no relacionadas con la granularidad.
-- Idioma: solo inglés; las preguntas de negocio y notas de granularidad en otros idiomas pueden degradar el rendimiento.
-- Contexto limitado: los ejemplos usan 4096 tokens; esquemas DDL y consultas largas pueden exceder la ventana y truncarse.
-- Resultados no verificados: las métricas del 99% proceden del propio autor y del conjunto de evaluación del propio autor; no hay validación independiente ni comparación con benchmarks estándar.
-- Riesgo de alucinación en la clasificación: aunque declara un 1,5% de falsos "pass" en consultas defectuosas, un falso positivo puede bloquear consultas correctas en un pipeline automatizado; conviene usar el modelo como señal, no como única barrera.
-- Sesgos: no se documentan análisis de sesgo; al ser un fine-tuning sobre un dataset propio y pequeño (1094 filas), puede reflejar los sesgos de ese conjunto.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct también es Apache-2.0, por lo que no hay restricciones adicionales conocidas.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción ni mantenimiento continuado.
+- Sesgos conocidos: no disponible; el entrenamiento es sintético y en inglés.
+- Riesgo de alucinación: el autor advierte de un techo de generador sintético; las métricas no garantizan precisión en datos reales y deben re-evaluarse con datos propios desidentificados.
+- Limitaciones de contexto o idioma: solo inglés; longitud de contexto no disponible.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las filas etiquetadas de evaluación (SQLMetricBench) y el grader determinista se venden por separado (59 USD el paquete de 200 filas; 199-249 USD el bundle All-13), por lo que no se puede puntuar el modelo contra definiciones propias sin adquirirlos.
+- Caveat de producción: el modelo solo cubre dos tipos de defecto (`join_fanout_double_count` y `missing_required_scope_or_window_bug`); no detecta otras clases de error SQL.
+- Advertencia del autor: no hay cifra de precisión publicada para este checkpoint específico; los objetivos de entrenamiento son sintéticos.
+- El recuento de parámetros no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/heartandkarma/sql-metric-auditor-1.5b-GGUF
+- Hugging Face: https://huggingface.co/heartandkarma/sql-metric-auditor-1.5b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Arena de benchmarks: https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
+- MCP: https://amberprotocol.org/mcp
+- Tienda: https://amberprotocol.org/store
+- Pago SQLMetricBench: https://amberprotocol.org/pay/pack-sql-metric-eval
+- API x402: https://x402.amberprotocol.org
+- Auditor T3: https://t3.amberprotocol.org
 - Dataset de evaluación: https://huggingface.co/datasets/heartandkarma/sql-metric-correctness-eval-200-sample
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

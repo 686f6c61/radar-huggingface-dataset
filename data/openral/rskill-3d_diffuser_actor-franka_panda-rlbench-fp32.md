@@ -2,111 +2,93 @@
 
 ## Resumen
 
-El modelo `rskill-3d_diffuser_actor-franka_panda-rlbench-fp32` es un paquete de habilidad (rSkill) publicado por OpenRAL que empaqueta el checkpoint oficial de 3D Diffuser Actor (Ke et al., 2024) para el benchmark RLBench, en su configuracion PerAct de 18 tareas, sobre el robot Franka Panda. No es un modelo de lenguaje: es una politica de manipulacion vision-lenguaje-accion (VLA) que predice poses de efector final a partir de cuatro vistas RGB-D y una instruccion en lenguaje natural.
+`rskill-3d_diffuser_actor-franka_panda-rlbench-fp32` es un paquete de habilidad robótica publicado por OpenRAL que empaqueta el modelo 3D Diffuser Actor (Ke et al., 2024) para el brazo Franka Panda en el conjunto de tareas PerAct de 18 tareas de RLBench. No es un modelo de lenguaje: es una política de difusión sobre poses clave del efector final que fusiona cuatro cámaras RGB-D en una representación 3D de la escena y predice la siguiente pose (posición, orientación y estado de la pinza) condicionada por una instrucción en lenguaje natural.
 
-El modelo original lo desarrollan los autores del paper *3D Diffuser Actor: Policy Diffusion with 3D Scene Representations* (arXiv:2402.10885). OpenRAL no reentrena: carga el checkpoint `diffuser_actor_peract.pth` (168 MB, ~55 M de parametros) de forma literal y lo integra en su runtime, ejecutando la politica y el simulador CoppeliaSim/PyRep en un sidecar Python 3.10 fuera de proceso comunicado por ZMQ y msgpack.
+El modelo subyacente tiene aproximadamente 55 millones de parámetros y se distribuye en fp32 con un presupuesto de latencia de 3000 ms por fragmento de acción. Los pesos son el checkpoint multi-tarea `diffuser_actor_peract.pth` (168 MB) publicado por los autores, cargado tal cual y no reentrenado. El paquete incluye tres tareas verificadas en vivo: `open_drawer`, `meat_off_grill` y `close_jar`.
 
-Su relevancia practica es que ofrece una referencia reproducible y verificada en vivo del benchmark PerAct de RLBench con licencia MIT (codigo y pesos), algo poco habitual en el ecosistema de politicas roboticas, donde abundan checkpoints sin protocolo de evaluacion ni contrato de observacion-accion documentado. El paquete incluye tres tareas de arranque validadas (`open_drawer`, `meat_off_grill`, `close_jar`) y un resultado de evaluacion con 25 episodios por tarea.
+Su relevancia radica en que expone un contrato de observación-acción claro y reproducible sobre el entorno CoppeliaSim/PyRep de RLBench, con un sidecar fuera de proceso (ZMQ + msgpack) que aísla la simulación propietaria del adaptador de inferencia, lo que facilita la evaluación comparativa de políticas de manipulación 3D con licencia MIT en código y checkpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion de posicion relativa sobre campo de tokens 3D (nubes de puntos) + cabeza de difusion DDPM (100 pasos de denoising) sobre keyposes de efector final |
+| Arquitectura | Transformer con atención de posición relativa sobre campo de tokens de nube de puntos 3D + cabeza de difusión DDPM (100 pasos de denoising) |
 | Parametros totales | ~55 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; condicionamiento por instruccion y observacion multi-vista) |
-| Tipos de cuantizacion | no disponible; el paquete se distribuye en fp32 |
+| Longitud de contexto | no disponible (condicionamiento por instrucción de lenguaje y observaciones multi-vista, sin ventana de contexto textual declarada) |
+| Tipos de cuantizacion | fp32 (dtype declarado en el manifiesto); no se documentan otras cuantizaciones |
 | Idiomas soportados | en |
-| Licencia | MIT (codigo y checkpoints) |
-| Formato de pesos | `.pth` (PyTorch); checkpoint `diffuser_actor_peract.pth` de 168 MB |
-| Runtime | PyTorch (sidecar Python 3.10 con ZMQ + msgpack) |
-| VRAM minima declarada | 2,0 GB (pico real de inferencia ~0,43 GB) |
-| Latencia por chunk | 3000 ms de presupuesto; ~946 ms de latencia media por paso medida |
-| Dimension de accion | 8 (`[x y z qx qy qz qw gripper_open]`, marco mundial) |
-| Entrada visual | 4 camaras RGB 256x256 (`left_shoulder`, `right_shoulder`, `wrist`, `front`) + nubes de puntos por camara (float32) + `gripper_pose` de 7 dimensiones |
-| Embodiment | `franka_panda` |
-| Escena | RLBench / CoppeliaSim (tabletop) |
+| Licencia | MIT (código y checkpoints) |
+| Formato de pesos | PyTorch (`.pth`, `diffuser_actor_peract.pth`, 168 MB) |
 
 ## Arquitectura y entrenamiento
 
-3D Diffuser Actor eleva las cuatro corrientes RGB-D de RLBench a un campo de tokens de escena en forma de nube de puntos 3D, atiende sobre el con un transformer de posicion relativa y ejecuta una cabeza de difusion DDPM con 100 pasos de denoising para generar una trayectoria de keyposes del efector final. Cada keypose predicha se ejecuta en RLBench mediante el planificador de movimiento por muestreo `EndEffectorPoseViaPlanning`; despues, la politica vuelve a observar y predice el siguiente keypose. La fusion multi-vista en una representacion 3D explicita, en lugar de trabajar solo con imagenes 2D, es la innovacion central del trabajo.
+3D Diffuser Actor eleva los cuatro flujos RGB-D de las cámaras de RLBench (`left_shoulder`, `right_shoulder`, `wrist`, `front`, a 256×256) a un campo de tokens de nube de puntos en 3D, atiende sobre él mediante un transformer con atención de posición relativa y ejecuta una cabeza de difusión DDPM con 100 pasos de denoising para generar una trayectoria de poses clave del efector final. Cada pose clave predicha se ejecuta en RLBench mediante un planificador de movimiento basado en muestreo (`EndEffectorPoseViaPlanning`), tras lo cual la política vuelve a observar y predice la siguiente pose clave.
 
-El entrenamiento lo realizaron los autores originales sobre las demostraciones del conjunto PerAct de 18 tareas de RLBench, con supervision de keyposes y RGB-D multi-vista. OpenRAL carga ese checkpoint sin reentrenar ni ajustar. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables en el sentido habitual a una politica de difusion). El paquete si documenta el contrato completo de observacion a accion y el aislamiento del simulador propietario CoppeliaSim en un sidecar externo, que nunca se vendoriza.
+El entrenamiento lo realizaron los autores sobre las demostraciones del conjunto PerAct de 18 tareas de RLBench, con supervisión de RGB-D multi-vista y poses clave. Los pesos incluidos en este paquete son el checkpoint publicado por los autores (`diffuser_actor_peract.pth`, 168 MB) y se cargan literalmente, sin reentrenamiento. La política y la escena CoppeliaSim/PyRep se ejecutan en un sidecar aislado con Python 3.10 comunicado por ZMQ y msgpack; el adaptador `openral_sim.policies.rlbench_3dda` lo bifurca de forma transparente.
 
 ## Capacidades
 
-- Prediccion de poses de efector final (posicion, orientacion en cuaternion y estado de pinza) condicionada por instruccion en lenguaje natural.
-- Politica generalista de keyframes multi-tarea: cubre acciones de abrir, cerrar, coger y colocar sobre los objetos del conjunto PerAct.
-- Fusion de cuatro vistas RGB-D en una representacion de escena 3D mediante transformer de posicion relativa.
-- Generacion de trayectorias por difusion (DDPM, 100 pasos) en lugar de regresion directa de accion.
-- Ejecucion cerrada con replanificacion: observa, predice keypose, ejecuta y vuelve a observar.
-- Tareas de arranque verificadas en vivo: `open_drawer`, `meat_off_grill`, `close_jar`.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso en el sentido de LLM: no disponible; el bucle multi-paso es de control robotico.
-- Capacidades multilingues: solo ingles en las instrucciones.
-- Capacidades especiales: ninguna adicional (sin vision generativa, audio ni modo thinking).
+- Predicción de poses clave del efector final: salida de 8 dimensiones `[x y z qx qy qz qw gripper_open]` en marco mundial.
+- Política generalista de manipulación sobre tareas PerAct: abrir, cerrar, coger y colocar objetos (cajón, parrilla/carne, tarro).
+- Condicionamiento por instrucción en lenguaje natural (inglés).
+- Fusión de cuatro cámaras RGB-D (256×256, uint8) en representación 3D de la escena.
+- Entrada de nubes de puntos por cámara en marco mundial (`float32`) y pose de la pinza `[x y z qx qy qz qw]`.
+- Ejecución iterativa re-observando tras cada pose clave (control de bucle cerrado a nivel de pose clave).
+- Integración con el backend de escena RLBench sobre CoppeliaSim/PyRep mediante sidecar fuera de proceso.
+- No soporta tool calling, agentes textuales, visión generalista ni modos de razonamiento textual: es una política robótica, no un VLA conversacional.
 
 ## Casos de uso
 
-- Evaluacion reproducible de politicas de manipulacion: usar el paquete como linea base del protocolo PerAct de RLBench para comparar nuevas politicas con las mismas 18 tareas, semillas y presupuesto de keyposes, gracias al resultado ya publicado (25 episodios por tarea, semillas 0-24).
-- Investigacion en representaciones 3D para VLA: servir de punto de partida para estudiar el efecto de sustituir la fusion multi-vista por otras codificaciones de escena, ya que el checkpoint y el codigo son MIT y el contrato de entrada esta documentado.
-- Docencia y demostraciones de robotica: el pico de VRAM de ~0,43 GB permite ejecutar la politica en un portatil con GPU de 8 GB, lo que facilita practicas sobre difusion aplicada a control.
-- Pruebas de integracion de pipelines de simulacion: el aislamiento del simulador en un sidecar permite validar arquitecturas de comunicacion ZMQ/msgpack entre politica y simulador sin acoplar dependencias propietarias.
-- Tareas concretas de manipulacion tabletop validadas: `open_drawer` (0,88), `meat_off_grill` (0,96) y `close_jar` (0,76) sirven como referencia para tareas de apertura, recogida sobre parrilla y cierre de recipientes.
-- Analisis de robustez frente a no determinismo: util para medir como afecta el planificador por muestreo `EndEffectorPoseViaPlanning` a la tasa de exito, dado que 3 de 75 episodios fallaron por fallo de trayectoria del planificador.
-- Base para transferencia a robot real: aunque el paquete esta validado solo en simulacion, el contrato de accion en marco mundial de 8 dimensiones facilita adaptar la salida a un Franka Panda fisico.
+- Evaluación comparativa de políticas de manipulación 3D: sirve como línea base reproducible sobre el conjunto PerAct de 18 tareas de RLBench, con presupuesto de latencia de 3000 ms por fragmento y VRAM pico de ~0.43 GB.
+- Automatización de tareas de cajón en simulación: la tarea `open_drawer` está verificada 4/4 y permite validar pipelines de planificación de movimiento con `EndEffectorPoseViaPlanning` antes de trasladar políticas a hardware real.
+- Manipulación de objetos en parrilla: la tarea `meat_off_grill` (verificada 3/3) demuestra la capacidad de la política para interactuar con objetos sobre superficies y retirarlos con la pinza.
+- Cierre de tarros: la tarea `close_jar` (resuelta en host Ada de 8 GB) ejemplifica tareas de precisión con orientación controlada del efector final.
+- Investigación en difusión para robótica: el modelo permite estudiar el efecto del número de pasos de denoising (100 por defecto) y de la representación 3D de la escena sobre la tasa de éxito, con pesos MIT y código abierto.
+- Integración en pipelines de simulación a escala: el sidecar ZMQ + msgpack con Python 3.10 permite ejecutar la política y la escena CoppeliaSim en procesos separados, útil para paralelizar evaluaciones o aislar dependencias propietarias.
+- Prototipado de contratos de observación-acción: el paquete define un contrato explícito de entradas (imágenes, nubes de puntos, pose de pinza) y salida (pose clave de 8 dimensiones) reutilizable como referencia para otras políticas sobre Franka Panda.
 
 ## Benchmarks y rendimiento
 
-Resultados del protocolo oficial completo, reproducidos localmente sobre host Ada de 8 GB (2026-06-20), 25 episodios por tarea con semillas 0-24 y maximo de 25 macro-keyposes:
-
-| Tarea | Tasa de exito |
-|---|---|
-| `open_drawer` | 22/25 = 0,88 |
-| `meat_off_grill` | 24/25 = 0,96 |
-| `close_jar` | 19/25 = 0,76 |
-| **Media** | **0,867** |
-
-La latencia media por paso medida es de ~946 ms, coherente con el presupuesto declarado de 3000 ms por chunk. La media obtenida esta en linea con el ~0,81 de media en RLBench PerAct reportada en el paper original. No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara verificaciones en vivo de tres tareas: `open_drawer` 4/4, `meat_off_grill` 3/3 y `close_jar` resuelta, ejecutadas en un host Ada de 8 GB el 2026-06-19. No se proporcionan cifras de tasa de éxito agregada sobre las 18 tareas PerAct ni comparaciones numéricas con otras políticas.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: pico de ~0,43 GB en fp32; el manifiesto declara un minimo de 2,0 GB.
-- GPU validadas: host Ada de 8 GB (por ejemplo, RTX 4060 Ti o RTX 3070 Ti); cualquier GPU con 8 GB o mas es suficiente.
-- Cabe en GPU de consumo: si, en cualquier tarjeta con 8 GB o mas; tambien en GPUs mas modestas por el pico real inferior a 0,5 GB.
-- Despliegue: runtime PyTorch propio de OpenRAL con sidecar Python 3.10 (ZMQ + msgpack) y CoppeliaSim 4.1.0 + PyRep + RLBench@peract provisionados externamente. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este modelo.
-- Latencia: ~946 ms de media por paso medidos; presupuesto de 3000 ms por chunk.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: pico de ~0.43 GB en fp32 (declarado en la model card); `min_vram_gb` del manifiesto: 2.0 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; validado en un host Ada de 8 GB.
+- Cabe en GPU de consumo: sí, con holgura en tarjetas de 8 GB o superiores (por ejemplo, RTX 3060, RTX 4060, RTX 4090).
+- Opciones de despliegue: runtime PyTorch con sidecar Python 3.10 (ZMQ + msgpack) para CoppeliaSim 4.1.0 + PyRep + RLBench@peract; el adaptador es `openral_sim.policies.rlbench_3dda`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplican a una política robótica).
+- Latencia: presupuesto de 3000 ms por fragmento de acción (`latency_budget.per_chunk_ms`). No se documenta throughput.
+- Reproducción: `openral benchmark scene --config scenes/benchmark/rlbench_open_drawer.yaml --rskill rskills/3d-diffuser-actor-rlbench`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento RLBench PerAct | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / observacion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 3D Diffuser Actor (este paquete) | ~55 M | 4 vistas RGB-D 256x256 + instruccion | 0,867 de media en 3 tareas (protocolo local) | MIT | Pesos `.pth` en Hugging Face, codigo en GitHub |
-| 3D Diffuser Actor (paper original) | ~55 M | 4 vistas RGB-D + instruccion | ~0,81 de media en PerAct | MIT | Codigo y pesos publicados por los autores |
-| PerAct | no disponible en la informacion | Voxels multi-vista + instruccion | no disponible en la informacion | no disponible en la informacion | Referencia citada como base del conjunto de tareas |
-| Otras politicas VLA de gran tamano (RT-2, OpenVLA y similares) | no disponible en la informacion | RGB + instruccion | no disponible en la informacion | no disponible en la informacion | No comparable directamente por escala y conjunto de evaluacion |
+| 3D Diffuser Actor (este paquete) | ~55 M | 4 camaras RGB-D 256×256 + instruccion en ingles | open_drawer 4/4, meat_off_grill 3/3, close_jar resuelta (verificacion en vivo) | MIT | Hugging Face (OpenRAL) + checkpoint original `katefgroup/3d_diffuser_actor` |
+| PerAct | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | referenciado en las etiquetas del paquete |
+| Otras politicas RLBench PerAct | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion se limita a lo documentado: el paquete es esencialmente el mismo modelo que el checkpoint original, con el valor anadido del contrato de observacion-accion, el aislamiento del simulador y una evaluacion reproducible.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa numerica con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: solo validado en simulacion RLBench/CoppeliaSim sobre Franka Panda; no hay validacion en robot real en la informacion disponible.
-- Cobertura de tareas limitada en la evaluacion publicada: solo tres tareas de arranque verificadas, no las 18 del conjunto PerAct completo.
-- No determinismo del planificador: `EndEffectorPoseViaPlanning` es estocastico, por lo que las tasas por tarea varian entre ejecuciones; 3 de 75 episodios se contaron como fallo por fallo de trayectoria del planificador.
-- Dependencia externa propietaria: CoppeliaSim es software propietario (licencia EDU gratuita) y no se vendoriza; su provisionamiento es responsabilidad del usuario.
-- Idioma: instrucciones solo en ingles.
-- Sesgos: no disponible en la informacion; cabe esperar sesgo hacia los objetos, escenas y distribucion de demostraciones de RLBench PerAct.
-- Alucinacion: el concepto no aplica directamente; el riesgo equivalente es la prediccion de keyposes no ejecutables, mitigado por el planificador y la replanificacion.
-- Licencia MIT permisiva para uso comercial, pero el uso comercial en robotica real requiere validacion propia fuera del simulador.
-- No es un modelo de lenguaje: no debe evaluarse con benchmarks de texto ni usarse para generacion de codigo o conversacion.
+- Es una política robótica específica para Franka Panda en RLBench/CoppeliaSim; no es un modelo de lenguaje ni un VLA conversacional, pese a la etiqueta `vision-language-action`.
+- El condicionamiento por lenguaje está limitado al inglés y a las instrucciones de las tareas PerAct; no se documenta generalización a instrucciones libres.
+- La evaluación se limita a tres tareas verificadas en vivo; no hay métricas agregadas sobre las 18 tareas PerAct en la información disponible.
+- Dependencia de CoppeliaSim, que es software propietario con licencia EDU gratuita; esto condiciona el despliegue y la redistribución del entorno de simulación.
+- Los pesos se cargan literalmente sin reentrenamiento; cualquier sesgo o fallo del checkpoint original se hereda.
+- Riesgo de fallo en la planificación de movimiento: cada pose clave se ejecuta con un planificador basado en muestreo, por lo que errores de planificación pueden afectar la tasa de éxito independientemente de la política.
+- Presupuesto de latencia de 3000 ms por fragmento: puede ser insuficiente para control en tiempo real sobre hardware físico.
+- La licencia MIT cubre código y checkpoints, pero no necesariamente las dependencias propietarias (CoppeliaSim) ni los datasets de entrenamiento.
+- No se documentan sesgos conocidos ni tasas de alucinación (no aplican en el sentido habitual de modelos de lenguaje).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-3d_diffuser_actor-franka_panda-rlbench-fp32
-- rSkill relacionado en Hugging Face: https://huggingface.co/OpenRAL/rskill-3d_diffuser_actor-rlbench
-- Repositorio del rSkill en GitHub: https://github.com/OpenRAL/openral/tree/master/rskills/3d-diffuser-actor-rlbench/
-- Paper (arXiv:2402.10885): https://arxiv.org/abs/2402.10885
-- Codigo original de los autores: https://github.com/nickgkan/3d_diffuser_actor
-- Pesos originales: https://huggingface.co/katefgroup/3d_diffuser_actor
+- Hugging Face: https://huggingface.co/OpenRAL/rskill-3d_diffuser_actor-franka_panda-rlbench-fp32
+- Checkpoint original: https://huggingface.co/katefgroup/3d_diffuser_actor
+- Repositorio de código: https://github.com/nickgkan/3d_diffuser_actor
+- Paper: https://arxiv.org/abs/2402.10885
+- Vídeo de ejemplo (cajón): https://huggingface.co/datasets/OpenRAL/website-media/resolve/main/benchmarks/rlbench-drawer_3d-diffuser_success/full.mp4
+- Vídeo de ejemplo (tarro): https://huggingface.co/datasets/OpenRAL/website-media/resolve/main/benchmarks/rlbench-jar_3d-diffuser_success/full.mp4
+- Catálogo de habilidades: https://openral.com/rskills

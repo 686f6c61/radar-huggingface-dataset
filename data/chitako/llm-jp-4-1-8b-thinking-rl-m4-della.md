@@ -2,98 +2,104 @@
 
 ## Resumen
 
-llm-jp-4.1-8b-thinking-rl-m4-della es un modelo de lenguaje de 8.590 millones de parámetros desarrollado por ChiTako como parte del proyecto LLM-jp-4-RL. Se construye sobre el checkpoint `llm-jp/llm-jp-4.1-8b-thinking` (sistema `A''`) y resulta de la fusión, sin entrenamiento adicional, de tres checkpoints especializados: un RL denso de propósito general (`val_ckpt/v4`), un especialista en operación de terminal (`sft_v2`) y un especialista en herramientas de negocio (`biz_a2_v2/best`). El objetivo es combinar capacidades de razonamiento, uso de herramientas y operación de agentes en un único modelo equilibrado.
+`llm-jp-4.1-8b-thinking-rl-m4-della` es un checkpoint intermedio de investigación publicado por el usuario ChiTako sobre el modelo base `llm-jp/llm-jp-4.1-8b-thinking` (familia LLM-jp 4.1, 8B parámetros). Se trata de un modelo de lenguaje causal de tipo LlamaForCausalLM (32 capas, bfloat16) especializado en razonamiento con modo "thinking", uso de herramientas (tool-use) y operación de terminal, entrenado mediante refuerzo multi-dominio y fusionado después con la técnica DELLA (amplitud ponderada con selección de signo) sin entrenamiento adicional.
 
-La fusión emplea la técnica DELLA (MagPrune con selección de signo y ancla exacta en el índice 0), con hiperparámetros `density=0.5` y `epsilon=0.15`. Según la model card, el modelo consigue simultáneamente mejoras en operación de terminal (+11,30 pt), razonamiento difícil (GPQA Diamond 0,570, el mejor de su serie) y mantenimiento del rendimiento en código (LiveCodeBench v6 0,380), algo que ningún otro de los 13 modelos comparados en el experimento logró.
+Su relevancia radica en el método de integración: parte de tres checkpoints especializados (RL balanceado `rl-v4`, especialista en operación de terminal y especialista en herramientas de negocio) y los fusiona anclando `rl-v4` en precisión bf16 con poda de amplitud DELLA (`density=0.5`, `epsilon=0.15`), logrando conservar el 100 % de la norma bf16 y mantener el rendimiento en código mientras mejora tareas de terminal y razonamiento científico.
 
-Es relevante por su enfoque metodológico: documenta empíricamente que los checkpoints RL/SFT en bf16 presentan asimetrías de norma de 35 a 63 veces y una dispersión extrema (nnz entre 0,01 % y 2,1 %), y que técnicas de media simple, SLERP o compresión SVD de bajo rango destruyen entre el 20 % y el 39 % de las actualizaciones RL. El modelo es un checkpoint intermedio de desarrollo, no la versión final del proyecto.
+Es un modelo de 8 590 200 832 parámetros, ventana de contexto de 65 536 tokens (según la configuración de despliegue recomendada), licencia Apache 2.0, idiomas japonés e inglés, y está marcado explícitamente por el autor como un checkpoint intermedio en desarrollo, no una versión final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de llm-jp-4.1-8b-thinking, familia `A''`); detalles internos no disponibles |
-| Parametros totales | 8.590.200.832 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 65.536 tokens segun el ejemplo de despliegue vLLM de la model card (la extension a 128K esta planificada, no implementada) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el autor recomienda `--dtype bfloat16`) |
-| Idiomas soportados | Japones (ja) e ingles (en) |
+| Arquitectura | LlamaForCausalLM (transformer causal, 32 capas) |
+| Parametros totales | 8 590 200 832 (~8,6 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 65 536 tokens (según `--max-model-len 65536` en la guía de uso) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; el autor no documenta cuantizaciones) |
+| Idiomas soportados | japonés (ja), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (9 shards, ~17 GB en bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del checkpoint base `llm-jp/llm-jp-4.1-8b-thinking`, un transformer denso de aproximadamente 8.590 millones de parámetros. No se dispone de detalles sobre el número de capas, dimensión oculta, mecanismo de atención ni composición exacta del dataset de preentrenamiento del modelo base. El modelo incorpora un modo de razonamiento (thinking) heredado de la familia base, con etiquetas think en la plantilla de chat, que se mantiene sin cambios (`chat_template.jinja`, md5 `85a654879f153ec4216bbcc935c799df`).
+El modelo es un transformer causal estándar de la familia Llama (`LlamaForCausalLM`), con 32 capas y pesos en bfloat16. Parte del checkpoint `llm-jp/llm-jp-4.1-8b-thinking`, que actúa como base SFT (etiquetado como `A''` en la model card). Sobre esa base se entrenaron tres checkpoints especializados mediante aprendizaje por refuerzo: un RL balanceado multi-dominio (`rl-v4`), un especialista en operación de terminal y un especialista en herramientas de negocio.
 
-El entrenamiento del modelo final no implica entrenamiento adicional: es una fusión 3-way mediante DELLA. Los tres especialistas fusionados son `val_ckpt/v4` (RL denso general, peso 1.0, ancla), `sft_v2` (operación de terminal, peso 0.35) y `biz_a2_v2/best` (herramientas de negocio, peso 1.0). La innovación técnica clave es el anclaje exacto de `v4` en la retícula bf16, seguido de una poda por amplitud DELLA que elimina únicamente la cola de ruido de baja amplitud de `sft_v2` (causante de la degradación en código), logrando una tasa de supervivencia de norma en bf16 del 100,0 %. Según el autor, esto evita la pérdida de precisión que provocan la media simple, SLERP y la compresión SVD de bajo rango sobre actualizaciones RL de escala 1 ULP.
+El checkpoint publicado no añade entrenamiento: es el resultado de una fusión 3-way DELLA (Della Merging con poda ponderada por amplitud y selección de signo). El proceso fija `rl-v4` como ancla estricta en la rejilla bf16 y aplica poda de amplitud DELLA con `density=0.5` y `epsilon=0.15`, eliminando la cola de ruido de baja amplitud del especialista de terminal. El resultado declarado es una tasa de supervivencia de norma bf16 del 100,0 % y la preservación del rendimiento en código. La plantilla de chat original (`chat_template.jinja`, md5 `85a654879f153ec4216bbcc935c799df`) se mantiene sin cambios. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo thinking.
-- Razonamiento matemático (Math500) y de nivel experto (GPQA Diamond).
-- Generación de código (LiveCodeBench v6).
-- Uso de herramientas y function calling (evaluado con BFCL 800).
-- Operación de terminal y agentes de entorno (evaluado con tareas de terminal s3).
-- Uso de herramientas de negocio y flujos empresariales.
-- Capacidades multilingües limitadas a japonés e inglés.
-- Soporte de tool calling en vLLM mediante `--enable-auto-tool-choice` y `--tool-call-parser openai`.
+- Generación de texto en japonés e inglés, con plantilla de chat conversacional.
+- Modo de razonamiento extendido ("thinking"), heredado del modelo base `llm-jp-4.1-8b-thinking`.
+- Operación de terminal: el modelo destaca en tareas de terminal no solapadas (`s3`), con un 54,78 % frente al 43,48 % de `rl-v4` (+11,30 pt) y un 26,67 % en el subconjunto difícil `AL2`.
+- Uso de herramientas y function calling: soportado vía `--enable-auto-tool-choice` y `--tool-call-parser openai` en vLLM; evaluado con BFCL 800 (puntuación de irrelevancia 0,890).
+- Razonamiento científico: GPQA Diamond 0,570 en modo `[high]`.
+- Matemáticas: Math500 0,660 en modo `[high]` (valor de 1 seed).
+- Generación de código: LiveCodeBench v6 0,380 en modo `[high]`.
+- Capacidades de agente multi-paso: integrado en el entrenamiento RL con dominios de herramientas y terminal; evaluado con tau2-bench retail en los modelos hermanos.
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Automatización de operaciones de terminal: el modelo muestra una mejora de +11,30 pt en tareas de terminal s3 (54,78 % frente a 43,48 % del RL base), lo que lo hace adecuado para agentes que ejecutan comandos, gestionan ficheros y resuelven tareas de administración de sistemas en entornos controlados.
-- Asistentes de atención al cliente en japonés e inglés: su rendimiento en herramientas de negocio (84,72 % en el conjunto limpio x3) permite gestionar conversaciones multi-turno con llamadas a APIs de CRM o ticketing.
-- Agentes con function calling en producción: la puntuación BFCL de 0,743 (con 0,890 en la subcategoría de irrelevancia) lo hace viable para pipelines que requieren decidir cuándo invocar una herramienta y cuándo responder directamente.
-- Razonamiento matemático asistido: con Math500 de 0,660, puede emplearse en tutoría o verificación de cálculos en flujos educativos o financieros.
-- Resolución de problemas científicos y de nivel experto: GPQA Diamond de 0,570 lo sitúa como opción para asistencia en investigación preliminar, siempre con verificación humana.
-- Generación y revisión de código en CI/CD: LiveCodeBench v6 de 0,380 (por encima del umbral de 0,370) permite integrarlo en pipelines de revisión automática o generación de parches, con supervisión.
-- Agentes de larga duración con contexto extendido: la ventana de 65.536 tokens permite mantener historiales extensos de interacción y trazas de herramientas en tareas de varios pasos.
+- Automatización de operaciones de terminal: el modelo puede ejecutar tareas de shell y administración de sistemas dentro de agentes, aprovechando su mejora de +11,30 pt en el benchmark de terminal no solapado (`s3`) y su ventana de 65 536 tokens para mantener el estado de sesiones largas.
+- Agentes de herramientas de negocio: con soporte de tool calling (parser `openai` en vLLM) y una puntuación de irrelevancia BFCL de 0,890, es adecuado para asistentes que deciden cuándo invocar herramientas y cuándo no, evitando llamadas espurias.
+- Razonamiento científico y técnico asistido: GPQA Diamond 0,570 en modo `[high]` lo hace utilizable en flujos de respuesta a preguntas de posgrado en ciencias, con trazas de razonamiento en japonés o inglés.
+- Generación de código en pipelines de desarrollo: LiveCodeBench v6 0,380 y compatibilidad con vLLM permiten integrarlo en servicios de autocompletado o revisión de código, siempre que se acepte que es un checkpoint intermedio.
+- Asistencia matemática paso a paso: Math500 de 0,660 en modo `[high]` permite usarlo en tutores o validadores de problemas de competición, con la cautela de ser un valor de una sola semilla.
+- Atención al cliente y chat multilingüe japonés-inglés: con plantilla de chat sin modificar y 65 536 tokens de contexto, puede gestionar conversaciones multi-turno largas en japonés, su idioma principal.
+- Investigación en fusión de modelos: como artefacto reproducible de la técnica DELLA 3-way (ancla bf16, `density=0.5`, `epsilon=0.15`), sirve de referencia para estudiar el compromiso entre poda de amplitud y retención de capacidades.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card. Las métricas marcadas como x1 son valores de referencia de una sola ejecución.
+Datos publicados por el autor en la model card. Las celdas con guion no se reportan para ese modelo. Los valores marcados con asterisco son de una sola semilla (referencia); `A''` y `rl-v4` son medias de varias semillas.
 
-| Benchmark | `A''` (SFT original) | `rl-v4` (`D*`) | `rl-m4-della` | Delta vs `rl-v4` |
+| Benchmark | SFT base (`A''`) | `rl-v4` | `rl-m4-della` (este) | `rl-m11-della-synergy` |
 |---|---:|---:|---:|---:|
-| Terminal s3 no solapado (115 tareas) | — | 43,48 % (AL2 18,33 %) | 54,78 % (AL2 26,67 %) | +11,30 pt |
-| Herramientas de negocio limpias x3 (360 eps) | 86,11 % | 85,00 % | 84,72 % (BL2 86,67 %) | -0,28 pt |
-| BFCL 800 (irrelevancia) | 0,752 | 0,733 (0,900) | 0,743 (0,890) | +0,010 |
-| Math500 [high] (x1) | 0,640 | 0,640 | 0,660 | +0,020 |
-| GPQA Diamond [high] (x1) | 0,537 | 0,540 | 0,570 | +0,030 |
-| LiveCodeBench v6 [high] (x1) | 0,403 | 0,383 | 0,380 | -0,003 |
+| Terminal 64K x3 (`AL1s1+AL2s1`, 348 eps) | 56,32 % | 57,47 % | — | — |
+| Terminal no solapado `s3` (115 tareas) | — | 43,48 % (`AL2` 18,3 %) | **54,78 %** (`AL2` 26,7 %) | 53,04 % (`AL2` 23,3 %) |
+| Herramientas de negocio limpias x3 (360 eps) | 86,11 % | 85,00 % | 84,72 % (`BL2` 86,7 %) | **87,50 %** |
+| Cyber `CY1s0` x3 (165 eps) | 0,00 % | 1,21 % | — | — |
+| BFCL 800 (irrelevancia) | 0,752 | 0,737 (0,903) | 0,743 (0,890) | 0,741 (**0,910**) |
+| Math500 `[high]` | 0,640 | 0,640 | 0,660* | **0,690*** |
+| GPQA Diamond `[high]` | 0,537 | 0,540 | **0,570*** | 0,490* |
+| LiveCodeBench v6 `[high]` | **0,403** | 0,383 | 0,380* | 0,340* |
+| tau2-bench retail | 21,7 | 24,7 | — | — |
+| MT-Bench JA (x3) | 7,27 | 7,294 | — | — |
 
-No se han publicado resultados de MMLU ni HumanEval en la información disponible.
+El autor indica que todas las evaluaciones se realizaron con 0 errores de infraestructura y en entorno aislado por contenedores (`HARBOR_REUSE=0`).
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: aproximadamente 17,2 GB de pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB de VRAM para contexto moderado.
-- GPU recomendadas: A100 (40/80 GB) o H100 para contexto completo de 65.536 tokens; RTX 4090 (24 GB) puede servir en bf16 con contexto reducido o en cuantización de 8 bits.
-- En GPU de consumo: cabe en RTX 4090 y, con cuantización a 4 bits, en GPUs de 16 GB, aunque la cuantización no está documentada por el autor.
-- Despliegue: vLLM es la opción documentada (comando con `--dtype bfloat16`, `--max-model-len 65536`, `--enable-auto-tool-choice`, `--tool-call-parser openai`, `--trust-remote-code`). No se documentan opciones con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 17 GB de pesos más la caché KV; con 65 536 tokens de contexto la caché KV añade varios GB adicionales según el batch, por lo que se recomienda al menos 24-32 GB para contexto largo.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para despliegue de producción con contexto completo; una RTX 4090 (24 GB) puede alojar los pesos en bf16 con contexto moderado, pero el contexto de 65 536 tokens requerirá cuantización o reducir `--max-model-len`.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB o más (RTX 3090/4090) si se limita la longitud de contexto; en tarjetas de 16 GB solo con cuantización (el autor no publica versiones GGUF, por lo que habría que generarlas).
+- Opciones de despliegue: vLLM (comando documentado por el autor con `--dtype bfloat16 --max-model-len 65536 --enable-auto-tool-choice --tool-call-parser openai --trust-remote-code`); llama.cpp/Ollama serían posibles tras convertir a GGUF, aunque no están documentados oficialmente.
+- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| llm-jp-4.1-8b-thinking-rl-m4-della (este) | 8,59 B | 65.536 | Apache 2.0 | Mejor equilibrio: terminal +11,30 pt, GPQA 0,570, LCB 0,380 |
-| ChiTako/llm-jp-4.1-8b-thinking-rl-v4 | 8,59 B | no disponible | Apache 2.0 | Línea base general de 7 líneas; peor en terminal (43,48 %) y GPQA (0,540) |
-| ChiTako/llm-jp-4.1-8b-thinking-rl-m11-della-synergy | 8,59 B | no disponible | Apache 2.0 | Mejor en herramientas de negocio (87,50 %) y Math500 (0,690); peor equilibrio general |
-| llm-jp/llm-jp-4.1-8b-thinking (base) | 8,59 B | no disponible | no disponible | Checkpoint SFT de origen; sin las mejoras RL |
+| `llm-jp-4.1-8b-thinking-rl-m4-della` (este) | ~8,6 B | 65 536 | Apache 2.0 | Fusión DELLA 3-way; terminal 54,78 %, GPQA 0,570, LiveCodeBench 0,380 |
+| `ChiTako/llm-jp-4.1-8b-thinking-rl-v4` | ~8,6 B | 65 536 | Apache 2.0 | RL balanceado multi-dominio; más estable en formato (0,0 % errores), MT-Bench JA 7,294 |
+| `ChiTako/llm-jp-4.1-8b-thinking-rl-m11-della-synergy` | ~8,6 B | 65 536 | Apache 2.0 | Fusión DELLA-Synergy; mejor en herramientas de negocio (87,50 %), Math500 0,690 y BFCL irrelevancia 0,910 |
+| `llm-jp/llm-jp-4.1-8b-thinking` (base) | ~8,6 B | no disponible | Apache 2.0 (según el checkpoint derivado) | Base SFT `A''`; LiveCodeBench 0,403, GPQA 0,537 |
+
+Los tres checkpoints derivados de ChiTako comparten base, tamaño y licencia; la elección entre ellos depende del dominio: `rl-m4-della` para terminal y GPQA, `rl-m11-della-synergy` para herramientas de negocio y matemáticas, y `rl-v4` como opción más equilibrada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio de desarrollo, no la versión final: están previstos RL especializado en ciberseguridad, DPO para naturalidad del japonés, conversión arquitectónica GDN-1 + HC, extensión a 128K y RL de tareas largas. Las especificaciones y el rendimiento pueden cambiar.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de fidelidad factual.
-- Idiomas limitados a japonés e inglés; el rendimiento en castellano no está evaluado y probablemente sea bajo.
-- Licencia Apache 2.0, permisiva para uso comercial, pero el modelo base puede tener sus propias condiciones que conviene verificar.
-- Algunos resultados de benchmarks son de una sola ejecución (x1) y pueden presentar varianza.
-- El despliegue requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio; conviene auditar antes de usar en producción.
-- El contexto de 65.536 tokens está documentado solo en el ejemplo de vLLM; no se garantiza en otros motores de inferencia.
+- Checkpoint intermedio en desarrollo: el autor advierte explícitamente de que no es una versión final y que las especificaciones y el rendimiento pueden cambiar sin aviso.
+- Sesgos conocidos: no documentados en la información disponible; al estar entrenado principalmente en japonés e inglés, el comportamiento en otros idiomas no está garantizado.
+- Riesgo de alucinación: no cuantificado por el autor; como modelo de 8B con modo thinking, conviene validar salidas en tareas críticas.
+- Limitaciones de contexto e idioma: la ventana de 65 536 tokens requiere hardware suficiente; el soporte multilingüe se limita a ja y en.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al derivar de `llm-jp/llm-jp-4.1-8b-thinking` conviene verificar las condiciones de la licencia del modelo base.
+- Caveats para producción: los valores de Math500, GPQA y LiveCodeBench de este checkpoint son de una sola semilla; el rendimiento en herramientas de negocio (84,72 %) es ligeramente inferior al de la base SFT (86,11 %) y al de `rl-m11-della-synergy` (87,50 %); el soporte de tool calling depende de configuración específica de vLLM (`--tool-call-parser openai`) y de `--trust-remote-code`.
+- No se publican versiones cuantizadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de gama media sin trabajo adicional de conversión.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-m4-della
 - Modelo base: https://huggingface.co/llm-jp/llm-jp-4.1-8b-thinking
-- Hermano (línea base general): https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-v4
-- Hermano (herramientas de negocio y Math500): https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-m11-della-synergy
+- Modelo hermano `rl-v4`: https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-v4
+- Modelo hermano `rl-m11-della-synergy`: https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-m11-della-synergy

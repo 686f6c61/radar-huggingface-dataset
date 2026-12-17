@@ -2,107 +2,106 @@
 
 ## Resumen
 
-ThoxScene-4B-Q5 es un ajuste fino (fine-tune) del modelo Qwen3.5-4B de Alibaba, desarrollado por Thox-ai, orientado a la generacion de codigo Three.js y escenas 3D autocontenidas en HTML. El modelo parte de una cadena de derivacion que incluye ccore/Qwen3.5-4B-3D-Coder y el Qwen/Qwen3.5-4B original, y se distribuye en cuantizaciones GGUF Q5_K_M y Q8_0, ademas de pesos safetensors en FP16. Con 4.205.751.296 parametros, esta pensado para ejecutarse en dispositivos de borde de la propia familia THOX (ThoxMini y ThoxClip, basados en Allwinner A733 con 12 GB de RAM).
+ThoxScene-4B-Q5 es un fine-tune de Qwen/Qwen3.5-4B (con una etapa intermedia sobre ccore/Qwen3.5-4B-3D-Coder) desarrollado por Thox-ai, orientado a la generacion de codigo Three.js y escenas 3D interactivas, ademas de razonamiento y function calling. Se distribuye en cuantizaciones Q5_K_M (3,07 GB) y Q8_0 (4,48 GB) en formato GGUF, junto con pesos safetensors en FP16, y esta pensado para ejecucion on-device en dispositivos con 12 GB de RAM (ThoxMini y ThoxClip, basados en Allwinner A733).
 
-El problema que aborda es la generacion de escenas 3D completas y validas a partir de una descripcion en lenguaje natural, un caso de uso donde los modelos generalistas suelen producir codigo Three.js sintacticamente invalido o incompleto. El ajuste fino busca que el modelo devuelva un unico documento HTML autocontenido con la escena renderizable, sin preambulos de razonamiento. La ventana de contexto declarada para los builds publicados es de 32.768 tokens.
+El modelo cuenta con 4.205.751.296 parametros y una ventana de contexto de 32.768 tokens segun la tabla de dispositivos publicada. Su relevancia actual radica en que ofrece una alternativa compacta y de licencia Apache 2.0 para generacion de escenas 3D en cliente, con soporte nativo de tool calling y un contrato de uso particular: debe servirse con el modo de razonamiento desactivado, ya que el preambulo de razonamiento del modelo base desplaza la salida directa de escena para la que fue entrenado.
 
-Es relevante ahora porque combina un tamano pequeno (4B) con cuantizaciones de 3,07 GB y 4,48 GB que caben en hardware de consumo y en placas ARM de bajo coste, y porque publica una evaluacion estandarizada propia (GSM8K, MATH, ARC-Challenge y function calling) con conjuntos y semillas fijos, lo que facilita la comparacion con su modelo base.
+La model card declara resultados propios en GSM8K (78,7 %), MATH niveles 1-4 (64,7 %), ARC-Challenge (92,0 %) y function calling (91,8 % de llamadas nativas, 50,7 % de coincidencia exacta), medidos con 150 items por conjunto y thinking activado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.5-4B) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-4B; detalles internos no disponibles) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (segun builds para dispositivos THOX) |
-| Tipos de cuantizacion | Q5_K_M, Q8_0, FP16 (safetensors) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF (llama.cpp, Ollama) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (segun tabla de dispositivos ThoxMini/ThoxClip) |
+| Tipos de cuantizacion | Q5_K_M (3,07 GB), Q8_0 (4,48 GB), FP16 safetensors (9,08 GB) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF, safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso heredado de la familia Qwen3.5, con 4.205.751.296 parametros. Sobre esa base se aplico un ajuste fino con LoRA de rango 64 (identificado como `v2-lora-r64` en la model card), partiendo de ccore/Qwen3.5-4B-3D-Coder y del Qwen/Qwen3.5-4B original. El objetivo del entrenamiento es la generacion de escenas Three.js autocontenidas en un unico documento HTML, con una convencion de respuesta directa sin preambulo de razonamiento.
+La informacion disponible indica que el modelo parte de Qwen/Qwen3.5-4B y pasa por un modelo intermedio ccore/Qwen3.5-4B-3D-Coder antes del fine-tune final. La model card menciona un snapshot de entrenamiento denominado `v2-lora-r64`, lo que sugiere un ajuste mediante LoRA con rango 64 sobre el modelo base. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-La model card indica que el modelo debe servirse con el modo de razonamiento desactivado ("thinking off"), ya que ese es el contrato con el que fue entrenado: si se deja activado, el preambulo de razonamiento del modelo base desplaza la salida directa de escena que el fine-tune aprendio a producir. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. La evaluacion publicada se ejecuto con Ollama 0.40.17, thinking on, semilla por item y un system prompt plano, el 2026-12-03.
+Como innovacion practica, la ficha documenta un contrato de inferencia especifico: el modelo debe ejecutarse con el razonamiento desactivado (etiquetas think deshabilitadas en la plantilla de chat o `"think": false` en la API de Ollama). Con el razonamiento activado, el preambulo del modelo base interfiere con la salida directa de escena HTML que el fine-tune fue entrenado para producir. Ademas, se recomienda desactivar MTP en LM Studio para esta familia de modelos.
 
 ## Capacidades
 
-- Generacion de codigo Three.js: produce escenas 3D autocontenidas en HTML a partir de una descripcion en lenguaje natural.
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen3.5-4B.
-- Razonamiento matematico: evaluado en GSM8K y MATH niveles 1-4.
-- Function calling / tool calling nativo: evaluado sobre 146 prompts retenidos, con capacidad de no invocar herramienta cuando ninguna encaja.
-- Generacion de codigo en sentido amplio, segun la etiqueta `code-generation` del repositorio.
-- Capacidades conversacionales multi-turno (etiqueta `conversational`).
-- Ejecucion en dispositivo (on-device) mediante llama.cpp y Ollama.
-- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
-- Capacidad especial: modo de escena 3D directa, pensado para operar con thinking desactivado.
+- Generacion de codigo Three.js: produce archivos HTML autocontenidos con escenas 3D interactivas.
+- Razonamiento matematico: GSM8K y MATH niveles 1-4 evaluados en la model card.
+- Razonamiento de sentido comun y ciencia: ARC-Challenge con 92,0 % de acierto declarado.
+- Tool calling / function calling: 91,8 % de llamadas nativas correctas y 94,0 % de abstencion cuando ninguna herramienta aplica.
+- Generacion de texto conversacional en ingles.
+- Ejecucion on-device en hardware ARM (Allwinner A733) con 12 GB de RAM.
+- Soporte de inferencia via llama.cpp, Ollama y LM Studio.
+- Capacidad multilingue: limitada al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Generacion de escenas 3D para prototipado web: el modelo recibe una descripcion textual y devuelve un HTML autocontenido con Three.js, adecuado para maquetas rapidas de visualizacion sin escribir el codigo a mano.
-- Herramientas de autoria 3D en el navegador: integrado en un editor que envia la descripcion del usuario y renderiza la respuesta del modelo, aprovechando su formato de salida unico y completo.
-- Asistentes de codigo especializados en graficos: el modelo puede completar o corregir fragmentos de Three.js en un IDE o plugin, dado su ajuste especifico sobre esa libreria.
-- Ejecucion en dispositivos de borde: con builds Q5_K_M de 3,07 GB y un pico de RAM medido de 9.593 MB, encaja en placas Allwinner A733 con 12 GB (ThoxMini, ThoxClip), lo que permite escenas 3D generadas localmente sin conexion.
-- Automatizacion de function calling en agentes: con un 91,8% de llamadas nativas y un 94,0% de abstención cuando ninguna herramienta encaja, sirve como capa de enrutamiento de herramientas en pipelines de agentes ligeros.
-- Evaluacion y docencia: su conjunto de benchmarks publicado (GSM8K, MATH, ARC-C, tool calls) y su tamano contenido lo hacen util para comparar tecnicas de fine-tuning en entornos con recursos limitados.
-- Generacion de demos interactivas para documentacion tecnica: a partir de una frase, producir un fragmento HTML con una escena 3D embebible en paginas de producto o tutoriales.
+- Generacion de escenas 3D en el navegador: el modelo devuelve un archivo HTML completo con Three.js que renderiza una escena interactiva a partir de una descripcion en lenguaje natural, lo que permite prototipado rapido de visualizaciones 3D sin escribir codigo manualmente.
+- Asistentes de diseno 3D integrados en editores web: gracias a su ventana de 32.768 tokens puede mantener el contexto de una escena existente y generar modificaciones coherentes sobre el codigo previo.
+- Automatizacion de function calling en agentes ligeros: con un 91,8 % de llamadas nativas y un 94,0 % de abstencion cuando no hay herramienta aplicable, es adecuado para pipelines de agentes con conjuntos de herramientas acotados.
+- Inferencia on-device en dispositivos embebidos: los builds Q5_K_M caben en 9.593 MB de RAM pico medidos en Allwinner A733 con 12 GB, lo que permite desplegar el modelo en dispositivos ThoxMini y ThoxClip sin GPU dedicada.
+- Educacion y tutoria de matematicas: los resultados en GSM8K (78,7 %) y MATH L1-4 (64,7 %) lo hacen util para resolver y explicar problemas de nivel escolar y preuniversitario en ingles.
+- Generacion de codigo en pipelines de CI/CD: al soportar tool calling y formatos GGUF ligeros, puede integrarse como paso de generacion de snippets o validacion de escenas en flujos automatizados.
+- Evaluacion comparativa de modelos pequenos: su publicacion de resultados con semillas fijas y conjuntos de 150 items facilita la reproducibilidad en estudios de modelos de 4B.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluacion estandar THOX (150 items por conjunto, Ollama 0.40.17, thinking on, semilla por item, ejecucion del 2026-12-03):
+Resultados declarados por el autor (evaluacion THOX estandar, 150 items por conjunto, Ollama 0.40.17, thinking activado, semilla por item):
 
-| Test | Base | ThoxScene-4B-Q5 |
-|---|---|---|
-| GSM8K accuracy | no medido | 78,7% |
-| MATH L1-4 accuracy | no medido | 64,7% |
-| ARC-Challenge accuracy | no medido | 92,0% |
-| Tool calls: llamada nativa realizada | no medido | 91,8% |
-| Tool calls: coincidencia exacta | no medido | 50,7% |
-| Sin llamada cuando no encaja herramienta | no medido | 94,0% |
-| GSM8K tokens medianos de respuesta | no medido | 798 |
-| MATH tokens medianos de respuesta | no medido | 1.186 |
-| ARC tokens medianos de respuesta | no medido | 396 |
+| Test | ThoxScene-4B-Q5 |
+|---|---|
+| GSM8K accuracy | 78,7 % |
+| MATH L1-4 accuracy | 64,7 % |
+| ARC-Challenge accuracy | 92,0 % |
+| Tool calls: llamada nativa realizada | 91,8 % |
+| Tool calls: coincidencia exacta | 50,7 % |
+| Sin llamada cuando ninguna herramienta aplica | 94,0 % |
+| GSM8K tokens medianos de respuesta | 798 |
+| MATH tokens medianos de respuesta | 1.186 |
+| ARC tokens medianos de respuesta | 396 |
 
-Evaluacion de render retenida (mismos pesos que ThoxScene-4B): validez de render 70,8% frente a 20,8% del base upstream; validez sintactica 91,7%; truncamiento 4,2%; clase THOX 5/6.
+Evaluacion de render con pesos identicos a ThoxScene-4B (segun la seccion heredada de la model card): render-valido 70,8 % frente a 20,8 % del base upstream, sintaxis-valida 91,7 %, truncamiento 4,2 %, clase THOX 5/6.
 
-La model card advierte que los conjuntos son pequenos (±4 puntos a 150 items, ±7 a 50) y medidos en un solo PC, por lo que diferencias cercanas deben tratarse como empates. No hay columna de base porque no se encontro tag publico en Ollama ni GGUF del modelo base.
+Advertencias del propio autor: los conjuntos son pequenos (±4 puntos a 150 items, ±7 a 50), medidos en un solo PC, y no existe columna base porque no se encontro un GGUF publico del modelo base. La seccion de render no fue re-medida para esta pagina.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: Q5_K_M ocupa 3,07 GB en disco y un pico de RAM medido de 9.593 MB con contexto de 32.768; Q8_0 ocupa 4,48 GB; FP16 safetensors ocupa 9,08 GB.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU con al menos 6-10 GB de VRAM puede alojar los builds cuantizados.
-- Cabe en GPU de consumo: si, con los builds Q5_K_M y Q8_0 en tarjetas de gama media con suficiente VRAM; el build FP16 requiere alrededor de 10 GB o mas.
-- Dispositivos de borde validados: ThoxMini y ThoxClip (Allwinner A733, 12 GB de RAM), con Ollama.
-- Opciones de despliegue: Ollama (`Thox-ai/thoxscene-4b:q5_k_m`), llama.cpp (build reciente con soporte Qwen3.5), LM Studio (desactivar MTP para esta familia) y safetensors FP16 para stacks propios.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM para inferencia: Q5_K_M ocupa 3,07 GB en disco y 9.593 MB de RAM pico medidos en contexto de 32.768 tokens; Q8_0 ocupa 4,48 GB; FP16 safetensors 9,08 GB.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el modelo esta orientado a CPU/on-device.
+- Cabe en consumer GPU: si, en GPUs con al menos 4-6 GB de VRAM para Q5_K_M y 6-8 GB para Q8_0 (estimacion basada en el tamano de los ficheros; no confirmada por el autor).
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxscene-4b:q5_k_m`), llama.cpp (build reciente con soporte Qwen3.5), LM Studio (desactivar MTP).
+- Latencia y throughput: no disponibles.
+- Hardware validado: ThoxMini y ThoxClip (Allwinner A733, 12 GB RAM).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ThoxScene-4B-Q5 | 4,21B | 32.768 | apache-2.0 | GGUF, safetensors, Ollama | Fine-tune para escenas Three.js; benchmarks THOX publicados |
-| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | no disponible | safetensors | Base upstream; sin benchmarks THOX medidos en esta ficha |
-| ccore/Qwen3.5-4B-3D-Coder | ~4B | no disponible | no disponible | no disponible | Base intermedio orientado a codigo 3D |
+| ThoxScene-4B-Q5 | 4,2B | 32.768 | Apache 2.0 | GGUF + safetensors en HF | Fine-tune de Qwen3.5-4B para Three.js y tool calling |
+| Qwen/Qwen3.5-4B (base) | 4,2B (aprox.) | No disponible | No disponible | HF | Modelo base; sin resultados publicados en esta ficha |
+| ccore/Qwen3.5-4B-3D-Coder | No disponible | No disponible | No disponible | HF | Modelo intermedio del pipeline de fine-tune |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, contexto, licencia y disponibilidad.
+No se dispone de datos suficientes para comparar rendimiento numerico con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado para responder sin preambulo de razonamiento; con thinking activado, la salida de escena se degrada. Debe servirse con thinking desactivado (en Ollama, `"think": false`).
-- Solo soporta ingles segun los metadatos; el rendimiento en castellano no esta evaluado.
-- La evaluacion se hizo con conjuntos pequenos (150 items) y en un unico equipo, con margenes de ±4 a ±7 puntos; las diferencias cercanas no son concluyentes.
-- La coincidencia exacta en tool calling es del 50,7%, lo que limita su uso en pipelines donde la llamada deba ser precisa al caracter.
-- Riesgo de alucinacion en codigo Three.js no verificado: la validez sintactica es del 91,7% y la validez de render del 70,8%, de modo que una parte de las salidas no renderiza correctamente.
-- La model card marca el estado como "DOCUMENTED BASELINE": el build no alcanzo los umbrales de promocion pre-registrados del programa, aunque supera al base upstream en todas las metricas.
-- Licencia apache-2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B y del derivado 3D-Coder.
-- El repositorio ocupa 34,0 GB e incluye multiples artefactos; conviene descargar solo el build necesario.
+- El modelo esta entrenado para servirse con el razonamiento desactivado; con thinking activado, la salida de escena se degrada.
+- Solo soporta ingles segun los metadatos; no hay evaluacion multilingue.
+- La coincidencia exacta en tool calling es del 50,7 %, lo que implica que aproximadamente la mitad de las llamadas no coinciden exactamente con la referencia, aunque se realicen.
+- Los benchmarks provienen de conjuntos pequenos (150 items) medidos en un unico equipo, con margen de error de ±4 a ±7 puntos; los numeros cercanos deben tratarse como empates.
+- El estado del modelo se declara como "DOCUMENTED BASELINE": supera al base upstream en todas las metricas, pero no alcanzo los umbrales de promocion pre-registrados del programa.
+- La seccion de evaluacion de render no fue re-medida para esta pagina y procede de una model card anterior.
+- Riesgo de alucinacion en generacion de codigo Three.js: el 4,2 % de truncamiento y el 8,3 % de sintaxis invalida en la evaluacion de render indican que no todas las salidas son directamente ejecutables.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia del modelo base Qwen3.5-4B, no detalladas en la informacion disponible.
+- El repo ocupa 34,0 GB, muy por encima del tamano de los ficheros individuales, por lo que la descarga completa no es necesaria para usar una cuantizacion concreta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Thox-ai/ThoxScene-4B-Q5
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base intermedio: https://huggingface.co/ccore/Qwen3.5-4B-3D-Coder
-- Ejecucion via Ollama: `ollama run Thox-ai/thoxscene-4b:q5_k_m`
-- Assets de la model card (badges, graficas): https://huggingface.co/Thox-ai/ThoxScene-4B-Q5/resolve/main/assets/
+- Modelo intermedio: https://huggingface.co/ccore/Qwen3.5-4B-3D-Coder
+- Ollama: `ollama run Thox-ai/thoxscene-4b:q5_k_m`

@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "arsentev-ai/wav2vec2-large-robust-alternative-age-gender",
+  "slug": "arsentev-ai-wav2vec2-large-robust-alternative-age-gender",
+  "author": "arsentev-ai",
+  "url": "https://huggingface.co/arsentev-ai/wav2vec2-large-robust-alternative-age-gender",
+  "created_at": "2026-12-16T23:05:24.000Z",
+  "updated_at": "2026-12-16T23:10:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2",
+    "speech",
+    "audio",
+    "audio-classification",
+    "age-recognition",
+    "gender-recognition",
+    "speaker-age-estimation",
+    "audeering-alternative",
+    "wav2vec2-large-robust-24-ft-age-gender-alternative",
+    "english",
+    "commercial-use",
+    "en",
+    "dataset:fsicoli/common_voice_17_0",
+    "base_model:facebook/wav2vec2-large-robust",
+    "base_model:finetune:facebook/wav2vec2-large-robust",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 317542020,
+  "parameters_human": "317.5M",
+  "storage_bytes": 1270541864,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "facebook/wav2vec2-large-robust",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Gender recognition (female vs male)",
+      "dataset": "Common Voice 17.0 EN test",
+      "metric": "Gender accuracy",
+      "value": 0.9651
+    },
+    {
+      "task": "Age estimation (years)",
+      "dataset": "Common Voice 17.0 EN test",
+      "metric": "Age MAE (years)",
+      "value": 6.27
+    },
+    {
+      "task": "Gender recognition (female vs male)",
+      "dataset": "VCTK (2,180 clips)",
+      "metric": "Gender accuracy",
+      "value": 0.9913
+    },
+    {
+      "task": "Age estimation (years)",
+      "dataset": "VCTK (2,180 clips)",
+      "metric": "Age MAE (years)",
+      "value": 6.63
+    },
+    {
+      "task": "Gender recognition (female vs male)",
+      "dataset": "LibriSpeech test-clean + test-other (1,460 clips)",
+      "metric": "Gender accuracy",
+      "value": 0.9534
+    }
+  ],
+  "sources": []
+}

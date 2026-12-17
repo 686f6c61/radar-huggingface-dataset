@@ -2,97 +2,93 @@
 
 ## Resumen
 
-OffTarget-MPNN es un modelo de predicción de interacciones fuera de diana (off-target) para compuestos de molécula pequeña, orientado a la evaluación de seguridad humana en fases tempranas del descubrimiento de fármacos. Lo desarrolla Martin Schwill y se publica como un conjunto de cinco checkpoints (semillas) acompañados de una arquitectura de referencia de bolsillos proteicos. Combina un transformer SE(3)-equivariante con una MPNN (red neuronal de paso de mensajes) sobre grafos moleculares, con unos 9,24 millones de parámetros en su variante principal.
+OffTarget-MPNN (`off_trgt_mpnn`, versión `v0.1.0-beta`) es un modelo de predicción exploratoria de interacciones off-target de compuestos de molécula pequeña orientado a la evaluación de seguridad humana y propiedades ADMET. Lo desarrolla Martin Schwill y se publica bajo licencia MIT, con checkpoints entrenados a partir de datos de Therapeutics Data Commons y PLINDER.
 
-El modelo aborda un problema clásico de la farmacología computacional: estimar qué proteínas distintas de la diana terapéutica puede unir un compuesto y con qué afinidad, además de predecir propiedades ADMET. Para ello emplea un banco de referencia de 1.200 bolsillos proteicos precodificados mediante ProteinMPNN, organizados en 10 clústeres funcionales de STRING-DB y comprimidos con un codebook RQ-VAE de tres niveles.
+El modelo combina un codificador SE(3)-equivariante de tipo MPNN (inspirado en ProteinMPNN) con un transformer GPT de 6 capas y 8 cabezas (`d_model=256`), y emplea un banco de referencia de 1.200 bolsillos proteicos pre-codificados con ProteinMPNN vanilla y agrupados en 10 clústeres funcionales de STRING-DB mediante Leiden. El checkpoint principal tiene 9.244.991 parámetros y se distribuye junto a un baseline ligando-solo (`QuADMET-Former`, 1.827.984 parámetros) para comparación.
 
-Es relevante ahora porque se publica junto a un preprint exploratorio en ChemRxiv (versión `v0.1.0-beta`) y porque incluye una auditoría de fuga de datos verificada (`zero_tdc_test_leakage_verified: true`), un aspecto crítico en benchmarks ADMET donde la contaminación entre splits es habitual. La licencia es MIT y los pesos están en formato PyTorch (`.pt`), con un repositorio de 0,2 GB.
+Es relevante porque aborda un problema habitualmente costoso en drug discovery —la predicción de off-targets y perfiles ADMET antes de la validación experimental— con un pipeline reproducible (auditoría de fuga de datos incluida) y pesos abiertos, aunque en fase beta y pendiente de revisión por pares.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer SE(3)-equivariante con MPNN sobre grafos moleculares (OffTarget-MPNN) |
-| Parametros totales | 9.244.991 (modelo principal); 1.827.984 (baseline QuADMET-Former) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenado en BF16) |
-| Idiomas soportados | no disponible (modelo químico, no lingüístico) |
+| Arquitectura | SE(3)-equivariant MPNN + transformer GPT (6 capas, 8 cabezas, `d_model=256`) |
+| Parámetros totales | 9.244.991 (checkpoint principal); 1.827.984 (baseline QuADMET-Former) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (checkpoints en `.pt`, entrenados en BF16) |
+| Idiomas soportados | No disponible (modelo molecular, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (checkpoints), `.npz` y `.jsonl` para el banco de bolsillos |
+| Formato de pesos | PyTorch `.pt` (checkpoints) y `.npz`/`.json`/`.jsonl` para el banco de bolsillos |
 
 ## Arquitectura y entrenamiento
 
-El modelo principal, OffTarget-MPNN, combina un transformer SE(3)-equivariante con una red de paso de mensajes sobre el grafo molecular del ligando. La configuración de producción declarada incluye `d_model=256`, `n_gpt_layers=6`, `n_heads=8` y `num_confs=3` (tres conformaciones por compuesto). Se entrenó en precisión BF16 sobre una GPU NVIDIA GB10 con `aarch64` y CUDA 13.0, en un esquema de dos etapas. El baseline QuADMET-Former es un transformer ligando-solo de 1,83 millones de parámetros.
+El modelo integra un codificador SE(3)-equivariante de tipo message-passing neural network (MPNN) sobre el ligando y un transformer GPT de 6 capas con `d_model=256` y 8 cabezas de atención. El pipeline de inferencia es de dos etapas: primero se codifica el compuesto (con `num_confs=3` conformaciones) y se cruza contra un banco de referencia de 1.200 bolsillos proteicos pre-codificados con ProteinMPNN vanilla (`v_48_020.pt`), organizados en 10 clústeres funcionales Leiden de STRING-DB, un banco prototipo de 100 bolsillos y un codebook RQ-VAE de tres niveles.
 
-El pipeline incorpora un banco de referencia de 1.200 bolsillos proteicos precodificados con ProteinMPNN vanilla (`v_48_020.pt`), agrupados en 10 clústeres funcionales de STRING-DB mediante Leiden, con un banco prototipo de 100 bolsillos y un codebook RQ-VAE de tres niveles. El repositorio incluye un `leakage_audit_report.json` que certifica ausencia de fuga entre entrenamiento y test en TDC. Se entrenaron cinco semillas con split por scaffold de TDC para reportar media y desviación. No se detalla el número de tokens ni la composición exacta del dataset de entrenamiento más allá de las fuentes TDC, BindingDB y PLINDER.
+El entrenamiento se realizó en BF16 sobre NVIDIA GB10 (`aarch64 + CUDA 13.0`) con 5 semillas oficiales sobre el split scaffold de TDC. Se incluye un `leakage_audit_report.json` con la verificación `zero_tdc_test_leakage_verified: true`, lo que indica que el banco de bolsillos se construyó sin fuga respecto al conjunto de test de TDC. No se detallan en la información disponible el número de tokens ni la composición exacta del dataset de entrenamiento, ni si se aplicó RLHF o DPO (poco habitual en este dominio).
 
 ## Capacidades
 
-- Predicción de dianas off-target para compuestos de molécula pequeña, con gen símbolo y afinidad predicha (`predicted_pAffinity`).
-- Predicción de propiedades ADMET sobre 22 endpoints del grupo TDC (absorción, distribución, metabolismo, excreción y toxicidad).
-- Modelado de selectividad frente a paneles de quinasas (validado sobre el panel Davis de 64 quinasas).
-- Codificación y comparación de bolsillos proteicos mediante ProteinMPNN y RQ-VAE.
-- Inferencia sobre SMILES con API de Python (`OffTargetPredictor.predict_smiles`), con `top_k` configurable.
-- Soporte de ejecución en `device="auto"` (CPU/GPU).
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües: es un modelo especializado en química computacional.
+- Predicción de interacciones off-target de moléculas pequeñas frente a un banco de bolsillos proteicos.
+- Predicción de afinidad aparente (`predicted_pAffinity`) y ranking top-k de genes off-target.
+- Evaluación de 22 endpoints ADMET de TDC (absorción, distribución, metabolismo, excreción y toxicidad).
+- Representación SE(3)-equivariante de conformaciones moleculares (3 conformaciones por compuesto).
+- Codificación de bolsillos proteicos mediante ProteinMPNN y agrupamiento funcional con RQ-VAE y Leiden.
+- Soporte de inferencia por lotes vía API Python (`OffTargetPredictor.predict_smiles`).
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Filtrado temprano de seguridad en hit-to-lead: dado un SMILES candidato, el modelo devuelve las dianas off-target más probables con afinidad estimada, permitiendo descartar compuestos con perfil de promiscuidad alto antes de ensayos experimentales.
-- Priorización de paneles de selectividad: para una serie química, se ejecuta la predicción sobre todos los compuestos y se ordenan por número y afinidad de off-targets, reduciendo el espacio de compuestos que pasan a cribado experimental.
-- Predicción ADMET en pipelines de quimioinformática: los 22 endpoints TDC permiten estimar clearance hepatocitario, unión a proteínas plasmáticas, volumen de distribución y permeabilidad de barrera hematoencefálica dentro de un flujo automatizado.
-- Análisis de selectividad frente a quinasas: el modelo se emplea para estimar la probabilidad de inhibición cruzada sobre paneles de quinasas, útil en programas de inhibidores kinasa-selectivos.
-- Enriquecimiento de cribados virtuales: se integra como filtro post-docking para reordenar candidatos según su perfil off-target predicho, combinando la información estructural del docking con la señal de afinidad del modelo.
-- Investigación académica en metodología ADMET: el par modelo/baseline con cinco semillas y auditoría de fuga permite reproducir comparativas controladas y estudiar el efecto de la información de bolsillo frente a modelos ligando-solo.
-- Exploración de relaciones ligando-bolsillo: el banco de 1.200 bolsillos y el codebook RQ-VAE permiten analizar similitudes entre bolsillos y agrupar compuestos por mecanismo de unión putativo.
+- **Priorización temprana de candidatos en drug discovery**: dado un SMILES, el modelo devuelve un ranking de genes off-target con afinidad predicha, lo que permite descartar compuestos con perfiles de selectividad desfavorables antes de ensayos experimentales.
+- **Evaluación de selectividad frente a kinasas**: con un AUROC de 0,773 en el conjunto Davis de 64 kinasas (Kd ≤ 100 nM), el modelo es útil para filtrar inhibidores con riesgo de promiscuidad kinasa.
+- **Tamizado ADMET en pipelines de química médica**: los 22 endpoints de TDC cubren propiedades como `Clearance_Hepatocyte_AZ`, `PPBR_AZ`, `VDss_Lombardo` y `BBB_Martins`, lo que permite integrar el modelo en un flujo de filtrado pre-síntesis.
+- **Análisis de seguridad humana exploratorio**: la predicción de off-targets se orienta explícitamente a la evaluación de seguridad, por lo que puede emplearse como primera criba en estudios de toxicidad computacional.
+- **Comparación de series químicas**: al soportar lotes de SMILES, permite generar perfiles ADMET y off-target para una serie completa y priorizar análogos.
+- **Investigación reproducible en ADMET**: la inclusión del baseline `QuADMET-Former`, los 5 seeds y la auditoría de fuga facilita la replicación y la comparación metodológica en publicaciones.
+- **Integración en notebooks de análisis molecular**: la API `OffTargetPredictor.from_checkpoint` con `device="auto"` permite ejecutar inferencia en local sobre un banco de bolsillos cacheado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Referencia / comparación |
+| Benchmark | Resultado | Comparación |
 |---|---|---|
-| TDC 22 endpoints ADMET (5 semillas) | Gana 16 de 22 endpoints | vs. QuADMET-Former (vanilla) |
-| Clearance_Hepatocyte_AZ | 0,458 ± 0,010 | 0,319 ± 0,024 del baseline (+43,8 %) |
-| Tareas de distribución (PPBR_AZ, VDss_Lombardo, BBB_Martins) | 3 de 3 ganadas | vs. baseline |
-| hERG (transmembrana) | 0,751 | 0,862 del baseline (peor) |
-| BindingDB externo (n = 2.400 pares sin fuga) | Pearson r = 0,58 [0,55, 0,61] (5-fold por scaffold) | validación externa |
-| Davis 64 quinasas (Kd ≤ 100 nM) | AUROC = 0,773 | selectividad de quinasas |
-
-La limitación declarada en hERG se atribuye a un sesgo hacia cristales solubles de PLINDER Tier-A, que infrarrepresenta proteínas transmembrana.
+| TDC 22 endpoints ADMET (5 seeds) | Gana 16/22 endpoints | Frente a QuADMET-Former (Vanilla) |
+| `Clearance_Hepatocyte_AZ` | 0,458 ± 0,010 | +43,8% vs. 0,319 ± 0,024 |
+| Tareas de distribución (PPBR_AZ, VDss_Lombardo, BBB_Martins) | 3/3 ganadas | Frente a QuADMET-Former |
+| `hERG` | 0,751 | Peor que 0,862 del baseline |
+| BindingDB externo (n = 2.400 pares) | Pearson r = 0,58 [0,55; 0,61] | Validación out-of-fold 5-fold scaffold |
+| Davis 64-kinasas (Kd ≤ 100 nM) | AUROC = 0,773 | Selectividad kinasa |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 9,24 millones de parámetros y BF16, el checkpoint ocupa del orden de decenas de MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte CUDA; el autor entrenó en NVIDIA GB10. Para producción, una RTX 4090 o superior es más que suficiente; A100/H100 no son necesarias por tamaño.
-- Cabe en GPU consumer: sí, con amplio margen (el cuello de botella es el banco de bolsillos y la carga de datos, no los pesos).
-- Opciones de despliegue: PyTorch nativo con la clase `OffTargetPredictor` del paquete `off_trgt_mpnn`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: no disponible en la información proporcionada; con 9,2 M de parámetros el checkpoint es pequeño (repo de 0,2 GB), por lo que debería caber holgadamente en GPUs de consumo, aunque no se publica una cifra oficial.
+- **GPU recomendadas**: el entrenamiento se realizó en NVIDIA GB10; para inferencia no se especifican GPU recomendadas.
+- **GPU de consumo**: previsiblemente compatible con RTX 3060/4060 o superiores por el tamaño reducido del modelo, si bien no hay confirmación oficial.
+- **Opciones de despliegue**: inferencia vía Python con `huggingface_hub` y el paquete `off_trgt_mpnn` (`OffTargetPredictor`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OffTarget-MPNN | 9,24 M | no disponible | Off-target + ADMET con bolsillos SE(3)-equivariantes | MIT | Hugging Face (beta) |
-| QuADMET-Former (baseline del autor) | 1,83 M | no disponible | ADMET ligando-solo | MIT (incluido en el repo) | Hugging Face |
-| ADMET-AI / modelos TDC de referencia | no disponible | no disponible | ADMET ligando-solo | variable | pública |
+| OffTarget-MPNN (este modelo) | 9.244.991 | No disponible | Gana 16/22 endpoints TDC; AUROC 0,773 en Davis | MIT | Hugging Face + GitHub |
+| QuADMET-Former (Vanilla) | 1.827.984 | No disponible | Baseline ligando-solo; gana 6/22 endpoints TDC | MIT (incluido en el repo) | Incluido en el mismo repo |
+| ProteinMPNN (`v_48_020.pt`) | No disponible | No disponible | Codificador de bolsillos usado como componente | MIT | Disponible públicamente |
 
-No se dispone de datos comparativos con otros modelos de predicción off-target en la información proporcionada.
+No se dispone de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Versión beta pre-revisión por pares: todas las predicciones de off-target, afinidades y propiedades ADMET son estimaciones computacionales exploratorias y requieren validación experimental.
-- Peor rendimiento en dianas transmembrana (hERG: 0,751 frente a 0,862 del baseline) por sesgo hacia cristales solubles de PLINDER Tier-A.
-- Correlación externa moderada en BindingDB (Pearson r = 0,58), insuficiente para decisiones de seguridad sin confirmación experimental.
-- Riesgo de alucinación conceptual: el modelo puede asignar afinidades plausibles a interacciones inexistentes; no debe interpretarse como evidencia biológica.
-- Cobertura limitada al espacio químico y proteico de los datos de entrenamiento (TDC, BindingDB, PLINDER); compuestos o familias proteicas fuera de distribución pueden degradar la fiabilidad.
-- El repositorio apunta a URLs de GitHub, ChemRxiv y Zenodo marcadas como plantillas (`[GITHUB_URL]`, `[CHEMRXIV_DOI]`, `[ZENODO_DOI]`), por lo que los enlaces reales no están disponibles.
-- La licencia MIT permite uso comercial, pero la ausencia de revisión por pares y de validación experimental desaconseja su uso en producción regulada sin auditoría adicional.
-- Sin datos de contexto, idiomas ni cuantización aplicables; no es un modelo de lenguaje y no debe evaluarse con benchmarks de texto.
+- **Fase beta y preprint sin revisión por pares**: los pesos acompañan a un preprint de ChemRxiv (`v0.1.0-beta`) pendiente de revisión; todas las predicciones son estimaciones computacionales exploratorias y requieren validación experimental.
+- **Sesgo del banco de bolsillos**: el rendimiento en `hERG` (0,751 vs. 0,862 del baseline) se atribuye a un sesgo hacia cristales solubles de PLINDER Tier-A, lo que puede degradar predicciones en dianas transmembrana.
+- **Riesgo de alucinación**: al ser un modelo predictivo, puede generar afinidades y genes off-target plausibles pero incorrectos; no debe usarse como sustituto de ensayos.
+- **Idiomas y contexto**: no aplica; no es un modelo de lenguaje y no se documenta longitud de contexto.
+- **Licencia**: MIT permite uso comercial, pero el aviso de beta y la falta de validación experimental trasladan al usuario la responsabilidad sobre el uso en producción.
+- **Reproducibilidad**: se recomienda fijar la revisión (`v0.1.0-beta`) y verificar los `SHA256SUMS` antes de usar los checkpoints.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MartinSchwill84/off_trgt_mpnn
-- Repositorio de código (MIT): no disponible (marcador `[GITHUB_URL]` en la model card)
-- Preprint ChemRxiv: no disponible (marcador `[CHEMRXIV_DOI]` en la model card)
-- Zenodo Local Studio: no disponible (marcador `[ZENODO_DOI]` en la model card)
-- Contacto del autor: Schwill84@gmail.com
+- Preprint ChemRxiv: https://chemrxiv.org/doi/full/10.26434/chemrxiv.15014011/v1
+- Repositorio de código (GitHub): https://github.com/MartinSchwill84/off_trgt_mpnn
+- Zenodo (HTML Local Studio): https://zenodo.org/records/25151781
+- Soporte (Ko-fi): https://ko-fi.com/martinschwill84

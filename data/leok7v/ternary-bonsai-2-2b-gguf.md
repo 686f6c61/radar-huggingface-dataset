@@ -2,87 +2,83 @@
 
 ## Resumen
 
-Ternary Bonsai 2 2B es un modelo multimodal (texto e imagen) de aproximadamente 2.000 millones de parametros desarrollado por Prism ML, construido a partir de Qwen3.5-2B de Alibaba Cloud y cuantizado en formato ternario. Esta ficha concreta, publicada por el usuario leok7v, es un re-host que fusiona en un unico archivo los pesos del modelo de lenguaje (Q2_0, ternario) y el proyector de vision (Q8_0) que el repositorio original distribuye por separado, con el objetivo de ofrecer una instantanea estable frente a posibles cambios o retiradas del repositorio upstream.
+Ternary Bonsai 2 2B es un modelo multimodal de tipo imagen-texto a texto desarrollado originalmente por Prism ML, reempaquetado por el usuario leok7v como instantánea fija en un único archivo por variante. Se trata de un modelo híbrido basado en la arquitectura Qwen3.5 (`general.architecture = qwen35`), con unos 2B de parámetros en el modelo de lenguaje y una torre de visión Qwen3-VL de 24 bloques cuantizada en Q8_0. Su rasgo distintivo es que los pesos están cuantizados en ternario puro {-1, 0, +1}, lo que reduce el almacenamiento a 1,75 bits por peso en el bloque PTQ1_0 y 2,25 bits por peso en el bloque Q2_0.
 
-La arquitectura es un hibrido Qwen3.5 (`general.architecture = qwen35`) con 24 bloques de dimension oculta 2048, atencion con 8 cabezas de consulta y 2 de clave-valor, y una relacion de tres bloques de atencion lineal Gated DeltaNet por cada bloque de atencion completa. El componente de vision es una torre Qwen3-VL de 24 bloques cuantizada a Q8_0. La cuantizacion ternaria emplea el bloque `Q2_0` de Prism ML, con pesos en {-1, 0, +1} y un factor de escala FP16, lo que resulta en 2,25 bits por peso sobre los tensores de texto.
-
-Su relevancia reside en la eficiencia extrema en dispositivos: el archivo completo ocupa 914.735.104 bytes y, segun las mediciones del autor del re-host, se ejecuta en un iPhone 12 mini con 4 GB de RAM a 151 tokens por segundo en prefill y 12 en decodificacion, con un pico de 228 MB. Es un caso practico de inferencia multimodal en el borde (on-device) con licencia Apache 2.0.
+La relevancia de este repositorio es logística más que algorítmica: fusiona los pesos de texto, el proyector de visión y la tarjeta de muestreo en un solo archivo `.ggxf`, de modo que el modelo no pueda quedar silenciosamente sin visión o mal muestreado si falta un archivo auxiliar. El formato `.ggxf` es GGUF extendido con tensores y claves de metadatos propios de ChatOKF, y no está pensado para cargarse en lectores GGUF genéricos como llama.cpp principal. La licencia es Apache 2.0 y el único idioma declarado es inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido Qwen3.5 (`qwen35`): atencion completa + Gated DeltaNet lineal (3:1); torre de vision Qwen3-VL de 24 bloques |
-| Parametros totales | ~2B en el modelo de lenguaje, mas la torre de vision (recuento exacto no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la medicion de perplejidad se hizo a contexto 512) |
-| Tipos de cuantizacion | Ternaria `Q2_0` (2,25 bits por peso) en el texto; `Q8_0` en el proyector de vision; upstream ofrece ademas PQ2_0 y PTQ1_0 |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Qwen3.5 híbrida (`qwen35`): atención completa combinada con bloques de atención lineal Gated DeltaNet, más torre de visión Qwen3-VL de 24 bloques |
+| Parametros totales | Aproximadamente 2B en el modelo de lenguaje (más la torre de visión, cuyos parámetros no se detallan) |
+| Parametros activos | No aplica: no es un modelo MoE |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos ternarios {-1, 0, +1} en bloques PTQ1_0 (1,75 bits/peso) y Q2_0 (2,25 bits/peso); proyector de visión en Q8_0 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ggxf` (GGUF extendido con tensores y metadatos adicionales); 618 tensores, 67 claves KV, alineacion de 16 KB |
+| Formato de pesos | `.ggxf` (GGUF extendido con tensores de proyector y tarjeta de muestreo embebida); también existen los GGUF originales en el repo upstream |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-2B y combina bloques de atencion completa con bloques de atencion lineal Gated DeltaNet en proporcion de tres a uno, sobre 24 bloques de dimension oculta 2048 y 8 cabezas de consulta frente a 2 de clave-valor. Los pesos del modelo de lenguaje son ternarios en el bloque `Q2_0` de Prism ML: 64 pesos empaquetados en 18 bytes con la estructura `{ FP16 scale d; 2-bit codes qs[16] }` y la regla de reconstruccion `w = (code - 1) * d`. Los pesos incorporan la rotacion de Hadamard plegada del autor original (claves `prism.hadamard.*`, bloque 512, version 2, cabeza atada), lo que obliga al runtime a transformar las activaciones antes de cada capa lineal rotada y despues del token gather.
+El modelo sigue la arquitectura Qwen3.5 híbrida: 24 bloques con dimensión oculta 2048, 8 cabezas de consulta y 2 de clave-valor, y una proporción de tres bloques de atención lineal Gated DeltaNet por cada bloque de atención completa. Los pesos del modelo de lenguaje son ternarios puros {-1, 0, +1}. En el bloque PTQ1_0 (id de tipo ggml 143), cada 128 pesos se almacenan en 28 bytes: 24 bytes `qs`, 2 bytes `qh` y una escala FP16 `d`, con la reconstrucción `(trit - 1) * d` y trit en {0, 1, 2}; un byte contiene cinco trits. En el bloque Q2_0, cada 64 pesos se almacenan en 18 bytes con una escala FP16 y códigos de 2 bits, reconstruidos como `(code - 1) * d`.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El re-host no ha recuantizado ni convertido ningun tensor: los bytes de cada tensor son los del upstream, verificados contra su archivo `SHA256SUMS`. La unica intervencion es la fusion de los dos archivos originales (modelo de texto y proyector) en uno solo, la adicion de la tarjeta de muestreo como JSON en `general.generation_config_json` y la escritura de los dos identificadores de parada (`<|im_end|>` 248046 y `<|endoftext|>` 248044) en `tokenizer.ggml.eos_token_ids`.
+Un detalle técnico crítico es el pliegue de Hadamard (claves `prism.hadamard.*`, bloque 512, versión 2, cabeza atada): los pesos incorporan una rotación de Hadamard plegada y el runtime debe transformar las activaciones antes de cada capa lineal rotada y después del token gather, tal como hace el fork de llama.cpp de PrismML desde la build b11556. Un lector que ignore esas claves obtiene basura. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Comprension de imagenes y texto combinados (pipeline `image-text-to-text`) mediante la torre Qwen3-VL en Q8_0.
-- Modo de razonamiento ("thinking") configurable, con tarjetas de muestreo diferenciadas para thinking activado y desactivado.
-- Ejecucion en dispositivos de recursos limitados gracias a la cuantizacion ternaria.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Generación de texto y conversación en inglés con pesos ternarios de bajo coste de almacenamiento.
+- Procesamiento de imagen y texto (`image-text-to-text`) mediante la torre de visión Qwen3-VL incluida en el mismo archivo.
+- Modo de razonamiento con etiquetas think, controlable mediante la tarjeta de muestreo embebida (activado: temperatura 1.0, top_p 0.95, top_k 20, presence_penalty 1.0; desactivado: 0.7, 0.80, 20, 1.5).
+- Tokens de parada explícitos en el archivo: `<|im_end|>` (248046) y `<|endoftext|>` (248044).
+- No se documenta soporte de tool calling, function calling ni uso agéntico multi-paso en la información disponible.
+- Capacidades multilingües limitadas al inglés según la etiqueta de idioma del repositorio.
 
 ## Casos de uso
 
-- Asistente multimodal en movil: el modelo cabe en un telefono de 4 GB de RAM con un pico de 228 MB y 12 tokens por segundo en decodificacion, lo que permite describir imagenes o responder preguntas sobre fotos capturadas por el usuario sin conexion.
-- Clasificacion y etiquetado de imagenes en el borde: la torre de vision Q8_0 permite procesar capturas en el propio dispositivo, evitando enviar datos a servidores y reduciendo costes de infraestructura.
-- Chat de soporte en ingles sobre dispositivos modestos: el formato ternario reduce el peso del modelo a menos de 1 GB, lo que hace viable desplegar un asistente conversacional en hardware de gama baja.
-- Prototipado rapido de aplicaciones multimodales: al ser un unico archivo con pesos y proyector, el despliegue elimina el riesgo de perder el proyector y quedarse con un modelo silenciosamente solo de texto.
-- Investigacion sobre cuantizacion extrema: sirve como referencia para estudiar el impacto de pesos ternarios en calidad y latencia, con perplejidad medida sobre un texto de Simple Wikipedia a contexto 512.
-- Educacion y demostraciones offline: el tamano reducido y la licencia Apache 2.0 facilitan su inclusion en entornos docentes o demos sin conectividad.
-- Inferencia en navegador o entornos embebidos: la alineacion de tensores a 16 KB (tamano de pagina del iPhone) esta pensada para mapeo de memoria eficiente en dispositivos moviles.
+- Inferencia en dispositivo con memoria muy limitada: el archivo PTQ1_0 ocupa 797 MB y el Q2_0 914 MB, lo que permite cargar el modelo completo (texto y visión) en teléfonos o equipos embebidos donde un modelo de 2B en FP16 no cabría.
+- Aplicaciones de descripción de imágenes en local: la torre de visión Q8_0 va embebida en el mismo archivo, de modo que un pipeline de captioning o VQA puede desplegarse con un único artefacto sin gestión separada de `--mmproj`.
+- Archivado reproducible de pesos: al ser una instantánea fijada con hashes SHA-256 documentados por tensor y por archivo, sirve para reproducir experimentos aunque el repositorio upstream desaparezca o se mueva.
+- Evaluación de cuantización ternaria: los dos bloques (PTQ1_0 y Q2_0) contienen los mismos pesos ternarios en distintos empaquetados, lo que permite comparar fidelidad y rendimiento entre 1,75 y 2,25 bits por peso con el mismo modelo base.
+- Despliegue en runtimes tipo ChatOKF: el formato `.ggxf` está diseñado para lectores que extraen el proyector del propio archivo, con alineación de 16 KB pensada para mapeo de memoria en iOS.
+- Prototipado de asistentes de chat con control de muestreo fiable: la tarjeta de generación va dentro del archivo, evitando que un despliegue use parámetros de muestreo incorrectos por omisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor del re-host unicamente reporta una medicion de perplejidad: sobre un texto de Simple Wikipedia de 80 KB a contexto 512 en 24 fragmentos, ChatOKF obtiene la misma perplejidad que `llama-perplexity` de upstream sobre el conjunto de dos archivos, con una diferencia inferior al 0,2 por ciento. Tambien se cita una medicion en iPhone 12 mini (4 GB): 151 tokens por segundo en prefill, 12 en decodificacion y un pico de 228 MB, en una sola ejecucion el 2026-11-21.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite explícitamente al repositorio original de Prism ML para benchmarks y whitepaper.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo completo ocupa aproximadamente 0,91 GB; el pico medido en movil es de 228 MB, por lo que en GPU el consumo de memoria sera del orden de 1 GB o ligeramente superior segun el contexto.
-- GPU recomendadas: no se especifican en la informacion proporcionada; por tamano, cualquier GPU consumer con 2 GB o mas de VRAM deberia ser suficiente.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.), aunque no hay datos de rendimiento especificos por GPU.
-- Opciones de despliegue: el formato `.ggxf` esta disenado para ChatOKF; llama.cpp principal NO puede cargar este archivo (falla con `wrong number of tensors`), por lo que para llama.cpp debe usarse el repositorio upstream de dos archivos con `--mmproj`. Otros runtimes (vLLM, TGI, Ollama) no estan confirmados.
-- Latencia y throughput: 151 tokens/s en prefill y 12 tokens/s en decodificacion en iPhone 12 mini; sin datos para GPU.
+- VRAM estimada: inferior a 1 GB para los pesos en PTQ1_0 (797 MB) y Q2_0 (914 MB), más el estado de activaciones y caché KV, cuyo tamaño exacto no está disponible.
+- GPU recomendadas: no se especifican; por tamaño, el modelo es apto para GPU de consumo, iGPU y aceleradores móviles, aunque no hay datos de rendimiento publicados.
+- Cabe en GPU de consumo: sí, con amplio margen en cualquier GPU con 2 GB o más de memoria, siempre que el runtime soporte el formato.
+- Opciones de despliegue: ChatOKF (runtime de referencia del formato `.ggxf`); el fork de llama.cpp de PrismML, rama `prism`, desde la build b11556, usando el repositorio upstream de dos archivos. llama.cpp principal no carga estos archivos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ternary Bonsai 2 2B (este re-host) | ~2B + vision | No disponible | Ternaria Q2_0 + Q8_0 vision | Apache 2.0 | Hugging Face, un solo archivo `.ggxf` |
-| Ternary Bonsai 2 2B (upstream) | ~2B + vision | No disponible | Q2_0, PQ2_0, PTQ1_0 + Q8_0 vision | Apache 2.0 | Hugging Face, dos archivos GGUF |
-| Qwen3.5-2B (base) | ~2B | No disponible | Multiples (no detalladas) | No disponible | Hugging Face |
+| Ternary Bonsai 2 2B (este repo) | ~2B + torre de visión | No disponible | Ternaria PTQ1_0 / Q2_0, proyector Q8_0 | Apache 2.0 | Formato `.ggxf` de un solo archivo, solo ChatOKF y fork de PrismML |
+| Ternary Bonsai 2 2B (upstream, prism-ml) | ~2B + torre de visión | No disponible | Ternaria PTQ1_0 / Q2_0, proyector Q8_0 y BF16 | Apache 2.0 | Dos archivos GGUF, compatible con llama.cpp del fork; fuente autoritativa con benchmarks |
+| Modelos Qwen3.5 de ~2B en cuantización estándar | ~2B | No disponible | GGUF Q4/Q8 habituales | Según variante | Referencia de la misma familia arquitectónica, sin pesos ternarios; datos concretos no disponibles |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha documentado soporte multilingue.
-- El archivo `.ggxf` no carga en llama.cpp principal ni, previsiblemente, en otros lectores GGUF estandar; esta atado a runtimes que lean el proyector del mismo archivo (ChatOKF).
-- Ignorar las claves `prism.hadamard.*` en el runtime produce resultados incorrectos (el autor indica que un lector que las ignore obtiene "basura").
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero inherente a modelos de este tamano.
-- Sesgos conocidos: no documentados.
-- La perplejidad solo se ha medido en un texto de Simple Wikipedia a contexto 512, una evaluacion muy limitada.
-- El re-host no es la fuente autoritativa; para la tarjeta completa, benchmarks, otros empaquetados y el whitepaper debe consultarse el repositorio original.
-- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de los modelos base (Qwen3.5-2B) segun lo que establezca upstream.
+- Este repositorio no es la fuente autoritativa: es un re-host de terceros; para benchmarks y documentación completa hay que acudir a Prism ML.
+- llama.cpp principal falla al cargar estos archivos (`wrong number of tensors` por los 298 tensores extra del proyector) y no reconoce el tipo PTQ1_0 ni el id de tipo 1042.
+- Un runtime que ignore las claves `prism.hadamard.*` y no aplique la rotación de Hadamard a las activaciones produce resultados incorrectos.
+- Solo inglés declarado; no hay información sobre sesgos, tasas de alucinación ni evaluación de seguridad.
+- La cuantización ternaria implica una pérdida de precisión frente a pesos en BF16/FP16; no hay datos publicados que cuantifiquen esa pérdida.
+- No se documenta soporte de tool calling ni de razonamiento agéntico, lo que limita su uso en pipelines de agentes.
+- El formato `.ggxf` es específico de ChatOKF; la portabilidad a otros motores de inferencia no está garantizada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base upstream antes de producción.
 
 ## Enlaces
 
 - Repositorio de este re-host: https://huggingface.co/leok7v/Ternary-Bonsai-2-2B-gguf
-- Modelo base declarado: https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf
-- Repositorio de ChatOKF (runtime y herramienta GGUFGraft): no disponible como enlace directo en la informacion proporcionada
-- Whitepaper y benchmarks de Prism ML: no disponible como enlace directo en la informacion proporcionada
+- Repositorio upstream: https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf
+- Fork de llama.cpp de PrismML (rama `prism`, bloque `block_ptq1_0` en `ggml/src/ggml-common.h`): no se proporciona URL en la información disponible
+- Whitepaper y benchmarks: referenciados en el repositorio upstream, sin URL directa en la información disponible

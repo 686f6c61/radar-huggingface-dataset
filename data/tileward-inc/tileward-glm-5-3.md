@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Tileward-GLM-5.3 es una versión comprimida y cuantizada del modelo GLM-5.3 de Z.ai, un transformer de 753 mil millones de parámetros. La compresión la ha realizado Tileward, que aplica su propio formato de cuantización propietario denominado TWFP4, reduciendo el peso en disco de los 755,6 GB de la publicación FP8 oficial de Z.ai a 464,8 GB, es decir, un 38 % menos, y un 69 % menos (3,2x) que el original en 16 bits de 1.506,7 GB. Según el autor, la calidad se mantiene: 86,2 en MMLU (5-shot) frente a 86,3 del original en 16 bits y 86,1 de la versión FP8.
+Tileward-GLM-5.3 es una version comprimida y cuantizada del modelo GLM-5.3 de Z.ai (753.000 millones de parametros, arquitectura MoE), desarrollada por Tileward mediante su esquema de compresion propietario TWFP4. El objetivo es reducir drasticamente el espacio en disco y la huella de memoria del modelo original sin degradar su calidad: segun el autor, ocupa 464,8 GB frente a los 755,6 GB de la version FP8 de Z.ai y los 1.506,7 GB del original en 16 bits, lo que supone un 38 % menos que la FP8 y un 69 % menos que el original.
 
-El modelo es relevante porque aborda uno de los cuellos de botella prácticos del despliegue de modelos de escala frontera: el coste de memoria y almacenamiento. Al reducir la huella por tarjeta a 55,3 GiB en una configuración de ocho GPU, permite servir un modelo de 753B con una ocupación de memoria notablemente menor que las alternativas FP8, y además amplía la caché de tokens disponible (4.047.872 tokens al 90 % de cada tarjeta, frente a 3.267.776 del FP8 y 1.307.648 del 16 bits).
+La relevancia de esta ficha esta en que se trata de un modelo de codigo abierto solo en apariencia: la model card declara explicitamente que los pesos no se publican en Hugging Face y que el acceso es bajo peticion, mediante una reunion con un ingeniero de Tileward. Ademas, la licencia heredada del modelo base (GLM-5.3 License) no es una licencia estandar de codigo abierto, lo que condiciona cualquier uso comercial.
 
-Un punto crítico: los pesos no están publicados en Hugging Face. El repositorio actúa como escaparate y el acceso se concede bajo petición mediante una reunión con un ingeniero de Tileward. La licencia es la GLM-5.3 License del modelo base, no una licencia abierta estándar.
+El modelo esta orientado a generacion de texto en ingles, con capacidades destacadas en tareas de programacion agente (DeepSWE, Terminal-Bench 2.0), llamadas a herramientas y manejo de contextos muy largos (el autor reporta pruebas con prompts de 130.063 tokens). Todos los resultados de benchmarks estan declarados por el autor y marcados como no verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (hereda la de zai-org/GLM-5.3; detalles no disponibles) |
-| Parametros totales | 753 mil millones |
+| Arquitectura | Transformer MoE (heredada de zai-org/GLM-5.3) |
+| Parametros totales | 753.000 millones (modelo base GLM-5.3) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card reporta capacidad de caché de tokens, no ventana de contexto) |
-| Tipos de cuantizacion | TWFP4 (formato propietario de Tileward, 4 bits); existe versión FP8 oficial de Z.ai y original en 16 bits |
-| Idiomas soportados | no disponible |
-| Licencia | GLM-5.3 License (license_name: glm-5.3; license: other) |
-| Formato de pesos | no disponible (pesos no publicados en el repositorio) |
+| Longitud de contexto | no disponible (se reportan pruebas con prompts de 130.063 tokens) |
+| Tipos de cuantizacion | TWFP4 (esquema propietario de Tileward, 4 bits) |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | GLM-5.3 License (licencia "other" del modelo base) |
+| Formato de pesos | no disponible (pesos no publicados en Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de GLM-5.3 de Z.ai, un transformer de 753 mil millones de parámetros. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO; todos estos datos figuran como no disponibles. Tampoco se especifica si el modelo base emplea mezcla de expertos (MoE) u otra variante arquitectónica.
+Tileward-GLM-5.3 no es un modelo entrenado desde cero, sino una cuantizacion del GLM-5.3 de Z.ai. La arquitectura subyacente es un transformer de mezcla de expertos (MoE) con 753.000 millones de parametros totales; la model card no detalla el numero de parametros activos por token ni la composicion del dataset de entrenamiento original. El proceso de Tileward consiste en aplicar su esquema de compresion TWFP4, que reduce los pesos a 4 bits y produce un artefacto de 464,8 GB, frente a los 755,6 GB de la release FP8 de Z.ai y los 1.506,7 GB del checkpoint original en 16 bits.
 
-La innovación técnica de esta ficha es el proceso de compresión de Tileward, no el entrenamiento. El formato TWFP4 comprime los pesos a 4 bits manteniendo, según el autor, un acuerdo de siguiente palabra del 91,9 % con el original en 16 bits, idéntico al de la versión FP8. En la comparativa de ocho tarjetas, el modelo comprimido ocupa 55,3 GiB por tarjeta frente a 89,4 GiB del FP8 y 176,5 GiB del 16 bits, lo que se traduce en una caché de 4.047.872 tokens al 90 % de cada tarjeta. El autor también reporta una tasa de hechos inventados del 1,4 % (frente al 1,7 % del 16 bits y el 2,2 % del FP8) y 1.200 de 1.200 llamadas a herramientas correctas.
+El autor reporta que la cuantizacion preserva la calidad del modelo: MMLU 5-shot de 86,2 % frente a 86,1 % de la FP8 y 86,3 % del original en 16 bits, y una tasa de acuerdo de siguiente palabra con el original del 91,9 %, identica a la de la release FP8. Tambien reporta una reduccion de la tasa de hechos inventados (1,4 % frente a 2,2 % de la FP8 y 1,7 % del original) y una mejora en DeepSWE (86 de 113 tareas resueltas frente a 74 de la FP8). En Terminal-Bench 2.0, en cambio, la cuantizacion pierde algo de rendimiento (56 de 77 frente a 58 de la FP8). La model card no describe innovaciones tecnicas de decodificacion especulativa ni mecanismos de atencion lineal; el foco es exclusivamente la compresion de pesos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con 86,2 de precisión en MMLU (5-shot) declarada por el autor.
-- Llamada a herramientas (tool calling): el autor reporta 1.200 de 1.200 llamadas correctas en su evaluación.
-- Ejecución de tareas de ingeniería de software: DeepSWE resuelto en 86 de 113 tareas y Terminal-Bench 2.0 en 56 de 77.
-- Redacción de documentos con baja tasa de fabricación de hechos (1,4 % según el autor).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento extendido (thinking), visión o audio: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en ingles.
+- Programacion y tareas de ingenieria de software agente: el autor reporta 76,1 % de tareas resueltas en DeepSWE (113 tareas) y 72,7 % en Terminal-Bench 2.0 (77 tareas).
+- Llamadas a herramientas (tool calling): 1.200 de 1.200 llamadas correctas en el test propio de Tileward.
+- Manejo de contextos muy largos: 10 de 10 passkeys encontradas en un prompt de 130.063 tokens.
+- Reduccion de alucinacion en tareas de extraccion de hechos: 1,4 % de hechos inventados en el test propio.
+- Capacidades multilingues: la model card solo declara ingles; no hay datos sobre otros idiomas.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue de un modelo de 753B en clústeres de ocho GPU con menos memoria por tarjeta: la reducción a 55,3 GiB por tarjeta frente a los 89,4 GiB del FP8 permite liberar espacio para caché KV y aumentar el número de tokens en vuelo, útil en servicios de inferencia de alto volumen.
-- Automatización de ingeniería de software: con 86 de 113 tareas resueltas en DeepSWE, el modelo es adecuado para agentes que resuelven incidencias en repositorios y pipelines de CI/CD.
-- Agentes de terminal y operaciones: los 56 de 77 de Terminal-Bench 2.0 lo sitúan como candidato para tareas de administración de sistemas y ejecución de comandos en entornos controlados.
-- Generación documental con control de alucinación: la tasa de hechos inventados del 1,4 % lo hace apto para redacción asistida de informes donde la fidelidad factual es crítica.
-- Orquestación de herramientas en flujos multi-paso: las 1.200 llamadas correctas de 1.200 permiten integrarlo en pipelines que encadenan APIs externas.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para equipos que quieran medir el impacto de la compresión a 4 bits frente a FP8 y 16 bits en su propia carga de trabajo.
-- Servicio con caché de contexto ampliada: los 4.047.872 tokens de caché por tarjeta al 90 % de ocupación facilitan cargas con muchos prefijos compartidos, como asistentes con prompts de sistema largos.
+- Agentes de programacion autonoma: el modelo puede resolver tareas de ingenieria de software de varios pasos (76,1 % en DeepSWE) y operar en entornos de terminal (72,7 % en Terminal-Bench 2.0), lo que lo hace adecuado para pipelines de CI/CD con agentes que editan codigo y ejecutan comandos.
+- Orquestacion de herramientas en produccion: con 1.200 de 1.200 llamadas correctas en el test del autor, es candidato para sistemas de function calling donde la fiabilidad del esquema de llamada es critica.
+- Analisis de documentos largos: las pruebas con prompts de 130.063 tokens y 10 de 10 passkeys recuperadas indican que puede usarse para extraer informacion de contratos, informes o bases de codigo extensas.
+- Generacion de documentacion tecnica con control de alucinacion: la tasa de 1,4 % de hechos inventados en el test del autor lo hace util para redactar resumenes de documentos donde la fidelidad factual es importante.
+- Despliegue en infraestructura con memoria limitada: al ocupar 55,3 GiB por tarjeta en una configuracion de ocho GPU (frente a 89,4 GiB de la FP8 y 176,5 GiB del original), permite servir el modelo en nodos con menos VRAM por dispositivo.
+- Cache de contexto extendida: el autor reporta que la cache al 90 % de cada tarjeta alberga 4.047.872 tokens frente a 3.267.776 de la FP8, lo que favorece escenarios de conversacion multi-turno o agentes con historial largo.
+- Evaluacion comparativa de tecnicas de cuantizacion: como artefacto de investigacion, sirve para estudiar el impacto de la cuantizacion a 4 bits en modelos MoE de gran escala.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Todos los resultados estan declarados por el autor (Tileward) y marcados como no verificados en el model-index.
 
-| Benchmark | GLM-5.3 16 bits | GLM-5.3 FP8 (Z.ai) | Tileward GLM-5.3 TWFP4 |
+| Benchmark | Tileward-GLM-5.3 (TWFP4) | GLM-5.3 FP8 (Z.ai) | GLM-5.3 16-bit (original) |
 |---|---|---|---|
-| MMLU (5-shot), accuracy | 86,3 | 86,1 | 86,2 |
-| Hechos inventados en documento (menor es mejor) | 1,7 % | 2,2 % | 1,4 % |
-| Llamadas a herramientas correctas (de 1.200) | 1.200 | 1.200 | 1.200 |
-| Acuerdo de siguiente palabra con el original 16 bits | – | 91,9 % | 91,9 % |
-| DeepSWE, tareas resueltas (de 113) | – | 74 | 86 |
-| Terminal-Bench 2.0, tareas resueltas (de 77) | – | 58 | 56 |
-| Memoria cargada por tarjeta | 176,5 GiB | 89,4 GiB | 55,3 GiB |
-| Tokens de caché al 90 % por tarjeta | 1.307.648 | 3.267.776 | 4.047.872 |
-| Peso en disco | 1.506,7 GB | 755,6 GB | 464,8 GB |
+| MMLU (5-shot, 14.042 preguntas), accuracy % | 86,2 | 86,1 | 86,3 |
+| DeepSWE (113 tareas), tareas resueltas % | 76,1 | 65,5 | no disponible |
+| Terminal-Bench 2.0 (77 tareas), tareas resueltas % | 72,7 | 75,3 | no disponible |
+| Tool calls (test Tileward, 1.200 llamadas), % correctas | 100 | 100 | 100 |
+| Hechos inventados (test Tileward), % (menor es mejor) | 1,4 | 2,2 | 1,7 |
+| Acuerdo de siguiente palabra con el original, % | 91,9 | 91,9 | referencia |
+| Passkeys en prompt de 130.063 tokens, % encontradas | 100 (10 de 10) | 100 (10 de 10) | 100 (10 de 10) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 55,3 GiB por tarjeta en una configuración de ocho GPU (442,4 GiB en total) para el formato TWFP4; 89,4 GiB por tarjeta para FP8 y 176,5 GiB por tarjeta para el original en 16 bits.
-- GPU recomendadas: el autor menciona una sesión de ocho tarjetas sin especificar el modelo; por la memoria por tarjeta, la configuración encaja con GPU de 80 GB (A100/H100) o superiores. No se detalla el modelo exacto.
-- GPU de consumo: no cabe en tarjetas consumer de 24 GB ni de 48 GB; requiere un clúster multi-GPU de gama profesional o de centro de datos.
-- Opciones de despliegue: no disponibles en la información proporcionada (no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponibles. El autor solo reporta capacidad de caché de tokens, no métricas de velocidad.
+- VRAM estimada para inferencia: el autor reporta 55,3 GiB cargados por tarjeta en una configuracion de ocho GPU, frente a 89,4 GiB de la release FP8 y 176,5 GiB del original en 16 bits. El tamano total de pesos en disco es de 464,8 GB.
+- GPU recomendadas: el autor menciona pruebas en una sesion con ocho tarjetas, sin especificar modelo; por la memoria por tarjeta (55,3 GiB) son necesarias GPU de 80 GB o superiores (A100 80GB, H100 80GB) en configuracion multi-GPU. No hay datos sobre RTX 4090 ni GPU de consumo.
+- Cabe en consumer GPU: no, con los datos disponibles (55,3 GiB por tarjeta en ocho GPU).
+- Opciones de despliegue: no disponible; la model card no menciona vLLM, llama.cpp, Ollama ni TGI, y los pesos no se publican.
+- Latencia y throughput: no disponibles. El autor solo reporta capacidad de cache: 4.047.872 tokens al 90 % de cada tarjeta, frente a 3.267.776 de la FP8 y 1.307.648 del original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato | Peso en disco | MMLU (5-shot) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Tileward-GLM-5.3 | 753B | TWFP4 | 464,8 GB | 86,2 | GLM-5.3 License | Bajo petición |
-| GLM-5.3 FP8 (Z.ai) | 753B | FP8 | 755,6 GB | 86,1 | GLM-5.3 License | Público en Hugging Face |
-| GLM-5.3 original | 753B | 16 bits | 1.506,7 GB | 86,3 | GLM-5.3 License | Público en Hugging Face |
+| Modelo | Parametros | Contexto | MMLU (5-shot) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tileward-GLM-5.3 (TWFP4) | 753.000 M (MoE) | no disponible | 86,2 | GLM-5.3 License | Bajo peticion |
+| GLM-5.3 FP8 (Z.ai) | 753.000 M (MoE) | no disponible | 86,1 | GLM-5.3 License | Publicado en Hugging Face |
+| GLM-5.3 16-bit (Z.ai) | 753.000 M (MoE) | no disponible | 86,3 | GLM-5.3 License | Publicado en Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+La comparativa natural es con las dos variantes del modelo base de Z.ai, ya que la model card no ofrece comparacion con modelos de otros fabricantes. Frente a la FP8, Tileward-GLM-5.3 reduce el tamano un 38 % con MMLU practicamente identico y mejor DeepSWE, pero pierde 2,6 puntos en Terminal-Bench 2.0. Frente al original en 16 bits, reduce el tamano un 69 % con MMLU a 0,1 puntos. No se dispone de datos de modelos comparables de otros proveedores.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están publicados: el acceso requiere solicitar una reunión con un ingeniero de Tileward, lo que impide auditoría directa y descarga autónoma.
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false en el model-index).
-- El formato TWFP4 es propietario; no se documenta compatibilidad con runtimes de inferencia estándar ni herramientas de cuantización abiertas.
-- La licencia GLM-5.3 License no es una licencia de código abierto estándar; conviene revisar sus restricciones de uso comercial antes de desplegar en producción.
-- No se especifican idiomas soportados, por lo que la cobertura multilingüe no está garantizada.
-- No se detalla la longitud de contexto del modelo base en esta ficha; la cifra de tokens de caché no equivale a ventana de contexto.
-- El autor reporta una ligera caída en Terminal-Bench 2.0 (56 frente a 58 del FP8), lo que indica que la compresión no es neutra en todas las tareas.
-- Riesgo de alucinación: el autor reporta un 1,4 % de hechos inventados, un dato no nulo que exige verificación en aplicaciones sensibles.
+- Los pesos no estan publicados en Hugging Face: la model card indica que el acceso es bajo peticion mediante una reunion con un ingeniero de Tileward. No es un modelo descargable ni reproducible sin contacto comercial.
+- Licencia GLM-5.3 License (categoria "other"): no es una licencia de codigo abierto estandar; es necesario revisar el texto completo antes de cualquier uso comercial.
+- Todos los benchmarks son declarados por el autor y estan marcados como no verificados; no hay evaluacion independiente.
+- La model card solo declara soporte de ingles; no hay datos sobre rendimiento en castellano ni en otros idiomas.
+- El esquema TWFP4 es propietario y no se documenta en la model card; no se conocen detalles de implementacion ni compatibilidad con herramientas de inferencia estandar.
+- En Terminal-Bench 2.0 el modelo rinde por debajo de la release FP8 de Z.ai (72,7 % frente a 75,3 %), lo que indica que la cuantizacion no es uniformemente neutra.
+- No se dispone de datos de longitud de contexto oficial, parametros activos, formato de pesos ni requisitos de despliegue.
+- Riesgo de alucinacion: aunque el autor reporta una tasa baja (1,4 %) en su test propio, se trata de una evaluacion interna no verificada y no sustituye a una validacion en el dominio de uso.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-GLM-5.3
-- Modelo base GLM-5.3: https://huggingface.co/zai-org/GLM-5.3
-- Licencia GLM-5.3: https://huggingface.co/zai-org/GLM-5.3/blob/main/LICENSE
-- Artículo de investigación de Tileward: https://tileward.com/research/a-smaller-glm-5-3/
-- Metodología de evaluación: https://tileward.com/evals/#compressed-model-glm53
-- Investigación de Tileward: https://tileward.com/research/
-- Sitio de Tileward: https://tileward.com
-- Reserva de reunión para acceso: https://calendar.app.google/hg2DzFTxKJgwFWm19
+- Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-GLM-5.3
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3
+- Licencia del modelo base: https://huggingface.co/zai-org/GLM-5.3/blob/main/LICENSE
+- Web de Tileward: https://tileward.com
+- Evaluaciones: https://tileward.com/evals/
+- Metodologia de evaluacion del modelo comprimido: https://tileward.com/evals/#compressed-model-glm53
+- Investigacion "We made GLM-5.3 38% smaller than Z.ai's FP8 release, at the same quality": https://tileward.com/research/a-smaller-glm-5-3/
+- Investigacion de Tileward: https://tileward.com/research/
+- Reserva de reunion con un ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19

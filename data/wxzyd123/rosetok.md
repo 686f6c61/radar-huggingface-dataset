@@ -2,50 +2,48 @@
 
 ## Resumen
 
-ROSETok es un tokenizador de voz (speech tokenizer) desarrollado por wxzyd123 y presentado en NeurIPS 2026. Resuelve un problema concreto: los tokenizadores de voz convencionales degradan sus representaciones acústicas y semánticas cuando la señal de entrada contiene ruido o perturbaciones adversarias. ROSETok combina entrenamiento con ruido gaussiano y destilación semántica desde Whisper large-v3 para mantener tanto la calidad de reconstrucción como la información semántica bajo condiciones adversas.
+ROSETok es un tokenizador de voz (speech tokenizer) robusto desarrollado por investigadores de la Shenzhen International Graduate School de la Universidad de Tsinghua y de la Universidad de Correos y Telecomunicaciones de Pekín. Su contribución principal es doble: por un lado, presenta T-SemAttack, un ataque semántico transferible que demuestra que los tokenizadores de voz convencionales son vulnerables a perturbaciones adversarias; por otro, propone ROSETok como defensa, combinando entrenamiento con ruido y destilación semántica para preservar tanto la reconstrucción de la señal como las representaciones semánticas bajo ruido y ataques.
 
-El modelo emplea una arquitectura de códec neuronal basada en DAC (Descript Audio Codec) con un encoder y un decoder con strides 2, 4, 5 y 8, seguido de cuantización vectorial residual con 9 codebooks de 1024 entradas y dimensión 8. Trabaja con voz mono a 16 kHz, produce 50 frames por segundo (hop size de 320 muestras) y genera características de dimensión 1280 antes de la cuantización.
+El modelo sigue una arquitectura de códec neuronal basada en DAC (Descript Audio Codec) con cuantización vectorial residual (RVQ) de 9 libros de códigos, y se publica en dos variantes: ROSETok-Base, entrenado sobre aproximadamente 96,7k horas de voz en inglés y chino, y ROSETok-AAF, ajustado con ejemplos adversarios generados por T-SemAttack. Emplea Whisper large-v3 como profesor semántico durante el entrenamiento.
 
-Se publican dos checkpoints: ROSETok-Base, entrenado sobre aproximadamente 96.700 horas de voz en inglés y chino del dataset Emilia, y ROSETok-AAF, un ajuste fino consciente de ataques (attack-aware fine-tuning) sobre 2.000 enunciados de LibriSpeech perturbados con T-SemAttack. Es relevante para investigadores que necesitan tokenizadores robustos en pipelines de modelos de lenguaje de audio, sistemas de compresión de voz o evaluación de seguridad de representaciones discretas.
+Es relevante ahora porque los tokenizadores de voz son la base de los modelos de audio a gran escala (TTS, ASR, modelos de voz conversacionales), y su robustez frente a perturbaciones había recibido poca atención. El trabajo ha sido aceptado en NeurIPS 2026 y se distribuye con licencia MIT, lo que facilita su adopción en investigación y en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codec neuronal DAC (encoder/decoder convolucional) con cuantizacion vectorial residual |
-| Parametros totales | no disponible (checkpoints de ~2,86 GB, incluyen el teacher semantico) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio, no de texto; procesa senal continua) |
-| Tipos de cuantizacion | no disponible (checkpoints en PyTorch float) |
-| Idiomas soportados | ingles y chino (entrenamiento) |
+| Arquitectura | Códec neuronal basado en DAC con cuantización vectorial residual (RVQ) |
+| Parametros totales | No disponible (checkpoint de ~2,86 GB por variante, incluye el profesor semántico) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de audio, no de lenguaje) |
+| Tipos de cuantizacion | Cuantización vectorial residual: 9 libros de códigos de 1024 entradas y dimensión 8 |
+| Idiomas soportados | Inglés y chino |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pth` (diccionario con `metadata` y `state_dict`) |
+| Formato de pesos | Checkpoint PyTorch (`.pth`) con diccionario `metadata` y `state_dict` |
 
 ## Arquitectura y entrenamiento
 
-ROSETok es un códec de audio neuronal inspirado en DAC. El encoder aplica strides de 2, 4, 5 y 8 sobre voz mono a 16 kHz, lo que da un hop size de 320 muestras (50 frames por segundo) y una dimensión de característica de 1280. La cuantización es residual vectorial con 9 codebooks de 1024 entradas cada uno y dimensión 8 por entrada. El decoder reconstruye la forma de onda a partir de los códigos discretos. El modelo expone tanto características pre-cuantización (`encoded`) como códigos discretos (`codes`).
+ROSETok utiliza un codificador y un decodificador inspirados en DAC con zancadas (strides) de 2, 4, 5 y 8, lo que produce un hop size de 320 muestras a 16 kHz (50 tramas por segundo). La dimensión de características del codificador es 1280 y la cuantización se realiza mediante RVQ con 9 libros de códigos de 1024 entradas cada uno y dimensión 8. La entrada es voz mono a 16 kHz.
 
-El entrenamiento de ROSETok-Base usa aproximadamente 96.700 horas de voz en inglés y chino del dataset Emilia, con aumento de datos mediante ruido gaussiano y destilación semántica desde Whisper large-v3 como teacher. La destilación fuerza a las representaciones internas a preservar información semántica incluso bajo ruido. ROSETok-AAF se obtiene con un segundo estadio de ajuste fino sobre 2.000 enunciados de LibriSpeech perturbados con ejemplos generados por T-SemAttack (ataque semántico transferible). Los checkpoints publicados incluyen los pesos del teacher semántico, de ahí su tamaño de ~2,86 GB cada uno; en inferencia solo se cargan los parámetros `encoder.*`, `quantizer.*` y `decoder.*`.
+El entrenamiento de ROSETok-Base se realizó sobre aproximadamente 96,7k horas de voz en inglés y chino procedentes del dataset Emilia, aplicando aumento de datos con ruido gaussiano y destilación semántica desde Whisper large-v3. La segunda etapa, ROSETok-AAF, parte de ROSETok-Base y se ajusta con 2.000 enunciados de LibriSpeech perturbados mediante T-SemAttack. La innovación técnica destacable es precisamente el par ataque-defensa: T-SemAttack es un ataque semántico transferible que degrada las representaciones de tokenizadores de voz, y ROSETok demuestra que el entrenamiento con ruido y la destilación semántica mantienen la reconstrucción y la semántica bajo esas perturbaciones.
 
 ## Capacidades
 
-- Reconstrucción de voz: codifica y decodifica audio mono a 16 kHz con calidad de códec neuronal.
-- Tokenización discreta de voz: genera códigos discretos (9 codebooks de 1024 entradas) aptos para modelos de lenguaje de audio.
-- Extracción de características semánticas: devuelve features pre-cuantización (`encoded`) y latentes proyectados (`latents`) alineados semánticamente con Whisper large-v3.
-- Robustez ante ruido: el checkpoint Base incorpora aumento con ruido gaussiano; el checkpoint AAF añade robustez frente a ataques semánticos transferibles.
-- Soporte multilingüe: inglés y chino en entrenamiento.
-- Salida completa de inferencia: audio reconstruido, códigos, features cuantizadas, latentes y pérdidas de commitment y codebook.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un tokenizador de audio, no un modelo generativo de texto.
+- Tokenización de voz: convierte audio mono a 16 kHz en códigos discretos mediante RVQ (9 libros de 1024 entradas).
+- Reconstrucción de audio: el decodificador regenera la señal de voz a partir de los códigos discretos.
+- Extracción de características semánticas: devuelve características pre-cuantización (`encoded`) y post-cuantización (`z`), además de latentes proyectados.
+- Robustez frente a ruido y ataques adversarios: el entrenamiento con ruido gaussiano y el ajuste con T-SemAttack preservan la calidad de reconstrucción y la información semántica.
+- Soporte multilingüe limitado a inglés y chino.
+- No es un modelo generativo de lenguaje: no ofrece tool calling, razonamiento multi-paso ni modo de pensamiento.
 
 ## Casos de uso
 
-- Modelos de lenguaje de audio: ROSETok convierte voz en secuencias discretas que pueden alimentar un LLM de audio; su robustez al ruido reduce la degradación de los tokens en entornos reales con ruido de fondo.
-- Compresión de voz para transmisión: el códec con 50 frames por segundo y 9 codebooks permite representaciones compactas de voz a 16 kHz para almacenamiento o streaming.
-- Investigación en seguridad de tokenizadores: el checkpoint AAF y el código de T-SemAttack permiten reproducir ataques semánticos transferibles y evaluar la robustez de otros tokenizadores.
-- Preprocesado para ASR y traducción de voz: las features semánticas destiladas de Whisper large-v3 sirven como entrada intermedia para sistemas posteriores, con menor sensibilidad al ruido.
-- Generación y clonación de voz (TTS/voice conversion): el decoder reconstruye formas de onda a partir de códigos discretos, útil en pipelines de síntesis basados en tokens.
-- Evaluación comparativa de códecs neuronales: los checkpoints Base y AAF permiten medir el coste de robustez frente a calidad de reconstrucción en condiciones controladas.
-- Filtrado y aumento de datos: la tokenización robusta facilita la selección de datos de voz en corpus ruidosos como Emilia.
+- Front-end de modelos de voz a gran escala: ROSETok puede actuar como tokenizador de entrada para modelos de lenguaje de audio, convirtiendo voz en códigos discretos que alimentan un transformer autorregresivo, con la ventaja de que los códigos son estables incluso con ruido de fondo.
+- Sistemas de texto a voz (TTS): los códigos discretos y el decodificador permiten reconstruir voz de alta fidelidad; la variante AAF es adecuada en entornos donde la señal de referencia puede estar contaminada.
+- Codificación eficiente para transmisión de voz: con 50 tramas por segundo y 9 libros de códigos, el modelo ofrece una representación compacta útil para compresión y transmisión en redes con ancho de banda limitado.
+- Investigación en seguridad de modelos de audio: T-SemAttack y los checkpoints publicados permiten reproducir ataques y evaluar defensas en pipelines de tokenización de voz.
+- Preprocesado robusto para ASR: la extracción de características semánticas destiladas de Whisper large-v3 puede servir como representación intermedia resistente al ruido en sistemas de reconocimiento de voz.
+- Evaluación de robustez en producción: el par Base/AAF permite comparar el comportamiento de un tokenizador estándar frente a uno endurecido ante perturbaciones, útil para decidir qué variante desplegar en entornos adversos.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; cada checkpoint pesa ~2,86 GB, pero en inferencia solo se cargan `encoder.*`, `quantizer.*` y `decoder.*`, por lo que el uso real de memoria es inferior al tamaño del fichero. Se recomienda al menos 4-6 GB de VRAM para el subconjunto de inferencia, aunque es una estimación, no un dato publicado.
-- GPU recomendadas: no disponible. El ejemplo oficial usa CUDA si está disponible y cae a CPU en caso contrario.
-- GPU de consumo: probablemente cabe en GPUs de consumo modernas (RTX 3060 en adelante) al cargar solo el códec, aunque no hay cifras oficiales.
-- Opciones de despliegue: PyTorch nativo con el repositorio T-SemAttack; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un tokenizador de audio).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint completo pesa aproximadamente 2,86 GB por variante, pero la inferencia solo carga los parámetros `encoder.*`, `quantizer.*` y `decoder.*`, por lo que el uso real de memoria es menor que el tamaño del fichero.
+- GPU recomendadas: no disponible. El código de ejemplo usa CUDA si está disponible y CPU en caso contrario, lo que indica que el modelo puede ejecutarse en CPU.
+- Cabe en GPU de consumo: previsiblemente sí, dado que el checkpoint completo ocupa menos de 3 GB y la inferencia descarta el profesor semántico, pero no se proporcionan cifras oficiales de VRAM.
+- Opciones de despliegue: implementación propia en PyTorch disponible en el repositorio GitHub `wxzyd123/T-SemAttack`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un códec de audio).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / tasa | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ROSETok | Codec + tokenizador robusto | no disponible (~2,86 GB por checkpoint) | 16 kHz, 50 fps, 9 codebooks | en, zh | MIT | Hugging Face |
-| DAC (Descript Audio Codec) | Codec neuronal | no disponible | 16-44,1 kHz, multiples configs | no especificado | MIT | GitHub / HF |
-| EnCodec (Meta) | Codec neuronal | ~ no disponible | 24-48 kHz, 75 Hz | no especificado | MIT (pesos con terminos) | GitHub / HF |
-| Whisper large-v3 (teacher) | ASR / encoder semantico | 1.550 M | 30 s por ventana | multilingue | MIT | HF / OpenAI |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ROSETok (Base / AAF) | Códec de voz con RVQ robusto | No disponible (~2,86 GB por checkpoint con profesor) | No aplica | MIT | Hugging Face y GitHub |
+| DAC (Descript Audio Codec) | Códec de voz con RVQ | No disponible en la información | No aplica | No disponible en la información | Público |
+| EnCodec (Meta) | Códec de voz con RVQ | No disponible en la información | No aplica | No disponible en la información | Público |
+| SpeechTokenizer | Tokenizador de voz con destilación semántica | No disponible en la información | No aplica | No disponible en la información | Público |
 
-La comparación con DAC y EnCodec es la más directa por compartir familia arquitectónica de códec; ROSETok añade entrenamiento con ruido y destilación semántica, pero no hay cifras públicas de calidad (PESQ, STOI, MUSHRA) en la información disponible para cuantificar la diferencia.
+No se dispone de datos comparativos de rendimiento entre ROSETok y estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha entrenado y evaluado en inglés y chino; el rendimiento en otros idiomas requiere evaluación independiente.
-- La robustez reportada está acotada a los niveles de ruido, ataques, datasets y modelos downstream descritos en el paper; otras familias de ataques acústicos no están cubiertas.
-- El decoder tiene un padding de stride 5 que puede hacer la reconstrucción hasta 8 muestras más corta que la entrada (0,5 ms a 16 kHz); para comparaciones alineadas hay que recortar la referencia.
-- Los checkpoints incluyen el teacher semántico de entrenamiento, lo que infla el tamaño del fichero; hay que filtrar las claves al cargar con `strict=True`.
-- No hay datos publicados de benchmarks objetivos (calidad de reconstrucción, WER downstream, robustez medida) en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero el decoder puede introducir artefactos en señales fuera de distribución.
-- Sesgos: no documentados; dependen del corpus Emilia (inglés y chino) y de Whisper large-v3 como teacher.
-- Licencia MIT permite uso comercial, pero el autor restringe explícitamente el uso a investigación y evaluación autorizadas en la model card.
-- No es un modelo de texto: no soporta tool calling, agentes ni razonamiento; no debe evaluarse con benchmarks de LLM.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; el entrenamiento se limita a inglés y chino, lo que puede introducir sesgos lingüísticos y de dominio.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero la reconstrucción de audio puede degradarse en condiciones fuera de distribución.
+- Limitaciones de contexto o idioma: solo inglés y chino; entrada restringida a voz mono a 16 kHz.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con la obligación habitual de incluir el aviso de copyright.
+- Caveats para producción: los checkpoints incluyen el profesor semántico de entrenamiento (Whisper large-v3), por lo que es necesario filtrar las claves `encoder.*`, `quantizer.*` y `decoder.*` al cargar el modelo; el código de inferencia depende de la implementación del repositorio T-SemAttack y de un fichero de configuración (`config/rosetok_16khz.yml`). El modelo no es un generador de texto ni soporta tool calling, por lo que no debe confundirse con un LLM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wxzyd123/ROSETok
 - Paper (arXiv): https://arxiv.org/abs/2611.14929
-- Código: https://github.com/wxzyd123/T-SemAttack
+- Repositorio GitHub: https://github.com/wxzyd123/T-SemAttack
 - Demo de audio: https://wxzyd123.github.io/t-semattack/
+- Página NeurIPS 2026: https://neurips.cc/virtual/2026/poster/149645
 - Dataset Emilia: https://huggingface.co/datasets/amphion/Emilia-Dataset
-- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
+- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr

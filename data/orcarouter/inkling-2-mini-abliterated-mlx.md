@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Inkling-2-Mini-abliterated-MLX es una conversión y modificación del modelo multimodal `thinkingmachines/Inkling-2-Mini`, publicada por el usuario `orcarouter` en Hugging Face. Se trata de una variante "abliterated" (es decir, con los mecanismos de rechazo internos atenuados o eliminados mediante intervenciones sobre los pesos) y convertida al formato MLX para su ejecución nativa en Apple Silicon. El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidad de entrada imagen-texto y salida de texto.
+Inkling-2-Mini-abliterated-MLX es una versión cuantizada en formato MLX del modelo Inkling-2-Mini de Thinking Machines, publicada por el usuario orcarouter. Se trata de un modelo de arquitectura MoE (Mixture of Experts) multimodal de tipo image-text-to-text, adaptado específicamente para su ejecución en hardware Apple Silicon mediante la librería MLX. La variante "abliterated" indica que se ha aplicado una técnica de ablación de direcciones de rechazo para reducir los mecanismos de negativa del modelo base, orientándolo a un uso menos restrictivo.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de redistribución de pesos con modificaciones de alineación sobre un modelo de terceros, algo cada vez más frecuente en el ecosistema open source. Por otro, ilustra el flujo de conversión a MLX con precisión mixta (incluyendo NVFP4) para hardware de Apple. El repositorio ocupa 27,4 GB y está sujeto a acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de su descarga.
+El modelo deriva directamente de `thinkingmachines/Inkling-2-Mini` y conserva su licencia Apache 2.0. El repositorio ocupa 27,4 GB en disco, lo que sugiere pesos en precisión mixta (mixed-precision) con componentes NVFP4. Está etiquetado como "uncensored" y "abliterated", y su acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face antes de la descarga.
 
-La información pública disponible sobre esta variante concreta es muy limitada: el autor no ha publicado una model card detallada con especificaciones de arquitectura, datos de entrenamiento ni resultados de benchmarks. La mayor parte de los datos técnicos que se recogen a continuación provienen de los metadatos del repositorio y de la información del modelo base, y se indica explícitamente cuando un dato no está disponible.
+La relevancia de esta ficha radica en que cubre un caso poco común: un modelo MoE multimodal cuantizado para Apple Silicon con modificación de alineación. No obstante, la información pública disponible sobre el modelo base y sus benchmarks es muy limitada, por lo que numerosos parámetros se indican como "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) multimodal imagen-texto a texto; detalles de capas y atención no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base es MoE, pero no se publica el ratio de activación) |
+| Arquitectura | MoE (Mixture of Experts), multimodal image-text-to-text |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precisión mixta con NVFP4 (según tags del repositorio); no se detallan otras variantes |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantización | mixed-precision, NVFP4 (según tags); formato MLX |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato MLX (librería `mlx`) |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `thinkingmachines/Inkling-2-Mini` es un transformer de mezcla de expertos (MoE) con codificador visual, diseñado para la tarea `image-text-to-text`. La variante aquí documentada conserva esa arquitectura, pero introduce dos cambios respecto al original: una conversión de los pesos al formato MLX (optimizado para Apple Silicon) con precisión mixta que incluye NVFP4, y una intervención de tipo "abliterated" orientada a suprimir las respuestas de rechazo del modelo alineado.
+La información disponible confirma que el modelo emplea una arquitectura MoE y que acepta entradas de imagen y texto (`image-text-to-text`), lo que implica un codificador visual acoplado a un backbone de lenguaje con expertos dispersos. Los tags indican cuantización en precisión mixta con componentes NVFP4, una técnica de compresión de pesos que reduce el tamaño del modelo a costa de una posible pérdida de precisión en capas concretas.
 
-No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si el modelo base empleó RLHF, DPO u otras técnicas de alineación. Tampoco se documenta el procedimiento exacto de abliteración aplicado (direcciones de rechazo, capas intervenidas, magnitud de la modificación). Cualquier afirmación al respecto sería especulativa y, por tanto, se omite.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineación. La modificación "abliterated" consiste en la ablación de direcciones de activación asociadas al rechazo, un procedimiento que altera los pesos o las activaciones para suprimir respuestas de negativa. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas multimodales (imagen y texto), según el pipeline declarado `image-text-to-text`.
-- Razonamiento y generación de lenguaje natural en inglés.
-- Procesamiento de imágenes integrado en el codificador visual del modelo base.
-- Ejecución nativa en Apple Silicon mediante MLX, con pesos en precisión mixta y NVFP4.
-- Comportamiento "uncensored": la abliteración busca reducir las negativas del modelo alineado, aunque no se documenta el alcance real de la modificación.
-- Soporte de tool calling, agentes o modos de razonamiento extendido: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Generación de texto en inglés con arquitectura MoE.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text).
+- Capacidad de razonamiento y generación de código: no confirmada explícitamente en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según el tag de idioma.
+- Modo "thinking": no disponible.
+- Comportamiento menos restrictivo que el modelo base gracias a la ablación de rechazo (variante abliterated/uncensored).
 
 ## Casos de uso
 
-- Prototipado local en Mac: el formato MLX permite cargar el modelo en un Mac con Apple Silicon sin depender de CUDA, útil para experimentar con un MoE multimodal en estaciones de trabajo de Apple.
-- Investigación sobre alineación y abliteración: permite estudiar empíricamente cómo cambia el comportamiento de rechazo de un modelo multimodal tras la intervención, comparándolo con el modelo base.
-- Análisis de imágenes en flujos internos: al aceptar imagen y texto, puede emplearse para describir o resumir capturas y documentos escaneados en entornos controlados.
-- Evaluación de conversión MLX: sirve como referencia para validar pipelines de conversión a MLX con precisión mixta y NVFP4 antes de aplicarlos a otros modelos.
-- Pruebas de robustez y red teaming: al ser una variante sin filtros de rechazo, es adecuada para estudiar respuestas del modelo ante prompts adversarios en un entorno de laboratorio.
-- Docencia y demostraciones: su tamaño de repositorio (27,4 GB) y su ejecución local facilitan demostraciones reproducibles de modelos MoE multimodales sin infraestructura de servidor.
+- Análisis de imágenes en local en Apple Silicon: el formato MLX permite ejecutar el modelo directamente en Macs con chip M-series, útil para prototipos de descripción de imágenes o extracción de información visual sin depender de la nube.
+- Investigación sobre alineación y seguridad: la variante abliterated sirve como objeto de estudio para comparar el comportamiento de un modelo base frente a uno con direcciones de rechazo ablacionadas.
+- Evaluación de cuantización NVFP4 y precisión mixta: útil para medir el impacto de la compresión de pesos en un MoE multimodal sobre tareas de percepción visual y generación de texto.
+- Prototipado de asistentes multimodales en entornos de desarrollo con hardware Apple: integrable en aplicaciones macOS o iOS mediante MLX para pruebas de concepto.
+- Benchmarking de inferencia en Apple Silicon: el modelo permite comparar throughput y latencia de un MoE multimodal cuantizado frente a alternativas GGUF en el mismo hardware.
+- Experimentación con modelos "uncensored" en entornos controlados: para estudiar sesgos y límites de seguridad en investigación académica, siempre con las salvaguardas adecuadas.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada estimada: el repositorio ocupa 27,4 GB, por lo que se necesita al menos esa cantidad de memoria unificada para cargar los pesos completos; con cuantizaciones adicionales no documentadas podría reducirse, pero no hay datos publicados.
-- GPU recomendadas: el formato MLX está diseñado para Apple Silicon (series M1, M2, M3, M4 y superiores); no es compatible de forma nativa con CUDA.
-- ¿Cabe en GPU de consumo? En el ecosistema Apple, sí en equipos con 32 GB o más de memoria unificada; en GPUs NVIDIA no se indica compatibilidad.
-- Opciones de despliegue: MLX (librería nativa); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM/unified memory estimada: el repositorio ocupa 27,4 GB, por lo que se requiere al menos ~28-32 GB de memoria unificada para cargar los pesos completos; con cuantización adicional podría reducirse, pero no se documenta.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente (Mac Studio, MacBook Pro con chip M-series de gama alta). No aplica a GPUs NVIDIA/AMD por el formato MLX.
+- Cabe en consumer GPU: no en GPUs NVIDIA de consumo estándar por el formato MLX; en Apple Silicon de gama alta (32 GB o más) sí.
+- Opciones de despliegue: MLX (librería nativa), potencialmente convertibles a GGUF mediante herramientas de conversión, aunque no se documenta.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| orcarouter/Inkling-2-Mini-abliterated-MLX | no disponible | no disponible | MLX safetensors | Apache 2.0 | Variante abliterada y convertida a MLX; solo inglés; gated |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | safetensors | no disponible | Modelo base original, alineado y sin modificar |
-| Otros MoE multimodales open source | varía | varía | safetensors/GGUF | varía | No se dispone de datos concretos para una comparación cuantitativa |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-2-Mini-abliterated-MLX | no disponible (MoE) | no disponible | Apache 2.0 | Gated en Hugging Face |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible (MoE) | no disponible | no disponible | Hugging Face |
+| Alternativas MoE multimodales abliterated en MLX | no disponible | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa con alternativas de la misma categoría no está disponible, ya que no se publican parámetros, contexto ni resultados de benchmarks del modelo base ni de esta variante.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina o atenúa los mecanismos de rechazo, lo que puede producir contenido inapropiado, sesgado o inseguro; no debe desplegarse en producción orientada a usuarios sin filtros externos.
-- Riesgo elevado de alucinación: no hay datos de evaluación que permitan cuantificarlo, y la modificación de pesos puede degradar la coherencia del modelo alineado.
-- Idiomas: solo se declara inglés; el rendimiento en castellano no está garantizado ni documentado.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo está sujeto a acceso restringido (gated) y el autor no documenta las condiciones adicionales que puedan aplicarse al aceptar el acceso.
-- Compatibilidad limitada: el formato MLX restringe su uso a Apple Silicon; no hay pesos GGUF ni safetensors estándar para CUDA.
-- Falta de model card detallada: sin especificaciones de arquitectura, contexto ni procedimiento de abliteración, la evaluación rigurosa del modelo requiere pruebas empíricas propias.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
+- La ablación de rechazo ("abliterated") elimina o reduce las negativas del modelo, lo que puede incrementar el riesgo de generar contenido inapropiado o dañino; no es adecuado para producción sin filtros adicionales.
+- Riesgo de alucinación: no cuantificado, pero inherente a modelos de lenguaje; la cuantización NVFP4 puede agravarlo.
+- Limitación de idioma: solo inglés según los tags; no se garantiza rendimiento en castellano.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones.
+- La cuantización en precisión mixta y NVFP4 puede degradar la calidad frente al modelo base en tareas sensibles.
+- No hay información sobre el contexto máximo, lo que impide planificar aplicaciones con ventanas largas.
+- El formato MLX limita el despliegue a ecosistema Apple; no es directamente compatible con vLLM, TGI o llama.cpp sin conversión.
+- El modelo base y sus datos de entrenamiento no están documentados en la información disponible, lo que dificulta evaluar sesgos heredados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/orcarouter/Inkling-2-Mini-abliterated-MLX
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- OrcaRouter (sitio principal): https://www.orcarouter.ai/
-- Documentación de OrcaRouter: https://docs.orcarouter.ai/introduction
-- Playground de OrcaRouter: https://www.orcarouter.ai/playground

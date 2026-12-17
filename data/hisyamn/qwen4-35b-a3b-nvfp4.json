@@ -5,7 +5,7 @@
   "author": "HisyamN",
   "url": "https://huggingface.co/HisyamN/Qwen4-35B-A3B-NVFP4",
   "created_at": "2026-12-06T22:48:57.000Z",
-  "updated_at": "2026-12-08T04:39:51.000Z",
+  "updated_at": "2026-12-16T17:58:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 326,
+  "downloads_30d": 340,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",
@@ -60,8 +60,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "GBNetwork/Qwen4-35B-A3B-NVFP4",
+  "renamed_at": "2026-12-17T04:42:44.397Z",
   "benchmarks": [],
   "sources": []
 }

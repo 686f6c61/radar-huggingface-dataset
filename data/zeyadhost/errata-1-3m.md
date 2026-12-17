@@ -2,104 +2,113 @@
 
 ## Resumen
 
-Errata-1.3M es un modelo generativo de música simbólica para piano solo desarrollado por el autor independiente zeyadhost. Su tarea no es componer ni transcribir, sino convertir una partitura (MIDI o MusicXML) en una interpretación expresiva: para cada nota predice onset, offset, velocidad y pedal de sustain, condicionado por un estado afectivo (valence, arousal, tension) y, opcionalmente, por una condición de texto. Se trata, por tanto, de un modelo de "score-to-performance" o renderizado expresivo, no de un modelo de lenguaje.
+Errata-1.3M es un modelo de generación de interpretaciones musicales simbólicas para piano solo, desarrollado por zeyadhost. Su tarea es convertir una partitura (en formato MIDI o MusicXML) en una interpretación expresiva completa: para cada nota genera el instante de ataque (onset), el instante de liberación (offset), la velocidad (velocity) y el estado del pedal de resonancia, condicionado por un estado emocional (valence, arousal, tension) y, opcionalmente, por un texto descriptivo.
 
-Arquitectura y escala: es un transformer condicional de flow matching con 1.328.837 parámetros y un peso de aproximadamente 6,6 MB, diseñado para inferencia en CPU en segundos. Forma parte de una familia con una variante mayor, Errata-14M (14.092.037 parámetros), que según el autor es la que mejor puntúa hasta la fecha. El modelo se publica junto a un benchmark de siete pruebas para evaluar interpretaciones simbólicas frente a interpretaciones humanas, un canal de "errores humanos" (notas equivocadas, octavas erróneas y deslizamientos temporales a tasas humanas) y varios resultados negativos documentados.
+El modelo tiene 1.328.837 parámetros y se distribuye como un único archivo de pesos PyTorch de aproximadamente 6,6 MB, pensado para ejecutarse en CPU en cuestión de segundos. Es la versión reducida de una familia que incluye Errata-14M (14.092.037 parámetros), descrita por el autor como la escala con mejores resultados hasta la fecha.
 
-La relevancia actual del proyecto es metodológica tanto como de modelado: la model card corrige públicamente un error de ponderación en los suelos humanos de referencia (el suelo de JSD expresivo pasa de 0,0499 a 0,0591 con la ponderación leave-one-performance-out), refuta empíricamente una hipótesis previa sobre el pedal binario y documenta qué variantes no funcionaron. Todo ello con ficheros de resultados crudos en el repositorio de código. Es un modelo pequeño, de nicho y con licencia MIT, pensado para investigación en generación musical expresiva más que para producción a gran escala.
+La relevancia del proyecto no está solo en el modelo, sino en el benchmark de siete pruebas que lo acompaña para evaluar interpretaciones simbólicas frente a interpretaciones humanas, en un canal de errores humanos (notas equivocadas, octavas incorrectas y deslices temporales a tasas humanas) y en la documentación explícita de variantes descartadas. Todo ello lo convierte en una referencia útil para investigación en generación musical expresiva y en evaluación de modelos simbólicos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer condicional de flow matching |
-| Parámetros totales | 1.328.837 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer de flow matching condicional |
+| Parametros totales | 1.328.837 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (peso único en fp32/fp16 según checkpoint; el scale-up se entrenó en fp16 autocast) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en precisión original; el autor no documenta cuantizaciones) |
 | Idiomas soportados | en (condición de texto en inglés) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt); checkpoint `errata-1.3m.pt`, ~6,6 MB |
+| Formato de pesos | PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer condicional entrenado con flow matching, una formulación de modelos generativos continuos alternativa a la difusión que aprende un campo de velocidades entre una distribución simple y la distribución de interpretaciones. La entrada es una partitura simbólica (notas con pitch y tiempo) y las condiciones son un vector afectivo de tres dimensiones (valence, arousal, tension) más una condición de texto opcional en inglés. La salida es, por cada nota, onset, offset, velocidad y pedal de sustain; en la revisión de diciembre de 2026 el pedal se modela como segmentos explícitos con beat de inicio, longitud y profundidad, en lugar de un escalar suavizado por nota.
+Errata-1.3M es un transformer de flow matching condicional. La entrada es una representación simbólica de la partitura (notas en MIDI o MusicXML) junto con una condición afectiva definida por tres ejes (valence, arousal y tension) y, de forma opcional, una condición de texto. La salida es una interpretación completa a nivel de nota: onset, offset, velocity y pedal de resonancia. El enfoque de flow matching modela la distribución de interpretaciones humanas condicionada por la partitura y el estado afectivo, en lugar de predecir una única interpretación determinista.
 
-Los datos de entrenamiento son capturas reales de interpretaciones humanas de los corpus ASAP y MAESTRO (el autor cita 1020 interpretaciones activas en ASAP y 1250 en MAESTRO para los análisis de pedal). No se especifica en la información disponible el número total de tokens ni la composición detallada del dataset más allá de estas fuentes. El scale-up Errata-14M se entrenó 10 épocas (mejor época la 10) en fp16 autocast con GradScaler sobre una Tesla T4, sin lotes NaN. Entre las innovaciones destacables están el condicionamiento afectivo explícito, el canal de errores humanos y una cabeza de segmentos de pedal; también se documentan intentos que no funcionaron (una variante de estado afectivo y un bucle de auto-evolución).
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La documentación disponible indica que las métricas publicadas se calculan sobre un split de test congelado a nivel de pieza (n)ASAP, con una escala de cfg y una semilla declaradas, y que los archivos de resultados en bruto están en el repositorio de GitHub. El autor documenta además un bucle de auto-evolución que se probó y no funcionó, así como una variante de estado afectivo construida y no recomendada; ambas se presentan como parte de la contribución.
 
 ## Capacidades
 
-- Renderizado expresivo de partituras: convierte MIDI o MusicXML en una interpretación con onset, offset, velocidad y pedal por nota.
-- Condicionamiento afectivo: controla la interpretación mediante valence, arousal y tension.
-- Condicionamiento por texto opcional en inglés.
-- Modelado de pedal de sustain como segmentos explícitos (inicio, longitud, profundidad), con métricas de JSD de profundidad, JSD de duración de dwell e IoU de intervalos.
-- Canal de errores humanos: introduce notas equivocadas, octavas erróneas y deslizamientos temporales a tasas comparables a las humanas.
-- Inferencia en CPU en segundos gracias a su tamaño de 1,3 M de parámetros.
-- Evaluación integrada mediante un benchmark de siete pruebas contra interpretaciones humanas.
-- No soporta tool calling, function calling, agentes, visión, audio ni razonamiento multi-paso: no es un modelo de lenguaje.
+- Generación de interpretaciones expresivas de piano solo a partir de partituras en MIDI o MusicXML.
+- Predicción por nota de onset, offset, velocity y estado del pedal de resonancia.
+- Condicionamiento afectivo mediante tres ejes: valence, arousal y tension.
+- Condicionamiento opcional por texto en inglés.
+- Canal de errores humanos: introduce notas equivocadas, octavas incorrectas y deslices temporales a tasas humanas.
+- Evaluación mediante un benchmark de siete pruebas que compara interpretaciones simbólicas con interpretaciones humanas.
+- Inferencia en CPU en segundos, con un checkpoint de 6,6 MB.
+- No dispone de tool calling, capacidades de agente, visión ni audio.
 
 ## Casos de uso
 
-- Renderizado de partituras para producción musical: dado un MIDI de una pieza para piano solo, el modelo genera una interpretación expresiva con dinámica y pedal, útil como primera pasada antes de un ajuste humano.
-- Interpretación controlada por emoción en bandas sonoras o instalaciones interactivas: variando valence, arousal y tension se obtienen lecturas distintas de la misma partitura para adaptar el carácter a una escena.
-- Generación de datos aumentados para entrenamiento de modelos de transcripción o de expresión: el canal de errores humanos permite sintetizar interpretaciones con fallos realistas a tasas humanas.
-- Investigación en evaluación de música simbólica: el benchmark de siete pruebas y los suelos humanos corregidos sirven para comparar sistemas de renderizado expresivo de forma reproducible.
-- Herramienta educativa de análisis interpretativo: comparar la salida del modelo con la interpretación de un estudiante en métricas de JSD de velocidad, duración e IOI para objetivar diferencias expresivas.
-- Prototipado rápido en entornos sin GPU: al ejecutarse en CPU en segundos y pesar 6,6 MB, encaja en demos web o notebooks sin infraestructura dedicada.
-- Estudio de calibración de pedal: la cabeza de segmentos permite analizar distribuciones de profundidad y dwell frente a las humanas por pieza.
+- Investigación en generación musical expresiva: el modelo sirve como línea base ligera para experimentar con condicionamiento afectivo y flow matching en dominios simbólicos, con la ventaja de que la inferencia cabe en CPU y tarda segundos.
+- Evaluación reproducible de modelos musicales: el benchmark de siete pruebas y los archivos de resultados en bruto permiten comparar nuevas propuestas contra interpretaciones humanas en un split congelado a nivel de pieza.
+- Prototipado de sistemas de acompañamiento o práctica pianística: dado un MIDI de una pieza, el modelo produce una interpretación con dinámica y pedal, útil para generar versiones de referencia o variantes expresivas en herramientas de estudio.
+- Generación de datos sintéticos con errores realistas: el canal de errores humanos permite construir datasets de interpretaciones con notas equivocadas y deslices temporales a tasas controladas, útiles para entrenar sistemas de corrección o detección de errores.
+- Renderizado de interpretaciones para escucha comparativa: el paquete de escucha del repositorio incluye doce renders de tres extractos en ambos tamaños y con dos semillas, lo que facilita evaluaciones A/B informales antes de invertir en modelos mayores.
+- Condicionamiento por emoción en instalaciones interactivas: los ejes valence, arousal y tension permiten que una aplicación seleccione el carácter de la interpretación generada en función de la entrada del usuario.
+- Educación musical y análisis de estilo: comparar la salida del modelo con interpretaciones humanas de la misma pieza ayuda a estudiar cómo varían la dinámica, el tempo y el pedal entre intérpretes.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas internas del benchmark del propio autor sobre un split de test ASAP congelado a nivel de pieza, no benchmarks estándar de la industria. Se presentan los suelos humanos corregidos y los resultados de la cabeza de pedal explícita.
+Las métricas publicadas en la model card corresponden a Errata-14M v4 (la escala mayor), no a Errata-1.3M. Se incluyen aquí porque son las únicas cifras disponibles en la información proporcionada; no hay resultados de benchmarks específicos para el checkpoint de 1.3M.
 
-| Métrica | Suelo humano corregido (leave-one-out) | Suelo antiguo (equal-pair) | Cabeza de intervalo publicada | Segmentos explícitos |
-|---|---:|---:|---:|---:|
-| JSD expresivo medio | 0,0591 | 0,0483 | 0,1111 (backbone publicado) | no disponible |
-| JSD de velocidad | 0,0318 | 0,0221 | no disponible | no disponible |
-| JSD de duración | 0,0400 | 0,0248 | no disponible | no disponible |
-| JSD de IOI | 0,0332 | 0,0196 | no disponible | no disponible |
-| JSD de pedal agrupado | 0,1313 | 0,1268 | no disponible | no disponible |
-| JSD de profundidad (solo activos) | 0,1426 | — | 0,2507 | 0,1745 |
-| JSD de duración de dwell | 0,2394 | — | 0,4335 | 0,2496 |
-| IoU de intervalos | 0,6744 | — | 0,6218 | 0,6558 |
-| Error de frontera inicio/fin | 1,0466 / 1,0593 | — | 1,6436 / 1,6344 | 0,9620 / 0,9779 |
+| Medida | Duration-W1 + head | 14M calibrado |
+|---|---:|---:|
+| Mean JSD | 0,09169 | 0,08457 |
+| Velocity MAE | 14,114 | 12,230 |
+| Velocity JSD | 0,04334 | 0,03699 |
+| Duration JSD | 0,08586 | 0,08120 |
+| IOI JSD | 0,08483 | 0,07754 |
+| Pedal JSD | 0,15274 | 0,14255 |
+| Active depth JSD | 0,14604 | 0,14291 |
+| Dwell JSD | 0,28562 | 0,28395 |
+| Pedal interval IoU | 0,6291 | 0,6326 |
+| Matched velocity r | 0,3360 | 0,5193 |
+| Matched duration r | 0,6254 | 0,6214 |
+| Matched IOI r | 0,8532 | 0,8520 |
 
-El backbone publicado queda a 1,88 veces el suelo corregido en JSD expresivo medio. La comparación de profundidad humana frente a la media por pieza da 0,1749 para humanos y 0,2952 para el modelo, lo que sitúa la media del modelo en el percentil 95 de la dispersión humana por pieza. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, y no aplican a este tipo de modelo.
+El autor indica que estas cifras describen 109 interpretaciones de 26 piezas bajo una condición concreta (cuadrante emocional tomado de la grabación de referencia y primer prompt de ese cuadrante). La calidad en modo solo-partitura y con texto libre no se midió. También se publica una corrección de los suelos humanos: el suelo de pares iguales daba un JSD expresivo medio de 0,0483 y el suelo emparejado leave-one-out, que el autor considera la comparación correcta, da 0,0591.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: prácticamente despreciable; el checkpoint de 1,3 M de parámetros ocupa unos 6,6 MB y cabe en CPU.
-- GPU recomendadas: no requiere GPU; el autor indica ejecución en CPU en segundos. Para el scale-up de 14 M se usó una Tesla T4 en entrenamiento (fp16 autocast), no en inferencia.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU.
-- Opciones de despliegue: carga mediante `huggingface_hub.hf_hub_download` y ejecución con `infer.py` del repositorio usando `--checkpoint`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este modelo.
-- Latencia y throughput: inferencia en CPU en segundos según el autor; no se publican cifras de throughput ni de latencia por nota.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa unos 6,6 MB, por lo que cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no se especifican; el autor destaca que el modelo está dimensionado para CPU y que la inferencia tarda segundos.
+- Cabe en GPU consumer: sí, con un margen muy amplio dado el tamaño del archivo de pesos.
+- Opciones de despliegue: carga mediante `huggingface_hub.hf_hub_download` y ejecución con `infer.py` del repositorio de GitHub usando el parámetro `--checkpoint`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo simbólico.
+- Latencia y throughput: el autor indica inferencia en segundos en CPU; no se publican cifras más detalladas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---:|---|---|---|---|
-| Errata-1.3M | 1.328.837 | no disponible | Score-to-performance de piano | MIT | Hugging Face |
-| Errata-14M | 14.092.037 | no disponible | Score-to-performance de piano | MIT (según repositorio del autor) | Hugging Face |
-| Modelos de interpretación expresiva comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Errata-1.3M | 1.328.837 | no disponible | no disponible para esta escala | MIT | Hugging Face y GitHub |
+| Errata-14M | 14.092.037 | no disponible | mejor escala según el autor; Mean JSD 0,08457 en la pasada congelada | MIT | Hugging Face y GitHub |
+| Otros modelos de interpretación simbólica | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La información proporcionada no incluye otros sistemas de renderizado expresivo con los que comparar parámetros, contexto o rendimiento de forma rigurosa, por lo que la comparativa externa queda como no disponible. La comparación interna relevante es la del test controlado de capacidad entre 1,3 M y 14 M parámetros, con el mismo pool de capturas, split congelado, mezcla de entrenamiento, cfg y semilla.
+La única comparación documentada es interna a la familia Errata: el autor señala que Errata-14M es la escala con mejores resultados hasta la fecha. No se han encontrado en la información disponible modelos comparables de terceros con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El modelo solo genera interpretaciones de piano solo a partir de una partitura; no compone, no transcribe audio y no procesa otros instrumentos.
-- La condición de texto está limitada al inglés.
-- El error de profundidad de pedal sigue siendo real: la media del modelo se sitúa en el percentil 95 de la dispersión humana por pieza y solo cae dentro del humano más amplio en 5 de 22 piezas con múltiples intérpretes.
-- La métrica de profundidad activa (0,1745) incumple el umbral absoluto antiguo de 0,16 por 0,0145, aunque pasa la lectura relativa de 1,25 veces el suelo; conviene usar la puerta relativa.
-- El suelo humano publicado originalmente (0,0499) está superado por la corrección a 0,0591; cualquier comparación con cifras antiguas sobreestima la brecha del modelo.
-- La hipótesis previa sobre mezcla de pedal binario y continuo está refutada por medición: no hay interpretaciones estrictamente binarias entre las capturas activas.
-- Riesgo de alucinación en el sentido musical: el canal de errores humanos introduce notas equivocadas y deslizamientos temporales de forma deliberada, lo que puede ser indeseable si se busca una interpretación fiel.
-- La variante de estado afectivo y el bucle de auto-evolución se construyeron o probaron y no se recomiendan; no deben usarse en producción.
-- El repositorio de Hugging Face registra 0 descargas y 0 likes, sin pipeline declarado ni tamaño de repo distinto de 0,0 GB en los metadatos, lo que sugiere un proyecto de investigación incipiente y sin validación externa.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad de validar el modelo en producción recae en el integrador.
+- Las métricas publicadas corresponden a Errata-14M v4, no al checkpoint de 1.3M; no hay cifras de rendimiento específicas para esta escala.
+- Las cifras de 14M se midieron solo en distancia expresiva, bajo una condición concreta de emoción y prompt; la calidad en modo solo-partitura y con texto libre no se ha medido.
+- Las correlaciones de timing emparejado (duration e IOI) empeoraron en la versión calibrada, y los JSD de duración e IOI siguen siendo más del doble que las referencias humanas emparejadas.
+- El Dwell JSD permanece por encima de 0,2394 y la Velocity MAE superó 13 en 32 tomas.
+- La escucha ciega no tiene votos, por lo que no hay validación perceptiva publicada.
+- El autor documenta una corrección de validación: el barrido original de pedal contaba cambios que el renderizador suprime, lo que alteró 43 de 48 puntuaciones de validación; recomienda usar los scripts corregidos.
+- Varias variantes fueron rechazadas en validación (regresión de partitura y emoción, escalado de acordes y ataques, ODE medio, calibración de velocity ajustada al entrenamiento, expansión de valores de pedal activo); no deben asumirse como mejoras disponibles.
+- El bucle de auto-evolución se probó y no funcionó, y la variante de estado afectivo se construyó pero no se recomienda.
+- La condición de texto está en inglés; no se documenta soporte multilingüe.
+- La licencia MIT permite uso comercial, pero no se documentan garantías de calidad para producción ni validación perceptiva.
+- No se dispone de información sobre sesgos del modelo ni sobre el dataset de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zeyadhost/errata-1.3m
-- Modelo mayor Errata-14M: https://huggingface.co/zeyadhost/errata-14m
+- Hugging Face (este repositorio): https://huggingface.co/zeyadhost/errata-1.3m
+- Hugging Face (Errata-14M): https://huggingface.co/zeyadhost/errata-14m
 - Repositorio de código, benchmark y paper: https://github.com/zeyadhost/errata-piano
 - Demo interactiva: https://zeyadhost-errata-demo.static.hf.space/
+- Paquete de escucha: https://github.com/zeyadhost/errata-piano/tree/main/outputs/listening-pack
+- Scripts corregidos de validación: https://github.com/zeyadhost/errata-piano/tree/00c8883d911467426be5587d3e53887a9575ca4c
+- Informe de calibración: https://github.com/zeyadhost/errata-piano/blob/00c8883d911467426be5587d3e53887a9575ca4c/outputs/calibration_report.md
+- Mediciones congeladas: https://github.com/zeyadhost/errata-piano/blob/v4-14m-calibrated/outputs/calibration_frozen.json
+- Release de GitHub v4-14m-calibrated: https://github.com/zeyadhost/errata-piano/releases/tag/v4-14m-calibrated

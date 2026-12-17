@@ -36,31 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Derniers tirages Loto®, EuroMillions - My Million, Keno ... - FDJ®",
-      "url": "https://www.fdj.fr/jeux-de-tirage/resultats?msockid=141a4b4ffbc86c4333675c81faa26d6c",
-      "snippet": "Vous avez manqué le dernier tirage LOTO®, Euro Millions-My Million® ou Joker+® ? Consultez tous les résultats des jeux de tirage …"
-    },
-    {
-      "title": "SZL Holdings · GitHub",
-      "url": "https://github.com/szl-holdings",
-      "snippet": "Governed AI infrastructure for inspectable decisions: source, runtime state, receipts, and proof boundaries. - SZL Holdings"
-    },
-    {
-      "title": "LOTO® : 5 M€ ce mercredi 9 septembre 2026 - FDJ®",
-      "url": "https://www.fdj.fr/jeux-de-tirage/loto?msockid=141a4b4ffbc86c4333675c81faa26d6c",
-      "snippet": "Vous avez jusqu’au mercredi 9 septembre 2026 20h15 pour jouer en ligne et tenter de remporter le Jackpot LOTO® de 5 M€. …"
-    },
-    {
-      "title": "GitHub - szl-holdings/.github: SZL Holdings org profile — governed-AI ...",
-      "url": "https://github.com/szl-holdings/.github",
-      "snippet": "SZL Holdings org profile — governed-AI company overview, community health files, reusable workflows, and doctrine. Products: a11oy + killinchu. Visit a-11-oy.com. - szl-holdings/.github"
-    },
-    {
-      "title": "Parions Sport point de vente : paris sportifs et Loto Sports en point ...",
-      "url": "http://www.pointdevente.parionssport.fdj.fr/",
-      "snippet": "Parions Sport Point de Ventevous propose des paris sportifs sur de nombreux sports (Football, Rugby, Basket, Tennis...). Choisissez …"
-    }
-  ]
+  "sources": []
 }

@@ -2,111 +2,104 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Llama-8B-QMF es un artefacto de cuantización experimental publicado por el usuario ShamelesAbyss bajo la etiqueta Quantum Morph Laboratory (QML), que empaqueta el modelo upstream deepseek-ai/DeepSeek-R1-Distill-Llama-8B en un contenedor propio denominado QMF v1. No se trata de un modelo nuevo entrenado desde cero, sino de una compresión del modelo de razonamiento de DeepSeek destilado sobre la arquitectura Llama 3 de 8B parámetros, orientada a reducir el peso en VRAM hasta unos 2,61-2,84 GiB para que quepa íntegramente en una GPU de portátil de 8 GiB.
+DeepSeek-R1-Distill-Llama-8B-QMF es un bundle de artefactos cuantizados en formato propietario QMF v1 publicado por ShamelesAbyss dentro del proyecto Quantum Morph Laboratory (QML), versión 0.12.1 "RESONANCE". El modelo subyacente es deepseek-ai/DeepSeek-R1-Distill-Llama-8B, un Llama 3.1 de 8.030.261.248 parámetros (32 capas, hidden 4096, 32 cabezas de atención y 8 KV heads) destilado a partir de DeepSeek-R1 para tareas de razonamiento. El autor publica dos variantes comprimidas: int3-general (INT3 con transformada de Hadamard y GPTQ) y qmr-300-general (CONVERGENCE MAP-B + GPTQ).
 
-El interés del artefacto reside en su estrategia de compresión agresiva (INT3 con Hadamard y GPTQ, y una variante propietaria QMR-300 con mapeo MAP-B) y en que todo el motor de inferencia está implementado en Rust seguro, sin dependencias de Python, con backend GPU vía Vulkan. El autor reporta velocidades de decodificación de 19-27 tok/s en una RTX 4070 Laptop y una paridad casi total entre ejecución GPU completa e híbrida.
+La propuesta técnica del bundle es reducir el peso de 14,96 GiB en BF16 a 2,84 GiB (int3) o 2,61 GiB (qmr-300) de VRAM efectiva, permitiendo ejecución 100% en GPU en tarjetas de consumo de 8 GiB como la RTX 4070 Laptop, con decodificación de 19-27 tok/s. La inferencia se realiza mediante el motor qml 0.12.1 escrito en Rust seguro, con dependencia nula de Python y soporte de RoPE scaling dependiente de frecuencia de tipo llama3 (factor 8,0).
 
-Es, sin embargo, un proyecto de nicho con cero descargas y cero likes en el momento de la ficha, con un motor propio no estándar (qml 0.12.1), lo que limita seriamente su adopción en producción frente a formatos convencionales como GGUF o safetensors cuantizados. La licencia MIT del upstream se mantiene, pero la fidelidad numérica respecto al modelo original es limitada (ratio de perplejidad de 1,19-1,21× y acuerdo top-1 del 78-84%).
+El interés del modelo es experimental: demuestra una vía de cuantización extrema por debajo de 3 bits por parámetro con métricas de fidelidad explícitas (PPL ratio de 1,19-1,21 y agreement top-1 del 78,8-84,1%). No obstante, la documentación del propio autor muestra resultados muy bajos en sus benchmarks internos, por lo que debe tratarse como artefacto de investigación y no como sustituto directo del modelo original.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only denso), 32 capas, hidden 4096, 32 cabezas de atención, 8 KV heads, head_dim 128, rope_theta 500000.0, RoPE scaling llama3 factor 8.0, vocab 128.256 |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only, 32 capas, hidden 4096, 32 cabezas de atención, 8 KV heads, head_dim 128, rope_theta 500000,0, llama3 RoPE scaling factor 8,0, vocab 128256) |
 | Parámetros totales | 8.030.261.248 |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens evaluados en las pruebas de razonamiento; contexto nativo del upstream no especificado en la información disponible |
-| Tipos de cuantización | INT3 General (Hadamard + GPTQ) y QMR-300 General (CONVERGENCE MAP-B + GPTQ); KV cache INT8 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible explícitamente en la model card; las pruebas se ejecutaron con ctx=2048 y ctx=8192 |
+| Tipos de cuantización | INT3 (Hadamard + GPTQ) y QMR-300 (CONVERGENCE MAP-B + GPTQ); KV cache en INT8 |
 | Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | QMF v1 (contenedor propietario de Quantum Morph Laboratory); no es safetensors ni GGUF |
+| Formato de pesos | QMF v1 (contenedor propietario de Quantum Morph Laboratory); el modelo base está en safetensors (14,96 GiB en 2 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only denso de tipo Llama 3 con 32 capas, dimensión oculta 4096, 32 cabezas de atención con 8 KV heads (GQA) y un vocabulario de 128.256 tokens. El upstream DeepSeek-R1-Distill-Llama-8B se obtuvo por destilación del modelo de razonamiento DeepSeek-R1 sobre esta base Llama, de modo que hereda el modo de razonamiento con etiquetas think y la generación de cadenas de pensamiento antes de la respuesta final. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset del upstream en la documentación proporcionada.
+El modelo base es un transformer decoder-only de la familia Llama 3.1, con 32 capas, dimensión oculta 4096, 32 cabezas de atención con 8 KV heads (GQA), head_dim 128, vocabulario de 128.256 tokens y rope_theta de 500000,0 con RoPE scaling de tipo llama3 y factor 8,0. El checkpoint contiene 291 tensores y proviene de la destilación de DeepSeek-R1 sobre Llama-8B (revisión 6a6f4aa4197940add57724a7707d069478df56b1). No se documentan en la información disponible los datos de entrenamiento originales, el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-La contribución del autor no es de entrenamiento sino de compresión: genera dos contenedores QMF v1 mediante cuantización INT3 con rotación de Hadamard y GPTQ, y una variante QMR-300 que aplica un esquema MAP-B propietario. La calibración se realizó sobre un corpus de 6 documentos y 199 tokens (fixtures generales de QML, disjuntos de los conjuntos de evaluación). El motor qml 0.12.1 implementa el escalado RoPE dependiente de frecuencia de llama3 y ejecuta la inferencia en Rust seguro con backend GPU Vulkan, sin fallback a CPU en las pruebas reportadas (225 operadores GPU, 0 fallbacks).
+Sobre ese checkpoint, el autor aplica una cuantización propietaria en dos variantes. int3-general emplea transformada de Hadamard y GPTQ, alcanzando 3,251047 bits por parámetro (3.263.344.138 bytes, ratio de compresión 4,9215×). qmr-300-general usa CONVERGENCE MAP-B junto con GPTQ, logrando 2,999941 bits por parámetro (3.011.288.482 bytes, ratio 5,3334×). El contenedor QMF incluye cabecera, directorio de tensores, escalas por bloque, metadatos, CRC-32 por blob y CRC-32 de fichero completo. La calibración se realizó con 6 documentos y 199 tokens de fixtures generales de QML. El motor qml 0.12.1 (Rust con #![forbid(unsafe_code)]) ejecuta la inferencia con 225 operadores en GPU y cero fallbacks a CPU.
 
 ## Capacidades
 
-- Generación de texto conversacional y de razonamiento multi-paso con cadenas de pensamiento (etiquetas think) heredadas del upstream DeepSeek-R1.
-- Razonamiento matemático y resolución de problemas con formato de respuesta final y cajas boxed, aunque con tasa de acierto estricta baja en las pruebas del autor (3/12).
-- Generación de código y tareas de razonamiento lógico, evaluadas en los conjuntos TITAN, CHIMERA, SCRIBE y CONVERGENCE del autor.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: parcial, limitado por la ventana de contexto evaluada (8192 tokens) y por la tendencia a agotar el límite de 4096 tokens de generación.
-- Capacidades multilingües: solo inglés declarado.
-- Capacidad especial: modo de razonamiento con etiquetas think y decodificación GPU completa con KV cache INT8; no se reporta visión ni audio.
+- Generación de texto en inglés con modo de razonamiento heredado de DeepSeek-R1 (etiquetas think y salida final en bloque final).
+- Razonamiento multi-paso y resolución de problemas matemáticos sencillos, con soporte de respuesta en formato \boxed{...} (evaluado de forma diagnóstica en la model card).
+- Generación de código en inglés dentro de los límites del modelo base Llama-8B destilado.
+- Conversación multi-turno con plantilla de chat compatible con Llama 3.
+- Capacidad de ejecución 100% en GPU con KV cache INT8 y contexto de hasta 8192 tokens en las pruebas publicadas.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Inferencia de razonamiento en hardware de consumo: el contenedor QMR-300 ocupa 2,61 GiB de VRAM, por lo que puede ejecutarse íntegramente en una GPU de portátil de 8 GiB como la RTX 4070 Laptop, permitiendo probar un modelo de razonamiento de 8B sin infraestructura de servidor.
-- Prototipado de pipelines de razonamiento en local: útil para desarrolladores que quieran experimentar con cadenas de pensamiento y formato de respuesta final sin depender de APIs externas, aceptando la pérdida de fidelidad frente al modelo original.
-- Evaluación de técnicas de cuantización extrema: el artefacto sirve como referencia para investigar el impacto de INT3 con Hadamard y GPTQ en la calidad de razonamiento, con métricas de perplejidad, KL y acuerdo top-1 publicadas.
-- Despliegue en entornos con restricciones de memoria: al no requerir Python ni dependencias pesadas, el motor Rust puede integrarse en aplicaciones de escritorio o sistemas embebidos con GPU Vulkan.
-- Generación de texto en inglés con contexto medio: tareas de resumen, redacción técnica o respuesta a preguntas en inglés donde el contexto no supere los 8192 tokens y no se requiera precisión matemática alta.
-- Experimentación con motores de inferencia alternativos: comparación de latencia y throughput (19-27 tok/s) frente a llama.cpp o vLLM en el mismo hardware para estudiar el trade-off entre compresión y velocidad.
+- Inferencia local en portátiles con GPU de 8 GiB: el bundle ocupa 2,61-2,84 GiB de VRAM en pesos, por lo que cabe holgadamente en una RTX 4070 Laptop junto con KV cache INT8 (132 MiB a ctx=2048), permitiendo ejecutar un modelo de razonamiento de 8B sin cuantización adicional.
+- Experimentación en cuantización extrema: investigadores que estudien técnicas sub-3-bit (Hadamard, GPTQ, MAP-B) pueden usar los artefactos y las métricas de fidelidad publicadas (PPL ratio, KL, top-1 agreement) como referencia reproducible.
+- Evaluación de motores de inferencia en Rust: el bundle está pensado para el motor qml 0.12.1, por lo que sirve para validar pipelines sin dependencias de Python en entornos con requisitos de seguridad de memoria.
+- Pruebas de razonamiento con presupuesto de tokens: la model card documenta evaluaciones con ctx=8192 y max_tokens=4096 con decodificación greedy, útil para estudiar el comportamiento del modelo bajo límites estrictos de generación.
+- Prototipado de asistentes conversacionales en inglés en hardware de consumo, siempre que se acepte la pérdida de calidad respecto al modelo original.
+- Benchmarking comparativo de cuantizaciones: las dos variantes (int3-general y qmr-300-general) permiten medir el compromiso entre tamaño (3,05 GB frente a 2,80 GB) y fidelidad numérica (84,01% frente a 80,72% de composite fidelity).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en su model card (backend GPU completo, KV INT8):
+Resultados publicados por el autor en sus suites internas (74 tareas estándar + 12 casos de razonamiento, backend GPU, KV INT8):
 
-| Variante | TITAN /12 | CHIMERA /12 | SCRIBE /16 | CONVERGENCE /24 | MICRO /10 | tok/s decodificación |
-|---|---:|---:|---:|---:|---:|---:|
-| int3-general | 5 | 3 | 1 | 4 | 0 (+2 no puntuados) | 22,78-26,59 |
-| qmr-300-general | 5 | 3 | 1 | 3 | 0 (+2 no puntuados) | 21,40-23,58 |
+| Variante | Backend | TITAN /12 | CHIMERA /12 | SCRIBE /16 | CONVERGENCE /24 | MICRO /10 (max=128) |
+|---|---|---:|---:|---:|---:|---:|
+| int3-general | gpu (GpuFull) | 5/12 (26,59 tok/s) | 3/12 (25,75 tok/s) | 1/16 (25,06 tok/s) | 4/24 (22,78 tok/s) | 0/10 (+2 no puntuados) |
+| qmr-300-general | gpu (GpuFull) | 5/12 (23,40 tok/s) | 3/12 (23,58 tok/s) | 1/16 (22,62 tok/s) | 3/24 (21,40 tok/s) | 0/10 (+2 no puntuados) |
 
-Evaluación de razonamiento DeepSeek (ctx 8192, max_tokens 4096, greedy):
+Métricas de fidelidad numérica frente a la referencia BF16 en streaming (Ref PPL = 14,562754):
 
-| Variante | Acierto estricto final | Coincidencia exacta boxed | Cierre think | Límite 4096 alcanzado |
-|---|---:|---:|---:|---:|
-| int3-general | 3/12 (R02, R03, R07) | 0/12 | 8/12 | no disponible |
-| qmr-300-general | no disponible | no disponible | no disponible | no disponible |
+| Variante | Error Frobenius relativo medio | PPL candidato | Ratio PPL | KL medio de logits | Agreement top-1 | Coseno capa final | Composite fidelity |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| int3-general | 0,2223 | 17,355482 | 1,1918× | 0,238697 | 84,12% | 0,9354 | 84,01% |
+| qmr-300-general | 0,2302 | 17,628460 | 1,2105× | 0,352503 | 78,82% | 0,9215 | 80,72% |
 
-Fidelidad numérica respecto a la referencia BF16 (Ref PPL = 14,562754):
-
-| Variante | Error Frobenius relativo medio | PPL candidato | Ratio PPL | KL de logits medio | Acuerdo top-1 | Coseno capa final |
-|---|---:|---:|---:|---:|---:|---:|
-| int3-general | 0,2223 | 17,355482 | 1,1918× | 0,238697 | 84,12% | 0,9354 |
-| qmr-300-general | 0,2302 | 17,628460 | 1,2105× | 0,352503 | 78,82% | 0,9215 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Rendimiento medido en Windows 11 con Intel Core i9-14900HX, 32 GiB de RAM y NVIDIA GeForce RTX 4070 Laptop GPU 8 GiB (Vulkan): 19-27 tok/s en decodificación con backend GpuFull, frente a 2,31-2,57 tok/s en modo gpu-hybrid (aceleración de 7,89× a 8,25×). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: 2,84 GiB para int3-general y 2,61 GiB para qmr-300-general en ejecución GPU completa.
-- VRAM de KV cache INT8: 132 MiB en contexto 2048 (138.412.032 bytes de pico).
-- GPU recomendadas: RTX 4070 Laptop 8 GiB (medida por el autor); cualquier GPU Vulkan con al menos 4-5 GiB libres debería acomodar los pesos más el KV.
-- Cabe en GPU de consumo: sí, según el autor, en GPUs de 8 GiB; no se reportan pruebas en GPUs de 4 o 6 GiB.
-- Opciones de despliegue: exclusivamente el motor propietario qml 0.12.1 (binario Windows qml.exe con SHA-256 publicado); no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 20,28 tok/s (int3-general) y 19,05 tok/s (qmr-300-general) en GPU completa; 2,57 y 2,31 tok/s en modo híbrido GPU-CPU, lo que supone una aceleración de 7,89× y 8,25× respectivamente.
-- RAM de host: el autor impone un suelo de 6 GiB libres para la ruta de referencia BF16 en streaming.
+- VRAM de pesos: 2,84 GiB (int3-general) y 2,61 GiB (qmr-300-general) en GPU.
+- KV cache INT8: 132,00 MiB a ctx=2048; no se documenta el consumo a ctx=8192.
+- RAM del sistema: el autor exige un mínimo de 6 GiB libres en host; el checkpoint BF16 de referencia (14,96 GiB) no cabe en la GPU de 8 GiB y se evaluó mediante streaming.
+- GPU recomendadas: RTX 4070 Laptop 8 GiB es el hardware de referencia; cualquier GPU con 4-6 GiB o más debería poder alojar los pesos, aunque no se han publicado mediciones en otras tarjetas.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GiB como la RTX 4070 Laptop; no se documenta compatibilidad con GPUs de 4 GiB ni con Apple Silicon.
+- Opciones de despliegue: exclusivamente el motor qml 0.12.1 (Windows, binario qml.exe con SHA-256 publicado). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni transformers.
+- Throughput: 19,05-26,59 tok/s según variante y suite, en modo GpuFull; 2,31-2,57 tok/s en gpu-hybrid.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---:|---|---|---|
-| DeepSeek-R1-Distill-Llama-8B-QMF (este) | 8,03B | 8192 evaluado | QMF v1 (INT3) | MIT | HF, 0 descargas |
-| deepseek-ai/DeepSeek-R1-Distill-Llama-8B (upstream) | 8,03B | no disponible | safetensors BF16 | MIT | HF oficial |
-| Llama 3 8B Instruct | 8,03B | 8192 | safetensors, GGUF | Llama 3 license | HF oficial, amplia adopción |
-| Qwen2.5 7B Instruct | 7,6B | 32.768 | safetensors, GGUF, AWQ | Apache 2.0 | HF oficial, amplia adopción |
+| DeepSeek-R1-Distill-Llama-8B-QMF (este) | 8,03B (cuantizado a ~3 bits) | no disponible (probado a 8192) | MIT | QMF v1 | Motor propietario qml; 2,61-2,84 GiB en GPU; PPL ratio 1,19-1,21 |
+| deepseek-ai/DeepSeek-R1-Distill-Llama-8B | 8,03B | 131072 (según model card upstream, no verificada aquí) | MIT | safetensors (BF16) | Modelo original; 14,96 GiB en BF16; requiere ~16 GiB de VRAM o cuantización estándar |
+| Llama 3.1 8B Instruct | 8,03B | 131072 | Llama 3.1 Community License | safetensors, GGUF | Alternativa generalista sin modo de razonamiento; ecosistema amplio de despliegue |
+| DeepSeek-R1-Distill-Qwen-7B | 7,6B aprox. | no disponible | MIT | safetensors | Alternativa de destilación de R1 sobre Qwen; no comparable directamente en formato |
 
-La comparación directa con los modelos de la tabla no está disponible en términos de benchmarks, ya que el autor solo publica métricas internas de sus propios conjuntos. Frente al upstream, la ventaja es la reducción de 14,96 GiB a 2,61-2,84 GiB de pesos, a costa de un ratio de perplejidad de 1,19-1,21× y una caída del acuerdo top-1 al 78-84%.
+No se dispone de datos comparativos de benchmarks estándar entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Fidelidad numérica degradada: el ratio de perplejidad de 1,19-1,21× y el acuerdo top-1 del 78-84% implican que las respuestas pueden diferir sustancialmente del modelo original, especialmente en razonamiento matemático (0/12 en coincidencia exacta boxed).
-- Tendencia a agotar el límite de generación: en la evaluación de razonamiento con max_tokens 4096, solo 8 de 12 casos cerraron la etiqueta think, lo que indica cadenas de pensamiento que no terminan.
-- Motor propietario y no estándar: el contenedor QMF v1 solo se puede ejecutar con qml 0.12.1, un binario Windows publicado por el autor; no hay soporte para ecosistemas estándar, lo que dificulta la integración en producción y la reproducibilidad.
-- Idioma: solo inglés declarado; no se garantiza un rendimiento aceptable en castellano ni en otros idiomas.
-- Contexto limitado: las pruebas se realizaron a 2048 y 8192 tokens; no se documenta el contexto nativo máximo del upstream ni el comportamiento más allá de 8192.
-- Sesgos y alucinaciones: no se documentan evaluaciones de sesgo ni de tasa de alucinación; al ser una destilación de razonamiento, el riesgo de alucinación en dominios factuales es relevante y no está cuantificado.
-- Licencia: MIT heredada del upstream, lo que permite uso comercial, pero el autor no ofrece garantías sobre la calidad del artefacto ni sobre la cadena de custodia de los pesos comprimidos.
-- Madurez: cero descargas y cero likes en el momento de la ficha, creado y actualizado el mismo día; es un artefacto experimental sin validación independiente.
+- Los benchmarks internos del autor muestran resultados muy bajos (por ejemplo, 0/10 en MICRO y 1/16 en SCRIBE), lo que sugiere que la cuantización sub-3-bit degrada severamente la calidad en tareas exigentes.
+- La pérdida de fidelidad es medible: PPL ratio de 1,19-1,21, KL medio de logits de 0,24-0,35 y agreement top-1 del 78,8-84,1% frente a la referencia BF16.
+- El formato QMF v1 y el motor qml 0.12.1 son propietarios y solo se distribuyen para Windows; no hay soporte documentado en Linux, macOS ni en frameworks estándar, lo que limita su integración en producción.
+- El modelo solo declara inglés; no se documenta rendimiento multilingüe.
+- La licencia MIT procede del upstream DeepSeek, pero la model card menciona la lineage de Llama 3.1 y sus términos, lo que puede introducir obligaciones adicionales para uso comercial; conviene revisar la licencia del modelo base antes de desplegar.
+- El modelo está marcado como experimental y de calibración; no hay garantías de estabilidad ni de soporte.
+- La calibración se realizó con solo 6 documentos y 199 tokens, una muestra muy reducida que puede sesgar la cuantización hacia ese dominio.
+- Riesgo de alucinación inherente al modelo base de 8B destilado; el modo de razonamiento puede generar cadenas largas que agotan el presupuesto de tokens (la model card reporta casos que alcanzan el límite de 4096 tokens).
+- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines que requieran function calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ShamelesAbyss/DeepSeek-R1-Distill-Llama-8B-QMF
-- Modelo upstream: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B
-- Repositorio GitHub del motor: https://github.com/ShamelesAbyss/Quantum-Morph-Laboratory
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Llama-8B
+- Repositorio GitHub de Quantum Morph Laboratory: https://github.com/ShamelesAbyss/Quantum-Morph-Laboratory
 - Release v0.12.1 RESONANCE: https://github.com/ShamelesAbyss/Quantum-Morph-Laboratory/releases/tag/v0.12.1
-- Colección Quantum Morph Laboratory en Hugging Face: https://huggingface.co/collections/ShamelesAbyss/quantum-morph-laboratory-6b15f26335f8a6a66b63fa0c
+- Colección en Hugging Face: https://huggingface.co/collections/ShamelesAbyss/quantum-morph-laboratory-6b15f26335f8a6a66b63fa0c

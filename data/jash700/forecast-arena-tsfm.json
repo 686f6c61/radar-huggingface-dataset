@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Jash700/forecast-arena-tsfm",
+  "slug": "jash700-forecast-arena-tsfm",
+  "author": "Jash700",
+  "url": "https://huggingface.co/Jash700/forecast-arena-tsfm",
+  "created_at": "2026-12-16T13:26:02.000Z",
+  "updated_at": "2026-12-16T13:54:45.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "time-series-forecasting",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "time-series",
+    "transformer",
+    "electricity-prices",
+    "forecast-arena",
+    "time-series-forecasting",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 446520,
+  "parameters_human": "446520",
+  "storage_bytes": 1789056,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "London - BBC Weather",
+      "url": "https://www.bbc.co.uk/weather/2643743",
+      "snippet": "10-day weather forecast for London. Light rain and light windsLight cloud and light windsSunny intervals and light windsThick cloud …Read more"
+    },
+    {
+      "title": "Weather London Tomorrow - meteoblue",
+      "url": "https://www.meteoblue.com/en/weather/week/london_united-kingdom_2643743?day=2",
+      "snippet": "Today's and tonight's professional weather forecast for London. Precipitation radar, HD satellite images, and current weather …Read more"
+    },
+    {
+      "title": "Los Angeles, CA Weather - Tomorrow’s Forecast",
+      "url": "https://www.weathercentral.com/weather/us/ca/los-angeles/tomorrow",
+      "snippet": "4 hours ago · Weather forecast and weather maps for tomorrow at Los Angeles, California, USA."
+    },
+    {
+      "title": "Tomorrow’s Weather in London | Hour-by-Hour",
+      "url": "https://weatherin.org/united-kingdom/england/london/tomorrow",
+      "snippet": "Tomorrow’s forecast in London, England: high and low, what time it will rain, wind, sunrise and sunset, hour by hour."
+    },
+    {
+      "title": "Netherlands Weather Tomorrow – Hourly Forecast",
+      "url": "https://www.easeweather.com/europe/netherlands/tomorrow",
+      "snippet": "2 days ago · Netherlands weather tomorrow, hour by hour: temperature, chance of rain, wind, UV and air quality, plus sunrise and …Read more"
+    }
+  ]
+}

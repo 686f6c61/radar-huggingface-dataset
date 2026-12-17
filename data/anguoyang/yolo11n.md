@@ -2,102 +2,104 @@
 
 ## Resumen
 
-YOLOv11-N es la variante "nano" de la familia YOLOv11 de Ultralytics, un detector de objetos de una sola etapa pensado para inferencia en tiempo real en dispositivos con recursos limitados. Este repositorio concreto (`anguoyang/yolo11n`) no distribuye pesos ni código: es una receta de documentación que recoge las mediciones de latencia del modelo sobre hardware Qualcomm real (RB3 Gen 2 con QCS6490 y Galaxy S25 con SM8750) a través de Qualcomm AI Hub Workbench, junto con los ajustes de versión, calibración y los errores encontrados en el proceso.
+Este repositorio no contiene un modelo entrenado, sino una receta de documentación reproducible para ejecutar YOLOv11-N (detección de objetos de Ultralytics) en hardware Qualcomm real. El autor, anguoyang, publica los pasos exactos, versiones bloqueadas, ajustes de calibración y trampas encontradas al medir el modelo en el Qualcomm AI Hub Workbench, junto con el archivo `measurements.json` que también vive en su repositorio qcs-bench.
 
-El dato central es la diferencia de rendimiento según la ruta de ejecución: en el RB3 Gen 2, la ruta TFLite por defecto tarda 134,7 ms con solo 19 de 343 capas en la NPU, mientras que la ruta QNN precompilada w8a8 tarda 5,03 ms con las 341 capas en la NPU. Es el mismo modelo y el mismo chip, con una diferencia de 27× atribuible exclusivamente al runtime y a la colocación de capas.
+El hallazgo principal es que, sobre el mismo chip (RB3 Gen 2 / QCS6490) y el mismo modelo, la ruta de ejecución marca una diferencia de 27×: la ruta TFLite por defecto tarda 134,7 ms con solo 19 de 343 capas en la NPU, mientras que la ruta QNN precompilada en w8a8 tarda 5,03 ms con las 341 capas en la NPU. La conclusión del autor es que la ruta de runtime es, en la práctica, el rendimiento.
 
-La relevancia práctica es doble: por un lado, confirma que el modelo es viable en edge con la ruta correcta; por otro, documenta los pitfalls (fallos de compilación sin diagnóstico, trampas del formato DLC, requisitos de cuantización) que no suelen aparecer en los blogs de los fabricantes. El modelo base es AGPL-3.0 y los pesos deben obtenerse de Ultralytics o de la receta oficial de Qualcomm.
+El repositorio no incluye pesos ni código: YOLOv11 es propiedad de Ultralytics bajo AGPL-3.0 y debe obtenerse de las fuentes oficiales enlazadas. Lo aportado por el autor son los datos de medición y la documentación.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de detección de objetos de una etapa (familia YOLOv11, Ultralytics); exportada a ONNX opset 13, entrada 1×3×640×640, salida 1×84×8400 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | YOLOv11-N (detector de objetos de una etapa, familia YOLO de Ultralytics); grafo exportado a ONNX opset 13, entrada 1×3×640×640, salida 1×84×8400 |
+| Parametros totales | no disponible (el repositorio no publica el recuento) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | w8a8 QDQ (verificado), w8a16 QDQ (falla la compilación), FP32 (verificado en S25, falla en RB3 Gen 2), float TFLite |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | no se distribuyen pesos en este repositorio; el flujo usa ONNX (opset 13) y artefactos QNN/TFLite generados con `qai-hub-models==0.66.0` |
+| Tipos de cuantizacion | w8a8 QDQ (ruta QNN precompilada), w8a16 QDQ (falla en compilación), FP32 (TFLite float y QNN DLC) |
+| Idiomas soportados | no aplica / no disponible |
+| Licencia | AGPL-3.0 (YOLOv11, Ultralytics); la documentación y los datos de medición son del autor |
+| Formato de pesos | ONNX (opset 13) como paso intermedio; TFLite float y QNN precompilado/DLC como artefactos de despliegue. No se distribuyen pesos en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector YOLOv11 en su variante nano, una CNN de una sola etapa que predice cajas y clases directamente sobre una rejilla, sin etapa de propuestas. La exportación documentada usa ONNX opset 13 con entrada fija de 1×3×640×640 y salida 1×84×8400 (4 coordenadas de caja más 80 clases COCO por cada una de las 8400 predicciones). No se detalla en la información disponible la composición del dataset de entrenamiento ni si hubo etapas de ajuste fino posteriores al entrenamiento original de Ultralytics.
+YOLOv11-N es un detector de objetos de una etapa de la familia YOLO desarrollada por Ultralytics. El repositorio no describe la arquitectura interna ni el proceso de entrenamiento del modelo: se limita a documentar la exportación a ONNX (opset 13, entrada 1×3×640×640, salida 1×84×8400) y las distintas rutas de compilación y cuantización hacia hardware Qualcomm mediante `qai-hub-models` 0.66.0.
 
-La innovación técnica documentada no está en el modelo sino en el pipeline de despliegue: exportación a ONNX, cuantización w8a8 en Qualcomm AI Hub, compilación como QNN precompilado para el dispositivo objetivo y perfilado con lectura de la colocación de capas por capa. La receta fija la versión `qai-hub-models==0.66.0` y los dispositivos sobre los que se midió (Dragonwing RB3 Gen 2 Vision Kit y Samsung Galaxy S25) para garantizar reproducibilidad.
+La innovación técnica documentada no está en el modelo, sino en el flujo de despliegue: exportación a ONNX, cuantización a w8a8 en AI Hub, compilación como QNN precompilado para el RB3 Gen 2 y perfilado por capas para verificar la colocación en NPU. El autor advierte que la calibración de esa primera medición usó 24 muestras sintéticas aleatorias, por lo que la latencia es representativa pero la precisión de detección no se verificó para esa celda; en recetas posteriores (NanoDet, DAMO-YOLO) emplea 23 imágenes reales de COCO val2017.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: 80 clases del conjunto COCO, con salida de cajas delimitadoras y puntuaciones de confianza.
-- Inferencia en tiempo real en dispositivos edge con aceleración NPU (Qualcomm Hexagon) mediante la ruta QNN.
-- Ejecución en GPU y CPU como fallback cuando la NPU no admite ciertas capas (caso de la ruta TFLite float en QCS6490).
-- Despliegue en dos generaciones de SoC Qualcomm documentadas: QCS6490 (RB3 Gen 2) y SM8750 (Galaxy S25).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un modelo de visión.
-- No dispone de modo "thinking", visión generativa, audio ni otras capacidades multimodales más allá de la detección sobre imagen.
+- Detección de objetos en imágenes (pipeline `object-detection`), con salida de 84×8400 cajas/clases para entrada 640×640.
+- Ejecución en NPU Qualcomm mediante QNN precompilado (w8a8 QDQ) con las 341 capas en NPU.
+- Ejecución alternativa en TFLite float (con reparto entre NPU, GPU y CPU según el chip).
+- Perfilado por capas para auditar la colocación de operadores en NPU/GPU/CPU.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión multimodal, tool calling, agentes ni capacidades multilingües: es un detector de objetos puro.
+- No se documentan modos especiales (thinking, audio, etc.).
 
 ## Casos de uso
 
-- Detección de objetos en tiempo real en cámaras industriales o de vigilancia sobre RB3 Gen 2: con la ruta QNN w8a8 a 5,03 ms por inferencia (unos 200 FPS teóricos), el modelo puede procesar flujos de vídeo a 30 FPS con margen amplio en el propio dispositivo, sin enviar datos a la nube.
-- Procesamiento en dispositivos móviles de gama alta (Galaxy S25): la ruta TFLite float a 2,94 ms y la QNN FP32 a 2,97 ms permiten integrar detección en aplicaciones Android con la NPU al completo (343/343 capas en TFLite, 341/341 en QNN FP32).
-- Selección de la ruta de despliegue en proyectos edge: la receta sirve como guía para decidir entre TFLite y QNN precompilado según el chip, evitando el fallback silencioso a CPU/GPU que multiplica la latencia por 27 en QCS6490.
-- Automatización de líneas de control de calidad: detección de defectos o piezas en cadenas de producción con modelos COCO o ajustados, desplegados en hardware Qualcomm de bajo consumo.
-- Robots móviles y drones con presupuesto energético limitado: el modelo nano y la NPU del QCS6490 permiten detección a bordo sin penalizar la autonomía.
-- Reproducción y auditoría de benchmarks de edge AI: el repositorio incluye `measurements.json` y los IDs de trabajo de Workbench, lo que permite a un equipo de ingeniería verificar las cifras y reutilizar la metodología de perfilado por capas en sus propios modelos.
+- Despliegue de detección de objetos en dispositivos edge con Snapdragon: el modelo, cuantizado a w8a8 y compilado como QNN precompilado, alcanza 5,03 ms de latencia estimada en RB3 Gen 2 (QCS6490), adecuado para aplicaciones de visión en tiempo real embebidas.
+- Auditoría de rendimiento en producción: leer el perfil por capas permite detectar que la ruta TFLite float deja 324 de 343 capas fuera de la NPU (168 en GPU, 156 en CPU) y tarda 134,7 ms; el flujo documentado permite evitarlo.
+- Selección de ruta de compilación para un chip concreto: la receta documenta que en Galaxy S25 (SM8750) el grafo float va íntegro a NPU (2,94 ms), mientras que en QCS6490 cae a CPU; sirve para decidir si merece la pena cuantizar según la generación de Snapdragon.
+- Reproducción de benchmarks en Qualcomm AI Hub Workbench: los job IDs (por ejemplo `jprdr9kkg`, `jgk01dnv5`, `jp09wkxnp`) permiten a terceros verificar cada número.
+- Integración en pipelines de visión embebida con `qai-hub-models==0.66.0`: el comando `qai-hub-models export yolov11_det --device "Dragonwing RB3 Gen 2 Vision Kit"` automatiza la exportación y compilación.
+- Depuración de fallos de compilación QNN: la receta documenta que w8a16 falla con `exit code 14` sin diagnóstico y que el DLC FP32 compila pero falla en dispositivo con `MODEL_GRAPH_ERROR`, útil como referencia para equipos que se encuentren los mismos errores.
+- Evaluación bajo condiciones propias: el autor ofrece un enlace de solicitudes de evaluación (forwarddeployedge.com) para medir el modelo en hardware o configuración específicos.
 
 ## Benchmarks y rendimiento
 
-Mediciones de latencia sobre hardware real vía Qualcomm AI Hub Workbench (latencia = estimación de perfilado / mediana):
+Datos medidos en hardware real mediante Qualcomm AI Hub Workbench (latencia = estimación de perfil / mediana; colocación de capas según el detalle de ejecución de cada perfil):
 
 | Dispositivo | Ruta | Resultado | Capas en NPU | Latencia (est / mediana) |
 |---|---|---|---|---|
-| RB3 Gen 2 (QCS6490) | QNN precompilado, w8a8 QDQ | Correcto | 341 / 341 | 5,03 / 6,03 ms |
-| RB3 Gen 2 (QCS6490) | TFLite, float | Funciona, mayormente fuera de NPU | 19 / 343 (GPU 168, CPU 156) | 134,7 / 160,3 ms |
-| RB3 Gen 2 (QCS6490) | QNN DLC, FP32 | Falla en dispositivo | — | error `MODEL_GRAPH_ERROR` al componer el grafo |
-| RB3 Gen 2 (QCS6490) | QNN precompilado, w8a16 QDQ | Falla la compilación | — | `exit code 14` sin diagnóstico |
-| Galaxy S25 (SM8750) | TFLite, float | Correcto | 343 / 343 | 2,94 / 2,99 ms |
-| Galaxy S25 (SM8750) | QNN precompilado, FP32 | Correcto | 341 / 341 | 2,97 / 3,02 ms |
+| RB3 Gen 2 (QCS6490) | QNN precompilado, w8a8 QDQ | Correcto | 341 / 341 | 5,03 / 6,03 ms (compile `jprdr9kkg`, profile `jgk01dnv5`) |
+| RB3 Gen 2 (QCS6490) | TFLite float | Ejecuta, mayoritariamente fuera de NPU | 19 / 343 (GPU 168, CPU 156) | 134,7 / 160,3 ms (job `jp09wkxnp`) |
+| RB3 Gen 2 (QCS6490) | QNN DLC, FP32 | Compila en host, falla en dispositivo | — | compile `jp8rn8oqg`, profile `j56mxv6np`: `QnnModel_composeGraphsFromDlc: MODEL_GRAPH_ERROR` |
+| RB3 Gen 2 (QCS6490) | QNN precompilado, w8a16 QDQ | Falla en compilación | — | job `jp1193rnp`: `exit code 14` sin diagnóstico |
+| Galaxy S25 (SM8750) | TFLite float | Correcto | 343 / 343 | 2,94 / 2,99 ms (profile `j5q1nwjeg`) |
+| Galaxy S25 (SM8750) | QNN precompilado, FP32 | Correcto | 341 / 341 | 2,97 / 3,02 ms (profile `jpexq2q8g`) |
 
-Precisión: el autor cita COCO mAP 39,5 como cifra publicada por Ultralytics, sin re-medición propia. La calibración de la ruta w8a8 se realizó con 24 muestras sintéticas aleatorias, por lo que la precisión de detección de esa celda no se verificó; Qualcomm lista 4,10 ms para este modelo en RB3 Gen 2 con calibración real.
+Precisión: el autor cita COCO mAP 39,5 como cifra publicada por Ultralytics y aclara que no la ha vuelto a medir. Qualcomm lista 4,10 ms para este modelo en RB3 Gen 2 con calibración real, coherente con los 5,03 ms obtenidos con calibración sintética.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible; el modelo se ejecuta en NPU/GPU/CPU integradas de SoC Qualcomm, no en GPUs dedicadas con memoria propia.
-- Hardware verificado: Dragonwing RB3 Gen 2 Vision Kit (QCS6490) y Samsung Galaxy S25 (SM8750).
-- No cabe ni está pensado para GPUs de escritorio tipo A100, H100 o RTX 4090; el objetivo es edge.
-- Despliegue mediante Qualcomm AI Hub Workbench con `qai-hub-models==0.66.0` y token de API; la ruta QNN precompilada requiere cuantización previa (w8a8) y compilación específica por dispositivo.
-- Latencia medida: 5,03 ms (w8a8 QNN en RB3 Gen 2) y 2,94–3,02 ms (S25 en TFLite float o QNN FP32).
-- Throughput estimado: no disponible de forma explícita; a partir de la latencia mediana de 6,03 ms en RB3 Gen 2 se infieren del orden de 165 inferencias por segundo en el mejor caso, sin contabilizar el resto del pipeline.
+- Hardware objetivo: Qualcomm Dragonwing RB3 Gen 2 Vision Kit (QCS6490) y Samsung Galaxy S25 (SM8750).
+- En RB3 Gen 2, la ruta w8a8 QNN precompilada requiere entrada/salida cuantizada; el precompilado FP32 se rechaza.
+- En Galaxy S25, tanto TFLite float como QNN precompilado FP32 van íntegros a NPU (343/343 y 341/341 capas respectivamente).
+- VRAM/RAM estimada: no disponible.
+- GPU recomendadas para escritorio: no disponible (el repositorio se centra en NPU Qualcomm).
+- Despliegue: Qualcomm AI Hub Workbench con `qai-hub-models==0.66.0`; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia medida: entre 2,94 ms (Galaxy S25, TFLite float) y 160,3 ms (RB3 Gen 2, TFLite float, mediana). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento edge documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| YOLOv11-N (este repositorio) | no disponible | 640×640, salida 1×84×8400 | 5,03 ms en RB3 Gen 2 (QNN w8a8); 2,94 ms en S25 | AGPL-3.0 | Pesos en Ultralytics; receta en Qualcomm AI Hub |
-| NanoDet | no disponible | no disponible | Receta propia del autor con 23 imágenes COCO val2017 para calibración; cifras no incluidas en esta información | no disponible | Repositorio del autor |
-| DAMO-YOLO | no disponible | no disponible | Receta propia del autor con 23 imágenes COCO val2017 para calibración; cifras no incluidas en esta información | no disponible | Repositorio del autor |
-| YOLOv11-N (catálogo oficial Qualcomm) | no disponible | 640×640 | 4,10 ms en RB3 Gen 2 con calibración real | AGPL-3.0 | Qualcomm AI Hub |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en RB3 Gen 2 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| YOLOv11-N (este repositorio) | Detector de objetos de una etapa | no disponible | no aplica | 5,03 ms (QNN w8a8), 134,7 ms (TFLite float) | AGPL-3.0 | Receta en HF; pesos en Ultralytics y Qualcomm |
+| NanoDet | Detector de objetos ligero | no disponible | no aplica | no disponible (citado como receta posterior del autor) | no disponible | no disponible |
+| DAMO-YOLO | Detector de objetos | no disponible | no aplica | no disponible (citado como receta posterior del autor) | no disponible | no disponible |
 
-La comparativa se limita a los modelos mencionados en la información disponible; no se aportan parámetros ni contextos de las alternativas.
+El autor menciona NanoDet y DAMO-YOLO como recetas posteriores con calibración sobre 23 imágenes reales de COCO val2017, pero no publica cifras comparativas de latencia en esta información. No se dispone de datos de otros modelos de detección en el mismo hardware.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos ni código: es documentación y datos de medición. Cualquier uso productivo requiere obtener los pesos de Ultralytics o de la receta oficial de Qualcomm.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte para uso en red y distribución; revisar compatibilidad antes de integrar en productos comerciales cerrados.
-- La calibración w8a8 se hizo con 24 muestras sintéticas aleatorias; la precisión de detección de esa ruta no está verificada y podría degradarse frente a una calibración con datos reales.
-- La ruta TFLite float en QCS6490 funciona pero coloca solo 19 de 343 capas en la NPU, con latencia 27× superior; es fácil desplegarla por error si no se inspecciona el perfil por capas.
-- El formato QNN DLC FP32 compila en host pero falla al componer el grafo en el dispositivo (`MODEL_GRAPH_ERROR`); éxito de compilación no garantiza ejecución.
-- La compilación w8a16 precompilada falla con `exit code 14` sin diagnóstico accionable (incidencia reportada en ai-hub-models#364).
-- El RB3 Gen 2 exige cuantizar antes de compilar la ruta QNN precompilada; el FP32 se rechaza.
-- El rendimiento no es extrapolable entre generaciones de Snapdragon: el mismo grafo float es all-NPU en SM8750 y mayormente CPU en QCS6490.
-- Sesgos y alucinaciones: no aplica en el sentido de modelos de lenguaje, pero el detector hereda los sesgos del dataset COCO (clases y contextos sobrerrepresentados) y puede producir falsos positivos en escenas fuera de distribución.
-- No hay información sobre idiomas, contexto textual ni capacidades de lenguaje porque el modelo no las tiene.
+- El repositorio no contiene pesos ni código; hay que obtener YOLOv11 de Ultralytics o de la receta oficial de Qualcomm.
+- Licencia AGPL-3.0 de Ultralytics: implica obligaciones copyleft para uso en red y distribución; revisar antes de uso comercial.
+- La calibración de la celda w8a8 (5,03 ms) usó 24 muestras sintéticas aleatorias; la precisión de detección no se verificó. Para producción, calibrar con imágenes reales (el autor usa 23 imágenes de COCO val2017).
+- La ruta TFLite float en QCS6490 deja la mayoría de capas fuera de la NPU (19/343) sin aviso; hay que leer el perfil por capas o se desplegará la ruta lenta.
+- w8a16 QNN precompilado falla con `exit code 14` sin diagnóstico accionable (issue ai-hub-models#364).
+- El DLC FP32 de QNN compila pero falla al componer el grafo en dispositivo (`MODEL_GRAPH_ERROR`); compilación correcta no garantiza ejecución.
+- El precompilado QNN en RB3 requiere E/S cuantizada; el FP32 se rechaza.
+- El rendimiento no es extrapolable entre generaciones de Snapdragon: el mismo grafo float va íntegro a NPU en SM8750 y mayoritariamente a CPU en QCS6490.
+- Sesgos, riesgo de alucinación y limitaciones de idioma: no aplican o no están documentados (modelo de visión).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es documentación de terceros, no el modelo oficial.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/anguoyang/yolo11n
-- Bench completo del autor: https://github.com/anguoyang/qcs-bench
-- Ultralytics (pesos y código del modelo): https://github.com/ultralytics/ultralytics
-- Receta oficial de Qualcomm para yolov11_det: https://github.com/qualcomm/ai-hub-models
-- Incidencia reportada sobre el fallo w8a16: https://github.com/qualcomm/ai-hub-models/issues/364
+- Bench del autor: https://github.com/anguoyang/qcs-bench
+- Ultralytics (YOLOv11): https://github.com/ultralytics/ultralytics
+- Receta oficial de Qualcomm: https://github.com/qualcomm/ai-hub-models
+- Issue de w8a16: https://github.com/qualcomm/ai-hub-models/issues/364
 - Perfil del autor: https://huggingface.co/anguoyang
+- Solicitudes de evaluación: https://forwarddeployedge.com/solutions/evaluation/

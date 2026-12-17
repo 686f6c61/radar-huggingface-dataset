@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Hippocampus-hgnn es el repositorio de código oficial del artículo *A Hippocampus for a Driving Network: Brain-Faithful Memory as an Additional Input to a Hypergraph Planner*, actualmente en revisión. No se trata de un modelo de lenguaje al uso, sino de un sistema de conducción autónoma que combina un planificador basado en hipergrafos (HGNN) con un módulo de memoria inspirado en el hipocampo biológico. El repositorio incluye la totalidad del pipeline: percepción desde cámara frontal de NAVSIM, construcción de memoria (células, secuencias theta, conexiones CA3, actualización CA1), entrenamiento del planificador, ablaciones y evaluación.
+hippocampus-hgnn es el repositorio de implementación oficial del artículo *A Hippocampus for a Driving Network: Brain-Faithful Memory as an Additional Input to a Hypergraph Planner* (en revisión), desarrollado por el usuario Hippocampus121. No es un modelo de lenguaje generativo, sino un sistema de planificación end-to-end para conducción autónoma que combina una red neuronal de hipergrafos (HGNN) con un módulo de memoria inspirado en el hipocampo biológico. El sistema procesa la cámara frontal de NAVSIM para producir registros por fotograma (detección, profundidad, seguimiento, apariencia y mapa) y los utiliza para construir celdas, conexiones y fuerzas de memoria que se inyectan como entrada adicional al planificador.
 
-El interés del trabajo reside en su tesis: dotar al planificador de una memoria que se construye y actualiza fotograma a fotograma, incluso durante la evaluación, y que se inyecta como entrada adicional. Sobre el benchmark NAVSIM navtest (PDMS v1), el sistema con hipocampo alcanza 85,91 PDMS en el mejor checkpoint y 85,49 de media, frente a 84,41 y 83,97 del HGNN solo, con entrenamiento idéntico salvo por esa entrada.
+La relevancia del trabajo reside en que la memoria hipocampal se construye fotograma a fotograma y sigue aprendiendo durante la evaluación (incluso en el conjunto de test), lo que mejora de forma medible la métrica PDMS de NAVSIM: 85,91 en el mejor checkpoint frente a 84,41 del planificador HGNN sin memoria. El repositorio ocupa 10,0 GB e incluye el pipeline de percepción, la preparación de datos, el módulo de memoria, el planificador, la evaluación y los pesos entrenados. La licencia es "all-rights-reserved", lo que restringe el uso comercial.
 
-El repositorio se publica "tal como se ejecutó", con la afirmación de que cada fichero es idéntico byte a byte al que produjo los resultados, salvo un cambio mecánico de rutas. No se especifican parámetros, arquitectura interna del transformer ni longitud de contexto, ya que no es un modelo generativo.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Planificador sobre hipergrafo (HGNN) con memoria hipocampal (células, theta, CA3, CA1) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (memoria secuencial por fotograma, no ventana de tokens) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Red neuronal de hipergrafos (HGNN) como planificador, con módulo de memoria hipocampal adicional (celdas, secuencia theta, conexiones CA3, actualización CA1) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre secuencias de fotogramas de conducción) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (pesos descargables desde weights/, formato no especificado) |
+| Licencia | other / all-rights-reserved |
+| Formato de pesos | no disponible (el repositorio indica que los pesos entrenados se descargan desde weights/, sin detallar el formato) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de tres bloques. El pipeline de percepción convierte la cámara frontal de NAVSIM en registros por fotograma (detección, profundidad, tracking, apariencia y mapa). El hipocampo construye células, conexiones y fuerzas a partir de esos registros fotograma a fotograma, y sigue aprendiendo durante el conjunto de test. El planificador es un HGNN que recibe, además de sus entradas habituales, la señal estructurada del hipocampo.
+El sistema se compone de dos bloques principales. El primero es un pipeline de percepción que transforma la cámara frontal de NAVSIM en registros por fotograma con detección de objetos, profundidad, seguimiento, apariencia y mapa. El segundo es el planificador HGNN, una red de hipergrafos que recibe esos registros y produce la trayectoria de conducción. Entre ambos se sitúa el módulo de memoria ("hipocampo", con nombre interno `M1` en el código), que construye celdas, conexiones y fuerzas a partir de los registros fotograma a fotograma, implementa una secuencia theta, conexiones CA3 y una actualización CA1, y sigue aprendiendo durante el conjunto de test.
 
-Ambos sistemas comparados se entrenan de forma idéntica: mismos datos, mismo orden de batches, mismos pesos iniciales de las partes compartidas, mismo schedule y misma función de pérdida; la única diferencia es la entrada del hipocampo. El entrenamiento se divide en dos partes por sistema (hasta el paso 105.728 con schedule de 21 épocas, y reanudación hasta el paso 317.156 con schedule de 28 épocas). El sistema propuesto mide 0,311 s por paso, unas 27 horas en total en su clúster (una GPU de 24 GB y 40 procesos de CPU). El hipocampo se construye sobre 934 drives de entrenamiento en unas 2 horas y procesa después los 147 logs de navtest en modo vivo. Las ablaciones varían cómo se conecta el hipocampo (leído solo por el coche, o por el coche y el decodificador).
+El entrenamiento compara dos sistemas con idénticos datos, orden de lotes, pesos iniciales de las partes compartidas, calendario y función de pérdida; la única diferencia es la entrada del hipocampo. El sistema HGNN + hipocampo se entrenó hasta el paso 305.829, con el mejor checkpoint en el paso 260.521. El repositorio incluye ablaciones sobre cómo se conecta el hipocampo (leído solo por el coche, o por el coche y el decodificador) y los ficheros de puntuación de cada checkpoint evaluado. Los entrenamientos se realizaron en una GPU de 24 GB con tamaño de lote 32; el hipocampo y el scorer de NAVSIM se ejecutan en CPU con hasta 40 procesos.
 
 ## Capacidades
 
-- Planificación de trayectorias de conducción en el entorno NAVSIM a partir de percepción de cámara frontal.
-- Memoria secuencial persistente que se actualiza fotograma a fotograma, incluso en test.
-- Cumplimiento de área transitable, evitación de colisiones, tiempo hasta colisión, confort y progreso del ego (métricas NAVSIM).
-- Integración con el devkit de NAVSIM v1 y el devkit de nuPlan.
-- Evaluación reproducible mediante el scorer propio de NAVSIM.
-- No dispone de generación de texto, tool calling, agentes, ni capacidades multilingües.
+- Planificación end-to-end de trayectorias de conducción autónoma sobre el benchmark NAVSIM (navtest, métrica PDMS v1).
+- Percepción a partir de cámara frontal: detección, profundidad, seguimiento, apariencia y mapa por fotograma.
+- Memoria asociativa inspirada en el hipocampo con celdas, conexiones CA3 y actualización CA1, con aprendizaje continuo durante la evaluación.
+- Integración de la memoria como entrada adicional a un planificador de hipergrafos (HGNN).
+- Evaluación reproducible con el scorer oficial de NAVSIM y ficheros de puntuación por checkpoint.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en planificación con memoria: reproducir el experimento completo (percepción, hipocampo, planificador, scoring) para estudiar el efecto de la memoria biológicamente inspirada en la conducción.
-- Evaluación comparativa en NAVSIM navtest: usar el pipeline para obtener PDMS y subpuntuaciones (NC, DAC, TTC, confort, EP) de sistemas con y sin memoria.
-- Ablaciones de conexión de memoria: probar variantes de cómo se inyecta la señal del hipocampo (solo al coche, o al coche y al decodificador) y medir su impacto en PDMS.
-- Estudio de memoria en línea: analizar el comportamiento del hipocampo que sigue aprendiendo durante el test, útil para investigar adaptación en despliegue.
-- Reproducibilidad de resultados: los ficheros de puntuación por checkpoint permiten recalcular cada número con `python evaluation/all_runs_scores.py evaluation/scores`.
-- Base para extensiones: reutilizar el módulo de memoria (código `m1_`, `m1n_`, `m1s`) como componente en otros planificadores de conducción.
+- Investigación en planificación end-to-end para conducción autónoma: el repositorio permite reproducir los resultados del artículo sobre NAVSIM navtest, incluyendo la comparación entre HGNN solo y HGNN con hipocampo, gracias a los scripts de percepción, preparación de datos, entrenamiento y evaluación incluidos.
+- Estudio de memoria inspirada en el cerebro en sistemas de conducción: el módulo hipocampal (celdas, secuencia theta, CA3, CA1) se puede analizar y ablacionar de forma aislada, ya que el repositorio incluye las ablaciones sobre cómo se conecta la memoria al planificador.
+- Evaluación reproducible de checkpoints: los ficheros de puntuación de cada checkpoint de cada ejecución están en `evaluation/scores/` y se reproducen con `python evaluation/all_runs_scores.py evaluation/scores`, lo que facilita auditorías de resultados.
+- Desarrollo de pipelines de percepción para NAVSIM: el directorio `perception/` convierte la cámara frontal en registros por fotograma (detección, profundidad, seguimiento, apariencia, mapa) que pueden reutilizarse en otros experimentos de planificación.
+- Aprendizaje continuo en test: el hipocampo sigue aprendiendo durante la evaluación, lo que permite estudiar adaptación en línea en escenarios de conducción sin reentrenar el planificador.
+- Base para extensiones de planificación con memoria asociativa: el código del planificador HGNN y su entrenamiento (HGNN solo, HGNN + hipocampo y ablaciones) sirve como punto de partida para probar otras formas de inyectar memoria en planificadores de conducción.
 
 ## Benchmarks y rendimiento
 
-NAVSIM navtest (v1 PDMS), evaluado con el scorer de NAVSIM. "Best" es el mejor checkpoint puntuado; "mean" es la media sobre once checkpoints (pasos 237.867 a 305.829), sin selección sobre test.
+Resultados en NAVSIM navtest (v1 PDMS), puntuados con el scorer oficial de NAVSIM. Ambos sistemas se entrenaron de forma idéntica; la única diferencia es la entrada del hipocampo. "Best" es el mejor checkpoint puntuado; "mean" es la media sobre los once checkpoints puntuados desde el paso 237.867 hasta el 305.829.
 
 | Sistema | NC | DAC | TTC | Comf. | EP | PDMS best | PDMS mean |
 |---|---|---|---|---|---|---|---|
-| HGNN solo (paso 305.829) | 96,92 | 94,90 | 91,70 | 99,99 | 78,69 | 84,41 | 83,97 |
-| HGNN + hipocampo (paso 260.521) | 97,39 | 95,69 | 92,80 | 100,0 | 79,95 | 85,91 | 85,49 |
+| HGNN solo (paso 305.829) | 96.92 | 94.90 | 91.70 | 99.99 | 78.69 | 84.41 | 83.97 |
+| HGNN + hipocampo (paso 260.521) | 97.39 | 95.69 | 92.80 | 100.0 | 79.95 | 85.91 | 85.49 |
 
-Ablaciones (conexión del hipocampo), PDMS best / mean: leído solo por el coche 84,45 / 84,06; leído por el coche y el decodificador 84,53 / 84,06.
+NC: sin colisión imputable; DAC: cumplimiento de área transitable; TTC: tiempo hasta colisión; Comf.: confort; EP: progreso del ego. Las subpuntuaciones corresponden al mejor checkpoint.
+
+Ablaciones sobre cómo se conecta el hipocampo (PDMS best / mean): el hipocampo leído solo por el coche obtiene 84,45 / 84,06; leído por el coche y el decodificador obtiene 84,53 / 84,06.
 
 ## Requisitos de hardware
 
-- Entrenamiento y construcción de envíos de navtest: una GPU con 24 GB.
-- El hipocampo y el scorer de NAVSIM se ejecutan en CPU (los scripts usan hasta 40 procesos).
-- Entorno: Linux, devkit de NAVSIM v1 y devkit de nuPlan instalados según las instrucciones de NAVSIM, con datos OpenScene/NAVSIM (navtrain y navtest).
-- Despliegue: scripts de Python con dependencias fijadas en `requirements.txt` y `requirements_frozen.txt`; no se mencionan vLLM, llama.cpp ni Ollama.
-- Latencia/throughput: 0,311 s por paso de entrenamiento en su clúster; el hipocampo tarda unas 2 horas sobre 934 drives de entrenamiento.
-- No cabe en GPU de consumo inferior a 24 GB según los requisitos indicados.
+- Entrenamiento y generación de envíos de navtest: una GPU con 24 GB de memoria y tamaño de lote 32 (configuración usada en los experimentos del artículo). La memoria exacta necesaria no se midió, por lo que una GPU menor podría funcionar.
+- El hipocampo y el scorer de NAVSIM se ejecutan en CPU; los scripts usan hasta 40 procesos.
+- No se detallan GPU concretas recomendadas (A100, H100, RTX 4090, etc.) ni latencia o throughput estimados.
+- Despliegue: el repositorio no menciona vLLM, llama.cpp, Ollama ni TGI; la ejecución se realiza mediante los scripts del propio repositorio sobre Linux, con el devkit de NAVSIM v1, el devkit de nuPlan y los datos OpenScene/NAVSIM (navtrain y navtest).
+- El repositorio ocupa 10,0 GB; los pesos entrenados se descargan desde el directorio `weights/`.
 
 ## Comparativa con modelos similares
 
-| Sistema | Memoria | PDMS best | PDMS mean | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HGNN + hipocampo | Sí (en línea) | 85,91 | 85,49 | no disponible | Repositorio público |
-| HGNN solo | No | 84,41 | 83,97 | no disponible | Incluido en el mismo repositorio |
-| Otros planificadores NAVSIM | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Sistema | Memoria hipocampal | PDMS best | PDMS mean | Licencia |
+|---|---|---|---|---|
+| HGNN solo (run4) | No | 84.41 | 83.97 | all-rights-reserved |
+| HGNN + hipocampo (run_m1s) | Sí | 85.91 | 85.49 | all-rights-reserved |
+| HGNN + hipocampo (solo coche, ablación) | Sí | 84.45 | 84.06 | all-rights-reserved |
+| HGNN + hipocampo (coche y decodificador, ablación) | Sí | 84.53 | 84.06 | all-rights-reserved |
+
+No se dispone de comparación con otros planificadores externos de NAVSIM en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo multimodal general: sus capacidades se limitan a la planificación de conducción en NAVSIM.
-- El artículo está en revisión; los resultados no han pasado revisión por pares en el momento de la ficha.
-- La licencia no está especificada, lo que impide confirmar condiciones de uso comercial.
-- Los datos de conducción no se incluyen; se aplica la licencia de NAVSIM a los datos, y se requiere instalar los devkits de NAVSIM y nuPlan.
-- El sistema está atado a una estructura de carpetas fija (`setup_workspace.sh`) y a versiones concretas del entorno.
-- El hipocampo sigue aprendiendo durante el test, lo que conviene tener en cuenta al interpretar los resultados.
-- Riesgo de sobreajuste a NAVSIM/navtest; no se documentan sesgos ni comportamiento fuera de ese benchmark.
-- No hay información sobre alucinación, multilingüismo ni robustez en dominios distintos.
+- Licencia "all-rights-reserved": no se permite el uso comercial sin autorización expresa del autor.
+- El artículo está en revisión; los resultados deben considerarse preliminares hasta su publicación.
+- El sistema depende de los datos y el devkit de NAVSIM/nuPlan, sujetos a la licencia de NAVSIM; el repositorio no incluye datos de conducción.
+- El hipocampo sigue aprendiendo durante el conjunto de test, lo que implica que la evaluación no es estrictamente estática y debe interpretarse con cautela.
+- No se han publicado datos sobre sesgos, riesgo de alucinación (no es un modelo generativo de lenguaje), limitaciones de idioma ni parámetros totales del modelo.
+- La memoria necesaria para el entrenamiento no se midió; el requisito de 24 GB de GPU es el observado, no un mínimo garantizado.
+- No hay información sobre latencia, throughput ni formatos de cuantización.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hippocampus121/hippocampus-hgnn
-- Repositorio de código: incluido en el propio repositorio de Hugging Face (carpetas perception/, data_preparation/, hippocampus/, planner/, evaluation/, weights/)
-- Artículo: *A Hippocampus for a Driving Network: Brain-Faithful Memory as an Additional Input to a Hypergraph Planner* (en revisión; sin enlace disponible)
-- NAVSIM: no disponible en la información proporcionada
-- nuPlan devkit: no disponible en la información proporcionada
+- Licencia: https://huggingface.co/Hippocampus121/hippocampus-hgnn/blob/main/LICENSE
+- Directorios del repositorio: `perception/`, `data_preparation/`, `hippocampus/`, `planner/`, `evaluation/`, `weights/` (cada uno con su propio README)
+- Ficheros de puntuación: `evaluation/scores/`
+- Script de reproducción de puntuaciones: `python evaluation/all_runs_scores.py evaluation/scores`
+- Configuración del entorno: `requirements.txt`, `requirements_frozen.txt`, `navsim_commit.txt`
+- Script de preparación del espacio de trabajo: `setup_workspace.sh`

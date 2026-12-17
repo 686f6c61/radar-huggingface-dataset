@@ -21,9 +21,9 @@
     "base_model:finetune:lightx2v/SenseNova-Realita-V1.0",
     "region:us"
   ],
-  "likes": 18,
+  "likes": 19,
   "downloads_30d": 24596,
-  "trending_score": 16,
+  "trending_score": 17,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 63096358176,

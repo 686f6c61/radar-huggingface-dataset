@@ -5,7 +5,7 @@
   "author": "AnyEdge",
   "url": "https://huggingface.co/AnyEdge/uVLM-b-INT8",
   "created_at": "2026-12-15T07:16:30.000Z",
-  "updated_at": "2026-12-15T07:52:31.000Z",
+  "updated_at": "2026-12-16T07:50:27.000Z",
   "license": "uvlm-research-license-1.0",
   "license_family": "unknown",
   "pipeline_tag": "image-to-text",

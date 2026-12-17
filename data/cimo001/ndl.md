@@ -2,89 +2,88 @@
 
 ## Resumen
 
-NDL es un modelo de reconocimiento óptico de caracteres (OCR) especializado en texto japonés, publicado por el usuario cimo001 en Hugging Face bajo el identificador `cimo001/ndl`. Se distribuye exclusivamente en formato ONNX y está diseñado para ejecutarse mediante `onnxruntime`, lo que lo hace adecuado para despliegues ligeros en producción sin necesidad de un stack de deep learning completo. El modelo deriva del proyecto base `ndl-lab` y se orienta a la lectura de líneas de texto japonesas, tanto horizontales como verticales.
+NDL es un conjunto de modelos ONNX para reconocimiento de texto (OCR) en japones, publicado por el usuario cimo001 en Hugging Face. Se basa en la arquitectura PARSeq-tiny, una red encoder-decoder para reconocimiento de lineas de texto, y se distribuye exclusivamente en formato ONNX con pesos separados (`.onnx` y `.onnx_data`). El modelo hereda del modelo base `ndl-lab` y esta etiquetado como `image-to-text` con licencia CC-BY-4.0.
 
-Técnicamente, el repositorio contiene tres variantes de la red PARSeq-tiny, cada una optimizada para una longitud de línea distinta (30, 50 y 100 caracteres). Se trata de un modelo de tipo image-to-text que recibe una imagen RGB y devuelve una secuencia de caracteres mediante decodificación autorregresiva sobre un vocabulario de 7142 símbolos. Su tamaño de repositorio es de 0,1 GB, lo que refleja un modelo compacto pensado para inferencia rápida y de bajo coste computacional.
+El repositorio ocupa aproximadamente 0,2 GB e incluye tres variantes de la misma red diferenciadas por la longitud maxima de linea que pueden procesar: 30, 50 y 100 caracteres. Su relevancia practica radica en que cubre OCR japones tanto horizontal como vertical, un caso poco frecuente en los modelos OCR genericos, y lo hace con un pipeline autocontenido (preprocesado, inferencia y postprocesado) listo para ejecutarse con `onnxruntime`.
 
-Su relevancia actual radica en la escasez de modelos OCR japoneses ligeros, empaquetados en ONNX y con soporte explícito para escritura vertical (tategaki), un caso que muchos motores OCR genéricos manejan mal. La licencia CC-BY-4.0 permite uso comercial con atribución, lo que facilita su integración en productos.
+No se dispone de informacion sobre el numero de parametros, el contexto de entrenamiento ni los datos utilizados, ya que la model card se centra en el uso del pipeline y no en la arquitectura detallada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PARSeq-tiny (transformer encoder-decoder para reconocimiento de texto) |
+| Arquitectura | PARSeq-tiny (encoder-decoder para reconocimiento de texto, segun la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; longitud máxima de línea de 30, 50 o 100 caracteres según variante |
-| Tipos de cuantizacion | no disponible (se distribuye en FP32 según la model card) |
-| Idiomas soportados | japonés (ja) |
+| Longitud de contexto | no aplica; longitud maxima de linea: 30, 50 o 100 caracteres segun variante |
+| Tipos de cuantizacion | FP32 (unica precision indicada en la model card) |
+| Idiomas soportados | japones (ja) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`.onnx`) |
+| Formato de pesos | ONNX (`.onnx` + `.onnx_data` separados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura PARSeq en su variante tiny, un transformer encoder-decoder diseñado específicamente para reconocimiento de escenas de texto. La entrada es una imagen RGB redimensionada a `[1, 3, 24, W]` sin preservar la relación de aspecto, normalizada al rango -1..1 y en formato CHW con dimensión de batch. La salida son logits crudos de forma `[1, count + 1, 7142]`, donde cada fila corresponde a un carácter y la decodificación se realiza por argmax, deteniéndose en el índice 0 (fin de texto). Las tres variantes comparten la misma red y solo difieren en la anchura de entrada: `parseq-tiny_30.onnx` con `[1, 3, 24, 256]`, `parseq-tiny_50.onnx` con `[1, 3, 24, 384]` y `parseq-tiny_100.onnx` con `[1, 3, 24, 768]`.
+La model card identifica el modelo como PARSeq-tiny, una red de reconocimiento de texto de tipo encoder-decoder. El pipeline espera una unica linea de texto como entrada, en orientacion horizontal; para texto vertical se rota la columna 90 grados en sentido antihorario antes de la inferencia, de modo que los caracteres quedan "tumbados", que es la orientacion con la que se entreno el modelo. La entrada es una imagen RGB redimensionada al tamano del modelo sin mantener el aspect ratio, escalada al rango -1..1 y en formato CHW con dimension de batch.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un modelo OCR). La model card indica que el modelo fue entrenado con caracteres rotados 90 grados en sentido antihorario para el caso de texto vertical, de modo que las columnas verticales deben rotarse antes de la inferencia. La puntuación de confianza se calcula como la media de la probabilidad softmax de los caracteres retenidos.
+Las tres variantes comparten red y difieren solo en la resolucion de entrada y la longitud maxima de linea: `parseq-tiny_30.onnx` con `[1, 3, 24, 256]` y hasta 30 caracteres; `parseq-tiny_50.onnx` con `[1, 3, 24, 384]` y hasta 50 caracteres; y `parseq-tiny_100.onnx` con `[1, 3, 24, 768]` y hasta 100 caracteres. La salida son logits crudos de forma `[1, count + 1, 7142]`, un vector por caracter, con argmax por fila y parada en el indice 0 (fin de texto). El diccionario de caracteres ocupa los indices 1..7141 y se distribuye en `PARSeq-tiny/onnx/dictionary.txt`. La puntuacion de confianza es la media de la probabilidad softmax de los caracteres conservados.
+
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto japonés en líneas horizontales y en bloques de texto vertical (tategaki).
-- Lectura de imágenes con texto vertical dividiéndolas en columnas por los huecos en blanco y procesándolas de derecha a izquierda.
-- Selección adaptativa de variante según la longitud de la línea: se recomienda empezar por la más corta y escalar a la siguiente cuando la relación ancho/alto supera el número de caracteres menos 5.
-- Salida con puntuación de confianza por línea (media de probabilidades softmax).
-- Inferencia en CPU o GPU mediante `onnxruntime` / `onnxruntime-gpu`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo puramente perceptivo de image-to-text.
-- Capacidad multilingüe limitada al japonés.
+- Reconocimiento de texto (OCR) en japones, tanto en lineas horizontales como en bloques verticales.
+- Deteccion de bloques de texto vertical: el ejemplo divide la imagen en columnas por los huecos en blanco y las lee de derecha a izquierda.
+- Seleccion automatica de variante segun la longitud de la linea: se empieza por la mas corta y se escala a la siguiente cuando la linea no cabe o el texto llena la capacidad.
+- Salida con puntuacion de confianza por caracter (media de probabilidades softmax).
+- Ejecucion en CPU o GPU mediante `onnxruntime` (con `onnxruntime-gpu` para GPU).
+- No se indica soporte de tool calling, agentes, razonamiento multi-paso ni otras modalidades (audio, vision general).
 
 ## Casos de uso
 
-- Digitalización de documentos japoneses escaneados: el modelo puede procesar páginas con texto horizontal y vertical, dividiendo bloques verticales en columnas y devolviendo cada línea con su confianza, lo que permite filtrar líneas de baja calidad para revisión manual.
-- Extracción de texto de manga y cómics japoneses: los bocadillos suelen contener texto vertical; la capacidad de rotar columnas y leerlas de derecha a izquierda encaja directamente con este flujo.
-- Procesamiento de formularios y facturas japonesas: al ser un modelo ONNX ligero (0,1 GB), puede desplegarse en servidores modestos o en el borde para extraer campos de texto de documentos administrativos.
-- Archivado y búsqueda de documentación histórica: permite indexar textos japoneses antiguos o digitalizados para motores de búsqueda internos, usando las puntuaciones de confianza para marcar fragmentos dudosos.
-- Integración en pipelines de accesibilidad: conversión de imágenes con texto japonés a texto plano para lectores de pantalla o traducción automática posterior.
-- Preprocesado para sistemas de traducción ja→es: el OCR actúa como primera etapa de un pipeline que alimenta el texto reconocido a un modelo de traducción, aprovechando la salida estructurada por líneas.
-- Automatización de la digitalización de carteles y señalética: al soportar texto vertical y horizontal en una sola pasada, es adecuado para fotos de carteles japoneses en aplicaciones móviles o de realidad aumentada.
+- Digitalizacion de documentos japoneses escaneados: el pipeline procesa lineas horizontales y bloques verticales, por lo que es adecuado para formularios, cartas y publicaciones con maquetacion japonesa tradicional.
+- Extraccion de texto de manga y comics: la lectura de columnas verticales de derecha a izquierda con separacion por huecos en blanco encaja con el formato de bocadillos y rotulos verticales.
+- OCR en aplicaciones de movil o escritorio: al distribuirse en ONNX y ejecutarse con `onnxruntime`, puede integrarse en apps nativas sin depender de frameworks de deep learning completos.
+- Procesamiento por lotes de archivos de imagen: el ejemplo `src/example.py` incluye preprocesado, inferencia y postprocesado, lo que facilita su incorporacion en scripts de conversion masiva.
+- Indexacion y busqueda de archivos escaneados: la salida con confianza por caracter permite filtrar lineas de baja calidad antes de alimentar un indice de busqueda.
+- Validacion de calidad de impresion o escaneo: las puntuaciones de confianza (en el ejemplo, valores cercanos a 0,99) sirven para detectar lineas mal escaneadas o rotadas incorrectamente.
+- Pipelines de accesibilidad: conversion de texto impreso japones a texto digital para lectores de pantalla o subtitulado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye un ejemplo cualitativo sobre la imagen `jp_vert_1.jpg`, con puntuaciones de confianza de 0,997674, 0,999972 y 0,999093 para las tres líneas reconocidas ("日本語の縦書きを文字", "認識できるかどうかの", "テスト。"), sin comparación con otros modelos ni métricas agregadas como precisión por carácter o tasa de error.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo muestra un ejemplo cualitativo con puntuaciones de confianza (0,997674, 0,999972 y 0,999093) sobre una imagen de prueba de texto vertical.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y la arquitectura tiny, la huella es muy reducida y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte CUDA para `onnxruntime-gpu`; una RTX 3060 o superior es más que suficiente. También puede ejecutarse en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en hardware de gama baja.
-- Opciones de despliegue: `onnxruntime` (CPU) y `onnxruntime-gpu` (GPU), con `opencv-python` y `numpy` como dependencias. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada. La model card advierte que `onnxruntime` emite numerosos avisos `ScatterND` al cargar los modelos, que el ejemplo silencia con `onnxruntime.set_default_logger_severity(3)`.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,2 GB, por lo que la huella en memoria de cada variante es pequena y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; al ser modelos ONNX de tamano reducido, cualquier GPU compatible con `onnxruntime-gpu` es suficiente. No se requiere A100 ni H100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna, y tambien en CPU.
+- Opciones de despliegue: `onnxruntime` (CPU) y `onnxruntime-gpu` (GPU), con seleccion de provider, hilos y opciones de memoria mediante el helper incluido (`src/helper.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Nota practica de la model card: `onnxruntime` emite numerosos avisos `ScatterND` al cargar estos modelos, que el ejemplo silencia con `onnxruntime.set_default_logger_severity(3)`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Formato | Licencia | Contexto/longitud |
-|---|---|---|---|---|---|
-| cimo001/ndl (PARSeq-tiny) | OCR image-to-text | japonés | ONNX | CC-BY-4.0 | hasta 100 caracteres por línea |
-| Tesseract (jpn) | OCR clásico | multilingüe (incl. japonés) | binario propio | Apache-2.0 | por página/bloque |
-| Manga OCR | OCR específico de manga | japonés | PyTorch | no disponible en esta ficha | por línea/bloque |
-| PaddleOCR (jpn) | OCR deep learning | multilingüe (incl. japonés) | varios | Apache-2.0 | por línea |
+No se dispone de datos comparativos en la informacion proporcionada. Como referencia estructural, el propio repositorio incluye tres variantes del mismo modelo (30, 50 y 100 caracteres) que actuan como alternativas entre si segun la longitud de linea:
 
-La comparación cuantitativa de rendimiento no está disponible. Frente a Tesseract y PaddleOCR, NDL destaca por su empaquetado ONNX ligero y su tratamiento explícito del texto vertical japonés; frente a Manga OCR, su ventaja es la portabilidad del formato ONNX y una licencia permisiva clara.
+| Variante | Entrada | Longitud maxima | Uso recomendado |
+|---|---|---|---|
+| parseq-tiny_30 | [1, 3, 24, 256] | 30 caracteres | Lineas cortas; primera opcion |
+| parseq-tiny_50 | [1, 3, 24, 384] | 50 caracteres | Lineas medianas |
+| parseq-tiny_100 | [1, 3, 24, 768] | 100 caracteres | Lineas largas |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en japonés; no reconoce otros idiomas ni escrituras latinas de forma fiable.
-- No se han publicado métricas de sesgo ni evaluaciones de robustez; el comportamiento ante ruido, baja resolución o fuentes atípicas es desconocido.
-- Riesgo de alucinación inherente a la decodificación autorregresiva: puede producir caracteres plausibles pero incorrectos en imágenes degradadas; conviene usar la puntuación de confianza para filtrar.
-- Limitación de longitud: cada variante está acotada a 30, 50 o 100 caracteres por línea; líneas más largas requieren segmentación previa.
-- El texto vertical debe rotarse 90 grados en sentido antihorario antes de la inferencia, tal como fue entrenado el modelo.
-- Los avisos `ScatterND` de `onnxruntime` pueden confundir en producción si no se silencian adecuadamente.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución al autor y al proyecto base `ndl-lab`.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validación muy limitado, sin garantías de mantenimiento.
-- No hay información sobre parámetros totales ni sobre el proceso de entrenamiento, lo que dificulta evaluar su robustez frente a alternativas consolidadas.
+- Solo soporta japones; no hay evidencia de rendimiento en otros idiomas.
+- Entrada restringida a una unica linea de texto por inferencia; los bloques verticales requieren el troceado en columnas que implementa el ejemplo.
+- El texto vertical debe rotarse 90 grados en sentido antihorario antes de la inferencia, ya que el modelo se entreno con caracteres en esa orientacion.
+- El redimensionado no conserva el aspect ratio, lo que puede distorsionar lineas con proporciones extremas.
+- La seleccion de variante es heuristica (relacion ancho/alto frente al numero de caracteres menos 5) y puede requerir ajuste en casos limite.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; es obligatorio acreditar al autor.
+- Riesgo de alucinacion en OCR: el modelo puede producir caracteres plausibles en imagenes degradadas; conviene usar la puntuacion de confianza como filtro.
+- Los avisos `ScatterND` de `onnxruntime` al cargar los modelos son esperados y no indican un fallo.
+- No se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluaciones formales, lo que limita la evaluacion de riesgos en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cimo001/ndl
-- Imagen de prueba (jp_vert_1.jpg): https://github.com/cimo/One_workspace/blob/main/file/test/language/jp_vert_1.jpg
-- Repositorio del autor en GitHub: https://github.com/cimo/One_workspace
-- Proyecto base: `ndl-lab` (referenciado en la model card, sin URL directa disponible)
+- Imagen de prueba (texto vertical japones): https://github.com/cimo/One_workspace/blob/main/file/test/language/jp_vert_1.jpg
+- Repositorio de workspace del autor: https://github.com/cimo/One_workspace

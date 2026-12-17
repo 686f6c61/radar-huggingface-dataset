@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Synaptics/gemma-3-270-GPTQ-int4-it-torq",
+  "slug": "synaptics-gemma-3-270-gptq-int4-it-torq",
+  "author": "Synaptics",
+  "url": "https://huggingface.co/Synaptics/gemma-3-270-GPTQ-int4-it-torq",
+  "created_at": "2026-08-07T21:40:44.000Z",
+  "updated_at": "2026-12-16T22:33:03.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "torq",
+  "languages": [],
+  "tags": [
+    "torq",
+    "safetensors",
+    "gemma3_text",
+    "Large Language Model",
+    "Astra SL",
+    "SL2600",
+    "MPU",
+    "base_model:Synaptics/gemma-3-270m-it",
+    "base_model:quantized:Synaptics/gemma-3-270m-it",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 74,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1245710340,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "Synaptics/gemma-3-270m-it, google/gemma-3-270m-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home | Synaptics",
+      "url": "https://www.synaptics.com/",
+      "snippet": "Jul 29, 2026 · Connecting Synaptics' portfolio of wireless solutions are optimized for IoT and delivers high-performance, power …"
+    },
+    {
+      "title": "Télécharger Synaptics Touchpad Driver (gratuit) Windows - Clubic",
+      "url": "https://www.clubic.com/telecharger-fiche587623-synaptics-touchpad-driver.html",
+      "snippet": "Nov 23, 2026 · Téléchargez Synaptics TouchPad Driver, le pilote pour pavé tactile sur PC portable, avec gestion des gestes et des …"
+    },
+    {
+      "title": "Windows Driver Downloads for Downloads Section | Synaptics",
+      "url": "https://www.synaptics.com/products/displaylink-graphics/downloads/windows",
+      "snippet": "Sep 4, 2026 · WindowsmacOSAndroidChrome OSUbuntu Windows Driver Downloads Here you can download drivers for …"
+    },
+    {
+      "title": "Synaptics - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Synaptics",
+      "snippet": "Synaptics, Inc. is an American technologies and computer-to-human interface devices development company based in San Jose, …"
+    },
+    {
+      "title": "Synaptics Touchpad Firmware for Windows 11 (Version 21H2 or later), …",
+      "url": "https://support.lenovo.com/fr/fr/downloads/ds557452-synaptics-touchpad-firmware-for-windows-11-version-21h2-or-later-10-version-1809-or-later-thinkpad",
+      "snippet": "Options Synaptics Touchpad Firmware for Windows 11 (Version 21H2 or later), 10 (Version 1809 or later) - ThinkPad 1.437 MB …"
+    }
+  ]
+}

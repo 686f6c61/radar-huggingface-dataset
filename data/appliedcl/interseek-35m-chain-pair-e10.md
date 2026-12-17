@@ -2,94 +2,91 @@
 
 ## Resumen
 
-InterSeek 35M Chain-Pair E10 es un modelo de prediccion de interacciones proteina-proteina (PPI) desarrollado por appliedCL. Se trata de un ajuste fino supervisado del backbone ESM-2 de 35 millones de parametros (especificamente `facebook/esm2_t12_35M_UR50D`), al que se le anade una cabeza de interaccion especifica que combina representaciones de ambas cadenas para emitir una puntuacion binaria de interaccion. El modelo resuelve el problema de determinar, a partir unicamente de las secuencias de aminoacidos, si dos proteinas interactuan fisicamente.
+InterSeek 35M es un modelo de predicción binaria de interacciones proteína-proteína (PPI) desarrollado por appliedCL. Se trata de un ajuste fino supervisado de ESM-2 35M (`facebook/esm2_t12_35M_UR50D`) al que se le añade una cabeza de interacción de tipo chain-pair de 128 unidades, entrenada sobre pares de proteínas del conjunto Bernett/HIPPIE. El modelo recibe las secuencias de aminoácidos de dos proteínas y devuelve una puntuación sigmoide que indica la probabilidad estimada de interacción.
 
-La arquitectura parte de un transformer ESM-2 de 12 capas con tamano oculto 480 y 20 cabezas de atencion. La cabeza de interaccion, de 128 unidades y dropout 0.1, fusiona la representacion CLS con la diferencia absoluta y el producto elemento a elemento de las representaciones medias de cada cadena. Las puntuaciones se agregan por ventana de secuencia en ambos ordenes y se promedian antes de aplicar una sigmoide.
-
-Su relevancia radica en que ofrece una alternativa compacta (33,5 millones de parametros, repo de 0,1 GB) para cribado de PPI a gran escala, con licencia MIT y pesos en safetensors. El checkpoint liberado corresponde a la actualizacion 4.064 de 10.160, seleccionado por AUROC de validacion sobre el conjunto Intra0.
+Con 33,5 millones de parámetros y un tamaño de repositorio de 0,1 GB, es un modelo ligero pensado para ejecutarse en CPU o GPU de consumo. Su relevancia radica en que permite cribar pares de proteínas a escala genómica sin necesidad de infraestructura pesada, algo útil en bioinformática, descubrimiento de fármacos y análisis de interactomas. El checkpoint seleccionado corresponde a la actualización 4.064 de 10.160, elegido por AUROC de validación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ESM-2 (transformer) de 12 capas + cabeza de interaccion chain-pair |
+| Arquitectura | Transformer ESM-2 (12 capas, hidden size 480, 20 cabezas de atención) con cabeza de interacción chain-pair de 128 unidades y dropout 0,1 |
 | Parametros totales | 33.521.567 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens empaquetados; hasta dos ventanas seleccionadas por orden de secuencia |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precision completa) |
-| Idiomas soportados | no aplica (modelo de secuencias de proteinas, no de lenguaje natural) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens empaquetados, hasta dos ventanas seleccionadas por orden de secuencia |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, precisión automática seleccionable en inferencia) |
+| Idiomas soportados | no disponible (modelo de secuencias de aminoácidos, no de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`) + `config.json` |
+| Formato de pesos | safetensors (`model.safetensors`) con `config.json` asociado |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre el backbone ESM-2 `esm2_t12_35M_UR50D`: 12 capas de transformer con tamano oculto 480 y 20 cabezas de atencion, preentrenado por Meta en secuencias de proteinas. Sobre este backbone se anade una cabeza de interaccion chain-pair de 128 unidades con dropout 0.1. La cabeza combina la representacion CLS con la diferencia absoluta y el producto elemento a elemento de las representaciones medias de ambas cadenas. El modelo puntua cada par en ambos ordenes de secuencia, agrega las puntuaciones de ventanas seleccionadas por orden, las promedia y aplica una sigmoide.
+El modelo parte del backbone ESM-2 de 12 capas con dimensión oculta 480 y 20 cabezas de atención, preentrenado por Meta (Lin et al., 2023) mediante modelado de lenguaje enmascarado sobre secuencias de proteínas. Sobre ese backbone, appliedCL añade una cabeza de interacción chain-pair que combina la representación CLS con la diferencia absoluta y el producto elemento a elemento de las representaciones medias de cada cadena. Las puntuaciones de las ventanas seleccionadas se agrupan por orden, se promedian entre ambos órdenes de la pareja y se pasan por una sigmoide.
 
-El entrenamiento consistio en un ajuste fino supervisado con modelado de lenguaje enmascarado (MLM), sobre 129.976 pares del conjunto Bernett/HIPPIE Intra1, con 59.260 pares de validacion Intra0. El checkpoint liberado es la actualizacion 4.064 de 10.160, seleccionada por AUROC de validacion. El conjunto de test humano Intra2 se evaluo despues de la seleccion del checkpoint, sin usarse para elegir el modelo ni el umbral.
+El ajuste fino se realizó de forma supervisada con modelado de lenguaje enmascarado sobre 129.976 pares de entrenamiento del conjunto Bernett/HIPPIE Intra1, con 59.260 pares de validación Intra0. El protocolo de entrenamiento, la revisión del modelo base y la procedencia del checkpoint quedan registrados en `config.json`. No se menciona uso de RLHF ni DPO; el entrenamiento es supervisado con la tarea auxiliar de MLM.
 
 ## Capacidades
 
-- Prediccion binaria de interaccion proteina-proteina a partir de secuencias de aminoacidos.
-- Puntuacion simetrica: evalua el par en ambos ordenes de secuencia y promedia.
-- Agregacion por ventanas de secuencia para proteinas de hasta 1.024 tokens empaquetados.
-- Salida de una puntuacion sigmoide por par (no calibrada como probabilidad de union fisica).
-- Integracion con PyTorch 2.3+ y Transformers 4.46-5.x mediante el paquete `interseek`.
-- No soporta tool calling, agentes, vision, audio ni generacion de texto libre.
-- No es un modelo de lenguaje enmascarado autonomo: es un checkpoint especifico de interaccion.
+- Predicción binaria de interacción proteína-proteína a partir de secuencias de aminoácidos.
+- Puntuación en ambos órdenes de la pareja (A-B y B-A) con agregación posterior.
+- Manejo de proteínas largas mediante empaquetado de hasta 1.024 tokens y selección de hasta dos ventanas por orden.
+- Inferencia en CPU o GPU con selección automática de dispositivo y precisión.
+- Integración con el paquete `interseek` (versión 0.4.0) mediante `PairModel`, `PairBatcher` y `predict`.
+- No soporta tool calling, agentes, visión, audio ni generación de texto libre; es un modelo especializado de scoring.
 
 ## Casos de uso
 
-- Cribado de interactomas a gran escala: dado un conjunto de pares candidatos, el modelo puntua cada par de secuencias para priorizar experimentos de validacion, aprovechando su tamano reducido para procesar miles de pares por GPU.
-- Priorizacion en estudios de biologia de sistemas: filtrar pares de proteinas de un organismo antes de ensayos de co-inmunoprecipitacion, usando la puntuacion sigmoide como ranking.
-- Analisis de redes de interaccion en pipelines bioinformaticos: integrar el modelo en flujos de Python que consuman secuencias FASTA y generen matrices de adyacencia ponderadas.
-- Investigacion de mecanismos de union: comparar puntuaciones entre variantes de una misma proteina para identificar regiones que alteran la probabilidad de interaccion predicha.
-- Docencia y prototipado en bioinformatica: por su tamano (0,1 GB) y licencia MIT, sirve como ejemplo reproducible de ajuste fino de ESM-2 para tareas de PPI.
-- Despliegue en entornos con recursos limitados: el modelo cabe en una GPU consumer y permite inferencia en CPU con precision completa, adecuado para laboratorios sin clúster dedicado.
-- Generacion de candidatos para validacion experimental: combinar sus puntuaciones con heuristicas estructurales para seleccionar pares a testear por yeast two-hybrid o similares.
+- Cribado de interactomas a gran escala: el modelo puede puntuar cientos de miles de pares proteína-proteína en CPU o GPU de consumo gracias a sus 33,5 M de parámetros, permitiendo priorizar candidatos antes de validación experimental.
+- Priorización en descubrimiento de fármacos: dado un conjunto de proteínas diana y ligandos proteicos, el modelo ordena los pares por puntuación sigmoide para centrar los ensayos de laboratorio en las hipótesis más prometedoras.
+- Análisis de redes de interacción en datos de proteómica: integrado en pipelines de bioinformática, puede anotar pares detectados por espectrometría de masas o co-inmunoprecipitación con una probabilidad estimada de interacción física.
+- Filtrado previo en estudios de mutagénesis: al evaluar variantes de una proteína frente a su pareja conocida, el modelo permite detectar mutaciones que alteran la puntuación de interacción y priorizar experimentos.
+- Docencia y prototipado en bioinformática: su licencia MIT y su tamaño reducido lo hacen adecuado para demostraciones reproducibles de PPI con el paquete `interseek` en entornos sin GPU.
+- Validación cruzada de predicciones estructurales: como señal complementaria a métodos de docking o AlphaFold-Multimer, la puntuación del modelo puede usarse para descartar pares con baja probabilidad antes de ejecutar predicciones estructurales costosas.
+- Análisis de especificidad de anticuerpos o receptores: evaluando pares antígeno-anticuerpo o ligando-receptor con ventanas seleccionadas, se obtiene una señal rápida de interacción potencial.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluacion | Pares | AUROC | Average precision (AP) | MCC |
-|---|---:|---:|---:|---:|
-| Bernett human Intra2 test | 52.048 | 0.7060 | 0.7001 | 0.2816 (umbral de validacion) / 0.2887 (umbral 0.5) |
+| Conjunto de evaluacion | Pares | AUROC | Average precision (AP) |
+|---|---:|---:|---:|
+| Bernett human Intra2 | 52.048 | 0,7060 | 0,7001 |
 
-Resultados de una sola semilla. AP calculada con scikit-learn. El conjunto Intra2 no se uso para seleccionar el modelo ni el umbral.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (33,5 M de parametros, checkpoint de 0,1 GB); el consumo real dependera del tamano del lote y de las secuencias empaquetadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo pero validas.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en CPU.
-- Opciones de despliegue: PyTorch + Transformers con el paquete `interseek` (metodo documentado); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (33,5 M de parámetros equivalen a ~134 MB de pesos); en fp16/bf16, en torno a 70 MB de pesos más activaciones.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona en RTX 4090, A100, H100 y también en GPUs integradas modestas.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU. El ejemplo de la model card usa `--device cpu`.
+- Opciones de despliegue: paquete `interseek` (0.4.0) con PyTorch 2.3-2.x y Transformers 4.46-5.x; descarga vía `huggingface_hub` y carga con `safetensors`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje generativo.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| InterSeek 35M Chain-Pair E10 | 33,5 M | 1.024 tokens empaquetados | PPI binaria | MIT | Hugging Face |
-| ESM-2 35M (`esm2_t12_35M_UR50D`) | ~35 M | ~1.024 tokens | MLM de proteinas (representaciones) | MIT | Hugging Face |
-| ESM-2 650M | ~650 M | ~1.024 tokens | MLM de proteinas | MIT | Hugging Face |
+|---|---:|---|---|---|---|
+| InterSeek 35M (este) | 33,5 M | 1.024 tokens empaquetados | PPI binaria | MIT | Hugging Face |
+| ESM-2 35M (`facebook/esm2_t12_35M_UR50D`) | ~35 M | 1.024 tokens | MLM de proteínas (base) | MIT | Hugging Face |
+| ESM-2 150M | ~150 M | 1.024 tokens | MLM de proteínas (base) | MIT | Hugging Face |
+| ESM-2 650M | ~650 M | 1.024 tokens | MLM de proteínas (base) | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos PPI comparables en la informacion proporcionada; la comparativa se limita a tamano, contexto, licencia y disponibilidad.
+No se dispone de datos de benchmarks comparativos frente a otros modelos específicos de PPI en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El benchmark emplea pares positivos y negativos muestreados y no establece union experimental.
-- Las puntuaciones no son probabilidades calibradas de union fisica.
-- El modelo evalua un numero acotado de ventanas de secuencia, por lo que regiones de proteinas largas pueden no observarse.
-- Resultados de una sola semilla; no se establece mejora sobre metodos comparables.
-- No es un checkpoint ESM de MLM autonomo: solo sirve para la tarea de interaccion.
-- No dispone de datos de sesgo, robustez ni evaluacion multilingue (no aplica).
-- Licencia MIT permite uso comercial, pero el autor no garantiza idoneidad para produccion clinica o diagnostico.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- Las puntuaciones no son probabilidades calibradas de unión física; el propio autor advierte que no debe interpretarse la sigmoide como probabilidad calibrada.
+- El benchmark utiliza pares positivos y negativos muestreados y no establece unión experimental.
+- El modelo evalúa un número acotado de ventanas de secuencia, por lo que regiones de proteínas largas pueden no ser observadas.
+- Los resultados provienen de una única semilla de entrenamiento y no establecen una mejora sobre métodos emparejados.
+- No es un checkpoint autónomo de ESM para modelado de lenguaje enmascarado: requiere la cabeza y el paquete `interseek` para funcionar.
+- Riesgo de sesgo derivado del conjunto de entrenamiento (Bernett/HIPPIE Intra1, mayoritariamente humano); el rendimiento en otras especies o tipos de interacción no está caracterizado.
+- Alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos en pares con baja homología con el conjunto de entrenamiento.
+- Licencia MIT: permite uso comercial sin restricciones adicionales, manteniendo la atribución correspondiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/appliedCL/interseek-35m-chain-pair-e10
 - Modelo base ESM-2 35M: https://huggingface.co/facebook/esm2_t12_35M_UR50D
-- Repositorio del paquete interseek: https://github.com/appliedCL/interseek
-- Protocolo de evaluacion: https://github.com/appliedCL/interseek/blob/main/docs/35m/evaluation.md
-- Paper ESM-2 (Lin et al., Science 2023): https://doi.org/10.1126/science.ade2574
+- Repositorio del paquete InterSeek: https://github.com/appliedCL/interseek
+- Artículo ESM-2 (Lin et al., Science 2023): https://doi.org/10.1126/science.ade2574
 - Benchmark Bernett et al.: https://doi.org/10.1093/bib/bbae076
 - Secuencias corregidas (Figshare v4): https://doi.org/10.6084/m9.figshare.21591618.v4

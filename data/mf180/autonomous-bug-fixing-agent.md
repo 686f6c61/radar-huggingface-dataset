@@ -2,103 +2,97 @@
 
 ## Resumen
 
-`MF180/autonomous-bug-fixing-agent` no es un modelo de lenguaje en sentido estricto, sino un repositorio publicado en Hugging Face que contiene una aplicación de agente autónomo para la corrección de errores en Python. El agente está orquestado con LangGraph y utiliza como motor de inferencia el modelo `openai/gpt-oss-120b` servido a través de la API de Groq. El repositorio incluye el código fuente del agente, la especificación de arquitectura (SPEC.md), la interfaz web en Streamlit, las herramientas de sandbox y los scripts de despliegue en AWS.
+MF180/autonomous-bug-fixing-agent es un agente autonomo de correccion de errores en Python publicado por el usuario MF180 en Hugging Face, distribuido como repositorio de tipo `smolagents` y no como un modelo de pesos. No es, por tanto, un modelo de lenguaje entrenado con parametros propios: es una aplicacion de agente que orquesta modelos LLM de terceros (Groq, Amazon Bedrock y Hugging Face Inference Router) para detectar, diagnosticar y proponer parches sobre codigo Python con errores.
 
-El flujo de trabajo del agente parte de un issue de GitHub o un informe de error: inspecciona el repositorio, escribe un test de reproducción con `pytest`, lo ejecuta en un sandbox aislado, propone parches mediante búsqueda y reemplazo, itera hasta un máximo de 8 intentos y se detiene en una compuerta de aprobación humana antes de hacer commit o exportar el parche. La relevancia actual reside en su enfoque de agente con human-in-the-loop y aislamiento de ejecución, aunque el repositorio no contiene pesos de modelo propios.
+El proyecto resuelve el problema de automatizar el ciclo de depuracion: recibe un fallo, ejecuta el codigo en un entorno aislado (sandbox), itera sobre hipotesis de causa raiz y genera un parche candidato, con un punto de aprobacion humana (Human-in-the-Loop) antes de aplicar cambios. Soporta dos frameworks de orquestacion, LangGraph y smolagents, lo que permite integrarlo tanto en grafos de estado complejos como en pipelines ligeros de agentes.
 
-La ficha técnica se ve limitada porque la model card no aporta datos sobre parámetros, contexto, licencia ni idiomas del componente de IA subyacente; el modelo real utilizado es `openai/gpt-oss-120b`, cuyas especificaciones no se detallan en la información proporcionada.
+Su relevancia actual es la de un ejemplo practico de arquitectura de agente para ingenieria de software, con despliegue de referencia sobre AWS Free Tier (12 servicios, incluidos EC2, Lambda, DynamoDB, S3, CloudFront, SNS, Polly, CloudWatch, RDS, SSM, IAM y Budgets) y un dataset propio de benchmarks de evaluacion. La ficha se centra en describir el agente; los datos de arquitectura, parametros y contexto no aplican porque el artefacto no contiene un modelo entrenado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Agente LangGraph con máquina de estados y LLM externo (`openai/gpt-oss-120b` vía Groq) |
-| Parámetros totales | no disponible (el repositorio no contiene pesos; el LLM subyacente es `openai/gpt-oss-120b`) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona un límite de 8K tokens/minuto del tier gratuito de Groq, no la ventana de contexto del modelo) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no aplica (repositorio de código; no se distribuyen pesos) |
+| Arquitectura | No aplica: agente orquestado sobre LLMs externos (LangGraph y smolagents); no incluye pesos de modelo |
+| Parametros totales | No disponible (no es un modelo de parametros propios) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende del LLM subyacente elegido en Groq, Amazon Bedrock o HF Inference Router) |
+| Tipos de cuantizacion | No disponible (depende del proveedor de inferencia) |
+| Idiomas soportados | No disponible; la documentacion y las tareas descritas son en ingles y el dominio es codigo Python |
+| Licencia | MIT |
+| Formato de pesos | No aplica: repositorio de codigo y configuracion (libreria `smolagents`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio implementa un agente autónomo sobre LangGraph, con un estado explícito definido como `TypedDict` y sub-modelos Pydantic v2. El grafo incluye nodos para la ingesta del issue, la inspección del repositorio, la escritura del test de reproducción, la ejecución del test, la propuesta de parche, la aplicación del parche, la ejecución de la suite de tests, el análisis de fallos y la compuerta de aprobación humana. Los enrutadores condicionales son funciones puras y el checkpointing se realiza con `MemorySaver` o `PostgresSaver`.
+El artefacto no es un modelo entrenado, sino un sistema de agentes. La orquestacion se puede realizar con LangGraph (grafo de estados con nodos de planificacion, ejecucion y verificacion) o con Hugging Face smolagents (agentes basados en herramientas). El enrutado de LLM es multi-nube: Groq para inferencia de baja latencia, Amazon Bedrock para modelos gestionados en AWS y Hugging Face Inference Router como alternativa. La ejecucion del codigo se realiza en un sandbox aislado, y el flujo incorpora aprobacion humana antes de aplicar parches.
 
-El motor de inferencia es `openai/gpt-oss-120b` a través de la API de Groq, con salidas JSON estructuradas y validación automática con reparación. Se aplican guardarraíles para el tier gratuito de Groq: retroceso exponencial con `tenacity` ante errores 429, un límite duro de 8 iteraciones de corrección (`RunBudget`), poda activa del contexto mediante `summarize_past_attempts` y truncado de la cola de las salidas del sandbox para mantenerse por debajo de los 8K tokens por minuto. No se detalla el entrenamiento del LLM subyacente ni datos de RLHF o DPO en la información disponible.
-
-El aislamiento de ejecución se implementa con un sandbox conectable: `DockerSandbox` (contenedor sin privilegios, usuario no root, `cap_drop=["ALL"]`, límites de memoria/CPU/PID y red deshabilitada) y `LocalSandbox` (subproceso de reserva con limpieza de secretos del entorno y terminación del árbol de procesos por tiempo de espera). El espacio de trabajo está confinado por ruta sobre una copia aislada (`base/` + `work/`), de modo que el repositorio objetivo no se modifica hasta la aprobación.
+No hay datos de entrenamiento, tokens procesados, dataset de preentrenamiento ni fases de RLHF o DPO, porque el agente no entrena modelos propios. La innovacion tecnica destacable es la combinacion de orquestacion dual (LangGraph y smolagents), enrutado multi-proveedor con conmutacion entre nubes y un stack de despliegue de referencia sobre AWS Free Tier con 12 servicios. El autor publica ademas un dataset de benchmarks (`MF180/bugfix-agent-benchmarks`) para evaluar el comportamiento del agente en tareas de correccion de bugs.
 
 ## Capacidades
 
-- Generación de tests de reproducción en `pytest` a partir de un issue o informe de error.
-- Inspección de repositorios Python y propuesta de parches mediante búsqueda y reemplazo de código.
-- Ejecución de tests en sandbox aislado (Docker o subproceso local) con captura de salida.
-- Iteración autónoma de corrección con análisis de fallos y hasta 8 intentos.
-- Compuerta de aprobación humana (`human_approval`) con reanudación desde `langgraph.types.interrupt()`; el commit o PR solo es alcanzable tras la aprobación.
-- Auditoría de repositorios a partir de una única URL de GitHub, con clonado superficial.
-- Generación de informes PDF de auditoría y corrección con diff antes/después y telemetría en vivo.
-- Integración con la API REST de GitHub y Git para commit y creación de PR.
-- Salidas JSON estructuradas con validación y reparación automática.
-- Interfaz web en Streamlit con modo de agente en vivo o demo guionizada sin llamadas a API.
-- No se documentan capacidades de visión, audio, tool calling genérico ni multilingüismo más allá de lo que ofrezca el LLM subyacente.
+- Deteccion y diagnostico de errores en codigo Python dentro de un flujo autonomo.
+- Generacion de parches candidatos y verificacion en sandbox aislado.
+- Orquestacion multi-paso con LangGraph y con smolagents.
+- Enrutado de LLM entre Groq, Amazon Bedrock y Hugging Face Inference Router.
+- Human-in-the-Loop: aprobacion humana antes de aplicar cambios.
+- Ejecucion de codigo en entorno aislado para validar hipotesis y parches.
+- Integracion con servicios AWS del stack de referencia (EC2, Lambda, DynamoDB, S3, CloudFront, SNS, Polly, CloudWatch, RDS, SSM, IAM, Budgets).
+- Soporte de tool calling y uso de herramientas a traves de los frameworks de agentes.
+- Capacidades multilingues: no disponibles de forma explicita; el dominio es Python y la documentacion esta en ingles.
 
 ## Casos de uso
 
-- Corrección automatizada de issues en repositorios Python: el agente ingiere el issue, escribe un test que falla, propone un parche y lo valida ejecutando la suite en un sandbox Docker aislado, lo que permite delegar tareas de mantenimiento repetitivas con revisión humana final.
-- Auditoría de seguridad y calidad de un repositorio a partir de su URL: el flujo de auditoría de URL única escanea todos los ficheros en busca de defectos, muestra un diff antes/después y genera un informe PDF imprimible, útil para revisiones previas a una release.
-- Integración en pipelines de CI/CD: el agente puede ejecutarse tras un fallo de tests para generar un parche candidato y un test de reproducción, que se revisan antes de fusionarse mediante la compuerta de aprobación.
-- Formación y revisión de código: el modo demo guionizado permite mostrar el ciclo completo de reproducción, parche y validación sin consumir API, adecuado para talleres y sesiones de revisión.
-- Gestión de PRs asistida: tras la aprobación humana, el nodo `commit_and_pr` usa la API REST de GitHub para crear la rama y el PR con el parche validado.
-- Despliegue en infraestructura de bajo coste: los scripts de `deploy/` aprovisionan una instancia EC2 con Docker, CloudFront para HTTPS, S3, DynamoDB y Lambda, lo que permite operar el agente en el tier gratuito de AWS.
-- Experimentación con orquestación de agentes: el estado tipado, los enrutadores condicionales puros y el checkpointing con `PostgresSaver` sirven como referencia para construir agentes con human-in-the-loop en LangGraph.
+- Triaje automatico de incidencias en produccion: el agente recibe un traceback o un fallo de test, ejecuta el codigo en sandbox, aisla la causa raiz y propone un parche que un ingeniero revisa antes de aplicarlo.
+- Correccion de tests fallidos en CI/CD: se integra como paso previo al merge, ejecuta la suite, identifica el test roto y genera un cambio candidato con aprobacion humana.
+- Mantenimiento de repositorios heredados: ante errores recurrentes en codigo Python sin cobertura, el agente reproduce el fallo, localiza la funcion afectada y sugiere la correccion.
+- Asistente de guardia (on-call): conectado a alertas de CloudWatch y SNS, el agente arranca el diagnostico automaticamente y entrega un informe con hipotesis y parche propuesto.
+- Evaluacion de agentes de codigo: el dataset `bugfix-agent-benchmarks` permite medir tasas de exito de distintos LLM y estrategias de orquestacion sobre tareas de correccion de bugs.
+- Despliegue de referencia en AWS: el stack de 12 servicios sirve como plantilla para montar un agente de depuracion con HTTPS via CloudFront, persistencia en DynamoDB y RDS, y control de costes con Budgets.
+- Prototipado rapido con smolagents: al estar empaquetado como libreria `smolagents`, se puede instalar y ejecutar en local para experimentar con distintos proveedores de LLM sin reescribir el flujo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor referencia un dataset propio (`MF180/bugfix-agent-benchmarks`) para evaluar el agente, pero no se incluyen metricas numericas en la model card ni en los metadatos proporcionados.
 
 ## Requisitos de hardware
 
-- El repositorio no requiere GPU local para el LLM: la inferencia se delega a la API de Groq (`openai/gpt-oss-120b`).
-- Para el sandbox Docker se recomienda una máquina con daemon Docker operativo; los límites de memoria, CPU y PID son configurables en `DockerSandbox`.
-- En ausencia de Docker (por ejemplo, Streamlit Community Cloud), `LocalSandbox` ejecuta los tests como subproceso con limpieza de secretos y terminación por tiempo de espera.
-- El despliegue de referencia usa una instancia EC2 del tier gratuito de AWS con Docker, más CloudFront, S3, DynamoDB y Lambda.
-- No se documentan latencia ni throughput; el rendimiento está acotado por el límite de 8K tokens por minuto del tier gratuito de Groq y por el límite de 8 iteraciones de corrección.
-- Opciones de despliegue documentadas: Streamlit local (`streamlit run src/ui/streamlit_app.py`), Streamlit Community Cloud, Docker (`Dockerfile`, `docker-compose.yml`) y AWS vía los scripts de `deploy/`.
+- VRAM: no aplica para el agente en si; la inferencia la realizan los LLM remotos de Groq, Amazon Bedrock o HF Inference Router. Los requisitos de VRAM dependen del modelo subyacente elegido y no estan documentados.
+- GPU recomendadas: no disponibles; el agente puede ejecutarse en CPU porque delega la inferencia en la nube.
+- GPU de consumo: no aplica al agente; solo relevante si se sustituye el enrutado remoto por un modelo local, caso no documentado.
+- Opciones de despliegue: ejecucion local del codigo Python con `smolagents` o LangGraph; despliegue de referencia en AWS Free Tier (EC2, Lambda, CloudFront, S3, DynamoDB, RDS, SNS, Polly, CloudWatch, SSM, IAM, Budgets).
+- Latencia y throughput: no disponibles; dependen del proveedor de LLM y de la red.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Motor LLM | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MF180/autonomous-bug-fixing-agent | Agente de corrección de bugs en Python | `openai/gpt-oss-120b` vía Groq | no disponible | no disponible | Hugging Face, demo en Streamlit Cloud y AWS |
-| SWE-agent | Agente de resolución de issues | Configurable | no disponible | no disponible | Open source |
-| Aider | Asistente de edición de código en terminal | Configurable | no disponible | no disponible | Open source |
-| OpenHands | Agente de desarrollo autónomo | Configurable | no disponible | no disponible | Open source |
+| Aspecto | MF180/autonomous-bug-fixing-agent | Agentes de codigo genericos (p. ej. SWE-agent) | Frameworks de agentes (LangGraph, smolagents) |
+|---|---|---|---|
+| Tipo de artefacto | Agente de correccion de bugs empaquetado | Agente de investigacion de codigo | Framework de orquestacion |
+| Parametros propios | No aplica | No aplica | No aplica |
+| Contexto | Depende del LLM subyacente | Depende del LLM subyacente | Depende del LLM subyacente |
+| Licencia | MIT | Variable segun proyecto | MIT (smolagents) |
+| Enrutado multi-LLM | Si (Groq, Bedrock, HF Router) | No documentado | Si, via configuracion |
+| Human-in-the-Loop | Si | Variable | Si, por diseno |
+| Despliegue AWS de referencia | Si (12 servicios) | No documentado | No documentado |
+| Benchmarks publicados | Dataset propio, sin metricas en la ficha | Si, en literatura | No aplica |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparativa se limita a la categoría funcional y a la disponibilidad.
+La comparativa con proyectos concretos no esta disponible en la informacion proporcionada; las filas de alternativas se basan en caracteristicas generales conocidas de la categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo; depende por completo de la API externa de Groq y de la disponibilidad de `openai/gpt-oss-120b`.
-- La licencia no está declarada en la información disponible, lo que impide confirmar si el uso comercial está permitido.
-- El límite de 8K tokens por minuto del tier gratuito de Groq restringe el tamaño de los contextos y obliga a podar el historial y truncar salidas del sandbox.
-- El límite duro de 8 iteraciones de corrección puede ser insuficiente para bugs complejos o que requieran cambios en múltiples ficheros.
-- El sandbox local (`LocalSandbox`) ofrece un aislamiento menor que Docker; en entornos sin daemon Docker el riesgo de ejecución de código no confiable aumenta.
-- El agente puede generar parches incorrectos o tests de reproducción que no capturen el fallo real; la compuerta de aprobación humana es obligatoria antes de cualquier commit.
-- Riesgo de alucinación inherente al LLM subyacente en la interpretación del issue y en la propuesta de parches.
-- No se documentan sesgos, cobertura idiomática ni comportamiento multilingüe del agente.
-- La demo pública en AWS y Streamlit Cloud expone una instancia operativa; su disponibilidad y seguridad no están garantizadas para uso en producción.
+- No es un modelo de lenguaje: no tiene pesos, parametros ni contexto propios; su rendimiento depende por completo del LLM configurado.
+- Sin metricas publicadas: no hay tasas de exito, latencia ni coste documentados en la ficha.
+- Dominio restringido a Python y a tareas de correccion de bugs; no se documenta soporte para otros lenguajes.
+- Riesgo de alucinacion heredado del LLM subyacente, especialmente en la localizacion de causa raiz y en la generacion de parches.
+- El sandbox aislado reduce el riesgo de ejecucion de codigo malicioso, pero no se detalla el mecanismo de aislamiento ni sus garantias.
+- El despliegue de referencia usa AWS Free Tier, con limites de recursos y cuotas que pueden afectar a cargas reales.
+- Dependencia de proveedores externos (Groq, Amazon Bedrock, HF Router): cambios de API, cuotas o precios afectan directamente al agente.
+- La licencia MIT permite uso comercial, pero las condiciones de los LLM subyacentes y de los servicios AWS son independientes y deben revisarse.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: proyecto reciente, sin validacion comunitaria amplia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MF180/autonomous-bug-fixing-agent
-- Demo en Streamlit Cloud: https://autonomous-bug-fixing-agent.streamlit.app
-- Demo en AWS CloudFront: https://d3gctx9v0f6g4u.cloudfront.net
-- Demo en AWS (IP directa): http://98.89.45.201
-- Especificación de arquitectura: SPEC.md en el repositorio
-- Código del agente: `src/agent/` (state.py, llm.py, prompts.py, nodes.py, graph.py)
-- Sandbox: `src/sandbox/` (base.py, docker_runner.py, local_runner.py, factory.py, Dockerfile)
-- Herramientas: `src/tools/` (file_tools.py, git_tools.py)
-- Interfaz y informes: `src/ui/` (streamlit_app.py, mock_graph.py, report_pdf.py)
-- Scripts de despliegue: `deploy/` (cloudshell_deploy.sh, ec2_userdata.sh)
-- Repositorio de código referenciado en los scripts: https://github.com/farazmalik180/autonomous-bug-fixing-agent
+- Hugging Face: https://huggingface.co/MF180/autonomous-bug-fixing-agent
+- Coleccion HF: https://huggingface.co/collections/MF180/mf180-ai-agent-collection-6b0ee8cd1aad05b254fdee74
+- Space en vivo: https://huggingface.co/spaces/MF180/autonomous-bug-fixing-agent
+- Dataset de benchmarks: https://huggingface.co/datasets/MF180/bugfix-agent-benchmarks
+- Codigo fuente en GitHub: https://github.com/farazmalik180/autonomous-bug-fixing-agent
+- Despliegue AWS CloudFront: https://d3gctx9v0f6g4u.cloudfront.net

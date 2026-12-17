@@ -2,86 +2,98 @@
 
 ## Resumen
 
-HADES es un proyecto de investigacion independiente, mantenido por Selby Mashiki (usuario Kolgrim en Hugging Face), cuyo objetivo es construir un modelo de lenguaje especializado en ciberseguridad desde cero: tokenizador propio, arquitectura Transformer propia, corpus de entrenamiento propio y pesos entrenados desde inicializacion aleatoria. No se trata de un ajuste fino sobre un modelo preentrenado existente, sino de un desarrollo completo del pipeline de entrenamiento. El repositorio se publica bajo licencia Apache 2.0 y esta etiquetado para tareas de analisis de logs y seguridad defensiva en ingles.
+HADES es un modelo de lenguaje de dominio especifico para ciberseguridad desarrollado por Selby Mashiki (usuario Kolgrim en Hugging Face) como proyecto de investigacion independiente. Su rasgo diferencial es que se entrena desde inicializacion aleatoria: tokenizador BPE propio de 16k, arquitectura Transformer propia y corpus propio, sin partir de un modelo preentrenado existente. El objetivo declarado es el analisis de logs de autenticacion y sistema en Linux, la explicacion de vulnerabilidades y la reconstruccion de incidentes con un principio de diseno "evidence-first": separar hechos observados de inferencias y comunicar incertidumbre.
 
-En el momento de la publicacion, el repositorio no contiene pesos entrenados. El unico modelo entrenado hasta la fecha es una prueba de humo (smoke test) de 7,4 millones de parametros que genera texto mayoritariamente incoherente. Lo que si esta incluido es la infraestructura: tokenizador, herramientas de datos, arquitectura, bucle de entrenamiento, suites de evaluacion y un analizador de logs determinista que no requiere modelo alguno (`python -m hades.analyze FILE`). El corpus de entrenamiento se aloja en un repositorio de dataset separado.
+El checkpoint publicado, `hades-small-report-sft5.pt`, tiene 40,5 millones de parametros (d_model 512, 10 capas, 8 cabezas de atencion, contexto de 1024 tokens) y esta afinado con SFT para redactar informes sobre ventanas de logs de autenticacion Linux. El propio autor lo etiqueta como modelo de investigacion temprana, no apto para produccion, y advierte de que no debe usarse como control de seguridad. La ruta fiable hoy es el analizador determinista incluido en el repositorio (`python -m hades.analyze`), que no requiere modelo.
 
-La relevancia actual del proyecto es, por tanto, metodologica mas que de rendimiento: propone un enfoque de seguridad defensiva con separacion explicita entre evidencia observada e inferencia, comunicacion de incertidumbre y rechazo a fabricar eventos. El objetivo declarado a largo plazo es ofrecer el modelo como servicio y como distribucion local en formato GGUF para entornos con conectividad o recursos limitados.
+Su relevancia actual es metodologica mas que de rendimiento: documenta de forma reproducible un pipeline completo (tokenizador, arquitectura, corpus, entrenamiento, evaluacion) y publica resultados honestos que muestran la brecha entre logs sinteticos (99,7 % de acierto de veredicto en distribucion) y logs reales de Loghub (81,7 %), con tasas de falsas alarmas del 17,8 % y ataques no detectados del 13,3 %.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer propio (desde cero, sin pesos preentrenados) |
-| Parametros totales | 7,4 M (unico modelo entrenado, smoke test); modelos mayores no disponibles |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se menciona una futura distribucion GGUF) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only propio (d_model 512, 10 capas, 8 cabezas) |
+| Parametros totales | 40,5 M (checkpoint `hades-small-report-sft5.pt`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch; GGUF planificado como objetivo a largo plazo) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (no hay pesos entrenados en el repositorio) |
+| Formato de pesos | PyTorch (`.pt`); tokenizador BPE de 16k en `hades/tokenizer/` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer disenado desde cero, con tokenizador propio entrenado de forma independiente y un corpus de datos propio. El repositorio documenta el pipeline completo: recoleccion y preprocesado del corpus (`data/`), entrenamiento del tokenizador (`tokenizer/`), definicion del modelo (`model/`), bucle de entrenamiento con checkpointing (`train/`), suites de evaluacion especificas de ciberseguridad (`eval/`) y configuraciones de modelo y entrenamiento (`configs/`). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Arquitectura Transformer decoder-only definida en `hades/model/model.py` con la configuracion `configs/small.yaml`: dimension de modelo 512, 10 capas, 8 cabezas de atencion y ventana de contexto de 1024 tokens. El tokenizador es un BPE de 16.000 tokens entrenado especificamente para el proyecto. El modelo base `hades-small-base.pt` se entreno desde inicializacion aleatoria durante 3.815 pasos, con una perdida final de entrenamiento de 2,106. Sobre esa base se aplico un ajuste supervisado (SFT) en cinco rondas para la generacion de informes; el checkpoint evaluado corresponde a la ronda 5 (`sft5`). No se menciona RLHF ni DPO.
 
-El unico resultado de entrenamiento publicado es un smoke test de 7,4 M de parametros, cuyo proposito es validar que la arquitectura y el pipeline funcionan de extremo a extremo, no producir un modelo util. El proyecto declara que escalara el numero de parametros a medida que lo permitan los datos y los recursos computacionales. Como componente adicional, el repositorio incluye un analizador de logs determinista y basado en evidencia que no depende de ningun modelo: emite informes por ventana con hechos observados citando numeros de linea, inferencia con matices, lo que el log no puede establecer, acciones defensivas y un veredicto (o `insufficient_evidence`).
+El corpus de entrenamiento reside en un repositorio de dataset separado y, segun la model card, la mayor parte de los datos de la etapa de informes es sintetica. La evaluacion se realiza contra el analizador determinista como referencia, con decodificacion greedy y hasta 320 tokens nuevos. El proyecto incluye un analizador deterministico (`analyze/`) que produce informes con hechos citados por numero de linea, inferencias matizadas, limitaciones de lo que el log no puede establecer y acciones defensivas; el modelo se evalua por su capacidad de reproducir ese formato y esas conclusiones. No se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- El modelo entrenado actual (7,4 M de parametros) no presenta capacidades funcionales: genera texto mayoritariamente incoherente segun la propia model card.
-- Capacidades objetivo declaradas del proyecto: interpretacion de logs de sistema Linux y de autenticacion, explicacion de vulnerabilidades, identificacion de actividad sospechosa, reconstruccion de incidentes a partir de evidencia disponible y recomendacion de medidas defensivas.
-- Separacion explicita entre evidencia observada e inferencia, con comunicacion de incertidumbre y sin fabricacion de eventos o hallazgos tecnicos.
-- Analizador de logs determinista sin modelo, invocable por CLI, que produce informes con citas de lineas y veredictos.
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio o modo thinking: no disponible (no implementado ni documentado).
-- Capacidades multilingues: solo ingles declarado.
+- Generacion de texto en ingles orientada a informes tecnicos de seguridad.
+- Analisis de ventanas de logs de autenticacion Linux: identificacion de eventos, conteo de fallos y veredicto (incluido `insufficient_evidence`).
+- Citacion de evidencia por numero de linea dentro del log analizado.
+- Separacion explicita entre hechos observados e inferencias, con lenguaje de incertidumbre.
+- Recomendacion de acciones defensivas a partir de la evidencia.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales (vision, audio, modo de razonamiento con etiquetas think): no disponibles.
 
 ## Casos de uso
 
-- Analisis de logs de autenticacion en Linux: el analizador determinista incluido (`python -m hades.analyze /var/log/auth.log`) genera informes por ventana con hechos citados por numero de linea y acciones defensivas, util para triaje inicial sin depender de un modelo entrenado.
-- Investigacion reproducible de arquitecturas desde cero: el repositorio sirve como referencia completa de pipeline (tokenizador, datos, arquitectura, entrenamiento, evaluacion) para quienes quieran replicar o auditar el proceso.
-- Formacion y docencia en seguridad defensiva: el enfoque de evidencia primero y la distincion entre observado e inferido son material didactico para ensenar analisis forense riguroso.
-- Base para desarrollo de modelos especializados en ciberseguridad: equipos con corpus propios de logs pueden reutilizar la estructura del repositorio y las suites de evaluacion para entrenar variantes de mayor tamano.
-- Despliegue en entornos aislados: la hoja de ruta contempla una distribucion GGUF para ejecucion local en entornos con conectividad o computo limitados, aunque dicha distribucion aun no existe.
-- Auditoria de metodologia en IA de seguridad: el registro de experimentos y la procedencia de datos en `docs/` permiten evaluar criticamente las decisiones de diseno antes de adoptar el proyecto en produccion.
+- Analisis de logs de autenticacion en entornos de laboratorio: el modelo puede generar informes sobre ventanas de `auth.log` sinteticas con citas de linea, util para validar pipelines de deteccion antes de pasar a datos reales. Su contexto de 1024 tokens limita el analisis a ventanas cortas.
+- Generacion de datos de evaluacion: al estar entrenado sobre logs sinteticos con formato de informe evidence-first, sirve para producir borradores de informes que luego se contrastan con el analizador determinista.
+- Investigacion reproducible en modelos from-scratch: el repositorio documenta tokenizador, arquitectura, logs de entrenamiento y evaluaciones, lo que permite reproducir el pipeline completo con recursos modestos (40,5 M de parametros).
+- Prototipado de asistentes de triaje en SOC con datos anonimizados: como paso previo a un modelo mayor, permite medir cuanto aporta el ajuste SFT frente al analizador determinista en tareas de resumen de incidentes.
+- Formacion y docencia en seguridad: los informes generados ilustran la diferencia entre evidencia observada e inferencia, con ejemplos de logs de Loghub (no redistribuidos en el repo).
+- Integracion como componente auxiliar en herramientas locales: al ser un checkpoint PyTorch pequeno, puede cargarse en CPU o GPU consumer para experimentar con generacion de informes en entornos sin conectividad, siempre que no se use como control de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card, evaluados contra el analizador determinista con decodificacion greedy y hasta 320 tokens nuevos:
+
+| Conjunto | n | Acierto de veredicto | Citas validas | IP inventadas | Errores de conteo | Falsas alarmas | Ataques no detectados |
+|---|---|---|---|---|---|---|---|
+| Sintetico (en distribucion) | 300 | 99,7 % | 100 % | 0,0 % | 3,4 % | 0,0 % | 0,0 % |
+| Sintetico (held-out) | 300 | 97,7 % | 100 % | 0,0 % | 33,9 % | 0,0 % | 3,2 % |
+| Loghub (logs reales) | 60 | 81,7 % | 100 % | 0,0 % | 39,0 % | 17,8 % | 13,3 % |
+| Loghub (ventanas largas) | 40 | 82,5 % | n/a | 2,5 % | 59,2 % | 5,9 % | 13,0 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; no existen pesos entrenados mas alla del smoke test de 7,4 M de parametros, que cabria en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no disponible para modelos objetivo; el smoke test no requiere GPU dedicada.
-- Compatibilidad con GPU consumer: el unico checkpoint existente (7,4 M de parametros) es trivial de ejecutar en cualquier hardware; los modelos futuros no tienen requisitos publicados.
-- Opciones de despliegue: el proyecto menciona una futura distribucion GGUF (compatible con llama.cpp y derivados como Ollama), pero no esta disponible. No se documentan integraciones con vLLM ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (40,5 M de parametros en fp32 ocupan aproximadamente 162 MB de pesos, mas activaciones y cache KV para 1024 tokens); cuantizado a 8 bits o 4 bits quedaria por debajo de 100 MB, aunque no se distribuyen pesos cuantizados.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: el repositorio usa PyTorch directamente (`python -m hades.evals.report_eval`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no hay distribucion GGUF todavia (es un objetivo declarado a largo plazo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad de pesos |
-|---|---|---|---|---|---|
-| HADES (Kolgrim) | 7,4 M (smoke test) | No disponible | Ciberseguridad, entrenamiento desde cero | Apache 2.0 | No (sin pesos utiles) |
-| Alternativas de ciberseguridad ajustadas sobre base preentrenada | No disponible | No disponible | Fine-tuning sobre modelos existentes | Variable | Si |
-| Modelos base pequenos (menos de 100 M) | Variable | Variable | Proposito general | Variable | Si |
+No se han identificado modelos comparables directos en la informacion disponible: HADES es un modelo from-scratch de 40,5 M de parametros especializado en analisis de logs de seguridad, una categoria sin alternativas publicadas equivalentes en los datos proporcionados.
 
-No se dispone de informacion sobre modelos comparables especificos del mismo autor o categoria en la documentacion proporcionada; la comparativa con alternativas concretas queda como no disponible.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HADES (small-report-sft5) | 40,5 M | 1024 | From-scratch, logs de seguridad, evidence-first | Apache 2.0 | Pesos PyTorch en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No existen pesos entrenados utilizables: el unico checkpoint es un smoke test de 7,4 M de parametros que produce texto incoherente. No debe emplearse en produccion bajo ninguna circunstancia.
-- Proyecto en fase de investigacion temprana: la propia model card lo declara como esfuerzo en curso y no como modelo capacitado o listo para produccion.
-- Riesgo de alucinacion: aunque el diseno busca evitarla mediante separacion de evidencia e inferencia, no hay evaluacion publicada que lo demuestre en un modelo entrenado.
-- Cobertura linguistica limitada al ingles.
-- Sesgos conocidos: no documentados; al no haber corpus publico detallado ni evaluaciones, no es posible evaluar sesgos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado del proyecto hace inviable cualquier uso productivo real.
-- Dependencia de un unico mantenedor y de recursos computacionales no especificados para escalar el modelo.
-- El analizador de logs determinista, aunque funcional, es una herramienta basada en reglas y no un modelo de lenguaje; sus veredictos deben validarse manualmente.
+- El autor declara explicitamente que el modelo es de investigacion temprana y no apto para produccion; no debe usarse como control de seguridad.
+- En logs reales (Loghub) el modelo genera falsas alarmas en el 17,8 % de los casos, no detecta ataques en el 13,3 % y comete errores en las cifras de conteo en el 39-59 % de las afirmaciones.
+- La muestra de logs reales es pequena (100 ventanas) y los datos de entrenamiento de la etapa de informes son mayoritariamente sinteticos, lo que explica la caida de rendimiento fuera de distribucion.
+- Riesgo de alucinacion: en ventanas largas de logs reales se observo un 2,5 % de IPs inventadas.
+- Contexto limitado a 1024 tokens, insuficiente para analizar ficheros de log completos sin trocear en ventanas.
+- Solo soporta ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el propio autor desaconseja su uso en produccion por la falta de fiabilidad demostrada.
+- El texto de Loghub no se redistribuye en el repositorio, por lo que la evaluacion sobre logs reales no es directamente reproducible sin obtener el dataset por separado.
+- Para analisis real de logs, la ruta recomendada es el analizador determinista incluido en el repositorio, que no depende del modelo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kolgrim/hades
+- Modelo en Hugging Face: https://huggingface.co/Kolgrim/hades
 - Perfil del autor en Hugging Face: https://huggingface.co/Kolgrim
-- Documentacion de diseno del analizador (referenciada en la model card): `docs/design-evidence-first.md` dentro del repositorio
-- Repositorio del corpus de entrenamiento: referenciado como repositorio de dataset separado, sin URL publicada en la informacion disponible
-- Paper, blog o demo: no disponible
+- Repositorio de codigo: no disponible como URL en la informacion proporcionada (estructura descrita en la model card: `analyze/`, `tokenizer/`, `model/`, `data/`, `train/`, `eval/`, `configs/`, `scripts/`, `docs/`)
+- Repositorio del corpus de entrenamiento: no disponible como URL en la informacion proporcionada
+- Paper, blog o demo: no disponibles en la informacion proporcionada

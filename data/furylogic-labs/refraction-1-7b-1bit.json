@@ -5,7 +5,7 @@
   "author": "FuryLogic-Labs",
   "url": "https://huggingface.co/FuryLogic-Labs/Refraction-1.7B-1bit",
   "created_at": "2026-12-16T16:17:48.000Z",
-  "updated_at": "2026-12-16T16:20:40.000Z",
+  "updated_at": "2026-12-16T18:21:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,8 +39,8 @@
     "custom_code",
     "en",
     "code",
-    "base_model:LiquidAI/LFM2-1.2B",
-    "base_model:quantized:LiquidAI/LFM2-1.2B",
+    "base_model:LiquidAI/LFM3-1.7B",
+    "base_model:quantized:LiquidAI/LFM3-1.7B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
@@ -53,7 +53,7 @@
   "storage_bytes": 1526352679,
   "storage_human": "1.5 GB",
   "context_length": null,
-  "base_model": "LiquidAI/LFM2-1.2B",
+  "base_model": "LiquidAI/LFM3-1.7B",
   "formats": [
     "gguf",
     "safetensors"

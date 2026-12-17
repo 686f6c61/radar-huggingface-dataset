@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-NPU es una redistribución del modelo Qwen3.6-35B-A3B de Alibaba Qwen, empaquetada por el usuario 1bit-MONSTER en el formato Q4NX de 4 bits para ejecutarse sobre la NPU AMD XDNA 2 (arquitectura Ryzen AI Max / Strix Halo) mediante el runtime 1bit engine. No se trata de un modelo nuevo ni de un fine-tune: los pesos son los del modelo base Apache-2.0, y el empaquetado Q4NX es byte a byte idéntico al publicado por FastFlowLM, por lo que el valor añadido del repositorio es la integración con el motor de inferencia, no una modificación del modelo.
+Qwen3.6-35B-A3B-NPU es una conversión del modelo Qwen3.6-35B-A3B de Alibaba (arquitectura MoE de 35.000 millones de parámetros totales y 3.000 millones activos, según el sufijo "A3B") empaquetado en formato Q4NX, un formato de tiles de 4 bits diseñado para ejecutarse sobre la NPU AMD XDNA 2 presente en los procesadores Ryzen AI Max / Strix Halo. Lo publica el usuario 1bit-MONSTER, que mantiene la familia de conversiones "1bit engine" para distintos modelos y motores de inferencia.
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 35 000 millones de parámetros totales y aproximadamente 3 000 millones activos por token, según se deduce de la nomenclatura A3B. La model card no documenta la longitud de contexto, los idiomas ni los datos de entrenamiento; esa información debe consultarse en la ficha del modelo original de Qwen.
+El interés de esta ficha radica en que permite ejecutar un modelo MoE de 35B en un SoC con NPU integrada (Ryzen AI Max+ 395) sin depender de una GPU dedicada, mediante el runtime `1bit serve` del proyecto 1bit engine. El autor reporta unos 16 tokens por segundo en decodificación y un tiempo de arranque de 30 segundos en Strix Halo, con los 40 capas del token MoE despachadas en un único submit de runlist.
 
-Su relevancia es práctica: demuestra que un MoE de 35B puede servirse en una NPU integrada de consumo (Strix Halo) con cuantización de 4 bits y un rendimiento medido de unos 16 tokens por segundo en decodificación, con arranque en 30 segundos. Es un caso de interés para quienes despliegan LLM en hardware AMD sin GPU discreta.
+El repositorio ocupa 23,2 GB y se distribuye bajo licencia Apache-2.0, heredada del modelo base. No se publican métricas de calidad (KLD ni same-top-1 frente al modelo en precisión completa): el autor indica explícitamente que no existe todavía instrumento de medida para el formato de contenedor NPU y que la evaluación está pendiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE); tag `qwen3_5_moe` |
-| Parametros totales | 35B (según nomenclatura del modelo base) |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
+| Arquitectura | Transformer MoE (Qwen3.5 MoE, etiqueta `qwen3_5_moe`), 40 capas |
+| Parametros totales | 35B (según nombre del modelo base) |
+| Parametros activos | 3B (según sufijo A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4NX (tiles de 4 bits propietarios del 1bit engine); no se ofrecen otros formatos en este repo |
+| Tipos de cuantizacion | Q4NX (tiles de 4 bits, formato propietario del 1bit engine) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `model.q4nx` (Q4NX); configuración y tokenizador en JSON/Jinja estándar de Qwen |
-| Modelo base | Qwen/Qwen3.6-35B-A3B |
-| Hardware objetivo | NPU AMD XDNA 2 (Ryzen AI Max / Strix Halo) |
-| Tamano del repositorio | 23,2 GB |
-| Capas | 40 (según la model card) |
+| Formato de pesos | `model.q4nx` (contenedor de tiles Q4NX); config, tokenizer y chat template en JSON/Jinja estándar |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde íntegramente al modelo base Qwen3.6-35B-A3B: un transformer con mezcla de expertos de 40 capas, con 35B parámetros totales y 3B activos por token. El repositorio no aporta información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esos detalles pertenecen a la ficha oficial de Qwen. Tampoco se documenta ninguna innovación algorítmica propia: el autor declara explícitamente que los pesos son los de Qwen sin modificar.
+El modelo subyacente es Qwen3.6-35B-A3B, un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, distribuido en 40 capas. La model card de esta conversión no aporta detalles sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo etapas de RLHF o DPO; esa información correspondería a la ficha del modelo base Qwen/Qwen3.6-35B-A3B, no incluida en la información disponible.
 
-La innovación es de despliegue. El formato Q4NX divide los pesos en tiles de 4 bits con layouts específicos para la NPU XDNA 2, y el 1bit engine compila sus propios kernels como ELF completos, de modo que el paso de un token a través de las 40 capas MoE se envía como una única lista de ejecución (runlist) a la NPU. El motor valida la decodificación contra una referencia en fp64. El empaquetado Q4NX procede de FastFlowLM/Qwen3.6-35B-A3B-NPU2 y es byte a byte idéntico en el commit `0cad628`; los kernels se construyen desde OpenFlowLM-Next bajo licencia MIT.
+La innovación técnica de esta ficha no está en el modelo sino en el formato y el runtime: los pesos se empaquetan en Q4NX, un formato de tiles de 4 bits que el motor 1bit ejecuta con kernels abiertos propios compilados como ELF completos sobre la NPU XDNA 2. Según el autor, el token MoE completo de las 40 capas se despacha como un único submit de runlist, lo que reduce la sobrecarga de lanzamiento por capa. El empaquetado Q4NX proviene de FastFlowLM/Qwen3.6-35B-A3B-NPU2 y es byte-idéntico en el commit `0cad628`. El motor incluye una comprobación de la decodificación frente a una referencia en fp64.
 
 ## Capacidades
 
-- Generación de texto conversacional y de razonamiento, con modo de razonamiento explícito: la respuesta de pensamiento se devuelve en el campo `reasoning_content`.
-- Capacidades heredadas del modelo base Qwen3.6-35B-A3B (código, matemáticas, multilingüismo, tool calling): no están verificadas ni documentadas en esta ficha, por lo que deben contrastarse con la model card de Qwen.
-- Ejecución íntegra en NPU XDNA 2 mediante el runtime 1bit engine, con soporte de servidor compatible con API HTTP (`1bit serve`).
-- Integración con Lemonade a través de la receta `onebit`, con el modelo catalogado como `Qwen3.6-35B-A3B-NPU-1bit`.
-- Plantilla de chat Jinja de Qwen incluida sin cambios, lo que preserva el formato de turnos y el canal de razonamiento del modelo original.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento con contenido separado: el autor reporta que la respuesta de razonamiento se devuelve en el campo `reasoning_content` (etiquetas think del modelo base).
+- Soporte de plantilla de chat propia de Qwen (`chat_template.jinja` sin modificar).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles; el pipeline declarado es únicamente de texto.
 
 ## Casos de uso
 
-- Inferencia local en equipos con Ryzen AI Max: desplegar un MoE de 35B en un portátil o mini-PC Strix Halo sin GPU discreta, aprovechando la NPU y los 16 tok/s medidos para asistentes interactivos.
-- Servidor de desarrollo compatible con API: levantar `1bit serve` en el puerto 8000 y conectar clientes HTTP existentes para prototipar aplicaciones de chat con razonamiento visible vía `reasoning_content`.
-- Asistentes con traza de razonamiento auditable: el campo `reasoning_content` permite separar el pensamiento del modelo de la respuesta final, útil en entornos educativos o de revisión humana.
-- Evaluación de hardware AMD para IA: comparar el rendimiento real de la NPU XDNA 2 frente a GPU consumer en cargas MoE de 35B, con una referencia fp64 proporcionada por el propio motor.
-- Integración en Lemonade: usar la receta `onebit` para incorporar el modelo a un catálogo de modelos locales gestionado, sin scripts de descarga ni conversión manuales.
-- Prototipado de agentes y asistentes conversacionales en local: el formato de chat de Qwen y la compatibilidad con el runtime permiten iterar sobre prompts y plantillas sin depender de servicios en la nube.
-- Reproducibilidad de despliegues: al ser el Q4NX byte a byte idéntico al de FastFlowLM, sirve como artefacto de referencia para verificar que una instalación del motor produce resultados consistentes.
+- Inferencia local en portátiles y mini-PC con Ryzen AI Max / Strix Halo: el modelo se ejecuta sobre la NPU XDNA 2 con `1bit serve`, liberando la GPU integrada para otras tareas y evitando depender de una GPU dedicada. Es adecuado porque el formato Q4NX está pensado específicamente para ese acelerador.
+- Asistentes conversacionales de escritorio sin conexión: con 16 tok/s de decodificación reportados, un asistente de chat local con razonamiento visible (`reasoning_content`) es viable en un equipo de consumo con NPU, sin enviar datos a la nube.
+- Prototipado de aplicaciones MoE en hardware de bajo consumo: investigadores que quieran medir el comportamiento de un MoE 35B/3B activos sobre NPU pueden usar este contenedor como banco de pruebas, aunque sin métricas de calidad publicadas.
+- Integración en Lemonade: el autor indica que el modelo aparece como `Qwen3.6-35B-A3B-NPU-1bit` en el catálogo de la receta `onebit` de su fork de Lemonade, lo que facilita desplegarlo en entornos de escritorio gestionados por esa herramienta.
+- Servicio HTTP local: `1bit serve -m Qwen3.6-35B-A3B-NPU --port 8000` expone el modelo en el puerto 8000, apto para conectar clientes OpenAI-compatibles en una red local.
+- Evaluación comparativa de formatos de cuantización: al ser byte-idéntico al empaquetado de FastFlowLM, sirve para comparar el rendimiento del runtime 1bit frente a otras implementaciones NPU del mismo modelo.
+- Flujos de razonamiento con traza separada: aplicaciones que necesitan mostrar u ocultar el razonamiento del modelo pueden consumir `reasoning_content` de forma independiente de la respuesta final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que no hay número de calidad para este contenedor porque no existe todavía un instrumento de puntuación para el formato NPU (comparación same-top-1 y KLD frente al modelo en precisión completa, como sí tienen sus tarjetas GGUF).
 
-Los únicos datos de rendimiento medidos que aporta la model card son de sistema, no de calidad:
+Las únicas medidas publicadas son de ejecución en Strix Halo (Ryzen AI Max+ 395, XDNA 2), a través de Lemonade y `1bit serve`:
 
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Tiempo hasta estar listo | 30 s | Strix Halo (Ryzen AI Max+ 395, XDNA 2), Lemonade y `1bit serve` |
-| Decodificacion | ~16 tok/s | Mismo entorno |
-| Prueba cualitativa | «What is the capital of France? Answer in one word.» → `Paris`, con razonamiento en `reasoning_content` | Mismo entorno |
+| Metrica | Valor |
+|---|---|
+| Tiempo hasta estar listo | 30 s |
+| Velocidad de decodificación | ~16 tok/s |
+| Prueba cualitativa | "What is the capital of France? Answer in one word." → `Paris` (razonamiento en `reasoning_content`) |
+| Verificación de decodificación | Comprobada contra referencia fp64 |
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA 2 obligatoria: Ryzen AI Max / Strix Halo (probado en Ryzen AI Max+ 395). No hay ruta de ejecución en GPU o CPU documentada para este repositorio.
-- Memoria: el repositorio ocupa 23,2 GB, por lo que se necesita al menos esa cantidad de memoria unificada disponible para los pesos, más el espacio de trabajo del runtime.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicables; el formato Q4NX no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Despliegue: 1bit engine compilado con `-DONEBIT_NPU=ON -DONEBIT_NPU_LAX=ON`, invocado como `1bit serve -m Qwen3.6-35B-A3B-NPU --port 8000`, o mediante Lemonade con la receta `onebit`.
-- Latencia y throughput: ~16 tok/s de decodificación y 30 s de arranque en el hardware de referencia; no hay datos para otros equipos.
+- Acelerador obligatorio: NPU AMD XDNA 2 (Ryzen AI Max / Strix Halo). El contenedor Q4NX no está pensado para GPU CUDA ni para CPU genérica.
+- Equipo de referencia del autor: Ryzen AI Max+ 395 con 40 capas MoE despachadas en un único submit de runlist.
+- VRAM/RAM: el repositorio ocupa 23,2 GB; se necesita memoria unificada suficiente para cargar el contenedor completo en el SoC (no se especifica el mínimo exacto en la información disponible).
+- GPU dedicadas (A100, H100, RTX 4090): no aplica; este formato no está soportado por esos aceleradores.
+- Opciones de despliegue: `1bit serve` del motor 1bit compilado con `-DONEBIT_NPU=ON -DONEBIT_NPU_LAX=ON`; descarga con `hf download 1bit-MONSTER/Qwen3.6-35B-A3B-NPU --local-dir Qwen3.6-35B-A3B-NPU`; integración en Lemonade (receta `onebit`, modelo de catálogo `Qwen3.6-35B-A3B-NPU-1bit`).
+- Latencia y throughput: arranque en 30 s y ~16 tok/s de decodificación en Strix Halo según el autor.
+- vLLM, llama.cpp, Ollama y TGI: no disponibles para este formato; los kernels son propios del motor 1bit (basados en OpenFlowLM-Next, MIT).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / acelerador | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-NPU (este) | 35B totales, 3B activos | no disponible | Q4NX / NPU XDNA 2 | Apache-2.0 | Hugging Face, 20 descargas |
-| Qwen/Qwen3.6-35B-A3B (base) | 35B totales, 3B activos | no disponible | Safetensors / GPU y CPU | Apache-2.0 | Hugging Face (oficial) |
-| FastFlowLM/Qwen3.6-35B-A3B-NPU2 | 35B totales, 3B activos | no disponible | Q4NX / NPU XDNA 2 | no disponible en la informacion proporcionada | Hugging Face |
+| Qwen3.6-35B-A3B-NPU (esta ficha) | 35B totales / 3B activos | no disponible | Q4NX / NPU XDNA 2 | Apache-2.0 | Hugging Face, 107 descargas |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos | no disponible | pesos originales (safetensors presumiblemente) / GPU o CPU | Apache-2.0 | Hugging Face (modelo oficial) |
+| FastFlowLM/Qwen3.6-35B-A3B-NPU2 | 35B totales / 3B activos | no disponible | Q4NX / NPU XDNA 2 | no disponible en la información | Hugging Face (origen del empaquetado Q4NX) |
 
-La diferencia entre este repositorio y el de FastFlowLM es de empaquetado e integración: los pesos Q4NX son idénticos, y este añade la distribución orientada al 1bit engine y a Lemonade. Frente al modelo base, la diferencia es de cuantización y plataforma: el original se sirve en safetensors para GPU, mientras que este solo funciona en NPU XDNA 2. No se dispone de datos de benchmarks que permitan comparar calidad entre las tres variantes.
+La diferencia principal entre las tres variantes es el runtime y el empaquetado, no los pesos: esta ficha y la de FastFlowLM comparten un `model.q4nx` byte-idéntico en el commit `0cad628`, mientras que el modelo base de Qwen es la referencia en precisión completa. No se dispone de datos de rendimiento comparativos entre ellas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de hardware y software: requiere una NPU AMD XDNA 2 y el 1bit engine compilado con las opciones NPU; no es ejecutable en GPU NVIDIA, CPU genérica ni en runtimes estándar.
-- Formato no estándar: Q4NX no es interoperable con el ecosistema safetensors/GGUF, lo que limita la portabilidad y las herramientas de inspección.
-- Pérdida de calidad por cuantización de 4 bits: no se publican evaluaciones de calidad frente al modelo en fp16 o bf16, por lo que el impacto de la cuantización es desconocido.
-- Documentación incompleta: la model card no indica contexto máximo, idiomas, sesgos conocidos ni datos de entrenamiento; esa información debe obtenerse del modelo base.
-- Riesgo de alucinación: inherente al modelo base y no evaluado en esta distribución; el modo de razonamiento visible no garantiza corrección factual.
-- Licencia Apache-2.0: permite uso comercial, pero el autor remite a la licencia del modelo Qwen original; conviene verificar los términos del modelo base antes de producción.
-- Madurez baja: 20 descargas y 0 likes en el momento de la consulta, creado en septiembre de 2026 y actualizado en noviembre de 2026; no hay evidencia de uso en producción.
-- Los kernels no están incluidos en el repositorio: se compilan desde OpenFlowLM-Next, lo que introduce una dependencia externa en la cadena de suministro del binario.
+- Sin métricas de calidad: el autor no publica KLD ni same-top-1 frente al modelo en precisión completa; la evaluación está declarada como pendiente. No debe asumirse que la calidad sea equivalente a la del modelo base.
+- Dependencia de hardware muy específica: solo funciona en NPU AMD XDNA 2 (Ryzen AI Max / Strix Halo) con el runtime 1bit engine; no es portable a CUDA, ROCm genérico ni CPU.
+- Formato propietario: Q4NX no es un formato estándar (no es GGUF ni safetensors); requiere herramientas del proyecto 1bit y kernels compilados por separado, que no están incluidos en el repositorio.
+- Riesgo de alucinación: no evaluado en la información disponible; al tratarse de una cuantización de 4 bits sin validación publicada, el riesgo no puede acotarse.
+- Idiomas soportados: no disponibles; no se puede confirmar el comportamiento multilingüe de esta conversión.
+- Longitud de contexto: no disponible; no se especifica si la cuantización altera la ventana efectiva del modelo base.
+- Tool calling y capacidades de agente: no documentadas para este contenedor.
+- Licencia: Apache-2.0 permite uso comercial, pero las condiciones de los kernels de terceros (OpenFlowLM-Next, MIT; FastFlowLM) deben verificarse por separado si se redistribuye el runtime.
+- Madurez: el repositorio tiene 107 descargas y 0 likes; es un contenedor reciente y de un único mantenedor, sin validación comunitaria amplia.
+- La comprobación de decodificación frente a fp64 y la respuesta correcta a "capital de Francia" demuestran que el modelo funciona, no su fidelidad respecto al original, tal como advierte el propio autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3.6-35B-A3B-NPU
+- Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3.6-35B-A3B-NPU
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
 - Empaquetado Q4NX de origen: https://huggingface.co/FastFlowLM/Qwen3.6-35B-A3B-NPU2
-- Repositorio FastFlowLM: https://github.com/ROCm/FastFlowLM
-- Kernels abiertos (MIT): https://github.com/bong-water-water-bong/OpenFlowLM-Next
-- 1bit engine: https://1bit.gg
-- Familia de modelos del autor: https://huggingface.co/1bit-MONSTER#families
+- Motor 1bit: https://1bit.gg
+- FastFlowLM: https://github.com/ROCm/FastFlowLM
+- Kernels abiertos: https://github.com/bong-water-water-bong/OpenFlowLM-Next
+- Familia de modelos 1bit: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada de la familia: https://huggingface.co/1bit-MONSTER#start-here

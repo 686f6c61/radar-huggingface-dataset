@@ -2,48 +2,55 @@
 
 ## Resumen
 
-El repositorio `raymondhudson/cty-kien-truc-xay-dung-uy-vu-giai-phap-nha-o-cho-gia-dinh` no contiene un modelo de inteligencia artificial. La model card publicada por el autor es, en su totalidad, un articulo promocional en vietnamita sobre la empresa de arquitectura y construccion "Kien Truc Uy Vu" (Da Nang, Vietnam), con secciones dedicadas a su proceso de diseno, presupuestacion y ejecucion de viviendas familiares. No hay pesos, configuracion de arquitectura ni documentacion tecnica de ningun tipo.
+El repositorio `raymondhudson/cty-kien-truc-xay-dung-uy-vu-giai-phap-nha-o-cho-gia-dinh` no contiene un modelo de IA en el sentido tecnico del termino. Se trata de un espacio de Hugging Face cuyo contenido es un articulo promocional en vietnamita sobre una empresa de arquitectura y construccion (Uy Vu) radicada en Da Nang, con texto de marketing, imagenes y enlaces a su sitio web. No hay pesos, configuracion de arquitectura, tokenizador ni ficha tecnica de modelo.
 
-El repositorio carece de pipeline declarado, licencia, idiomas y metadatos tecnicos; las etiquetas se limitan a `region:us`. Fue creado el 4 de febrero de 2025 y actualizado el 23 de noviembre de 2026, con cero descargas y cero likes en el momento de la consulta. Todo apunta a un uso del Hub como CMS para posicionamiento web (spam SEO), no a la publicacion de un modelo entrenado.
+El unico metadato disponible es la etiqueta `region:us`, cero descargas, cero likes, y una licencia e idiomas no declarados. Fue creado el 4 de febrero de 2025 y actualizado el 29 de noviembre de 2026. El contenido del README describe un proceso de diseno y construccion de viviendas en cuatro fases (trao doi thiet ke, trien khai thiet ke, boc tach - bao gia, ky hop dong), sin ninguna referencia a capacidades de inferencia, entrenamiento o uso como modelo.
 
-Por tanto, esta ficha documenta la ausencia de un modelo evaluable. No es posible determinar arquitectura, tamano, contexto ni capacidades, y no se debe tratar este identificador como un modelo desplegable en produccion.
+Por tanto, esta ficha documenta la ausencia de informacion tecnica relevante: no es posible evaluar el artefacto como modelo de lenguaje, y no se recomienda su uso en pipelines de IA. Los campos que siguen reflejan explicitamente los datos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el contenido de la model card esta en vietnamita) |
+| Idiomas soportados | no disponible (el contenido del README esta en vietnamita) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se listan archivos de pesos) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre arquitectura, datos de entrenamiento, tokens procesados ni tecnicas de alineacion (RLHF, DPO). El contenido del README es texto HTML con formato de articulo de blog corporativo, sin secciones de uso, limitaciones, sesgos ni detalles de implementacion propios de una model card tecnica.
+No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO). El README no menciona ningun componente de red neuronal, transformer, MoE ni SSM. El contenido textual corresponde a un articulo divulgativo sobre servicios de arquitectura, no a una model card tecnica.
 
-No se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, mezcla de expertos, SSM, etc.). La ausencia de archivos de pesos y de configuracion impide cualquier analisis de la estructura del supuesto modelo.
+No consta que el repositorio incluya ficheros de pesos (`safetensors`, `GGUF`, `bin` u otros), ficheros de configuracion (`config.json`) ni tokenizador. La unica referencia externa es un enlace al sitio web de la empresa y una imagen alojada en Imgur.
 
 ## Capacidades
 
-- No se declara ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declara modo de razonamiento (thinking), audio ni vision.
-- El unico contenido verificable es texto promocional en vietnamita sobre servicios de construccion.
+- Generacion de texto: no disponible.
+- Razonamiento: no disponible.
+- Generacion de codigo: no disponible.
+- Matematicas: no disponible.
+- Vision: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento (etiquetas think): no disponible.
+
+El unico "contenido" verificable es texto descriptivo en vietnamita sobre servicios de diseno y construccion de viviendas, sin evidencia de que provenga de un modelo entrenado.
 
 ## Casos de uso
 
-- No aplica: no existe un modelo desplegable que pueda integrarse en atencion al cliente, generacion de codigo, analisis documental, RAG ni ninguna otra aplicacion de inferencia.
-- Auditoria de repositorios del Hub: este identificador puede servir como ejemplo de repositorio que usa la plataforma para alojar contenido SEO en lugar de artefactos de modelo, util para calibrar filtros de calidad en pipelines de descubrimiento de modelos.
-- Verificacion de provenance: util para comprobar que un identificador con apariencia de modelo no siempre contiene pesos, antes de incorporarlo a un catalogo interno.
-- Formacion sobre higiene de metadatos: caso practico de model card sin seccion tecnica, sin licencia y sin idiomas declarados.
-- No es adecuado para fine-tuning, destilacion, evaluacion comparativa ni serving.
-- No se recomienda su descarga ni su inclusion en benchmarks.
+- Ninguno aplicable como modelo de IA. El repositorio no ofrece una interfaz de inferencia ni artefactos ejecutables.
+- Indexacion de contenido web: podria servir como ejemplo de texto en vietnamita para tareas de scraping o analisis de contenido, pero no como modelo.
+- Documentacion de referencia sobre procesos de construccion: el README describe un flujo de cuatro fases (diseno, desarrollo de planos, presupuesto, contrato) que podria citarse como material divulgativo.
+- Analisis de spam o contenido promocional en Hugging Face: util como caso de estudio de repositorios que no contienen modelos.
+- Auditoria de repositorios: ejemplo de espacio con etiqueta `region:us` sin licencia ni idiomas declarados.
+- Formacion sobre higiene de model cards: ejemplo negativo de documentacion tecnica ausente.
+
+No se identifican casos de uso productivos con IA para este artefacto.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +60,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 - VRAM estimada para inferencia: no disponible (no hay pesos).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica, no existen artefactos de modelo.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoria de modelos comparable, dado que el repositorio no contiene un modelo de IA.
+No disponible. No existe una categoria tecnica comparable porque el repositorio no contiene un modelo. A modo de referencia, se compara con otros espacios de Hugging Face que tampoco alojan modelos:
 
-| Criterio | Este repositorio | Alternativa de la misma categoria |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible |
-| Licencia | no disponible | no disponible |
-| Disponibilidad de pesos | no | no disponible |
+| Repositorio | Tipo de contenido | Licencia | Idiomas | Utilizable como modelo |
+|---|---|---|---|---|
+| raymondhudson/cty-kien-truc-xay-dung-uy-vu-giai-phap-nha-o-cho-gia-dinh | Articulo promocional en vietnamita | no disponible | no disponible | No |
+| Espacios de documentacion generica | Texto divulgativo | variable | variable | No |
+| Repositorios con model card vacia | Metadatos minimos | variable | variable | No |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: no hay pesos, configuracion ni tokenizador.
-- La model card es contenido promocional en vietnamita sobre una empresa de construccion; no describe ningun sistema de IA.
-- Ausencia total de licencia: cualquier uso del contenido queda sin marco legal explicito.
-- Riesgo de confusion en catalogos automaticos que indexen por nombre o etiquetas del Hub.
-- Cero descargas y cero likes: sin senales de validacion por parte de la comunidad.
-- No debe citarse como fuente tecnica ni incorporarse a evaluaciones de modelos.
-- Posible caso de spam SEO en la plataforma; conviene reportarlo si se detecta en busquedas de modelos.
+- No es un modelo de IA: no hay pesos, configuracion ni tokenizador; no puede ejecutarse inferencia.
+- Contenido promocional: el README es material de marketing de una empresa de arquitectura, no documentacion tecnica.
+- Sesgos: no evaluables por ausencia de modelo; el texto tiene sesgo comercial evidente.
+- Riesgo de alucinacion: no aplica, al no existir generador.
+- Licencia no declarada: no se especifican condiciones de uso comercial ni redistribucion.
+- Idiomas no declarados: el contenido esta en vietnamita, pero no hay metadatos que lo confirmen formalmente.
+- Etiqueta `region:us` sin relacion aparente con el contenido en vietnamita.
+- Fechas de creacion y actualizacion (2025-02-04 y 2026-11-29) sin trazabilidad de cambios.
+- Cero descargas y cero likes: sin evidencia de uso o validacion por la comunidad.
+- Riesgo de confundir el repositorio con un modelo real al aparecer en busquedas de Hugging Face.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/raymondhudson/cty-kien-truc-xay-dung-uy-vu-giai-phap-nha-o-cho-gia-dinh
-- Sitio de la empresa citada en la model card: https://kientrucuyvu.com.vn
-- Imagen referenciada en la model card: https://i.imgur.com/CX9NDPJ.jpeg
+- Sitio web referenciado en el README: https://kientrucuyvu.com.vn
+- Imagen citada en el README: https://i.imgur.com/CX9NDPJ.jpeg

@@ -2,108 +2,109 @@
 
 ## Resumen
 
-BH-AgentMujo-1-9B-9Q-Bundle es un repositorio de archivo publicado por el colectivo GAMA / BH-Language-AI que reúne las 15 compilaciones GGUF en cuantización Q8_0 derivadas de su modelo de agentes BH-AgentMujo-1-9B, un ajuste fino de Qwen/Qwen3.5-9B orientado a function calling y flujos de agentes en lengua bosnia. No es un modelo nuevo, sino el histórico completo de pesos (gold01–gold08, v0.1–v0.6 y dpo01) conservado para que los enlaces antiguos no se rompan; la versión recomendada para despliegue es el repositorio de producción bh-agentmujo-1-9b.
+BH-AgentMujo-1-9B-9Q-Bundle es un repositorio de archivos GGUF publicado por BH-Language-AI (equipo GAMA), derivado del modelo base Qwen/Qwen3.5-9B. Se trata de un ajuste fino orientado a agentes y function calling en bosnio (código de idioma `bs`), con cuantización Q8_0 generada mediante llama.cpp. El repositorio funciona como archivo histórico de 15 builds del modelo de 9B (gold01–gold08, v0.1–v0.6 y dpo01), con un total aproximado de 143 GB según la model card, aunque el tamaño declarado del repo en Hugging Face es de 85,7 GB.
 
-El modelo resuelve el problema de la interacción con herramientas en un idioma de bajos recursos como el bosnio: el ajuste se centró en que el modelo emita llamadas a función con argumentos correctos y en formato estable, incluso bajo un prompt de producción por defecto sin especificación de formato. Según la model card, la compilación gold06 (release v1.0) alcanza una tasa de acierto de herramienta de 0,70 y de argumentos de 0,846 en AgentMujo-Bench v0.5 (48 casos), con un 0,979 en la métrica de tarea.
+El modelo resuelve un problema concreto: disponer de un modelo pequeño (9B) capaz de seguir instrucciones de agente, invocar herramientas con argumentos estructurados y operar en bosnio, un idioma con escasa cobertura en modelos generalistas. La build marcada como release v1.0 es `model-gold06-Q8_0.gguf`, que según la model card obtiene 0,70 en la puerta de tool calling y 0,846 en la de argumentos sobre AgentMujo-Bench v0.5 (48 casos, prompt por defecto).
 
-El interés actual del repositorio es fundamentalmente práctico y de trazabilidad: documenta la cadena completa de SFT y DPO sobre una base de 8.953.803.264 parámetros, con hidden de 4096, 32 capas y vocabulario de 248.320 tokens, y permite auditar la evolución de las compilaciones. Para cualquier uso en producción, la propia card redirige al repositorio canónico.
+Es relevante porque demuestra que un ajuste fino específico de idioma y tarea sobre un modelo de 9B puede alcanzar un formato de tool calling estable sin especificación de formato en el prompt. No obstante, el propio autor indica que este repo está archivado y recomienda usar el repositorio canónico `bh-agentmujo-1-9b` para despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen/Qwen3.5-9B; hidden 4096, 32 capas) |
-| Parametros totales | 8.953.803.264 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF); el repositorio contiene 15 ficheros de ~9,5 GB cada uno |
-| Idiomas soportados | bosnio (bs) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-9B; hidden 4096, 32 capas, vocabulario 248320) |
+| Parametros totales | 9B (según nomenclatura del modelo; el recuento de parámetros del repo no está verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (GGUF); ~9,5 GB por archivo |
+| Idiomas soportados | Bosnio (`bs`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (generado con llama.cpp `convert_hf_to_gguf.py --no-mtp`) |
+| Formato de pesos | GGUF (generado con `convert_hf_to_gguf.py --no-mtp` de llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen/Qwen3.5-9B en la revisión `c20223623`, con licencia Apache-2.0, dimensión oculta de 4096, 32 capas y vocabulario de 248.320 tokens. Sobre ella se aplicó una cadena de ajuste supervisado en dos fases: primero LoRA de rango 16 (jt01–jt05, con una mezcla de datos v0.35) y después LoRA de rango 64 (r6401–r6406), seguida de las iteraciones gold01 a gold06. Existe además una rama de DPO (dpo01) y compilaciones experimentales gold07 y gold08 sin métricas de puerta publicadas. El framework de entrenamiento es agentmujo-training, publicado por el propio equipo.
+El modelo parte de Qwen/Qwen3.5-9B (revisión `c20223623`), un transformer decoder-only con dimensión oculta de 4096, 32 capas y vocabulario de 248.320 tokens. Sobre esa base se aplicó una cadena de ajuste fino documentada en la model card: primero LoRA de rango 16 (jt01–jt05, con mezcla v0.35) y después LoRA de rango 64 (r6401–r6406), seguida de las iteraciones gold01–gold06. La cuantización final se realizó con llama.cpp usando `--no-mtp` y Q8_0, produciendo archivos de aproximadamente 9,5 GB cada uno. El framework de entrenamiento es `agentmujo-training`, publicado en GitHub por el mismo equipo.
 
-La cuantización se realizó con llama.cpp en Q8_0, generando ficheros de aproximadamente 9,5 GB. La model card indica que el ajuste con datos densos en dialecto alcanzó su techo: el formato de llamada a herramienta funciona incluso con el prompt de producción por defecto, sin especificación explícita de formato. No se documentan en la información disponible el número total de tokens de entrenamiento ni la composición detallada del dataset.
+La model card menciona una rama DPO (`model-q8-9b-dpo01.gguf`) y una traza SFT (gold01–gold05), pero no detalla el número de tokens de entrenamiento ni la composición del dataset. Tampoco se documenta el uso de RLHF. La innovación principal no es arquitectónica sino de datos y formato: el ajuste con SFT denso en dialecto consiguió que el formato de tool calling funcione incluso con el prompt de producción por defecto, sin especificación de formato explícita. El autor señala que el perfil de razonamiento (etiquetas think) no forma parte de la release.
 
 ## Capacidades
 
-- Generación de texto conversacional en bosnio, con plantilla de chat propia aplicable mediante `apply_chat_template`.
-- Function calling: emisión de llamadas a herramienta con nombre y argumentos estructurados; métrica de puerta de 0,70 en herramienta y 0,846 en argumentos para gold06.
-- Flujos de agentes de un solo paso con verificación previa: el modelo tiende a comprobar el estado antes de actuar (check-then-ask) en lugar de ejecutar a ciegas, un comportamiento declarado como intencional.
-- Razonamiento multi-paso limitado: la card menciona un perfil de razonamiento (etiquetas think) que no forma parte de la release.
-- Capacidades multilingües: únicamente se declara bosnio; no se documenta soporte fiable de otros idiomas.
-- No se documentan capacidades de visión, audio ni matemáticas avanzadas en la información disponible.
+- Generación de texto conversacional en bosnio.
+- Function calling y tool calling con argumentos estructurados; la build gold06 obtiene 0,70 en la puerta de tool y 0,846 en la de argumentos según AgentMujo-Bench v0.5.
+- Comportamiento de agente con política de "comprobar antes de preguntar" en lugar de actuar a ciegas, según la model card.
+- Soporte de conversaciones multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Compatibilidad con endpoints estándar de Hugging Face (`endpoints_compatible`).
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito en la release.
 
 ## Casos de uso
 
-- Automatización de atención al cliente en bosnio: el modelo puede gestionar conversaciones multi-turno con formato de chat y derivar a herramientas internas de consulta de pedidos o incidencias, gracias a su ajuste específico en function calling para este idioma.
-- Consulta de inventario y precios: el ejemplo de la propia card (verificar stock de un artículo y devolver su precio) ilustra el patrón de llamada a herramienta con argumentos verificables, adecuado para integraciones con ERP o catálogos.
-- Agentes de back-office con verificación previa: su sesgo check-then-ask lo hace apropiado para flujos donde conviene validar el estado antes de ejecutar una acción sensible, como cancelaciones o modificaciones de datos.
-- Asistentes de voz o texto para administración local en Bosnia y Herzegovina: al ser uno de los pocos ajustes publicados con licencia Apache-2.0 para bosnio, sirve para prototipos de tramitación guiada con llamadas a API.
-- Enrutamiento de intenciones en pipelines de agentes: la salida estructurada de herramienta y argumentos permite usarlo como clasificador-enrutador en un sistema mayor, con una tasa de acierto de herramienta de 0,70 en el benchmark interno.
-- Evaluación y auditoría de técnicas de ajuste: el repositorio conserva 15 compilaciones con métricas por iteración, lo que lo convierte en un material útil para estudiar la evolución de un SFT con LoRA de rango 16 a 64 y una rama DPO.
-- Despliegue en local con llama.cpp u Ollama: el formato GGUF Q8_0 y el comando `llama serve` documentado permiten probar el modelo en una sola máquina sin infraestructura de servido compleja.
+- Automatización de atención al cliente en bosnio: el modelo puede gestionar conversaciones multi-turno e invocar herramientas para consultar pedidos o stock, como muestra el ejemplo de la model card ("Provjeri zalihu artikla XHD211 i reci cijenu").
+- Agentes de consulta de inventario y precios: la puerta de argumentos de 0,846 indica que el modelo genera parámetros de herramienta utilizables en llamadas reales a APIs internas.
+- Integración en pipelines de agentes con frameworks compatibles con GGUF: al ser un archivo Q8_0 de ~9,5 GB, puede servirse con llama.cpp u Ollama y conectarse a orquestadores de function calling.
+- Asistentes de back-office para pymes bosnias: tareas de consulta, clasificación y respuesta en idioma local donde los modelos generalistas tienen cobertura débil.
+- Prototipado de agentes con presupuesto de hardware reducido: el tamaño de 9B en Q8 permite ejecución en una sola GPU consumer de gama alta o en CPU con llama.cpp.
+- Evaluación de políticas de agente: el comportamiento "check-then-ask" documentado lo hace adecuado para escenarios donde se prefiere confirmar antes de ejecutar acciones con efectos secundarios.
+- Investigación en ajuste fino multilingüe de bajo recurso: la cadena de LoRA r16 → r64 → SFT gold documentada sirve como referencia reproducible para otros idiomas.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden al benchmark interno AgentMujo-Bench v0.5 (48 casos, prompt por defecto, margen de ±2,08 puntos porcentuales):
+Los únicos datos publicados en la información disponible son los de AgentMujo-Bench v0.5 (48 casos, prompt por defecto, margen ±2,08 pp):
 
-| Compilacion | Gate herramienta | Gate argumentos | Notas |
-|---|---|---|---|
-| gold06 (release v1.0) | 0,70 | 0,846 | loop tool 0,833; strict 0,75; task 0,979 |
-| gold05 | 0,667 | 0,808 | archivada, iteración SFT cerrada en gold04 |
-| gold02 | 0,633 | 0,731 | archivada |
-| gold01 | 0,60 | 0,654 | primer formato por defecto |
-| gold03 | 0,50 | 0,50 | regresión por sesgo de listado, descartada |
-| gold07 / gold08 | no disponible | no disponible | experimentales, sin métricas de puerta |
+| Archivo | Gate (tool / args) | Notas |
+|---|---|---|
+| `model-gold06-Q8_0.gguf` (release v1.0) | 0,70 / 0,846 | loop tool 0,833; strict 0,75; task 0,979 |
+| `model-q8-gold05.gguf` | 0,667 / 0,808 | archivado |
+| `model-q8-gold04.gguf` | mejor antes de gold06 | archivado |
+| `model-q8-gold03.gguf` | 0,50 / 0,50 | regresión de sesgo de listado |
+| `model-q8-gold02.gguf` | 0,633 / 0,731 | archivado |
+| `model-q8-gold01.gguf` | 0,60 / 0,654 | primer formato por defecto |
+| `model-q8-gold07/gold08.gguf` | sin números de gate | experimental |
+| `model-q8-v0.1`–`v0.6`, `model-q8-9b-dpo01.gguf` | traza antigua | experimental |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La card menciona además ScreenSpot-Pro con 1.355/1.581 = 85,71 % para su línea de computer-use, pero asociado a un benchmark externo del equipo, no a este modelo de 9B.
+La model card también cita un benchmark de GUI grounding de la línea computer-use del equipo: ScreenSpot-Pro 1.355/1.581 = 85,71 % (DOI 10.5281/zenodo.24732632), aunque no queda claro que corresponda a este modelo de 9B concreto. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en Q8_0 el peso ocupa aproximadamente 9,5 GB, por lo que se necesitan en torno a 10-11 GB de VRAM para el modelo más overhead de contexto; con cuantizaciones menores no documentadas en este repositorio, el requisito bajaría en proporción.
-- GPU recomendadas: A100 o H100 para servido concurrente; una RTX 4090 (24 GB) permite ejecutar Q8_0 con contexto amplio y margen para KV cache.
-- GPU de consumo: sí cabe en GPUs de 12 GB o más en Q8_0 con contexto moderado (RTX 3060 12 GB, RTX 4070, RTX 4080); en 8 GB exigiría cuantizaciones inferiores no incluidas en este bundle.
-- Opciones de despliegue: llama.cpp (`llama serve`), Ollama (`ollama run hf.co/BH-Language-AI/bh-agentmujo-1-9b`), y carga directa con transformers usando `device_map="auto"`. No se documenta soporte específico de vLLM o TGI para estos GGUF.
+- VRAM estimada para inferencia: aproximadamente 10–12 GB en Q8_0 (archivo de ~9,5 GB más overhead de contexto y KV cache).
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para ejecución cómoda con contexto amplio; A100/H100 solo si se sirven varias instancias.
+- Cabe en GPU consumer de gama alta (RTX 4090, 3090, 4080 de 16 GB con contexto reducido). En GPUs de 8 GB no cabe en Q8 sin offload.
+- Opciones de despliegue: llama.cpp (`llama serve`), Ollama (`ollama run hf.co/BH-Language-AI/bh-agentmujo-1-9b` según la model card), y cualquier runtime compatible con GGUF. La model card muestra también carga con `transformers` aunque el repo contiene GGUF.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|
-| BH-AgentMujo-1-9B (este bundle) | 8,95 B | no disponible | Function calling en bosnio | Apache-2.0 | GGUF Q8_0, 15 compilaciones |
-| Qwen/Qwen3.5-9B (base) | ~9 B | no disponible | Modelo generalista | Apache-2.0 | Pesos completos en HF |
-| shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking | ~9 B | no disponible | Ajuste en bosnio sin modo razonamiento | no disponible | GGUF Q8 |
-| BH-AgentMujo-1-4B-8Q | ~4 B | no disponible | Function calling en bosnio, versión reducida | Apache-2.0 | GGUF Q8 |
+| BH-AgentMujo-1-9B-9Q-Bundle | 9B | No disponible | Agentes y function calling en bosnio | Apache-2.0 | Archivado (usar repo canónico) |
+| BH-AgentMujo-1-9B (canónico) | 9B | No disponible | Igual, versión de producción | Apache-2.0 | Activo |
+| BH-AgentMujo-1-4B-8Q | 4B | No disponible | Misma familia, menor tamaño | Apache-2.0 | Disponible |
+| BH-AgentMujo-1-2B | 2B | No disponible | Misma familia, menor tamaño | Apache-2.0 | Disponible |
+| Qwen/Qwen3.5-9B | 9B | No disponible | Modelo base generalista | Apache-2.0 | Disponible |
 
-La comparación con modelos de propósito general de otros proveedores no está disponible en la información proporcionada. Frente a la base Qwen3.5-9B, la diferencia es el ajuste específico en bosnio y en formato de herramienta; frente a la variante de 4B del mismo equipo, este modelo ofrece mayor capacidad a costa de duplicar los requisitos de VRAM.
+La comparación con modelos de otros equipos especializados en bosnio o en function calling no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es un archivo histórico, no la release de producción: la propia card recomienda usar bh-agentmujo-1-9b (`model-Q8_0.gguf`). Los espejos en GitCode, AtomGit y CSDN no se actualizan, por lo que pueden faltar correcciones como la del tokenizer del 2026-12-05.
-- Riesgo de alucinación en llamadas a herramienta: la tasa de acierto de herramienta de gold06 es 0,70, es decir, aproximadamente tres de cada diez casos pueden fallar en la selección de herramienta; requiere una capa de validación o política externa.
-- Comportamiento sin herramienta deficiente: la card reconoce un rendimiento de 0,25–0,50 en escenarios sin tool, que la capa de política del sistema debe compensar.
-- Sesgo de listado documentado en gold03, que provocó una regresión hasta 0,50/0,50; sirve como advertencia sobre la sensibilidad del ajuste a la composición de datos.
-- Cobertura lingüística limitada al bosnio; no se garantiza un comportamiento correcto en castellano, serbio, croata u otros idiomas.
-- Longitud de contexto no documentada; no debe asumirse la ventana nativa de Qwen3.5 sin verificación empírica.
-- El perfil de razonamiento (etiquetas think) no forma parte de la release, por lo que no debe esperarse un modo de pensamiento extendido.
-- La licencia Apache-2.0 permite uso comercial, pero la card no ofrece garantías sobre exactitud de las llamadas a herramienta en dominios críticos; se recomienda evaluación propia antes de producción.
-- El tamaño del repositorio (85,7 GB declarados en Hugging Face, ~143 GB según la card) implica un coste de almacenamiento y descarga considerable si se clona completo.
+- Repositorio archivado: la model card indica explícitamente que no se actualiza y que la versión canónica es `bh-agentmujo-1-9b`; las correcciones posteriores (por ejemplo, el tokenizer del 2026-12-05) pueden no estar presentes aquí.
+- Rendimiento sin herramienta ("no-tool") de 0,25–0,50 en gold06 según la model card; el autor indica que la capa de política debe filtrar el exceso de llamadas.
+- Comportamiento "check-then-ask" en lugar de acción directa: puede no ser adecuado para flujos que requieran autonomía total.
+- El perfil de razonamiento (etiquetas think) no forma parte de la release.
+- Cobertura lingüística limitada al bosnio; no se documenta rendimiento en otros idiomas.
+- Riesgo de alucinación en argumentos de herramienta no evaluado fuera de AgentMujo-Bench; el conjunto de evaluación es pequeño (48 casos, ±2,08 pp).
+- Los espejos en GitCode, AtomGit y CSDN no se actualizan según la model card; verificar siempre el repo de Hugging Face.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y los archivos derivados deben conservar avisos de atribución.
+- El tamaño del repo (85,7 GB declarado frente a ~143 GB mencionados en la model card) sugiere que la descarga completa del bundle es pesada; para despliegue conviene descargar solo `model-gold06-Q8_0.gguf`.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b-9q-bundle
-- Repositorio de producción recomendado: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b
+- Repositorio canónico de producción: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b
 - Organización: https://huggingface.co/BH-Language-AI
-- Código fuente y de entrenamiento: https://github.com/gamai-io/bh-language-ai
+- Código y entrenamiento: https://github.com/gamai-io/bh-language-ai
 - Framework de entrenamiento: https://github.com/BH-Language-AI/agentmujo-training
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo de partida en bosnio: https://huggingface.co/shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking
-- Variante 4B: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-4b-8q
-- Variante 2B: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-2b
-- Benchmark computer-use (ScreenSpot-Pro): https://github.com/gamai-io/cua
-- DOI del benchmark cua: https://doi.org/10.5281/zenodo.24732632
-- Evidencia de acciones firmadas (gama-mandate): https://doi.org/10.5281/zenodo.24732646
-- Sitio del equipo: https://gamai.io
+- Notas de evidencia y verificación: https://gamai.io
+- Benchmark GUI grounding (DOI): https://doi.org/10.5281/zenodo.24732632
+- Repositorio del benchmark cua: https://github.com/gamai-io/cua
+- Evidencia de acciones firmadas (DOI): https://doi.org/10.5281/zenodo.24732646
+- Modelo base relacionado: https://huggingface.co/shaban2024/Qwen3.5-9B-BOS-Q8-NonThinking
+- Variantes de la familia: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-4b-8q, https://huggingface.co/BH-Language-AI/bh-agentmujo-1-2b, https://huggingface.co/BH-Language-AI/bh-agentmujo-1-4b, https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b-8q

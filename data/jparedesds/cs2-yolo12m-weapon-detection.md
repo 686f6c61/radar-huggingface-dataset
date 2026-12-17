@@ -2,55 +2,61 @@
 
 ## Resumen
 
-`jparedesDS/cs2-yolo12m-weapon-detection` es un detector de objetos basado en YOLOv12m, ajustado por el usuario jparedesDS para reconocer 19 tipos de armas que aparecen en el videojuego Counter-Strike 2. No es un modelo de lenguaje: es un checkpoint de visión por computador orientado a la detección en tiempo real de armas en imágenes del juego, con aplicaciones en analítica de partidas, herramientas de entrenamiento o sistemas de overlay.
+`cs2-yolo12m-weapon-detection` es un detector de objetos basado en YOLOv12m, la variante media de la familia YOLOv12 de Ultralytics, afinado por el desarrollador jparedesDS para localizar y clasificar armas dentro de capturas de pantalla del videojuego Counter-Strike 2. El modelo distingue 19 clases de armas (rifles, subfusiles, pistolas, escopetas y francotiradores) y resuelve un problema acotado pero muy util para pipelines de analisis de partidas, generacion de estadisticas automaticas o herramientas de terceros sobre el juego.
 
-El modelo parte de la arquitectura YOLOv12 en su variante «m» (medium), con 20.119.561 parámetros y 67,2 GFLOPs, y se distribuye como pesos `.pt` compatibles con la librería Ultralytics. El autor reporta métricas de validación muy altas sobre un conjunto pequeño (87 imágenes, 158 instancias): mAP50 de 0,993 y mAP50-95 de 0,871, con una latencia de inferencia de aproximadamente 9,3 ms por imagen.
+Se trata de un modelo de vision por computador de proposito especifico, no de un modelo de lenguaje: no procesa texto ni tiene contexto conversacional. Su relevancia practica esta en que ofrece un checkpoint listo para usar con la API de Ultralytics, con un rendimiento medido en su propio conjunto de validacion de 0,993 de mAP@50 y 0,871 de mAP@50-95, y con una latencia de inferencia de unos 9,3 ms por imagen en la GPU empleada por el autor.
 
-Su relevancia es acotada: se trata de un modelo de nicho para un dominio muy concreto (CS2), útil como componente en pipelines de análisis de partidas o como ejemplo de ajuste fino de YOLOv12, pero no es un modelo generalista. La información pública es escasa: el repositorio ocupa 0,0 GB, no declara licencia ni idiomas, no incluye detalles sobre el dataset de entrenamiento y no hay resultados de benchmarks comparativos con otros detectores.
+El repositorio ocupa 0,0 GB segun Hugging Face, lo que indica que los pesos pueden no estar subidos o que el tamano reportado no es fiable; el autor documenta la carga desde una ruta local `weights\cs2-yolo12-weapon-detection.pt`. La licencia no esta declarada en la ficha de Hugging Face, lo que constituye una advertencia importante para cualquier uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv12m (detector de objetos de una etapa, familia YOLO) |
+| Arquitectura | YOLOv12m (detector de objetos de una etapa, Ultralytics), 169 capas fusionadas |
 | Parametros totales | 20.119.561 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos `.pt`; el ecosistema Ultralytics permite exportar a FP16, INT8 y formatos como ONNX, TensorRT o OpenVINO) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (solo se documenta el checkpoint `.pt` en precision nativa) |
+| Idiomas soportados | no aplica (deteccion visual); las etiquetas de clase estan en ingles |
 | Licencia | no disponible |
-| Formato de pesos | `.pt` (PyTorch, Ultralytics); exportable a otros formatos vía Ultralytics |
+| Formato de pesos | `.pt` (PyTorch, Ultralytics) |
+| Carga computacional | 67,2 GFLOPs |
+| Numero de clases | 19 |
+| Entrada | imagen RGB (resolucion de entrenamiento no indicada) |
+| Pipeline | object-detection |
+
+Clases soportadas: AK47, M4A1-S, M4A1, GALIL, FAMAS, TEC-9, FIVE-SEVEN, GLOCK-18, USP-S, EAGLE, BERETTAS, P2000, MAC10, MP5, MP9, P90, P250, SSG08 y AWP.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector de objetos de una etapa basado en YOLOv12 en variante medium. Según el resumen incluido en la model card, la red fusionada tiene 169 capas, 20.119.561 parámetros y 67,2 GFLOPs. Detecta 19 clases (`nc: 19`): AK47, M4A1-S, M4A1, GALIL, FAMAS, TEC-9, FIVE-SEVEN, GLOCK-18, USP-S, EAGLE, BERETTAS, P2000, MAC10, MP5, MP9, P90, P250, SSG08 y AWP.
+YOLOv12 es una familia de detectores de una etapa de Ultralytics que introduce mecanismos de atencion en el backbone y el cuello frente al diseno puramente convolucional de generaciones anteriores. La variante `m` (media) reportada en la model card consta de 169 capas fusionadas, 20,1 millones de parametros y 67,2 GFLOPs, lo que la situa en el rango medio de la familia: mas capacidad que las variantes `n`/`s`, menos que `l`/`x`.
 
-No se proporciona información sobre el dataset de entrenamiento: ni número de imágenes, ni composición, ni resolución, ni si se aplicaron técnicas de aumento de datos, destilación o ajuste fino desde pesos preentrenados de YOLOv12. Tampoco se documenta si hubo entrenamiento con RLHF/DPO (no aplicable en detección) ni innovaciones técnicas específicas más allá de las propias de YOLOv12. La validación reportada se hizo sobre 87 imágenes y 158 instancias, un conjunto muy reducido que conviene tener en cuenta al interpretar las métricas.
+No se documentan en la informacion disponible el numero de imagenes de entrenamiento, la composicion del dataset, el numero de epocas, el regimen de aumentos ni si se partio de pesos preentrenados de YOLOv12m en COCO y se aplico fine-tuning. Tampoco se indica si hubo tecnicas de regularizacion o destilacion especificas. La unica evidencia cuantitativa de entrenamiento son las graficas `results.png` y las muestras de lotes de entrenamiento y validacion incluidas en la model card, que muestran imagenes del juego con cajas etiquetadas por clase de arma.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: localiza y clasifica 19 tipos de armas de Counter-Strike 2 con cajas delimitadoras.
-- Inferencia en tiempo real: ~9,3 ms de inferencia por imagen en el hardware usado por el autor (no especificado), con 0,2 ms de preprocesado y 1,2 ms de postprocesado.
-- Integración con Ultralytics: se carga con `YOLO(...)` y se usa con `model.predict(...)`, con soporte para `save=True`, selección de `device`, etc.
-- Exportación a otros formatos: al ser un modelo Ultralytics, es exportable a ONNX, TensorRT, OpenVINO, CoreML y TFLite (no verificado en este checkpoint concreto).
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües: es un detector visual puro.
-- No incluye modo «thinking», visión multimodal ni audio.
+- Deteccion de objetos en imagenes: localiza y clasifica 19 tipos de arma en capturas de Counter-Strike 2.
+- Salida en formato Ultralytics: cajas delimitadoras con clase, confianza y coordenadas, consumibles directamente con `model.predict(...)`.
+- Procesamiento por lotes y por imagen individual mediante la API de Ultralytics, con opciones de guardado de resultados anotados (`save=True`).
+- Seleccion de dispositivo (`device=0` para GPU, o CPU si se omite), lo que permite ejecucion en entornos sin acelerador.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un modelo de vision.
+- No tiene capacidades multilingues ni de audio.
 
 ## Casos de uso
 
-- Analítica de partidas de CS2: procesar fotogramas o capturas de pantalla para registrar qué armas porta cada jugador en cada ronda, alimentando estadísticas de uso de armamento.
-- Herramientas de entrenamiento (coaching): detectar automáticamente las armas visibles en demos o capturas para generar informes de economía y decisiones de compra.
-- Overlays y aplicaciones de streaming: identificar en tiempo real el arma mostrada en pantalla para superponer información contextual al espectador.
-- Automatización de anotación de datasets: usar el modelo como preanotador para etiquetar grandes volúmenes de capturas de CS2 y reducir el trabajo manual.
-- Investigación en visión por computador aplicada a videojuegos: servir como baseline para estudios de detección de objetos en entornos sintéticos con clases finas y gran similitud visual.
-- Sistemas de moderación o análisis de contenido: detectar representaciones de armas en imágenes de temática CS2 para clasificación o filtrado (con las cautelas propias de un modelo entrenado solo en este dominio).
-- Demostraciones y prototipos: ejemplo práctico de ajuste fino de YOLOv12m para un dominio concreto, útil en docencia o pruebas de concepto.
+- Analisis automatico de clips y capturas de partidas: el modelo permite extraer que armas aparecen en cada fotograma de un video de Counter-Strike 2 y construir estadisticas de uso de armas por ronda o por jugador, aprovechando su baja latencia (9,3 ms por imagen) para procesar secuencias completas.
+- Herramientas de terceros para jugadores (overlays, analiticas post-partida): se puede integrar el detector en un pipeline que reciba capturas del juego y genere informes de inventario o de armas vistas en pantalla.
+- Moderacion y clasificacion de contenido en comunidades: detectar automaticamente imagenes del juego que contienen armas para etiquetarlas o filtrarlas en foros, Discord o plataformas de comparticion, sin necesidad de modelos generalistas de vision.
+- Creacion de datasets etiquetados: usar el modelo como preetiquetador sobre nuevas capturas para acelerar la anotacion manual de un dataset propio de armas de CS2, revisando y corrigiendo las detecciones.
+- Investigacion en vision por computador aplicada a videojuegos: servir como linea base reproducible para comparar tecnicas de deteccion (cambios de backbone, aumentos, resolucion de entrada) en un dominio concreto y con clases bien definidas.
+- Automatizacion de pruebas de QA sobre contenido visual: verificar que capturas o renders de un proyecto relacionado con CS2 contienen las armas esperadas, o detectar la presencia de armas concretas en imagenes de entrada de un sistema.
+- Demostraciones educativas de despliegue de YOLO: por su tamano moderado (20,1 M de parametros) y su API sencilla, es util como ejemplo practico de fine-tuning y despliegue de un detector Ultralytics.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación reportados en la model card (87 imágenes, 158 instancias):
+Resultados del conjunto de validacion reportados en la model card (87 imagenes, 158 instancias):
 
-| Clase | Imágenes | Instancias | Precisión | Recall | mAP50 | mAP50-95 |
+| Clase | Imagenes | Instancias | Precision | Recall | mAP@50 | mAP@50-95 |
 |---|---|---|---|---|---|---|
 | all | 87 | 158 | 0,963 | 1,000 | 0,993 | 0,871 |
 | AK47 | 11 | 14 | 0,979 | 1,000 | 0,995 | 0,853 |
@@ -72,45 +78,49 @@ Resultados de validación reportados en la model card (87 imágenes, 158 instanc
 | SSG08 | 8 | 11 | 0,900 | 1,000 | 0,950 | 0,785 |
 | AWP | 8 | 12 | 0,990 | 1,000 | 0,995 | 0,805 |
 
-Velocidad reportada: 0,2 ms de preprocesado, 9,3 ms de inferencia y 1,2 ms de postprocesado por imagen. No se han publicado resultados de benchmarks comparativos con otros detectores en la información disponible.
+Tiempos por imagen reportados por el autor: 0,2 ms de preprocesado, 9,3 ms de inferencia y 1,2 ms de postprocesado (2,61 iteraciones por segundo en el bucle de validacion, 3 lotes de 87 imagenes). No se especifica la GPU empleada. No hay comparacion con otros modelos publicada en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 20,1 M de parámetros en FP32 los pesos ocupan en torno a 80 MB, por lo que el modelo cabe holgadamente en cualquier GPU consumer actual (estimación a partir del recuento de parámetros).
-- GPU recomendadas: cualquier GPU compatible con PyTorch y CUDA; el autor usa `device=0` pero no especifica el modelo de GPU empleado en la medición de 9,3 ms.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos unos pocos GB de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090, etc.), aunque no se aportan mediciones por modelo.
-- Opciones de despliegue: Ultralytics (PyTorch), y por exportación ONNX Runtime, TensorRT, OpenVINO, TFLite o CoreML; también es posible integrarlo en servicios propios con FastAPI o TorchServe.
-- Latencia y throughput: ~9,3 ms de inferencia por imagen según el autor (hardware no especificado); el throughput no se documenta.
+- VRAM estimada: no disponible de forma explicita. Con 20,1 millones de parametros en FP32 (unos 80 MB de pesos) y 67,2 GFLOPs de computo, la inferencia cabe holgadamente en cualquier GPU con 4 GB o mas de VRAM; en CPU es viable pero con mayor latencia.
+- GPU recomendadas: no hay recomendacion del autor. Por tamano, funciona en RTX 3050/3060, RTX 4060/4070/4090, A100, H100 y similares; el autor uso `device=0` en su entorno.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna; incluso en iGPU y CPU con latencia mayor.
+- Opciones de despliegue: Ultralytics Python API (`from ultralytics import YOLO`), exportacion a ONNX, TensorRT, OpenVINO o TFLite mediante `model.export(...)` (no documentada en la model card pero soportada por la libreria Ultralytics). No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a modelos de vision.
+- Latencia y throughput estimados: 9,3 ms de inferencia por imagen en el entorno del autor; para lotes mayores el throughput escalaria segun la GPU, aunque no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros detectores en la información proporcionada. A modo de referencia estructural (sin cifras de rendimiento comparables):
+No se han publicado comparativas en la informacion disponible. Como referencia estructural, el modelo se puede situar frente a otras variantes de la misma familia YOLOv12 (n, s, l, x) y frente a YOLOv8m/YOLO11m de Ultralytics, pero no hay datos de rendimiento de esas alternativas en el dominio de Counter-Strike 2 en la model card, por lo que cualquier comparacion numerica seria especulativa.
 
-| Modelo | Arquitectura | Parámetros | Clases | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | mAP@50 (CS2) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cs2-yolo12m-weapon-detection | YOLOv12m | 20,1 M | 19 (armas CS2) | no disponible | Hugging Face |
-| YOLOv12m preentrenado (Ultralytics) | YOLOv12m | ~20 M | 80 (COCO) | no disponible en esta ficha | Repositorio Ultralytics |
-| YOLOv8m (Ultralytics) | YOLOv8m | ~25 M | 80 (COCO) | AGPL-3.0 (habitual en Ultralytics) | Repositorio Ultralytics |
-
-Las cifras de parámetros de los modelos de referencia son aproximadas y no se han verificado en la información disponible; no se aportan métricas comparativas.
+| cs2-yolo12m-weapon-detection | 20.119.561 | no aplica | 0,993 | no disponible | Hugging Face (jparedesDS) |
+| YOLOv12m base (Ultralytics) | ~20 M | no aplica | no disponible | AGPL-3.0 (Ultralytics) | GitHub Ultralytics |
+| YOLOv8m (Ultralytics) | ~25,9 M | no aplica | no disponible | AGPL-3.0 (Ultralytics) | GitHub Ultralytics |
+| YOLO11m (Ultralytics) | ~20,1 M | no aplica | no disponible | AGPL-3.0 (Ultralytics) | GitHub Ultralytics |
 
 ## Limitaciones y advertencias
 
-- Conjunto de validación muy pequeño (87 imágenes, 158 instancias): las métricas reportadas (mAP50 de 0,993) pueden no generalizar a capturas reales con distintas resoluciones, HUD, skins, iluminación o ángulos.
-- Dominio muy restringido: solo detecta armas de CS2; no es un detector de armas en imágenes reales ni un modelo generalista.
-- No se documenta el dataset de entrenamiento, por lo que se desconoce el sesgo de clases y la diversidad de escenarios cubiertos.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de integrarlo en producción.
-- Riesgo de falsos positivos y negativos fuera del dominio de entrenamiento; no hay evaluación en imágenes reales.
-- El modelo se distribuye como pesos `.pt`; el uso de la librería Ultralytics puede implicar obligaciones de licencia adicionales (habitualmente AGPL-3.0) que deben revisarse.
-- No incluye información sobre sesgos demográficos ni de otro tipo, al no tratar personas.
-- No hay garantías de mantenimiento: el repositorio ocupa 0,0 GB y tiene 0 descargas en el momento de la consulta.
+- Licencia no declarada en Hugging Face: no se puede asumir uso comercial libre. Ademas, YOLOv12 y la libreria Ultralytics se distribuyen bajo AGPL-3.0, lo que impone obligaciones de licencia si se integra en productos derivados; conviene contactar con el autor o revisar el repositorio antes de un uso comercial.
+- Dominio muy restringido: el modelo solo se ha entrenado y validado con capturas de Counter-Strike 2. No se espera buen rendimiento en imagenes reales de armas, en otros videojuegos ni en condiciones de iluminacion o resolucion distintas a las del juego.
+- Conjunto de validacion pequeno: 87 imagenes y 158 instancias. Las metricas altas (mAP@50 de 0,993, recall 1,000) pueden no generalizar a un uso en produccion con variedad de mapas, skins, resoluciones y configuraciones graficas.
+- Clases con pocas muestras: TEC-9, GLOCK-18, EAGLE, BERETTAS y P250 tienen solo 4 instancias cada una en validacion, por lo que sus metricas son poco fiables.
+- Riesgo de confusion entre armas visualmente parecidas (por ejemplo, M4A1 y M4A1-S, o las distintas pistolas), especialmente con skins personalizadas o armas parcialmente ocultas.
+- Sin informacion sobre sesgos: no se documenta el equilibrio del dataset de entrenamiento ni la procedencia de las imagenes.
+- Repositorio de 0,0 GB: los pesos pueden no estar disponibles directamente en Hugging Face; la model card apunta a una ruta local `weights\cs2-yolo12-weapon-detection.pt`, lo que puede obligar a buscar el checkpoint en el repositorio de GitHub del autor.
+- No hay informacion sobre cuantizacion, exportacion a formatos de despliegue ni pruebas en CPU, por lo que el rendimiento fuera de GPU no esta garantizado.
+- El modelo no ofrece explicabilidad ni salidas de texto; cualquier interpretacion adicional debe hacerse aguas abajo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jparedesDS/cs2-yolo12m-weapon-detection
 - Perfil del autor en Hugging Face: https://huggingface.co/jparedesDS/
+- Write-up en el blog del autor: https://jparedesds.com/en/blog/2026/11/29/cs2-weapon-detection/
 - Repositorio object-detection-models: https://github.com/jparedesDS/object-detection-models
-- Página del proyecto CS2 Weapon Detection: https://github.com/jparedesDS/object-detection-models/tree/main/projects/cs2-weapon-detection
-- Catálogo de modelos: https://github.com/jparedesDS/object-detection-models/blob/main/docs/model-zoo.md
-- Guía de entrenamiento: https://github.com/jparedesDS/object-detection-models/blob/main/docs/training-guide.md
-- Apoyo al autor: https://buymeacoffee.com/joseparedes
+- Pagina del proyecto CS2 Weapon Detection: https://github.com/jparedesDS/object-detection-models/tree/main/projects/cs2-weapon-detection
+- Catalogo de modelos: https://github.com/jparedesDS/object-detection-models/blob/main/docs/model-zoo.md
+- Guia de entrenamiento: https://github.com/jparedesDS/object-detection-models/blob/main/docs/training-guide.md
+- GitHub del autor: https://github.com/jparedesDS
+- Web del autor: https://jparedesds.com/
+- Ko-fi: https://ko-fi.com/jparedesds
+- Buy Me a Coffee: https://buymeacoffee.com/jparedesds

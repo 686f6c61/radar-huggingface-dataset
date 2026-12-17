@@ -2,101 +2,99 @@
 
 ## Resumen
 
-UltraBERT-jev-380m-sigmoid-norm es un modelo de decisión derivado de UltraBERT-380M (dmis-lab), ajustado por el usuario Athekunal. No genera texto: lee un estado (uno o varios pasajes de contexto), una pregunta y una lista de opciones, y selecciona una opción en una única pasada forward puntuando un token máscara colocado delante de cada opción. Es, por tanto, un clasificador de elección múltiple construido sobre un encoder, no un modelo generativo.
+Athekunal/ultrabert-jev-380m-sigmoid-norm es un modelo de decisión basado en un encoder UltraBERT-380M afinado por Athekunal a partir de dmis-lab/UltraBERT-380M. En lugar de generar texto, el modelo lee un estado (uno o varios pasajes), una pregunta y una lista de opciones, y selecciona una opción en un único forward pass puntuando cada alternativa con un token de máscara colocado delante de ella.
 
-El modelo parte de la arquitectura UltraBERT-380M (encoder tipo transformer moderno del laboratorio dmis-lab) y se ajusta completamente con el denominado "recipe" JEV (LLM-as-Jev, arXiv:2610.02076), usando la mezcla Reason+Long de 13 conjuntos de datos más Nimble. La receta de puntuación es la diferencia de logits entre los tokens " yes" y " no" en cada máscara, normalizada mediante sigmoide dividida por la suma sobre opciones.
+La receta de puntuación es específica: se aplica una sigmoide a la diferencia de logits entre los tokens " yes" y " no" en la posición de máscara de cada opción, y el resultado se normaliza dividiendo por la suma de todas las opciones. Se entrenó durante una época (batch 32, learning rate 1.5e-5) sobre la mezcla Reason+Long de 13 conjuntos de datos del trabajo LLM-as-Jev, con Nimble añadido.
 
-Su relevancia práctica radica en que ofrece un mecanismo de decisión y clasificación con contexto largo y coste de inferencia bajo (encoder de ~430 M de parámetros, una sola pasada), además de una cabeza auxiliar de evidencia que marca tokens del estado potencialmente relevantes para la opción elegida. Es útil para tareas de verificación, respuesta a preguntas de opción múltiple y selección de candidatos donde no se necesita generación libre.
+Su relevancia práctica radica en que ofrece una alternativa de bajo coste computacional a los LLM generativos para tareas de selección múltiple y clasificación de decisiones: 429,9 millones de parámetros, una sola pasada, sin decodificación autoregresiva, y con un cabezal de evidencias adicional que señala qué tokens del estado sustentan la opción elegida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer (UltraBERT-380M), fine-tuning completo con token máscara por opción |
+| Arquitectura | Encoder transformer (UltraBERT-380M), fine-tuning completo con fill-mask |
 | Parametros totales | 429.966.336 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base UltraBERT-380M soporta documentos largos; se cita MuSiQue como caso de documento largo, pero no se especifica la ventana exacta) |
-| Tipos de cuantizacion | no disponible (el autor recomienda y valida fp32; bf16 degrada hasta 8 puntos en MuSiQue) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 1,7 GB; incluye `evidence_head/model.safetensors`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el autor recomienda cargar los pesos en fp32; advierte de que bf16 degrada la precisión hasta 8 puntos en MuSiQue) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tamaño del repo: 1,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder UltraBERT-380M con fine-tuning completo. La innovación clave es el formato de prompt: se construye un texto con el estado (lista de pasajes separados por línea en blanco), la pregunta y una sección de opciones donde cada opción va precedida por el token máscara `[MASK]`. El modelo puntúa cada opción a partir de los logits del token máscara correspondiente, y la decisión es la opción con mayor puntuación.
+El modelo parte de dmis-lab/UltraBERT-380M, un encoder de 380 millones de parámetros, y se afina por completo para una tarea de decisión con formato fill-mask. Cada opción candidata se prefija con un token de máscara; el modelo puntúa cada opción a partir de los logits de los tokens " yes" y " no" en esa posición de máscara. La función de pérdida aplica una sigmoide a la puntuación de cada opción y normaliza dividiendo por la suma de todas ellas (receta "sigmoid-norm").
 
-La receta de puntuación de este checkpoint es sigmoide de la diferencia " yes" − " no", dividida por la suma sobre opciones. El entrenamiento se realizó durante una época, con batch de 32 y learning rate 1,5e-5, sobre la mezcla Reason+Long de 13 conjuntos de datos del trabajo LLM-as-Jev (arXiv:2610.02076), con Nimble añadido. No se especifica en la información disponible el número total de tokens de entrenamiento ni si hubo RLHF/DPO (es un ajuste supervisado de clasificación). El autor advierte de que los logits del token máscara son grandes (en torno a 200) y que cargar los pesos en bf16 altera la precisión, por lo que recomienda fp32. También indica no usar `trust_remote_code=True`, ya que el código remoto del repo base nombra los pesos de forma distinta y quedarían sin cargar.
+El entrenamiento consistió en una época con batch 32 y learning rate 1.5e-5 sobre la mezcla Reason+Long de 13 conjuntos de datos descrita en LLM-as-Jev (arXiv:2610.02076), con el conjunto Nimble añadido. El prompt de entrenamiento es fijo y debe reproducirse exactamente: un bloque "State:" con los pasajes separados por líneas en blanco, la pregunta, la instrucción "Mark the correct option with yes and every other option with no." y una lista numerada de opciones con una máscara delante de cada una. El autor advierte de que un uso genérico de fill-mask no reproduce estos resultados.
 
-Además, el repo incluye una cabeza de evidencia (`evidence_head/`) entrenada sobre el encoder congelado: un MLP sobre la concatenación `[h_t ; h_k ; h_t * h_k]` (estado oculto del token t y el de la máscara de la opción k) que asigna a cada token del estado una puntuación de evidencia entre 0 y 1. Se entrenó con evidencia marcada por humanos (ContractNLI, MuSiQue, Nimble, ProofWriter) y etiquetas generadas seleccionadas con una recompensa adaptada de SelfCite (arXiv:2502.09604). El umbral de marcado está en `evidence_head/threshold.json`.
+Además del encoder principal, el repositorio incluye un cabezal de evidencias (`evidence_head/`) entrenado sobre el encoder congelado. Es un MLP sobre la concatenación del estado oculto de cada token del estado y el del token de máscara de la opción elegida, que asigna a cada token una puntuación de evidencia entre 0 y 1. Se entrenó con evidencia anotada por humanos (ContractNLI, MuSiQue, Nimble, ProofWriter) y etiquetas generadas seleccionadas con una recompensa adaptada de SelfCite (arXiv:2502.09604). El autor aclara que predice evidencia anotada y no constituye una explicación del razonamiento del modelo.
 
 ## Capacidades
 
-- Clasificación de elección múltiple en una sola pasada forward, sin generación de texto.
-- Respuesta a preguntas sobre un estado de contexto (pasajes, contratos, hechos) con opciones explícitas.
-- Manejo de documentos largos (validado en MuSiQue) siempre que se use fp32.
-- Puntuación de opciones: devuelve índices y puntuaciones `s_k` para cada opción.
-- Cabeza de evidencia auxiliar: puntúa tokens del estado como candidatos a evidencia de la opción elegida.
-- Solo inglés; no se declaran capacidades multilingües.
-- No soporta tool calling, function calling ni razonamiento multi-paso generativo (no genera texto).
-- No dispone de modo thinking, visión ni audio.
+- Selección de opciones en un único forward pass, sin generación de texto ni decodificación autoregresiva.
+- Puntuación de opciones candidatas mediante logits de máscara con los tokens " yes" y " no".
+- Soporte de estado multi-pasaje: la lista `state` admite varios fragmentos (por ejemplo, un contrato y un conjunto de hechos) separados por líneas en blanco.
+- Tareas de razonamiento de opción múltiple sobre la mezcla Reason+Long de 13 conjuntos de datos.
+- Cabezal de evidencias opcional que puntúa cada token del estado según su probabilidad de formar parte de la evidencia anotada para la opción elegida.
+- No dispone de tool calling, ni de modo agente, ni de capacidades multimodales, ni de generación libre de texto.
 
 ## Casos de uso
 
-- Verificación de hechos y preguntas de opción múltiple: dado un contexto documental y una pregunta con opciones, el modelo devuelve la opción más probable en una sola pasada, lo que permite procesar grandes volúmenes de preguntas con coste bajo.
-- Clasificación de contratos y cláusulas: con ContractNLI en su entrenamiento de evidencia, puede usarse para decidir si un pasaje de contrato respalda o contradice una hipótesis, con la cabeza de evidencia señalando los tokens relevantes.
-- Enrutamiento y selección de candidatos en pipelines: elegir entre respuestas, herramientas o etiquetas predefinidas sin invocar un modelo generativo, reduciendo latencia y coste.
-- Anotación asistida y revisión de datasets: puntuar opciones y marcar evidencia para priorizar revisiones humanas en tareas de QA y razonamiento.
-- Evaluación automática de respuestas: comparar una respuesta candidata contra opciones de referencia en benchmarks de razonamiento (ProofWriter, MuSiQue, Nimble) usando la puntuación `s_k`.
-- Extracción de evidencia para auditoría: usar la cabeza de evidencia para localizar en el estado los fragmentos que sustentan la decisión, útil en revisión documental y compliance.
-- Filtrado previo en sistemas RAG: decidir si un pasaje recuperado es relevante para una pregunta antes de pasarlo a un modelo generativo, ahorrando tokens y latencia.
+- Clasificación documental en producción: dado un contrato o un fragmento normativo como estado y una pregunta con opciones cerradas (por ejemplo, "¿es exigible esta cláusula?"), el modelo devuelve la opción elegida en una sola pasada, con un coste muy inferior al de un LLM generativo.
+- Verificación de hechos sobre contexto: con varios pasajes como estado y una pregunta binaria ("¿el paquete fue entregado?"), el modelo decide a partir de la evidencia textual sin necesidad de generar una respuesta.
+- Enrutado y etiquetado en pipelines de datos: seleccionar entre categorías predefinidas en tareas de clasificación de tickets, correos o incidencias, aprovechando el formato de opciones múltiples.
+- Razonamiento multi-paso sobre contratos: la combinación de estado multi-pasaje y cabezal de evidencias permite localizar los fragmentos que sustentan la decisión, útil en revisión legal asistida.
+- Evaluación de modelos de razonamiento: la mezcla de 13 conjuntos de datos (Reason+Long) permite usar el checkpoint como evaluador o juez de decisiones en experimentos de investigación.
+- Selección de respuestas en sistemas de preguntas y respuestas: puntuar respuestas candidatas generadas por otro sistema y elegir la de mayor puntuación sin un segundo modelo generativo.
+- Análisis de evidencia en documentos largos: el cabezal de evidencias asigna puntuaciones por token, lo que permite resaltar pasajes relevantes para revisión humana.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Precision media (13 datasets) |
+| Métrica | Valor |
 |---|---|
-| Dev split | 72,8% |
-| Test split | 71,9% |
+| Precisión media en 13 conjuntos de datos (split dev) | 72,8 % |
+| Precisión media en 13 conjuntos de datos (split test) | 71,9 % |
 
-No se han publicado en la información disponible resultados desglosados por benchmark (MMLU, HumanEval, GSM8K, etc.) ni comparaciones numéricas con otros modelos.
+No se han publicado en la información disponible resultados desglosados por conjunto de datos ni comparaciones con modelos externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 1,7 GB de pesos más activaciones; cabe holgadamente en GPUs de consumo con 8 GB o más. El autor valida fp32, no bf16.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 8 GB (RTX 3060/4060 en adelante); para lotes grandes, A100 o H100.
-- Cabe en GPU de consumo: sí, con fp32 y lotes moderados.
-- Opciones de despliegue: `transformers` 5.20.2 con `torch` 2.9 (incluye la clase UltraBERT); no usar `trust_remote_code=True`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles; al ser un encoder de una sola pasada, se espera latencia baja frente a modelos generativos, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,7 GB de pesos más activaciones; el autor exige cargar en fp32 y advierte de que bf16 altera los resultados (hasta 8 puntos de precisión en MuSiQue).
+- Cabe en GPUs de consumo: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) es suficiente para inferencia en fp32.
+- GPUs de centro de datos (A100, H100) no son necesarias para este tamaño, aunque permiten mayor throughput en lotes.
+- Despliegue: compatible con `transformers` (probado con transformers 5.20.2 y torch 2.9, que incluyen la clase UltraBERT). El autor indica no pasar `trust_remote_code=True`, porque el código remoto del repositorio base nombra los pesos de forma distinta y dejaría pesos sin cargar.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Precisión media (13 datasets) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Athekunal/ultrabert-jev-380m-sigmoid-norm | 429.966.336 | no disponible | Decisión de elección múltiple (encoder) | apache-2.0 | Hugging Face |
-| Athekunal/ultrabert-jev-380m-softmax-yes | no disponible | no disponible | Decisión de elección múltiple (encoder) | apache-2.0 | Hugging Face |
-| Athekunal/ultrabert-jev-380m-softmax-yesno | no disponible | no disponible | Decisión de elección múltiple (encoder) | apache-2.0 | Hugging Face |
-| Athekunal/ultrabert-jev-380m-sqrt-softplus | no disponible | no disponible | Decisión de elección múltiple (encoder) | apache-2.0 | Hugging Face |
-| dmis-lab/UltraBERT-380M | no disponible | no disponible | Encoder base (fill-mask) | no disponible | Hugging Face |
+| Athekunal/ultrabert-jev-380m-sigmoid-norm | 429,9 M | No disponible | 72,8 % dev / 71,9 % test | Apache 2.0 | Hugging Face |
+| Athekunal/ultrabert-jev-380m-softmax-yes | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Athekunal/ultrabert-jev-380m-softmax-yesno | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Athekunal/ultrabert-jev-380m-sqrt-softplus | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-Los cuatro checkpoints JEV comparten datos, ajustes y prompt, y difieren solo en la puntuación y la pérdida. No se dispone de comparaciones numéricas entre ellos en la información proporcionada.
+Los tres checkpoints hermanos comparten datos, ajustes y prompt, y difieren únicamente en la función de puntuación y la pérdida. No se dispone en la información proporcionada de comparaciones con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Solo inglés; no se declaran otros idiomas.
-- No es un modelo generativo: no produce texto libre, tool calling ni razonamiento multi-paso.
-- Requiere usar exactamente el prompt de entrenamiento (máscara delante de cada opción y tokens " yes"/" no"); un uso genérico de fill-mask no reproduce los resultados.
-- Debe cargarse en fp32: bf16 altera la precisión hasta 8 puntos en documentos largos (MuSiQue).
-- No usar `trust_remote_code=True`: el código remoto del repo base nombra los pesos de forma distinta y quedarían sin cargar.
-- La cabeza de evidencia no es una explicación del razonamiento del modelo ni una probabilidad calibrada; los tokens positivos se sobrerrepresentaron en entrenamiento.
-- Riesgo de sesgos y alucinación en la selección de opciones no documentado en la información disponible; al ser un clasificador, el riesgo se manifiesta como elección incorrecta, no como texto inventado.
-- Licencia apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias de los datos de entrenamiento (13 datasets de Reason+Long, Nimble, ContractNLI, MuSiQue, ProofWriter), no detalladas.
-- No hay datos publicados de latencia, throughput ni ventana de contexto exacta.
+- El modelo solo admite inglés; no hay soporte multilingüe declarado.
+- El prompt de entrenamiento es fijo: desviarse del formato exacto (incluidos los tokens " yes" y " no" con espacio inicial y la máscara delante de cada opción) degrada los resultados.
+- Debe cargarse en fp32: el uso de bf16 puede reducir la precisión hasta 8 puntos en documentos largos (MuSiQue).
+- No debe pasarse `trust_remote_code=True`: el código remoto del repositorio base no carga correctamente los pesos.
+- El cabezal de evidencias no es una explicación del razonamiento del modelo ni una probabilidad calibrada; los tokens positivos se ponderaron al alza durante el entrenamiento.
+- El modelo no genera texto, no tiene tool calling ni capacidades de agente; su uso está restringido a selección entre opciones.
+- Riesgo de alucinación: no disponible en la información proporcionada; al tratarse de un modelo de clasificación, el riesgo se manifiesta como selección incorrecta de opción.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de cambios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Athekunal/ultrabert-jev-380m-sigmoid-norm
 - Modelo base: https://huggingface.co/dmis-lab/UltraBERT-380M
-- Checkpoint softmax-yes: https://huggingface.co/Athekunal/ultrabert-jev-380m-softmax-yes
-- Checkpoint softmax-yesno: https://huggingface.co/Athekunal/ultrabert-jev-380m-softmax-yesno
-- Checkpoint sqrt-softplus: https://huggingface.co/Athekunal/ultrabert-jev-380m-sqrt-softplus
+- Paper UltraBERT-JEV: https://arxiv.org/abs/2611.17867v1
 - Paper LLM-as-Jev: https://arxiv.org/abs/2610.02076
 - Paper SelfCite: https://arxiv.org/abs/2502.09604
+- Checkpoint hermano softmax-yes: https://huggingface.co/Athekunal/ultrabert-jev-380m-softmax-yes
+- Checkpoint hermano softmax-yesno: https://huggingface.co/Athekunal/ultrabert-jev-380m-softmax-yesno
+- Checkpoint hermano sqrt-softplus: https://huggingface.co/Athekunal/ultrabert-jev-380m-sqrt-softplus

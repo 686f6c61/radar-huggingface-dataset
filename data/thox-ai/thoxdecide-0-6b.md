@@ -2,104 +2,104 @@
 
 ## Resumen
 
-ThoxDecide-0.6B es un ajuste fino de Qwen/Qwen3-0.6B desarrollado por Thox-ai (THOX.ai) como modelo de decisión y enrutamiento para dispositivos de borde. A diferencia de un modelo generativo convencional, responde preguntas tipadas del contrato ThoxMind (`noul`, `choice`, `score`) devolviendo probabilidades por opción, confianza y entropía en un único paso hacia delante, con cero tokens generados en cada ruta de decisión. Está pensado para ejecutarse en hardware modesto (ThoxAir con 4 GB de RAM, Allwinner A733) mediante llama.cpp y Ollama.
+ThoxDecide-0.6B es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3-0.6B desarrollado por Thox-ai, orientado a la toma de decisiones y el enrutamiento (routing) en dispositivos de borde. Su proposito principal no es la generacion de texto abierta, sino puntuar opciones tipadas con probabilidades por opcion sin emitir tokens generados, actuando como un "modelo de sistema uno" rapido para decidir entre alternativas.
 
-El modelo parte de la arquitectura transformer densa de Qwen3-0.6B y se sirve con una única instancia GGUF que cubre tanto decisiones como chat en el nivel Air. La versión publicada es un "baseline documentado, no promocionado": según la model card, cinco de los umbrales preregistrados del programa no se alcanzaron, todos en la familia de calibración/discriminación, y se publican sin ocultarlos.
+El modelo se distribuye en safetensors y GGUF, con variantes cuantizadas Q8_0, Q4_K_M y BF16, y esta pensado para ejecutarse en hardware de bajo consumo de la linea THOX (ThoxAir, ThoxMini, ThoxClip, ThoxKey), con contextos configurables de 8.192 y 32.768 tokens segun el dispositivo. La licencia es Apache 2.0 y el unico idioma declarado es ingles.
 
-Es relevante ahora porque ocupa un nicho concreto: enrutamiento y triaje de baja latencia en el propio dispositivo, sin generación de tokens y con un contrato HTTP congelado (`POST /v1/thoxmind`). No compite en razonamiento general: de hecho, el ajuste degrada deliberablemente la precisión de razonamiento del modelo base para ganar velocidad y determinismo en tareas de decisión.
+Es relevante ahora porque muestra un patron de especializacion agresiva: sacrifica precision en razonamiento general (GSM8K cae del 73,3% del base al 30,7%) a cambio de respuestas mucho mas cortas (mediana de 40 tokens frente a 703 en GSM8K) y de un comportamiento de decision determinista, lo que lo hace adecuado para pipelines de enrutamiento en el borde mas que para tareas cognitivas complejas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-0.6B), ajuste fino para decisión tipada |
-| Parametros totales | 0.6B (según denominación del modelo; alcance del recuento sin verificar) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 en ThoxAir; 32.768 en ThoxMini, ThoxClip y ThoxKey |
-| Tipos de cuantizacion | Q8_0 (GGUF); otros tipos no disponibles |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF (llama.cpp, Ollama) |
+| Arquitectura | Transformer decoder-only (fine-tune de Qwen/Qwen3-0.6B) |
+| Parametros totales | 0,6B (segun denominacion del modelo base; no se detalla desglose) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (ThoxAir) y 32.768 tokens (ThoxMini, ThoxClip, ThoxKey) |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, BF16; safetensors en BF16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF (llama.cpp / Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen3-0.6B y se ajusta mediante SFT sobre el dataset privado `Thox-ai/thoxmind-decision-sft` (train v2), compuesto por 6.552 filas: 5.892 de decisión (2.909 de tipo `choice`, 2.157 de tipo `noul`, 826 de tipo `score`) distribuidas entre familias de triaje, batería de enrutamiento, catálogo de rutas, guardarraíles, extracción, colocación, escalado y límites de score, más 660 filas de preservación de chat. Los datos son sintéticos y de autoría propia de THOX.
+El modelo parte de Qwen/Qwen3-0.6B, un transformer decoder-only de 0,6B parametros, y se ajusta mediante SFT sobre el dataset Thox-ai/thoxmind-decision-sft. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; esos datos figuran como no disponibles.
 
-La innovación técnica principal no está en la arquitectura sino en el modo de lectura: al ser un modelo de arquitectura estándar sin metadatos GGUF específicos de decisión, la lectura de decisiones se realiza mediante una capa de lectura compatible con system-one (`systemone_shim.py`) que renderiza cada pregunta con el formato `prompt.py` de la familia base y lee las log-probabilidades de los tokens de opción. Así se obtiene probabilidad por opción, confianza y entropía sin generar tokens. Según la model card, hubo dos intentos de entrenamiento; el artefacto publicado corresponde al intento 1, y el intento 2 (destilación) se conserva como alternativo documentado.
+La innovacion tecnica declarada es el modo de decision: el modelo puntua opciones tipadas con probabilidades por opcion sin generar tokens, lo que reduce drasticamente la longitud de las respuestas (medianas de 40, 81 y 18 tokens en GSM8K, MATH y ARC-Challenge respectivamente, frente a 703, 1.528 y 482 del base). El repositorio incluye tambien adaptadores LoRA (adapter_model.safetensors de 81 MB) ademas de los pesos fusionados. La evaluacion se realizo con el modo de razonamiento activado ("thinking on", etiquetas think) y un prompt de sistema plano.
 
 ## Capacidades
 
-- Decisión tipada en formato ThoxMind: `noul` (sí/no), `choice` (selección entre opciones) y `score` (puntuación), con probabilidad por opción, confianza y entropía en un solo paso hacia delante.
-- Cero tokens generados en las rutas de decisión (`tokens_generated = 0`), lo que reduce latencia y coste frente a un modelo generativo.
-- Enrutamiento, triaje, escalado y colocación de peticiones en el propio dispositivo.
-- Llamada a herramientas (tool calling): 65,8% de llamada nativa y 34,2% de coincidencia exacta en el conjunto de evaluación de 146 prompts retenidos.
-- Abstención ante herramientas no aplicables: 100% de no-llamada cuando ninguna herramienta encaja (100 preguntas de evaluación).
-- Preservación de chat: 660 filas de entrenamiento específicas para mantener capacidad conversacional en la misma instancia.
-- Capacidades multilingües: solo inglés.
-- Sin visión, audio ni modo de razonamiento extendido (el pensamiento se mantiene activado en la evaluación, pero las respuestas son muy cortas).
+- Generacion de texto y respuesta conversacional en ingles.
+- Decision y enrutamiento: puntuacion de opciones tipadas con probabilidades por opcion, sin generacion de tokens.
+- Llamada a herramientas (tool calling / function calling) nativa, con 65,8% de llamadas nativas y 34,2% de coincidencia exacta en el conjunto de evaluacion THOX.
+- Capacidad de abstenerse de llamar a una herramienta cuando ninguna encaja (100% en el conjunto de 100 preguntas sin herramienta aplicable).
+- Razonamiento basico y matematicas elementales (GSM8K 30,7%, MATH niveles 1-4 36,0%), con respuestas muy concisas.
+- Ejecucion en dispositivo (on-device) via Ollama y llama.cpp, compatible con endpoints.
+- No dispone de capacidades de vision, audio ni multimodalidad segun la informacion disponible.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en el borde: decidir a qué servicio, modelo o cola enviar cada consulta de usuario, usando el tipo `choice` con probabilidades por opción y umbral de confianza para escalar al backend cuando la entropía es alta.
-- Triaje de soporte en dispositivo: clasificar tickets o mensajes entrantes por categoría y urgencia con el tipo `choice`, sin enviar datos a la nube, gracias a su ejecución local en ThoxAir (4 GB de RAM) con 8.192 tokens de contexto.
-- Guardarraíles y filtrado previo: aplicar preguntas `noul` para bloquear o permitir acciones (por ejemplo, si una petición entra en política) antes de invocar un modelo mayor, con 100% de abstención cuando ninguna herramienta aplica.
-- Selección de herramientas en agentes ligeros: elegir entre un catálogo de funciones con el tipo `choice` y devolver la herramienta y argumentos, adecuado para pipelines donde la latencia importa más que la coincidencia exacta (34,2% exacto, 65,8% de llamada nativa).
-- Puntuación y priorización: usar el tipo `score` para ordenar colas de trabajo, candidatos o rutas por probabilidad, con confianza y entropía como señal de calidad.
-- Chat local de una sola instancia: al servir decisiones y chat con el mismo GGUF en el nivel Air, se evita levantar un segundo proceso en hardware con 4 GB de RAM.
-- Extracción y colocación de entidades: las familias de extracción y placement del dataset de entrenamiento permiten usar el modelo para asignar entradas a destinos predefinidos en flujos de automatización.
+- Enrutamiento de peticiones en el borde: usar el modelo para decidir, entre un conjunto de opciones tipadas, que herramienta o accion ejecutar en dispositivos THOX con 4-12 GB de RAM, aprovechando que no genera tokens y que el pico de RAM medido es de 1.723 MB (Q8_0, contexto 8.192) o 4.604 MB (contexto 32.768).
+- Clasificacion de intenciones en asistentes locales: puntuar la intencion del usuario entre categorias predefinidas con probabilidades por opcion, evitando el coste de una generacion completa en un modelo de 0,6B.
+- Puerta de llamada a herramientas (tool gating): decidir si una consulta requiere invocar una funcion antes de pasar a un modelo mayor, con un 100% de absteccion cuando ninguna herramienta aplica en la evaluacion publicada.
+- Filtrado y moderacion rapida: asignar una puntuacion de decision a contenido entrante en un pipeline de preprocesado en dispositivo, con respuestas de decenas de tokens y baja latencia.
+- Agente de bajo nivel en hardware embebido: integrar el modelo en ThoxAir, ThoxMini, ThoxClip o ThoxKey para decisiones de sistema uno (siguiente accion, seleccion de ruta) donde el presupuesto de computo es minimo.
+- Evaluacion comparativa de fine-tunes: servir como referencia de cuanto se degrada el razonamiento (GSM8K 73,3% a 30,7%) al especializar un modelo pequeno en decision, util para calibrar compromisos en proyectos de destilacion.
 
 ## Benchmarks y rendimiento
 
-Evaluación estándar THOX, ejecutada el 2026-12-03 sobre el modelo publicado en Ollama 0.40.17, 150 ítems por conjunto, pensamiento activado, semilla por ítem y prompt de sistema plano.
+Evaluacion estandar THOX ejecutada el 2026-12-03 sobre el modelo publicado en Ollama (0.40.17), 150 items por conjunto, thinking activado, semilla por item y prompt de sistema plano. Los margenes indicados por el autor son de mas/menos 4 puntos a 150 items.
 
-| Test | Base (Qwen3-0.6B) | ThoxDecide-0.6B |
+| Test | Base (Qwen/Qwen3-0.6B) | ThoxDecide-0.6B |
 |---|---|---|
-| Precisión GSM8K | 73,3% | 30,7% |
-| Precisión MATH L1–4 | 66,7% | 36,0% |
-| Precisión ARC-Challenge | 64,0% | 54,0% |
+| GSM8K accuracy | 73,3% | 30,7% |
+| MATH L1-4 accuracy | 66,7% | 36,0% |
+| ARC-Challenge accuracy | 64,0% | 54,0% |
 | Tool calls: llamada nativa realizada | 95,2% | 65,8% |
 | Tool calls: coincidencia exacta | 34,2% | 34,2% |
 | Sin llamada cuando ninguna herramienta encaja | 100,0% | 100,0% |
-| Tokens de respuesta mediana en GSM8K | 703 | 40 |
-| Tokens de respuesta mediana en MATH | 1.528 | 81 |
-| Tokens de respuesta mediana en ARC | 482 | 18 |
-
-El propio autor advierte que los conjuntos son pequeños (±4 puntos a 150 ítems, ±7 a 50) y medidos en un solo PC, por lo que cifras cercanas deben tratarse como empates. Cinco umbrales preregistrados no se alcanzaron, todos en calibración/discriminación.
+| GSM8K tokens medianos de respuesta | 703 | 40 |
+| MATH tokens medianos de respuesta | 1.528 | 81 |
+| ARC tokens medianos de respuesta | 482 | 18 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el fichero Q8_0 ocupa 639 MB; el pico de RAM medido es de 1.723 MB en ThoxAir (contexto 8.192) y 4.604 MB en ThoxMini, ThoxClip y ThoxKey (contexto 32.768).
-- GPU recomendadas: no se especifican; el diseño es para CPU de borde (Allwinner A733) y host PC. Cabe en cualquier GPU consumer con al menos 2 GB de memoria libre, aunque no es el objetivo.
-- Cabe en GPU consumer: sí, en cualquier modelo con 2 GB o más (RTX 3050, RTX 4060, etc.), y en placas de borde con 4 GB de RAM.
-- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxdecide-0.6b`), llama.cpp y GGUF; el contrato se expone mediante el servidor ThoxMind (`POST /v1/thoxmind`).
-- Latencia y throughput: no disponibles de forma explícita; la ventaja declarada es cero tokens generados en las rutas de decisión, lo que elimina el coste de decodificación autoregresiva en esas rutas.
+- VRAM/RAM para inferencia segun cuantizacion: Q4_K_M 397 MB, Q8_0 639 MB, BF16 1,20 GB (tamanos de fichero GGUF); safetensors BF16 1,19 GB.
+- Pico de RAM medido por el autor: 1.723 MB en ThoxAir (Allwinner A733 + XIAO ESP32-S3 Sense, 4 GB) con contexto 8.192; 4.604 MB en ThoxMini, ThoxClip y ThoxKey con contexto 32.768.
+- Cabe en GPU de consumo y en placas embebidas de 4 GB o mas; el autor lo valida en placas Allwinner A733 y en un host PC de 8 GB asumidos para ThoxKey. No se publican pruebas en A100, H100 ni RTX 4090.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxdecide-0.6b`), llama.cpp y GGUF; compatible con endpoints. No se menciona vLLM ni TGI.
+- Latencia y throughput: no disponibles; el autor solo reporta longitud mediana de respuesta (18-81 tokens segun tarea), no tiempo por token ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ThoxDecide-0.6B | 0.6B | 8.192 / 32.768 | Decisión tipada, 0 tokens generados | Apache-2.0 | Hugging Face, Ollama |
-| Qwen/Qwen3-0.6B (base) | 0.6B | No disponible | Generación general | Apache-2.0 | Hugging Face |
-| Thox-ai/ThoxDecide-3B | 3B | No disponible | Decisión tipada, variante mayor | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | GSM8K | MATH L1-4 | ARC-C | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| ThoxDecide-0.6B | 0,6B | 8.192 / 32.768 | 30,7% | 36,0% | 54,0% | Apache 2.0 | Hugging Face, Ollama, GGUF |
+| Qwen/Qwen3-0.6B (base) | 0,6B | no disponible en la informacion | 73,3% | 66,7% | 64,0% | no disponible en la informacion | Hugging Face |
+| Alternativas de 0,6B orientadas a decision | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente a su base, ThoxDecide-0.6B pierde precisión de razonamiento (GSM8K 73,3% → 30,7%; MATH 66,7% → 36,0%) pero reduce drásticamente los tokens de respuesta (703 → 40 en GSM8K) y ofrece lectura de probabilidades por opción. No se dispone de datos de benchmarks de ThoxDecide-3B en la información proporcionada.
+La unica comparativa con datos publicados es frente a su propio base, Qwen/Qwen3-0.6B, que supera al fine-tune en las tres tareas de razonamiento pero no en el comportamiento de decision ni en concision de respuesta.
 
 ## Limitaciones y advertencias
 
-- Degradación deliberada del razonamiento: GSM8K cae de 73,3% a 30,7% y MATH de 66,7% a 36,0% respecto al base; no es adecuado para matemáticas o razonamiento general.
-- Coincidencia exacta en tool calling limitada al 34,2%, igual que el base; la llamada nativa baja del 95,2% al 65,8%.
-- Cinco umbrales de calibración/discriminación no alcanzados según el autor; el modelo se publica como baseline documentado, no promocionado.
-- Solo inglés; sin soporte multilingüe declarado.
-- Riesgo de alucinación en las rutas de chat y en la selección de herramientas; la abstención es fiable (100%) solo cuando ninguna herramienta encaja.
-- La lectura de decisiones depende de la capa `systemone_shim.py` y del formato `prompt.py` de la familia base; no hay metadatos GGUF específicos, lo que ata el despliegue al servidor ThoxMind.
-- El dataset de entrenamiento es privado, lo que limita la auditoría externa de sesgos.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar el estado de publicación (el repo se describe como privado hasta decisión del fundador) y las condiciones del contrato ThoxMind.
-- Evaluaciones con conjuntos pequeños (±4 a ±7 puntos) y una sola ejecución; no tratar diferencias estrechas como significativas.
+- Degradacion severa del razonamiento: GSM8K baja de 73,3% a 30,7% y MATH L1-4 de 66,7% a 36,0% respecto al base; no debe usarse para matematicas o problemas de varios pasos.
+- La coincidencia exacta en tool calling se mantiene en 34,2%, igual que el base, por lo que la fiabilidad de argumentos generados es baja.
+- Solo ingles; no hay soporte multilingue declarado.
+- Evaluacion realizada con 150 items por conjunto y margen de error de aproximadamente mas/menos 4 puntos; el propio autor advierte de tratar numeros cercanos como empates.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el modo de decision sin generacion reduce la superficie de texto libre, pero no lo elimina en tareas generativas.
+- Sesgos no documentados en la model card.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el dataset de SFT deben verificarse por separado si se redistribuye.
+- La seccion "About this model" proviene de una version anterior de la model card y sus afirmaciones no fueron re-medidas; solo los numeros de la tabla de resultados estan verificados.
+- El tamano del repositorio (13,6 GB) incluye multiples copias de pesos y adaptadores; no debe inferirse el tamano del modelo a partir de el.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxDecide-0.6B
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxDecide-0.6B
+- Dataset de SFT: https://huggingface.co/datasets/Thox-ai/thoxmind-decision-sft
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Dataset de entrenamiento (privado): https://huggingface.co/datasets/Thox-ai/thoxmind-decision-sft
-- Variante mayor: https://huggingface.co/Thox-ai/ThoxDecide-3B
-- Ejecución en Ollama: `ollama run Thox-ai/thoxdecide-0.6b`
+- Imagen de badges: https://huggingface.co/Thox-ai/ThoxDecide-0.6B/resolve/main/assets/thoxdecide-0.6b-badges.png
+- Diagrama de construccion: https://huggingface.co/Thox-ai/ThoxDecide-0.6B/resolve/main/assets/thoxdecide-0.6b-stack.png
+- Diagrama de dispositivos: https://huggingface.co/Thox-ai/ThoxDecide-0.6B/resolve/main/assets/devices.png
+- Grafica de precision: https://huggingface.co/Thox-ai/ThoxDecide-0.6B/resolve/main/assets/thoxdecide-0.6b-accuracy.png
+- Grafica de tool calling: https://huggingface.co/Thox-ai/ThoxDecide-0.6B/resolve/main/assets/thoxdecide-0.6b-tools.png
+- Grafica de longitud de respuesta: https://huggingface.co/Thox-ai/ThoxDecide-0.6B/resolve/main/assets/thoxdecide-0.6b-tokens.png

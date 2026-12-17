@@ -2,98 +2,106 @@
 
 ## Resumen
 
-`pi0_5_jax_robodojo_vanilla_b128_60k` es un checkpoint de ajuste fino del modelo visión-lenguaje-acción (VLA) Pi0.5, publicado por el usuario Myungkyu como baseline "vanilla" para el proyecto RLDX-2. Parte del modelo base `lerobot/pi05_base` y se ha entrenado sobre el conjunto RoboDojo Sim en configuración co-train (35 tareas x 100 episodios) con un robot dual ARX X5, siguiendo la receta oficial de RoboDojo `pi05_base_aloha_full_sim_arx-x5_seed_0`. El resultado es una política de control robótico que mapea imágenes de cámara e instrucciones en lenguaje natural a comandos de articulaciones.
+`pi0_5_jax_robodojo_vanilla_b128_60k` es un checkpoint de ajuste fino completo del modelo de vision-lenguaje-accion (VLA) Pi0.5, entrenado por el usuario Myungkyu sobre la implementacion JAX de openpi. El modelo parte del checkpoint base `pi05_base` liberado por Physical Intelligence y se ha entrenado especificamente para el banco de pruebas de robotica RoboDojo Sim, con un brazo dual ARX X5 y 35 tareas de simulacion (100 episodios por tarea).
 
-El modelo está implementado sobre openpi en JAX (vendorizado en el adaptador XPolicyLab Pi_05) y no sobre PyTorch, lo que condiciona su despliegue: los pesos se distribuyen en formato orbax, no en safetensors ni GGUF. La inferencia consume tres vistas de cámara (cabeza y dos muñecas), un estado articular de 14 dimensiones y la instrucción de tarea, y produce 14 objetivos articulares absolutos con chunk de 50 pasos.
+El modelo resuelve el problema de control robotico guiado por instrucciones en lenguaje natural: recibe imagenes de tres camaras (cabeza y munecas izquierda y derecha), un vector de estado articular de 14 dimensiones y una instruccion textual, y devuelve un chunk de 50 acciones de articulaciones absolutas. Su relevancia radica en que sirve como linea base reproducible ("vanilla baseline") para el leaderboard de RoboDojo Sim, con protocolo de evaluacion detallado y checkpoints intermedios publicados.
 
-Su relevancia es acotada y experimental: se trata de un baseline de referencia para comparar variantes de entrenamiento dentro de RoboDojo, no de un modelo de propósito general. El repositorio ocupa 149,3 GB e incluye checkpoints intermedios en los pasos 15000, 30000 y 45000, además del final en 60000 pasos. No tiene descargas ni likes en el momento de la consulta.
+La arquitectura es Pi0.5 en JAX (openpi), con un horizonte de ejecucion de 25 acciones por chunk y 10 pasos de flow-matching en muestreo. El repositorio ocupa 49,8 GB e incluye pesos EMA (0,99) en formato orbax, junto con checkpoints intermedios en los pasos 15000, 30000 y 45000.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pi0.5 (VLA) sobre openpi en JAX, adaptador XPolicyLab Pi_05 |
+| Arquitectura | Pi0.5 (VLA, vision-lenguaje-accion) sobre openpi en JAX |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en orbax; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (instrucciones de tarea en lenguaje natural; idioma no especificado) |
+| Tipos de cuantizacion | no disponible (pesos en orbax, sin cuantizacion documentada) |
+| Idiomas soportados | no disponible (instrucciones en lenguaje natural, idioma no especificado) |
 | Licencia | no disponible |
-| Formato de pesos | orbax (checkpoint JAX); EMA 0.99 en `params/` |
-| Modelo base | lerobot/pi05_base |
-| Dataset de entrenamiento | RoboDojo-Benchmark/RoboDojo (35 tareas x 100 episodios) |
-| Entradas | Imagen de cabeza + imagenes de muneca izquierda/derecha, estado articular 14-d, instruccion de tarea |
-| Salidas | 14 objetivos articulares absolutos, chunk de 50 pasos |
-| Pasos de entrenamiento | 60000 (batch 128) |
-| Checkpoints intermedios | step-15000, step-30000, step-45000 |
-| Tamano del repositorio | 149,3 GB |
+| Formato de pesos | orbax (checkpoint JAX); repo de 49,8 GB |
+| Modelo base | `pi05_base` (openpi, JAX, Physical Intelligence) |
+| Entrada | 3 imagenes RGB (camara cabeza + 2 munecas, 224x224), estado articular 14-d, instruccion textual |
+| Salida | chunk de 50 x 14 acciones de articulaciones absolutas |
+| Pasos de flow-matching | 10 (por defecto de openpi) |
+| Horizonte de ejecucion evaluado | 25 acciones por chunk |
+| Entrenamiento | batch 128, 60000 pasos, semilla 0, EMA 0,99 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo (full fine-tune) de `gs://openpi-assets/checkpoints/pi05_base`, la implementación Pi0.5 de openpi en JAX. La receta emplea chunk de 50 pasos, representación de articulaciones en delta con pinzas absolutas, normalización por cuantiles usando `assets/arx_x5_sim/norm_stats.json` y pesos EMA con factor 0.99 almacenados en `params/` en formato orbax. La configuración se registra como `pi05jax_robodojo` en el registro de configuraciones de openpi.
+El modelo es un ajuste fino completo de `pi05_base` de openpi (JAX), siguiendo la receta oficial de RoboDojo `pi05_base_aloha_full_sim_arx-x5_seed_0` con batch 128 (la oficial usa 256). Se entrena sobre el conjunto RoboDojo Sim en configuracion co-train: 35 tareas x 100 episodios, con robot dual ARX X5 y exportacion oficial de LeRobot. La salida se configura con chunk de 50, articulaciones delta con pinzas absolutas y normalizacion por cuantiles (`assets/arx_x5_sim/norm_stats.json`). Los pesos finales son los EMA 0,99 almacenados en `params/` (orbax), sin estado del optimizador.
 
-El entrenamiento usa batch 128 durante 60000 pasos sobre el conjunto RoboDojo Sim en configuración co-train (35 tareas, 100 episodios por tarea, robot dual ARX X5, exportación oficial de LeRobot). El checkpoint final no incluye el estado del optimizador. Se publican además subconjuntos de inferencia de los pasos 15000, 30000 y 45000, cada uno con su propio `SHA256SUMS`. No se documentan en la información disponible el número de tokens, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
+El checkpoint base no tiene repositorio en el Hub; el autor aclara que `lerobot/pi05_base` es la version PyTorch de Pi0.5 y no es el origen de este checkpoint. El ajuste fino equivalente en LeRobot sobre los mismos datos es `Myungkyu/pi05_robodojo_vanilla_b128_60k`. La carga se realiza con `policy_config.create_trained_policy` de openpi usando la config `pi05_base_aloha_full_sim_arx-x5_seed_0`, que referencia el backbone y el tokenizador por hub id. El batch de entrenamiento no afecta a la inferencia.
 
 ## Capacidades
 
-- Control robótico por imitación: genera trayectorias de 14 articulaciones (chunk de 50 pasos) a partir de observaciones visuales y estado articular.
-- Condicionamiento por instrucción en lenguaje natural: la tarea se especifica como texto de instrucción junto a las imágenes.
-- Percepción multi-vista: procesa simultáneamente cámara de cabeza y dos cámaras de muñeca.
-- Manipulación bimanual: entrenado sobre robot dual ARX X5, con salidas para ambas extremidades.
-- Seguimiento de instrucciones de tarea dentro del dominio RoboDojo Sim (35 tareas).
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, visión general, audio ni modo thinking.
+- Control robotico guiado por instrucciones en lenguaje natural (VLA) en simulacion RoboDojo con brazo dual ARX X5.
+- Generacion de chunks de acciones articulares (50 x 14) a partir de observaciones multimodales (3 camaras + estado articular).
+- Razonamiento viso-motor implicito para tareas de generalizacion, precision, horizonte largo, memoria y tareas abiertas.
+- Soporte de instrucciones textuales por episodio (prompt del entorno).
+- Inferencia con flow-matching (10 pasos) y ejecucion parcial de chunks (horizonte 25).
+- No se documentan capacidades de tool calling, agentes multi-paso, vision general fuera de robotica, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Baseline de referencia en investigación VLA: sirve para comparar variantes de entrenamiento (distintos datasets, hiperparámetros o arquitecturas de adaptador) contra un punto de partida reproducible con la receta oficial de RoboDojo.
-- Evaluación de recetas de co-train: permite medir el efecto de mezclar 35 tareas x 100 episodios frente a entrenamientos por tarea única en el simulador RoboDojo.
-- Estudio de convergencia mediante checkpoints intermedios: los pasos 15000, 30000 y 45000 permiten analizar curvas de aprendizaje y estabilidad del ajuste fino sin reentrenar.
-- Reproducción de resultados en RoboDojo Sim: al seguir la receta `pi05_base_aloha_full_sim_arx-x5_seed_0`, facilita la verificación independiente de resultados publicados.
-- Punto de partida para ajuste en hardware ARX X5 real: el modelo aprende representaciones de manipulación bimanual en simulación que pueden servir de inicialización para transferencia sim-a-real.
-- Desarrollo de pipelines de inferencia en JAX: útil para equipos que trabajan con openpi y necesitan un checkpoint funcional para validar integraciones del adaptador XPolicyLab Pi_05.
-- Investigación en normalización y representación de acciones: la combinación de delta de articulaciones con pinzas absolutas y normalización por cuantiles puede evaluarse frente a alternativas con este checkpoint como control.
+- Linea base reproducible para el leaderboard de RoboDojo Sim: permite comparar nuevas politicas VLA frente a un baseline con protocolo fijo (42 tareas, 5 grupos, 150 episodios por tarea con semillas 0-2).
+- Investigacion en aprendizaje por imitacion robotico: sirve como punto de partida para ajustes finos adicionales o para estudiar el efecto del batch, el horizonte de ejecucion o el numero de pasos.
+- Evaluacion de tecnicas de chunking y ejecucion parcial: el modelo documenta que ejecutar 25 de 50 acciones mejora el Avg.-3 en 6,6 puntos frente a ejecutar el chunk completo (26,41 vs 19,77), util para disenar controladores.
+- Desarrollo de pipelines de entrenamiento VLA en JAX/openpi: el checkpoint y su configuracion (`openpi.json`, `norm_stats.json`) sirven de referencia para reproducir recetas de co-train en simulacion.
+- Benchmarking de generalizacion viso-motora: los grupos Generalization (standard y `_random`), Precision, Long-Horizon, Memory y Open permiten medir degradacion ante variaciones de layout.
+- Analisis de checkpoints intermedios: los pasos 15000, 30000 y 45000 permiten estudiar curvas de aprendizaje (Avg.-3: 18,81 / 26,27 / 25,06) y seleccionar el mejor punto de parada.
+- Prototipado en simulacion Isaac Sim 5.1 con robot dual ARX X5 antes de transferir politicas a hardware real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados del checkpoint final con horizonte de ejecucion 25, media sobre semillas de evaluacion 0-2 (150 episodios por tarea):
+
+| Grupo | Score | SR (%) |
+|---|---:|---:|
+| Generalization, standard | 25,21 | 17,78 |
+| Generalization, `_random` | 8,49 | 3,33 |
+| Precision | 16,11 | 7,58 |
+| Long-Horizon | 37,30 | 24,00 |
+| Memory | 8,13 | 6,78 |
+| Open | 3,64 | 3,17 |
+| Avg.-3 = (0,5 Gen. standard + Precision + Long-Horizon) / 2,5 | 26,41 | 16,19 |
+| Avg. = media de los cinco grupos (Generalization = standard y `_random`) | 16,41 | 10,42 |
+
+Avg.-3 por semilla: 27,07 / 25,97 / 26,19. Ejecucion del chunk completo (50): Avg.-3 19,77 (SR 11,16). Checkpoints intermedios con horizonte 25, Avg.-3: paso 15000 18,81, paso 30000 26,27, paso 45000 25,06.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 149,3 GB e incluye múltiples checkpoints; el checkpoint final por sí solo requiere descarga selectiva con `ignore_patterns="checkpoints/*"`.
-- GPU recomendadas: no disponible en la información proporcionada. El tamaño del repositorio y el uso de JAX/orbax sugieren GPUs de centro de datos, pero no se documentan modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: openpi en JAX con el adaptador XPolicyLab Pi_05. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un modelo de política robótica.
-- Latencia y throughput: no disponibles.
-- Descarga selectiva: `snapshot_download("Myungkyu/pi0_5_jax_robodojo_vanilla_b128_60k", allow_patterns="checkpoints/step-5000/*")` para un paso concreto; `ignore_patterns="checkpoints/*"` para descargar solo el checkpoint final.
+- Evaluado en NVIDIA L40S (48 GB), con un entorno por servidor de politica.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo pesa 49,8 GB (incluye checkpoints intermedios), por lo que la huella en memoria depende del checkpoint cargado y del backend JAX.
+- GPU recomendadas: L40S (usada en la evaluacion); no se documentan otras.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: openpi (JAX) con `policy_config.create_trained_policy`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un VLA de robotica).
+- Latencia y throughput: no disponibles; se documenta 10 pasos de flow-matching por llamada y ejecucion de 25 acciones por chunk.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pi0_5_jax_robodojo_vanilla_b128_60k | no disponible | no disponible | RoboDojo Sim co-train, 60k pasos, batch 128 | no disponible | orbax (JAX) |
-| lerobot/pi05_base (modelo base) | no disponible | no disponible | Preentrenamiento base Pi0.5 | no disponible | no disponible |
-| Myungkyu/pi0_5_jax_b2d_ur5_rh56dfx_3_b128_60k | no disponible | no disponible | Bench2Dex (ur5_rh56dfx_3, 4 vistas) | no disponible | orbax (JAX) |
-
-Los tres modelos comparten la misma arquitectura Pi0.5 sobre openpi en JAX y la misma receta de ajuste (batch 128, 60k pasos), diferenciándose únicamente en el dataset y la configuración del robot. No se dispone de datos de rendimiento comparativo entre ellos.
+| `pi0_5_jax_robodojo_vanilla_b128_60k` | no disponible | no disponible | Avg.-3 26,41 (SR 16,19) en RoboDojo Sim | no disponible | Hugging Face (Myungkyu) |
+| `pi05_base` (openpi, JAX) | no disponible | no disponible | no disponible | no disponible | `gs://openpi-assets/checkpoints/pi05_base` (sin repo en Hub) |
+| `Myungkyu/pi05_robodojo_vanilla_b128_60k` (LeRobot/PyTorch) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| `lerobot/pi05_base` (PyTorch) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado exclusivamente sobre RoboDojo Sim con robot dual ARX X5; no se garantiza su funcionamiento en otros robots, morfologías o entornos reales sin ajuste adicional.
-- Sin datos de evaluación publicados: no hay benchmarks que respalden su rendimiento, por lo que su utilidad como baseline es metodológica, no comparativa.
-- Licencia no disponible: no se especifican términos de uso, lo que impide determinar si se permite uso comercial. Debe contactarse con el autor antes de cualquier despliegue en producción.
-- Idiomas no declarados: se desconoce el idioma de las instrucciones de tarea con el que fue entrenado y su robustez ante variaciones lingüísticas.
-- Formato orbax: requiere el ecosistema JAX/openpi; no es directamente consumible por herramientas PyTorch, llama.cpp u Ollama.
-- Checkpoint final sin estado del optimizador: no es posible reanudar el entrenamiento exactamente desde el paso 60000.
-- Repositorio de gran tamaño (149,3 GB): la descarga completa es costosa; es necesario usar patrones de descarga selectiva.
-- Riesgo de sobreajuste al simulador: el co-train con 100 episodios por tarea puede no capturar la variabilidad del mundo real, con degradación esperable en transferencia sim-a-real.
-- Sin métricas de sesgo o alucinación aplicables: al ser un modelo de política, el riesgo relevante es la ejecución de acciones incorrectas o inseguras en el robot, no la generación de texto.
+- Licencia no disponible: no se puede confirmar el uso comercial; conviene verificar la licencia del modelo base `pi05_base` y de RoboDojo antes de produccion.
+- Rendimiento bajo en tareas abiertas (Open: SR 3,17 %) y de memoria (Memory: SR 6,78 %), y fuerte caida en Generalization `_random` (SR 3,33 % frente a 17,78 % en standard).
+- El modelo esta especializado en simulacion RoboDojo con robot dual ARX X5; no hay evidencia de transferencia a hardware real ni a otras morfologias.
+- Requiere el pipeline de openpi con la configuracion `pi05_base_aloha_full_sim_arx-x5_seed_0` y el `norm_stats.json` incluido; un uso incorrecto de la normalizacion o del orden de estado articular invalida las salidas.
+- El checkpoint final no incluye estado del optimizador, por lo que no es directamente reanudable para entrenamiento.
+- El repositorio de 49,8 GB incluye checkpoints intermedios; descargar solo el final requiere `ignore_patterns="checkpoints/*"`.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos; al ser un modelo de accion robotica, los fallos se manifiestan como acciones incorrectas, no como texto.
+- El horizonte de ejecucion afecta de forma notable al rendimiento (25 vs 50 acciones); usar el valor evaluado en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Myungkyu/pi0_5_jax_robodojo_vanilla_b128_60k
-- Modelo base: https://huggingface.co/lerobot/pi05_base
-- Dataset RoboDojo: https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo
-- Modelo hermano (Bench2Dex): https://huggingface.co/Myungkyu/pi0_5_jax_b2d_ur5_rh56dfx_3_b128_60k
-- openpi (repositorio de referencia de Pi0.5): no disponible en la información proporcionada
-- Paper de Pi0.5: no disponible en la información proporcionada
-- Repositorio XPolicyLab: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/Myungkyu/pi0_5_jax_robodojo_vanilla_b128_60k
+- Modelo LeRobot equivalente: https://huggingface.co/Myungkyu/pi05_robodojo_vanilla_b128_60k
+- Modelo base LeRobot: https://huggingface.co/lerobot/pi05_base
+- Dataset: https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo
+- Checkpoint base openpi (JAX): `gs://openpi-assets/checkpoints/pi05_base` (sin repositorio en el Hub)

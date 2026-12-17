@@ -2,86 +2,86 @@
 
 ## Resumen
 
-AI-KSK/moss-image-wash-flux-4k-325 no es un modelo de pesos, sino un repositorio de recursos complementario para el vídeo 325 del creador AI-KSK. Contiene un workflow de ComfyUI en formato JSON (`workflows/洗图最终 (4).json`) y una imagen de portada promocional de 1086×1448 píxeles. El repositorio no redistribuye ningún peso de modelo, muestra de referencia ni resultado renderizado; su tamaño es de 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+AI-KSK/moss-image-wash-flux-4k-325 no es un modelo de IA en sentido estricto, sino un repositorio de workflows de ComfyUI publicado por el usuario AI-KSK dentro de su serie de episodios "AI-KSK Video". Concretamente, el episodio 325 empaqueta un grafo de 35 nodos para una tarea de "image wash" (limpieza y restauracion de imagenes) combinando un modelo MOSS-Image con FLUX 3 Image Klein y una etapa de reescalado 4K.
 
-El workflow encadena dos etapas de generación de imagen: una primera pasada de "lavado" o reconstrucción con MOSS-Image SFT en INT8, seguida de un refinado opcional con FLUX 3 Image Klein 4K. La primera etapa usa el checkpoint `moss_image_sft_int8_convrot.safetensors` con el codificador de texto Qwen 3.5 9B en bf16, mientras que la segunda emplea `flux3_image_klein_sd_int8_convrot.safetensors` con Qwen3-VL 4B en INT8. Ambas etapas comparten el VAE `flux2-vae.safetensors` y realizan llamadas a un LLM de visión externo (`google/gemini-3.1-flash-lite-preview`) para generar subtítulos o JSON espacial.
+El repositorio no redistribuye pesos: los grafos referencian por nombre exacto de fichero modelos de terceros como `moss_image_sft_int8_convrot.safetensors`, `flux3_image_klein_sd_int8_convrot.safetensors`, `flux2-vae.safetensors`, `RealESRGAN_x4plus.pth`, `qwen3.5_9b_bf16.safetensors` y `qwen3vl_4b_int8_convrot.safetensors`. El tamano del repo es de 0,0 GB, lo que confirma que solo contiene el JSON del workflow y una imagen de portada.
 
-La relevancia de este repositorio es documental y educativa: sirve como material de acompañamiento de un tutorial en vídeo, no como artefacto listo para producción. El grafo tiene 35 nodos y 43 conexiones guardadas, con ajustes de muestreo fijados (semilla 9527, 20 pasos y CFG 3 para MOSS; 16 pasos y CFG 1 para FLUX). El propio autor advierte de discrepancias entre las notas del vídeo y el JSON entregado.
+Su relevancia es acotada: sirve como referencia reproducible de un pipeline image-to-image concreto (limpieza de imagen, upscale y restauracion) para usuarios de ComfyUI, pero no aporta arquitectura, entrenamiento ni benchmarks propios. La licencia del repositorio se declara Apache-2.0 en la model card, aunque el campo de licencia de Hugging Face figura como no disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio contiene un workflow de ComfyUI, no pesos) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
+| Arquitectura | No aplica: repositorio de workflow ComfyUI (grafo de 35 nodos) sobre modelos FLUX y MOSS-Image de terceros |
+| Parametros totales | No disponible (no se redistribuyen pesos) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | INT8 para los checkpoints de difusión (`moss_image_sft_int8_convrot`, `flux3_image_klein_sd_int8_convrot`); bf16 para `qwen3.5_9b_bf16`; INT8 para `qwen3vl_4b_int8_convrot` |
-| Idiomas soportados | No disponible (la model card declara `en` para el repositorio) |
-| Licencia | No disponible para el workflow y la portada; MOSS SFT se etiqueta Apache-2.0 en su model card; FLUX 3 Image Klein se rige por la FLUX Kommunity License de Black Forest Labs |
-| Formato de pesos | No se redistribuyen pesos; el repositorio contiene JSON de workflow y PNG de portada |
+| Tipos de cuantizacion | Los grafos referencian variantes `int8_convrot` y `bf16` de los modelos de terceros |
+| Idiomas soportados | Ingles (`en` en los tags) |
+| Licencia | Apache-2.0 para los contenidos del repositorio (grafos y notas); los modelos referenciados se rigen por sus propias licencias |
+| Formato de pesos | No se incluyen pesos; el workflow es un JSON de ComfyUI y los modelos referenciados son `.safetensors` y `.pth` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta entrenamiento de ningún modelo. Lo que describe es un pipeline de inferencia en ComfyUI con cinco bloques funcionales. El primero preprocesa la imagen de entrada mediante `LoadImage` → `ImageScaleToTotalPixels` (lanczos, 1 megapíxel, pasos de resolución 16) y obtiene dimensiones con `GetImageSize`. El segundo genera una descripción visual con `RHLLMChatNode` sobre `google/gemini-3.1-flash-lite-preview`; un `PrimitiveBoolean` guardado como `True` selecciona JSON espacial con cajas `yxyx` de origen central, y `False` solicita un pie de foto en inglés.
+No hay arquitectura ni entrenamiento propios que describir: el autor declara explicitamente que no ha entrenado los modelos, no redistribuye sus pesos y no reclama autoria sobre ellos. Lo que aporta el repositorio es el cableado del grafo, los ajustes y el registro de lo que fallo.
 
-La tercera etapa es la regeneración MOSS: transformer SFT INT8, codificador Qwen 3.5 9B y VAE, con denoise 1.0, sampler `euler`, scheduler `sgm_uniform`, 20 pasos, CFG 3 y guiado SLG de capa única 22 en rango 0–1. Al usar denoise 1.0, la salida es una reconstrucción generativa nueva, no un retoque fiel garantizado. La cuarta etapa, opcional pero activada en el JSON guardado, aplica RealESRGAN x4, fija el lado mayor a 3840 píxeles, genera otro subtítulo de escena con Gemini y ejecuta FLUX 3 Klein con `ReferenceMultiLatent`, 16 pasos, CFG 1, sampler `euler` y scheduler `simple`. La quinta etapa separa las salidas MOSS y FLUX con previsualizaciones y un `Image Comparer` de rgthree.
+El grafo parseado contiene 35 nodos, con la siguiente composicion: `CLIPTextEncode` x3, `UNETLoader` x2, `VAELoader` x2, `PreviewImage` x2, `KSampler` x2 y `VAEDecode` x2. La estructura corresponde a un pipeline image-to-image con dos etapas de muestreo (dos `KSampler` y dos `UNETLoader`), dos decodificaciones VAE y una etapa dedicada de upscale/restauracion apoyada en `RealESRGAN_x4plus.pth`. Los modelos auxiliares `qwen3.5_9b_bf16.safetensors` y `qwen3vl_4b_int8_convrot.safetensors` aparecen referenciados por nombre, presumiblemente como encoders de texto o vision-lenguaje dentro del grafo.
 
-El autor señala discrepancias explícitas entre el material audiovisual y el JSON: una nota antigua afirma que el modo JSON está desactivado por defecto, pero `PrimitiveBoolean=True`; los subtítulos llaman al scheduler de FLUX "Beta" mientras el JSON dice `simple`; se menciona un LoRA opcional estilo Midjourney que no existe como nodo en el grafo entregado; y se alude a una ruta MOSS condicionada por visión con `TextEncodeMOSSImageVision` que no está presente.
+El unico fichero de workflow es `洗图最终 (4).json` (nombre en chino que se traduce aproximadamente como "lavado de imagen final"), con 35 nodos. Se conserva tal cual se exporto, sin reconstruccion ni limpieza del layout original.
 
 ## Capacidades
 
-- Reconstrucción generativa de imagen ("image wash") mediante MOSS-Image SFT con denoise 1.0, orientada a regenerar una escena a partir de una entrada escalada a 1 megapíxel.
-- Refinado opcional a 4K con FLUX 3 Image Klein, usando el resultado MOSS como latente de referencia y fijando el lado mayor en 3840 píxeles.
-- Generación automática de descripciones visuales mediante un LLM de visión externo (`google/gemini-3.1-flash-lite-preview`), en dos modos: JSON espacial con cajas `yxyx` o pie de foto en inglés.
-- Escalado previo con RealESRGAN x4plus antes de la etapa FLUX.
-- Comparación lado a lado de las salidas MOSS y FLUX mediante `Image Comparer` de rgthree.
-- No incluye tool calling, agentes, razonamiento multi-paso, modo thinking, audio ni pesos entrenados propios.
+- Generacion de imagen image-to-image a partir de una o mas imagenes fijas y prompts de texto.
+- Limpieza y restauracion de imagen ("image wash") mediante el modelo MOSS-Image referenciado.
+- Etapa de upscale/restauracion 4K apoyada en RealESRGAN x4plus.
+- Salida en PNG.
+- Nodos de previsualizacion intermedios (`PreviewImage` x2) para inspeccionar resultados antes de lanzar renders largos.
+- Ejecucion por etapas encadenadas, de modo que se puede relanzar solo la etapa que falla.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, audio ni video.
 
 ## Casos de uso
 
-- Reproducción del tutorial del vídeo 325: importar el JSON en una build compatible de ComfyUI y ejecutar el pipeline completo con los modelos en las rutas indicadas para verificar el flujo descrito por el creador.
-- Estudio de pipelines encadenados de difusión: el grafo sirve como ejemplo didáctico de cómo conectar una etapa de reconstrucción (MOSS) con una de refinado (FLUX) compartiendo VAE y semilla fija.
-- Pruebas de sustitución de LLM de visión: el nodo `RHLLMChatNode` puede reemplazarse por otro proveedor, lo que permite comparar cómo afectan distintos subtítulos al resultado generativo, aunque requiere recablear y validar el grafo.
-- Evaluación de modos de condicionamiento textual: alternar `PrimitiveBoolean` entre JSON espacial y pie de foto permite observar el impacto del formato de la descripción en la reconstrucción MOSS.
-- Restauración exploratoria de imágenes promocionales: el flujo está pensado para generar portadas o material visual de creador, no para retoque fiel de documentos o fotografías con texto crítico.
-- Docencia sobre discrepancias entre documentación y artefactos: el repositorio documenta explícitamente las diferencias entre las notas del vídeo y el JSON entregado, lo que lo convierte en un caso práctico de auditoría de workflows.
+- Limpieza de imagenes generadas o escaneadas: el grafo aplica una pasada de MOSS-Image para eliminar artefactos y ruido antes de la etapa de upscale, lo que resulta util en flujos de post-procesado de imagenes sinteticas.
+- Restauracion y reescalado a 4K: la combinacion de FLUX 3 Image Klein con RealESRGAN x4plus permite llevar imagenes de baja resolucion a 4K manteniendo detalle, un caso tipico para material de archivo o fotografia antigua.
+- Reproduccion de un pipeline concreto en ComfyUI: al incluir el JSON exportado con 35 nodos y los nombres exactos de los pesos, sirve como plantilla reproducible para equipos que quieran replicar la misma configuracion.
+- Base para experimentacion con modelos FLUX y MOSS-Image: los usuarios pueden sustituir los loaders por sus propias variantes cuantizadas (por ejemplo, cambiar `int8_convrot` por `bf16`) y comparar resultados manteniendo el resto del grafo.
+- Integracion en flujos de produccion de contenido visual: al ser un workflow de ComfyUI, puede automatizarse mediante la API de ComfyUI para procesar lotes de imagenes en un pipeline de publicacion.
+- Depuracion de fallos en cadenas de nodos: la estructura encadenada con previews intermedios facilita aislar que etapa (carga de pesos, muestreo o decodificacion VAE) esta provocando el fallo.
+- Referencia de configuracion para la comunidad: el autor deja constancia de los ajustes "incómodos" que realmente se ejecutaron, lo que ayuda a otros a evitar configuraciones que no funcionan.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La portada de 1086×1448 se describe en la model card como diseño promocional, no como referencia reproducible ni benchmark de salida.
+No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que no se publica ningun benchmark de tiempo de reloj ("wall-clock") y que el tiempo de ejecucion depende de la GPU, la resolucion, el numero de pasos y los ajustes de offload, por lo que cualquier cifra sin esos parametros carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio no publica mediciones; los checkpoints INT8 y los codificadores de texto (Qwen 3.5 9B en bf16 y Qwen3-VL 4B en INT8) implican requisitos que el autor no cuantifica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: ComfyUI local o la plataforma RunningHub. El JSON requiere nodos integrados compatibles, la integración `RHLLMChatNode` para cada llamada de visión, `easy showAnything` de ComfyUI-Easy-Use y `Image Comparer` de rgthree-comfy. También deben verificarse `ReferenceMultiLatent`, `SkipLayerGuidanceDiTSimple`, `GetImageSize` y `StringFormat` en la build concreta.
-- Rutas de modelos esperadas: `models/diffusion_models/moss_image_sft_int8_convrot.safetensors`, `models/diffusion_models/flux3_image_klein_sd_int8_convrot.safetensors`, `models/text_encoders/qwen3.5_9b_bf16.safetensors`, `models/text_encoders/qwen3vl_4b_int8_convrot.safetensors`, `models/vae/flux2-vae.safetensors` y `models/upscale_models/RealESRGAN_x4plus.pth`.
-- Latencia y throughput: no disponibles. Las dos llamadas al LLM externo pueden generar costes según el proveedor.
+- VRAM estimada para inferencia: no disponible. Depende de los modelos de terceros referenciados (FLUX 3 Image Klein, MOSS-Image, Qwen 3.5 9B, Qwen3-VL 4B) y de la resolucion de salida 4K; no se proporcionan cifras.
+- GPU recomendadas: no disponible. La model card solo indica que el rendimiento depende de la GPU, la resolucion, el numero de pasos y el offload.
+- Cabe en GPU de consumo: no disponible. Los modelos referenciados en variantes `int8_convrot` y `bf16` sugieren requisitos de VRAM elevados, pero no se confirma.
+- Opciones de despliegue: ComfyUI (build reciente) con las extensiones ComfyUI-Easy-Use y rgthree-comfy. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo con pesos propios, sino un workflow de ComfyUI, por lo que no existe una comparación directa con modelos de la misma categoría en la información proporcionada. Como referencia de componentes, el pipeline depende de MOSS-Image SFT (etiquetado Apache-2.0 en su model card) y FLUX 3 Image Klein (sujeto a la FLUX Kommunity License), pero no se aportan datos comparativos de rendimiento entre ellos ni frente a alternativas.
+No disponible. Se trata de un repositorio de workflow, no de un modelo, y no se han publicado comparativas con otros workflows o pipelines equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, muestra de referencia, resultados renderizados ni credenciales de API; es solo el JSON del workflow y la portada.
-- Licencia del workflow y la portada no clarificada: el autor indica que no se ha suministrado un archivo de licencia separado para los derechos de uso originales.
-- Licencias upstream dispares: MOSS SFT se etiqueta Apache-2.0, mientras que FLUX 3 Image Klein se rige por la FLUX Kommunity License de Black Forest Labs; cada uso debe cumplir los términos aplicables.
-- Denoise 1.0 en MOSS implica reconstrucción generativa, no retoque fiel; el autor recomienda revisar manualmente texto, detalles pequeños e identidad del sujeto.
-- Discrepancias documentadas entre las notas del vídeo y el JSON: el modo JSON está activado pese a una nota que dice lo contrario, el scheduler de FLUX es `simple` y no "Beta", no hay nodos LoRA pese a mencionarse un LoRA opcional, y no existe `TextEncodeMOSSImageVision`.
-- Dependencia de un LLM externo: dos llamadas a `google/gemini-3.1-flash-lite-preview` que pueden generar costes y requieren conectividad.
-- Un entorno puramente local puede no ofrecer el nodo LLM de RunningHub; sustituirlo exige recablear y validar el grafo, no solo renombrar el nodo.
-- Semilla fija 9527 en ambas etapas, lo que limita la variabilidad sin edición manual.
-- Riesgo de alucinación visual en las descripciones generadas por el LLM de visión, que condicionan la reconstrucción posterior.
-- Sin datos de benchmarks, latencia, throughput ni VRAM; no apto para planificación de producción sin medición propia.
+- Los grafos resuelven los pesos por nombre exacto de fichero; si los ficheros locales se renombran o se colocan en otra subcarpeta, los loaders fallan de forma silenciosa o ruidosa segun el nodo. Es la causa mas comun de fallo del grafo.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en una build puede fallar en otra sin cambios en el JSON.
+- El repositorio no incluye los pesos de los modelos referenciados; el usuario debe obtenerlos por su cuenta y respetar sus licencias individuales.
+- La licencia Apache-2.0 declarada en la model card cubre solo los grafos y notas del repositorio, no los modelos de terceros.
+- No hay benchmarks ni metricas de calidad publicadas, por lo que no se puede evaluar objetivamente el rendimiento del pipeline.
+- El idioma de los tags es ingles, pero el nombre del workflow esta en chino y la documentacion de soporte (tutoriales en Bilibili, bundle en Quark) tambien esta en chino, lo que puede dificultar el uso a hispanohablantes.
+- El repositorio incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision, lo que conviene tener en cuenta al valorar la neutralidad de las recomendaciones.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto porque no aplica a un workflow de imagen.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/moss-image-wash-flux-4k-325
-- Workflow en RunningHub (enlace de invitación del creador): https://www.runninghub.ai/zh-cn/post/2113992913247076354?inviteCode=rh-v1111
-- Tutorial en YouTube: https://youtu.be/UGZQmF2GuJM
-- Tutorial en Bilibili: https://www.bilibili.com/video/BV16WHM6LE5V/
-- ComfyUI-Easy-Use: https://github.com/yolain/ComfyUI-Easy-Use
-- rgthree-comfy: https://github.com/rgthree/rgthree-comfy
+- Hugging Face: https://huggingface.co/AI-KSK/moss-image-wash-flux-4k-325
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV16WHM6LE5V/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=UGZQmF2GuJM
+- Bundle en Quark drive: https://pan.quark.cn/s/20e19307e8ef
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/moss-image-wash-flux-4k-325
+- Workflow en Civitai (MOSS Image: image cleaning workflow, ComfyUI): https://civitai.com/models/3060748
+- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

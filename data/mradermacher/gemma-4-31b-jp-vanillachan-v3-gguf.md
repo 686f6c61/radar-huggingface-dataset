@@ -2,93 +2,89 @@
 
 ## Resumen
 
-Gemma-4-31B-JP-VanillaChan-v3-GGUF es la distribucion en formato GGUF del modelo musashi2026/Gemma-4-31B-JP-VanillaChan-v3, un ajuste fino del modelo Gemma 4 de 31B de Google orientado a japones, roleplay y escritura creativa. La cuantizacion la realiza mradermacher, un perfil conocido en Hugging Face por publicar versiones GGUF de modelos populares para su uso con llama.cpp y herramientas compatibles. El modelo base pesa aproximadamente 30.000 millones de parametros (30.044.828.220 segun los metadatos del Hub) y se distribuye bajo licencia Apache 2.0.
+Gemma-4-31B-JP-VanillaChan-v3-GGUF es una colección de cuantizaciones GGUF estáticas generadas por mradermacher a partir del modelo base musashi2026/Gemma-4-31B-JP-VanillaChan-v3, una variante afinada de Gemma 4 de 31B orientada al japonés, el roleplay y la escritura creativa. El modelo original ha sido sometido a un proceso de abliteration (eliminación de la dirección de rechazo) y se distribuye como modelo sin censura ("uncensored"), además de contar con un vocabulario podado ("vocab-pruned") para reducir el tamaño del embedding.
 
-La particularidad de este ajuste es que se presenta como "abliterated" y "uncensored", es decir, se ha aplicado la tecnica de abliteration para eliminar la direccion de rechazo en el espacio de activaciones, lo que reduce los comportamientos de negativa del modelo. Ademas, incorpora la etiqueta "vocab-pruned", lo que sugiere que el vocabulario original de Gemma se ha recortado, probablemente para centrarse en japones e ingles y reducir el tamano del embedding. El resultado es un modelo conversacional enfocado a generar roleplay y ficcion sin las restricciones habituales del modelo original.
+El paquete GGUF incluye 12 cuantizaciones (desde Q2_K de 11,5 GB hasta Q8_0 de 32,0 GB) más dos ficheros mmproj (Q8_0 y f16) que indican soporte multimodal, probablemente visión. Con 30.044.828.220 parámetros en los metadatos del Hub, el modelo está pensado para ejecutarse en local con llama.cpp, Ollama o cualquier runtime compatible con GGUF, lo que lo hace relevante para quienes necesitan un LLM japonés de gran tamaño sin depender de APIs externas.
 
-Este repositorio concreto no contiene los pesos originales en safetensors, sino una coleccion de cuantizaciones estaticas en GGUF que van desde Q2_K (11,5 GB) hasta Q8_0 (32,0 GB), ademas de dos ficheros mmproj (Q8_0 y f16) que indican soporte multimodal de vision. Es relevante para quienes quieran ejecutar un modelo de 31B en hardware de consumo o en servidores modestos con llama.cpp, Ollama o similares, y para quienes necesiten un modelo de roleplay en japones sin filtros de contenido.
+La licencia declarada es Apache 2.0, aunque conviene señalar que el modelo deriva de la familia Gemma de Google, cuyos términos originales pueden imponer restricciones adicionales que el autor de la cuantización no detalla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4), con soporte multimodal segun los ficheros mmproj |
-| Parametros totales | 30.044.828.220 (aprox. 30B) |
+| Arquitectura | Transformer (familia Gemma 4), detalles exactos no disponibles |
+| Parametros totales | 30.044.828.220 (≈31B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | japones (ja) e ingles (en) segun la model card |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en safetensors/bf16 |
-| Tamano del repositorio | 207,8 GB |
-| Descargas | 2.270 |
-| Fecha de creacion | 2026-12-10 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | japonés (ja) e inglés (en) según la model card |
+| Licencia | apache-2.0 (declarada; ver advertencias sobre la licencia Gemma subyacente) |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base está en safetensors/bf16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Gemma 4 de 31B, es decir, un transformer decoder-only de la familia Gemma de Google, del que no se detallan en la informacion disponible ni el numero de capas, ni las dimensiones ocultas, ni la longitud de contexto nativa. La model card del repositorio GGUF no incluye informacion sobre el dataset de entrenamiento del ajuste fino, el numero de tokens utilizados, ni si se emplearon tecnicas de RLHF o DPO. Lo que si se declara es que el modelo ha sido sometido a abliteration (eliminacion de la direccion de rechazo) y que el vocabulario ha sido podado ("vocab-pruned"), lo que probablemente reduce el embedding a los idiomas japones e ingles.
+La información disponible no detalla la arquitectura interna del modelo base más allá de pertenecer a la familia Gemma 4 y de los tags que indican una variante de 31B. Los tags "abliterated" y "uncensored" sugieren que el modelo base fue modificado mediante técnicas de abliteration para eliminar la dirección de representación asociada al rechazo de peticiones, un procedimiento habitual en modelos de roleplay sin filtros. El tag "vocab-pruned" indica que se recortó el vocabulario del tokenizador, lo que reduce el tamaño de la matriz de embeddings y acelera la inferencia a costa de cubrir menos caracteres raros.
 
-La innovacion tecnica mas destacable de este repositorio no esta en el modelo en si, sino en el trabajo de cuantizacion: mradermacher publica cuantizaciones estaticas (no ponderadas por imatrix, segun indica la propia model card) en todos los niveles habituales de llama.cpp, incluidos los IQ-quants. La presencia de ficheros mmproj confirma que el modelo conserva la torre de vision del Gemma 4 original, por lo que puede procesar imagenes ademas de texto. No se dispone de informacion sobre el proceso de entrenamiento del ajuste fino ni sobre la composicion del corpus utilizado.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del modelo original. La cuantización realizada por mradermacher es estática (no imatrix), y el autor remite a su repositorio i1-GGUF para versiones con cuantización ponderada por importancia.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en japones e ingles.
-- Roleplay y escritura creativa sin las restricciones de contenido del modelo original (abliterated/uncensored).
-- Procesamiento multimodal de imagenes gracias a los ficheros mmproj incluidos (Q8_0 y f16).
-- Generacion de codigo y matematicas heredada del modelo Gemma 4 base, aunque sin datos especificos de rendimiento en este ajuste.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
-- Multilingue limitado a japones e ingles segun la model card; el resto de idiomas probablemente degradados por la poda de vocabulario.
+- Generación de texto conversacional en japonés e inglés, con énfasis en roleplay y escritura creativa según los tags del modelo.
+- Capacidad multimodal probable: la presencia de ficheros mmproj (Q8_0 y f16) indica soporte de entrada de imágenes, aunque no se detalla el alcance.
+- Modo sin censura: el proceso de abliteration reduce los rechazos del modelo ante contenido sensible, orientado a usos creativos y de roleplay.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se documenta modo de razonamiento extendido (thinking) ni capacidades de audio.
+- Capacidades multilingües limitadas a japonés e inglés según la model card.
 
 ## Casos de uso
 
-- Roleplay conversacional en japones: el modelo esta ajustado especificamente para mantener personajes y estilo narrativo en conversaciones largas, y la version abliterated evita las negativas que romperian la inmersion en escenarios de ficcion adultos.
-- Escritura creativa y generacion de ficcion en japones: util para autores que necesiten borradores de novelas ligeras, dialogos o tramas, aprovechando el ajuste fino sobre el Gemma 4 base.
-- Traduccion y adaptacion japones-ingles: aunque no es su objetivo principal, el modelo maneja ambos idiomas y puede usarse para localizacion de contenido creativo.
-- Asistente de personaje en videojuegos o aplicaciones de chat: la cuantizacion Q4_K_M (18,2 GB) permite desplegarlo en una sola GPU de 24 GB o en dos de 16 GB, con latencia adecuada para respuestas interactivas.
-- Procesamiento de imagenes con contexto conversacional: gracias a los ficheros mmproj, puede describir o comentar imagenes dentro de una conversacion de roleplay o narrativa.
-- Experimentacion en investigacion sobre alineacion y abliteration: el modelo sirve como caso de estudio de como la eliminacion de la direccion de rechazo afecta al comportamiento conversacional en un modelo de 31B.
-- Despliegue local en hardware de consumo: las cuantizaciones Q2_K (11,5 GB) y Q3_K_S (13,3 GB) caben en GPUs de 16 GB o incluso en configuraciones con RAM del sistema mediante llama.cpp, lo que facilita pruebas sin infraestructura dedicada.
+- Roleplay y narrativa interactiva en japonés: el modelo está específicamente afinado para este dominio y la abliteration reduce los rechazos ante tramas adultas o violentas, lo que lo hace adecuado para ficción sin filtros en local.
+- Escritura creativa y generación de novelas ligeras: con 31B parámetros y cuantización Q6_K o Q8_0 se obtiene calidad cercana al modelo original, útil para autores que necesitan asistencia de escritura sin enviar borradores a servicios en la nube.
+- Asistente conversacional japonés en local: su tamaño permite ejecutarlo en una GPU de 24 GB con Q4_K_M (18,2 GB) y ofrecer respuestas en japonés con privacidad total.
+- Investigación sobre alineación y abliteration: el modelo es un caso de estudio útil para analizar cómo afecta la eliminación de la dirección de rechazo a la calidad y la seguridad del modelo.
+- Generación de diálogos para videojuegos o visual novels: la ventana de contexto (no documentada) y el enfoque en roleplay lo hacen apto para generar guiones de personajes con personalidad consistente.
+- Evaluación comparativa de cuantizaciones: la disponibilidad de 12 niveles de cuantización permite medir el impacto de la compresión en tareas de escritura creativa en japonés.
+- Procesamiento de imágenes con texto en japonés: si el mmproj funciona correctamente, puede usarse para describir o conversar sobre imágenes con instrucciones en japonés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio GGUF no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni para el modelo base ni para las cuantizaciones.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q2_K ~11,5 GB, Q3_K_S ~13,3 GB, Q3_K_M ~14,8 GB, Q3_K_L ~16,2 GB, IQ4_XS ~16,4 GB, Q4_K_S ~17,3 GB, Q4_K_M ~18,2 GB, Q5_K_S ~20,9 GB, Q5_K_M ~21,4 GB, Q6_K ~24,8 GB, Q8_0 ~32,0 GB. A estas cifras hay que sumar el fichero mmproj (~0,9 GB en Q8_0 o ~1,3 GB en f16) si se usa la parte multimodal, y el espacio para el contexto KV cache.
-- GPU recomendadas: para Q8_0, una A100 40 GB o H100; para Q6_K, una RTX 4090 de 24 GB o A6000; para Q4_K_M y Q5, una RTX 4090, RTX 3090 o dos GPUs de 16 GB; para Q2_K y Q3, una RTX 4080/4090 o una GPU de 16 GB.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones hasta Q6_K, y en GPUs de 16 GB con Q2_K o Q3_K_S.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 13 GB (Q2_K, 11,5 GB de pesos) y 34 GB (Q8_0, 32,0 GB de pesos), más overhead de contexto y KV cache.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; A100 40 GB o H100 para Q6_K y Q8_0; RTX 3090 (24 GB) para Q4_K_S o Q4_K_M.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4 o Q5; en GPUs de 16 GB solo con Q2_K o Q3_K_S y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp, text-generation-webui y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si se dispone de hardware suficiente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-31B-JP-VanillaChan-v3 (este) | ~30B | no disponible | Apache 2.0 | GGUF, safetensors | Ajuste japones, abliterated, roleplay, multimodal |
-| Gemma 4 31B base (Google) | ~30B | no disponible | Gemma license | safetensors | Modelo original con alineacion estandar |
-| Modelos de roleplay japoneses de 7B-13B | 7B-13B | variable | variable | GGUF, safetensors | Menor calidad pero mucho mas ligeros |
+| Gemma-4-31B-JP-VanillaChan-v3-GGUF | ≈31B | no disponible | Japonés, roleplay, sin censura | apache-2.0 (declarada) | GGUF en HF |
+| Gemma 2 27B (Google) | 27B | 8K | Generalista multilingüe | Gemma Terms | safetensors, GGUF |
+| Qwen2.5 32B | 32B | 128K | Generalista multilingüe | Apache 2.0 | safetensors, GGUF |
+| Yi-1.5 34B | 34B | 4K–200K | Generalista | Apache 2.0 | safetensors, GGUF |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este ajuste con alternativas de la misma categoria. La comparacion se limita a parametros, licencia y formato.
+El modelo se diferencia de los generalistas por su especialización en japonés y su carácter sin censura, a costa de una documentación muy escasa y de una licencia declarada que puede entrar en conflicto con los términos de Gemma.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated y uncensored: puede generar contenido violento, sexual o de otro tipo que el modelo original rechazaria. No es apto para aplicaciones dirigidas a menores ni para entornos sin moderacion.
-- Riesgo de alucinacion: como cualquier LLM, puede inventar hechos, citas o referencias, especialmente en contextos de roleplay donde la coherencia narrativa prima sobre la veracidad.
-- La poda de vocabulario puede degradar el rendimiento en idiomas distintos del japones y el ingles, incluido el castellano.
-- No hay informacion sobre la longitud de contexto nativa ni sobre el rendimiento en tareas de razonamiento o codigo tras el ajuste fino.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma de Google tiene sus propios terminos de uso que pueden aplicar en cadena; conviene revisarlos antes de un despliegue comercial.
-- Las cuantizaciones son estaticas y no ponderadas por imatrix; segun la propia model card, las versiones ponderadas no estan disponibles por el momento, lo que puede suponer una ligera perdida de calidad frente a cuantizaciones imatrix.
-- No se han publicado evaluaciones de sesgo ni de seguridad para este ajuste concreto.
+- La abliteration y el etiquetado "uncensored" implican que el modelo puede generar contenido sensible sin rechazarlo; no es apto para aplicaciones orientadas al público sin filtros adicionales.
+- Riesgo de alucinación estándar en LLMs de 31B; no hay benchmarks publicados que permitan estimarlo.
+- La model card no documenta la longitud de contexto ni el número de tokens de entrenamiento, lo que dificulta planificar despliegues en producción.
+- El vocabulario podado puede degradar el rendimiento en textos con caracteres poco frecuentes o en idiomas distintos del japonés y el inglés.
+- La licencia Apache 2.0 es la declarada por el autor de la cuantización, pero el modelo deriva de Gemma 4 de Google; conviene verificar los términos originales antes de un uso comercial.
+- La información sobre capacidades multimodales es indirecta (presencia de mmproj) y no está confirmada por la documentación.
+- El repositorio ocupa 207,8 GB, lo que exige planificar el almacenamiento si se quieren descargar varias cuantizaciones.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Gemma-4-31B-JP-VanillaChan-v3-GGUF
 - Modelo base: https://huggingface.co/musashi2026/Gemma-4-31B-JP-VanillaChan-v3
-- Pagina de descargas del autor: https://hf.tst.eu/model#Gemma-4-31B-JP-VanillaChan-v3-GGUF
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del autor: https://www.nethype.de/
+- Cuantizaciones ponderadas (imatrix): https://huggingface.co/mradermacher/Gemma-4-31B-JP-VanillaChan-v3-i1-GGUF
+- Página de resumen del autor: https://hf.tst.eu/model#Gemma-4-31B-JP-VanillaChan-v3-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

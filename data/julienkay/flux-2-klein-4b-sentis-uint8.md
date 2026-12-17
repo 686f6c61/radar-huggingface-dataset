@@ -2,83 +2,84 @@
 
 ## Resumen
 
-FLUX.2 [klein] 4B (Sentis, uint8) es una conversión no oficial del modelo de generación de imágenes FLUX.2 [klein] 4B de Black Forest Labs, realizada por el desarrollador julienkay para el Unity Inference Engine (Sentis) y el paquete de Unity tools.doji.diffusers. No se trata de un modelo nuevo entrenado desde cero, sino de una reempaquetadura de los pesos originales en el formato `.sentis` con cuantización uint8, pensada para ejecutar generación texto-a-imagen dentro del motor de videojuegos Unity.
+FLUX.2-klein-4B-sentis-uint8 es una conversión no oficial del modelo de generación de imágenes FLUX.2 [klein] 4B de Black Forest Labs, realizada por el usuario julienkay para el Unity Inference Engine (anteriormente Sentis) y el paquete de Unity tools.doji.diffusers. El modelo original es un text-to-image de 4.000 millones de parámetros, y esta versión lo empaqueta en el formato propietario `.sentis` con pesos cuantizados a uint8 para su ejecución dentro del motor de inferencia de Unity.
 
-El modelo base, FLUX.2 [klein] 4B, es un modelo de difusión de 4.000 millones de parámetros orientado a text-to-image, distribuido bajo licencia Apache 2.0. Esta conversión mantiene esa licencia y conserva las capacidades generativas del original, pero adapta el formato de pesos para que puedan cargarse y ejecutarse mediante la API de inferencia de Unity sin depender de PyTorch ni de ONNX Runtime en tiempo de ejecución.
+La relevancia de esta conversión radica en que permite ejecutar un modelo de difusión de última generación dentro de proyectos Unity sin depender de infraestructura externa, con un peso en disco de 6,6 GiB para los ficheros `.sentis` (frente a los 17,2 GB del repositorio completo, que incluye otros artefactos). La licencia Apache 2.0 del modelo base se mantiene.
 
-La relevancia de esta ficha es práctica: permite a desarrolladores de Unity integrar un modelo de difusión de última generación directamente en sus proyectos, con un peso en disco de 6,6 GiB para los ficheros `.sentis` (frente a los 17,2 GB del repositorio completo, que incluye otros artefactos). Es una opción a considerar cuando se necesita generación de imágenes local dentro del editor o en builds de Unity, sin servicios en la nube.
+Al tratarse de una conversión de terceros y no de un modelo entrenado desde cero, las capacidades, arquitectura y rendimiento son los del FLUX.2 [klein] 4B original; esta ficha se centra en lo que la model card documenta sobre la conversión y en las características conocidas del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión (text-to-image); detalles internos de la arquitectura del base no disponibles en la información proporcionada |
-| Parametros totales | 4B (según denominación del modelo base FLUX.2 [klein] 4B) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | uint8 para pesos de rango ≥2 en capas MatMul, Gemm, Conv, ConvTranspose y Gather; float32 para biases y pesos de normalización; una escala y punto cero por tensor |
-| Idiomas soportados | No disponible (los prompts se procesan mediante el text encoder del modelo base; no se detalla cobertura lingüística) |
+| Arquitectura | Modelo de difusion text-to-image (FLUX.2 [klein] 4B de Black Forest Labs); detalles internos de la arquitectura no disponibles en la informacion proporcionada |
+| Parametros totales | 4B (segun el nombre del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | uint8 (pesos de rango >= 2 leidos por MatMul, Gemm, Conv, ConvTranspose y Gather); resto de pesos en float32; una escala y un zero point por tensor |
+| Idiomas soportados | No disponibles (prompts en ingles en los ejemplos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.sentis` (Unity Inference Engine 2.6); también disponible en ONNX y en Sentis float16 en repositorios hermanos |
+| Formato de pesos | `.sentis` (Unity Inference Engine 2.6); versiones alternativas en ONNX y `.sentis` float16 |
 
 ## Arquitectura y entrenamiento
 
-Esta ficha describe una conversión, no un entrenamiento. Los pesos provienen del modelo base FLUX.2 [klein] 4B de Black Forest Labs, un modelo de difusión de 4.000 millones de parámetros para generación de imágenes a partir de texto. La información proporcionada no detalla la arquitectura interna del base (tipo de backbone, mecanismo de atención, número de tokens de entrenamiento ni composición del dataset), por lo que esos datos deben consultarse en la model card del modelo original.
+El modelo base FLUX.2 [klein] 4B es un modelo de difusion text-to-image de 4.000 millones de parámetros desarrollado por Black Forest Labs. La model card de esta conversión no documenta la arquitectura interna del modelo original (tipo de backbone, mecanismo de atención, schedule de difusión), por lo que esos detalles deben consultarse en la ficha del modelo base.
 
-El proceso de conversión parte de la exportación ONNX disponible en julienkay/FLUX.2-klein-4B-onnx. Cada componente se carga con `tools.doji.onnx-model-loader` mediante `OnnxModelLoader.Load(onnxPath, QuantizationType.Uint8)` y se guarda con `ModelWriter.Save`. El cargador cuantiza los pesos uno a uno durante la carga, de modo que nunca mantiene todos los pesos float32 en memoria simultáneamente. Los pesos de rango 2 o superior leídos por capas MatMul, Gemm, Conv, ConvTranspose y Gather se almacenan como uint8; el resto (biases, pesos de normalización) permanece en float32. En el dispositivo, los pesos uint8 se desquantizan a float32 justo antes de la capa que los lee por primera vez, por lo que solo existen copias float32 de las capas en ejecución. Los ficheros se guardaron con Inference Engine 2.6; versiones posteriores pueden requerir reconversión desde los ONNX.
+La conversión se realizó a partir del export ONNX de julienkay/FLUX.2-klein-4B-onnx. Cada componente se cargó con `tools.doji.onnx-model-loader` mediante `OnnxModelLoader.Load(onnxPath, QuantizationType.Uint8)` y se guardó con `ModelWriter.Save`. El loader cuantiza los pesos uno a uno durante la carga, de modo que nunca mantiene en memoria todos los pesos float32 simultáneamente. Los pesos de rango 2 o superior leídos por capas MatMul, Gemm, Conv, ConvTranspose y Gather se almacenan como uint8; el resto (biases, pesos de normalización) permanecen en float32. En el dispositivo, los pesos uint8 se descomprimen a float32 justo antes de la capa que los lee por primera vez, con una escala y un zero point por tensor. Los ficheros se guardaron con Inference Engine 2.6, y versiones posteriores del motor podrían requerir reconvertirlos desde los ONNX.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto (text-to-image) mediante la pipeline `Flux2KleinPipeline`.
-- Ejecución local dentro del Unity Inference Engine, sin dependencia de PyTorch ni de ONNX Runtime en runtime.
-- Control de parámetros de generación: anchura, altura, número de pasos de inferencia, escala de guiado (guidance scale) y semilla.
-- Generación rápida con pocos pasos: el ejemplo de la model card usa 4 pasos de inferencia con guidance scale 1 y resolución 512×512.
-- Integración con el flujo de trabajo de Unity: carga de modelos desde `Window > AI Model Hub` y uso mediante API C# (`Doji.AI.Diffusers`).
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking (no aplica a un modelo de difusión de imagen).
+- Generación de imágenes a partir de texto (text-to-image) mediante el pipeline `Flux2KleinPipeline` del paquete tools.doji.diffusers.
+- Inferencia local dentro de Unity mediante Unity Inference Engine, sin dependencia de servicios en la nube.
+- Generación con pocos pasos de inferencia: el ejemplo de la model card usa 4 pasos con guidance scale 1 y seed 42 a 512 × 512.
+- Control de parámetros de generación: prompt, anchura, altura, número de pasos, guidance scale y seed.
+- Salida como `Texture2D` de Unity, con guardado a PNG (`SaveAsPng`).
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no aplica (es un modelo text-to-image).
 
 ## Casos de uso
 
-- Generación de arte conceptual dentro del editor de Unity: el modelo se carga con `Flux2KleinPipeline.FromPretrainedAsync` y permite iterar prompts con semilla fija para explorar variantes de un concepto sin salir del entorno de desarrollo.
-- Prototipado rápido de assets 2D: con 4 pasos y 512×512 se obtienen imágenes de referencia en segundos, útiles para maquetas de niveles, iconos o texturas preliminares antes de encargar arte final.
-- Herramientas de autoría para diseñadores: integración de un panel en el editor que genere variaciones de un prompt con control de semilla, resolución y guidance, aprovechando la API C# del paquete tools.doji.diffusers.
-- Generación de imágenes en builds de escritorio: al ejecutarse sobre Unity Inference Engine, el modelo puede desplegarse en aplicaciones de escritorio que necesiten crear imágenes localmente sin conexión a servicios externos.
-- Automatización de contenido para pruebas: generación por lotes de imágenes de relleno con semillas distintas para poblar escenas de test o simulaciones, reduciendo la dependencia de assets de terceros.
-- Investigación y experimentación con cuantización: el repositorio sirve como referencia para estudiar el impacto de la cuantización uint8 por tensor (una escala y punto cero por tensor) en la calidad de salida de un modelo de difusión de 4B, comparando con la versión float16 disponible.
+- Generación de imágenes en tiempo de ejecución dentro de videojuegos Unity: el modelo se integra como recurso del proyecto vía `Window > AI Model Hub` y se invoca con `Flux2KleinPipeline.FromPretrainedAsync`, permitiendo generar texturas o ilustraciones dinámicamente a partir de prompts del jugador o del diseñador.
+- Herramientas de autoría en el editor de Unity: generación de assets conceptuales, placeholders o variaciones de arte a 512 × 512 con 4 pasos, útiles para prototipado rápido sin salir del editor.
+- Aplicaciones de escritorio o móviles con requisito de privacidad: al ejecutarse localmente con Unity Inference Engine, los prompts no salen del dispositivo, lo que encaja en escenarios con datos sensibles o sin conectividad.
+- Demos y prototipos de investigación en Unity: el formato `.sentis` con pesos uint8 reduce el peso en disco a 6,6 GiB, facilitando distribuir demos de difusión en entornos con espacio limitado.
+- Integración en pipelines de contenido procedural: combinando el pipeline con seeds controladas se pueden generar variaciones reproducibles de un mismo prompt para catálogos de assets.
+- Evaluación comparativa de cuantización: al existir versiones ONNX, `.sentis` float16 y `.sentis` uint8 del mismo modelo, sirve para medir el impacto de la cuantización uint8 en calidad y velocidad dentro de Unity.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye una imagen de ejemplo generada en Unity (un zorro rojo en un bosque nevado, 4 pasos, guidance scale 1, semilla 42, 512×512) sin métricas cuantitativas (FID, CLIP score, etc.) ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo incluye un ejemplo cualitativo: una imagen de un zorro rojo en un bosque nevado generada en Unity con 4 pasos, guidance scale 1, seed 42 y resolución 512 × 512. No se reportan métricas cuantitativas (FID, CLIP score, latencia ni throughput).
 
 ## Requisitos de hardware
 
-- Peso en disco de los ficheros `.sentis`: 6,6 GiB (el repositorio completo ocupa 17,2 GB, incluyendo otros artefactos).
-- VRAM estimada para inferencia: no disponible de forma explícita; como referencia, los pesos uint8 ocupan aproximadamente 6,6 GiB en dispositivo, más las copias float32 temporales de las capas en ejecución y las activaciones, por lo que se recomienda disponer de margen adicional sobre esa cifra.
-- GPU recomendadas: no especificadas en la información proporcionada. Por el tamaño de pesos, se requiere una GPU con al menos 8 GB de VRAM como punto de partida, aunque no hay confirmación oficial.
-- ¿Cabe en GPU de consumo? Probable en GPUs con 8-12 GB o más de VRAM, pero no confirmado por el autor.
-- Opciones de despliegue: Unity Inference Engine (Sentis) 2.6 o superior mediante el paquete tools.doji.diffusers; también existen versiones ONNX y Sentis float16 en repositorios hermanos para otros flujos.
-- Latencia y throughput: no disponibles. El ejemplo usa 4 pasos de inferencia a 512×512, lo que sugiere un coste bajo por imagen, pero no se aportan tiempos medidos.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Los ficheros `.sentis` ocupan 6,6 GiB en disco; al descomprimirse los pesos uint8 a float32 capa a capa, el pico de memoria en dispositivo es superior al tamaño de los pesos cuantizados, pero no se documenta una cifra concreta.
+- GPU recomendadas: no disponible. El modelo está pensado para ejecutarse mediante Unity Inference Engine, por lo que el hardware depende de las plataformas que soporte el motor (GPU de escritorio, consolas o móviles compatibles con Unity).
+- Cabe en GPU de consumo: no disponible; no se especifica un mínimo de VRAM.
+- Opciones de despliegue: Unity Inference Engine 2.6 (formato `.sentis`) con el paquete tools.doji.diffusers; versiones alternativas en ONNX (julienkay/FLUX.2-klein-4B-onnx) y `.sentis` float16 (julienkay/FLUX.2-klein-4B-sentis-float16). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión en este formato).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato | Licencia | Contexto / resolución | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| FLUX.2 [klein] 4B (Sentis, uint8) | 4B | `.sentis` uint8 | Apache 2.0 | 512×512 en el ejemplo; otras resoluciones no documentadas | Hugging Face (julienkay) |
-| FLUX.2 [klein] 4B (Sentis, float16) | 4B | `.sentis` float16 | Apache 2.0 | Igual que el base | Hugging Face (julienkay) |
-| FLUX.2 [klein] 4B (ONNX) | 4B | ONNX | Apache 2.0 | Igual que el base | Hugging Face (julienkay) |
-| FLUX.2 [klein] 4B (original) | 4B | Pesos originales (no especificado) | Apache 2.0 | No disponible en esta ficha | Hugging Face (black-forest-labs) |
+| FLUX.2-klein-4B-sentis-uint8 (este) | 4B | No disponible | `.sentis` uint8 | Apache 2.0 | Conversion no oficial para Unity Inference Engine; 6,6 GiB en disco |
+| FLUX.2-klein-4B-sentis-float16 | 4B | No disponible | `.sentis` float16 | Apache 2.0 | Misma conversion con pesos float16; mayor precision, mayor tamano |
+| FLUX.2-klein-4B-onnx | 4B | No disponible | ONNX | Apache 2.0 | Export ONNX del que derivan las versiones Sentis |
+| FLUX.2 [klein] 4B (original) | 4B | No disponible | Pesos originales de Black Forest Labs | Apache 2.0 | Modelo base oficial; formato y requisitos no detallados en la informacion disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada; la diferencia principal es el formato y la precisión de los pesos, no el modelo subyacente.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: el autor indica explícitamente que se trata de una conversión no oficial; no está respaldada por Black Forest Labs.
-- Compatibilidad de versión: los ficheros se guardaron con Inference Engine 2.6; versiones posteriores del motor pueden requerir reconvertir desde los ONNX.
-- Cuantización uint8: la precisión reducida puede degradar la calidad de imagen frente a la versión float16 u original; no se aportan métricas de la magnitud de esa degradación.
-- Idiomas: no se detalla la cobertura lingüística de los prompts; se desconoce el comportamiento con idiomas distintos del inglés.
-- Sesgos y alucinaciones: no documentados en la información proporcionada; como modelo de difusión, puede generar contenido inexacto o reflejar sesgos del dataset de entrenamiento original.
-- Licencia: Apache 2.0 permite uso comercial, pero deben respetarse los términos del modelo base y de los componentes incluidos; consultar LICENSE.md del repositorio.
-- Sin métricas de rendimiento publicadas: no hay benchmarks que permitan evaluar la calidad objetiva de esta conversión frente a alternativas.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha: ecosistema muy incipiente, sin validación comunitaria.
+- Conversión no oficial: los ficheros son versiones modificadas de los pesos originales; el autor no es Black Forest Labs y no hay garantía de equivalencia numérica con el modelo base.
+- Dependencia de versión del motor: los ficheros se guardaron con Inference Engine 2.6; versiones posteriores pueden requerir reconvertirlos desde los ONNX.
+- Cuantización uint8: la cuantización de pesos a uint8 con una escala y un zero point por tensor puede degradar la calidad de imagen frente a float16 o float32; no se documenta una evaluación cuantitativa de esa degradación.
+- Sesgos y alucinaciones: no documentados en la información proporcionada; al ser un modelo text-to-image, el riesgo relevante es la generación de contenido sesgado o no fiel al prompt, no la alucinación textual.
+- Idiomas: no se especifican idiomas soportados; los ejemplos de la model card usan prompts en inglés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben conservarse los términos de la licencia original (ver LICENSE.md en el repositorio).
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de validación ni soporte.
+- El repositorio ocupa 17,2 GB, aunque los ficheros `.sentis` son 6,6 GiB; hay que prever espacio para los artefactos adicionales.
 
 ## Enlaces
 
@@ -86,6 +87,7 @@ No se dispone de datos de rendimiento comparativo entre estas variantes en la in
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
 - Versión ONNX: https://huggingface.co/julienkay/FLUX.2-klein-4B-onnx
 - Versión Sentis float16: https://huggingface.co/julienkay/FLUX.2-klein-4B-sentis-float16
-- Paquete Unity tools.doji.diffusers: https://github.com/julienkay/tools.doji.diffusers
-- Cargador ONNX tools.doji.onnx-model-loader: https://github.com/julienkay/tools.doji.onnx-model-loader
+- Paquete tools.doji.diffusers: https://github.com/julienkay/tools.doji.diffusers
+- Documentación de tools.doji.diffusers: https://docs.doji-tech.com/tools.doji.diffusers/
+- Loader ONNX: https://github.com/julienkay/tools.doji.onnx-model-loader
 - Documentación de Unity Inference Engine: https://docs.unity3d.com/Packages/com.unity.ai.inference@latest

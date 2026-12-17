@@ -2,93 +2,92 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-32B es un modelo de lenguaje de tipo transformer denso, resultado del destilado del modelo de razonamiento DeepSeek-R1 sobre la base Qwen2.5-32B. Lo desarrolla DeepSeek (el repositorio consultado es un espejo subido por el usuario ExclusiveMoviesOfficial, no el oficial). El objetivo del destilado es transferir las capacidades de razonamiento encadenado y verificacion del R1 completo a un modelo de menor tamano, ejecutable en infraestructura mas modesta que el R1 original (671B parametros totales, 37B activos).
+DeepSeek-R1-Distill-Qwen-32B es un modelo de lenguaje de 32.763.876.352 parametros (~32,8B) desarrollado por DeepSeek AI, obtenido mediante destilacion del modelo de razonamiento DeepSeek-R1 sobre la base Qwen2.5-32B. Su proposito es trasladar las capacidades de razonamiento de un modelo de gran escala a un tamano desplegable en infraestructura de una o dos GPU, manteniendo un rendimiento competitivo en tareas de matematicas, codigo y razonamiento logico.
 
-El modelo tiene 32.763.876.352 parametros (aproximadamente 32,8B) en arquitectura Qwen2, con licencia MIT. Esta pensado para tareas que requieren razonamiento multi-paso: matematicas, codigo, logica y problemas cientificos, donde el modelo genera una cadena de pensamiento antes de la respuesta final.
+La ficha describe el repositorio `ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B`, una copia no oficial publicada por EXCLUSIVE MOVIES LTD de los pesos de `deepseek-ai/DeepSeek-R1-Distill-Qwen-32B` (revision `711ad2ea6aa40cfca18895e8aca02ab92df1a746`). La organizacion publicadora no ha entrenado, ajustado ni evaluado el modelo. Es relevante ahora porque el modelo original es una referencia habitual para razonamiento local con contexto largo, pero esta copia concreta presenta un defecto grave en uno de sus shards que debe conocerse antes de su uso.
 
-Es relevante porque ofrece un equilibrio entre capacidad de razonamiento y coste de despliegue: cabe en una GPU de 80 GB en BF16 o en configuraciones multi-GPU consumer con cuantizacion, y su licencia permisiva facilita el uso comercial. El repositorio consultado esta en acceso restringido (gated) y presenta metadatos incompletos (sin idiomas declarados, sin model card visible en la informacion proporcionada).
+Advertencia critica: el archivo `model-00008-of-00008.safetensors` de este repositorio sirve bytes incorrectos (28.879.938 bytes divergentes en el rango 48.000.000-111.999.999 respecto al original). El modelo carga sin errores y produce salidas plausibles pero incorrectas. El repositorio ofrece una version troceada en `sharded/` como sustituto, no probada en carga por el publicador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, familia Qwen2 |
+| Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 32.763.876.352 (~32,8B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (la base Qwen2.5 soporta 32.768 tokens nativos, ampliable; verificar en la model card) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada; por tamano y arquitectura son viables GGUF (Q4_K_M, Q5_K_M, Q8_0), AWQ y GPTQ |
-| Idiomas soportados | no disponible (el campo de idiomas del Hub esta vacio) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones derivadas no listadas) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (8 shards, ~69,6 GB en total) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso con la arquitectura Qwen2 (atención con RoPE, RMSNorm y SwiGLU, segun la familia Qwen2.5). No es un modelo MoE: todos los parametros se activan en cada token. El proceso de creacion es un destilado por fine-tuning supervisado sobre la base Qwen2.5-32B, usando trayectorias de razonamiento generadas por DeepSeek-R1, segun la metodologia descrita en el paper de DeepSeek-R1 (arXiv:2501.12948). El destilado transfiere el comportamiento de cadena de pensamiento sin requerir el coste de inferencia del R1 completo.
+El modelo es un transformer decoder-only de la familia Qwen2 con 32,8B de parametros. Se trata de un modelo destilado: DeepSeek AI parte de la base Qwen2.5-32B y la entrena con datos generados por DeepSeek-R1 para transferir capacidades de razonamiento. No es un modelo MoE, por lo que todos los parametros participan en cada token generado.
 
-La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO adicionales. El modelo emplea etiquetas think para delimitar el razonamiento interno, y genera cadenas de pensamiento largas antes de la respuesta final; esto implica que el consumo de tokens de salida es mayor que en un modelo instruct convencional.
+La model card del repositorio no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en la destilacion. Tampoco se documentan innovaciones tecnicas especificas de inferencia (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible. El modelo original emplea un modo de razonamiento con etiquetas think, que el autor del modelo fuente describe en su documentacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de respuesta a instrucciones.
-- Razonamiento encadenado con etiquetas think: produce cadenas de pensamiento antes de responder.
-- Razonamiento matematico y resolucion de problemas de varios pasos.
-- Generacion y comprension de codigo, incluida depuracion guiada por razonamiento.
-- Razonamiento logico y cientifico con verificacion intermedia.
-- Soporte de tool calling y function calling: no confirmado en la informacion proporcionada; la base Qwen2.5 lo soporta, pero el destilado de R1 puede degradar esta capacidad. Verificar empiricamente.
-- Capacidades de agente y razonamiento multi-paso: parcialmente cubiertas por la cadena de pensamiento, aunque el entrenamiento de R1 prioriza razonamiento sobre uso de herramientas.
-- Capacidades multilingues: no disponibles en los metadatos; la base Qwen2.5 es multilingue, pero el destilado puede haber reducido la cobertura.
-- Capacidades de vision o audio: no disponibles (modelo solo de texto).
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento paso a paso mediante modo de pensamiento con etiquetas think, heredado de DeepSeek-R1.
+- Resolucion de problemas matematicos y tareas de logica, objetivo principal de la destilacion.
+- Generacion y comprension de codigo.
+- Compatibilidad con text-generation-inference y endpoints compatibles segun los tags del repositorio.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Capacidades de vision o audio: no disponibles (modelo solo texto).
 
 ## Casos de uso
 
-- Resolucion de problemas matematicos y verificacion de calculos: el modelo genera la cadena de razonamiento paso a paso, lo que permite auditar el proceso y no solo el resultado; util en plataformas educativas o de validacion financiera.
-- Generacion de codigo con justificacion: para tareas donde se requiere explicar el algoritmo o detectar errores logicos, el razonamiento previo ayuda a producir codigo mas defendible en revision.
-- Depuracion de codigo en pipelines de CI: se puede invocar el modelo para analizar fallos de tests y proponer parches razonados, con el limite de que el tool calling no esta confirmado.
-- Analisis de problemas cientificos o de ingenieria: con contexto suficiente (hasta el limite de la base Qwen2.5), se pueden plantear problemas con datos y pedir derivaciones paso a paso.
-- Asistente de razonamiento en entornos educativos: explicaciones de logica, fisica o matematicas con cadena de pensamiento visible para el estudiante.
-- Evaluacion comparativa de modelos de razonamiento: como modelo de 32B con licencia MIT, sirve de referencia en benchmarks internos frente a modelos propietarios.
-- Procesamiento por lotes de tareas de razonamiento: al ser denso y de 32B, se puede servir en una sola GPU de 80 GB en BF16 y escalar horizontalmente con vLLM o TGI.
-- Generacion de datos sinteticos de razonamiento: util para crear datasets de cadenas de pensamiento con licencia permisiva.
+- Razonamiento matematico asistido: el modelo puede resolver problemas de algebra, calculo y demostraciones paso a paso usando el modo de pensamiento con etiquetas think, adecuado para tutoria educativa o generacion de soluciones verificables.
+- Generacion de codigo en pipelines de desarrollo: puede integrarse en flujos de autocompletado y revision de codigo, con la ventaja de un tamano de 32,8B que cabe en una GPU de 80 GB en precision completa o en consumer de gama alta cuantizado.
+- Analisis de documentos largos: si se confirma la ventana de contexto de la familia Qwen2.5, el modelo puede procesar contratos, informes o articulos extensos para extraccion y resumen.
+- Agentes de razonamiento multi-paso: el modo de pensamiento permite encadenar inferencias intermedias antes de dar una respuesta final, util en tareas de planificacion y diagnostico.
+- Evaluacion comparativa de modelos destilados: sirve como referencia para medir cuanto rendimiento de razonamiento se conserva al destilar un modelo grande a 32B.
+- Despliegue local en entornos con requisitos de privacidad: al ser MIT y ejecutable en hardware propio, es adecuado para entornos donde no se pueden enviar datos a APIs externas.
+- Generacion de explicaciones tecnicas: puede producir justificaciones detalladas de decisiones o resultados, util en documentacion y formacion interna.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El paper de DeepSeek-R1 (arXiv:2501.12948) reporta resultados para los modelos destilados de la familia (incluido el de 32B sobre Qwen2.5), pero no se dispone de esas cifras en la informacion proporcionada y no se deben inventar. Se recomienda consultar la tabla de benchmarks del paper original y validar el modelo con evaluaciones propias, dado que este repositorio es un espejo no oficial.
+No se han publicado resultados de benchmarks en la informacion disponible para este repositorio. La model card del repositorio publicador remite a las afirmaciones del autor original (DeepSeek AI) y no incluye tablas de resultados. No se inventan cifras.
 
 ## Requisitos de hardware
 
-- VRAM en BF16: aproximadamente 65,5 GB solo para pesos (coincide con el tamano del repo); con cache KV y overhead, se recomienda una GPU de 80 GB (A100 80GB, H100 80GB, H200).
-- Cuantizacion de 8 bits: aproximadamente 33-35 GB de pesos; cabe en una RTX 5090 (32 GB) solo con cuantizaciones mas agresivas o en configuraciones multi-GPU.
-- Cuantizacion de 4 bits (GGUF Q4_K_M): aproximadamente 18-20 GB; cabe en RTX 4090 (24 GB), RTX 3090 (24 GB) y en Mac con 32 GB de memoria unificada o mas.
-- Consumer GPU: si, con cuantizacion 4-6 bits en GPUs de 24 GB; en BF16 no cabe en ninguna consumer actual de una sola tarjeta.
-- Despliegue: transformers (libreria declarada), text-generation-inference (tag presente), vLLM, llama.cpp y Ollama mediante conversion a GGUF, y endpoints compatibles (tag endpoints_compatible).
-- Latencia y throughput: no disponibles; dependeran del backend, de la longitud de la cadena de pensamiento y del hardware. Al generar cadenas largas, el tiempo por respuesta es sustancialmente mayor que en un instruct convencional.
+- VRAM estimada para inferencia: ~65 GB en precision completa (bf16/fp16) para 32,8B parametros; ~33 GB en cuantizacion de 8 bits; ~18-20 GB en cuantizacion de 4 bits.
+- GPU recomendadas: A100 80 GB o H100 80 GB para precision completa; RTX 4090 (24 GB) para cuantizacion de 4 bits con contexto moderado; A6000 o L40S para cuantizacion de 8 bits.
+- Cabe en consumer GPU: si, en RTX 4090 o RTX 3090 con cuantizacion de 4 bits; no en precision completa.
+- Opciones de despliegue: transformers, text-generation-inference (tag `text-generation-inference`), vLLM y llama.cpp/Ollama mediante conversiones a GGUF no incluidas en el repositorio.
+- Latencia y throughput estimados: no disponibles.
+- Nota de carga: el publicador indica que la carga completa requiere ~65 GB de RAM y no fue probada en su host (1 GB de RAM).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| DeepSeek-R1-Distill-Qwen-32B (este repo) | ~32,8B denso | no disponible | MIT | Espejo no oficial, acceso gated |
-| DeepSeek-R1-Distill-Qwen-32B (oficial, deepseek-ai) | ~32,8B denso | 32.768 (base Qwen2.5) | MIT | Repositorio oficial de referencia |
-| DeepSeek-R1-Distill-Llama-70B | ~70B denso | 32.768 | MIT | Mayor capacidad, requiere mas VRAM (multi-GPU o 4 bits en 48 GB) |
-| Qwen2.5-32B-Instruct | ~32,8B denso | 32.768 ampliable | Apache 2.0 | Sin razonamiento encadenado nativo; mejor tool calling |
-| DeepSeek-R1 (completo) | 671B totales, 37B activos (MoE) | 128K | MIT | Mucho mas capaz, pero requiere infraestructura de varios nodos |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-R1-Distill-Qwen-32B (original) | 32,8B | No disponible | Referencia del autor fuente | MIT | Hugging Face, oficial |
+| DeepSeek-R1-Distill-Qwen-32B (esta copia) | 32,8B | No disponible | Shard 8 corrupto; salidas incorrectas | MIT | Hugging Face, no oficial |
+| DeepSeek-R1-Distill-Qwen-14B | 14B | No disponible | Menor que 32B segun el autor fuente | MIT | Hugging Face, oficial |
+| Qwen2.5-32B base | 32,8B | No disponible | Sin destilacion de razonamiento | Licencia Qwen | Hugging Face, oficial |
+
+La comparativa se limita a los datos disponibles; no se dispone de cifras de benchmarks para contrastar rendimiento entre alternativas.
 
 ## Limitaciones y advertencias
 
-- Repositorio no oficial: el autor es ExclusiveMoviesOfficial, no DeepSeek. No hay garantia de que los pesos coincidan con el modelo oficial; para produccion, usar el repositorio oficial deepseek-ai/DeepSeek-R1-Distill-Qwen-32B.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para despliegues automatizados.
-- Riesgo de alucinacion: presente como en cualquier LLM; la cadena de pensamiento no garantiza correccion y puede contener razonamientos plausibles pero erroneos.
-- Sesgos: no documentados en la informacion proporcionada; heredables de los datos de entrenamiento de DeepSeek-R1 y Qwen2.5.
-- Idiomas: no declarados; el destilado de R1 esta centrado en razonamiento en ingles y chino principalmente, por lo que el rendimiento en castellano puede ser inferior al de la base Qwen2.5-Instruct.
-- Tool calling: no confirmado; el entrenamiento de R1 prioriza razonamiento sobre uso de herramientas, por lo que puede degradarse respecto a la base.
-- Contexto: no disponible en la informacion; verificar el max_position_embeddings real antes de disenar aplicaciones con documentos largos.
-- Coste de inferencia: las cadenas de pensamiento largas incrementan tokens de salida y latencia; conviene limitar la longitud de razonamiento en produccion.
-- Licencia MIT: permite uso comercial, pero al tratarse de un espejo conviene revisar los terminos del modelo base Qwen2.5 (Apache 2.0) y del modelo oficial.
+- Defecto critico en esta copia: `model-00008-of-00008.safetensors` sirve bytes incorrectos (28.879.938 bytes divergentes). El modelo carga y genera texto plausible pero erroneo sin aviso. No debe usarse ese archivo; el repositorio propone la version troceada en `sharded/`, no probada en carga.
+- La copia no ha sido entrenada, ajustada ni evaluada por el publicador; las afirmaciones de rendimiento son del autor original.
+- Riesgo de alucinacion inherente a modelos de razonamiento destilados, especialmente en dominios fuera de matematicas y codigo.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia MIT: permite uso comercial, pero al ser una copia no oficial conviene verificar la integridad de los pesos antes de produccion.
+- Caveat de produccion: cualquier despliegue debe validar hashes de los shards contra el repositorio oficial de DeepSeek AI.
 
 ## Enlaces
 
-- Repositorio consultado: https://huggingface.co/ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B
-- Paper de DeepSeek-R1: https://arxiv.org/abs/2501.12948
-- Repositorio oficial (referencia): https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
-- Modelo base Qwen2.5-32B: https://huggingface.co/Qwen/Qwen2.5-32B
-- Repositorio de DeepSeek-R1: https://github.com/deepseek-ai/DeepSeek-R1
+- Repositorio de esta copia: https://huggingface.co/ExclusiveMoviesOfficial/DeepSeek-R1-Distill-Qwen-32B
+- Repositorio oficial del modelo fuente: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
+- Paper DeepSeek-R1 (arXiv:2501.12948): https://arxiv.org/abs/2501.12948
+- Organizacion DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
+- Web de DeepSeek: https://www.deepseek.com/
+- Chat de DeepSeek: https://chat.deepseek.com/
+- Discord de DeepSeek AI: https://discord.gg/Tc7c45Zzu5

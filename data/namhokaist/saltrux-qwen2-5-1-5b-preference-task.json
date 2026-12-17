@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "namhokaist/Saltrux-Qwen2.5-1.5B-Preference-Task",
+  "slug": "namhokaist-saltrux-qwen2-5-1-5b-preference-task",
+  "author": "namhokaist",
+  "url": "https://huggingface.co/namhokaist/Saltrux-Qwen2.5-1.5B-Preference-Task",
+  "created_at": "2026-12-16T21:42:24.000Z",
+  "updated_at": "2026-12-16T21:45:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "preference-optimization",
+    "safety",
+    "conversational",
+    "ko",
+    "en",
+    "dataset:PKU-Alignment/PKU-SafeRLHF",
+    "dataset:Anthropic/hh-rlhf",
+    "dataset:saltlux/EthicsAI-SafeMT",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 3093730360,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Yahoo Mail | Email with smart features and top-notch security",
+      "url": "https://fr.mail.yahoo.com/",
+      "snippet": "Yahoo Mail: Your smarter, faster, free email solution. Organize your inbox, protect your privacy, and tackle tasks efficiently with AI …"
+    }
+  ]
+}

@@ -2,51 +2,56 @@
 
 ## Resumen
 
-`cosmicishan/gemma-7b-PDDL-CoT-binary` es un ajuste fino del modelo Gemma de 7B parámetros orientado a la generación de planes en formato PDDL (Planning Domain Definition Language) mediante razonamiento en cadena de pensamiento (chain-of-thought). Lo desarrolla el usuario de Hugging Face `cosmicishan` y deriva de un ajuste previo del mismo autor, `cosmicishan/gemma-7b-PDDL-CoT-SFT`, que a su vez parte del Gemma base de Google. El modelo resuelve el problema de traducir descripciones de tareas de planificación en lenguaje natural a secuencias de acciones PDDL válidas, un paso crítico en pipelines de planificación automática y agentes que razonan sobre estados del mundo.
+`cosmicishan/gemma-7b-PDDL-CoT-binary` es un ajuste fino (fine-tuning) del modelo Gemma 7B de Google, publicado por el usuario cosmicishan en Hugging Face. El modelo está especializado en generación de planes PDDL (Planning Domain Definition Language) mediante razonamiento en cadena de pensamiento (chain-of-thought) y una salida de tipo binario, orientado a tareas de planificación automática. Se distribuye como un modelo de generación de texto con pesos en formato safetensors y una arquitectura transformer de aproximadamente 8.537 millones de parámetros.
 
-El sufijo "binary" sugiere una especialización del ajuste hacia decisiones binarias o clasificación de transiciones dentro del proceso de planificación, aunque la información pública disponible no detalla esa variante. El repositorio tiene 8.537.680.896 parámetros en formato safetensors (17,1 GB) y se distribuye bajo licencia Gemma con acceso restringido (gated), lo que obliga a aceptar las condiciones en Hugging Face antes de descargarlo.
+El modelo parte de un ajuste previo del mismo autor (`cosmicishan/gemma-7b-PDDL-CoT-SFT`), lo que sugiere un pipeline de entrenamiento en dos fases: primero un SFT (supervised fine-tuning) general sobre datos de PDDL con CoT, y después un ajuste adicional con salida binaria. Es relevante para investigadores y desarrolladores que trabajan en planificación simbólica asistida por LLM, donde se necesita que el modelo razone paso a paso sobre precondiciones y efectos de acciones antes de emitir una decisión o plan.
 
-Su relevancia es acotada pero específica: cubre el nicho de modelos pequeños y desplegables localmente para razonamiento simbólico estructurado, donde los LLM generalistas fallan al producir PDDL sintácticamente válido. No hay métricas publicadas ni descargas registradas, por lo que debe evaluarse como un artefacto de investigación en fase temprana.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones de uso en Hugging Face antes de descargar los pesos. La licencia es la licencia Gemma de Google, con las restricciones de uso comercial que esta implica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 7B) |
-| Parámetros totales | 8.537.680.896 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors, sin GGUF publicado) |
+| Arquitectura | Transformer (Gemma 7B, decoder-only) |
+| Parametros totales | 8.537.680.896 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (Gemma 7B base: 8.192 tokens) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma (uso sujeto a los términos de Google) |
+| Licencia | gemma (Gemma Terms of Use) |
 | Formato de pesos | safetensors |
+| Modelo base | cosmicishan/gemma-7b-PDDL-CoT-SFT |
+| Tamano del repositorio | 17,1 GB |
+| Pipeline | text-generation |
+| Libreria | transformers |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Gemma de 7B: un transformer decoder-only con atención multi-cabeza, normalización RMSNorm y activaciones GeGLU, entrenado originalmente por Google sobre billones de tokens de texto multilingüe. Sobre esa base, `cosmicishan` aplicó un ajuste supervisado (SFT) para producir cadenas de razonamiento que desembocan en planes PDDL, y después un segundo ajuste que da lugar a esta variante "binary". No se dispone de información pública sobre el volumen de datos de ajuste, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO.
+El modelo hereda la arquitectura transformer decoder-only de Gemma 7B, con 8.537 millones de parámetros. No se dispone de información detallada sobre la composición del dataset de entrenamiento, el número de tokens utilizados, ni si se aplicaron técnicas de RLHF o DPO. Los tags del repositorio indican que el ajuste se centra en PDDL, planificación y chain-of-thought, y que el modelo base es un SFT previo del mismo autor (`gemma-7b-PDDL-CoT-SFT`), lo que apunta a un entrenamiento supervisado en dos etapas.
 
-La innovación declarada es el formato de salida: el modelo genera un razonamiento intermedio (chain-of-thought) antes de emitir el plan PDDL final, lo que facilita la verificación del proceso y reduce errores de sintaxis en dominios de planificación. No hay detalles publicados sobre decodificación especulativa, atención lineal ni otras optimizaciones de inferencia.
+La etiqueta "binary" en el nombre sugiere que la salida final del modelo se reduce a una decisión binaria (por ejemplo, si un plan es válido o no, o si una acción es aplicable), aunque no se detalla en la información proporcionada cómo se implementa esta salida binaria ni qué formato exacto produce. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso (chain-of-thought) orientado a tareas de planificación.
-- Producción de planes en formato PDDL a partir de descripciones de dominio y problema.
-- Razonamiento simbólico multi-paso sobre estados, acciones y precondiciones.
-- Ajuste específico para decisiones binarias dentro del proceso de planificación (según el sufijo "binary").
-- Compatible con text-generation-inference y endpoints de Hugging Face.
-- Soporte de tool calling: no disponible.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Cobertura multilingüe: no disponible; probablemente centrada en inglés por el dominio PDDL.
+- Generación de texto orientada a razonamiento paso a paso (chain-of-thought) sobre problemas de planificación.
+- Generación y evaluación de planes en PDDL (Planning Domain Definition Language).
+- Salida binaria sobre decisiones de planificación (según el nombre del modelo; formato exacto no disponible).
+- Razonamiento multi-paso sobre precondiciones, efectos y estados de un dominio de planificación.
+- Capacidades multilingües: no disponibles en la información proporcionada (heredadas de Gemma 7B, pero no verificadas para este ajuste).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no documentado explícitamente; el enfoque CoT sugiere razonamiento multi-paso, pero no se confirma integración con frameworks de agentes.
+- Capacidades especiales: modo de razonamiento chain-of-thought (etiquetas think no confirmadas en la información disponible).
 
 ## Casos de uso
 
-- Planificación automática en robótica: el modelo traduce una descripción de tarea en lenguaje natural a un plan PDDL que un planificador clásico (Fast Downward, VAL) puede validar y ejecutar.
-- Agentes que razonan sobre estados del mundo: integrado en un bucle de agente, genera la siguiente acción PDDL dado el estado actual, con la cadena de pensamiento como traza auditable.
-- Generación de dominios y problemas de prueba: útil para crear datasets sintéticos de PDDL que alimenten benchmarks de planificación.
-- Asistencia en investigación en IA simbólica: permite comparar planes generados por LLM frente a planificadores clásicos en dominios como Blocksworld o Logistics.
-- Enseñanza de planificación automática: el chain-of-thought explícito sirve como material didáctico para explicar cómo se deriva un plan.
-- Prototipado local en estaciones de trabajo: con 8,5B parámetros y cuantización a 4 bits cabe en GPUs de consumo, lo que facilita experimentación sin infraestructura cloud.
-- Verificación de pipelines de CI: como generador de casos PDDL para tests de regresión de planificadores.
+- Validación automática de planes PDDL: el modelo puede recibir un dominio y un problema junto con un plan candidato y emitir una decisión binaria sobre su validez, gracias a su ajuste específico en PDDL y CoT.
+- Generación de planes en entornos de planificación simbólica: integrado en un pipeline que traduzca descripciones en lenguaje natural a PDDL y solicite al modelo un plan razonado paso a paso.
+- Asistente para investigadores en IA clásica: ayuda a depurar dominios PDDL explicando por qué una acción no es aplicable o por qué un plan falla, mediante el razonamiento CoT.
+- Enseñanza de planificación automática: el modelo puede generar explicaciones paso a paso de por qué un plan es válido o inválido, útil en contextos educativos.
+- Filtrado de candidatos en búsqueda de planes: dado un conjunto de planes generados por un planificador clásico, el modelo actúa como verificador binario para priorizar los más prometedores.
+- Prototipado de agentes de planificación: como componente de razonamiento en un sistema mayor que combine un planificador simbólico con un LLM para tareas de robótica o logística simulada.
+- Evaluación de dominios PDDL generados por LLM: el modelo puede comprobar si un dominio o problema generado sintéticamente es coherente, emitiendo una decisión binaria.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +59,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16: aproximadamente 17 GB, lo que requiere una GPU de 24 GB o superior (RTX 3090/4090, A10G, L4 con margen justo).
-- VRAM estimada en cuantización 8 bits: alrededor de 9 GB; en 4 bits, unos 5-6 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para FP16 sin cuantizar y throughput alto; RTX 4090 para inferencia local en FP16; RTX 3060 12 GB o RTX 4060 Ti 16 GB con cuantización 8 bits.
-- Cabe en GPU de consumo: sí, con cuantización (4 u 8 bits) en tarjetas de 8-16 GB.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM. No hay GGUF publicado, por lo que llama.cpp y Ollama requerirían conversión manual.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (fp32): aproximadamente 34 GB, lo que requiere GPUs de gama alta como A100 40GB o H100.
+- En bf16/fp16: aproximadamente 17 GB de VRAM, viable en A100 40GB, H100, o GPUs consumer de 24 GB como RTX 4090 (con margen ajustado).
+- En cuantización de 8 bits: aproximadamente 8,5 GB de VRAM, cabe en RTX 3090, RTX 4090 o GPUs de 12 GB con cuidado.
+- En cuantización de 4 bits: aproximadamente 4,5 GB de VRAM, cabe en GPUs consumer de 8 GB o superiores (RTX 3060 12GB, RTX 4060 Ti 16GB, etc.).
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`). No se confirma soporte de llama.cpp, Ollama o vLLM en la información proporcionada, aunque al ser un modelo Gemma en safetensors es compatible con las herramientas habituales para Gemma.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-7b-PDDL-CoT-binary | 8,5B | no disponible | PDDL + chain-of-thought | Gemma | Gated, 0 descargas |
-| Gemma 7B (base) | 8,5B | 8K (según documentación de Google) | Generalista | Gemma | Pública |
-| Llama 3.1 8B Instruct | 8B | 128K | Generalista con tool calling | Llama 3.1 | Pública |
-| Qwen2.5 7B Instruct | 7,6B | 128K | Generalista, fuerte en código | Apache 2.0 | Pública |
+| cosmicishan/gemma-7b-PDDL-CoT-binary | 8,54B | no disponible | PDDL + CoT + salida binaria | Gemma | Gated en HF |
+| google/gemma-7b | 8,54B | 8.192 tokens | Generacion de texto general | Gemma | Publico en HF |
+| cosmicishan/gemma-7b-PDDL-CoT-SFT | 8,54B | no disponible | PDDL + CoT (SFT) | Gemma | Segun repositorio base |
+| Mistral-7B-Instruct | 7,24B | 32.768 tokens | Instrucciones generales | Apache 2.0 | Publico en HF |
 
-La comparación directa con los generalistas es desfavorable en cobertura, pero el ajuste específico a PDDL puede superarlos en validez sintáctica de planes, extremo que no puede confirmarse sin benchmarks publicados.
+La comparativa se basa en características conocidas de los modelos base y alternativas de tamaño similar; no hay datos de benchmarks del modelo ajustado que permitan comparar rendimiento cuantitativo.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks ni evaluaciones publicadas: el rendimiento real en generación de PDDL es desconocido.
-- Cero descargas y cero likes en Hugging Face: modelo sin validación por la comunidad.
-- Acceso restringido (gated): requiere aceptar los términos de la licencia Gemma, lo que limita su uso en pipelines automatizados y en entornos corporativos con políticas estrictas.
-- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos de Google antes de desplegarlo en producción.
-- Idiomas soportados no documentados; es probable que el ajuste esté centrado en inglés y en la sintaxis PDDL.
-- Longitud de contexto no confirmada; los planes largos pueden truncarse.
-- Riesgo de alucinación en la sintaxis PDDL: los planes generados deben validarse siempre con un planificador formal (VAL, Fast Downward) antes de ejecutarse.
-- Sesgos heredados del Gemma base, no evaluados en este ajuste.
-- Modelo de investigación sin mantenimiento declarado; fecha de creación futura (2026) en los metadatos, lo que sugiere posible inconsistencia en el registro.
+- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones de uso en Hugging Face antes de la descarga.
+- Licencia Gemma: el uso comercial está sujeto a los Gemma Terms of Use de Google, que imponen restricciones y obligaciones de atribución; es necesario revisar dichos términos antes de usar el modelo en producción.
+- Sesgos conocidos: no documentados en la información proporcionada; al heredar de Gemma 7B, es probable que presente los sesgos del modelo base, pero no se han caracterizado para este ajuste.
+- Riesgo de alucinación: no evaluado; en tareas de planificación PDDL, una alucinación en precondiciones o efectos puede producir planes inválidos, por lo que se recomienda validación simbólica externa.
+- Limitaciones de contexto e idioma: no disponibles; no se especifica si el ajuste degrada las capacidades multilingües del modelo base.
+- Especialización estrecha: el modelo está ajustado para PDDL y CoT binario, por lo que su rendimiento en tareas generales de generación de texto puede ser inferior al de Gemma 7B original.
+- Sin benchmarks publicados: no hay evidencia cuantitativa del rendimiento del ajuste frente al modelo base ni frente a alternativas.
+- Formato de salida binaria no documentado: no se especifica cómo se interpreta la salida binaria ni qué tokens o estructura produce el modelo, lo que dificulta su integración en producción sin pruebas previas.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cosmicishan/gemma-7b-PDDL-CoT-binary
-- Modelo base del ajuste: https://huggingface.co/cosmicishan/gemma-7b-PDDL-CoT-SFT
-- Gemma (Google): https://huggingface.co/google/gemma-7b
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Modelo base: https://huggingface.co/cosmicishan/gemma-7b-PDDL-CoT-SFT
+- Gemma 7B original (referencia): https://huggingface.co/google/gemma-7b
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms

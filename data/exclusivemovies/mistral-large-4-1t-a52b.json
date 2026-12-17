@@ -114,7 +114,7 @@
   "base_model": null,
   "formats": [],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

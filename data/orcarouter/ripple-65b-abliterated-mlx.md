@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Ripple-65B-abliterated-MLX es una conversión al formato MLX del modelo denso Ripple-65B-Preview, desarrollado por ricursiveAI y adaptado por el usuario orcarouter. Se trata de una variante "abliterated" (es decir, con las direcciones de rechazo eliminadas mediante edición de pesos) del modelo original, orientada a razonamiento, uso agéntico y generación de código. La conversión está pensada específicamente para ejecutarse en Apple Silicon mediante la librería mlx-lm, lo que la hace relevante para desarrolladores que quieran desplegar un modelo de 65 000 millones de parámetros en hardware de Apple con memoria unificada.
+Ripple-65B-abliterated-MLX es una versión cuantizada en formato MLX del modelo denso Ripple-65B-Preview de ricursiveAI, adaptada por el usuario orcarouter para su ejecución local en hardware Apple Silicon. Se trata de un modelo de 65.000 millones de parámetros orientado a razonamiento, uso agéntico y generación de código, con una variante "abliterated" que elimina las capas de rechazo del modelo base, dando lugar a un modelo sin censura ("uncensored"). La cuantización es de precisión mixta y el repositorio ocupa 114,3 GB.
 
-El modelo emplea una arquitectura transformer densa (no MoE) con pesos en precisión mixta, empaquetados en safetensors para MLX. El repositorio ocupa 114,3 GB, lo que da una idea del tamaño de los pesos y de los requisitos de memoria unificada para su carga. La ficha de Hugging Face no detalla la longitud de contexto, el número exacto de tokens de entrenamiento ni los resultados de benchmarks, por lo que esos datos se marcan como no disponibles.
+El modelo está diseñado para ejecutarse con la librería mlx-lm de Apple, lo que lo hace relevante en el ecosistema de inferencia local en Mac con chip de la serie M. Al ser una conversión cuantizada de un modelo base de 65B, permite desplegar un modelo de gran tamaño en equipos con memoria unificada de gama alta, algo que en el ecosistema CUDA requeriría GPUs de centro de datos. El acceso al repositorio está restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
-La relevancia actual radica en dos factores: por un lado, la posibilidad de ejecutar localmente un modelo de gran tamaño en Macs con memoria unificada abundante (por ejemplo, configuraciones de 128 GB o superiores); por otro, la naturaleza "abliterated" y "uncensored" del modelo, que lo sitúa en el segmento de modelos sin filtros de rechazo, con las implicaciones éticas y de cumplimiento que ello conlleva. El acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no MoE) |
-| Parametros totales | 65 000 millones (según el nombre del modelo) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso (dense) |
+| Parámetros totales | 65B (según el nombre del modelo base) |
+| Parámetros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Precisión mixta (mixed-precision); no se detallan los esquemas concretos |
+| Tipos de cuantización | Precisión mixta (mixed-precision) en formato MLX |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors para MLX (mlx-lm) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es ricursiveAI/Ripple-65B-Preview, un transformer denso de 65 000 millones de parámetros. La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento. La variante abliterated implica una modificación post-entrenamiento de los pesos para eliminar las direcciones de activación asociadas al rechazo, lo que produce un modelo más permisivo en la generación de contenido.
+El modelo es un transformer denso de 65.000 millones de parámetros, según se desprende del identificador del modelo base ricursiveAI/Ripple-65B-Preview. La información disponible no detalla el número de capas, dimensiones de atención, número de cabezas ni la composición del dataset de entrenamiento. Tampoco se especifica si el entrenamiento incluyó RLHF, DPO u otras técnicas de alineación.
 
-La conversión a MLX realizada por orcarouter emplea precisión mixta, probablemente para reducir el tamaño en disco y en memoria respecto a una conversión en bf16 completa. No se especifican los detalles de qué capas se cuantizan ni con qué precisión. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa, atención lineal o mecanismos híbridos.
+La variante aquí distribuida es una conversión cuantizada en precisión mixta realizada por orcarouter para el runtime MLX de Apple, y sobre ella se aplica el procedimiento de "abliteration", que consiste en identificar y neutralizar las direcciones de activación asociadas al rechazo para producir un modelo sin censura. No se dispone de información sobre el método exacto de abliteración aplicado ni sobre el impacto en el rendimiento del modelo base.
 
 ## Capacidades
 
-- Generación de texto en inglés con foco declarado en razonamiento (reasoning).
-- Generación de código y tareas de programación (coding).
-- Uso agéntico: el modelo está etiquetado como "agentic", lo que sugiere soporte para flujos multi-paso.
-- Razonamiento recursivo ("ricursive" en las etiquetas), aunque no se detalla el mecanismo concreto.
-- Modo sin censura (uncensored/abliterated): menor probabilidad de rechazar peticiones.
-- Ejecución local en Apple Silicon mediante MLX.
-- No se documenta soporte explícito de tool calling, visión, audio ni otros modos multimodales.
+- Generación de texto en inglés.
+- Razonamiento y resolución de problemas, según las etiquetas del repositorio (reasoning).
+- Generación de código (coding).
+- Uso agéntico y flujos de múltiples pasos (agentic).
+- Modelo sin censura (abliterated/uncensored): no aplica las capas de rechazo típicas del modelo base.
+- Ejecución local en Apple Silicon mediante mlx-lm.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente de código local en Mac: con 65 000 millones de parámetros y pesos MLX, se puede integrar en editores o terminales para autocompletado y refactorización, aprovechando la memoria unificada de los equipos Apple Silicon de gama alta.
-- Razonamiento multi-paso en local: el modelo está orientado a tareas agénticas, por lo que puede encadenar pasos de planificación y ejecución en scripts automatizados sin depender de la nube.
-- Procesamiento por lotes de documentación técnica en inglés: su naturaleza densa y su tamaño permiten generar resúmenes y explicaciones de calidad en pipelines offline.
-- Investigación sobre alineamiento y seguridad: al ser una variante abliterated, sirve para estudiar el comportamiento de modelos sin filtros de rechazo y comparar con la versión original.
-- Prototipado de agentes autónomos en entornos controlados: útil para probar arquitecturas de agentes donde se requiere un modelo grande ejecutándose localmente.
-- Desarrollo y pruebas de pipelines MLX: sirve como referencia para validar el rendimiento de mlx-lm con modelos de 65B y ajustar estrategias de cuantización y memoria.
-- Generación de código en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen del equipo, lo que encaja en escenarios con datos sensibles.
+- Asistencia de programación local en Mac: el modelo puede generar y revisar código en inglés directamente en un equipo Apple Silicon con memoria unificada suficiente, sin enviar datos a servicios externos, gracias a su formato MLX y a su orientación a coding.
+- Investigación en seguridad y alineación: la variante abliterated permite estudiar el comportamiento de un modelo de 65B sin capas de rechazo, útil para analizar sesgos, robustez y mecanismos de negativa en entornos controlados.
+- Prototipado de agentes autónomos: las etiquetas agentic y reasoning indican que el modelo está pensado para tareas de planificación multi-paso; puede integrarse en bucles de agente en local para pruebas de concepto.
+- Evaluación de cuantización MLX: al ser una conversión de precisión mixta de un modelo denso de 65B, sirve para medir la degradación de calidad frente al modelo base en tareas de razonamiento y código.
+- Generación de texto en inglés para documentación técnica: el modelo puede redactar documentación, comentarios y explicaciones técnicas en inglés en un flujo de trabajo local.
+- Experimentación con modelos sin censura: para casos donde se requiere generar contenido que modelos alineados rechazarían, siempre dentro de un marco legal y ético, el modelo ofrece respuestas sin las negativas del base.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +51,31 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 114,3 GB, por lo que se necesita un Mac con al menos 128 GB de memoria unificada para cargar los pesos con margen para el contexto y el runtime.
-- GPU recomendadas: Apple Silicon de gama alta (M2 Ultra, M3 Ultra o M4 Max con 128 GB o más). No está pensado para GPUs NVIDIA.
-- ¿Cabe en GPU de consumo? No en GPUs convencionales de 24 GB o 48 GB; requiere memoria unificada de Apple de gran capacidad.
-- Opciones de despliegue: mlx-lm (librería nativa del formato). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI para estos pesos.
+- VRAM/memoria unificada estimada: el repositorio ocupa 114,3 GB en precisión mixta MLX; se necesita al menos esa cantidad de memoria unificada disponible para cargar los pesos, más margen para el contexto y el KV cache.
+- GPU recomendadas: Apple Silicon de gama alta con memoria unificada amplia (Mac Studio o MacBook Pro con chip M-series de 128 GB o superior). No está pensado para GPUs NVIDIA.
+- Cabe en GPU de consumo: no en GPUs convencionales de consumo (RTX 4090 con 24 GB no es suficiente); sí en configuraciones Apple Silicon de memoria unificada muy alta.
+- Opciones de despliegue: mlx-lm (librería oficial para MLX). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato/Plataforma |
-|---|---|---|---|---|
-| Ripple-65B-abliterated-MLX | 65B denso | No disponible | Apache 2.0 | MLX (Apple Silicon) |
-| ricursiveAI/Ripple-65B-Preview | 65B denso | No disponible | No disponible en esta ficha | Pesos originales |
-| Alternativas de 65B-70B densas | ~65-70B | Variable según modelo | Variable | Principalmente safetensors/GGUF para NVIDIA |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Ripple-65B-abliterated-MLX | 65B (denso) | No disponible | Apache 2.0 | MLX safetensors | Gated en HF |
+| ricursiveAI/Ripple-65B-Preview | 65B (denso) | No disponible | No disponible | No disponible | Modelo base |
+| Alternativas de 65B-70B | ~65-70B | Variable | Variable | Variable | No disponible en la información |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated" y "uncensored": elimina los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino, sesgado o ilegal. No es adecuado para aplicaciones orientadas al público sin moderación adicional.
-- Riesgo de alucinación: como todo modelo generativo de gran tamaño, puede producir información falsa con aparente seguridad; no se han documentado evaluaciones de fidelidad.
-- Solo inglés: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin validación previa.
-- Licencia Apache 2.0: permite uso comercial, pero el carácter uncensored puede entrar en conflicto con normativas de contenido y políticas de plataforma.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
-- Compatibilidad limitada: solo MLX; no hay conversiones a GGUF ni soporte para GPUs NVIDIA documentadas.
-- Requisitos de hardware elevados: 114,3 GB de pesos implican equipos Apple de gama muy alta, lo que limita su adopción.
-- Sin benchmarks publicados: no hay evidencia objetiva de su calidad frente a alternativas.
+- Solo soporta inglés; no hay información sobre capacidades multilingües.
+- La variante abliterated elimina las capas de rechazo, lo que aumenta el riesgo de generar contenido dañino, sesgado o inapropiado; no es adecuada para producción sin filtros adicionales.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- El modelo está empaquetado exclusivamente para MLX/Apple Silicon; no hay pesos GGUF ni safetensors estándar para CUDA.
+- No se dispone de información sobre la longitud de contexto, lo que limita la planificación de despliegues con ventanas largas.
+- El procedimiento de abliteración puede degradar el rendimiento en tareas estándar; no hay benchmarks que lo confirmen.
 
 ## Enlaces
 

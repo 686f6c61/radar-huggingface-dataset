@@ -2,103 +2,93 @@
 
 ## Resumen
 
-Arkon-AoM 1.0 Maximum es un motor de ajedrez modular desarrollado por Convergent-ch, construido sobre el checkpoint congelado de la epoca seis de Arkon 1.0 Maximum. No es un modelo de lenguaje: es una red neuronal especializada en evaluacion de posiciones de ajedrez que combina una red base de 30.021.906 parametros con cabezas especialistas adicionales, y que utiliza una busqueda alfa-beta cronometrada para seleccionar el movimiento final. Su relevancia radica en la arquitectura de "especialistas enrutados": dos divisores de entrada dirigen cada posicion a diez roles especializados que comparten siete cabezas de ranking de movimientos (una por tipo de pieza mas una cabeza de jaque mate).
+Arkon-AoM 1.0 Maximum es un motor de ajedrez modular desarrollado por Convergent, construido sobre el checkpoint congelado de la época seis de Arkon 1.0 Maximum. No es un modelo de lenguaje generativo, sino una red neuronal especializada en evaluar y ordenar jugadas de ajedrez, combinada con una busqueda alfa-beta con limite de tiempo. El sistema emplea dos "Input-Divisors" que enrutan cada posicion hacia diez roles especialistas, los cuales comparten siete cabezas de ranking de jugadas (una por tipo de pieza mas una cabeza de jugada de mate).
 
-La red base se entreno desde cero con un corpus de 7.000.000 de posiciones distintas, divididas en 6.704.158 de entrenamiento y 295.842 de validacion. Las cabezas especialistas anaden 147.679 parametros entrenados con la red base congelada. El modelo se distribuye en formato safetensors junto con un paquete de juego local en Python que funciona en CPU y sin conexion una vez instaladas las dependencias.
+La red base tiene 30.021.906 parametros y se entreno desde cero con un corpus de 7.000.000 de posiciones distintas (6.704.158 de entrenamiento y 295.842 de validacion). Las cabezas especialistas anaden 147.679 parametros entrenados con la red base congelada. El modelo se distribuye en formato safetensors junto con un paquete de juego local en Python que incluye un tablero en navegador ejecutable en CPU.
 
-El interes practico del modelo esta en su rendimiento estimado de 1.941 Elo en la escala de Stockfish limitada por fuerza (intervalo de confianza del 95%: 1.871-2.020) y en su ligereza: 30 millones de parametros y un repositorio de 0,2 GB lo hacen desplegable en hardware modesto. Es un caso de estudio de arquitectura modular aplicada a un dominio cerrado con reglas formales.
+Su relevancia radica en que combina una arquitectura de red neuronal compacta (unos 30 millones de parametros, repo de 0,2 GB) con busqueda clasica, alcanzando una fuerza estimada de 1.941 Elo en la escala de Stockfish con limitacion de fuerza, lo que lo situa como un motor neural ligero y desplegable en hardware consumer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal modular con dos Input-Divisors, diez roles especializados y siete cabezas de ranking de movimientos compartidas; busqueda alfa-beta cronometrada sobre las propuestas |
-| Parametros totales | 30.045.522 (30.021.906 red base + 147.679 cabezas especialistas; la suma reportada por el autor no cuadra exactamente con el total de safetensors) |
-| Parametros activos | no disponible (no es un modelo MoE en el sentido habitual; el enrutamiento es por especialistas de ajedrez) |
-| Longitud de contexto | no aplica (entrada: posiciones de ajedrez, no secuencias de texto) |
+| Arquitectura | Red neuronal modular con dos Input-Divisors, diez roles especialistas y siete cabezas de ranking de jugadas (una por tipo de pieza mas una de mate); busqueda alfa-beta con limite de tiempo |
+| Parametros totales | 30.021.906 (red base) + 147.679 (cabezas especialistas) = 30.169.585 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; es un motor de ajedrez, no un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (dominio de ajedrez) |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`, `specialists.safetensors`) |
+| Formato de pesos | safetensors (`model.safetensors` y `specialists.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina una red base congelada (checkpoint de la epoca seis de Arkon 1.0 Maximum) con un sistema de enrutamiento denominado Input-Divisors que asigna cada posicion a uno de diez roles especialistas. Estos roles no tienen pesos independientes completos: comparten siete cabezas de ranking de movimientos, una por cada tipo de pieza mas una cabeza dedicada a detectar movimientos de mate. Sobre las propuestas de estas cabezas se ejecuta una busqueda alfa-beta con presupuesto temporal configurable, que es la que determina el movimiento definitivo. El tablero web muestra que especialistas contribuyeron a la ultima respuesta, lo que facilita la inspeccion del comportamiento del modelo.
+La arquitectura es una red neuronal de evaluacion de ajedrez con un diseno modular. Dos Input-Divisors procesan la posicion de entrada y la enrutan hacia diez roles especialistas. Estos roles comparten siete cabezas de ranking de jugadas entrenadas: una por cada tipo de pieza (peon, caballo, alfil, torre, dama, rey) mas una cabeza dedicada a jugadas de mate. Sobre las jugadas propuestas por la red, una busqueda alfa-beta con limite de tiempo compara y selecciona la respuesta final del motor.
 
-El entrenamiento se realizo desde cero sobre 7.000.000 de posiciones distintas (6.704.158 de entrenamiento y 295.842 de validacion). Las cabezas especialistas se entrenaron en una segunda fase con la red base congelada, anadiendo 147.679 parametros. No se especifica en la informacion disponible si se emplearon tecnicas de RL, destilacion desde Stockfish ni el numero exacto de tokens o posiciones efectivas por epoca. Tampoco se detalla la composicion del corpus (partidas humanas, partidas de motor, posiciones sinteticas).
+El entrenamiento se realizo desde cero sobre un corpus de 7.000.000 posiciones distintas, dividido en 6.704.158 posiciones de entrenamiento y 295.842 de validacion. Las cabezas especialistas se entrenaron posteriormente con la red base congelada (147.679 parametros adicionales). No se especifica en la informacion disponible si hubo tecnicas de refuerzo o preferencia (RLHF/DPO), ni la composicion detallada del dataset mas alla del numero de posiciones.
 
 ## Capacidades
 
-- Evaluacion de posiciones de ajedrez y ranking de movimientos legales mediante siete cabezas especializadas por tipo de pieza.
-- Deteccion de movimientos de mate mediante una cabeza dedicada.
+- Evaluacion y ordenacion de jugadas de ajedrez mediante siete cabezas de ranking por tipo de pieza.
+- Deteccion de jugadas de mate mediante una cabeza especialista dedicada.
 - Enrutamiento de posiciones a diez roles especialistas mediante dos Input-Divisors.
-- Busqueda alfa-beta cronometrada con presupuesto de tiempo configurable (`--search-seconds`).
-- Juego completo como blancas en un tablero web local servido en `http://127.0.0.1:8806/`.
-- Ejecucion en CPU y funcionamiento offline tras instalar dependencias.
-- Trazabilidad de la contribucion de cada especialista a la ultima respuesta.
-- No soporta tool calling, function calling, agentes, vision, audio ni capacidades multilingues: es un motor de ajedrez de dominio cerrado.
+- Busqueda alfa-beta con limite de tiempo configurable (`--search-seconds`).
+- Explicabilidad parcial: el tablero en navegador muestra que especialistas contribuyeron a la ultima respuesta.
+- Ejecucion local en CPU, sin conexion, mediante paquete Python (Python 3.10 o superior).
+- No es un modelo de lenguaje: no genera texto, codigo ni mantiene conversaciones; no dispone de tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Analisis de posiciones en local: el modelo puede evaluar posiciones y proponer movimientos sin conexion, lo que resulta adecuado para entornos con requisitos de privacidad o sin red.
-- Entrenamiento y estudio de ajedrez: con un rating estimado de 1.941 Elo permite a jugadores de nivel intermedio practicar contra un oponente de fuerza calibrada, ajustando el presupuesto de busqueda con `--search-seconds`.
-- Investigacion sobre arquitecturas modulares: los dos Input-Divisors y los diez roles especialistas con cabezas compartidas ofrecen un banco de pruebas para estudiar enrutamiento y especializacion en dominios con reglas formales.
-- Inspeccion de interpretabilidad: el tablero muestra que especialistas contribuyeron a cada respuesta, lo que facilita analizar como se descompone la decision entre tipos de pieza.
-- Despliegue en hardware modesto: con 30 millones de parametros y 0,2 GB de repositorio, cabe en CPU y en GPU de consumo, lo que permite integrarlo en aplicaciones de escritorio o educativas.
-- Benchmarking de motores ligeros: sirve como referencia para comparar motores neuronales de bajo coste computacional frente a Stockfish limitado por fuerza.
-- Generacion de datasets de ajedrez etiquetados: las evaluaciones y rankings de movimientos pueden emplearse para anotar posiciones en pipelines de datos.
+- Entrenamiento y analisis de aperturas: el motor puede usarse como sparring de fuerza intermedia (1.941 Elo estimado) para estudiar lineas de apertura con diferentes presupuestos de tiempo via `--search-seconds`, permitiendo comparar el efecto de la profundidad de busqueda en la calidad de las jugadas.
+- Partidas locales sin conexion: el paquete incluye un tablero web en `http://127.0.0.1:8806/` que funciona en CPU y offline, adecuado para jugar contra el motor en entornos sin internet o con hardware modesto.
+- Analisis de contribucion de especialistas: al mostrar el tablero que especialistas intervinieron en cada respuesta, es util para investigar como la red descompone la evaluacion por tipo de pieza en posiciones concretas.
+- Benchmarking de motores neurales ligeros: sus informes de rating (`rating.json`) y de duelo (`duel-vs-max05.json`) sirven como referencia reproducible para comparar motores compactos de ~30 millones de parametros.
+- Prototipado de pipelines de busqueda hibrida: la combinacion de red neuronal de ranking y busqueda alfa-beta con limite de tiempo permite experimentar con presupuestos de computo y medir el compromiso fuerza/latencia.
+- Integracion en aplicaciones educativas de ajedrez: al ser un paquete Python autocontenido con tablero web, puede incrustarse en herramientas didacticas que necesiten un oponente de nivel intermedio y comportamiento explicable.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado |
 |---|---|
-| Rating estimado | 1.941 Elo (escala Stockfish limitada por fuerza) |
-| Intervalo de confianza 95% (bootstrap por pares de aperturas) | 1.871-2.020 |
-| Partidas de calibracion | 48 partidas, presupuesto de 0,5 s por movimiento en CPU |
-| Puntuacion en calibracion | 35,5/48 (31 victorias, 9 tablas, 8 derrotas) |
-| Niveles de Stockfish empleados | 1.320, 1.600, 1.800 y 2.000 |
-| Duelo contra Arkon 0.5 Max (GPU) | 19,5-4,5 (16 victorias, 7 tablas, 1 derrota) |
-| Formato del duelo | 12 aperturas jugadas dos veces con colores intercambiados, 0,5 s por movimiento |
+| Rating estimado (escala Stockfish con limitacion de fuerza) | 1.941 Elo |
+| Intervalo de confianza al 95% (bootstrap de pares de apertura) | 1.871–2.020 |
+| Partidas contra Stockfish con presupuesto de 0,5 s/jugada en CPU | 35,5/48 (31 victorias, 9 tablas, 8 derrotas) |
+| Configuraciones de Stockfish usadas | 1.320, 1.600, 1.800 y 2.000 |
+| Duelo en GPU contra Arkon 0.5 Max | 19,5–4,5 (16 victorias, 7 tablas, 1 derrota) |
+| Condiciones del duelo | 12 aperturas jugadas dos veces con colores intercambiados; todas las jugadas medidas dentro del limite de 0,5 s |
 
-No se han publicado resultados de benchmarks estandar de ajedrez (por ejemplo, CCRL, TCEC o pruebas contra suites de posiciones) en la informacion disponible. Los tiempos individuales por movimiento no se registraron en el test de calibracion.
+Nota: los tiempos individuales por jugada no se registraron en el test contra Stockfish. No se publican resultados de benchmarks tipo MMLU, HumanEval o GSM8K porque el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 30 millones de parametros en precision completa el peso ronda los 120 MB, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: no se especifican; el paquete de juego oficial funciona en CPU. Cualquier GPU con soporte PyTorch (RTX 4090, A100, H100) puede ejecutar el modelo, pero no hay datos de rendimiento por GPU.
-- CPU: el paquete incluido esta disenado para CPU y funciona offline; el test de calibracion se ejecuto en CPU con 0,5 s por movimiento.
-- GPU de consumo: si, cabe en cualquier GPU de consumo actual dada la huella de memoria del modelo.
-- Opciones de despliegue: paquete Python propio (`play_aom.py`) con servidor web local en el puerto 8806; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un motor de ajedrez).
-- Latencia y throughput: presupuesto de busqueda configurable de 0,5 s por movimiento en los tests; no se publican medidas de throughput ni latencia por batch.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 0,2 GB y la red tiene ~30 millones de parametros, por lo que el peso en memoria es reducido (del orden de decenas de MB en precision completa de 32 bits, sin cuantizacion documentada).
+- GPU recomendadas: no se especifican; el autor indica que el tablero incluido funciona en CPU. Se menciona un duelo en GPU contra Arkon 0.5 Max, pero sin detallar el hardware.
+- Cabe en GPU consumer: si, dado el tamano del modelo (~0,2 GB de repo), aunque no se documentan requisitos concretos ni modelos de GPU probados.
+- Opciones de despliegue: paquete Python propio (`play_aom.py`) con tablero web local; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un motor de ajedrez).
+- Latencia y throughput: el motor usa un presupuesto de 0,5 s por jugada en los tests; en el duelo en GPU todas las jugadas medidas quedaron dentro de ese limite. No se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Rating | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arkon-AoM 1.0 Maximum | 30.045.522 | Red modular + alfa-beta | 1.941 Elo estimado | no disponible | Hugging Face (safetensors + paquete de juego) |
-| Arkon 0.5 Max | no disponible | Red neuronal + busqueda | inferior (perdio 19,5-4,5 en duelo GPU) | no disponible | no disponible en la informacion |
-| Arkon 1.0 Maximum | no disponible | Red neuronal base (checkpoint congelado) | no disponible | no disponible | referenciado como base del modelo |
-| Stockfish (niveles 1.320-2.000) | no aplica (motor clasico) | Alfa-beta con evaluacion handcrafted/NNUE | 1.320-2.000 (limitado por fuerza) | GPLv3 | Ampliamente disponible |
+| Arkon-AoM 1.0 Maximum | 30.169.585 (base + especialistas) | no aplica | 1.941 Elo estimado; 19,5–4,5 vs Arkon 0.5 Max | no disponible | Hugging Face (repo 0,2 GB) |
+| Arkon 0.5 Max | no disponible | no aplica | Derrotado 4,5–19,5 por AoM Maximum | no disponible | Referenciado en la model card |
+| Stockfish (configuraciones 1.320–2.000) | no aplica (motor clasico) | no aplica | Usado como referencia de fuerza en el test de rating | no disponible en la informacion | Motor externo de referencia |
 
-No se dispone de datos publicos de otros motores neuronales ligeros comparables en la informacion proporcionada.
+No se dispone de datos de otros motores neurales comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica la licencia del modelo ni de los pesos, lo que impide confirmar si el uso comercial esta permitido.
-- Rating estimado, no certificado: los 1.941 Elo proceden de una calibracion interna con 48 partidas e intervalo de confianza amplio (1.871-2.020); no hay validacion en listas independientes como CCRL.
-- Corpus de entrenamiento no detallado: se desconoce la composicion (partidas humanas, de motor o sinteticas), lo que limita evaluar sesgos o puntos ciegos en fases concretas del juego.
-- Dominio cerrado: no es un modelo de lenguaje ni admite otras tareas; cualquier uso fuera del ajedrez carece de sentido.
-- Dependencia de la busqueda: la fuerza final depende del presupuesto de alfa-beta; con tiempos muy bajos el rendimiento puede degradarse respecto al rating reportado.
-- Riesgo de alucinacion en el sentido de movimientos ilegales: las cabezas proponen movimientos que la busqueda debe validar; no se documenta el manejo de posiciones ilegales o tableros corruptos.
-- Sin datos de cuantizacion ni de despliegue en otros runtimes: la integracion en produccion requeriria trabajo adicional de empaquetado.
-- Los graficos de piezas tienen autoría de Alexis Luengas y licencia propia incluida en `pieces/`; su reutilizacion esta sujeta a esa licencia separada.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero la red puede proponer jugadas suboptimas; la busqueda alfa-beta mitiga parcialmente este riesgo dentro del presupuesto de tiempo.
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa lenguaje natural.
+- Restricciones de licencia: la licencia del modelo no esta indicada en la informacion disponible, por lo que el uso comercial queda sin determinar. Los graficos de piezas son de Alexis Luengas y se distribuyen bajo la licencia incluida en `pieces/`.
+- Caveats para produccion: el rating de 1.941 Elo es una estimacion con intervalo 1.871–2.020 basado en 48 partidas, con incertidumbre apreciable; los tiempos individuales por jugada no se registraron en ese test. El modelo es un motor de ajedrez, no un modelo de proposito general, y no debe evaluarse con benchmarks de lenguaje.
+- El paquete de juego requiere Python 3.10 o superior y mantener el terminal abierto durante la partida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Convergent-ch/Arkon-AoM-1.0-Maximum
+- Hugging Face: https://huggingface.co/Convergent-ch/Arkon-AoM-1.0-Maximum
 - Paquete de juego completo: https://huggingface.co/Convergent-ch/Arkon-AoM-1.0-Maximum/resolve/main/Arkon-AoM-1.0-Maximum-play.zip
 - Informe de rating: `./rating.json` (referenciado en la model card)
 - Informe del duelo contra Arkon 0.5 Max: `./duel-vs-max05.json` (referenciado en la model card)
-- Pesos de la red base: `model.safetensors` (en el repositorio)
-- Cabezas especialistas: `specialists.safetensors` (en el repositorio)

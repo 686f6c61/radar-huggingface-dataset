@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Korean-GGUF es una distribucion cuantizada en formato GGUF del modelo Qwen4-35B-A3B afinado para coreano por Corpus-Lab. El modelo base, Qwen4-35B-A3B, es un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Esta variante concreta parte del checkpoint FP8 afinado en coreano (Corpus-Lab/Qwen4-35B-A3B-Korean-FP8) y lo reempaqueta para su ejecucion en llama.cpp, LM Studio y Ollama sobre Apple Silicon y GPUs de consumo.
+Qwen4-35B-A3B-Korean-GGUF es una distribucion cuantizada en formato GGUF del modelo Qwen4-35B-A3B de Qwen, ajustado al coreano por Corpus-Lab y empaquetado para su ejecucion local en Apple Silicon y GPUs de consumo mediante llama.cpp, LM Studio u Ollama. El modelo emplea una arquitectura Mixture-of-Experts (MoE) con 55.518.065.792 parametros totales en pesos completos y una designacion "35B-A3B" que indica aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce drasticamente el coste computacional por inferencia frente a un modelo denso equivalente.
 
-El objetivo del modelo es corregir el sesgo hacia el ingles y el chino del modelo original en tareas de comprension lectora, redaccion larga y conversacion en coreano, reduciendo la mezcla de caracteres extranjeros (hanja, kana, cirilico) en textos generados. Segun la model card, el ajuste fino afecta a 190 modulos de proyeccion lineal (650.117.120 elementos) y se distribuye junto a un proxy opcional en Python (korean_guard_client.py) que filtra caracteres no coreanos en modo no streaming.
+El ajuste se centra en mejorar el coreano en tareas de lectura, generacion de prosa y supresion de mezcla de caracteres extranjeros (hanja, kana, cirilico), un problema frecuente en modelos multilingues. Segun la model card, el GGUF reduce la aparicion de caracteres no coreanos fuera de parentesis de 6.120 a 990 caracteres (-84%) en un conjunto de 130 textos largos de alto riesgo, y mejora Belebele en +11,14 puntos porcentuales y KMMLU en +5,5 puntos porcentuales respecto al modelo base.
 
-Es relevante porque demuestra que un MoE de 35.000 millones puede cuantizarse a Q4_K_M y Q2_K manteniendo e incluso mejorando metricas de comprension lectora en coreano respecto al checkpoint FP8 original, lo que permite desplegar un modelo de esta escala en hardware de consumo con licencia Apache 2.0.
+El repositorio incluye un harness opcional (`korean_guard_client.py`) que actua como proxy local compatible con OpenAI para filtrar caracteres extranjeros en tiempo de respuesta, aunque requiere desactivar el streaming. El modelo se publica bajo licencia Apache 2.0 y esta orientado a despliegues locales en coreano e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion lineal fusionada, PLE (n-gram embedding) y MTP (multi-token prediction) |
-| Parametros totales | 35.000 millones (55.518.065.792 elementos en pesos segun metadatos del Hub) |
-| Parametros activos | Aproximadamente 3.000 millones por token (designacion A3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M y Q2_K publicados; pesos clave en Q8_0; PLE en IQ4_NL; resto de tensores no entrenados tomados del GGUF oficial BF16 de ggml-org |
-| Idiomas soportados | Coreano (ko) e ingles (en) |
+| Arquitectura | Mixture-of-Experts (MoE) basada en transformer, con atencion lineal fusionada, hiperconexiones y MTP (multi-token prediction) segun la model card |
+| Parametros totales | 55.518.065.792 (pesos completos en metadatos del Hub); la nomenclatura del modelo indica ~35B totales |
+| Parametros activos | ~3B (designacion A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: Q4_K_M (distribucion principal), Q8_0 para los 190 modulos ajustados; tablas PLE en IQ4_NL |
+| Idiomas soportados | Coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, LM Studio, Ollama); el modelo base FP8 esta en formato compatible con vLLM y SGLang |
+| Formato de pesos | GGUF (882 tensores; repo de 128,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen4-35B-A3B, un transformer MoE con atencion lineal fusionada (modulos attn_qkv_gate), hiperconexiones (hc_*_down_inject), modulos SSM (ssm_beta_alpha) y una tabla PLE (per-layer embedding) de n-gramas de 10,73 GiB. Incluye ademas un sidecar MTP (multi-token prediction) fechado el 12/07 que permite decodificacion especulativa. El ajuste fino en coreano se aplico sobre 190 modulos de proyeccion lineal seleccionados, con 650.117.120 elementos entrenados, y se fusiono en BF16 antes de la cuantizacion.
+El modelo parte de Qwen4-35B-A3B y de su variante FP8 ajustada por Corpus-Lab (`Corpus-Lab/Qwen4-35B-A3B-Korean-FP8`). La arquitectura es Mixture-of-Experts con atencion lineal fusionada, hiperconexiones y un sidecar MTP (multi-token prediction) fechado el 12/07, segun los detalles tecnicos de la model card. El ajuste coreano afecta a 190 modulos de proyeccion lineal clave, con 650.117.120 elementos, que se han reempaquetado en Q8_0 sobre los tensores BF16 del GGUF oficial de ggml-org para evitar la doble cuantizacion.
 
-La estrategia de cuantizacion evita la doble cuantizacion: los expertos de enrutamiento no entrenados (ffn_*_exps), la tabla PLE, los modulos de atencion lineal e hiperconexion y el sidecar MTP se toman directamente de los tensores BF16 del GGUF oficial de ggml-org, mientras que los 190 modulos afinados se cuantizan a Q8_0 (882 tensores en total, sin NaN ni Inf). No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Los expertos de enrutamiento no entrenados (`ffn_*_exps`), la tabla PLE de n-gramas de 10,73 GiB (cuantizada en IQ4_NL) y las capas de atencion e hiperconexion se han tomado directamente del GGUF oficial en BF16. El proceso de cuantizacion usa imatrix y garantiza ausencia de valores NaN e Inf en los 882 tensores resultantes. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en coreano e ingles.
-- Comprension lectora en coreano: KorQuAD 1.0 y Belebele con mejoras medibles respecto al modelo original.
-- Redaccion de textos largos en coreano con reduccion de caracteres extranjeros (hanja, kana, cirilico).
-- Procesamiento de imagen y texto (pipeline image-text-to-text declarado en el Hub).
-- Razonamiento de varios pasos y soporte de agentes mediante API compatible con OpenAI a traves del proxy incluido.
-- Capacidad de decodificacion especulativa gracias al sidecar MTP.
-- Modo de razonamiento desactivable mediante el flag --reasoning off en llama-server.
-- Filtrado opcional de caracteres no coreanos mediante el harness korean_guard_client.py (solo en modo no streaming).
+- Generacion de texto en coreano e ingles, con enfasis en prosa coreana de calidad y supresion de caracteres extranjeros (hanja, kana, cirilico).
+- Comprension lectora en coreano: la model card reporta mejoras en KorQuAD, Belebele y KMMLU respecto al modelo base.
+- Procesamiento de imagenes y texto: el pipeline declarado es image-text-to-text, aunque la ejecucion con `--no-mmproj` en llama-server sugiere que el soporte multimodal puede requerir el proyector mmproj adicional.
+- Razonamiento multietapa y modo de razonamiento configurable (la model card menciona la opcion `--reasoning off`).
+- Soporte de conversacion multiturno y uso como asistente conversacional.
+- Extraccion y citacion de documentos para tareas RAG, segun la guia de la model card que recomienda la version "temporada 2" para esos casos.
+- Integracion mediante API compatible con OpenAI a traves de llama-server, LM Studio u Ollama.
 
 ## Casos de uso
 
-- Redaccion y edicion de textos largos en coreano: el modelo reduce la aparicion de hanja fuera de parentesis de 6.120 a 990 caracteres (-84%) en 130 textos de alta exigencia, lo que lo hace util para redaccion editorial, traduccion y correccion estilistica donde la pureza del hangul es critica.
-- Atencion al cliente en coreano: con la API compatible con OpenAI del proxy, se puede integrar en chatbots multi-turno; el ajuste fino mejora la fluidez y reduce respuestas con mezcla de caracteres chinos.
-- Construccion de corpus y anotacion de datos: el harness permite obtener salidas sin caracteres extranjeros en pipelines por lotes no streaming, adecuado para generar datasets de entrenamiento o evaluacion en coreano.
-- Comprension lectora y extraccion de respuestas: con un EM de 72,16% en KorQuAD 1.0 (muestra de 255 preguntas), es viable para sistemas de question answering sobre documentos coreanos.
-- Evaluacion academica automatizada: la mejora de +11,14 puntos en Belebele (359 preguntas) lo hace apto para tareas de seleccion multiple y evaluacion de conocimiento en coreano.
-- Despliegue local en estaciones de trabajo: al caber en GPUs de consumo y Apple Silicon con cuantizacion Q4_K_M o Q2_K, sirve para prototipado y desarrollo sin depender de la nube.
-- Asistente de codigo bilingue: aunque no se detallan benchmarks de codigo, el soporte de tool calling y la ventana de contexto del modelo base permiten su uso en entornos de desarrollo con documentacion en coreano e ingles.
+- Generacion de prosa y ensayos en coreano: el modelo esta ajustado para prosa coreana de calidad y reduccion de caracteres extranjeros, lo que lo hace adecuado para redaccion de articulos, resumenes y textos largos en coreano sin necesidad de postprocesado.
+- Comprension lectora y respuesta a preguntas sobre documentos: las mejoras en KorQuAD, Belebele y KMMLU permiten usar el modelo para responder preguntas sobre textos coreanos en aplicaciones de lectura asistida.
+- Asistente conversacional local en coreano: con un modelo MoE de ~3B parametros activos, cabe en GPUs de consumo y Macs con Apple Silicon, lo que permite desplegar un chatbot en local con baja latencia.
+- Resumen y reescritura de textos largos: la supresion de mezcla de caracteres extranjeros y la mejora en prosa lo hacen util para resumir documentos extensos en coreano.
+- Traduccion asistida ingles-coreano: el soporte bilingue permite tareas de traduccion y adaptacion de contenido entre ambos idiomas.
+- Extraccion de informacion estructurada en flujos RAG: la model card indica que la version "temporada 2" del modelo es preferible para citas JSON y extraccion de clausulas, pero la version actual sigue siendo valida para tareas generales de extraccion.
+- Prototipado de agentes locales: la compatibilidad con API OpenAI y el harness incluido permiten integrar el modelo en pipelines de agentes que requieran ejecucion local sin dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en NVIDIA DGX Spark (GB10) con llama.cpp (b1-aa16847), sobre los archivos Q4_K_M y Q2_K reales, comparados con el checkpoint FP8 en vLLM:
+Los datos disponibles en la model card son parciales y no constituyen una tabla completa de benchmarks. Se reportan las siguientes cifras:
 
-| Evaluacion (muestra, pesos solos) | FP8 original | Korean-FP8 (vLLM) | Korean-GGUF Q4_K_M | Korean-GGUF Q2_K |
-|---|---|---|---|---|
-| KorQuAD 1.0 dev, EM / F1 (255 preguntas) | 68,63% / 87,49 | 70,59-70,98% / 89,30-89,55 | 72,16% (184/255) / 90,24 | 73,33% (187/255) / 90,04 |
-| Belebele coreano, eleccion forzada (359 preguntas) | 78,55% (282/359) | 89,69% (322/359) | 89,69% (322/359) | 89,14% (320/359) |
-| Mezcla de caracteres extranjeros en 24 textos largos (menor es mejor) | 16/24 | 8-12/24 (23 caracteres) | 10/24 (33 caracteres / 24.353 = 0,14%) | No disponible |
-| Mezcla en KoMT-Bench, 20 turnos | 8/20 | No disponible | 4/20 (18 caracteres / 15.796 = 0,11%) | No disponible |
+| Metrica | Resultado | Referencia |
+|---|---|---|
+| KorQuAD 1.0 dev (muestra de 255 preguntas) | EM 72,16% / F1 90,24 | FP8 base: EM 68,63% (+3,53 pp) |
+| Belebele | +11,14 pp | Respecto al modelo base |
+| KMMLU | +5,5 pp | Respecto al modelo base |
+| Caracteres extranjeros fuera de parentesis (130 textos) | 6.120 -> 990 (-84%) | Respecto al modelo base |
+| Axis 7 (supresion de caracteres extranjeros) | 47,5% vs 62,5% | Temporada 1 vs temporada 2 |
+| LongSum pure_ko | 97,22% vs 80,56% | Temporada 1 vs temporada 2 |
 
-El autor indica ademas una mejora de +5,5 puntos en KMMLU y de +11,14 puntos en Belebele respecto al modelo original. No se han publicado resultados de benchmarks de codigo (HumanEval) ni de razonamiento general (MMLU, GSM8K) en la informacion disponible.
+No se han publicado resultados completos de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio completo ocupa 128,3 GB, pero una unica cuantizacion Q4_K_M o Q2_K ocupa una fraccion de ese total; el autor confirma ejecucion en Apple Silicon y en una unica GPU de consumo, sin detallar cifras exactas de VRAM por archivo.
-- GPU recomendadas: DGX Spark (GB10) validado para Q4_K_M y Q2_K; el checkpoint FP8 esta pensado para H100, H200, DGX Spark y configuraciones RTX 5090 x2 con vLLM o SGLang.
-- GPU de consumo: si, cabe en GPUs de consumo y en Apple Silicon con llama.cpp, LM Studio o Unsloth Desktop segun la model card.
-- Opciones de despliegue: llama.cpp (llama-server), LM Studio (puerto 1234), Ollama (puerto 11434), vLLM y SGLang para el checkpoint FP8.
-- Latencia y throughput: no disponibles. El proxy de filtrado anade 0 ms de latencia segun el autor porque opera en modo no streaming.
+- VRAM estimada: el repositorio GGUF ocupa 128,3 GB, pero la cuantizacion Q4_K_M reduce el peso en disco a una fraccion de ese tamano; el modelo activa ~3B parametros por token, lo que reduce la VRAM necesaria en inferencia respecto a un modelo denso de 35B.
+- GPU recomendadas: el modelo esta disenado para Apple Silicon Mac y GPUs de consumo; la model card menciona LM Studio, Ollama y llama.cpp, y referencia variantes para NVIDIA Blackwell (DGX Spark, RTX 5090) en otros repositorios de la misma familia.
+- Cabe en GPU de consumo: si, segun la model card, en configuraciones de Apple Silicon y GPUs de consumo con llama.cpp.
+- Opciones de despliegue: llama.cpp (llama-server), LM Studio, Ollama, Unsloth Desktop y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Korean-GGUF | 35B totales / ~3B activos | No disponible | Apache 2.0 | GGUF en Hugging Face | Ajuste coreano, cuantizado para local |
-| Qwen4-35B-A3B (original) | 35B totales / ~3B activos | No disponible | Apache 2.0 | Pesos en Hugging Face | Base sin ajuste coreano; peor en KorQuAD y Belebele |
-| Corpus-Lab/Qwen4-35B-A3B-Korean-FP8 | 35B totales / ~3B activos | No disponible | Apache 2.0 | FP8 para vLLM/SGLang | Mismo ajuste, orientado a servidor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Korean-GGUF | ~35B totales / ~3B activos (MoE) | no disponible | Apache 2.0 | Hugging Face (GGUF) |
+| Qwen4-35B-A3B (base) | ~35B totales / ~3B activos (MoE) | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Korean-FP8 | ~35B totales / ~3B activos (MoE) | no disponible | Apache 2.0 | Hugging Face (FP8) |
+| Qwen4-35B-A3B-Korean-v2-GGUF | ~35B totales / ~3B activos (MoE) | no disponible | Apache 2.0 | Hugging Face (GGUF) |
 
-No se dispone de datos de benchmarks de modelos alternativos de otros fabricantes en la informacion proporcionada para establecer una comparacion cuantitativa adicional.
+La comparativa se limita a variantes de la misma familia Qwen4-35B-A3B, ya que no se dispone de datos de modelos comparables de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no elimina por completo la mezcla de caracteres extranjeros: en 24 textos largos persisten 33 caracteres extranjeros (0,14%) y en KoMT-Bench 18 caracteres (0,11%); se requiere el harness para acercarse a cero.
-- El harness korean_guard_client.py solo funciona con stream=false; con streaming activado el proxy deja pasar la salida sin corregir.
-- LM Studio no permite insertar el proxy en su interfaz de chat nativa; hay que usar el servidor en el puerto 1234 y conectar una UI externa al proxy en el 18080.
-- El ajuste fino se limita a coreano e ingles; no se garantiza calidad en otros idiomas.
-- No se han publicado datos de sesgos, tasa de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- Los benchmarks presentados por el autor usan muestras parciales (255 de 5.774 preguntas en KorQuAD) y fueron medidos por el propio desarrollador, sin validacion independiente.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de las condiciones del modelo base Qwen4-35B-A3B.
-- El repositorio completo pesa 128,3 GB; descargar solo la cuantizacion necesaria para evitar consumo innecesario de almacenamiento.
+- La supresion de caracteres extranjeros no es completa con los pesos solos: la model card indica que se requiere el harness `korean_guard_client.py` para acercarse a cero incidencias en tareas de alto riesgo.
+- El harness requiere desactivar el streaming (`stream: false`) para funcionar; con streaming activado, el proxy pasa el texto sin corregir.
+- LM Studio no permite insertar el proxy en su interfaz de chat; es necesario usar LM Studio como servidor y conectar un cliente OpenAI compatible al proxy.
+- El modelo esta optimizado para coreano e ingles; el rendimiento en otros idiomas no esta documentado.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base Qwen4-35B-A3B.
+- La model card advierte de que la version "temporada 2" es preferible para tareas de RAG, citas JSON y extraccion de clausulas; la version actual (temporada 1) es mas adecuada para prosa y conversacion general.
+- El soporte multimodal (image-text-to-text) puede requerir el proyector mmproj, que la model card desactiva explicitamente con `--no-mmproj` en el ejemplo de llama-server.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-GGUF
-- Checkpoint FP8 afinado: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-FP8
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF oficial BF16 de referencia: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Harness de filtrado: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-GGUF/resolve/main/harness/korean_guard_client.py
+- Hugging Face: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-GGUF
+- Modelo base FP8: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-FP8
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF oficial de ggml-org: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- Variante temporada 2 GGUF: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-v2-GGUF
+- Variante temporada 2 Basalt (Blackwell): https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Basalt
+- Variante temporada 2 Splash 8-bit (MLX): https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Splash-8bit
+- Variante temporada 2 Splash 4-bit (MLX): https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-v2-Splash-4bit
+- Harness: https://huggingface.co/Corpus-Lab/Qwen4-35B-A3B-Korean-GGUF/resolve/main/harness/korean_guard_client.py
 - Perfil del autor en X: https://x.com/wowhit55

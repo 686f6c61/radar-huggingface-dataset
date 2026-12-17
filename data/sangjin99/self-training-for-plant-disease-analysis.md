@@ -2,53 +2,54 @@
 
 ## Resumen
 
-El repositorio `sangjin99/Self-Training-for-Plant-Disease-Analysis`, desarrollado por Kim Yong-Min, Jung Minah y Go Sangjin, es un conjunto de implementaciones de modelos y codigo de analisis para fenotipado vegetal y deteccion de enfermedades en hojas mediante segmentacion de imagenes y clasificacion. El pipeline cubre tres tareas: segmentacion de hoja a nivel de pixel, clasificacion de especie y enfermedad en un marco de 13 clases, y segmentacion de lesiones dentro de la hoja. El modelo se distribuye como un repositorio de codigo y pesos orientado a experimentacion reproducible, no como un checkpoint unico con una arquitectura declarada de forma explicita.
+`Self-Training-for-Plant-Disease-Analysis` es un repositorio de investigación publicado por sangjin99 (autores: Kim, Yong-Min; Jung, Minah; Go, Sangjin) que agrupa modelos de visión por computador para fenotipado vegetal y análisis de enfermedades en hojas. El pipeline cubre tres tareas: segmentación a nivel de píxel de la hoja, clasificación de especie y enfermedad en un esquema de 13 clases, y segmentación de lesiones dentro de la hoja.
 
-La relevancia del trabajo reside en su enfoque metodologico: combina aprendizaje supervisado, aumento de datos, optimizacion de hiperparametros con Optuna y aprendizaje semisupervisado mediante self-training con imagenes etiquetadas y no etiquetadas. Ademas, incluye evaluacion comparativa con conjuntos de datos externos de segmentacion vegetal, lo que permite reproducir y contrastar arquitecturas de vision para analisis de cultivos.
+El interés técnico está en que no se limita a entrenamiento supervisado: incorpora aumentación de datos, optimización de hiperparámetros con Optuna y un flujo de aprendizaje semi-supervisado con self-training sobre imágenes etiquetadas y no etiquetadas. El repositorio pesa 722,9 GB, lo que indica que incluye pesos, checkpoints y artefactos de evaluación además de código.
 
-El modelo esta entrenado principalmente sobre PlantVillage, con incorporaciones puntuales de otras fuentes (Mendeley Data y AI-Hub) para determinadas clases. Su licencia es CC BY-SA 4.0 y su tamano de repositorio es de 0,1 GB. Esta pensado como herramienta de investigacion, no como sustituto del diagnostico de un fitopatologo.
+No se trata de un modelo de lenguaje: es un conjunto de modelos de segmentación y clasificación de imágenes (pipeline `image-segmentation`), con foco en reproducibilidad y comparación de arquitecturas. La licencia CC BY-SA 4.0 permite uso comercial con atribución y compartir-al-igual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (repositorio de implementaciones de segmentacion y clasificacion; no se declara una arquitectura unica) |
+| Arquitectura | No disponible (modelos de segmentación y clasificación de imágenes; arquitectura concreta no especificada en la model card) |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de texto) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en, ko |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | No disponible |
+| Idiomas soportados | en, ko (etiquetas de idioma del repositorio; el modelo procesa imágenes, no texto) |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | No disponible (el repositorio contiene implementaciones y artefactos de entrenamiento; formato concreto no especificado) |
+| Tareas | Segmentación de hoja, segmentación de lesión, clasificación de especie y enfermedad (13 clases) |
+| Datasets de entrenamiento | mohanty/PlantVillage, Potato Leaf (Healthy and Late Blight, Mendeley), AI-Hub (facility crop y open-field crop disease) |
+| Pipeline | image-segmentation |
+| Tamano del repositorio | 722,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no declara una arquitectura unica, sino un pipeline de tres tareas implementadas con modelos de vision por computador: segmentacion de hoja, clasificacion de especie y enfermedad en 13 clases, y segmentacion de lesiones. El entrenamiento combina aprendizaje supervisado, aumento de datos, optimizacion de hiperparametros mediante Optuna y aprendizaje semisupervisado con self-training, aprovechando imagenes etiquetadas y no etiquetadas. Tambien se incluyen scripts de evaluacion comparativa con conjuntos de datos externos de segmentacion vegetal.
+La model card describe un pipeline de tres tareas independientes pero relacionadas: segmentación de hoja (identificación y segmentación a nivel de píxel de la región foliar), clasificación de especie y enfermedad mediante un marco de 13 clases, y segmentación de lesiones (identificación a nivel de píxel de las zonas afectadas por enfermedad dentro de la hoja). No se especifica en la información disponible qué arquitecturas concretas (U-Net, DeepLab, SegFormer, ViT, etc.) se emplean en cada tarea.
 
-Los datos de entrenamiento provienen mayoritariamente de PlantVillage (Mohanty et al., 2016), con imagenes de hojas individuales sobre fondos uniformes y condiciones controladas. Se incorporan imagenes de patata sana del conjunto de Tilahun (Mendeley Data, 2020) y de calabaza (sana y con oidio) de AI-Hub (NIA, 2021). No se especifican en la informacion disponible el numero de tokens ni detalles de RLHF/DPO, al tratarse de un modelo de vision.
+El entrenamiento combina varias estrategias: aprendizaje supervisado como línea base, aumentación de datos, optimización de hiperparámetros con Optuna y aprendizaje semi-supervisado mediante self-training con imágenes etiquetadas y no etiquetadas. El repositorio incluye código para entrenamiento, evaluación, benchmarking con datasets externos de segmentación vegetal, comparación entre modelos base y optimizados, y scripts de visualización. No se indican en la información disponible el número de épocas, el tamaño del conjunto de datos ni detalles de la función de pérdida.
 
 ## Capacidades
 
-- Segmentacion de hoja a nivel de pixel en imagenes de plantas.
-- Clasificacion de especie y enfermedad en un marco de 13 clases.
-- Segmentacion de lesiones enfermas dentro de la hoja.
-- Aprendizaje semisupervisado y self-training con imagenes etiquetadas y no etiquetadas.
-- Aumento de datos y optimizacion de hiperparametros con Optuna.
-- Evaluacion comparativa con conjuntos de datos externos de segmentacion vegetal.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: etiquetas en en y ko, sin procesamiento de lenguaje natural.
-- Capacidades especiales (modo thinking, vision, audio): vision por computador para analisis de imagenes de plantas.
+- Segmentación a nivel de píxel de hojas en imágenes de plantas.
+- Segmentación a nivel de píxel de lesiones y síntomas de enfermedad dentro de la hoja.
+- Clasificación de especie vegetal y enfermedad en un esquema de 13 clases.
+- Aprendizaje semi-supervisado con self-training sobre imágenes etiquetadas y no etiquetadas.
+- Evaluación y benchmarking con datasets externos de segmentación vegetal.
+- Flujos reproducibles de entrenamiento, evaluación y comparación de arquitecturas.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo de visión especializado.
 
 ## Casos de uso
 
-- Investigacion en fenotipado vegetal: el pipeline permite segmentar hojas y lesiones para cuantificar la extension de la enfermedad en experimentos controlados, gracias a la segmentacion a nivel de pixel.
-- Deteccion temprana de enfermedades en invernadero: la clasificacion en 13 clases permite identificar especie y patologia en imagenes capturadas en condiciones controladas, adecuadas para invernaderos con fondos homogeneos.
-- Evaluacion comparativa de arquitecturas de vision: los scripts de benchmark con conjuntos externos permiten contrastar modelos de segmentacion de hojas y lesiones de forma reproducible.
-- Investigacion en aprendizaje semisupervisado: el pipeline de self-training sirve para estudiar el aprovechamiento de imagenes no etiquetadas en dominios agricolas con escasez de anotaciones.
-- Automatizacion de conteo y medicion de lesiones: la segmentacion de lesiones permite calcular areas afectadas y generar metricas cuantitativas de severidad para informes agronomicos.
-- Docencia y reproducibilidad: el repositorio incluye scripts de entrenamiento, evaluacion, visualizacion y analisis que facilitan la replicacion de experimentos en cursos y publicaciones.
-- Preprocesado para pipelines agronomicos: la segmentacion de hoja puede actuar como paso previo para aislar la region de interes antes de otros analisis de imagen.
+- Fenotipado vegetal en investigación agronómica: el modelo segmenta la hoja a nivel de píxel, lo que permite medir área foliar, perímetro y forma para estudios de crecimiento y respuesta a tratamientos.
+- Cuantificación de severidad de enfermedad: la segmentación de lesiones permite calcular la proporción de área foliar afectada, métrica habitual en ensayos de resistencia a patógenos.
+- Clasificación automática de especie y enfermedad en 13 clases: útil para triaje inicial en laboratorio o invernadero con imágenes controladas.
+- Generación de datasets etiquetados a bajo coste: el flujo de self-training permite aprovechar imágenes no etiquetadas para ampliar el conjunto de entrenamiento con pseudoetiquetas.
+- Benchmarking de arquitecturas de segmentación: el repositorio incluye evaluación comparativa con datasets externos, útil para investigadores que quieran reproducir o comparar métodos.
+- Docencia y formación en visión por computador aplicada: el código de entrenamiento, aumentación, optimización con Optuna y evaluación sirve como referencia reproducible para cursos y talleres.
+- Validación de pipelines de inspección en agricultura de precisión: como etapa de investigación previa a un despliegue en campo, permite medir la caída de rendimiento entre imágenes controladas y condiciones reales.
 
 ## Benchmarks y rendimiento
 
@@ -56,31 +57,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende de la arquitectura concreta de cada tarea, no declarada).
+- VRAM estimada para inferencia: no disponible (no se especifica arquitectura ni tamaño de los modelos).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (el repositorio proporciona codigo de entrenamiento y evaluacion, no instrucciones de servido).
+- Opciones de despliegue: no se documentan en la información disponible (no hay referencias a vLLM, llama.cpp, Ollama ni TGI, que además no aplican a modelos de visión de este tipo).
 - Latencia y throughput estimados: no disponible.
+- Nota: el repositorio ocupa 722,9 GB, por lo que el almacenamiento necesario para clonarlo o descargarlo es elevado independientemente de la VRAM de inferencia.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la informacion disponible. El repositorio no declara una arquitectura unica y no proporciona resultados de rendimiento que permitan una comparacion cuantitativa con alternativas de la misma categoria.
+No disponible. La información proporcionada no incluye modelos comparables ni resultados de benchmarks que permitan establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La mayoria de las imagenes provienen de PlantVillage, capturadas en condiciones controladas con hojas individuales sobre fondos uniformes; el rendimiento puede degradarse en imagenes de campo con fondos complejos, iluminacion variable u oclusiones.
-- Las imagenes de calabaza sana y con oidio provienen de AI-Hub, una fuente distinta al resto de clases, lo que puede introducir diferencias especificas de fuente en las caracteristicas de las imagenes.
-- La clasificacion esta limitada a las 13 clases de especie y enfermedad presentes en los datos de entrenamiento; no se soportan especies o enfermedades fuera de ese conjunto.
-- Los modelos son herramientas de investigacion y no sustituyen el diagnostico de fitopatologos o expertos agronomicos.
-- Por la politica de redistribucion de AI-Hub, las imagenes originales de calabaza sana y con oidio no se redistribuyen; solo se proporcionan las anotaciones, y el usuario debe obtener las imagenes directamente de AI-Hub, donde puede requerirse registro y aprobacion.
-- Se recomienda validar los modelos con datos representativos del entorno objetivo antes de extraer conclusiones, especialmente en imagenes de campo o invernadero.
-- No se dispone de informacion sobre sesgos adicionales, riesgo de alucinacion (no aplica a un modelo de vision) ni restricciones especificas de la licencia CC BY-SA 4.0 mas alla de las inherentes a dicha licencia (atribucion y compartir igual).
+- La mayor parte de las imágenes provienen de PlantVillage, capturadas en condiciones controladas (hojas individuales sobre fondos uniformes); el rendimiento puede caer en imágenes de campo con fondos complejos, iluminación variable u oclusión.
+- Las clases Squash Healthy y Squash Powdery Mildew provienen de una fuente distinta (AI-Hub), lo que puede introducir diferencias específicas de fuente en las características de las imágenes.
+- La clasificación está limitada a las 13 clases de especie y enfermedad presentes en los datos de entrenamiento; no se soportan especies o enfermedades fuera de ese conjunto.
+- Los modelos son herramientas de investigación y no sustituyen el diagnóstico de fitopatólogos o expertos agronómicos.
+- Por la política de redistribución de AI-Hub, las imágenes originales de Squash Healthy y Squash Powdery Mildew no se redistribuyen; solo se proporcionan las anotaciones, y el usuario debe obtenerlas directamente de AI-Hub (con registro y aprobación previos).
+- Licencia CC BY-SA 4.0: permite uso comercial, pero exige atribución y que las obras derivadas se distribuyan bajo la misma licencia.
+- Se recomienda validar los modelos con datos representativos del entorno objetivo antes de extraer conclusiones, especialmente en imágenes de campo o invernadero.
+- Riesgo de alucinación: no aplica en el sentido habitual de modelos generativos, pero sí existe riesgo de falsos positivos y negativos en segmentación y clasificación fuera de la distribución de entrenamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sangjin99/Self-Training-for-Plant-Disease-Analysis
-- Conjunto de datos en Zenodo: https://doi.org/10.5281/zenodo.23941775
-- PlantVillage (Mohanty et al., 2016): https://doi.org/10.3389/fpls.2016.01419
+- Hugging Face: https://huggingface.co/sangjin99/Self-Training-for-Plant-Disease-Analysis
+- Dataset (Zenodo): https://doi.org/10.5281/zenodo.23941775
+- PlantVillage (paper): https://doi.org/10.3389/fpls.2016.01419
 - Potato Leaf (Healthy and Late Blight), Mendeley Data: https://doi.org/10.17632/v4w72bsts5.1
-- AI-Hub, imagenes de diagnostico de enfermedades en cultivos de instalaciones: https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=153
-- AI-Hub, imagenes de diagnostico de enfermedades en cultivos de campo abierto: https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=147
+- AI-Hub, Facility crop disease diagnosis images: https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=153
+- AI-Hub, Open-field crop disease diagnosis images: https://www.aihub.or.kr/aihubdata/data/view.do?dataSetSn=147

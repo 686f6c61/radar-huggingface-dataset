@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Gemma 4 E4B IT INT8 PLE G5 es un paquete de inferencia cuantizado en INT8 del modelo Gemma 4 E4B IT de Google DeepMind, empaquetado por robinkrystufek para ejecutarse en la TPU del SoC Google Tensor G5 presente en dispositivos Pixel. No se trata de un modelo nuevo entrenado desde cero, sino de una distribucion optimizada del modelo base oficial, con pesos recompilados, tablas de busqueda y programas nativos para el runtime LiteRT-LM en Android arm64.
+Gemma 4 E4B IT INT8 PLE G5 es un paquete de generacion de texto para Android arm64 derivado de google/gemma-4-E4B-it, cuantizado a INT8 y empaquetado en el formato `.litertlm` de LiteRT-LM para ejecutarse sobre la TPU del Google Tensor G5. Lo publica el usuario robinkrystufek y no es un modelo nuevo: es una redistribucion optimizada del modelo instructivo de Google DeepMind con las tablas de proyeccion de embeddings por capa (PLE) firmadas en INT8 y escalas FP32, junto con programas nativos compilados, tokenizador y metadatos de generacion.
 
-El paquete incluye dos variantes: una optimizada para el runtime companion del autor (bloques de prefill de 128 tokens, cache local cronologica de 640 slots para prefill y 576 para decode, soporte de chat con rolling window) y una compatible con el runtime upstream LiteRT-LM v0.20.2 con contexto fijo de 4096 tokens. Ambas usan los codigos INT8 firmados y las escalas FP32 de la proyeccion de embeddings por capa (PLE) compartida de Google.
+El interes practico esta en que demuestra inferencia de un modelo de ~4B parametros totalmente en dispositivo sobre un SoC movil, con decodificacion especulativa mediante prediccion multi-token (MTP) fija de tres tokens y ventana de atencion local de 512 tokens sobre 4.096 posiciones globales. Se ofrecen dos variantes: una optimizada para el runtime complementario del autor (4,62 GB) con cache local cronologica de 640 slots para prefill y 576 para decode, y otra compatible con LiteRT-LM v0.20.2 sin modificar (5,34 GB), que fija el contexto en 4.096 tokens.
 
-Su relevancia radica en que demuestra inferencia de un modelo de la familia Gemma 4 en hardware movil de consumo, con decodificacion especulativa de tres tokens fijos (MTP) y ventana de atencion local de 512 posiciones sobre 4096 globales, alcanzando velocidades de decodificacion de hasta 15,57 tok/s en la TPU del Tensor G5 en pruebas con el runtime optimizado.
+Es relevante ahora porque muestra el estado del arte en despliegue on-device de LLM sobre aceleradores NPU/TPU propietarios, con cifras de rendimiento medidas en un Pixel 10 Pro (Android 17) y una ruta de integracion reproducible mediante ADB y el runtime de Google Tensor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4 E4B), cuantizado INT8, con atencion local de 512 tokens y ventana global de 4096 |
-| Parametros totales | no disponible (modelo base denominado E4B; el artefacto pesa 4,62 GB en la variante optimizada y 5,34 GB en la compatible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4096 posiciones globales; ventana de atencion local de 512 tokens; cache local de 640 slots (prefill) y 576 slots (decode) en la variante optimizada |
-| Tipos de cuantizacion | INT8 con escalas FP32 en la proyeccion PLE; pesos empaquetados en formato .litertlm |
-| Idiomas soportados | no disponible (la model card no detalla cobertura linguistica; el modelo base es Gemma 4, multilingue) |
+| Arquitectura | Transformer denso (modelo base google/gemma-4-E4B-it); empaquetado LiteRT-LM para TPU Tensor G5 |
+| Parametros totales | No disponible de forma explicita; el nombre E4B indica ~4B efectivos |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4.096 posiciones globales; ventana de atencion local de 512 tokens; cache local de 640 slots (prefill) y 576 slots (decode) en la variante optimizada |
+| Tipos de cuantizacion | INT8 con escalas FP32 por fila de salida en la proyeccion PLE; codigos INT8 firmados |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | .litertlm (LiteRT-LM), con programas nativos compilados para Android arm64 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); dos ficheros: 4.618.505.088 bytes (optimizado) y 5.335.908.362 bytes (stock-compatible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 E4B IT de Google DeepMind, un transformer denso con atencion local de 512 tokens sobre una ventana global de 4096 posiciones. Este paquete no entrena el modelo: toma los pesos oficiales, los cuantiza a INT8 con los codigos firmados y escalas FP32 de la proyeccion de embeddings por capa (PLE) de Google, y los recompila para el runtime LiteRT-LM en la TPU del Tensor G5 mediante la libreria de despacho `libLiteRtDispatch_GoogleTensor.so`.
+El modelo base es un transformer denso de la familia Gemma 4 en su variante instructiva E4B, desarrollado por Google DeepMind. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Lo que si se documenta es la capa de cuantizacion: la proyeccion de embeddings por capa (PLE) compartida de Google se conserva con los codigos INT8 firmados y las escalas FP32 originales, lo que permite cargar la tabla sin recuantizar y mantener la fidelidad numerica.
 
-La innovacion tecnica principal es la decodificacion especulativa con prediccion multi-token (MTP) de tres tokens fijos, que acelera la generacion en la TPU. La variante optimizada emplea prefill en bloques de 128 tokens, cache local cronologico y soporte de rolling chat que reutiliza prefijos exactos de prompt y puede expulsar turnos completos antiguos. La variante compatible con upstream usa contexto fijo de 4096 tokens y el binario `litert_lm_advanced_main` compilado desde LiteRT-LM v0.20.2. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO).
+La innovacion tecnica del paquete es el binario nativo compilado para la TPU del Tensor G5, con dos modos de decodificacion: greedy y muestreo, ambos con prediccion multi-token (MTP) fija de tres tokens como mecanismo de decodificacion especulativa. La variante optimizada usa bloques de prefill de 128 tokens y soporta chat rodante que reutiliza prefijos exactos de prompt y puede expulsar turnos completos antiguos. La variante stock-compatible solo admite muestreo cuando MTP esta desactivado, por limitaciones de LiteRT-LM v0.20.2.
 
 ## Capacidades
 
-- Generacion de texto en ingles en las pruebas documentadas (prompts de logica, termodinamica y prosa).
-- Decodificacion greedy y decodificacion especulativa MTP de tres tokens fijos.
-- Chat multi-turno con rolling window en la variante optimizada, con reutilizacion de prefijos y expulsion de turnos antiguos.
-- Inferencia en dispositivo (on-device) en Android arm64 sobre TPU Tensor G5.
-- Soporte de contexto de hasta 4096 tokens (variante compatible) y gestion de cache local en la variante optimizada.
-- No se documentan en la informacion disponible capacidades de tool calling, vision, audio ni modo thinking explicitas para este paquete.
+- Generacion de texto en modo instructivo (IT) con decodificacion greedy y por muestreo (temperatura, top-p, top-k).
+- Decodificacion especulativa mediante prediccion multi-token (MTP) fija de tres tokens.
+- Chat multi-turno con reutilizacion de prefijos y expulsión de turnos antiguos (solo en la variante optimizada).
+- Razonamiento de logica, termodinamica y prosa, segun los prompts de benchmark publicados.
+- Ejecucion on-device en Android arm64 sobre TPU Tensor G5 y, en la variante stock, sobre el runtime LiteRT-LM con libreria de dispatch de Google Tensor.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistentes de texto on-device en Pixel: el paquete se ejecuta en la TPU del Tensor G5 con latencias de primer token de 0,31 a 0,42 s, adecuado para respuestas conversacionales sin conexion a la nube.
-- Chat multi-turno con memoria rodante: la variante optimizada permite conversaciones de seis turnos reutilizando prefijos exactos, con tiempos medianos de finalizacion de 4,85 a 8,14 s en contexto.
-- Procesamiento de texto local con privacidad: al ejecutarse en el dispositivo, los prompts no salen del telefono, util para notas, resumenes o correos personales.
-- Pruebas de rendimiento de hardware movil: sirve como banco de pruebas para comparar la TPU del Tensor G5 frente a GPU OpenCL y frente a AICore Full Preview en tareas de generacion.
-- Investigacion en cuantizacion INT8 y decodificacion especulativa: el paquete documenta paridad firmada entre modos de decodificacion (prompt, IDs de salida, cache, logits iniciales y digests de condicionamiento), lo que facilita estudios de reproducibilidad.
-- Desarrollo de aplicaciones Android con LiteRT-LM: la variante compatible con upstream v0.20.2 permite integrar el modelo en pipelines existentes basados en el runtime oficial de Google.
-- Evaluacion de calidad en tareas de razonamiento: la model card documenta un fixture de logica sin solucion, util para medir la tasa de deteccion de contradicciones del modelo.
+- Asistente conversacional offline en movil: el modelo corre en la TPU del Tensor G5 con cache local de 640 slots y chat rodante, de modo que conversaciones largas pueden mantener contexto reciente y expulsar turnos antiguos sin reiniciar la sesion.
+- Generacion de texto en aplicaciones Android sin conexion: al ejecutarse integramente en dispositivo, evita enviar prompts a la nube y cumple requisitos de privacidad en apps de notas, correo o mensajeria.
+- Autocompletado y redaccion asistida en editores moviles: con 10-15 tok/s de decodificacion y latencia de primer token de ~0,4 s, es viable para sugerencias de frase cortas en tiempo real.
+- Clasificacion y resumen de texto local: prompts de logica, termodinamica o prosa con prefill de 500-680 tok/s permiten procesar documentos cortos en menos de un segundo antes de generar la respuesta.
+- Pruebas de integracion de LiteRT-LM en CI: la variante stock-compatible con LiteRT-LM v0.20.2 permite validar pipelines de despliegue en Android arm64 con un comando reproducible via ADB.
+- Investigacion en decodificacion especulativa on-device: el paquete expone MTP fijo de tres tokens y comparativas frente a AICore Full Preview y GPU OpenCL, util para medir el impacto de la especulacion en TPU.
+- Demos de inferencia en dispositivo para desarrolladores: el smoke test con `tensor-g5-smoke.pyz` instala el bundle y lanza un prompt corto, sirviendo como punto de partida para prototipos.
 
 ## Benchmarks y rendimiento
 
-Resultados en Pixel 10 Pro (Android 17, build CP3A.261005.005), medianas de tres conversaciones nuevas por prompt. Cada celda es decode tok/s / prefill o tasa de entrada tok/s / primer token o texto en segundos.
+Medidos en un Pixel 10 Pro con Android 17 build `CP3A.261005.005`. Cada celda es mediana de tres conversaciones frescas por prompt, con formato decode tok/s / prefill o input-rate tok/s / primer token o texto en segundos. Las filas TPU usan MTP fijo de tres tokens.
 
 | Stack | Logica | Termodinamica | Prosa |
 |---|---:|---:|---:|
 | Tensor G5 TPU (runtime optimizado) | 15,57 / 680 / 0,39 | 12,14 / 529 / 0,42 | 10,69 / 567 / 0,42 |
-| Tensor G5 TPU (compatible stock) | 11,28 / 540 / 0,31 | 7,37 / 455 / 0,36 | 7,83 / 496 / 0,36 |
+| Tensor G5 TPU (optimizado, muestreo: T 1.0, top-p 0.95, top-k 6) | 15,02 / 512 / 0,47 | 12,60 / 512 / 0,42 | 10,71 / 563 / 0,42 |
+| Tensor G5 TPU (stock-compatible v0.20.2) | 11,28 / 540 / 0,31 | 7,37 / 455 / 0,36 | 7,83 / 496 / 0,36 |
 | AICore Full Preview | 20,80 / ~547 / 0,76 | 16,55 / ~608 / 0,63 | 16,99 / ~632 / 0,99 |
-| Referencia stock GPU | 13,02 / 226 / 0,62 | 8,90 / 195 / 0,65 | 8,95 / 213 / 0,65 |
+| Referencia stock GPU (litert-community) | 13,02 / 226 / 0,62 | 8,90 / 195 / 0,65 | 8,95 / 213 / 0,65 |
 
-En el panel de chat rodante de seis turnos del runtime optimizado, la mediana del primer texto no vacio fue de 1,52 a 1,54 s para respuestas en contexto y de 4,75 a 4,77 s cuando el runtime expulsaba un turno antiguo. La mediana de tiempo de finalizacion fue de 8,14 / 4,85 s en contexto y 11,41 / 8,67 s tras la expulsion, para greedy y MTP de tres tokens respectivamente. No se publican resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En el panel de chat rodante de seis turnos del runtime optimizado, la mediana de primer texto no vacio fue de 1,52-1,54 s en respuestas dentro de contexto y de 4,75-4,77 s cuando el runtime expulsaba un turno antiguo. La mediana de tiempo de finalizacion fue de 8,14 / 4,85 s en contexto y de 11,41 / 8,67 s tras la expulsion, para greedy y MTP fijo de tres tokens respectivamente. Ambos modos de decodificacion coincidieron en IDs de prompt y salida y en digests de cache firmada, logit inicial y condicionamiento del asistente.
 
 ## Requisitos de hardware
 
-- Dispositivo: telefono con SoC Google Tensor G5 (probado en Pixel 10 Pro con Android 17 build CP3A.261005.005).
-- Almacenamiento: 4,62 GB para la variante optimizada y 5,34 GB para la compatible stock.
-- Runtime: LiteRT-LM con la libreria de despacho `libLiteRtDispatch_GoogleTensor.so` y ejecutor Android arm64; la variante optimizada requiere el runtime companion del autor.
-- No esta pensado para GPU de escritorio ni consumer: el artefacto es especifico de la TPU del Tensor G5 y no se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks; decodificacion de 7,37 a 15,57 tok/s y prefill de 455 a 680 tok/s segun variante y prompt.
-- ADB y Python 3.11+ en el host para el smoke test; se requiere autorizacion de depuracion USB en el telefono.
+- Inferencia exclusiva en dispositivo Android arm64 con TPU Tensor G5; no se documenta ejecucion en GPU de escritorio ni en CPU x86.
+- Tamano en disco: 4,62 GB (variante optimizada) y 5,34 GB (stock-compatible); el repo completo ocupa 10,0 GB.
+- Hardware de referencia: Pixel 10 Pro con Android 17 build `CP3A.261005.005`, con depuracion USB autorizada y ADB.
+- Requiere el runtime complementario `tensor-g5-companion` (variante optimizada) o LiteRT-LM v0.20.2 compilado para Android arm64 con `libLiteRtDispatch_GoogleTensor.so` (variante stock).
+- No cabe en GPU consumer: el paquete esta compilado para el dispatch de Google Tensor y el runtime LiteRT-LM, no para llama.cpp, vLLM, Ollama ni TGI.
+- Throughput estimado: 15,57 tok/s de decode en logica y 10,69 tok/s en prosa con la variante optimizada; prefill de 529-680 tok/s; primer token en 0,39-0,42 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Decode tok/s (Logica) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Gemma 4 E4B IT INT8 PLE G5 (optimizado) | no disponible (E4B) | 4096 | 15,57 | Apache 2.0 | Hugging Face (este repo) |
-| Gemma 4 E4B IT INT8 PLE G5 (stock) | no disponible (E4B) | 4096 | 11,28 | Apache 2.0 | Hugging Face (este repo) |
-| Gemma 4 E4B IT litert-lm (referencia stock GPU) | no disponible (E4B) | no disponible | 13,02 | Apache 2.0 | litert-community en Hugging Face |
-| AICore Full Preview (servicio) | no disponible | no disponible | 20,80 | propietaria (servicio Google) | integrado en Android |
+| Modelo | Parametros | Contexto | Rendimiento (decode tok/s, Pixel 10 Pro) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma 4 E4B IT INT8 PLE G5 (optimizado) | ~4B (E4B) | 4.096 globales, ventana local 512 | 15,57 (logica) / 10,69 (prosa) | Apache 2.0 | Hugging Face, runtime complementario |
+| Gemma 4 E4B IT INT8 PLE G5 (stock-compatible) | ~4B (E4B) | 4.096 fijos | 11,28 / 7,83 | Apache 2.0 | Hugging Face, LiteRT-LM v0.20.2 |
+| AICore Full Preview | No disponible | No disponible | 20,80 / 16,99 | No disponible | Servicio del sistema en Pixel |
+| Referencia stock GPU (litert-community) | ~4B (E4B) | No disponible | 13,02 / 8,95 | No disponible | Hugging Face, LiteRT-LM |
 
 ## Limitaciones y advertencias
 
-- El paquete es especifico del SoC Tensor G5 y del runtime LiteRT-LM; no es portable a otras GPU o TPU sin recompilacion.
-- La variante compatible stock usa contexto fijo de 4096 tokens y no soporta rolling chat con expulsion de turnos.
-- La model card advierte de que los paneles de evaluacion cubren una muestra pequena de texto en ingles y un solo modelo de Pixel; los resultados no son extrapolables a otros idiomas ni dispositivos.
-- El fixture de logica no tiene solucion y ninguna de las completaciones muestreadas identifico correctamente la contradiccion, lo que sugiere limitaciones en razonamiento deductivo.
-- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible; al derivar de Gemma 4, hereda los sesgos del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 puede estar sujeto a terminos adicionales de Google que conviene revisar.
-- El repo no tiene descargas ni likes y fue creado en diciembre de 2026; es un artefacto de autor individual, no una distribucion oficial de Google.
-- La cobertura de idiomas no esta documentada; las pruebas se limitan a ingles.
+- Dependencia fuerte de hardware: solo funciona en TPU Tensor G5 con Android arm64 y runtime especifico; no es portable a otras GPU ni a servidores.
+- La variante stock-compatible no admite muestreo con MTP activado por limitaciones de LiteRT-LM v0.20.2; el muestreo exige desactivar la especulacion.
+- El contexto global esta limitado a 4.096 posiciones y la atencion local a 512 tokens, lo que restringe tareas de contexto largo.
+- El chat rodante expulsa turnos antiguos: la latencia de primer texto sube de ~1,5 s a ~4,8 s cuando hay expulsion, y se pierde informacion de turnos previos.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion; al ser un modelo de ~4B, el riesgo de alucinacion en tareas factuales es relevante y debe validarse.
+- La licencia Apache 2.0 del paquete no exime de verificar los terminos del modelo base google/gemma-4-E4B-it y de las librerias de dispatch de Google Tensor.
+- El paquete incluye programas nativos compilados y requiere descargar artefactos de GitHub y Hugging Face autenticados; conviene auditar la procedencia antes de usarlo en produccion.
+- El numero de descargas (23) y likes (0) indica un artefacto muy reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/robinkrystufek/gemma-4-E4B-it-INT8-PLE-G5
+- Hugging Face: https://huggingface.co/robinkrystufek/gemma-4-E4B-it-INT8-PLE-G5
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Referencia stock litert-community: https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/blob/main/gemma-4-E4B-it.litertlm
-- Companion runtime (GitHub): https://github.com/robinkrystufek/tensor-g5-companion
-- Release del companion: https://github.com/robinkrystufek/tensor-g5-companion/releases/tag/v0.1.0
-- Release LiteRT-LM JNI: https://github.com/robinkrystufek/litert-lm-tensor-g5/releases/tag/v0.20.2-g5.1
-- Fuente upstream LiteRT-LM v0.20.2: https://github.com/google-ai-edge/LiteRT-LM/tree/v0.20.2
-- Configuracion NPU de LiteRT-LM: https://developers.google.com/edge/litert/next/litert_lm_npu
+- Runtime complementario: https://github.com/robinkrystufek/tensor-g5-companion
+- Release del runtime complementario: https://github.com/robinkrystufek/tensor-g5-companion/releases/tag/v0.1.0
+- LiteRT-LM JNI release: https://github.com/robinkrystufek/litert-lm-tensor-g5/releases/tag/v0.20.2-g5.1
+- LiteRT-LM upstream v0.20.2: https://github.com/google-ai-edge/LiteRT-LM/tree/v0.20.2
+- Guia de LiteRT-LM NPU: https://developers.google.com/edge/litert/next/litert_lm_npu
+- Referencia stock GPU: https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/blob/main/gemma-4-E4B-it.litertlm

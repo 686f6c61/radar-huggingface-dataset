@@ -2,103 +2,93 @@
 
 ## Resumen
 
-phi-4-GGUF es un espejo (re-host) del archivo GGUF cuantizado Q4_K_M que Microsoft publicó para su modelo phi-4, mantenido por el usuario 1bit-MONSTER. No se trata de un modelo nuevo ni de una cuantización propia: el autor indica explícitamente que no ha cuantizado, convertido ni modificado los bytes originales de Microsoft, sino que los redistribuye en la misma revisión. El modelo base, microsoft/phi-4, es un transformer decoder-only denso de 14.659.507.200 parámetros (aproximadamente 14,7 mil millones) entrenado por Microsoft Research.
+phi-4-GGUF es un repositorio de espejo (mirror) del modelo Phi-4 de Microsoft en formato GGUF, publicado por el usuario 1bit-MONSTER. No se trata de una nueva cuantización ni de un modelo entrenado por este autor: el repositorio re-aloja sin modificaciones los bytes originales de `microsoft/phi-4-gguf` en una revisión concreta, con el objetivo de servir de soporte medido para el motor de inferencia "1bit engine" sobre hardware Strix Halo (GPU HRX).
 
-La relevancia de este repositorio es operativa: proporciona un artefacto GGUF listo para inferencia local en CPU y GPU mediante llama.cpp y motores compatibles, con un tamaño de repositorio de 9,1 GB que permite ejecutar un modelo de 14B en hardware de consumo con cuantización de 4 bits. El autor acompaña el archivo con métricas de calidad y rendimiento medidas en un equipo Strix Halo con backend Vulkan, lo que añade información práctica poco habitual en espejos de cuantizaciones.
+El modelo subyacente es Phi-4, un transformer denso de 14.659.507.200 parámetros (aproximadamente 14,7 mil millones) desarrollado por Microsoft Research, orientado a razonamiento, matemáticas y generación de código. El repositorio contiene un único archivo `phi-4-Q4_K.gguf` cuantizado en Q4_K_M, con un tamaño total de 9,1 GB.
 
-La licencia es MIT, heredada del modelo base, lo que facilita el uso comercial. El autor advierte, no obstante, que la calidad de esta cuantización Q4_K_M queda por debajo de su propio umbral de aceptación (93,5 % de coincidencia top-1 frente al BF16, con un umbral declarado del 95 %), y recomienda usar Q8_0 o superior cuando la calidad sea prioritaria.
+Su relevancia es limitada pero práctica: proporciona un artefacto GGUF listo para usar con llama.cpp y motores compatibles, junto con métricas de rendimiento medidas en hardware concreto (Strix Halo con backend Vulkan) y una evaluación explícita de calidad de la cuantización frente al modelo en bf16. El propio autor advierte que la calidad de esta cuantización queda por debajo de su umbral interno del 95 % de coincidencia top-1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (modelo base microsoft/phi-4); el artefacto es un GGUF Q4_K_M |
+| Arquitectura | Transformer denso (modelo base: microsoft/phi-4) |
 | Parametros totales | 14.659.507.200 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
 | Tipos de cuantizacion | Q4_K_M (unico archivo incluido: `phi-4-Q4_K.gguf`) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | MIT |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | MIT (heredada del modelo base) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es microsoft/phi-4, un transformer decoder-only denso de unos 14,7 mil millones de parámetros. Este repositorio no aporta información sobre la composición del dataset de entrenamiento, el número de tokens, ni sobre si hubo fases de RLHF o DPO; esos detalles corresponden a la model card del modelo base y no se incluyen en la información disponible. Tampoco se documentan innovaciones técnicas específicas del entrenamiento en esta ficha.
+El repositorio no aporta informacion sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base. Lo unico documentado es que se trata de un espejo de `microsoft/phi-4-gguf` en la revision `6edc2ef6664b739a8e11e62f2672ff6afe0c15ac`, re-alojado sin cuantizar, convertir ni re-elaborar la model card original. El archivo incluido es la cuantizacion Q4_K_M producida por Microsoft.
 
-En lo que respecta al artefacto distribuido, se trata de una cuantización Q4_K_M de 4 bits por peso con escalas en bloques (el esquema k-quant de llama.cpp), que reduce el peso del modelo hasta los 9,1 GB del repositorio. El autor documenta una medición de fidelidad frente al BF16 original: 93,5 % de coincidencia top-1 y una divergencia KL media de 0,0183, calculadas sobre 16 ventanas de 512 tokens de wikitext-2 en CPU con fecha 2026-11-29. Esa cifra queda por debajo del umbral del 95 % que el propio autor fija para una cuantización aceptable.
+El autor si documenta el proceso de evaluacion de la cuantizacion: comparo `phi-4-Q4_K.gguf` frente a `phi-4-bf16.gguf` de `microsoft/phi-4-gguf` (revision `6edc2ef6`, sha256 de referencia `c0cdb8adae6864ae…`) usando 8 ventanas de 512 tokens sobre wikitext-2 en CPU, con `llama-perplexity --kl-divergence` (fork `345dbad3c`), en fecha 2026-12-16. El resultado fue un 93,4 % de coincidencia top-1 y una KLD media de 0,0203. El umbral de calidad declarado por el autor para una cuantizacion anunciada es del 95 %, por lo que este archivo queda por debajo de su estandar y recomienda usar Q8_0 o superior si se prioriza la calidad.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `conversational` del repositorio.
-- Razonamiento y matemáticas: capacidades propias de la familia phi-4, si bien esta ficha no dispone de datos verificados específicos para esta cuantización.
-- Generación de código: no confirmado en la información disponible para este artefacto.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
-- Inferencia local en CPU y GPU mediante llama.cpp y motores compatibles con GGUF.
+- Generacion de texto conversacional (el repositorio esta etiquetado como `conversational`).
+- Razonamiento, matematicas y generacion de codigo, heredados de las capacidades del modelo base Phi-4.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- Ejecucion mediante llama.cpp y motores que consuman GGUF.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, modo de razonamiento explicito ni soporte multilingue especifico.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo sin GPU dedicada: al ser un GGUF Q4_K_M de 9,1 GB, puede cargarse en llama.cpp y ejecutarse en CPU, lo que permite prototipar con un modelo de 14B sin infraestructura de servidor.
-- Asistentes conversacionales autoalojados: la etiqueta `conversational` y el formato GGUF lo hacen adecuado para integrar un chatbot en una aplicación de escritorio o en un servicio interno con requisitos de privacidad.
-- Evaluación rápida de la familia phi-4: sirve como artefacto de referencia para comparar el comportamiento de un 14B cuantizado a 4 bits frente a otras alternativas antes de invertir en una cuantización de mayor precisión.
-- Pruebas de pipelines de inferencia con llama.cpp: útil para validar integraciones, plantillas de prompt y flujos de streaming en entornos de desarrollo antes de pasar a producción con Q8_0.
-- Investigación sobre el impacto de la cuantización: las métricas de KLD y coincidencia top-1 publicadas por el autor permiten estudiar la degradación de un modelo de 14B a Q4_K_M frente a su BF16.
-- Entornos con presupuesto de memoria ajustado: cuando no es posible cargar el BF16 (más de 29 GB en pesos) ni una cuantización de 8 bits, este archivo ofrece un punto de partida funcional, asumiendo la pérdida de calidad documentada.
+- Inferencia local en equipos con GPU de gama alta para consumo (Strix Halo y similares): el archivo Q4_K_M de 9,1 GB cabe en memoria unificada y permite ejecutar un modelo de ~14,7B con throughput medido de 19,4 tok/s de generacion, adecuado para asistentes interactivos de un solo usuario.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye metricas reproducibles (top-1 y KLD frente a bf16) que permiten a un equipo decidir si Q4_K_M es suficiente para su caso o si necesita Q8_0.
+- Prototipado de pipelines de generacion de codigo y matematicas en entornos sin acceso a la nube, aprovechando las capacidades del modelo base Phi-4 en tareas de razonamiento.
+- Despliegue en servidores de desarrollo con llama.cpp para pruebas de integracion de aplicaciones conversacionales antes de pasar a un modelo en precision completa.
+- Benchmarking de hardware: las cifras pp512 (543 tok/s) y tg128 (19,4 tok/s) sirven como referencia para validar el rendimiento de un motor o backend concreto (Vulkan en Strix Halo) frente a otros.
+- Reproduccion de experimentos: al ser un espejo con revision fijada y sha256 de referencia, permite reproducir resultados de evaluacion de cuantizaciones de forma determinista.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia medido por el autor en un equipo Strix Halo con backend Vulkan (septiembre de 2026; el autor indica que ese backend se ha retirado y que las cifras con la ruta HRX actual están pendientes de remedición):
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son las metricas de evaluacion de la cuantizacion y las cifras de inferencia medidas por el autor:
 
-| Metrica | Valor |
-|---|---|
-| pp512 (prefill) | 543 tok/s |
-| tg128 (generacion) | 19,4 tok/s |
-
-Calidad de la cuantización frente al BF16 de microsoft/phi-4 (16 ventanas de 512 tokens de wikitext-2, CPU, 2026-11-29):
-
-| Metrica | Valor | Umbral del autor |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Coincidencia top-1 | 93,5 % | 95 % |
-| KLD media | 0,0183 | no disponible |
+| Coincidencia top-1 frente a bf16 | 93,4 % | 8 x 512 tokens, wikitext-2, CPU |
+| KLD media frente a bf16 | 0,0203 | mismo protocolo |
+| pp512 (prefill) | 543 tok/s | Strix Halo, backend Vulkan (2026-09) |
+| tg128 (generacion) | 19,4 tok/s | Strix Halo, backend Vulkan (2026-09) |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Nota: el autor indica que el backend Vulkan se ha eliminado del motor y que las cifras sobre la ruta HRX GPU estan pendientes de volver a medirse.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 9-10 GB con Q4_K_M, considerando pesos (9,1 GB) más overhead de contexto y caché KV; el dato exacto no está disponible en la información proporcionada.
-- GPU recomendadas: no disponible en la información proporcionada. El autor cita un equipo Strix Halo (GPU integrada AMD) como plataforma de medida.
-- GPU de consumo: por tamaño, el archivo encaja en GPUs con 12 GB o más de VRAM (por ejemplo, RTX 3060 de 12 GB, RTX 4070, RTX 4080), aunque esta estimación no está confirmada por el autor.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), el motor propietario 1bit (`1bit serve -m phi-4-Q4_K.gguf --device hrx`) y cualquier runtime compatible con GGUF. vLLM, TGI y Ollama no se mencionan en la información disponible.
-- Latencia y throughput: 543 tok/s en prefill y 19,4 tok/s en generación sobre Strix Halo con Vulkan; cifras para otras plataformas no disponibles.
+- VRAM/memoria estimada: alrededor de 9,1 GB para el archivo Q4_K_M, mas la memoria de contexto (KV cache) que dependa de la longitud de contexto configurada.
+- GPU recomendadas: el autor reporta mediciones en Strix Halo (GPU HRX) con backend Vulkan; no se documentan cifras para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo con al menos ~10 GB de VRAM o en sistemas con memoria unificada de 16 GB o mas; no se confirma compatibilidad con tarjetas de 8 GB.
+- Opciones de despliegue: llama.cpp (ruta GGUF estandar), el motor 1bit engine (`1bit serve -m phi-4-Q4_K.gguf --device hrx`) y cualquier runtime compatible con GGUF.
+- Latencia y throughput: 543 tok/s de prefill y 19,4 tok/s de generacion medidos en Strix Halo con Vulkan; no hay datos para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 1bit-MONSTER/phi-4-GGUF (este) | 14,7B | no disponible | GGUF Q4_K_M | MIT | Espejo del GGUF oficial de Microsoft; 93,5 % top-1 vs BF16 |
-| microsoft/phi-4-gguf | 14,7B | no disponible | GGUF (varias cuantizaciones) | MIT | Fuente original; incluye Q8_0 y otras variantes recomendadas por el autor |
-| microsoft/phi-4 (BF16) | 14,7B | no disponible | safetensors | MIT | Referencia de calidad máxima; requiere más memoria |
+| phi-4-GGUF (este repo) | 14,7B | No disponible | GGUF Q4_K_M | MIT | Hugging Face (espejo) |
+| microsoft/phi-4-gguf | 14,7B | No disponible | GGUF (incluye bf16 y varias cuantizaciones) | MIT | Hugging Face (oficial) |
+| microsoft/phi-4 | 14,7B | No disponible | Safetensors | MIT | Hugging Face (oficial) |
 
-No se dispone de datos de benchmarks de tareas para establecer una comparación de rendimiento con alternativas de otros fabricantes; esa información no está disponible.
+La comparativa se limita al propio modelo base y su distribucion oficial, ya que la informacion proporcionada no incluye datos de modelos alternativos de la misma categoria (por ejemplo, otros modelos de ~14B en GGUF). No disponible informacion de rendimiento comparado frente a terceros.
 
 ## Limitaciones y advertencias
 
-- Calidad por debajo del umbral del propio autor: 93,5 % de coincidencia top-1 frente al BF16, frente al 95 % exigido; para uso en producción con requisitos de calidad se recomienda Q8_0 o superior.
-- No es una cuantización propia: el repositorio redistribuye bytes de Microsoft sin modificarlos; cualquier problema de calidad es atribuible al esquema Q4_K_M original, no a un proceso de conversión de este autor.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas para esta cuantización.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se documentan en la información disponible.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales de Microsoft.
-- Las métricas de rendimiento proceden del backend Vulkan, ya retirado del motor del autor; las cifras con la ruta HRX actual están pendientes de remedición y podrían diferir.
-- Repositorio con muy poca tracción (239 descargas, 0 likes) y última actualización en diciembre de 2026; para uso serio es preferible acudir al repositorio oficial de Microsoft.
+- Calidad de cuantizacion por debajo del umbral del autor: 93,4 % de coincidencia top-1 frente al 95 % exigido; el propio autor recomienda Q8_0 o superior para uso donde la calidad sea critica.
+- Es un espejo, no un modelo propio: cualquier limitacion, sesgo o riesgo de alucinacion del modelo base Phi-4 aplica integramente; el repositorio no documenta sesgos conocidos.
+- Riesgo de alucinacion: no se documenta en la informacion disponible, pero es inherente a los modelos de lenguaje de esta familia.
+- Longitud de contexto e idiomas soportados no disponibles en la informacion proporcionada; conviene consultar la model card oficial de `microsoft/phi-4` antes de usarlo en produccion.
+- Las metricas de rendimiento (pp512/tg128) corresponden a un backend (Vulkan) que el autor ha eliminado del motor; las cifras sobre la ruta actual (HRX GPU) estan pendientes de remedicion, por lo que no deben tomarse como rendimiento vigente.
+- Licencia MIT: permite uso comercial, pero al heredarse del modelo base conviene verificar los terminos de Microsoft para Phi-4.
+- Repositorio con muy baja adopcion (251 descargas, 0 likes) y sin pipeline declarado; no hay garantia de mantenimiento ni de actualizaciones.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/phi-4-GGUF
 - Modelo base: https://huggingface.co/microsoft/phi-4
 - GGUF oficial de Microsoft: https://huggingface.co/microsoft/phi-4-gguf
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
+- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- Perfil del autor y familias de modelos: https://huggingface.co/1bit-MONSTER#families

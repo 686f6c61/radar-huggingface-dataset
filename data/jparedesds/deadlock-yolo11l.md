@@ -2,88 +2,90 @@
 
 ## Resumen
 
-`deadlock-yolo11l` es un modelo de detección de objetos basado en la arquitectura YOLO11 en su variante "l" (large), desarrollado por el usuario jparedesDS y publicado en Hugging Face. Se trata de un fine-tuning especializado en el videojuego Deadlock, un shooter en tercera persona de Valve, y está pensado para tareas de visión por computador aplicadas al análisis de imágenes o fotogramas de dicho juego, como la localización de personajes, elementos del HUD u otros objetos relevantes en pantalla.
+`jparedesDS/deadlock-yolo11l` es un modelo de deteccion de objetos basado en la arquitectura YOLO11 en su variante "l" (large), afinado por el usuario jparedesDS sobre imagenes del videojuego Deadlock. El modelo parte de los pesos de YOLO11l de Ultralytics y se ha reentrenado para detectar elementos propios del juego (personajes, objetivos y otros objetos de la escena), segun indican las etiquetas del repositorio: `yolo11`, `deadlock`, `videogames` y `tensorboard`.
 
-El modelo parte de la familia YOLO11 de Ultralytics, una arquitectura de detección en una sola pasada (single-stage detector) que combina un backbone con bloques C3k2 y C2PSA, un cuello PAN-FPN y una cabeza de detección desacoplada. La variante "l" es la segunda más grande de la familia, con aproximadamente 25 millones de parámetros, lo que la sitúa en un equilibrio entre precisión y coste computacional para inferencia en tiempo real.
+El repositorio tiene un tamano aproximado de 0,1 GB, lo que es coherente con un checkpoint de YOLO11l en formato de pesos de Ultralytics (`.pt`), y registra 11 likes y 0 descargas en el momento de la consulta. No es un modelo de lenguaje ni un modelo multimodal generativo: es un detector visual de un solo paso (single-stage) pensado para inferencia en tiempo real sobre fotogramas de videojuego.
 
-La relevancia de este modelo es acotada: se trata de un fine-tuning de nicho, con cero descargas registradas en el momento de la consulta y acceso restringido (gated), lo que limita su reproducibilidad y su uso directo. No se dispone de información publicada sobre el dataset de entrenamiento, métricas de validación ni condiciones de licencia, por lo que debe evaluarse con cautela antes de cualquier uso en producción.
+Su relevancia practica radica en que los modelos YOLO11 ofrecen un equilibrio entre precision y latencia adecuado para pipelines de vision por computador en tiempo real, y este afinado concreto ejemplifica el uso de YOLO para analitica de videojuegos (deteccion de entidades, seguimiento, extraccion de eventos). El acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (variante large, detector single-stage con backbone C3k2/C2PSA, cuello PAN-FPN y cabeza desacoplada) |
-| Parametros totales | no disponible (la variante YOLO11l de referencia ronda los 25 M, dato no confirmado para este fine-tuning) |
+| Arquitectura | YOLO11 (variante large, "l"), detector de objetos single-stage |
+| Parametros totales | no disponible (el repo ocupa ~0,1 GB; no se detalla el conteo) |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; tarea de visión) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repo contiene pesos de entrenamiento; se desconoce si se publican en `.pt`, ONNX o safetensors) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (formato nativo de Ultralytics; no se documentan variantes ONNX/TensorRT/FP16) |
+| Idiomas soportados | no aplica (modelo de vision; las etiquetas de clase estan en el dataset de entrenamiento) |
+| Licencia | no disponible en la ficha (YOLO11 de Ultralytics se distribuye bajo AGPL-3.0 o licencia comercial Enterprise; el afinado no especifica licencia propia) |
+| Formato de pesos | no disponible explicitamente; el tamano (~0,1 GB) sugiere checkpoint `.pt` de Ultralytics |
+| Modelo base | jparedesDS/deadlock-yolo11l (finetune del propio repo, segun tags) |
+| Pipeline | no disponible |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en YOLO11, la generación de detectores de Ultralytics que sustituye los bloques C2f de YOLOv8 por bloques C3k2 y añade módulos C2PSA (atención espacial con pooling) en el backbone para mejorar la agregación de características. La cabeza de detección es desacoplada (una rama para clasificación y otra para regresión de cajas) y el cuello emplea una estructura PAN-FPN para fusionar información multiescala. La variante "l" (large) escala la profundidad y anchura de la red respecto a las variantes n, s y m.
+El modelo se basa en YOLO11, la familia de detectores de objetos de Ultralytics presentada en septiembre de 2024. YOLO11 emplea un backbone con bloques C3k2 y atencion espacial (C2PSA) en la cabeza, junto con un cuello PAN-FPN y una cabeza de deteccion desacoplada con asignacion de etiquetas tipo TAL (Task-Aligned Assigner). La variante "l" es la segunda mas grande de la familia, disenada para maximizar precision (mAP) manteniendo latencias de decenas de milisegundos en GPU modernas.
 
-No se dispone de información publicada sobre el procedimiento de entrenamiento: se desconoce el número de imágenes, la composición del dataset (si son capturas de pantalla, fotogramas de vídeo o renders), el número de épocas, el tamaño de entrada, las augmentaciones aplicadas ni si se partió de pesos preentrenados en COCO. El tag `base_model:jparedesDS/deadlock-yolo11l` con la anotación `finetune` sugiere que el propio autor lo referencia como punto de partida de sí mismo, lo que puede indicar una cadena de fine-tunings sucesivos o un etiquetado inconsistente. Tampoco se documenta el uso de técnicas como mosaic, mixup o copy-paste, habituales en el entrenamiento de detectores YOLO.
+El entrenamiento del afinado se realizo sobre un dataset de imagenes de Deadlock (el hero shooter de Valve) y los logs de TensorBoard estan referenciados en las etiquetas del repositorio. No se dispone de informacion publica sobre el numero de imagenes, la composicion del dataset, las clases detectadas, el numero de epocas ni los hiperparametros empleados. Tampoco se documenta si se aplicaron tecnicas de aumento de datos especificas, congelacion de capas o reentrenamiento completo del backbone.
 
 ## Capacidades
 
-- Detección de objetos en imágenes o fotogramas de vídeo del videojuego Deadlock, presumiblemente orientada a identificar personajes, elementos del escenario o componentes del HUD.
-- Localización con cajas delimitadoras (bounding boxes) y etiquetas de clase, en función del dataset de entrenamiento (no documentado).
-- Inferencia en tiempo real gracias a la arquitectura YOLO11l, adecuada para procesamiento de vídeo a tasas interactivas en GPU.
-- No se ha documentado soporte de segmentación, pose estimation, tool calling, agentes ni capacidades multimodales más allá de la detección de objetos.
-- No se ha documentado soporte multilingüe ni de texto; es un modelo puramente visual.
-- No se ha documentado ninguna capacidad especial (thinking mode, audio, etc.).
+- Deteccion de objetos en imagenes y fotogramas de video del videojuego Deadlock (clases concretas no documentadas en la ficha).
+- Inferencia en tiempo real sobre video, adecuada para procesar streams de gameplay a 30-60 FPS en GPU consumer.
+- Salida con cajas delimitadoras, etiquetas de clase y puntuaciones de confianza, en el formato estandar de Ultralytics.
+- Integracion con el ecosistema Ultralytics (API Python, CLI `yolo`, exportacion a ONNX, TensorRT, OpenVINO, CoreML).
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: es exclusivamente un modelo de vision.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Análisis de partidas de Deadlock: el modelo podría procesar fotogramas grabados para detectar y rastrear la posición de personajes u objetos, permitiendo generar estadísticas de posicionamiento o mapas de calor de actividad.
-- Herramientas de asistencia para creadores de contenido: detección automática de eventos relevantes en clips de gameplay para facilitar el montaje o la generación de highlights.
-- Investigación en visión por computador aplicada a videojuegos: servir como punto de partida para experimentos de detección en dominios sintéticos con estética y condiciones de iluminación particulares.
-- Automatización de pruebas de jugabilidad: un detector entrenado en el dominio del juego puede emplearse para verificar la presencia y posición de elementos de la interfaz durante pruebas de regresión.
-- Desarrollo de overlays o herramientas de análisis en tiempo real: integrado en un pipeline de captura de pantalla, el modelo podría alimentar visualizaciones de estado del juego.
-- Docencia y experimentación con fine-tuning de YOLO: por su carácter de modelo de nicho, puede usarse como ejemplo práctico de adaptación de detectores a dominios específicos, siempre que se respeten las condiciones de acceso.
-
-En todos los casos, la ausencia de documentación sobre el dataset y las métricas obliga a validar el modelo contra datos propios antes de confiar en sus detecciones.
+- Analitica de partidas de Deadlock: detectar personajes, objetivos y elementos de la escena en grabaciones para generar estadisticas de posicionamiento, tiempos de captura y mapas de calor de actividad.
+- Herramientas de asistencia en directo para streamers: superponer cajas de deteccion sobre el gameplay en tiempo real para resaltar enemigos u objetivos, aprovechando la baja latencia de YOLO11l en GPU consumer.
+- Extraccion automatica de clips: detectar eventos concretos (aparicion de un personaje, captura de un objetivo) y recortar fragmentos de video para resumenes o highlights.
+- Investigacion en vision por computador aplicada a videojuegos: usar el modelo como baseline afinado para estudiar transferencia de dominio de datasets generales (COCO) a dominios sinteticos y con HUD complejo.
+- Automatizacion de pruebas de QA en videojuegos: detectar la presencia o ausencia de entidades esperadas en capturas para validar estados de UI o comportamiento de NPCs.
+- Sistemas de monitoreo de accesibilidad o anti-trampas: detectar elementos visuales anomalos (por ejemplo, superposiciones no nativas) en capturas de pantalla de partidas.
+- Prototipado rapido de pipelines de vision: al estar en formato Ultralytics, puede exportarse a ONNX o TensorRT e integrarse en servicios de inferencia existentes sin reescribir el codigo de postprocesado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de validación (mAP, precisión, recall) ni comparaciones con otros detectores, y el autor no documenta el rendimiento del fine-tuning sobre el dominio de Deadlock.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de mAP, precision, recall ni latencia especificos para este afinado en la ficha del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con exactitud; para una variante YOLO11l de referencia (≈25 M de parámetros) se suele requerir del orden de 1-2 GB en FP16 para lotes pequeños, pero este dato no está confirmado para el modelo publicado.
-- GPU recomendadas: no disponible. Por la familia arquitectónica, cabría esperar funcionamiento en GPUs consumer (RTX 3060 en adelante) y GPUs de datacenter (A100, H100) para lotes grandes, pero no hay datos publicados.
-- ¿Cabe en GPU consumer? No disponible; probablemente sí para las variantes "l" estándar de YOLO11, pero sin confirmación.
-- Opciones de despliegue: no disponible. Al ser un modelo YOLO, sería compatible con Ultralytics, ONNX Runtime o TensorRT si se exportan los pesos, pero no se documenta el formato publicado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, YOLO11l en FP16 requiere aproximadamente 1-2 GB de VRAM para lotes pequenos; el checkpoint ocupa ~0,1 GB en disco.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en FP16; para entrenamiento o lotes grandes se recomienda RTX 3090/4090, A100 o H100.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, con margen amplio.
+- Opciones de despliegue: Ultralytics (Python/CLI), exportacion a ONNX Runtime, TensorRT, OpenVINO, CoreML y TFLite mediante las utilidades de Ultralytics. No se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; YOLO11l suele situarse en el orden de decenas de milisegundos por imagen en GPU consumer, pero no hay mediciones publicadas para este afinado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| deadlock-yolo11l (este modelo) | YOLO11l fine-tuned | no disponible | no aplica | no disponible | Gated, 0 descargas |
-| YOLO11l (Ultralytics, referencia) | YOLO11l | ≈25 M | no aplica | AGPL-3.0 / Enterprise | Pública, ampliamente usada |
-| YOLOv8l (Ultralytics) | YOLOv8l | ≈43 M | no aplica | AGPL-3.0 / Enterprise | Pública, ampliamente usada |
-| RT-DETR-L (Baidu) | Transformer detector | ≈32 M | no aplica | Apache 2.0 | Pública |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| jparedesDS/deadlock-yolo11l | Detector YOLO11l afinado | no disponible (~0,1 GB en disco) | no aplica | no publicado | no disponible (base AGPL-3.0/comercial) | Gated en HF |
+| Ultralytics YOLO11l (base) | Detector YOLO11l generico | ~25M (referencia oficial) | no aplica | mAP COCO publicado por Ultralytics | AGPL-3.0 / Enterprise | Publico |
+| Ultralytics YOLO11m | Detector YOLO11m generico | ~20M (referencia oficial) | no aplica | Menor que YOLO11l, mayor velocidad | AGPL-3.0 / Enterprise | Publico |
+| YOLOv8l | Detector generacion anterior | ~43M (referencia oficial) | no aplica | Comparable a YOLO11l en COCO | AGPL-3.0 / Enterprise | Publico |
 
-La comparación se limita a la arquitectura de referencia, ya que no hay datos de rendimiento del fine-tuning. Frente a YOLO11l estándar, este modelo aporta especialización en el dominio de Deadlock a cambio de perder generalidad y de carecer de documentación y licencia clara.
+Nota: los datos de modelos base son referencias publicas de Ultralytics; el afinado concreto no publica metricas propias.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo, lo que puede dificultar su uso en pipelines automatizados.
-- Licencia no especificada: no se puede determinar si el uso comercial está permitido; además, la licencia de Ultralytics (AGPL-3.0) podría aplicar a los pesos derivados, con implicaciones legales para productos propietarios.
-- Cero descargas registradas: no hay evidencia de uso comunitario ni de validación externa del modelo.
-- Dataset y métricas no documentados: se desconoce el dominio exacto de entrenamiento, el equilibrio de clases y el rendimiento real; existe riesgo de falsos positivos y negativos no cuantificado.
-- Sesgo de dominio: al estar entrenado específicamente en Deadlock, es probable que generalice mal a otros juegos, capturas con distinta resolución o condiciones de iluminación no vistas.
-- Riesgo de sobreajuste: sin información sobre el conjunto de validación, no se puede descartar overfitting al dataset de entrenamiento.
-- Fecha de actualización futura (2026): el repositorio muestra una fecha de actualización posterior a la creación, lo que sugiere posibles cambios no documentados en los pesos.
-- Sin garantías de mantenimiento: el autor no publica documentación, paper ni issues de soporte.
+- No se documentan sesgos conocidos, pero al estar afinado sobre un unico videojuego, el modelo probablemente generaliza mal fuera del dominio Deadlock.
+- Riesgo de alucinacion en el sentido de falsos positivos y falsos negativos: sin metricas publicadas no es posible acotar la tasa de error ni la calibracion de confianza.
+- Limitaciones de contexto o idioma: no aplica, pero las clases detectadas dependen del dataset de entrenamiento y no se especifican.
+- Restricciones de licencia: la ficha no indica licencia propia; el modelo base YOLO11 de Ultralytics se distribuye bajo AGPL-3.0, lo que impone obligaciones de copyleft para uso comercial salvo licencia Enterprise. Verificar antes de usar en produccion.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos, lo que puede limitar su uso en pipelines automatizados.
+- No se proporcionan datos de entrenamiento, clases ni hiperparametros, lo que dificulta la reproducibilidad y la evaluacion independiente.
+- El repositorio tiene 0 descargas y 11 likes en el momento de la consulta: es un proyecto pequeno y sin validacion comunitaria amplia.
+- No hay garantia de mantenimiento ni de compatibilidad con versiones futuras de Ultralytics.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jparedesDS/deadlock-yolo11l
-- Repositorio de Ultralytics YOLO (arquitectura base): https://github.com/ultralytics/ultralytics
-- Documentación de YOLO11: https://docs.ultralytics.com/models/yolo11/
-- Videojuego Deadlock (contexto del dominio): https://store.steampowered.com/app/1422450/Deadlock/
+- Hugging Face: https://huggingface.co/jparedesDS/deadlock-yolo11l
+- Documentacion de YOLO11 (Ultralytics): https://docs.ultralytics.com/models/yolo11/
+- Repositorio Ultralytics: https://github.com/ultralytics/ultralytics
+- Deadlock (Valve): https://store.steampowered.com/app/1422450/Deadlock/

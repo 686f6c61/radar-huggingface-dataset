@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube - YouTube",
-      "url": "https://www.youtube.com/youtube",
-      "snippet": "YouTube's official YouTube channel You found us. Welcome to the official YouTube channel – a home for the biggest moments, the …"
-    },
-    {
-      "title": "YouTube Brasil",
-      "url": "https://www.youtube.com/channel/UCUN9lhwfMJRxMVuet7Shg0w",
-      "snippet": "É canal oficial do YouTube Brasil que vocês querem? :D Se inscreve para descobrir as novidades e tendências da plataforma, …"
-    },
-    {
-      "title": "YouTube Music",
-      "url": "https://music.youtube.com/",
-      "snippet": "With the YouTube Music app, enjoy over 100 million songs at your fingertips, plus albums, playlists, remixes, music videos, live …"
-    },
-    {
-      "title": "Movies & TV - YouTube",
-      "url": "https://movies.youtube.com/",
-      "snippet": "Find the latest and greatest movies and shows all available on YouTube.com/movies. From award-winning hits to independent …"
-    },
-    {
-      "title": "YouTube Music",
-      "url": "https://music.youtube.com/explore",
-      "snippet": "Explore trending music and find your next favorite song. Discover the latest releases from new artists, plus enjoy new music videos …"
-    }
-  ]
+  "sources": []
 }

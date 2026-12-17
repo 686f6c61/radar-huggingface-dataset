@@ -5,7 +5,7 @@
   "author": "GCSA-AiLab",
   "url": "https://huggingface.co/GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-oMLX",
   "created_at": "2026-12-15T05:07:54.000Z",
-  "updated_at": "2026-12-15T05:14:39.000Z",
+  "updated_at": "2026-12-16T12:04:16.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -18,11 +18,12 @@
     "gguf",
     "hy4-flash",
     "abliteration",
+    "model-collection",
     "text-generation",
     "en",
     "zh",
-    "base_model:GCSA-AiLab/Hy4-Flash-Uncensored",
-    "base_model:quantized:GCSA-AiLab/Hy4-Flash-Uncensored",
+    "base_model:GCSA-AiLab/Hy4-Flash-Uncensored-Archive",
+    "base_model:quantized:GCSA-AiLab/Hy4-Flash-Uncensored-Archive",
     "license:other",
     "endpoints_compatible",
     "region:us",
@@ -36,7 +37,7 @@
   "storage_bytes": 395314574624,
   "storage_human": "395.3 GB",
   "context_length": 1048576,
-  "base_model": "GCSA-AiLab/Hy4-Flash-Uncensored",
+  "base_model": "GCSA-AiLab/Hy4-Flash-Uncensored-Archive",
   "formats": [
     "gguf"
   ],
@@ -46,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "GCSA-AiLab/Hy4-Flash-Uncensored-GGUF-Archive",
+  "renamed_at": "2026-12-17T04:23:07.976Z",
   "benchmarks": [],
   "sources": []
 }

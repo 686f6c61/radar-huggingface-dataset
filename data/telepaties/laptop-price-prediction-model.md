@@ -2,100 +2,79 @@
 
 ## Resumen
 
-`telepaties/laptop-price-prediction-model` es un modelo de regresion tabular publicado en Hugging Face por el usuario `telepaties` (Daniel Lee, NIM 2025121137) como proyecto final de la asignatura MN1135 Business Data Science del programa de Management. No es un modelo de lenguaje ni una red neuronal profunda: es un Support Vector Regressor (SVR) de scikit-learn 1.6.1 serializado con joblib que estima el precio de un portatil a partir de nueve especificaciones tecnicas (marca, tipo, familia de CPU, RAM, HDD, peso, densidad de pixeles, pantalla tactil y panel IPS).
+`telepaties/laptop-price-prediction-model` es un modelo de regresión tabular basado en Support Vector Regressor (SVR) de scikit-learn 1.6.1, publicado por el usuario telepaties (Daniel Lee, estudiante del programa de Management) como proyecto final de la asignatura MN1135 Business Data Science. Su objetivo es estimar el precio de un portátil a partir de nueve especificaciones: marca, tipo de equipo, familia de procesador, RAM, disco duro, peso, densidad de píxeles de la pantalla y la presencia de pantalla táctil y panel IPS.
 
-El objetivo declarado es servir de herramienta de comprobacion de precios para minoristas, marketplaces y compradores: dada una ficha de producto, el modelo devuelve una estimacion de precio de referencia en la unidad monetaria del dataset original (INR, segun la fuente Kaggle de la que parece derivar). La salida es la mediana condicional del precio para esas especificaciones, no un intervalo de confianza.
+No es un modelo de lenguaje ni una red neuronal profunda: es un artefacto de machine learning clásico empaquetado con joblib, pensado para integrarse en una aplicación que convierta la predicción en una estimación de precio de referencia. El target se almacena en escala logarítmica natural, de modo que el precio real se obtiene aplicando `exp()` a la salida. El conjunto de datos procede, según el autor, de una versión procesada del dataset público de Kaggle "Laptop Price Prediction using specifications" (Arnab Chaki), con precios expresados en INR.
 
-Su relevancia es limitada fuera del ambito academico: el repositorio tiene 0 descargas y 0 likes, el tamano es de 0.0 GB, no se declara licencia y el modelo se entrena sobre 1.271 filas tras eliminar duplicados. Es util como ejemplo reproducible de pipeline de regresion tabular (one-hot encoding, StandardScaler, tuning con validacion cruzada de 5 folds y evaluacion unica sobre test), pero no como componente de produccion a gran escala.
+El interés del modelo es acotado: es un ejemplo docente de flujo completo de regresión tabular (selección de algoritmo con protocolo fijado antes de ver resultados, tuning con validación cruzada de 5 folds solo sobre entrenamiento y evaluación única sobre test), no una herramienta lista para producción. El repositorio ocupa 0.0 GB, no tiene descargas registradas y la licencia no está declarada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Support Vector Regressor (SVR) con kernel RBF, scikit-learn 1.6.1 |
-| Parametros totales | no disponible (modelo no neuronal; el numero de vectores de soporte no se declara) |
+| Arquitectura | Support Vector Regressor (SVR) de scikit-learn 1.6.1 sobre 23 columnas tras preprocesamiento |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular de 23 columnas tras preprocesado) |
-| Tipos de cuantizacion | no aplica (pesos joblib en coma flotante) |
-| Idiomas soportados | no disponible (entrada tabular; las categorias estan en ingles: `Apple`, `Ultrabook`, `Intel Core i5`, etc.) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no disponible; el artefacto se distribuye en joblib con StandardScaler y one-hot encoding |
+| Idiomas soportados | no aplica al modelo; la model card está en indonesio e inglés (tags `id`, `en`) |
 | Licencia | no disponible |
-| Formato de pesos | joblib (`model_harga_laptop.joblib`, `scaler.joblib`, `feature_names.joblib`, `metadata.joblib`) |
+| Formato de pesos | joblib (scikit-learn), acompañado de `feature_names.joblib` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un SVR con kernel RBF y hiperparametros `{'kernel': 'rbf', 'gamma': 0.1, 'epsilon': 0.05, 'C': 1}`, seleccionados mediante 5-fold cross-validation exclusivamente sobre el conjunto de entrenamiento. El preprocesado encadena tres pasos: agrupacion de niveles categoricos raros (menos de 10 filas de entrenamiento) en la categoria `Other`, one-hot encoding de las variables categoricas tomando el nivel mas frecuente como referencia, y estandarizacion de las columnas numericas con `StandardScaler`. El resultado son 23 columnas de entrada cuyo orden se persiste en `feature_names.joblib`.
+El modelo es un SVR de scikit-learn entrenado sobre un pipeline de preprocesamiento que incluye: agrupación de niveles categóricos raros (menos de 10 filas de entrenamiento) en la categoría `Other`, codificación one-hot de las variables categóricas (tomando el nivel más frecuente como referencia) y estandarización de las columnas numéricas con StandardScaler. El resultado son 23 columnas de entrada en el orden guardado en `feature_names.joblib`.
 
-Los datos provienen de `DATA_SET_LAPTOP_PRICE_PREDICTION.csv`: 1.273 filas brutas que quedan en 1.271 tras eliminar 2 duplicados, con 9 features y 1 target. La model card indica que el fichero no incluye metadatos de origen y que, por nombre de columnas, numero de filas y rango de precios, parece una derivacion del dataset publico de Kaggle "Laptop Price Prediction using specifications" de Arnab Chaki, con precios en INR. El target se almacena en logaritmo natural, de modo que la prediccion debe invertirse con `exp()`. La particion es 80:20 (1.016 de entrenamiento, 255 de test) con `random_state=42` y estratificacion por deciles de precio. No se menciona RLHF, DPO ni ningun tipo de ajuste por preferencias, algo esperable en un modelo de regresion tabular.
+El dataset de partida contiene 1.273 filas brutas, reducidas a 1.271 tras eliminar 2 duplicados, con 9 características de entrada y 1 variable objetivo (`Price` en escala logarítmica natural). La partición es 80:20 (1.016 filas de entrenamiento y 255 de test), con `random_state=42` y estratificación por deciles de precio. El algoritmo (SVR) se seleccionó con un protocolo fijado antes de observar los resultados y se ajustó mediante validación cruzada de 5 folds únicamente sobre el conjunto de entrenamiento. No se menciona uso de RLHF, DPO ni técnicas de ajuste por preferencias, algo esperable en un modelo tabular.
 
 ## Capacidades
 
-- Regresion tabular: estima `ln(precio)` a partir de nueve campos de entrada y devuelve un valor numerico continuo.
-- Entrada con variables numericas (`Ram`, `Weight`, `Ppi`, `HDD`), binarias (`TouchScreen`, `Ips`) y categoricas (`Company` con 19 niveles, `TypeName` con 6, `Cpu_brand` con 5).
-- Tratamiento explicito de categorias no vistas en entrenamiento mediante la regla de nivel raro → `Other`, lo que evita fallos en inferencia con marcas o tipos poco frecuentes.
-- Preprocesado reproducible: el escalador y el orden de columnas se distribuyen como artefactos separados, lo que permite reconstruir exactamente la matriz de entrada.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto: es exclusivamente un regresor numerico.
-- No tiene capacidades multilingues en el sentido de NLP; las etiquetas de categoria estan fijadas en ingles.
+- Regresión tabular: predice el logaritmo natural del precio de un portátil a partir de nueve especificaciones.
+- Entrada numérica: RAM (2-64 GB en entrenamiento), peso (0,69-4,7 kg), densidad de píxeles (90,58-352,47 ppi) y HDD (0-2000 GB, con 0 indicando ausencia de disco duro).
+- Entrada binaria: pantalla táctil y panel IPS (0/1).
+- Entrada categórica: marca (19 niveles), tipo de portátil (6 niveles) y familia de procesador (5 niveles).
+- Salida interpretable: el valor devuelto corresponde a la mediana de precio estimada para esas especificaciones, no a un precio exacto.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
+- No dispone de modo de razonamiento ni de procesamiento de visión, audio o texto libre.
 
 ## Casos de uso
 
-- Comprobacion de precios en marketplaces: dado un listado nuevo con marca, CPU, RAM y peso, el modelo devuelve un precio de referencia en INR y permite marcar anuncios con desviaciones superiores al 17,70 % (MAPE de test) para revision manual.
-- Soporte a compradores: una aplicacion web (el autor menciona una demo en Hugging Face Spaces) puede mostrar al usuario si una oferta esta por encima o por debajo de la mediana estimada para esas especificaciones.
-- Analisis de surtido para minoristas: estimar el precio implicito de configuraciones hipoteticas (por ejemplo, subir de 8 a 16 GB de RAM) manteniendo el resto de variables fijas, para estudiar elasticidades aproximadas.
-- Deteccion de anomalias en catalogos: comparar el precio publicado de cada SKU con la prediccion del modelo y priorizar la revision de aquellos con residual elevado.
-- Docencia y prototipado de pipelines tabulares: sirve como referencia completa de un flujo con one-hot encoding, escalado, tuning por validacion cruzada y evaluacion con intervalos bootstrap.
-- Integracion en un backend de precios: el modelo y el escalador se cargan con `joblib` y `huggingface_hub`, por lo que puede exponerse como endpoint ligero (por ejemplo, FastAPI) sin dependencias de GPU.
+- Verificación de precios en marketplaces: un vendedor introduce las especificaciones de un anuncio nuevo y el modelo devuelve una estimación de referencia para detectar listados anómalamente caros o baratos antes de publicarlos.
+- Asesoramiento al comprador: una aplicación compara el precio ofertado de un portátil con la predicción del modelo y señala si la oferta está por encima o por debajo del rango esperado para esas especificaciones.
+- Análisis de catálogo para minoristas: dado un inventario de portátiles con sus fichas técnicas, el modelo permite estimar el precio esperado de cada configuración y detectar inconsistencias en la política de precios.
+- Valoración de equipos de segunda mano: para portátiles usados con especificaciones conocidas, el modelo ofrece una referencia objetiva que complementa la tasación manual.
+- Segmentación de producto: agrupando las predicciones por marca, tipo y familia de procesador se pueden identificar segmentos con precios esperados sistemáticamente altos o bajos.
+- Docencia y prototipado de pipelines tabulares: sirve como ejemplo reproducible de un flujo completo con selección de algoritmo, validación cruzada y evaluación única en test, útil en cursos de ciencia de datos aplicada a negocio.
+- Integración en un formulario web de estimación: al ser un artefacto joblib pequeño, puede cargarse en un backend Python y exponerse como endpoint que reciba los nueve campos y devuelva `exp(predicción)`.
 
 ## Benchmarks y rendimiento
 
-Resultados calculados una unica vez sobre las 255 filas de test no usadas en entrenamiento ni en tuning:
-
-| Metrica | Escala log (ln precio) | Unidad de precio (INR) |
-|---|---|---|
-| MAE | 0,1720 | 10.312 |
-| MSE | 0,05060 | 220.404.905 |
-| RMSE | 0,2249 | 14.846 |
-| R² | 0,8662 | 0,8178 |
-| MAPE | no disponible | 17,70 % |
-
-- Intervalo de confianza al 95 % (bootstrap) para RMSE en escala log: [0,2036; 0,2456]; para R² en escala log: [0,8297; 0,8945].
-- El intervalo de prediccion del 80 % derivado de residuales out-of-fold de entrenamiento contiene el precio real en el 82,0 % de los portatiles de test.
-- Mejor puntuacion de validacion cruzada durante el tuning (RMSE en escala log): 0,2450 (± 0,0182).
-
-No se han publicado comparaciones con otros modelos (lineales, gradient boosting, random forest) en la informacion disponible.
+La model card incluye una tabla de métricas calculada una sola vez sobre los 255 portátiles de test, con columnas para la escala logarítmica y para la unidad de precio (INR), pero los valores concretos no están disponibles en la información proporcionada. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es un SVR serializado con joblib y se ejecuta en CPU.
-- GPU recomendadas: ninguna. Cualquier CPU moderna es suficiente para inferencia sobre una fila.
-- Cabe en cualquier equipo consumer: el repositorio ocupa 0.0 GB y los artefactos (`model_harga_laptop.joblib`, `scaler.joblib`, `feature_names.joblib`, `metadata.joblib`) son ficheros pequenos.
-- Opciones de despliegue: script Python con `joblib` + `pandas` + `numpy` + `scikit-learn==1.6.1`; exposicion como API con FastAPI o Flask; integracion en un Hugging Face Space. No aplican vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del modelo (prediccion sobre una fila de 23 columnas) cabe esperar latencias de milisegundos en CPU, aunque no se aporta ninguna medicion.
+- El artefacto es un modelo SVR de scikit-learn con 1.016 filas de entrenamiento y 23 columnas: el tamaño en memoria es del orden de kilobytes o pocos megabytes, muy por debajo de cualquier umbral de VRAM relevante.
+- No requiere GPU: la inferencia se ejecuta en CPU con scikit-learn y joblib.
+- Cabe en cualquier equipo, incluidos portátiles de gama baja y entornos contenedorizados con recursos mínimos.
+- Despliegue recomendado: servicio Python (Flask, FastAPI) que cargue el joblib, o integración directa en un notebook o script. No aplican vLLM, llama.cpp, Ollama ni TGI, que son herramientas para modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; para un SVR de este tamaño se espera una inferencia por petición en el orden de milisegundos en CPU, aunque no hay medición publicada.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones publicadas con alternativas en la informacion proporcionada. Como referencia cualitativa, la model card describe un unico algoritmo seleccionado por protocolo previo (SVR), sin tabla comparativa frente a otros regresores.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `telepaties/laptop-price-prediction-model` | no disponible (SVR) | no aplica | R² 0,8662 (log), MAPE 17,70 % | no disponible | Hugging Face |
-| Alternativas de regresion tabular (p. ej. gradient boosting) | no disponible | no aplica | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (regresión tabular de precios de portátiles) con los que contrastar parámetros, contexto, rendimiento, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ambito muy restringido: solo predice precios de portatiles con las nueve variables del dataset; no generaliza a otras categorias de producto ni a otras monedas sin recalibracion.
-- El target esta en INR y en escala logaritmica; cualquier uso en otra divisa exige conversion y validacion adicional.
-- Conjunto de datos pequeno (1.271 filas tras deduplicar) y de origen incierto: la model card reconoce que el fichero no incluye metadatos y que la atribucion al dataset de Kaggle es una inferencia por nombres de columna y rangos.
-- MAPE del 17,70 % y RMSE de 14.846 INR implican errores absolutos considerables en portatiles de gama alta; el intervalo del 80 % solo cubre el 82,0 % de los casos de test, por lo que existe un riesgo no despreciable de infraestimar o sobreestimar.
-- Sesgo potencial por la composicion del dataset: 19 marcas y 6 tipos con niveles raros agrupados en `Other`, lo que puede degradar la prediccion para fabricantes poco representados.
-- Licencia no declarada: no hay autorizacion explicita para uso comercial; conviene contactar con el autor antes de integrarlo en un producto.
-- Sin soporte de idiomas ni de texto libre: las categorias deben enviarse con las etiquetas exactas del entrenamiento (`Apple`, `Ultrabook`, `Intel Core i5`, etc.).
-- Dependencia estricta de `scikit-learn==1.6.1` para deserializar los artefactos joblib; versiones distintas pueden romper la carga.
-- No es un modelo de lenguaje: no genera explicaciones, no admite tool calling y no debe presentarse como asistente conversacional.
-- Riesgo de alucinacion no aplica en el sentido de NLP, pero si de extrapolacion: entradas fuera de los rangos de entrenamiento (RAM 2-64 GB, peso 0,69-4,7 kg, PPI 90,58-352,47, HDD 0-2.000 GB) producen predicciones sin garantia.
+- El modelo solo es válido dentro del dominio del dataset: portátiles con RAM entre 2 y 64 GB, peso entre 0,69 y 4,7 kg, ppi entre 90,58 y 352,47 y HDD de hasta 2000 GB. Fuera de esos rangos la predicción no es fiable.
+- Las categorías de marca, tipo y procesador están limitadas a los niveles vistos en entrenamiento (19, 6 y 5 respectivamente); niveles nuevos se agruparían en `Other` o no estarían soportados.
+- La salida es una estimación de referencia (mediana), no un precio exacto; el autor lo advierte explícitamente.
+- El dataset tiene 1.271 filas tras deduplicación, un tamaño reducido que limita la generalización y aumenta el riesgo de sobreajuste a la distribución concreta de precios en INR del mercado de origen.
+- La licencia no está declarada, por lo que no se puede asumir permiso para uso comercial sin consultar al autor.
+- La procedencia exacta del fichero de datos no está documentada en la model card; el autor infiere que deriva del dataset de Kaggle de Arnab Chaki, pero no lo confirma con metadatos.
+- No hay información sobre sesgos por marca o tipo de equipo, ni sobre el impacto de precios no representativos en la escala logarítmica.
+- Al ser un artefacto joblib, la carga implica ejecutar código serializado: conviene verificar la integridad del fichero antes de desplegarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/telepaties/laptop-price-prediction-model
-- Dataset de origen probable (Kaggle, Arnab Chaki): https://www.kaggle.com/datasets/arnabchaki/laptop-price-prediction
-- Aplicacion web mencionada en la model card: alojada en Hugging Face (URL exacta no disponible en la informacion proporcionada)
-- Repositorio de codigo, paper o blog: no disponible
+- Hugging Face: https://huggingface.co/telepaties/laptop-price-prediction-model
+- Dataset de origen inferido (Kaggle, Arnab Chaki): https://www.kaggle.com/datasets/arnabchaki/laptop-price-prediction

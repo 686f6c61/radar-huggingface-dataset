@@ -2,91 +2,98 @@
 
 ## Resumen
 
-Zamba2-VL-7B-GGUF es la conversión a formato GGUF del modelo multimodal Zamba2-VL-7B desarrollado por Zyphra, publicada por el usuario 1bit-MONSTER. Combina un modelo de lenguaje Zamba2 (arquitectura híbrida Mamba2-transformer) con una torre de visión basada en Qwen2.5-VL, lo que permite procesar tanto texto como imágenes en un único modelo de aproximadamente 11.000 millones de parámetros totales. El repositorio incluye dos ficheros: el modelo de lenguaje cuantizado en Q8_0 y la torre de visión en F16.
+Zamba2-VL-7B-GGUF es la conversión a formato GGUF del modelo multimodal Zamba2-VL-7B desarrollado por Zyphra, publicada por el usuario 1bit-MONSTER. Combina el modelo de lenguaje híbrido Zamba2 de 7B parámetros con una torre de visión basada en Qwen2.5-VL, lo que permite procesar tanto texto como imágenes en un único modelo conversacional.
 
-La relevancia de esta ficha radica en que ofrece una ruta de despliegue en formato GGUF para un modelo que originalmente se distribuye en safetensors, lo que facilita su ejecución en entornos con llama.cpp y motores compatibles. La conversión es propia del autor e incluye una plantilla de chat que replica el comportamiento de Zyphra para la inserción de imágenes. La licencia Apache 2.0 se hereda del modelo base.
+La relevancia de esta ficha radica en que facilita el despliegue local del modelo original mediante llama.cpp y el motor 1bit, con cuantización Q8_0 para el modelo de lenguaje y F16 para la torre de visión. El repositorio incluye un chat template que replica el formato de Zyphra para la inserción de imágenes.
 
-No obstante, la model card documenta limitaciones importantes en el motor propietario del autor: en la versión 1bit OS v2026.49-rc1 la GPU HRX no puede servir esta arquitectura (error de cómputo por un nodo de copia de estado no soportado), y las peticiones con imágenes abortan en la torre de visión en esa misma GPU. El texto funciona sin problemas y las imágenes funcionan en la ruta de CPU.
+El modelo base tiene 10.977.109.328 parámetros totales según los metadatos del Hub y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba2-transformer (Zamba2) con torre de visión Qwen2.5-VL |
-| Parametros totales | 10.977.109.328 (aprox. 11B) |
+| Arquitectura | Híbrida Zamba2 (transformer + SSM/Mamba2) con torre de visión Qwen2.5-VL |
+| Parametros totales | 10.977.109.328 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q8_0 (modelo de lenguaje), F16 (torre de visión) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q8_0 y mmproj F16) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Zamba2-VL-7B de Zyphra emplea una arquitectura híbrida que combina capas Mamba2 (modelos de espacio de estados) con capas de atención transformer, un diseño orientado a reducir el coste computacional en secuencias largas manteniendo la capacidad de atención global. Sobre el modelo de lenguaje se acopla una torre de visión derivada de Qwen2.5-VL, que proyecta las representaciones visuales al espacio de embeddings del modelo lingüístico.
+El modelo combina el bloque híbrido de Zamba2, que alterna capas de atención con capas de espacio de estados (Mamba2), con una torre de visión derivada de Qwen2.5-VL. Esta combinación permite procesar entradas multimodales (texto e imagen) manteniendo la eficiencia computacional característica de las arquitecturas híbridas SSM-transformer en secuencias largas.
 
-La model card de esta conversión no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La información disponible se limita al proceso de conversión: el autor desarrolló su propio convertidor (referenciado en los PRs #16 y #17 de su fork de llama.cpp) e incluyó una plantilla de chat que coloca las imágenes de la misma forma que el modelo original de Zyphra. La validación reportada compara los embeddings de visión contra transformers, con una similitud coseno por token de 0,99989 en CPU y 0,99944 en Vulkan.
+La conversión a GGUF ha sido realizada por el proyecto 1bit engine mediante un conversor propio integrado en su fork de llama.cpp (PRs #16 y #17), que incluye un chat template que coloca las imágenes siguiendo el esquema de Zyphra. La validación reportada muestra una similitud coseno por token de 0.99989 en CPU y 0.99944 en Vulkan frente a la implementación de transformers. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno.
-- Comprensión de imágenes: descripción de contenido visual, incluyendo formas, colores y texto presente en la imagen.
-- Procesamiento conjunto de texto e imagen en una sola petición mediante la plantilla de chat integrada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (thinking): no disponible en la información proporcionada.
-- Capacidades de audio: no disponible.
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes: descripción de contenido visual, lectura de texto en imágenes y localización de elementos.
+- Razonamiento multimodal combinando contexto visual y textual.
+- Capacidad de procesar imágenes sintéticas con formas geométricas y texto (validado con una imagen de prueba con un cuadrado rojo, un círculo azul y el texto "HELLO 42").
+- Soporte de chat template embebido compatible con llama.cpp mediante la opción `--jinja`.
+- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
+- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Descripción automática de imágenes: el modelo puede recibir una imagen y generar una descripción textual detallada, como demuestra la validación con una imagen sintética que contiene formas geométricas y texto. Adecuado para tareas de alt-text o catalogación.
-- Extracción de texto en imágenes (OCR descriptivo): la validación muestra que el modelo lee y transcribe texto presente en la imagen ("HELLO 42"), lo que permite usarlo en pipelines de digitalización de documentos o capturas.
-- Asistentes conversacionales multimodales: gracias a la plantilla de chat integrada y al soporte multi-turno, puede emplearse en interfaces donde el usuario adjunta imágenes y formula preguntas de seguimiento.
-- Prototipado e investigación en arquitecturas híbridas: al estar en GGUF, permite a investigadores experimentar con un modelo Mamba2-transformer multimodal en hardware de consumo sin necesidad de infraestructura de servidores.
-- Despliegue en CPU para tareas con imágenes: dado que la ruta de CPU funciona correctamente para visión según la model card, es viable en entornos sin GPU dedicada para procesamiento por lotes de imágenes.
-- Evaluación comparativa de conversiones GGUF: útil para desarrolladores que necesitan medir la fidelidad de la cuantización Q8_0 frente al modelo original en safetensors, con métricas de similitud de embeddings ya reportadas.
+- Descripción automática de imágenes en local: el modelo puede generar descripciones detalladas de capturas, diagramas o fotografías ejecutándose en CPU o GPU sin depender de servicios en la nube, gracias a la cuantización Q8_0.
+- Extracción de texto de imágenes (OCR asistido): útil para digitalizar documentos escaneados o capturas de pantalla, combinando la torre de visión con el modelo de lenguaje para devolver texto estructurado.
+- Asistentes conversacionales multimodales en escritorio: integrable en aplicaciones de chat local mediante llama.cpp, permitiendo conversaciones multi-turno donde el usuario adjunta imágenes.
+- Moderación y análisis de contenido visual: clasificación y descripción de imágenes en pipelines internos donde no se permite enviar datos a APIs externas.
+- Accesibilidad: generación de descripciones alternativas para imágenes en herramientas de lectura de pantalla, ejecutándose en hardware de consumo.
+- Prototipado de agentes visuales: base para experimentos de razonamiento sobre imágenes en investigación, con la ventaja de ser desplegable en una única máquina.
+- Evaluación comparativa de arquitecturas híbridas: útil para investigadores que quieran medir el comportamiento de Zamba2 frente a transformers puros en tareas de visión-lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de validación de la conversión: similitud coseno por token de 0,99989 (CPU) y 0,99944 (Vulkan) en los embeddings de visión frente a transformers, y una prueba cualitativa de descripción de una imagen sintética.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La única métrica reportada es la validación de embeddings de visión frente a transformers: similitud coseno por token de 0.99989 en CPU y 0.99944 en Vulkan.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 13,0 GB; el fichero de lenguaje en Q8_0 ronda los 11-12 GB y la torre de visión F16 añade aproximadamente 1 GB. Se necesita al menos 13-14 GB de memoria para cargar ambos ficheros.
-- GPU recomendadas: A100, H100 o RTX 4090 (24 GB) para la ruta GPU. La GPU HRX del motor 1bit OS v2026.49-rc1 no es compatible con esta arquitectura.
-- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más (RTX 4080, RTX 4090, RTX 3090). En tarjetas de 12 GB no cabe la cuantización Q8_0 completa con la torre de visión.
-- Opciones de despliegue: motor 1bit (`1bit serve`), llama.cpp (fork del autor) con `--jinja` para usar la plantilla de chat embebida. Otras opciones como vLLM, Ollama o TGI no están documentadas para esta conversión.
-- Latencia y throughput: no disponible. La model card no reporta mediciones de velocidad; solo indica que `llama-bench` se ejecuta correctamente en la GPU HRX pese al error de cómputo en peticiones.
+- VRAM estimada para inferencia: el repositorio ocupa 13.0 GB en total (Q8_0 del modelo de lenguaje + F16 de la torre de visión). En Q8_0 se puede estimar un uso de VRAM en torno a 8-11 GB para el modelo de lenguaje más la torre de visión en F16.
+- GPU recomendadas: no se especifican oficialmente. Por tamaño, cabría en GPUs con 12-16 GB de VRAM o más (RTX 3090, RTX 4090, A100, H100).
+- Cabe en consumer GPU: sí, previsiblemente en RTX 4080/4090 (16-24 GB) y GPUs con 12 GB o más, dependiendo del backend.
+- Opciones de despliegue: 1bit engine (`1bit serve -m Zamba2-VL-7B-Q8_0.gguf --mmproj mmproj-Zamba2-VL-7B-F16.gguf --device hrx`), llama.cpp (fork de 1bit-MONSTER) con `--jinja`, y enrutado CPU (`--device cpu`) para imágenes.
+- Advertencia de backend: en 1bit OS v2026.49-rc1 la GPU HRX no puede servir esta arquitectura (error de nodo de copia de estado no soportado, engine#3491); las peticiones de imagen abortan en la torre de visión en HRX (engine#3549) y funcionan en CPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| Zamba2-VL-7B-GGUF (este) | ~11B | no disponible | Sí (Qwen2.5-VL) | Apache 2.0 | GGUF |
-| Zyphra/Zamba2-VL-7B (base) | ~11B | no disponible | Sí (Qwen2.5-VL) | Apache 2.0 | safetensors |
-| Qwen2.5-VL-7B | ~8B | no disponible | Sí | Apache 2.0 | safetensors, GGUF |
+| Zamba2-VL-7B-GGUF (este) | 10.977.109.328 | no disponible | Sí (Qwen2.5-VL) | Apache 2.0 | GGUF |
+| Zyphra/Zamba2-VL-7B (base) | 10.977.109.328 | no disponible | Sí (Qwen2.5-VL) | Apache 2.0 | safetensors |
+| Qwen2.5-VL-7B | no disponible en la informacion | no disponible | Sí | no disponible en la informacion | safetensors / GGUF |
+| Llama-3.2-11B-Vision | no disponible en la informacion | no disponible | Sí | no disponible en la informacion | safetensors / GGUF |
 
-La comparación con otros modelos multimodales de tamaño similar no puede completarse con datos de rendimiento porque no se han publicado benchmarks en la información disponible. La diferencia principal frente al modelo base es el formato de pesos (GGUF frente a safetensors) y la inclusión de una plantilla de chat compatible con llama.cpp.
+Nota: los datos de los modelos comparables no están presentes en la información proporcionada; se indican como no disponibles para no inventar cifras.
 
 ## Limitaciones y advertencias
 
-- En 1bit OS v2026.49-rc1, la GPU HRX no puede servir esta arquitectura: todas las peticiones devuelven "Compute error" por un nodo de copia de estado no soportado (engine#3491). El problema se midió el 2026-11-27 sobre ficheros Zamba2-2.7B/7B-Instruct.
-- Las peticiones con imágenes abortan en la torre de visión en la GPU HRX (engine#3549). Las imágenes solo funcionan en la ruta de CPU (`--device cpu`).
-- La cuantización Q8_0 introduce una pérdida mínima pero no nula respecto al modelo original; la similitud coseno reportada es de 0,99989 en CPU.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgo de alucinación específico de esta conversión.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones de Zyphra/Zamba2-VL-7B.
-- El repositorio tiene 0 likes y 1200 descargas, lo que sugiere una validación comunitaria limitada.
-- La conversión es obra de un tercero (1bit-MONSTER) y no está respaldada oficialmente por Zyphra.
+- La GPU HRX del motor 1bit no puede servir la arquitectura Zamba2 en la versión v2026.49-rc1 (error de nodo de copia de estado no soportado); las imágenes fallan en HRX y solo funcionan en la ruta CPU.
+- El modelo es una conversión de terceros (1bit-MONSTER), no la versión oficial de Zyphra; conviene validar el comportamiento frente al modelo original.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo en la documentación disponible.
+- La licencia Apache 2.0 permite uso comercial, pero hereda las condiciones del modelo base Zyphra/Zamba2-VL-7B.
+- La torre de visión se distribuye en F16, lo que incrementa el uso de memoria y disco respecto a cuantizaciones más agresivas.
+- No existe una referencia de precisión completa (full-precision) para validar el número same-top-1 del GGUF, según la propia auditoría del publicador (engine#3723).
+- No hay ruta Loom para el bloque híbrido Zamba2 en el pin actual del motor 1bit (seguimiento en engine#3741).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Zamba2-VL-7B-GGUF
 - Modelo base: https://huggingface.co/Zyphra/Zamba2-VL-7B
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Fork de llama.cpp del autor: https://github.com/1bit-MONSTER/llama.cpp
-- PR del convertidor: https://github.com/1bit-MONSTER/llama.cpp/pull/16
-- PR del convertidor: https://github.com/1bit-MONSTER/llama.cpp/pull/17
-- Issue del error de cómputo en GPU HRX: https://github.com/1bit-MONSTER/engine/issues/3491
-- Issue del fallo de visión en GPU HRX: https://github.com/1bit-MONSTER/engine/issues/3549
-- PR de corrección del nodo de copia de estado: https://github.com/1bit-MONSTER/llama.cpp/pull/510
+- Proyecto 1bit engine: https://github.com/1bit-MONSTER/engine
+- Fork de llama.cpp: https://github.com/1bit-MONSTER/llama.cpp
+- Conversor (PR #16): https://github.com/1bit-MONSTER/llama.cpp/pull/16
+- Conversor (PR #17): https://github.com/1bit-MONSTER/llama.cpp/pull/17
+- Issue engine#3491 (error HRX): https://github.com/1bit-MONSTER/engine/issues/3491
+- Issue engine#3549 (imagen en HRX): https://github.com/1bit-MONSTER/engine/issues/3549
+- Issue engine#3723 (auditoría de publicación): https://github.com/1bit-MONSTER/engine/issues/3723
+- Issue engine#3741 (port Loom Zamba2): https://github.com/1bit-MONSTER/engine/issues/3741
+- PR llama.cpp#510 (fix relacionado): https://github.com/1bit-MONSTER/llama.cpp/pull/510
+- Familia Zyphra en 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families

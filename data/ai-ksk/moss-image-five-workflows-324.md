@@ -2,80 +2,89 @@
 
 ## Resumen
 
-`AI-KSK/moss-image-five-workflows-324` no es un modelo de pesos, sino una coleccion de cinco flujos de trabajo (workflows) en formato JSON para ComfyUI orientados a la generacion de imagenes con la familia de modelos MOSS Image. El repositorio agrupa 70 nodos en total, incluyendo cinco notas explicativas, y cubre escenarios como control de color mediante LoRA, comparacion de presets de muestreo (50/8/4 pasos), comparacion Base frente a SFT, entrada de layout estructurado en JSON y un flujo basico de texto-a-imagen con el modelo SFT.
+`AI-KSK/moss-image-five-workflows-324` no es un modelo de pesos, sino una coleccion de cinco flujos de trabajo (workflows) en formato JSON para ComfyUI, publicada por el usuario AI-KSK como episodio 324 de su serie. Los grafos estan construidos sobre la familia de modelos de imagen FLUX y sus variantes MOSS referenciadas por nombre de fichero, que son pesos de terceros no redistribuidos en este repositorio. El repositorio ocupa 0.0 GB porque solo contiene los JSON de los grafos y cinco imagenes de portada.
 
-El contenido esta pensado para usuarios de ComfyUI que ya dispongan de los pesos de MOSS Image y quieran reproducir configuraciones concretas de inferencia. Los grafos utilizan entradas latentes vacias (`EmptyFlux2LatentImage`) en lugar de nodos `LoadImage`, de modo que no requieren imagen de referencia. Los loaders comunes apuntan a `moss_image_sft_int8_convrot.safetensors`, `qwen3.5_9b_bf16.safetensors` (tipo CLIP `moss_image`) y `flux2-vae.safetensors`.
+La coleccion cubre cinco rutas distintas: control de color mediante LoRA, comparativa de tres presets de aceleracion (50 pasos, 8 pasos DMD y 4 pasos Turbo), comparativa Base frente a SFT, entrada de layout estructurado en JSON y un flujo SFT sencillo de texto a imagen. En total suman 70 nodos, incluidos cinco nodos de notas, con un desglose dominado por `CLIPTextEncode` (11), `KSampler` (8), `VAEDecode` (8), `SaveImage` (8), `UNETLoader` (6) y `SkipLayerGuidanceDiTSimple` (6).
 
-Es relevante ahora porque documenta configuraciones concretas de la familia MOSS Image sobre una arquitectura compatible con Flux2, pero conviene subrayar que el autor no aporta mediciones de rendimiento, URLs verificadas de descarga de pesos, ni licencias de los mismos. El propio README advierte que las portadas son material promocional y no resultados de inferencia verificados.
+Su relevancia es practica: sirve como referencia reproducible de configuraciones reales de ComfyUI para modelos de imagen FLUX/MOSS, incluyendo los ajustes que el autor dejo tal cual tras sus pruebas, en lugar de una version "limpia" reconstruida. No aporta pesos ni entrenamiento propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los workflows apuntan a pesos MOSS Image compatibles con Flux2 y encoder Qwen3.5 9B) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (segun nombres de fichero `*_int8_convrot.safetensors`); bf16 para el encoder de texto |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (referenciados, no incluidos: el repo pesa 0.0 GB) |
+| Arquitectura | No disponible (coleccion de grafos ComfyUI sobre modelos de imagen FLUX/MOSS de terceros) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian ficheros int8 y bf16 de terceros) |
+| Idiomas soportados | Ingles y chino (segun tags de la model card) |
+| Licencia | Apache-2.0 (contenido del repositorio: grafos y notas) |
+| Formato de pesos | No aplica: el repositorio no contiene pesos; solo JSON de workflows e imagenes PNG |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre la arquitectura del modelo subyacente MOSS Image ni sobre su proceso de entrenamiento. Los nombres de fichero referenciados en los workflows (`moss_image_sft_int8_convrot.safetensors`, `moss_image_base_int8_convrot.safetensors`) sugieren variantes Base y SFT, con cuantizacion int8 y un esquema de rotacion de canales ("convrot"), pero el autor no documenta detalles tecnicos ni procedencia.
+El repositorio no entrena ni publica ningun modelo. Lo que contiene son cinco grafos de ComfyUI construidos sobre la familia FLUX de modelos de imagen, con pesos de terceros referenciados por nombre exacto de fichero: `MOSS_DMD_8STEP_QKV_FORGE_FIX.safetensors`, `flux2-vae.safetensors`, `moss_image_base_int8_convrot.safetensors`, `moss_image_color_depth_control.safetensors`, `moss_image_sft_4step_v2.0.safetensors`, `moss_image_sft_int8_convrot.safetensors` y `qwen3.5_9b_bf16.safetensors`. El autor declara explicitamente que no ha entrenado esos modelos ni redistribuye sus pesos, y que su aportacion es el cableado de nodos, los ajustes y el registro de lo que fallo.
 
-Los grafos emplean nodos propios de un pipeline tipo Flux2: `EmptyFlux2LatentImage` para el latente vacio, `SkipLayerGuidanceDiTSimple` (SLG) como guia de capas, y un encoder de texto Qwen3.5 9B en bf16 con tipo CLIP `moss_image`. Se incluyen LoRAs adicionales para control de color/profundidad, aceleracion DMD a 8 pasos y una variante Turbo a 4 pasos, pero no se aportan datos sobre el entrenamiento de estas LoRAs ni sobre su procedencia oficial.
+La estructura de los grafos incluye tres nodos cargadores de LoRA (para intercambiar adaptadores sin recablear), seis `UNETLoader`, seis `SkipLayerGuidanceDiTSimple` y ocho `KSampler`/`VAEDecode`/`SaveImage`. Los cinco ficheros JSON tienen 12, 20, 16, 11 y 11 nodos respectivamente. No hay innovaciones tecnicas propias declaradas mas alla del uso de decodificacion acelerada DMD (8 pasos) y Turbo (4 pasos) frente al flujo base de 50 pasos.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a 1024x1024 con batch size 1 mediante el modelo MOSS Image SFT.
-- Control de color y profundidad mediante LoRA insertada antes del nodo SLG (flujo 01).
-- Muestreo acelerado con presets de 50 pasos, 8 pasos (DMD) y 4 pasos (Turbo) en configuraciones comparables (flujo 02).
-- Comparacion lado a lado de variantes Base y SFT compartiendo condicionamiento de texto, latente y VAE (flujo 03).
-- Entrada de layout estructurado mediante cadena JSON con `bbox_coord_space=abs_centralized` y `bbox_format=yxyx` en el nodo de encoding de texto (flujo 04).
-- Punto de partida simple de texto-a-imagen con 50 pasos y CFG 3 usando el modelo SFT (flujo 05).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio.
+- Generacion de imagenes texto a imagen (PNG como salida) mediante grafos ComfyUI sobre modelos FLUX/MOSS.
+- Control de color y profundidad mediante LoRA (`moss_image_color_depth_control.safetensors`).
+- Comparativa de presets de aceleracion: 50 pasos base, 8 pasos DMD y 4 pasos Turbo en un mismo grafo.
+- Comparativa de calidad entre variantes Base y SFT con los mismos parametros.
+- Entrada de layout estructurado en JSON para control de composicion grafica y tipografica.
+- Flujo SFT de texto a imagen de 50 pasos pensado como punto de partida para principiantes.
+- Soporte de prompt en texto; no se declaran capacidades de tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de control de color: el flujo 01 permite cargar una LoRA de control de color/profundidad con `strength_model=0.8` e inspeccionar su efecto antes del nodo SLG, util para iterar sobre prompts de iluminacion y paleta.
-- Comparativa de velocidad frente a calidad: el flujo 02 comparte prompt y latente entre tres ramas (50 pasos/CFG 3, 8 pasos/CFG 1 con DMD, 4 pasos/CFG 1 con Turbo), lo que permite medir empiricamente el compromiso entre pasos y calidad en un mismo hardware.
-- Evaluacion Base frente a SFT: el flujo 03 ejecuta ambos modelos con arrays de sampler identicos (`[777, "fixed", 50, 3, "euler", "simple", 1]`) y condicionamiento compartido, adecuado para comparaciones controladas de calidad.
-- Generacion con layout estructurado: el flujo 04 permite enviar una peticion JSON con `summary` e `items` y coordenadas `yxyx` en espacio absoluto centralizado, util para composiciones con posicionamiento controlado de elementos textuales.
-- Punto de partida para nuevos usuarios de MOSS Image en ComfyUI: el flujo 05 ofrece una configuracion minima de texto-a-imagen a 50 pasos que sirve como plantilla base para experimentar.
-- Integracion en pipelines de ComfyUI existentes: los JSON conservan los bytes originales y pueden importarse directamente, lo que facilita incorporar estos grafos a entornos de prototipado visual ya montados.
+- Evaluacion de aceleracion de inferencia: el grafo de tres presets (50 pasos, 8 pasos DMD, 4 pasos Turbo) permite comparar calidad y tiempo de generacion sobre la misma semilla y prompt, util para decidir el compromiso calidad/latencia en produccion.
+- Ajuste de color y profundidad en imagenes generadas: el flujo con LoRA de control de color permite experimentar con iluminacion y paleta sin recablear el grafo, gracias al nodo cargador de LoRA dedicado.
+- Composicion grafica controlada por layout: el grafo de entrada JSON permite definir disposiciones estructuradas de texto e imagen, adecuado para portadas, carteles o maquetas donde la posicion importa.
+- Comparativa de modelos Base frente a SFT: el grafo de doble modelo con parametros identicos sirve para auditar diferencias de calidad entre checkpoints antes de fijar uno en un pipeline.
+- Punto de partida para nuevos usuarios de ComfyUI: el flujo SFT de 50 pasos con 11 nodos es una plantilla minima para aprender la cadena `UNETLoader` → `CLIPTextEncode` → `KSampler` → `VAEDecode` → `SaveImage`.
+- Reproduccion de experimentos documentados: los grafos conservan los ajustes originales de la ejecucion registrada, lo que permite reproducir exactamente lo que el autor ejecuto, incluidos los parametros incomodos.
+- Integracion en pipelines de generacion de imagen: al ser JSON exportados de ComfyUI, pueden cargarse mediante la API de ComfyUI o plataformas como RunningHub para ejecucion remota.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la coleccion no constituye un benchmark completado y que no aporta ratios de velocidad medidos, ranking de calidad ni mediciones de hardware.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no publica ningun benchmark de tiempo de pared, y que el tiempo de ejecucion depende de GPU, resolucion, numero de pasos y ajustes de offload, por lo que cualquier cifra sin esos parametros seria engañosa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los pesos se referencian en int8 (`*_int8_convrot.safetensors`) y el encoder de texto en bf16 (`qwen3.5_9b_bf16.safetensors`), pero no se aportan mediciones.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no verificada por el autor.
-- Opciones de despliegue: ComfyUI, con nodos MOSS loader/encoder, `EmptyFlux2LatentImage` y `SkipLayerGuidanceDiTSimple`. No se documentan alternativas como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende de los pesos FLUX/MOSS de terceros referenciados (incluidos ficheros int8 y bf16) y de la resolucion de salida.
+- GPU recomendadas: no disponible. La model card no especifica GPU concretas.
+- Cabe en GPU consumer: no disponible como dato declarado; el uso de variantes int8 y de presets de 4 y 8 pasos sugiere que el autor busca reducir requisitos, pero no se aportan cifras.
+- Opciones de despliegue: ComfyUI (build reciente) con los nodos personalizados que aparecen en los grafos; copias ejecutables en RunningHub enlazadas en la model card.
+- Latencia y throughput estimados: no disponibles; la model card declara que no publica benchmark de tiempo de pared.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos ni datos de rendimiento que permitan establecer una comparativa fiable.
+No disponible. El repositorio no es un modelo sino una coleccion de workflows, por lo que no hay comparativa directa con modelos de la misma categoria en la informacion proporcionada. Como referencia de categoria, los grafos se apoyan en la familia FLUX de modelos de imagen de terceros.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es una coleccion de workflows JSON (tamano 0.0 GB); los ficheros `moss_image_*` deben obtenerse por separado.
-- No se suministran URLs verificadas de descarga de pesos, lockfile de versiones probadas, mediciones de hardware ni licencias de los pesos.
-- Las portadas incluidas son material promocional, no resultados de inferencia verificados ni entradas por defecto.
-- No se ha probado el exito de ejecucion ni las dimensiones reales de salida de los grafos.
-- Los flujos 01 y 02 presentan notas que corrigen etiquetas previas (por ejemplo, la LoRA de color no es de destilacion) y dejan sin verificar la procedencia oficial de las LoRAs.
-- En el flujo 02, los pasos no son la unica variable cambiada: tambien difieren LoRAs, SLG y condicionamiento negativo, por lo que no permite aislar el efecto de los pasos.
-- En el flujo 03, arrays de sampler identicos son evidencia de configuracion, no prueba de comportamiento identico en tiempo de ejecucion ni de superioridad general de Base o SFT.
-- El flujo 04 no es un editor visual de cajas ni un motor de layout verificado, sino una peticion estructurada enviada al nodo de encoding de texto.
-- Los arrays de sampler contienen valores de control adicionales a los nombres de widget listados; deben confirmarse en la UI correspondiente.
-- No se documentan sesgos, riesgos de alucinacion visual, limitaciones de idioma ni restricciones de licencia para uso comercial, al no estar disponible la licencia.
+- Los grafos resuelven los pesos por nombre exacto de fichero; si los ficheros locales se renombran o se colocan en otra subcarpeta, los cargadores fallan, de forma silenciosa o ruidosa segun el nodo. Es la causa mas comun de fallo segun el autor.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo cada vez.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en una build puede fallar en otra sin cambios en el JSON.
+- El repositorio no redistribuye pesos: los modelos referenciados son de terceros y se rigen por sus propios terminos, que el usuario debe verificar antes de uso comercial.
+- La licencia Apache-2.0 cubre solo los grafos y notas del repositorio, no los modelos de terceros.
+- No se declaran sesgos conocidos ni tasas de alucinacion, pero al tratarse de modelos de generacion de imagen de terceros, esas evaluaciones corresponden a los modelos referenciados, no a este repositorio.
+- La model card incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; no afecta al contenido tecnico pero conviene tenerlo en cuenta.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay evidencia de uso comunitario extendido.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/moss-image-five-workflows-324
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo ni demos adicionales.
+- Hugging Face: https://huggingface.co/AI-KSK/moss-image-five-workflows-324
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1ZHHP6FEVZ/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=09qEF5oo8Gc
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2113513200267382785?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2113906843746922497?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2113906846670061569?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2113906849406201857?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2113906852581289985?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2113906855339978754?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/20e19307e8ef
+- Espejo en Civitai (MOSS Image: 50-step vs 8-step DMD vs 4-step Turbo): https://civitai.com/models/3060749
+- Plataforma API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

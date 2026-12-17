@@ -2,49 +2,48 @@
 
 ## Resumen
 
-cs2-yolov10s es un modelo de deteccion de objetos basado en la arquitectura YOLOv10, en su variante "s" (small), afinado por el usuario jparedesDS para detectar elementos propios del videojuego Counter-Strike 2 (CS2). El modelo parte del checkpoint oficial `jameslahm/yolov10s` y se ha reentrenado sobre un dataset especifico del dominio del juego, lo que lo convierte en una herramienta especializada para tareas de vision por computador dentro de ese contexto concreto.
+`cs2-yolov10s` es un modelo de deteccion de objetos basado en YOLOv10s, ajustado (fine-tuned) por el usuario jparedesDS para detectar elementos dentro de capturas de pantalla del videojuego Counter-Strike 2 (CS2). El modelo parte del checkpoint oficial `jameslahm/yolov10s` y se ha entrenado especificamente para el dominio de imagenes de este shooter en primera persona, lo que lo hace util para analisis automatizado de partidas, herramientas de analitica de gameplay o investigacion sobre vision por computador aplicada a videojuegos.
 
-YOLOv10 es una familia de detectores de objetos de una sola etapa presentada en 2024 que introduce el entrenamiento sin NMS (non-maximum suppression) mediante asignacion consistente dual y un diseno de arquitectura con atencion espacial y clasificacion eficiente. La variante "s" es la segunda mas pequena de la familia, pensada para un equilibrio entre precision y coste computacional, lo que la hace apta para inferencia en tiempo real.
-
-La relevancia de este modelo reside en su especializacion: frente a detectores genericos entrenados en COCO, un modelo afinado sobre CS2 puede reconocer clases propias del juego (jugadores, armas, elementos del HUD, etc.) con mayor precision en ese dominio. El acceso al repositorio esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+Con un tamano de repositorio de aproximadamente 0,1 GB, se trata de un modelo ligero de la familia YOLOv10 en su variante "small" (s), pensado para inferencia rapida en GPU de consumo. El acceso al repositorio esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La informacion publica disponible es limitada: no se detalla la licencia, el dataset de entrenamiento ni los resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv10 (detector de objetos de una etapa, sin NMS) |
+| Arquitectura | YOLOv10 (variante small, detector de objetos de una etapa) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, es (etiquetas del dataset) |
+| Idiomas soportados | en, es (etiquetas de metadatos; el modelo no procesa lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0.1 GB, presumiblemente PyTorch `.pt`) |
+| Formato de pesos | no disponible (tamano del repo: 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en YOLOv10s, un detector de objetos de una sola etapa que elimina la necesidad de NMS en inferencia mediante una estrategia de asignacion dual consistente durante el entrenamiento, junto con un diseno de cabecera con clasificacion sin sesgo y atencion espacial. La variante "s" reduce la profundidad y anchura de la red respecto a las variantes mayores, lo que permite inferencia en tiempo real en GPUs de consumo.
+El modelo hereda la arquitectura YOLOv10s de `jameslahm/yolov10s`. YOLOv10 es una familia de detectores de objetos de una etapa que introduce un diseno de asignacion de etiquetas coherente con NMS (non-maximum suppression) y una arquitectura de doble cabecera que elimina la necesidad de NMS en inferencia, reduciendo la latencia respecto a versiones anteriores de YOLO. La variante "s" (small) esta disenada para un equilibrio entre precision y velocidad en GPU de gama media.
 
-El proceso de entrenamiento especifico de este checkpoint no esta documentado en la informacion disponible: no se indica el numero de imagenes, la composicion del dataset de CS2, las clases finales detectadas, ni si se aplicaron tecnicas de aumento de datos o ajuste fino con congelacion de capas. Tampoco se detalla si se partio del checkpoint preentrenado en COCO y se reentreno completamente o solo la cabecera. Toda esta informacion se considera no disponible.
+El ajuste se ha realizado sobre el checkpoint base `jameslahm/yolov10s` para el dominio especifico de Counter-Strike 2. No se dispone de informacion sobre el numero de imagenes, la composicion del dataset, las clases detectadas, el numero de epocas ni si se aplicaron tecnicas de aumento de datos. Tampoco se indica si el entrenamiento incluyo validacion o metricas publicadas.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes del videojuego Counter-Strike 2.
-- Salida de cajas delimitadoras y clases propias del dominio del juego (clases concretas no documentadas).
-- Inferencia en tiempo real gracias a la arquitectura YOLOv10 sin NMS.
-- Aplicable a fotogramas individuales o a streams de video (procesamiento frame a frame).
-- Etiquetas en ingles y espanol segun los metadatos del repositorio.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un modelo de vision.
+- Deteccion de objetos en imagenes y fotogramas de video de Counter-Strike 2.
+- Inferencia de una etapa sin NMS, adecuada para procesamiento en tiempo real.
+- Compatible con el pipeline `object-detection` de Hugging Face.
+- Entrada de imagen en formato estandar (no se especifica resolucion de entrenamiento).
+- No soporta generacion de texto, razonamiento, codigo ni tool calling.
+- No dispone de modo de razonamiento ni capacidades multimodales mas alla de vision.
+- Etiquetas de metadatos en ingles y espanol, aunque el modelo en si no procesa lenguaje natural.
 
 ## Casos de uso
 
-- Analisis de partidas de CS2: procesar grabaciones o streams para extraer estadisticas de posicionamiento de jugadores y objetos detectados en pantalla.
-- Herramientas de entrenamiento para jugadores: generar mapas de calor o resumenes visuales de una partida a partir de las detecciones.
-- Automatizacion de highlights: detectar momentos relevantes (enfrentamientos, presencia de enemigos) para recortar clips automaticamente.
-- Investigacion en vision por computador aplicada a videojuegos: usar el modelo como baseline para experimentos de deteccion en dominios sinteticos.
-- Moderacion o analisis de contenido generado por la comunidad: identificar elementos del juego en imagenes subidas a plataformas.
-- Integracion en pipelines de analitica de esports: alimentar dashboards con detecciones por fotograma para metricas en tiempo real.
-- Prototipado de asistentes de juego: superponer detecciones sobre la pantalla para guiar al jugador (uso debe respetar los terminos de servicio del juego).
+- Analitica de partidas de CS2: procesar grabaciones o capturas para contar y localizar jugadores, armas u objetos en pantalla, generando estadisticas automaticas de gameplay.
+- Herramientas de entrenamiento para jugadores: detectar la posicion de enemigos o elementos del HUD en fotogramas para generar feedback visual y mapas de calor.
+- Monitorizacion de streams: analizar en tiempo real la salida de video de un stream para extraer eventos (kills, rondas, presencia de objetos) y alimentar paneles de analitica.
+- Investigacion en vision por computador aplicada a videojuegos: usar el modelo como baseline para experimentos de deteccion en dominios sinteticos o de interfaz grafica.
+- Automatizacion de pruebas de QA en videojuegos: detectar elementos de la interfaz o del escenario en capturas para validar estados esperados.
+- Generacion de datasets anotados: emplear el modelo para pre-etiquetar imagenes de CS2 y acelerar la creacion de conjuntos de datos supervisados.
+- Analisis de rendimiento en torneos: extraer informacion objetiva de fotogramas clave para estudios post-partido.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +51,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; por el tamano de la variante YOLOv10s, la inferencia cabe holgadamente en GPUs de consumo (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponibles en la informacion proporcionada; por la familia YOLOv10s se suele emplear RTX 3060/4060 o superiores para tiempo real.
-- Cabe en GPU de consumo: previsiblemente si, aunque no confirmado por el autor.
-- Opciones de despliegue: al ser un modelo YOLO, es compatible con el ecosistema Ultralytics (Python), exportacion a ONNX y TensorRT, y despliegue via TorchServe o similares; no se documenta soporte especifico para vLLM, llama.cpp u Ollama (no aplicables a vision).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repo (0,1 GB) y la variante small de YOLOv10, es previsible que quepa en GPU de consumo con pocos GB de VRAM.
+- GPU recomendadas: no disponible; por la familia YOLOv10s, cabria esperar buen rendimiento en RTX 3060, RTX 4070, RTX 4090, A100 o H100, aunque no hay datos confirmados.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo, aunque no se especifica.
+- Opciones de despliegue: no disponible; al ser un modelo YOLO, es habitual desplegarlo con Ultralytics, ONNX Runtime o TensorRT, pero no se confirma en la informacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cs2-yolov10s | no disponible | no aplica | no disponible | no disponible | Gated en HF |
-| jameslahm/yolov10s (base) | ~8M (aprox., no confirmado) | no aplica | COCO mAP publicado por el paper original | AGPL-3.0 (segun repo original) | Publico en HF |
-| YOLOv8s (Ultralytics) | ~11M (aprox.) | no aplica | COCO mAP publicado por Ultralytics | AGPL-3.0 | Publico |
-| YOLOv9s | no disponible | no aplica | COCO mAP publicado por el paper | GPL-3.0 | Publico |
+| jparedesDS/cs2-yolov10s | no disponible | no aplica | no disponible | no disponible | Gated en Hugging Face |
+| jameslahm/yolov10s (base) | no disponible | no aplica | no disponible en esta ficha | no disponible | Publico en Hugging Face |
+| Otras variantes YOLOv10 (n, m, b, l, x) | no disponible | no aplica | no disponible en esta ficha | no disponible | Publicas en Hugging Face |
 
-Los datos de parametros y licencias de los modelos comparables provienen de sus repositorios publicos; los de cs2-yolov10s no estan disponibles en la informacion proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargar.
-- Licencia no especificada: no se puede confirmar el uso comercial; debe consultarse con el autor antes de integrarlo en produccion.
-- Dominio muy especifico: el modelo esta afinado para CS2 y probablemente generaliza mal fuera de ese contexto.
-- Dataset y clases no documentados: se desconoce el numero de clases, el volumen de datos y la calidad del etiquetado.
-- Riesgo de sobreajuste a condiciones visuales concretas (mapas, resoluciones, HUD) no documentadas.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su precision frente al modelo base.
-- Posibles sesgos derivados de la composicion del dataset de entrenamiento, no analizados por el autor.
-- Uso en juegos: la aplicacion sobre el cliente de CS2 puede contravenir los terminos de servicio de Valve; verificar antes de desplegar.
+- Sesgos conocidos: no disponible; al entrenarse sobre imagenes de CS2, el modelo puede degradarse fuera de ese dominio.
+- Riesgo de alucinacion: en deteccion de objetos se traduce en falsos positivos y falsos negativos; no hay metricas publicadas (mAP, precision, recall) para cuantificarlo.
+- Limitaciones de contexto o idioma: no aplica contexto textual; las etiquetas en en/es son solo metadatos.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no se puede confirmar si el uso comercial esta permitido. Ademas, el acceso es gated y requiere aceptar condiciones.
+- Caveats para produccion: no se documentan clases detectadas, resolucion de entrada, ni umbrales recomendados; el modelo tiene 0 descargas y 19 likes, lo que sugiere un uso muy limitado y poca validacion comunitaria. La fecha de actualizacion (2026-11-30) es posterior a la creacion (2024-09-10), pero no se detalla que cambios se hicieron.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jparedesDS/cs2-yolov10s
+- Hugging Face: https://huggingface.co/jparedesDS/cs2-yolov10s
 - Modelo base: https://huggingface.co/jameslahm/yolov10s
-- Repositorio oficial de YOLOv10: https://github.com/THU-MIG/yolov10
-- Paper de YOLOv10: https://arxiv.org/abs/2405.14458

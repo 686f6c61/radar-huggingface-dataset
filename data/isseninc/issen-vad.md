@@ -2,110 +2,118 @@
 
 ## Resumen
 
-ISSEN VAD es un detector de actividad de voz (VAD) en streaming, con arquitectura derivada de Mamba2 y construido a partir de `inworld/sava` mediante cuantización QInt8 y exportación a ONNX. Lo publica el usuario `isseninc` bajo licencia Apache-2.0. Su rasgo diferencial es que opera con lookahead cero (causal, emite una probabilidad de voz cada 40 ms sin esperar muestras futuras) y sin dependencia de PyTorch: la inferencia se ejecuta con `onnxruntime` y `numpy`, lo que simplifica el despliegue en producción y en entornos con recursos limitados.
+ISSEN VAD v1.1 es un modelo de deteccion de actividad de voz (VAD, voice activity detection) en streaming, con cero lookahead, desarrollado por isseninc y publicado bajo licencia Apache-2.0. Se construye sobre el modelo base `inworld/sava` (arquitectura Mamba2) y se distribuye como grafos ONNX para ejecucion con `onnxruntime` y `numpy`, sin dependencia de PyTorch. Su proposito es segmentar voz frente a silencio y ruido en tiempo real, con una latencia de salida de 0 ms y un coste de computo muy bajo.
 
-El modelo resuelve un problema clásico en pipelines de audio: decidir de forma fiable y barata en cómputo cuándo hay voz en una señal, incluyendo condiciones adversas como reverberación, ruido de fondo, audio telefónico de banda estrecha, música y efectos en cine, o ruido ambiental no humano. Según la model card, alcanza el mejor rendimiento agregado entre los VAD en streaming de pesos abiertos con lookahead cero, por delante de Silero VAD v6.2.1, FireRedVAD Stream, Inworld SAVA, FunASR FSMN-VAD, TEN-VAD y WebRTC VAD en cinco suites de evaluación públicas.
+El modelo procesa audio mono a 16 kHz en tramas de 40 ms (640 muestras) y devuelve una probabilidad de voz en el rango [0, 1]. El artefacto principal, `issen-vad.onnx`, ocupa 18,6 MB en cuantizacion dinamica QInt8 y mantiene un estado de 528 KB por flujo activo, lo que lo hace apto para despliegue en CPU y en entornos con muchos flujos concurrentes. Se incluye tambien una variante FP32 de 71,3 MB con batch dinamico y offsets de cache por flujo.
 
-El artefacto principal es un fichero ONNX de 18,6 MB que recibe tramas de 640 muestras (40 ms) a 16 kHz en `float32` mono y devuelve una probabilidad de voz en el rango [0, 1]. El estado por stream activo es de 528 KB, un 4,2× menor que el modelo base SAVA, y la latencia por trama es de aproximadamente 0,41 ms en un Apple M5 y 1,09 ms en un Intel Xeon Granite Rapids con un solo hilo.
+Su relevancia actual radica en el rendimiento en escenarios dificiles: segun la model card, obtiene la mayor precision global entre los VAD en streaming de cero lookahead con pesos abiertos, superando a Silero VAD v6.2.1, FireRedVAD Stream, Inworld SAVA, FunASR FSMN-VAD, TEN-VAD y WebRTC VAD en cinco benchmarks publicos retenidos, con especial mejora en residual echo posterior a AEC y en separacion de double-talk y cross-talk.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de Mamba2 (modelo base `inworld/sava`), exportada a ONNX |
+| Arquitectura | Mamba2 (derivada de `inworld/sava`), causal con cero lookahead |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (streaming causal por tramas de 40 ms, sin ventana de contexto de texto) |
-| Tipos de cuantizacion | QInt8 (artefacto publicado en ONNX) |
-| Idiomas soportados | en, es, fr, de, pt, it, ar, ja, ko, zh, hi, ru, tr, vi, multilingual (el VAD es agnóstico al idioma; la lista refleja los idiomas declarados) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica como ventana de texto; estado recurrente de 528 KB por flujo activo y tramas de 40 ms (640 muestras a 16 kHz) |
+| Tipos de cuantizacion | QInt8 dinamica (`issen-vad.onnx`, 18,6 MB) y FP32 (`issen-vad-fp32.onnx`, 71,3 MB) |
+| Idiomas soportados | en, es, fr, de, pt, it, ar, ja, ko, zh, hi, ru, tr, vi, multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`issen-vad.onnx`, 18,6 MB) |
+| Formato de pesos | ONNX (ejecucion con `onnxruntime` + `numpy`, sin PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una adaptación del VAD `inworld/sava`, cuya arquitectura se apoya en Mamba2 (modelo de espacio de estados) según las etiquetas del repositorio. ISSEN VAD se distribuye como grafo ONNX cuantizado a QInt8, lo que elimina la dependencia de PyTorch en tiempo de inferencia y reduce el tamaño del artefacto a 18,6 MB. La inferencia es estrictamente causal: procesa tramas de 640 muestras a 16 kHz y emite una probabilidad en cada trama de 40 ms sin lookahead. El estado recurrente por stream es de 528 KB.
+El modelo se basa en `inworld/sava`, un modelo de deteccion de actividad de voz construido sobre Mamba2, una arquitectura de espacio de estados (SSM) con seleccion selectiva de estados. A diferencia de los transformers con atencion cuadratica, Mamba2 mantiene un estado recurrente compacto que permite procesar audio en streaming de forma causal: cada trama de 40 ms se evalua con la informacion acumulada hasta ese instante y se emite la probabilidad inmediatamente, sin lookahead. El estado por flujo activo es de 528 KB, un 4,2x menor que el del SAVA original, lo que reduce el coste de memoria en despliegues con muchas sesiones simultaneas.
 
-La model card no detalla el número de tokens de audio, la composición exacta del dataset de entrenamiento ni si se aplicaron etapas de ajuste fino con RLHF o DPO (no aplicables en un VAD). Sí indica que la evaluación se realizó sobre benchmarks públicos estrictamente deduplicados respecto a los datos de entrenamiento, sin solapamiento de clips, hablantes ni grabaciones, y que el modelo base es `inworld/sava` con una variante cuantizada del mismo.
+La model card no detalla el numero de tokens de audio de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO, por lo que esos datos no estan disponibles. Si se documentan mejoras de la version v1.1 respecto a v1.0: reduccion de falsos disparos en residual echo posterior a AEC de un 55,7% a un 9,35% (6x menos), mejora de la separacion de double-talk sobre residual AEC (ROC-AUC de 0,8197 a 0,8319 en QInt8 y 0,8375 en FP32) y de cross-talk entre hablante principal y ruido de fondo (ROC-AUC de 0,9453 a 0,9502). La variante FP32 admite batch dinamico con offsets de cache por flujo (`a3_off`/`vad_off`) y una diferencia maxima absoluta inferior a 1e-7 respecto a la referencia.
 
 ## Capacidades
 
-- Detección de actividad de voz en streaming en tiempo real con lookahead cero (causal).
-- Salida de probabilidad de voz continua en [0, 1] por cada trama de 40 ms.
-- Rechazo de ruido no humano: 97,3 % de clips limpios en las 50 clases de ESC-50 con 0,37 % de falsos positivos por trama.
-- Rechazo de sonidos humanos no vocales (tos, risa, estornudos, respiración): 97,6 % de clips limpios (41 de 42).
-- Robustez ante condiciones acústicas adversas: reverberación, niveles bajos (-30 dB), ruido a 0 dB, banda telefónica y Bluetooth HFP (300–3400 Hz).
-- Estabilidad ante deriva de estado: 0,00 % de falsos positivos durante 60 segundos de ruido estacionario.
-- Ejecución en CPU sin GPU y sin PyTorch, solo con `onnxruntime` y `numpy`.
-- Soporte de múltiples streams concurrentes con estado ligero (528 KB por stream).
-- No se documentan capacidades de tool calling, agentes, visión ni audio generativo; es exclusivamente un clasificador de voz.
+- Deteccion de actividad de voz en streaming en tiempo real, con salida de probabilidad por trama de 40 ms y cero lookahead.
+- Procesamiento causal apto para pipelines de audio en vivo (telefonia, VoIP, asistentes de voz, transcripcion en directo).
+- Robustez documentada frente a condiciones acusticas degradadas: ruido rosa y blanco a 0 dB, reverberacion de 0,4 s y 0,8 s, far-field con RT60 de 0,6 s, audio Bluetooth HFP a 8 kHz, filtro paso bajo a 3,4 kHz y filtro paso banda abrupto de 300 a 3400 Hz.
+- Rechazo de audio no vocal: 98,0% de clips limpios en ESC-50 con solo un 0,30% de falsos positivos (QInt8), y 90,5% en la categoria de sonidos humanos no vocales.
+- Separacion de double-talk y cross-talk sobre residual echo posterior a AEC, relevante en sistemas de cancelacion de eco.
+- Estabilidad de estado ante prefijos de 15 s de silencio, ruido o zumbido de 60 Hz (AUC de 0,9738 en la prueba de deriva).
+- Ejecucion en CPU con `onnxruntime` y `numpy`, sin dependencia de PyTorch.
+- Soporte multilingue declarado en 14 idiomas, aunque la tarea es acustica y no depende del idioma del contenido.
+- Soporte de batch dinamico en la variante FP32 para procesar multiples flujos en paralelo.
 
 ## Casos de uso
 
-- Pasarelas de voz y asistentes por turnos: el VAD decide cuándo el usuario empieza y termina de hablar con latencia de 0 ms de lookahead y 0,41 ms por trama, lo que permite cortar la captura y activar el reconocimiento de voz sin esperas perceptibles.
-- Detección de voz en telefonía y VoIP: el rendimiento en banda 300–3400 Hz (AUC 0,9495) y en Bluetooth HFP (8 kHz) lo hace adecuado para filtrar silencio antes de codificar o para controlar el envío de paquetes en llamadas.
-- Reuniones y salas de conferencia con micrófono lejano: con AUC 0,9303 y F1 0,833 en AMI `sdm`, sirve para segmentar intervenciones en transcripción automática de reuniones y para diarización previa.
-- Filtrado de audio en cine y contenido multimedia: con AUC 0,9265 en AVA-Speech (música y efectos intensos), permite separar diálogo de banda sonora en pipelines de subtitulado o doblaje.
-- Reducción de coste en pipelines ASR: al descartar tramas sin voz (97,3 % de rechazo en ESC-50), reduce el cómputo enviado al reconocedor y el consumo en despliegues de gran volumen.
-- Procesamiento en dispositivos y edge: al ejecutarse solo con `onnxruntime` y `numpy`, con 18,6 MB de disco y 0,41 ms por trama en Apple M5, cabe en portátiles, mini-PC y entornos embebidos sin acelerador.
-- Monitorización de calidad de llamadas: los contadores de voz por trama permiten calcular ratios de actividad, silencios y solapamientos en grabaciones de contact center.
+- Telefonia y VoIP en produccion: el modelo puede segmentar voz y silencio en llamadas en tiempo real con 0 ms de lookahead y un coste de 0,55 ms por trama de 40 ms en CPU, lo que permite ejecutar deteccion de voz en el mismo servidor de senalizacion sin GPU dedicada.
+- Asistentes de voz y wake-word: al ser causal y de baja latencia, puede alimentar la etapa de activacion de un asistente para decidir cuando abrir el microfono y cuando cerrarlo, reduciendo consumo y falsos disparos en entornos ruidosos.
+- Transcripcion automatica de reuniones (far-field): su AUC de 0,9309 y F1 de 0,837 en AMI `sdm` lo hacen adecuado para segmentar habla en salas de conferencia con microfono distante antes de pasar el audio a un ASR.
+- Pipelines de cancelacion de eco (AEC): con un 9,35% de falsos positivos en residual echo posterior a AEC y ROC-AUC de 0,8319 en double-talk, puede integrarse como etapa de post-procesado para evitar que el residual de eco dispare la deteccion de voz.
+- Procesamiento de medios y subtitulado: en clips de pelicula con musica y efectos de sonido intensos (AVA-Speech, AUC de 0,9244) puede segmentar las regiones con voz para alinear subtitulos o generar transcripciones.
+- Filtrado de audio no vocal en datasets: con un 98,0% de clips limpios en ESC-50, sirve para descartar grabaciones sin voz antes de entrenar modelos de ASR o de habla, reduciendo coste de etiquetado.
+- Despliegue masivo en CPU: con 528 KB de estado por flujo y 0,18 ms por flujo a batch 32 en FP32, es viable ejecutar cientos de sesiones concurrentes en un solo nodo para plataformas de atencion al cliente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre cinco suites públicas retenidas, con rejilla de tramas de 40 ms. Comparativa con los VAD de referencia:
+Los resultados siguientes provienen de la model card y se evaluan sobre una rejilla comun de tramas de 40 ms (640 muestras) en cinco benchmarks publicos retenidos, deduplicados respecto a los datos de entrenamiento.
 
-| Modelo | Licencia | Disco | RAM de estado | CPU 1 hilo / 40 ms (M5) | Grand AUC (4 suites) | PR-AUC multidsominio | Estrés 14 condiciones | VoxConverse test | AMI sdm (AUC / F1) | AVA-Speech | ESC-50 limpio (FP) | No humano | Banda 300–3400 | Deriva 15 s |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **ISSEN VAD** | Apache-2.0 | 18,6 MB | 528 KB | 0,41 ms (1,0 %) | **0,9451** | **0,9733** | **0,9587** | 0,9648 | **0,9303 / 0,833** | **0,9265** | **97,3 % (0,37 %)** | **97,6 %** | **0,9495** | **0,9753** |
-| Silero VAD v6.2.1 | MIT | 2,2 MB | 1 KB | 0,08 ms (0,20 %) | 0,9169 | 0,9575 | 0,9103 | **0,9660** | 0,9226 / 0,741 | 0,8688 | 93,0 % (0,47 %) | 76,2 % | 0,8894 | 0,9402 |
-| FireRedVAD Stream | Apache-2.0 | 2,3 MB | 64 KB | 9,44 ms (23,6 %) | 0,9096 | 0,9318 | 0,9062 | 0,9176 | 0,8931 / 0,595 | 0,9215* | 46,3 % (16,4 %) | — | 0,8605 | 0,9537 |
-| Inworld SAVA (0 ms) | Apache-2.0 | 51,0 MB | 2.200 KB | ~1,85 ms (4,6 %) | 0,9090 | 0,9478 | 0,8808 | 0,9586 | 0,9211 / 0,734 | 0,8754 | 92,3 % (0,79 %) | — | 0,6349 | 0,8060 |
-| FunASR FSMN-VAD | Apache-2.0 | 0,4 MB | 39 KB | 0,06 ms (0,16 %) | 0,9044 | 0,9431 | 0,8939 | 0,9658 | 0,8603 / 0,791 | 0,8977 | 24,3 % (22,4 %) | 11,9 % | 0,8702 | 0,9346 |
-| TEN-VAD (16 ms) | Apache-2.0 + no competencia Agora | 0,3 MB | 16 KB | 0,36 ms (0,89 %) | 0,8989 | 0,9359 | 0,8790 | 0,9434 | 0,8936 / 0,775 | 0,8797 | 37,3 % (17,5 %) | — | 0,8306 | 0,9277 |
-| WebRTC VAD (mode 2) | BSD-3-Clause | 0,05 MB | 1 KB | 0,003 ms (0,01 %) | 0,6485 | 0,6995 | 0,6844 | 0,5983 | 0,6846 / 0,685 | — | — | — | — | — |
+| Metrica | ISSEN VAD v1.1 QInt8 | ISSEN VAD v1.1 FP32 | Silero VAD v6.2.1 (referencia citada) |
+|---|---|---|---|
+| 4-Suite Grand AUC | 0,9438 | 0,9442 | no disponible |
+| Multi-Domain PR-AUC | 0,9732 | no disponible | no disponible |
+| Precision @ 90% Recall | 91,5% | no disponible | 85,4% (6,1 pts menos) |
+| 14-Condition Acoustic Stress (AUC) | 0,9549 | no disponible | no disponible |
+| VoxConverse `test` (AUC) | 0,9651 | no disponible | no disponible |
+| AMI `sdm` (AUC / F1) | 0,9309 / 0,837 | no disponible | no disponible |
+| AVA-Speech (AUC) | 0,9244 | no disponible | no disponible |
+| ESC-50 Clean (FP) | 98,0% (0,30%) | 98,3% | no disponible |
+| Human Non-Speech | 90,5% | 95,2% | no disponible |
+| Hard BP 300-3400 Hz (AUC) | 0,9456 | no disponible | no disponible |
+| 15 s Drift (AUC) | 0,9738 | no disponible | no disponible |
+| Post-AEC Echo FP | 9,35% | no disponible | 47,1% |
+| Double-Talk AUC sobre residual AEC | 0,8319 | 0,8375 | 0,7585 |
+| Cross-Talk AUC | 0,9502 | no disponible | no disponible |
+| Latencia CPU 1 hilo por trama 40 ms (Apple M5) | 0,55 ms | no disponible | no disponible |
+| Latencia CPU 1 hilo por trama 40 ms (Intel Xeon Granite Rapids) | 1,09 ms | no disponible | no disponible |
+| Throughput a batch 32 | no disponible | 0,18 ms/flujo | no disponible |
 
-Datos adicionales de la model card: precisión del 91,3 % con recall del 90 % en PR-AUC multidsominio, 5,9 puntos por delante del siguiente VAD en streaming; 0,00 % de falsos positivos en 60 segundos de ruido estacionario; latencia de 1,09 ms por trama en Intel Xeon Granite Rapids. El asterisco en FireRedVAD indica un dato marcado como tal en la fuente original.
+La model card indica que el modelo obtiene la mayor precision global entre los VAD en streaming de cero lookahead con pesos abiertos, por delante de Silero VAD v6.2.1, FireRedVAD Stream, Inworld SAVA, FunASR FSMN-VAD, TEN-VAD y WebRTC VAD. Los datos completos de esos competidores no se incluyen en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para CPU. El artefacto ONNX ocupa 18,6 MB en disco y el estado por stream 528 KB en RAM.
-- GPU: no requiere GPU. No se documentan requisitos ni rendimiento en GPU.
-- Consumer GPU: irrelevante para el caso de uso; funciona en cualquier CPU moderna sin acelerador.
-- Despliegue: `onnxruntime` (runtime principal) con `numpy` como única dependencia numérica; no requiere PyTorch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un VAD.
-- Latencia: ~0,41 ms por trama de 40 ms en Apple M5 con un hilo (1,0 % del presupuesto de tiempo real) y ~1,09 ms por trama en Intel Xeon Granite Rapids. En M5 esto deja margen para decenas de streams concurrentes por núcleo.
-- Throughput: no se publica una cifra agregada de streams por núcleo; puede estimarse a partir de la latencia por trama y del estado de 528 KB por stream.
+- VRAM estimada para inferencia: no aplica en el artefacto QInt8, que se ejecuta en CPU con `onnxruntime`; el grafo ocupa 18,6 MB en disco y el estado 528 KB por flujo activo.
+- Memoria para la variante FP32: grafo de 71,3 MB en disco, con estado por flujo equivalente; el consumo de RAM depende del batch y del numero de flujos concurrentes.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el modelo esta optimizado para CPU.
+- Cabe en GPU consumer: no disponible como dato explicito; al ser un grafo ONNX de 18,6 MB (QInt8) o 71,3 MB (FP32), es tecnicamente viable en cualquier GPU con soporte de `onnxruntime`, pero no se documentan pruebas.
+- Opciones de despliegue: `onnxruntime` con `numpy` (unica libreria declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de audio de este tipo.
+- Latencia y throughput: 0,55 ms p50 por trama de 40 ms en Apple M5 con 1 hilo (QInt8, batch 1), 1,09 ms en Intel Xeon Granite Rapids con 1 hilo, y 0,18 ms por flujo a batch 32 en FP32. El lookahead es de 0 ms.
 
 ## Comparativa con modelos similares
 
-| Criterio | ISSEN VAD | Silero VAD v6.2.1 | Inworld SAVA (0 ms) | TEN-VAD (16 ms) |
-|---|---|---|---|---|
-| Licencia | Apache-2.0 | MIT | Apache-2.0 | Apache-2.0 + no competencia Agora |
-| Tamano en disco | 18,6 MB | 2,2 MB | 51,0 MB | 0,3 MB |
-| RAM de estado | 528 KB | 1 KB | 2.200 KB | 16 KB |
-| Lookahead | 0 ms | 0 ms | 0 ms | 16 ms |
-| Grand AUC (4 suites) | 0,9451 | 0,9169 | 0,9090 | 0,8989 |
-| PR-AUC multidsominio | 0,9733 | 0,9575 | 0,9478 | 0,9359 |
-| Rechazo ESC-50 | 97,3 % | 93,0 % | 92,3 % | 37,3 % |
-| Latencia CPU / 40 ms (M5) | 0,41 ms | 0,08 ms | ~1,85 ms | 0,36 ms |
-| Dependencia de PyTorch | No | No | No | No |
+| Modelo | Licencia | Tamano en disco | Estado por flujo | Lookahead | 4-Suite Grand AUC | Post-AEC Echo FP | Double-Talk AUC | Disponibilidad |
+|---|---|---|---|---|---|---|---|---|
+| ISSEN VAD v1.1 (QInt8) | Apache-2.0 | 18,6 MB | 528 KB | 0 ms | 0,9438 | 9,35% | 0,8319 | Hugging Face, ONNX |
+| Inworld SAVA (base) | no disponible | no disponible | 4,2x mayor que ISSEN | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Silero VAD v6.2.1 | no disponible | no disponible | no disponible | no disponible | no disponible | 47,1% | 0,7585 | no disponible |
+| FireRedVAD Stream | no disponible | no disponible | no disponible | streaming | no disponible | no disponible | no disponible | no disponible |
+| FunASR FSMN-VAD | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| TEN-VAD | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| WebRTC VAD | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-ISSEN VAD lidera en precisión agregada y en rechazo de ruido, a costa de un artefacto mayor que Silero o TEN-VAD y de una latencia superior a Silero (0,41 ms frente a 0,08 ms), aunque muy por debajo del presupuesto de 40 ms. Frente a su modelo base SAVA, reduce el tamaño de 51,0 MB a 18,6 MB y el estado de 2.200 KB a 528 KB, con mejoras claras en banda telefónica (0,9495 frente a 0,6349) y en deriva de estado (0,9753 frente a 0,8060).
+Los datos de los competidores distintos de Silero no se detallan en la informacion proporcionada; la model card solo afirma que ISSEN VAD v1.1 queda por delante de todos ellos en precision global.
 
 ## Limitaciones y advertencias
 
-- Solo detección de voz: no transcribe, no identifica hablantes ni genera audio; debe combinarse con un ASR o un sistema de diarización.
-- Sesgos: la model card no documenta análisis de sesgo por acento, edad, género o idioma. Los benchmarks publicados cubren principalmente inglés (VoxConverse, AMI, AVA-Speech); el rendimiento en otros idiomas declarados no está cuantificado.
-- Alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en condiciones no cubiertas por los benchmarks (por ejemplo, canto, susurros o voz muy degradada).
-- Contexto: al ser causal y sin lookahead, no puede aprovechar muestras futuras; en audio con ataques de voz muy suaves puede retardar la detección respecto a VAD con ventana.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `inworld/sava` y de los datasets de evaluación citados si se redistribuyen.
-- Dependencia de `onnxruntime`: el rendimiento depende de la versión del runtime y del backend de ejecución; no se documentan pruebas en GPU ni en aceleradores específicos.
-- Madurez: el repositorio tiene 0 descargas y 2 likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de adopción en producción ni de mantenimiento a largo plazo.
-- Cuantización QInt8: puede introducir una pérdida de precisión frente al modelo base en dominios no representados en los benchmarks; no se publica una comparativa float frente a QInt8.
+- La model card no documenta sesgos conocidos del modelo; al ser un detector acustico de voz, el riesgo principal es el sesgo hacia caracteristicas acusticas presentes en los datos de entrenamiento, cuyo detalle no se publica.
+- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos y falsos negativos en condiciones acusticas no cubiertas por los benchmarks; la tasa de falsos positivos en residual echo posterior a AEC es del 9,35%, no cero.
+- El modelo esta disenado para audio mono a 16 kHz en tramas de 40 ms; no se documenta comportamiento con otras frecuencias de muestreo, canales multiples o tramas de distinta duracion.
+- La lista de idiomas soportados es declarativa y no se acompana de metricas por idioma; el rendimiento puede variar segun el idioma y el acento.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base `inworld/sava` tiene su propia licencia, que no se detalla en la informacion disponible y conviene verificar antes de un despliegue comercial.
+- El artefacto QInt8 esta limitado a batch 1 y un solo flujo por grafo; para batch dinamico y offsets de cache por flujo hay que usar la variante FP32.
+- La model card no especifica el numero de parametros ni los datos de entrenamiento, lo que dificulta auditar el origen de los datos y el posible sesgo.
+- El repositorio tiene 0 descargas y 7 likes en el momento de la consulta; es un modelo reciente y con poca validacion externa independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/isseninc/issen-vad
-- Modelo base: https://huggingface.co/inworld/sava
-- Artefacto ONNX: https://huggingface.co/isseninc/issen-vad/blob/main/issen-vad.onnx
-- Curva precision-recall multidsominio: https://huggingface.co/isseninc/issen-vad/blob/main/assets/pr_curve_multidomain.png
-- Comparativa de benchmarks: https://huggingface.co/isseninc/issen-vad/blob/main/assets/benchmark_bars.png
-- Frontera de Pareto precision-latencia: https://huggingface.co/isseninc/issen-vad/blob/main/assets/performance_pareto.png
+- Modelo base Inworld SAVA: https://huggingface.co/inworld/sava
+- Pesos v1.0 (tag de git): https://huggingface.co/isseninc/issen-vad/tree/v1.0
+- Artefacto QInt8: https://huggingface.co/isseninc/issen-vad/blob/main/issen-vad.onnx
+- Artefacto FP32: https://huggingface.co/isseninc/issen-vad/blob/main/issen-vad-fp32.onnx
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.

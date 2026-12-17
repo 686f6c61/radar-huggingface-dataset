@@ -2,88 +2,87 @@
 
 ## Resumen
 
-`cimo001/baai` es una conversión a ONNX del modelo `bge-reranker-v2-m3` de BAAI, publicada por el usuario cimo001. Se trata de un reranker cross-encoder para ranking de texto: recibe un par (consulta, documento) y devuelve una puntuación de relevancia en el rango 0..1 tras aplicar sigmoid al logit de salida. El modelo se distribuye en dos variantes dentro del repositorio: FP32 (`model.onnx` junto con `model.onnx_data`) e INT8 cuantizada (`model_quantized.onnx`).
+`cimo001/baai` es una exportación a ONNX del modelo de reranking `bge-reranker-v2-m3` de BAAI, publicada por el usuario cimo001. Se trata de un cross-encoder multilingüe cuya tarea es puntuar pares (consulta, documento) y devolver una probabilidad de relevancia en el rango 0..1, lo que lo sitúa en la fase de reordenación de pipelines de búsqueda y RAG.
 
-La relevancia de esta ficha es práctica: elimina la dependencia de `transformers` y `tokenizers` al usar directamente el vocabulario SentencePiece (`sentencepiece.bpe.model`) con el remapeo de IDs propio de fairseq (offset +1, unk = 3, bos = 0, pad = 1, eos = 2). Esto permite desplegar el reranker con solo `onnxruntime` y `sentencepiece`, lo que simplifica el empaquetado en entornos de producción y reduce el peso de dependencias.
+El modelo se distribuye en formato ONNX (estructura `.onnx` más pesos en `.onnx_data`) con un tamaño de repositorio de 3,4 GB, lo que corresponde a pesos en FP32. Incluye scripts de ejemplo (`src/helper.py` y `src/example.py`) que construyen la sesión de onnxruntime, tokenizan con SentencePiece y aplican sigmoid a la salida del logit.
 
-El repositorio ocupa 2,8 GB y está etiquetado como multilingüe con licencia Apache 2.0. No obstante, la model card es muy escueta: no documenta número de parámetros, longitud de contexto máxima, composición del dataset de entrenamiento ni resultados de benchmarks, por lo que buena parte de las especificaciones técnicas de esta ficha quedan marcadas como no disponibles.
+Su relevancia actual radica en que permite desplegar el reranker de BAAI sin depender de `transformers` ni `tokenizers`, usando únicamente `onnxruntime`, `sentencepiece` y `numpy`, lo que facilita la integración en entornos de producción con aceleración por GPU o CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder transformer para ranking (derivado de bge-reranker-v2-m3); detalles internos no disponibles |
+| Arquitectura | Cross-encoder transformer (modelo base BAAI bge-reranker-v2-m3) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (`model.onnx` + `model.onnx_data`) e INT8 (`model_quantized.onnx`) |
-| Idiomas soportados | multilingue (segun etiqueta del autor); lista concreta de idiomas no disponible |
+| Tipos de cuantizacion | FP32 (única variante publicada en el repo) |
+| Idiomas soportados | Multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (con tokenizador SentencePiece `sentencepiece.bpe.model`) |
+| Formato de pesos | ONNX (`model.onnx` + `model.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reranker de tipo cross-encoder: procesa conjuntamente la consulta y el documento en una única secuencia con el formato `[bos] prompt [eos] [eos] text [eos]`, y produce un logit que se transforma en probabilidad mediante sigmoid. El artefacto publicado es una exportación a ONNX del modelo base `bge-reranker-v2-m3` de BAAI; la model card no detalla la arquitectura interna (número de capas, dimensión oculta, cabezas de atención), el volumen de tokens de entrenamiento, la composición del corpus ni si se aplicaron fases de RLHF o DPO.
+El modelo es un cross-encoder de la familia BGE de BAAI, exportado a ONNX. La entrada se construye por pares con el formato `[bos] prompt [eos] [eos] text [eos]`, con padding por lote hasta la secuencia más larga, y la salida es un logit al que se aplica sigmoid para obtener una puntuación de relevancia entre 0 y 1. La tokenización se realiza directamente con `sentencepiece.bpe.model` aplicando un remapeo de IDs estilo fairseq (offset +1, unk = 3, bos = 0, pad = 1, eos = 2), sin dependencias de `transformers` ni `tokenizers`.
 
-La innovación destacable de este repositorio es de ingeniería de despliegue, no de modelado: la tokenización se realiza directamente con `sentencepiece.bpe.model` aplicando el remapeo de IDs de fairseq, lo que elimina la dependencia de `transformers` y `tokenizers`. El pipeline incluye `src/helper.py` (constructor de sesión ONNX con selección de proveedor de ejecución, hilos y opciones de memoria) y `src/example.py` (tokenización, batching, inferencia y sigmoid). Se recomienda normalizar la entrada con NFKC para obtener puntuaciones consistentes en contextos multilingües.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card únicamente documenta el proceso de exportación a ONNX y el uso mediante `onnxruntime`, recomendando normalización NFKC de la entrada para obtener puntuaciones consistentes en contextos multilingües.
 
 ## Capacidades
 
-- Ranking de texto (text-ranking): puntuación de relevancia consulta-documento en el rango 0..1 mediante sigmoid del logit.
-- Reranking en pipelines de recuperación: reordenación de candidatos devueltos por un retriever de primera fase (BM25, embeddings, etc.).
-- Procesamiento multilingüe: la model card incluye ejemplos en inglés, japonés y cadenas cortas, y etiqueta el modelo como multilingüe.
-- Ejecución en CPU y GPU mediante `onnxruntime` / `onnxruntime-gpu`, con selección de proveedor de ejecución y configuración de hilos.
-- Batching: el ejemplo oficial agrupa pares y aplica padding por lote hasta la secuencia más larga.
-- Cuantización INT8 disponible para reducir huella de memoria y acelerar inferencia.
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio; es un modelo exclusivamente de scoring.
+- Reranking de pares (consulta, documento) con puntuación de relevancia en rango 0..1 mediante sigmoid.
+- Procesamiento multilingüe, con ejemplos en la model card en inglés, chino y japonés.
+- Ejecución mediante `onnxruntime` (CPU o GPU con `onnxruntime-gpu`), sin dependencias de `transformers`.
+- Tokenización SentencePiece integrada con remapeo de IDs fairseq.
+- Procesamiento por lotes con padding dinámico al máximo del lote.
+- Normalización NFKC de la entrada para consistencia entre idiomas.
+- No se documentan capacidades de generación de texto, tool calling, agentes ni visión.
 
 ## Casos de uso
 
-- Reranking en motores de búsqueda internos: tras una recuperación inicial con BM25 o un modelo de embeddings, el reranker reordena los N candidatos y mejora la precisión de los primeros resultados; su salida probabilística permite fijar umbrales de corte.
-- Búsqueda semántica en documentación técnica multilingüe: al estar etiquetado como multilingüe, puede puntuar pares consulta-documento en varios idiomas dentro de un mismo índice, con normalización NFKC para estabilizar las puntuaciones.
-- Filtrado de duplicados y contenido irrelevante: la puntuación baja observada en el ejemplo oficial para una entrada trivial ("hi", 0.000279) sugiere utilidad como filtro de ruido antes de etapas costosas de generación.
-- RAG (retrieval-augmented generation): seleccionar los fragmentos más relevantes antes de pasarlos a un LLM, reduciendo el contexto enviado y el coste por consulta.
-- Despliegue en entornos con dependencias restringidas: al requerir solo `onnxruntime` y `sentencepiece`, encaja en contenedores mínimos, funciones serverless o sistemas embebidos donde instalar `transformers` no es viable.
-- Moderación y triaje de tickets: puntuar la similitud entre una consulta de usuario y una base de respuestas o categorías predefinidas para enrutar el ticket al equipo adecuado.
-- Evaluación offline de sistemas de recuperación: usar las puntuaciones como métrica auxiliar para comparar índices o configuraciones de retrieval.
+- Reordenación en pipelines RAG: tras una recuperación inicial con un modelo bi-encoder, el reranker puntúa cada fragmento recuperado frente a la consulta del usuario y se seleccionan los N mejores antes de pasarlos al LLM generador.
+- Búsqueda empresarial multilingüe: al soportar varios idiomas y normalizar con NFKC, permite ordenar resultados de una base documental con contenido en distintos idiomas usando una única consulta.
+- Filtrado de resultados en motores de búsqueda internos: se integra como etapa final de ranking para descartar documentos con puntuación inferior a un umbral configurable (por ejemplo, 0,1 o 0,2).
+- Sistemas de preguntas y respuestas sobre documentación técnica: se usa para seleccionar el pasaje más relevante antes de la respuesta, reduciendo el contexto enviado al modelo generativo.
+- Moderación y deduplicación de contenidos: la puntuación de relevancia permite ordenar candidatos frente a una consulta de referencia y descartar los que no superan el umbral.
+- Despliegue en entornos sin stack Python de Hugging Face: al depender solo de `onnxruntime`, `sentencepiece` y `numpy`, se integra en servicios ligeros o contenedores mínimos.
+- Evaluación offline de conjuntos de recuperación: permite calcular métricas de ranking (MRR, nDCG) sobre pares consulta-documento anotados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente incluye tres ejemplos de salida del pipeline (0.953583 para un par relevante en inglés, 0.000279 para una entrada trivial y 0.994547 para un par relevante en japonés), que no constituyen una evaluación sistemática.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión al no documentarse el número de parámetros. El repositorio ocupa 2,8 GB, lo que incluye los pesos FP32 y la variante INT8; la variante INT8 reduce aproximadamente a la cuarta parte el peso de los pesos FP32 correspondientes.
-- GPU recomendadas: no disponibles en la documentación. Al ser un cross-encoder de ranking, cargas típicas de este tipo de modelos caben en GPUs de consumo, pero no hay confirmación oficial para este artefacto concreto.
-- GPU de consumo: no confirmado; la existencia de una variante INT8 y el soporte de `onnxruntime` en CPU permiten plantear despliegue sin GPU, aunque sin datos de latencia publicados.
-- Opciones de despliegue: `onnxruntime` (CPU) y `onnxruntime-gpu` (GPU) con selección de execution provider; el repositorio incluye `src/helper.py` para configurar proveedor, hilos y opciones de memoria. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son frameworks orientados a generación, no a reranking).
+- VRAM estimada: el repositorio ocupa 3,4 GB en FP32, por lo que la inferencia en FP32 requiere del orden de 4 GB de VRAM o RAM, más el espacio para el lote de entrada.
+- GPU recomendadas: no se especifican en la model card; cualquier GPU compatible con `onnxruntime-gpu` (por ejemplo, A100, H100, RTX 4090, RTX 3090) puede ejecutar el modelo.
+- GPU de consumo: cabe en GPUs de consumo con al menos 6-8 GB de VRAM en FP32; no se publican variantes cuantizadas (INT8, FP16) en el repositorio.
+- Opciones de despliegue: `onnxruntime` (CPU) y `onnxruntime-gpu` (GPU), según indica la model card. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| cimo001/baai (esta ficha) | Reranker cross-encoder ONNX | no disponible | no disponible | Apache 2.0 | ONNX (FP32/INT8) | Sin dependencia de transformers; tokenizador SentencePiece directo |
-| BAAI/bge-reranker-v2-m3 (original) | Reranker cross-encoder | no disponible en esta informacion | no disponible en esta informacion | Apache 2.0 (segun el autor de esta conversion) | safetensors / PyTorch | Modelo base del que deriva esta exportacion; requiere transformers |
-| BAAI/bge-reranker-base | Reranker cross-encoder | no disponible en esta informacion | no disponible en esta informacion | no disponible en esta informacion | PyTorch | Alternativa de la misma familia; datos no verificados en esta informacion |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+|---|---|---|---|---|---|
+| cimo001/baai (bge-reranker-v2-m3 ONNX) | no disponible | no disponible | Reranking | Apache 2.0 | ONNX |
+| BAAI/bge-reranker-v2-m3 (original) | no disponible | no disponible | Reranking | Apache 2.0 | safetensors |
+| Alternativas de reranking multilingüe | no disponible | no disponible | Reranking | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo (nDCG, MRR, latencia) en la información proporcionada para establecer una comparación cuantitativa.
+La comparativa con otros rerankers multilingües no está disponible en la información proporcionada. La única diferencia documentada frente al modelo original de BAAI es el formato de exportación (ONNX con scripts de ejemplo propios) y la ausencia de dependencias de `transformers`.
 
 ## Limitaciones y advertencias
 
-- Información técnica incompleta: la model card no documenta parámetros, contexto máximo, dataset de entrenamiento ni evaluación; cualquier estimación de capacidad debe validarse empíricamente antes de producción.
-- Repositorio de terceros: la publicación la realiza el usuario cimo001, no BAAI; la fidelidad de la conversión ONNX respecto al modelo original no está verificada en la documentación.
-- Riesgo de alucinación no aplica en el sentido generativo (no produce texto), pero sí existe riesgo de puntuaciones mal calibradas fuera de la distribución de entrenamiento.
-- Sesgos: no documentados; al ser un modelo multilingüe sin evaluación publicada, pueden existir sesgos de idioma, dominio o estilo en las puntuaciones.
-- Contexto: se desconoce la longitud máxima de secuencia; secuencias largas pueden truncarse o degradar la puntuación sin aviso explícito.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base original de BAAI antes de redistribuir.
-- Dependencia de normalización: la propia model card advierte que se debe aplicar NFKC a la entrada para obtener puntuaciones consistentes en contextos multilingües; omitirlo puede introducir variabilidad.
-- Sin métricas de latencia ni throughput publicadas: el dimensionado de infraestructura requiere pruebas propias.
-- Cero descargas y un solo "like" en el momento de la consulta: no hay evidencia de uso en producción ni validación comunitaria.
+- No se documentan sesgos conocidos del modelo en la información disponible.
+- Riesgo de alucinación no aplicable en sentido estricto al ser un modelo de ranking, pero la puntuación de relevancia puede ser poco fiable fuera de la distribución de entrenamiento.
+- La longitud máxima de contexto no está documentada; secuencias más largas pueden truncarse o fallar según la configuración de la sesión ONNX.
+- La licencia Apache 2.0 permite uso comercial, pero el autor de la exportación (cimo001) no es el autor original del modelo; conviene verificar la procedencia de los pesos frente al repositorio oficial de BAAI.
+- El repositorio tiene 0 descargas y 1 like, lo que indica que no ha sido validado por la comunidad.
+- Solo se publica FP32; no hay variantes cuantizadas ni FP16, lo que limita el despliegue en GPUs con poca memoria.
+- La tokenización requiere aplicar manualmente el remapeo de IDs fairseq y la normalización NFKC; un error en este paso produce puntuaciones incorrectas.
+- El campo `base_model` figura como "BAAI" sin identificador completo, lo que dificulta trazar la versión exacta del modelo original.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/cimo001/baai
-- Modelo base referenciado (BAAI): https://huggingface.co/BAAI/bge-reranker-v2-m3 (enlace inferido del campo `base_model`; no verificado en la información proporcionada)
-- Script de ejemplo del pipeline: https://huggingface.co/cimo001/baai/blob/main/bge-reranker-v2-m3/src/example.py
+- Hugging Face: https://huggingface.co/cimo001/baai
+- Script de ejemplo: https://huggingface.co/cimo001/baai/blob/main/bge-reranker-v2-m3/src/example.py
 - Constructor de sesión ONNX: https://huggingface.co/cimo001/baai/blob/main/bge-reranker-v2-m3/src/helper.py
+- Modelo original de BAAI (referencia del base_model): no disponible en la información proporcionada.

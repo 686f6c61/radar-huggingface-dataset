@@ -1,82 +1,87 @@
 # SC117/Qwen4-35B-A3B-abliterated-Strata
 
 ## Resumen
-Qwen4-35B-A3B-abliterated-Strata es una variante "abliterated" (con los mecanismos de rechazo atenuados) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario SC117. Se distribuye en el formato nativo `.strata` (version 1.2) y deriva de la version ya transplantada `strata-engine/Qwen4-35B-A3B-Strata`. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, al que se anaden componentes de vision, decodificacion especulativa multi-token (MTP), atencion con bucles (Loop) y un componente PLE de n-gramas por capa de 20.500 millones de parametros.
 
-La intervencion de abliteracion se aplica de forma quirurgica sobre un subconjunto de tensores: los 52 "dense writers" y 6.656 bloques `down_proj` de expertos enrutados en las capas L8-L33. El resto de tensores del tronco (842 de 894), los 3.584 expertos no objetivo y todos los ficheros complementarios permanecen identicos byte a byte a la version oficial. El resultado se reencode en bloques nativos FWHT-128 con cuantizacion de 8 a 1,5 bits.
+Qwen4-35B-A3B-abliterated-Strata es una cuantizacion GGUF del modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mixture-of-experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La publica el usuario SC117 en Hugging Face bajo el formato propietario "Strata" (con variantes v1.2 y v3, y cuantizacion q4-lite), y aplica una tecnica de "abliteration" que elimina las capas de rechazo del modelo original, dando lugar a una variante sin censura orientada a red-teaming.
 
-Es relevante porque ofrece un modelo multimodal (image-text-to-text) de gran contexto y orientado a razonamiento, con licencia Apache 2.0, pensado para tareas de red-teaming y evaluacion de robustez donde se necesita un modelo con menor tendencia al rechazo. El autor advierte de que el formato nativo `.strata` presenta prefill mas lento que GGUF en algunas plataformas y recomienda sus releases GGUF equivalentes para produccion.
+El modelo conserva la naturaleza multimodal del base (pipeline image-text-to-text), soporta contexto largo, modo de razonamiento y prediccion multi-token (MTP), y esta disponible en ingles y chino. Su relevancia actual radica en que demuestra el ecosistema de cuantizacion comunitaria sobre arquitecturas MoE modernas: reduce el peso del modelo a un tamano manejable para hardware de consumo (repositorio de 122,2 GB con multiples variantes) manteniendo las capacidades del base, aunque con las contrapartidas de seguridad que implica la abliteration.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision, MTP (multi-token prediction), atencion Loop y PLE de n-gramas por capa |
-| Parametros totales | 35B (MoE); 20.480.395.008 parametros en pesos segun metadatos del Hub |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | Hasta 1M (soporte de contexto largo segun tags y companion releases) |
-| Tipos de cuantizacion | Nativo `.strata` FWHT-128: S8_K, S6_K, S5_K, S4_K, S2_E8P, S1.5; releases companion en UD-GGUF (8 niveles IQ2_XS-Q8_K_XL) y GSQ-RCO (IQ3_XXS, IQ2_S) |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.strata` nativo (v1.2); GGUF en releases companion |
+| Arquitectura | Transformer MoE (mixture-of-experts), multimodal image-text-to-text |
+| Parametros totales | 35B (20.480.395.008 segun metadatos de pesos del Hub) |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | q4-lite (formato Strata); variantes UD y GSQ-RCO en repositorios hermanos |
+| Idiomas soportados | en, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (formato Strata v1.2 / v3) |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y unos 3B activos por token. Incorpora tres componentes adicionales destacables: un modulo de vision que lo convierte en modelo image-text-to-text, decodificacion especulativa multi-token (MTP) para acelerar la generacion, y un mecanismo de atencion con bucles (Loop). Ademas, anade un componente PLE (probablemente "Per-Layer Embedding" o similar) de n-gramas de 20.500 millones de parametros repartido por capas. Soporta contexto largo de hasta 1M tokens.
 
-La version de SC117 aplica una abliteracion in-place mediante "tensor transplant" sobre el checkpoint `strata-engine/Qwen4-35B-A3B-Strata`. Solo se modifican los 52 dense writers (seccion 1) y los 6.656 bloques `down_proj` de expertos enrutados en las capas L8-L33 (seccion 4), trabajando desde BF16 sin perdida bajo la receta bloqueada `P3` y reencodeando a bloques FWHT-128 con escalas de suavizado WSP por experto preservadas byte a byte. No se dispone de informacion sobre el volumen de tokens de entrenamiento del modelo base ni sobre el uso de RLHF/DPO en la informacion proporcionada.
+El modelo es una cuantizacion del Qwen4-35B-A3B original, un transformer de tipo mixture-of-experts con 35B parametros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo de 3B manteniendo la capacidad representacional de 35B. El pipeline image-text-to-text indica que la arquitectura incorpora un encoder de vision para entrada de imagenes junto al decoder de texto. Los tags del modelo mencionan soporte de contexto largo, modo de razonamiento y MTP (multi-token prediction), una tecnica de decodificacion especulativa integrada en el entrenamiento que acelera la generacion.
+
+La modificacion "abliterated" consiste en una intervencion sobre los pesos (tipicamente ortogonalizacion de las direcciones de rechazo en las activaciones) que suprime el comportamiento de negativa a responder ante peticiones sensibles. El autor etiqueta el proceso como "tensor-transplant", indicando una transferencia selectiva de tensores entre variantes. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el base utilizo RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto y razonamiento multi-paso (tags `reasoning`, `long-context`).
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`).
-- Capacidades de codigo y matematicas (heredadas del modelo base Qwen4; no se detallan en la informacion disponible).
-- Contexto largo de hasta 1M tokens.
-- Decodificacion especulativa MTP para acelerar la inferencia.
-- Multilinguee limitado a ingles y chino.
-- Orientado a red-teaming y evaluacion de robustez por su naturaleza "uncensored"/abliterated.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+
+- Generacion de texto y razonamiento multi-paso, con modo de razonamiento (thinking) segun los tags del modelo.
+- Procesamiento de imagenes y texto (image-text-to-text) mediante el encoder de vision del base.
+- Generacion de codigo y matematicas (capacidad heredada del base Qwen4, sin datos cuantitativos en la ficha).
+- Contexto largo, segun los tags "long-context".
+- Prediccion multi-token (MTP) para decodificacion especulativa y mayor throughput.
+- Capacidades multilingues limitadas a ingles y chino.
+- Comportamiento sin censura (abliterated), orientado a red-teaming y evaluacion de seguridad.
+- No se indica soporte explicito de tool calling ni de agentes en la informacion disponible.
 
 ## Casos de uso
-- Red-teaming y evaluacion de seguridad: el modelo, al tener atenuados los mecanismos de rechazo, sirve para probar la robustez de filtros y clasificadores de contenido en pipelines de moderacion.
-- Investigacion sobre alineacion y abliteracion: permite comparar el comportamiento del modelo base frente a la version intervenida para estudiar que tensores concentran las respuestas de rechazo.
-- Procesamiento de documentos largos con imagenes: su contexto de hasta 1M tokens y su capacidad image-text-to-text permiten analizar informes extensos con figuras y tablas en una sola pasada.
-- Analisis de imagenes tecnicas: extraccion de texto y descripcion de diagramas o capturas en flujos de documentacion automatizada.
-- Generacion de codigo en pipelines internos: el modelo base Qwen4 esta orientado a codigo; la version abliterated puede integrarse en entornos controlados donde se requiera menor filtrado (con las cautelas de licencia y sesgo).
-- Prototipado de asistentes conversacionales en ingles y chino: adecuado para demos multilinguees de dos idiomas con contexto largo.
-- Experimentacion con cuantizacion extrema: los releases companion GSQ-RCO (IQ3_XXS, IQ2_S) permiten desplegar en GPUs de 12-16 GB de VRAM para pruebas de razonamiento y codigo.
+
+- Red-teaming y evaluacion de seguridad: el modelo permite generar respuestas que el base rechazaria, lo que lo hace util para auditar filtros de contenido y construir conjuntos de pruebas adversarios antes de desplegar sistemas de moderacion.
+- Investigacion sobre alineacion y abliteration: comparar las respuestas del modelo abliterated frente al base Qwen4-35B-A3B permite medir el impacto de la supresion de capas de rechazo en calidad, coherencia y sesgo.
+- Inferencia local en hardware de consumo: al estar cuantizado en q4-lite con 3B parametros activos, es viable ejecutarlo en GPUs consumer con VRAM limitada mediante llama.cpp u Ollama, algo inviable con el base en precision completa.
+- Analisis de imagenes en entornos con recursos restringidos: el pipeline image-text-to-text permite describir, clasificar o extraer informacion de imagenes en estaciones de trabajo sin GPU de datacenter.
+- Generacion de contenido en ingles y chino: util para tareas bilingues de redaccion, traduccion asistida o resumen donde se requiera un modelo compacto.
+- Experimentacion con decodificacion especulativa: el soporte MTP permite estudiar tecnicas de aceleracion de inferencia en arquitecturas MoE cuantizadas.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: el repo nativo ocupa 97,3 GB; las variantes cuantizadas companion permiten bajar a rangos de 12-16 GB de VRAM (segun el autor, GSQ-RCO en IQ3_XXS e IQ2_S).
-- GPUs recomendadas: no especificadas; por tamano, el formato nativo completo requiere GPUs de clase A100/H100 (80 GB) o multi-GPU. Las variantes GGUF/IQ permiten GPUs consumer (RTX 4090, 3090, etc.).
-- Cabe en GPU consumer: si, mediante los releases UD-GGUF de 8 niveles y GSQ-RCO (12-16 GB VRAM para los niveles mas bajos).
-- Opciones de despliegue: motor Strata nativo (formato `.strata`), `llama.cpp` y modo Strata GGUF; releases UD-GGUF compatibles con llama.cpp. El autor advierte de que el prefill nativo `.strata` es mas lento que GGUF en algunas plataformas.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada: con cuantizacion q4-lite sobre 35B parametros totales, el peso ronda los 18-20 GB; el repositorio completo ocupa 122,2 GB por incluir multiples variantes y ficheros.
+- GPU recomendadas: A100 40GB, H100 80GB o L40S para despliegue en produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para la variante q4-lite.
+- GPU consumer: si cabe en RTX 4090, RTX 3090 y, con cuantizaciones mas agresivas, en GPUs de 16 GB.
+- Opciones de despliegue: llama.cpp y Ollama para el formato GGUF; vLLM y TGI no soportan de forma nativa el formato Strata segun la informacion disponible.
+- Latencia y throughput: no disponibles; el uso de MTP y 3B parametros activos sugiere throughput alto, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SC117/Qwen4-35B-A3B-abliterated-Strata | 35B MoE (~3B activos) | hasta 1M | Apache 2.0 | Hugging Face | Abliterated, formato `.strata` nativo, multimodal |
-| Qwen/Qwen4-35B-A3B (base) | 35B MoE (~3B activos) | hasta 1M | Apache 2.0 | Hugging Face | Modelo original sin intervenir, con filtros de rechazo |
-| strata-engine/Qwen4-35B-A3B-Strata | 35B MoE (~3B activos) | hasta 1M | Apache 2.0 | Hugging Face | Version transplantada a `.strata` sin abliterar |
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B MoE (~3B activos) | hasta 1M | Apache 2.0 | Hugging Face | Misma receta P3 en GGUF, 8 niveles, velocidad nativa en llama.cpp |
+| Qwen4-35B-A3B-abliterated-Strata | 35B totales / 3B activos | no disponible | Apache-2.0 | GGUF (Strata) | Abliterated, multimodal, en/zh |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache-2.0 | safetensors | Modelo original con filtros de seguridad |
+| Qwen4-35B-A3B-abliterated-Basalt | 35B totales / 3B activos | no disponible | Apache-2.0 | GGUF | Variante hermana del mismo autor |
+| Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / 3B activos | no disponible | Apache-2.0 | GGUF | Variante UD del mismo autor |
 
 ## Limitaciones y advertencias
-- Modelo abliterated/uncensored: presenta menor tendencia a rechazar peticiones, lo que aumenta el riesgo de generar contenido inapropiado o danino; no apto para despliegue publico sin moderacion adicional.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; inherente a los modelos de lenguaje de gran tamano.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
-- Licencia Apache 2.0 permite uso comercial, pero la condicion de abliterated puede incumplir politicas de plataformas o requisitos regulatorios en algunos contextos.
-- El formato nativo `.strata` tiene prefill mas lento y limitaciones de motor en algunas plataformas; el autor recomienda GGUF para produccion.
-- La abliteracion solo toca un subconjunto de tensores (52 dense writers y 6.656 down_proj de expertos en L8-L33); el resto del modelo conserva el comportamiento del base, por lo que los sesgos del modelo original persisten.
-- No hay informacion sobre sesgos especificos medidos ni sobre evaluaciones de seguridad de esta variante.
+
+- La abliteration elimina las capas de rechazo del modelo: puede generar contenido danino, ilegal o inseguro y no debe desplegarse en produccion orientada a usuarios finales sin moderacion adicional.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; la cuantizacion q4-lite puede degradar la precision respecto al base en precision completa.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- La licencia Apache-2.0 permite uso comercial, pero el responsable del despliegue asume la responsabilidad legal sobre el contenido generado por un modelo sin censura.
+- El formato Strata es propietario del autor y no tiene soporte nativo en los principales frameworks de inferencia; requiere llama.cpp u Ollama.
+- No hay benchmarks publicados que permitan verificar la calidad tras la cuantizacion y la abliteration.
+- La longitud de contexto no esta especificada, lo que dificulta planificar aplicaciones que dependan de ventanas largas.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata
+
+- Hugging Face: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata
+- Model card en chino: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata/blob/main/README.zh-CN.md
+- Variante UD GGUF: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Variante GSQ-RCO GGUF: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
+- Variante Basalt: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt
+- Variante Swift: https://huggingface.co/SC117/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version Strata oficial: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
-- Release UD-GGUF: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
-- Release GSQ-RCO-GGUF: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
-- Release Basalt NVFP4: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt
-- README en chino: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata/blob/main/README.zh-CN.md

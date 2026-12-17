@@ -42,29 +42,24 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "ashwmurt/dpt_hybrid_midas · Hugging Face",
-      "url": "https://huggingface.co/ashwmurt/dpt_hybrid_midas",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "title": "Top Hybrid - PoW & PoS Tokens by Market Capitalization",
+      "url": "https://coinmarketcap.com/view/hybrid-pow-pos/",
+      "snippet": "Find the latest prices of Hybrid - PoW & PoS crypto assets listed by market capitalization ️ 24h price change ️ 24h volume ️"
     },
     {
-      "title": "ashwmurt/dpt_hybrid_midas at main - Hugging Face",
-      "url": "https://huggingface.co/ashwmurt/dpt_hybrid_midas/tree/main",
-      "snippet": "ashwmurt / dpt_hybrid_midas like 0 Depth Estimation PyTorch qai-hub-models qualcomm android arxiv:2103.13413 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new main dpt_hybrid_midas 13.8 kB Ctrl+K Ctrl+K 1 contributor History:2 commits ashwmurt Upload dpt_hybrid_midas recipe (v1) 917da96 verifiedabout 11 hours ago .gitattributes Safe 1.52 kBinitial ..."
+      "title": "Decred’s Hybrid Consensus Mechanism Explained: How PoW and PoS …",
+      "url": "https://www.gate.com/learn/articles/decred-hybrid-consensus-mechanism-pow-and-pos-collaboration-security",
+      "snippet": "Nov 4, 2026 · Decred’s hybrid consensus mechanism is a blockchain design that combines proof of work (PoW) and proof of stake …"
     },
     {
-      "title": "dpt-hybrid-midas: Image-to-Image model — overview, use cases, alternatives",
-      "url": "https://www.aimodels.fyi/models/huggingFace/dpt-hybrid-midas-intel",
-      "snippet": "DPT-Hybrid excels at estimating depth from single images in driving scenarios and robotic systems that need real-time 3D scene understanding. The model&#x27;s training on diverse datasets and strong zero-shot transfer performance across benchmarks means it captures depth patterns relevant to varied environments without retraining."
+      "title": "Hybrid PoW/PoS - Definition & Meaning",
+      "url": "https://exchangecatalogue.com/crypto-glossary/hybrid-pow-pos/",
+      "snippet": "Dec 11, 2025 · Learn the meaning of Hybrid PoW/PoS in crypto. Discover how it works, why it matters, and where it's used in …"
     },
     {
-      "title": "dpt-hybrid-midas · Models",
-      "url": "https://www.modelscope.cn/models/Intel/dpt-hybrid-midas",
-      "snippet": "DPT uses the Vision Transformer (ViT) as backbone and adds a neck + head on top for monocular depth estimation. This repository hosts the \"hybrid\" version of the model as stated in the paper. DPT-Hybrid diverges from DPT by using ViT-hybrid as a backbone and taking some activations from the backbone."
-    },
-    {
-      "title": "dpt-hybrid-midas · Model · Inferix",
-      "url": "https://inferix.co/models/Intel/dpt-hybrid-midas",
-      "snippet": "Model Details: DPT Hybrid (also known as MiDaS 3.0) Dense Prediction Transformer (DPT) model trained on 1.4 million images for monocular depth estimation. It was introduced in the paper Vision Transformers for Dense Prediction by Ranftl et al. (2021) and first released in this repository."
+      "title": "Hybrid Consensus Algorithm Optimization: A Mathematical Method …",
+      "url": "https://oadoi.org/10.1155/2020/7270624",
+      "snippet": "Apr 13, 2020 · In this paper, a blockchain hybrid consensus algorithm which combines advantages of the POS and PBFT algorithms …"
     }
   ]
 }

@@ -2,100 +2,104 @@
 
 ## Resumen
 
-rcdl-siglip-b16 es una compilación del codificador de imágenes de SigLIP base/16 (224×224) para la NPU del SoC Rockchip RK3588 y RK3588S. Lo publica el autor ruisv como artefacto listo para cargar en formato `.rknn`, generado con rknn-toolkit2 2.3.2 en precisión fp16, y se acompaña de una tabla de embeddings de texto para las 80 etiquetas de COCO que permite hacer clasificación de imagen zero-shot sin reconvertir el modelo. El modelo base es google/siglip-base-patch16-224, de Google, con licencia Apache-2.0.
+`ruisv/rcdl-siglip-b16` es un paquete de pesos compilados del codificador de imagen de SigLIP base/16 (patch 16, 224×224) preparado para ejecutarse en la NPU de los SoC Rockchip RK3588 y RK3588S. Lo publica el autor ruisv dentro del proyecto RCDL, una librería C++17/Python que orquesta NPU, RGA y VPU en un pipeline sin copias. No es un modelo nuevo: es el tower de imagen de `google/siglip-base-patch16-224` convertido a fp16 y compilado en dos formatos, `.rknn` (para el runtime librknnrt de Rockchip) y `.rnpu` (para el runtime NPU propio de RCDL).
 
-El problema que resuelve es el despliegue de un codificador visual SigLIP en hardware de borde con NPU: evita al usuario la exportación a ONNX y la compilación con rknn-toolkit2, y ofrece un contrato de entrada claro (224×224 RGB a un vector unitario de 768 dimensiones). Solo se ejecuta la torre de imagen en la placa; la parte de texto es una tabla fija calculada en el host de conversión con el prompt `a photo of a {label}.`.
+Su relevancia práctica es que elimina todo el trabajo de conversión en el borde: el repositorio incluye el encoder compilado, una tabla de embeddings de texto para las 80 etiquetas COCO y el fichero de etiquetas, de modo que la clasificación zero-shot funciona nada más descargar, sin ONNX ni rknn-toolkit2 en la placa. El encoder produce un vector unitario de 768 dimensiones a partir de una imagen RGB de 224×224 y la clasificación se resuelve con un producto escalar por etiqueta.
 
-Es relevante para quienes construyen pipelines de visión en placas RK3588 con requisitos de latencia y consumo ajustados: una inferencia por fotograma tarda 96 ms en un núcleo NPU (RK3588S, librknnrt 2.3.2, driver 0.9.8). El repositorio ocupa 0,2 GB y el binario del codificador pesa 182,9 MB.
+El paquete ocupa unos 0,4 GB e incluye ambos builds, la tabla de texto y las etiquetas. La licencia es Apache-2.0, heredada de SigLIP, por lo que es redistribuible, incluso comercialmente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT (torre de imagen de SigLIP base, patch 16, resolución 224) |
-| Parametros totales | no disponible |
+| Arquitectura | ViT (SigLIP base, patch 16, 224×224), solo el tower de imagen |
+| Parametros totales | no disponible (modelo base: SigLIP base, ~93 M en el encoder de imagen según el checkpoint original; el autor no lo indica) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224×224) |
-| Tipos de cuantizacion | fp16 (build oficial); int8 compila pero colapsa el espacio de embeddings |
-| Idiomas soportados | no disponible (modelo multimodal imagen-texto; la tabla incluida usa etiquetas en inglés de COCO) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 224×224 RGB) |
+| Tipos de cuantizacion | fp16 únicamente; el autor advierte que int8 colapsa el espacio de embeddings |
+| Idiomas soportados | no disponible (el prompt de texto usa inglés: `a photo of a {label}.`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.rknn` (binario compilado para NPU RK3588), más `.npy` y `.txt` para la tabla de texto |
+| Formato de pesos | `.rknn` (182,9 MB) y `.rnpu` (198,4 MB), más tabla `.npy` `[80, 768]` y `.txt` de etiquetas |
+| Dimension de embedding | 768 (vector unitario) |
+| Entrada | imagen RGB 224×224; soporta recorte por bounding box (`box=...`) |
+| Runtime | librknnrt 2.3.2 (para `.rknn`) o runtime NPU de RCDL ≥ 0.3.0 (para `.rnpu`) |
+| Hardware objetivo | Rockchip RK3588 / RK3588S (NPU) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto contiene únicamente la torre de imagen de SigLIP base/16: un Vision Transformer con parches de 16×16 sobre entradas de 224×224 que produce un embedding de 768 dimensiones. SigLIP (Sigmoid Loss for Language Image Pre-Training) sustituye la pérdida softmax contrastiva de CLIP por una pérdida sigmoidea por pares, lo que permite entrenar con lotes más grandes sin normalización global. Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF) no se documentan en la información proporcionada.
+El modelo es el tower de imagen de SigLIP base/16 de Google, un Vision Transformer con parches de 16×16 sobre entradas de 224×224 que devuelve un embedding de 768 dimensiones. SigLIP se entrenó con una función de pérdida sigmoide sobre pares imagen-texto, en lugar del contraste softmax de CLIP, lo que permite clasificación zero-shot comparando el embedding de imagen con embeddings de texto precalculados. El autor no documenta el entrenamiento original ni datos adicionales; el modelo base es `google/siglip-base-patch16-224`.
 
-La innovación práctica de esta ficha no está en el entrenamiento sino en el empaquetado: el modelo se compila a fp16 con rknn-toolkit2 2.3.2 para ejecutarse en la NPU del RK3588, y se acompaña de una tabla de embeddings de texto `[80, 768]` calculada con la torre de texto del mismo checkpoint usando el prompt `a photo of a {label}.`, que según el autor puntúa mejor que un sustantivo desnudo. La clasificación zero-shot se reduce a un producto escalar por etiqueta. El autor advierte que la cuantización int8, aunque compila y devuelve vectores unitarios bien formados, colapsa el espacio de embeddings (por ejemplo, `bus.jpg` se clasifica como `skateboard +0.005`), un comportamiento típico de los ViT bajo cuantización post-entrenamiento.
+La aportación de este repositorio es la compilación para NPU: el encoder se exporta y compila en fp16 con rknn-toolkit2 2.3.2 para el runtime de Rockchip, y también con el compilador propio de RCDL para su runtime NPU, que solo requiere el driver del kernel rknpu de la imagen de placa. El lado de texto no se ejecuta en la placa: se precalcula en el host de conversión con el prompt `a photo of a {label}.` y se guarda como tabla `[80, 768]`. La inferencia zero-shot es un producto escalar por etiqueta. El autor señala que la cuantización int8 destruye el modelo: compila y devuelve vectores unitarios bien formados, pero el espacio de embeddings colapsa (por ejemplo, `bus.jpg` se clasifica como `skateboard +0.005`), un comportamiento típico de ViT bajo cuantización post-entrenamiento.
 
 ## Capacidades
 
-- Extracción de embeddings de imagen: convierte una imagen RGB de 224×224 en un vector unitario de 768 dimensiones.
-- Clasificación zero-shot de imágenes mediante similitud coseno contra una tabla de embeddings de texto.
-- Clasificación sobre recortes: la API `rcdl.embed(emb, img, box=...)` permite embeber una región de la imagen en lugar del fotograma completo.
-- Cambio de vocabulario sin reconversión: basta con sustituir la tabla de texto por embeddings calculados con la torre de texto del mismo checkpoint sobre las etiquetas propias.
-- Ejecución en NPU de borde (RK3588/RK3588S) con una latencia medida de 96 ms por fotograma en un núcleo NPU.
-- No incluye generación de texto, tool calling, razonamiento multi-paso ni capacidades de audio.
+- Generación de embeddings de imagen de 768 dimensiones (vectores unitarios) a partir de imágenes RGB de 224×224.
+- Clasificación zero-shot de imágenes contra un conjunto de etiquetas arbitrario mediante similitud coseno con embeddings de texto precalculados.
+- Clasificación zero-shot lista para usar con las 80 etiquetas COCO incluidas en el repositorio.
+- Extracción de embeddings de recortes mediante bounding box (`rcdl.embed(emb, img, box=...)`).
+- Cambio de vocabulario sin reconversión: basta recalcular la tabla de texto con el tower de texto del mismo checkpoint y el mismo formato de prompt.
+- Ejecución en NPU de RK3588/RK3588S mediante dos runtimes alternativos (librknnrt o el runtime NPU de RCDL).
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni entrada de audio; es exclusivamente un encoder de imagen.
 
 ## Casos de uso
 
-- Clasificación de imágenes en dispositivos de borde: sobre una placa RK3588, el modelo permite etiquetar fotogramas de cámara contra un conjunto fijo de clases con una inferencia de 96 ms por imagen, sin depender de la nube.
-- Detección de presencia de objetos por categoría: usando la tabla de COCO incluida, se puede filtrar si un fotograma contiene un autobús, un pájaro o un avión y disparar acciones posteriores en el propio dispositivo.
-- Búsqueda visual por similitud: almacenar los embeddings de 768 dimensiones de un catálogo de imágenes y consultar por cercanía coseno para recuperación de imágenes similares en local.
-- Preetiquetado en pipelines de anotación: generar etiquetas candidatas zero-shot sobre lotes de imágenes para que los anotadores solo revisen, reduciendo el coste manual.
-- Moderación o triaje de contenido visual: clasificar fotogramas contra un vocabulario propio (por ejemplo, categorías de escena) sustituyendo la tabla de texto, sin recompilar el modelo.
-- Clasificación por regiones en vídeo: usar `box=` para embeber recortes de detecciones previas y asignarles una categoría, combinando un detector ligero con este codificador.
-- Automatización industrial con inspección visual: verificar la presencia o ausencia de piezas contra un conjunto de etiquetas propio en una línea de producción con hardware de bajo consumo.
+- Clasificación de imágenes en el borde sin conexión: en una placa RK3588 se descarga el `.rknn` y se clasifican fotogramas contra las 80 etiquetas COCO con un producto escalar, sin necesidad de exportar ONNX ni de instalar rknn-toolkit2.
+- Detección zero-shot con vocabulario propio: para un caso concreto (por ejemplo, distinguir tipos de vehículos o productos en una línea de montaje), se precalcula la tabla de texto con las etiquetas del dominio en el host y se sustituye la tabla COCO sin recompilar el modelo.
+- Búsqueda y recuperación visual: los embeddings de 768 dimensiones permiten indexar imágenes y recuperar las más similares por similitud coseno en un sistema de búsqueda local en el dispositivo.
+- Filtrado previo en pipelines de visión: usar el embedding como etapa de criba (por ejemplo, descartar fotogramas sin objetos de interés) antes de ejecutar un detector más costoso, aprovechando los 96 ms por fotograma en una NPU.
+- Clasificación por recortes: combinado con un detector que aporte bounding boxes, `rcdl.embed(..., box=...)` clasifica cada recorte de forma individual, útil en conteo o inventario.
+- Prototipado en placas Rockchip: el paquete sirve como referencia de integración del pipeline NPU + RGA de RCDL, con API de tarea común para `.rknn` y `.rnpu` y conmutación mediante la variable `RCDL_OPEN_NPU=1`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí reporta mediciones cualitativas de clasificación zero-shot sobre tres imágenes y la latencia de inferencia.
+El autor publica resultados cualitativos de clasificación zero-shot medidos en un RK3588S (librknnrt 2.3.2, driver NPU 0.9.8, un núcleo NPU):
 
-| Prueba | Etiqueta top-1 (coseno) | Segundo | Tercero |
+| Imagen | Etiqueta top-1 (coseno) | Top-2 | Top-3 |
 |---|---|---|---|
 | `bus.jpg` | bus +0,092 | car +0,040 | train +0,031 |
 | `bird.jpg` | bird +0,080 | kite +0,016 | elephant +0,010 |
 | `space_shuttle_224.jpg` | airplane +0,055 | boat +0,034 | car +0,021 |
 
-| Métrica de ejecución | Valor |
-|---|---|
-| Latencia por fotograma | 96 ms (RK3588S, un núcleo NPU) |
-| Entorno medido | librknnrt 2.3.2, driver NPU 0.9.8 |
-| Precisión del build | fp16 |
+Rendimiento medido: 96 ms por fotograma a embedding con `.rknn` en un núcleo NPU; 90,9 ms con `.rnpu` en el runtime de RCDL a relojes fijos, con similitud coseno de 0,999951 frente al modelo en coma flotante. El autor advierte que los cosenos absolutos son pequeños en esta familia de modelos y que lo relevante es el margen sobre el segundo candidato. No se han publicado resultados de benchmarks estándar (MMLU, ImageNet, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC Rockchip RK3588 o RK3588S con NPU; el binario `.rknn` no se ejecuta en GPU de escritorio ni en CPU genérica sin el runtime correspondiente.
-- VRAM: no aplica; el modelo se ejecuta en la NPU del SoC. El binario del codificador ocupa 182,9 MB en disco.
-- GPU recomendadas: no aplica; no es un modelo para A100, H100 ni RTX 4090.
-- Cabe en hardware de consumo: sí, en placas RK3588/RK3588S (por ejemplo, SBC y módulos basados en ese SoC).
-- Despliegue: runtime RCDL (C++17/Python) sobre linux-aarch64, instalable vía conda desde el canal del autor; requiere librknnrt 2.3.2 y driver NPU 0.9.8 para reproducir las mediciones.
-- Latencia y throughput: 96 ms por imagen en un núcleo NPU; el autor no reporta throughput con varios núcleos.
+- Hardware objetivo: NPU de Rockchip RK3588 o RK3588S (Linux aarch64). No está pensado para GPU ni CPU de escritorio.
+- Memoria: los ficheros compilados ocupan 182,9 MB (`.rknn`) y 198,4 MB (`.rnpu`); el autor no detalla el consumo de memoria en ejecución.
+- No cabe en GPU de consumo en el sentido habitual: el formato `.rknn`/`.rnpu` solo lo carga el runtime NPU de Rockchip o el de RCDL. Para usar el modelo base en GPU habría que recurrir al checkpoint original `google/siglip-base-patch16-224`.
+- Despliegue: runtime librknnrt 2.3.2 (driver NPU 0.9.8) para `.rknn`, o RCDL ≥ 0.3.0 para `.rnpu` (sin librknnrt, solo el driver rknpu del kernel). Instalación vía conda desde el canal de RCDL (`rcdl`) y descarga con `hf download` o `curl`.
+- Latencia medida: 96 ms por imagen (`.rknn`, un núcleo NPU) y 90,9 ms (`.rnpu`, relojes fijos). No se indica throughput con varios núcleos.
+- No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; no aplica a este formato.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Hardware objetivo | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros (encoder imagen) | Entrada | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| rcdl-siglip-b16 (este) | `.rknn` fp16 | NPU RK3588/RK3588S | imagen 224×224, embedding 768-d | Apache-2.0 | Hugging Face, 0 descargas |
-| google/siglip-base-patch16-224 | safetensors (PyTorch) | GPU/CPU | imagen 224×224, embedding 768-d | Apache-2.0 | Hugging Face |
-| Otros builds RKNN de SigLIP/CLIP | `.rknn` | NPU RK3588 | variable | variable | no disponible |
+| `ruisv/rcdl-siglip-b16` | no disponible (base SigLIP) | 224×224 RGB, embedding 768-d | Apache-2.0 | `.rknn` / `.rnpu` para NPU RK3588 | Incluye tabla de texto COCO-80; fp16 obligatorio |
+| `google/siglip-base-patch16-224` | no disponible | 224×224 RGB, embedding 768-d | Apache-2.0 | safetensors/PyTorch | Modelo base original; requiere exportación y compilación para NPU |
+| CLIP ViT-B/16 (OpenAI) | no disponible | 224×224 RGB, embedding 512-d | MIT (según checkpoint) | PyTorch/ONNX | Alternativa clásica de zero-shot; no incluye build NPU |
+| MobileCLIP / SigLIP pequeño | no disponible | variable | según checkpoint | PyTorch/ONNX | Opciones más ligeras para borde, sin paquete listo para RK3588 en esta información |
 
-La comparación directa con otros modelos de la misma categoría (codificadores imagen-texto para clasificación zero-shot) no está disponible en la información proporcionada.
+La ventaja diferencial de este repositorio no es la precisión, sino el empaquetado: build compilado para RK3588, tabla de texto incluida y runtime sin dependencias de rknn-toolkit2. Los datos de parámetros y benchmarks de los modelos comparables no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo incluye la torre de imagen; no genera texto ni embeddings de texto en el dispositivo, salvo la tabla precalculada.
-- La cuantización int8 colapsa el espacio de embeddings: el autor desaconseja explícitamente ese build y recomienda fp16.
-- Las similitudes coseno son bajas en valor absoluto (0,05–0,09 en los ejemplos); lo relevante es el margen sobre el segundo candidato, que puede ser pequeño y requerir umbrales calibrados por caso de uso.
-- La tabla incluida cubre solo 80 etiquetas de COCO en inglés; para otro vocabulario hay que calcular la tabla con la torre de texto del mismo checkpoint y el mismo formato de prompt.
-- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada; al ser un modelo derivado de SigLIP, hereda los sesgos del dataset de entrenamiento original, no detallado aquí.
-- Licencia Apache-2.0 para los pesos y archivos compilados, con redistribución comercial permitida; el runtime RCDL tiene su propia licencia Apache-2.0 e independiente.
-- Dependencia de versiones concretas del runtime (librknnrt 2.3.2, driver 0.9.8) para reproducir las latencias reportadas.
-- Repositorio con 0 descargas y 0 likes: ecosistema y soporte comunitario muy limitados.
+- La cuantización int8 colapsa el espacio de embeddings: el modelo debe usarse en fp16. Un build int8 compila y devuelve vectores unitarios, pero la clasificación deja de ser fiable.
+- Los cosenos absolutos son bajos (0,05–0,09 en los ejemplos); la decisión debe basarse en el margen sobre el segundo candidato, no en un umbral absoluto.
+- La tabla de texto incluida cubre solo las 80 etiquetas COCO y está en inglés; para otro vocabulario o idioma hay que recalcular la tabla con el tower de texto del checkpoint original.
+- Solo se ejecuta el tower de imagen en la placa; no hay codificador de texto en el dispositivo.
+- El modelo está restringido a hardware Rockchip RK3588/RK3588S; no es portable a GPU o CPU sin volver al checkpoint original.
+- El margen de error en la clasificación zero-shot depende del prompt de texto (`a photo of a {label}.` rinde mejor que un sustantivo aislado, según el autor).
+- Riesgo de sesgo y alucinación heredado del modelo base SigLIP, no evaluado en esta ficha; no hay datos de sesgo disponibles.
+- Uso comercial permitido por Apache-2.0, tanto para los pesos como para los ficheros compilados y la tabla de texto; la licencia de RCDL es independiente.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: es un paquete reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-siglip-b16
+- Repositorio Hugging Face: https://huggingface.co/ruisv/rcdl-siglip-b16
 - Modelo base: https://huggingface.co/google/siglip-base-patch16-224
-- Repositorio RCDL: https://github.com/ruisv/rcdl
-- Documentación de modelos de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md
-- Zoo de modelos verificados: https://github.com/ruisv/rcdl/tree/main/model_zoo
+- Proyecto RCDL: https://github.com/ruisv/rcdl
+- Documentación del runtime NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Documentación de modelos e input contract: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md
+- Documentación del compilador NPU: https://github.com/ruisv/rcdl/blob/main/docs/NPU_COMPILER.md
+- Model zoo de RCDL: https://github.com/ruisv/rcdl/tree/main/model_zoo

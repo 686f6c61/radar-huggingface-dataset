@@ -2,56 +2,53 @@
 
 ## Resumen
 
-STOMA voice F2 es un modelo de sintesis de voz (text-to-speech) para griego moderno, desarrollado por el autor de Hugging Face `aangelakis` en el marco del corpus STOMA. Se trata de una voz femenina construida con una arquitectura acustica FastSpeech2 y un vocoder HiFi-GAN, entrenada sobre grabaciones de estudio del corpus STOMA. El modelo se distribuye a traves de la libreria ESPnet y esta especializado en la conversion de texto griego a audio mono a 22.050 Hz.
+STOMA voice F2 es un modelo de síntesis de voz (text-to-speech) para griego moderno, desarrollado por el autor de Hugging Face `aangelakis`, que combina un modelo acústico FastSpeech2 con un vocoder HiFi-GAN. Se trata de una voz femenina obtenida mediante ajuste fino (finetune) del modelo base `aangelakis/stoma-fastspeech2-F`, entrenado a partir de grabaciones de estudio del corpus STOMA.
 
-El modelo parte de la voz base F (entrenada desde cero con 4.674 clips y casi 8 horas de audio) y se ha ajustado finamente (fine-tuning) sobre un subconjunto de 1.301 clips y 1 hora, 27 minutos y 38 segundos de habla leida. Esta segunda iteracion (F2) presenta una frecuencia fundamental media de 187,29 Hz, ligeramente inferior a la de F (195,53 Hz) y a la de F1 (200,93 Hz), lo que le confiere un timbre algo mas grave dentro del registro femenino.
+El modelo resuelve la generación de audio inteligible en griego moderno a partir de texto con fonemas de espeak-ng, con una salida mono a 22.050 Hz. Con 51,08 millones de parámetros en total y un tamaño de repositorio de 0,2 GB, es un modelo ligero y desplegable en hardware modesto, lo que lo hace relevante para aplicaciones de accesibilidad, lectores de pantalla y asistentes de voz en griego.
 
-Su relevancia radica en que el griego moderno es un idioma con recursos limitados en el ambito de la sintesis de voz open source. STOMA F2 ofrece una alternativa ligera (repositorio de 0,2 GB), con licencia permisiva CC BY 4.0 y un pipeline de inferencia reproducible mediante ESPnet, lo que facilita su integracion en aplicaciones de accesibilidad, lectores de pantalla o asistentes de voz en griego.
+La ficha se apoya en la información publicada en la model card y en los metadatos del repositorio de Hugging Face; los datos no disponibles se indican explícitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastSpeech2 (modelo acustico) + HiFi-GAN (vocoder) |
-| Parametros totales | no disponible |
+| Arquitectura | FastSpeech2 (modelo acústico) + HiFi-GAN (vocoder) |
+| Parametros totales | 51,08 M (FastSpeech2: 37,16 M; generador HiFi-GAN: 13,93 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS no basado en contexto) |
+| Longitud de contexto | no disponible (modelo TTS no autoregresivo, sin ventana de contexto textual) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | griego moderno (el) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ESPnet (checkpoint nativo de ESPnet; no se distribuye en safetensors ni GGUF) |
-| Frecuencia de muestreo de salida | 22.050 Hz, mono |
-| Entrada | Fonemas griegos de espeak-ng con marcas de acento |
-| Datos de entrenamiento | 1.301 clips, 1:27:38 de habla leida |
-| Frecuencia fundamental media (F0) | 187,29 Hz |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | pesos de ESPnet (repositorio de 0,2 GB; no se especifica safetensors ni GGUF) |
+
+Datos adicionales de la model card: entrada de fonemas de espeak-ng en griego con marcas de acento; salida de audio mono a 22.050 Hz; datos de entrenamiento de 1.301 clips y 1:27:38 de voz leída; F0 media de 187,29 Hz.
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un sintetizador acustico FastSpeech2 con un vocoder HiFi-GAN. FastSpeech2 es una arquitectura no autorregresiva que predice duraciones, tono y energia a nivel de fonema, lo que permite una sintesis paralela y rapida. En este caso, las duraciones se obtienen de un modelo profesor Tacotron2, y el modelo se ha inicializado a partir de la voz F y ajustado finamente sobre el subconjunto de datos de la voz F2. El vocoder HiFi-GAN se ha entrenado especificamente sobre la hablante principal femenina.
+El modelo acústico es FastSpeech2, un transformer no autoregresivo que predice mel-espectrogramas a partir de fonemas, con duraciones derivadas de un profesor Tacotron2. El vocoder es un generador HiFi-GAN entrenado con la hablante principal femenina. El modelo F2 se obtiene por ajuste fino desde el modelo base F, que a su vez se entrenó desde cero con 4.674 clips y 7:46:21 de audio.
 
-Los datos de entrenamiento provienen del corpus STOMA, un corpus de habla griega multi-hablante. La voz F2 se ha entrenado con 1.301 clips que suman 1 hora, 27 minutos y 38 segundos de habla leida en estudio. La entrada textual se convierte a fonemas mediante espeak-ng con el inventario `espeak_ng_greek`, incluyendo marcas de acento. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un modelo TTS de este tipo.
+Los datos de entrenamiento de F2 son 1.301 clips con 1:27:38 de voz leída procedentes del corpus STOMA, un corpus multi-hablante de griego. La model card no detalla el número de tokens ni si hubo etapas de RLHF o DPO, algo esperable en un modelo TTS no generativo de texto. La innovación técnica destacable es el uso de duraciones destiladas de Tacotron2 en FastSpeech2 y el ajuste fino rápido de voces adicionales a partir de un modelo base ya entrenado.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en griego moderno a partir de texto plano.
-- Conversion texto a fonemas mediante espeak-ng con soporte de marcas de acento.
-- Generacion de audio mono a 22.050 Hz.
-- Voz femenina con timbre definido (F0 media de 187,29 Hz).
-- Inferencia mediante la libreria ESPnet (`Text2Speech.from_pretrained`).
-- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de modo thinking, vision ni audio de entrada.
-- Capacidad multilingue limitada: solo griego moderno; palabras en ingles, abreviaturas y numeros inusuales pueden pronunciarse incorrectamente.
+- Síntesis de voz en griego moderno a partir de texto, con salida de audio mono a 22.050 Hz.
+- Conversión de texto a fonemas mediante espeak-ng en griego, con marcas de acento.
+- Generación de audio con prosodia basada en duraciones predichas por el modelo acústico.
+- Voz femenina con F0 media de 187,29 Hz.
+- Integración en Python mediante la librería ESPnet (`Text2Speech`) y `parallel_wavegan`.
+- No dispone de tool calling, function calling, capacidades de agente ni razonamiento multi-paso.
+- No dispone de capacidades multilingües: solo griego moderno.
+- No dispone de visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Lectores de pantalla y accesibilidad: el modelo puede convertir articulos, documentos o interfaces en audio griego para personas con discapacidad visual, gracias a su salida a 22.050 Hz y su integracion sencilla via ESPnet.
-- Asistentes de voz en griego: permite generar respuestas habladas en aplicaciones de atención al cliente o asistentes domesticos, con una voz femenina natural entrenada sobre habla leida de estudio.
-- Audiolibros y contenido editorial: adecuado para narrar textos literarios o informativos en griego, aunque su naturaleza de habla leida limita la expresividad emocional.
-- Locuciones para videos y presentaciones: sintesis rapida de guiones en griego para produccion de contenido audiovisual sin necesidad de grabacion humana.
-- Sistemas de anuncios publicos y transporte: generacion de avisos pregrabados o dinamicos en griego para estaciones, aeropuertos o edificios publicos.
-- Prototipado de productos de voz: al ser un modelo ligero (0,2 GB) y con licencia CC BY 4.0, es util para validar rapidamente flujos de TTS en griego antes de invertir en modelos comerciales.
-- Investigacion en sintesis de voz: sirve como linea base reproducible para experimentos de TTS en griego moderno y para comparaciones con otras voces del corpus STOMA (F, F1, M, M1, M2).
+- Lectores de pantalla y accesibilidad: el modelo puede convertir texto en griego en audio inteligible para personas con discapacidad visual, con un coste computacional bajo gracias a sus 51,08 M de parámetros.
+- Atención al cliente automatizada en griego: puede generar respuestas habladas para IVR y asistentes telefónicos, aunque limitado a voz leída y no conversacional.
+- Locución de contenidos educativos: permite narrar materiales didácticos en griego moderno a partir de texto, con la ventaja de ser un modelo ligero desplegable en servidores modestos.
+- Generación de avisos y anuncios públicos: útil para producir mensajes de megafonía o notificaciones en griego con una voz consistente.
+- Prototipado de aplicaciones TTS: sirve como base para experimentar con ajuste fino de nuevas voces a partir del modelo F, como demuestra la propia existencia de F2.
+- Investigación en síntesis de voz: el modelo y el corpus STOMA permiten reproducir experimentos de FastSpeech2 con vocoder HiFi-GAN en griego.
+- Automatización de audiolibros o pódcast de nicho: puede narrar textos largos en griego leído, aunque no es adecuado para interpretación emocional.
 
 ## Benchmarks y rendimiento
 
@@ -59,42 +56,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (0,2 GB) y la naturaleza de FastSpeech2 + HiFi-GAN, se estima un consumo moderado, apto para GPU de gama media, aunque no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por el perfil del modelo, es probable que funcione en GPUs consumer, pero no se documenta.
-- Compatibilidad con GPU consumer: no confirmada en la informacion disponible.
-- Opciones de despliegue: ESPnet (`espnet2.bin.tts_inference.Text2Speech`), con dependencias de `parallel_wavegan`, `phonemizer`, `espeak-ng`, `pyworld`, `h5py` y `soundfile`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja, coherente con un modelo de 51,08 M de parámetros y un repositorio de 0,2 GB; no se proporciona una cifra exacta en la model card.
+- GPU recomendadas: no disponible; por el tamaño del modelo, cualquier GPU consumer moderna debería ser suficiente, aunque no se confirma en la documentación.
+- Cabe en GPU consumer: sí, por el tamaño de los pesos (204,71 MB en disco), aunque no se especifica el modelo concreto.
+- Opciones de despliegue: inferencia en Python con ESPnet (`espnet2.bin.tts_inference.Text2Speech`), `parallel_wavegan`, `phonemizer`, `pyworld`, `soundfile` y `espeak-ng`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Datos de entrenamiento | F0 media | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| STOMA F2 (este) | FastSpeech2 + HiFi-GAN | Griego moderno | 1.301 clips, 1:27:38 | 187,29 Hz | CC BY 4.0 | Hugging Face |
-| STOMA F | FastSpeech2 + HiFi-GAN | Griego moderno | 4.674 clips, 7:46:21 | 195,53 Hz | CC BY 4.0 | Hugging Face |
-| STOMA F1 | FastSpeech2 + HiFi-GAN | Griego moderno | 1.301 clips, 1:46:58 | 200,93 Hz | CC BY 4.0 | Hugging Face |
-| STOMA M2 | FastSpeech2 + HiFi-GAN | Griego moderno | 1.301 clips, 1:26:43 | 109,33 Hz | CC BY 4.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| STOMA F2 (este modelo) | 51,08 M | no aplica | sin benchmarks publicados | CC BY 4.0 | Hugging Face, librería ESPnet |
+| STOMA F1 | no disponible (misma arquitectura) | no aplica | sin benchmarks publicados | CC BY 4.0 | Hugging Face, librería ESPnet |
+| STOMA M1 / M2 | no disponible (misma arquitectura) | no aplica | sin benchmarks publicados | CC BY 4.0 | Hugging Face, librería ESPnet |
+| STOMA F (base) | no disponible (misma arquitectura) | no aplica | sin benchmarks publicados | CC BY 4.0 | Hugging Face, librería ESPnet |
 
-Las voces F, F1, M, M1 y M2 pertenecen a la misma familia STOMA y comparten arquitectura y licencia, por lo que la comparacion se centra en el hablante, el volumen de datos y el timbre. No se dispone de datos de benchmarks objetivos (MOS, WER de sintesis) en la informacion proporcionada para comparar rendimiento subjetivo entre voces.
+Las alternativas más directas son las otras cinco voces del mismo autor (F, M, F1, M1, M2), con la misma arquitectura FastSpeech2 + HiFi-GAN y licencia CC BY 4.0. F2 se distingue por ser una voz femenina con F0 media de 187,29 Hz, ajustada desde F con 1.301 clips y 1:27:38 de audio. No se dispone de benchmarks comparativos entre ellas ni frente a otros sistemas TTS en griego.
 
 ## Limitaciones y advertencias
 
-- Solo soporta griego moderno; palabras en ingles, abreviaturas y numeros inusuales pueden pronunciarse mal.
-- Entrenado sobre habla leida, por lo que no es adecuado para entregas conversacionales o altamente emocionales.
-- La voz pertenece a una hablante real: no debe usarse para suplantar identidades ni para enganar, y debe indicarse que el audio es sintetico al compartirlo.
-- Riesgo de alucinacion no aplica en el sentido de modelos de lenguaje, pero si existe riesgo de prosodia incorrecta o pronunciacion defectuosa en textos fuera de dominio.
-- La licencia CC BY 4.0 permite uso comercial con atribucion, pero impone la obligacion de citar el corpus STOMA (paper de Raptakis et al., 2026).
-- No se documentan sesgos especificos mas alla de las limitaciones de idioma y dominio.
-- El modelo depende de espeak-ng para la conversion texto-fonema, lo que anade una dependencia externa y puede introducir errores en la normalizacion de texto.
-- En Windows es necesario configurar `PHONEMIZER_ESPEAK_LIBRARY` con la ruta de `libespeak-ng.dll`.
+- Solo griego moderno: palabras en inglés, abreviaturas y números inusuales pueden pronunciarse incorrectamente.
+- Entrenado con voz leída, por lo que no es adecuado para entrega conversacional ni altamente emocional.
+- La voz pertenece a una hablante real: no debe usarse para suplantar identidades ni para engañar, y conviene indicar que el audio es sintético al compartirlo.
+- Riesgo de alucinación no aplica en el sentido habitual de modelos de lenguaje, pero sí existe riesgo de pronunciación errónea en entradas fuera de dominio.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial con atribución; es necesario citar el corpus STOMA según el BibTeX de la model card.
+- Caveat de producción: requiere `espeak-ng` instalado y, en Windows, configurar `PHONEMIZER_ESPEAK_LIBRARY` con la ruta de `libespeak-ng.dll`.
+- La model card advierte de un parche necesario en `scipy.signal.kaiser` para compatibilidad con `parallel_wavegan`.
+- No se documentan cuantizaciones ni formatos alternativos de pesos, lo que limita opciones de despliegue fuera de ESPnet.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aangelakis/stoma-fastspeech2-F2
-- Voz base F: https://huggingface.co/aangelakis/stoma-fastspeech2-F
+- Modelo base F: https://huggingface.co/aangelakis/stoma-fastspeech2-F
 - Voz F1: https://huggingface.co/aangelakis/stoma-fastspeech2-F1
 - Voz M: https://huggingface.co/aangelakis/stoma-fastspeech2-M
 - Voz M1: https://huggingface.co/aangelakis/stoma-fastspeech2-M1
 - Voz M2: https://huggingface.co/aangelakis/stoma-fastspeech2-M2
-- Dataset STOMA: https://huggingface.co/datasets/aangelakis/STOMA
+- Corpus STOMA: https://huggingface.co/datasets/aangelakis/STOMA
 - espeak-ng: https://github.com/espeak-ng/espeak-ng
-- Referencia del corpus: Raptakis, M., Moutzouri, S., Giannaros, C., Kechagia, A., Simantiraki, O., Angelakis, A., Stylianou, Y., Kafentzis, G. P. y Pantazis, Y. (2026). STOMA: A Multi-Speaker Greek Speech Corpus. Language Resources and Evaluation, Springer (aceptado para publicacion).
+- Cita del corpus: Raptakis et al., "STOMA: A Multi-Speaker Greek Speech Corpus", Language Resources and Evaluation, Springer, 2026 (aceptado para publicación).

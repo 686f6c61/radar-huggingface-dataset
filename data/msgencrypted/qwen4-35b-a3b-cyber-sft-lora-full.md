@@ -2,117 +2,107 @@
 
 ## Resumen
 
-`qwen4-35b-a3b-cyber-sft-lora-full` es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base Qwen/Qwen4-35B-A3B, desarrollado por el usuario MSGEncrypted. El adaptador esta especializado en el dominio de ciberseguridad (etiqueta `cyber`) y fue entrenado con la herramienta Halo para la competicion White Circle Halo Competition, en la pista `ft-hf`. El repositorio contiene unicamente los pesos del adaptador (81,2 MiB), no el modelo completo, por lo que requiere cargar el modelo base para su uso.
+`MSGEncrypted/qwen4-35b-a3b-cyber-sft-lora-full` es un adaptador LoRA de ajuste supervisado (SFT) sobre el modelo base `Qwen/Qwen4-35B-A3B`, especializado en el dominio de ciberseguridad (`cyber`). Lo publica el usuario MSGEncrypted como checkpoint `ft-hf` de la competición White Circle Halo Competition, entrenado con el framework Halo (imagen `public.ecr.aws/whitecircle/halo:blackwell-1.3.1`).
 
-El modelo base, Qwen4-35B-A3B, es un transformer de tipo Mixture of Experts (MoE) con 35 mil millones de parametros totales y 3 mil millones de parametros activos por token, segun se deduce de la nomenclatura `35b-a3b`. El adaptador afina este modelo para tareas de razonamiento en ciberseguridad: clasificacion de CVE a CWE, decisiones de acceso, evaluacion de evidencias y juicios de perspectiva (red team, blue team, purple team).
+El repositorio no contiene pesos completos, sino un adaptador PEFT de 81,2 MiB (tamaño total del repo: 0,1 GB) que debe cargarse sobre el modelo base. El entrenamiento se realizó con un único seed durante 200 pasos, con una reducción de la pérdida en el split de validación de 1,4140 a 0,9196 (−0,4944). El modelo base es un MoE de 35B parámetros totales con ~3B activos (según la nomenclatura `35b-a3b`), aunque las especificaciones detalladas del base no están en la información proporcionada.
 
-La relevancia de esta ficha es limitada: se trata de un experimento de investigacion con cero descargas y cero likes en el momento de la consulta, sin publicacion de resultados en benchmarks estandar (MMLU, HumanEval, GSM8K). Los unicos datos de rendimiento disponibles son las metricas de la evaluacion interna del autor sobre tareas de ciberseguridad, que muestran mejoras marginales y en algunos casos regresiones respecto al modelo base.
+Su relevancia es acotada: se trata de un experimento de competición con métricas mixtas (mejoras en algunas tareas de ciberseguridad, retrocesos en otras), no de un modelo de producción. Resulta útil como referencia reproducible de fine-tuning LoRA en dominio ciber y como ejemplo de evaluación con `lm-eval`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (Low-Rank Adaptation) sobre transformer MoE Qwen4-35B-A3B |
-| Parametros totales | 35B (modelo base); adaptador LoRA de 81,2 MiB |
-| Parametros activos | 3B (modelo base, segun nomenclatura a3b) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer MoE Qwen4-35B-A3B |
+| Parámetros totales | No disponible para el adaptador; base con ~35B (según nombre) |
+| Parámetros activos | ~3B en el base (según nombre `a3b`), no confirmado |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (adaptador en safetensors; cuantización aplicable al base) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA, 81,2 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo de arquitectura Mixture of Experts con 35B parametros totales y 3B activos. El metodo de ajuste es SFT con LoRA, entrenado con la herramienta Halo (imagen `public.ecr.aws/whitecircle/halo:blackwell-1.3.1`) para la competicion White Circle Halo Competition, pista `ft-hf`. El entrenamiento se realizo sobre una mezcla de datos del dominio `cyber`, aunque la model card no detalla la composicion del dataset, el numero de tokens ni si hubo etapas de RLHF o DPO.
+El checkpoint es un adaptador LoRA entrenado mediante SFT sobre el modelo base `Qwen/Qwen4-35B-A3B` (commit `c93e56b88723044caa5fb44d752795e41f7a0cc8`). El base, por su nomenclatura, es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y ~3B activos, aunque la model card no detalla la arquitectura interna, el número de capas, la dimensión de atención ni la composición del dataset de preentrenamiento.
 
-El entrenamiento consto de 200 pasos (la ultima evaluacion se realizo en el paso 200 de 200). La perdida en el split de validacion (held-out) descendio de 1,4140 en el paso 0 a 0,9196 en la ultima evaluacion, una reduccion de 0,4944. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El autor indica explicitamente que se trata de un "experimento emparejado" (matched experiment): el modelo base y este checkpoint se evaluaron con las mismas tareas, semillas y configuraciones, y no es una submission a la competicion.
+El ajuste se realizó con el framework Halo en la pista `ft-hf` de la White Circle Halo Competition, brazo `ft-hf-1seed-qwen-20261214T014428Z-338373fe`, con un solo seed y 200 pasos de entrenamiento. La evaluación se hizo con `lm-eval 0.4.13`, backend `hf`, precisión bf16, seed 1234 y sin aplicar plantilla de chat. No se indica el número de tokens de entrenamiento, la composición del mix `cyber`, ni si hubo técnicas adicionales (DPO, RLHF, decodificación especulativa). La pérdida held-out pasó de 1,4140 (step 0) a 0,9196 (step 200).
 
 ## Capacidades
 
-- Generacion de texto y conversacion en ingles, heredadas del modelo base Qwen4-35B-A3B.
-- Razonamiento especializado en ciberseguridad: clasificacion de CVE a CWE, decisiones de control de acceso, evaluacion de evidencias y juicios de perspectiva (red team, blue team, purple team).
-- Clasificacion de preguntas de opcion multiple en el dominio CTI (Cyber Threat Intelligence).
-- Toma de decisiones binarias o de eleccion sobre escenarios de seguridad sinteticos.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto en inglés con pipeline `text-generation` y modo conversacional.
+- Razonamiento y respuesta sobre cuestionarios de ciberseguridad (CTI-Bench MCQ).
+- Identificación de CWE a partir de CVE (CTI-Bench RCM), aunque con rendimiento inferior al base.
+- Decisiones de acceso con alcance definido (tarea sintética de control de acceso).
+- Decisiones ciber emparejadas (paired cyber decisions) con perspectivas red/blue/purple y capacidades de evidencia, decisión, razonamiento y conocimiento.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas a inglés según la model card.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Clasificacion de vulnerabilidades CVE a CWE: el adaptador puede asignar debilidades (CWE) a partir de descripciones de vulnerabilidades (CVE), util en pipelines de gestion de parches y priorizacion de riesgos. El modelo base ya obtiene 0,56 de exact match en esta tarea y el adaptador alcanza 0,48, por lo que se usaria como componente de un sistema con verificacion humana.
-- Decisiones de control de acceso: evaluacion de si una solicitud de acceso debe concederse o denegarse segun politicas, con una precision del 94 % en el conjunto sintetico de evaluacion del autor (frente al 87 % del base).
-- Analisis de evidencias en investigacion de incidentes: el adaptador mejora la precision en la dimension `capability/evidence` (0,625 frente a 0,5625 del base), lo que lo hace util para tareas de triaje donde hay que decidir si una evidencia es suficiente.
-- Simulacion de perspectivas red team / blue team: el adaptador mejora en perspectiva red (0,3438 frente a 0,25) y purple (0,6458 frente a 0,625), aunque empeora en blue (0,75 frente a 0,8333); se usaria en ejercicios de formacion y evaluacion de postura defensiva, con supervision.
-- Razonamiento sobre criptografia y seguridad de aplicaciones: mejora en las dimensiones `subject/crypto` y `subject/appsec` (0,70 frente a 0,60 en ambas), adecuado para asistentes de revision de configuraciones criptograficas y analisis de codigo.
-- Generacion de respuestas en ingles sobre conceptos de ciberseguridad: el modelo puede responder preguntas tecnicas de CTI en ingles, con la advertencia de que las metricas de razonamiento experto empeoran respecto al base (0,3125 frente a 0,4688).
+- Evaluación reproducible de fine-tuning LoRA en dominio ciber: el repo incluye configuración de evaluación (`lm-eval 0.4.13`, seed fijado, sin chat template) que permite reproducir los resultados y comparar contra el base en las mismas condiciones.
+- Investigación sobre olvido catastrófico en SFT de dominio: el checkpoint muestra mejoras y retrocesos simultáneos (p. ej. +0,10 en `acc/subject/soc` frente a −0,20 en `acc/subject/endpoint`), lo que lo convierte en un caso de estudio útil para analizar qué tareas se degradan tras el ajuste.
+- Clasificación de CVE a CWE en pipelines de threat intelligence: aunque el adaptador empeora el `exact_match` (0,48 frente a 0,56 del base), sirve como línea base para iterar el dataset o el número de pasos antes de desplegar un modelo mayor.
+- Asistencia en triaje de decisiones de acceso: la tarea sintética de control de acceso mejora de 0,87 a 0,94, por lo que el adaptador puede usarse como componente de un sistema de evaluación de políticas en entornos controlados.
+- Benchmarking de frameworks de entrenamiento (Halo): el run id y la configuración permiten comparar el coste y la calidad de Halo frente a otras herramientas de SFT sobre el mismo base.
+- Prototipado de asistentes de seguridad en inglés: para consultas sobre conceptos de ciberseguridad (CTI-Bench MCQ sube de 0,705 a 0,725), el adaptador puede integrarse en un chatbot interno de formación, siempre con validación humana.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la evaluacion del autor con lm-eval 0.4.13, backend `hf`, bf16, semilla 1234, sin aplicar chat template. Las puntuaciones son medias de una unica semilla de evaluacion emparejada.
+Evaluación con `lm-eval 0.4.13`, backend `hf`, bf16, seed 1234, sin chat template. Medias sobre 1 seed.
 
-| Benchmark | Split | n | Shots | Metrica | Tuned | Base | Delta |
+| Benchmark | Split | n | Shots | Métrica | Tuned | Base | Δ |
 |---|---|---:|---:|---|---:|---:|---:|
 | CTI-Bench MCQ | test | 200 | 0 | acc | 0,7250 | 0,7050 | +0,0200 |
-| CTI-Bench RCM (CVE a CWE) | test | 50 | 0 | exact_match (last-cwe) | 0,4800 | 0,5600 | -0,0800 |
-| Decisiones de acceso (sintetico) | test | 100 | 0 | acc | 0,9400 | 0,8700 | +0,0700 |
-| Decisiones cyber emparejadas | test | 160 | 0 | pair_acc | 0,3375 | 0,3500 | -0,0125 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc | 0,5750 | 0,5750 | 0,0000 |
-| Decisiones cyber emparejadas | test | 160 | 0 | choice_nll | 0,9688 | 0,9835 | -0,0147 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/subject/soc | 0,7000 | 0,6000 | +0,1000 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/subject/appsec | 0,7000 | 0,6000 | +0,1000 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/subject/crypto | 0,7000 | 0,6000 | +0,1000 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/subject/endpoint | 0,6000 | 0,8000 | -0,2000 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/perspective/red | 0,3438 | 0,2500 | +0,0938 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/perspective/blue | 0,7500 | 0,8333 | -0,0833 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/perspective/purple | 0,6458 | 0,6250 | +0,0208 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/capability/evidence | 0,6250 | 0,5625 | +0,0625 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/capability/decision | 0,3438 | 0,2500 | +0,0938 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/capability/reasoning | 0,3125 | 0,4688 | -0,1562 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/capability/knowledge | 1,0000 | 0,9688 | +0,0312 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/difficulty/medium | 0,7500 | 0,6875 | +0,0625 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/difficulty/hard | 0,4688 | 0,4375 | +0,0312 |
-| Decisiones cyber emparejadas | test | 160 | 0 | acc/difficulty/expert | 0,3125 | 0,4688 | -0,1562 |
+| CTI-Bench RCM (CVE→CWE) | test | 50 | 0 | exact_match (last-cwe) | 0,4800 | 0,5600 | −0,0800 |
+| Scoped access decisions (synthetic) | test | 100 | 0 | acc | 0,9400 | 0,8700 | +0,0700 |
+| Paired cyber decisions | test | 160 | 0 | pair_acc | 0,3375 | 0,3500 | −0,0125 |
+| Paired cyber decisions | test | 160 | 0 | acc | 0,5750 | 0,5750 | 0,0000 |
+| Paired cyber decisions | test | 160 | 0 | choice_nll | 0,9688 | 0,9835 | −0,0147 |
+| Paired cyber decisions | test | 160 | 0 | complete_pairs | 80,0000 | 80,0000 | 0,0000 |
+| Paired cyber decisions | test | 160 | 0 | acc/subject/soc | 0,7000 | 0,6000 | +0,1000 |
+| Paired cyber decisions | test | 160 | 0 | acc/subject/appsec | 0,7000 | 0,6000 | +0,1000 |
+| Paired cyber decisions | test | 160 | 0 | acc/subject/crypto | 0,7000 | 0,6000 | +0,1000 |
+| Paired cyber decisions | test | 160 | 0 | acc/subject/endpoint | 0,6000 | 0,8000 | −0,2000 |
+| Paired cyber decisions | test | 160 | 0 | acc/perspective/red | 0,3438 | 0,2500 | +0,0938 |
+| Paired cyber decisions | test | 160 | 0 | acc/perspective/blue | 0,7500 | 0,8333 | −0,0833 |
+| Paired cyber decisions | test | 160 | 0 | acc/perspective/purple | 0,6458 | 0,6250 | +0,0208 |
+| Paired cyber decisions | test | 160 | 0 | acc/capability/evidence | 0,6250 | 0,5625 | +0,0625 |
+| Paired cyber decisions | test | 160 | 0 | acc/capability/decision | 0,3438 | 0,2500 | +0,0938 |
+| Paired cyber decisions | test | 160 | 0 | acc/capability/reasoning | 0,3125 | 0,4688 | −0,1562 |
+| Paired cyber decisions | test | 160 | 0 | acc/capability/knowledge | 1,0000 | 0,9688 | +0,0312 |
+| Paired cyber decisions | test | 160 | 0 | acc/difficulty/medium | 0,7500 | 0,6875 | +0,0625 |
+| Paired cyber decisions | test | 160 | 0 | acc/difficulty/hard | 0,4688 | 0,4375 | +0,0312 |
+| Paired cyber decisions | test | 160 | 0 | acc/difficulty/expert | 0,3125 | 0,4688 | −0,1562 |
 
-Perdida en held-out: base 1,4140; ultima evaluacion 0,9196; delta -0,4944.
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Pérdida held-out: base (step 0) 1,4140; último checkpoint (step 200) 0,9196; Δ −0,4944.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 81,2 MiB en safetensors; el requisito real de VRAM lo determina el modelo base Qwen4-35B-A3B, cuyos requisitos de inferencia no estan documentados en la informacion proporcionada.
-- Al tratarse de un MoE con 35B parametros totales y 3B activos, la VRAM necesaria para cargar los pesos completos en bf16 se estima en torno a 70 GB, aunque esta cifra no esta confirmada en la informacion disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del modelo base, serian necesarias GPU de clase A100/H100 o configuraciones multi-GPU.
-- Cabe en GPU de consumo: no disponible; con cuantizacion agresiva del modelo base podria ser posible en GPUs de 24 GB, pero no hay datos confirmados.
-- Opciones de despliegue: al ser un adaptador PEFT, se puede cargar con la libreria `peft` sobre el modelo base; opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este adaptador.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El adaptador (81,2 MiB) se suma al modelo base de ~35B, que en bf16 requeriría del orden de 70 GB de VRAM; en cuantizaciones de 4 bits, del orden de 18-20 GB, aunque no hay datos confirmados en la ficha.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU de consumo? No disponible; dependería de la cuantización del base, no especificada.
+- Opciones de despliegue: el adaptador es PEFT, por lo que se carga con `peft` sobre el base en frameworks compatibles (transformers, vLLM con soporte LoRA, TGI). No se mencionan GGUF ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay informacion suficiente para establecer una comparativa con modelos de la misma categoria. El autor no proporciona comparaciones con otros adaptadores de ciberseguridad, y los benchmarks publicados son especificos del conjunto de evaluacion interno (CTI-Bench y pruebas sinteticas), no comparables directamente con otros modelos. Como referencia, el propio modelo base Qwen4-35B-A3B se usa como linea base en la tabla de benchmarks anterior.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qwen4-35b-a3b-cyber-sft-lora-full | 35B (3B activos) + LoRA | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | no disponible | Hugging Face |
-| Alternativas de ciberseguridad | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables ni datos del modelo base más allá de su identificador y del commit de referencia.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo declara soporte para ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Los resultados en tareas de razonamiento experto empeoran respecto al modelo base (0,3125 frente a 0,4688) y en dificultad experta (0,3125 frente a 0,4688), lo que sugiere una perdida de capacidad de razonamiento profundo tras el ajuste.
-- La clasificacion CVE a CWE empeora respecto al base (0,48 frente a 0,56), por lo que no es fiable como unico mecanismo de asignacion de CWE.
-- La precision en decisiones de perspectiva blue team cae (0,75 frente a 0,8333) y en subject/endpoint cae notablemente (0,60 frente a 0,80).
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada; al ser un modelo de lenguaje generativo, persiste el riesgo inherente, especialmente en dominios tecnicos donde una respuesta incorrecta puede tener consecuencias de seguridad.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado; el adaptador no exime de cumplir la licencia del base.
-- El repositorio tiene 0 descargas y 0 likes, y el autor lo describe como un experimento emparejado, no como una submission a competicion; no hay evidencia de validacion externa.
-- El modelo se entreno con solo 200 pasos y una unica semilla de evaluacion, lo que limita la robustez estadistica de los resultados.
-- No se documentan los datos de entrenamiento, por lo que no se puede evaluar la calidad ni la procedencia del dataset `cyber`.
+- El repositorio contiene solo el adaptador LoRA; es imprescindible cargar el modelo base `Qwen/Qwen4-35B-A3B` (commit `c93e56b88723044caa5fb44d752795e41f7a0cc8`).
+- Entrenado con un único seed y 200 pasos: la varianza de los resultados no está caracterizada.
+- Rendimiento mixto: retrocesos notables en `acc/subject/endpoint` (−0,20), `acc/capability/reasoning` (−0,1562), `acc/difficulty/expert` (−0,1562), `acc/perspective/blue` (−0,0833) y CTI-Bench RCM (−0,08).
+- Solo inglés: no hay soporte multilingüe declarado.
+- La evaluación se hizo sin aplicar plantilla de chat, por lo que el comportamiento en modo conversacional real puede diferir.
+- No se documentan sesgos, riesgos de alucinación ni restricciones adicionales más allá de la licencia Apache 2.0.
+- Modelo de competición (White Circle Halo Competition, pista `ft-hf`), no orientado a producción.
+- Riesgo de alucinación no evaluado en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MSGEncrypted/qwen4-35b-a3b-cyber-sft-lora-full
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
-- Halo (herramienta de entrenamiento): https://whitecircle.com/halo/competition
-- Competicion White Circle Halo: https://whitecircle.com/halo/competition
+- Competición Halo: https://whitecircle.com/halo/competition

@@ -2,50 +2,52 @@
 
 ## Resumen
 
-ifCaption-9B es un modelo publicado en Hugging Face por el usuario ifmain bajo licencia Apache 2.0. Por el nombre y el identificador del repositorio, parece orientado a tareas de generacion de leyendas o descripciones (captioning), con un tamano nominal de aproximadamente 9.000 millones de parametros. Sin embargo, la model card publicada no contiene ninguna descripcion tecnica: unicamente incluye la linea de licencia, sin informacion sobre arquitectura, datos de entrenamiento, capacidades ni uso previsto.
+ifCaption-9B es un modelo de visión-lenguaje desarrollado por el usuario ifmain, derivado de Qwen3.5-9B, especializado en la generación de descripciones visuales de formato largo y alta densidad de detalle. Su propósito concreto es convertir una imagen en un prompt detallado en inglés, apto como base para flujos de generación de imágenes, en lugar de producir etiquetas o resúmenes de una línea.
 
-El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) y fue creado y actualizado en la misma fecha, lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad. No se ha publicado informacion sobre el pipeline asociado, los idiomas soportados ni los formatos de pesos disponibles.
+El modelo se presenta como un ajuste fino parcial: solo 6 de los 32 bloques decodificadores del transformer base fueron entrenados, sobre un conjunto de aproximadamente 400 pares imagen-caption, de los cuales alrededor del 50 % son imágenes sintéticas. El resultado esperado son descripciones de varios párrafos que cubren sujetos, relaciones espaciales, composición, cámara, iluminación, color, textura y tipografía visible.
 
-Dada la ausencia total de documentacion tecnica, esta ficha se limita a reflejar los datos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos campos que el autor no ha documentado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria inspeccionar directamente los archivos del repositorio y ejecutar pruebas propias.
+Con 8.953.803.264 parámetros (unos 8,95 mil millones), licencia Apache 2.0 y pesos disponibles en BF16 y cuantización GGUF Q8_0, el modelo es relevante para desarrolladores que necesitan un captioner de alta fidelidad ejecutable en hardware de consumo o en endpoints compatibles con la API de transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 9B (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only multimodal (base Qwen3.5-9B), con 6 de 32 bloques decodificadores ajustados |
+| Parametros totales | 8.953.803.264 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | BF16 y GGUF Q8_0 |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre "ifCaption" sugiere una especializacion en tareas de captioning (generacion de descripciones de imagenes u otro tipo de contenido), pero no se confirma si se trata de un modelo multimodal, un modelo de lenguaje puro ajustado para esa tarea o un modelo de vision-lenguaje.
+El modelo parte de Qwen3.5-9B, un transformer decoder-only, y aplica un ajuste fino selectivo sobre 6 de sus 32 bloques decodificadores. Esta estrategia de entrenamiento parcial reduce el coste computacional del ajuste y conserva gran parte del conocimiento previo del modelo base, mientras adapta la cabeza de generación a la tarea de captioning extenso. El pipeline declarado es image-to-text y la librería de referencia es transformers, con soporte adicional de pesos GGUF para inferencia cuantizada.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables. Toda esta informacion figura como no disponible.
+El conjunto de entrenamiento consta de aproximadamente 400 pares imagen-caption, con cerca del 50 % de imágenes sintéticas. No se han publicado datos sobre el número de tokens de entrenamiento, la composición detallada del dataset ni el uso de técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- Por el nombre del repositorio, es plausible que este orientado a generacion de leyendas o descripciones, pero no hay confirmacion tecnica.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generación de descripciones visuales de formato largo, en varios párrafos conectados, no listas de etiquetas.
+- Descripción de sujetos y objetos: formas, colores, materiales, texturas, escala, orientación y rasgos distintivos.
+- Razonamiento espacial: posición en el encuadre, escala relativa, solapamiento, profundidad, primer plano y fondo.
+- Análisis de composición y cámara: encuadre, jerarquía visual, punto de vista, ángulo y perspectiva.
+- Descripción de iluminación, color y textura: dirección y calidad de la luz, sombras, reflejos, atmósfera y contexto ambiental.
+- Reconocimiento de tipografía y texto visible: transcripción de palabras legibles, estilo, escala, color y ubicación.
+- Capacidad conversacional según los tags del repositorio.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No se documenta soporte de tool calling, agentes, modo de razonamiento explícito ni capacidades de audio.
 
 ## Casos de uso
 
-- Generacion de descripciones automaticas de imagenes: si el modelo es efectivamente un modelo de captioning, podria emplearse para etiquetar y describir lotes de imagenes en pipelines de gestion de activos digitales; requiere validacion previa.
-- Accesibilidad: generacion de texto alternativo para imagenes en sitios web y aplicaciones, condicionado a que el modelo acepte entrada visual y a pruebas de calidad.
-- Moderacion de contenido visual: descripcion automatica de contenido para revisiones preliminares, siempre con supervision humana dado el riesgo de error.
-- Indexacion y busqueda semantica de medios: produccion de descripciones que alimenten indices de busqueda sobre catalogos de imagenes o video.
-- Prototipado e investigacion: uso como base para experimentos academicos en tareas de captioning, dado que la licencia Apache 2.0 facilita la experimentation.
-- Evaluacion comparativa interna: inclusion en baterias de pruebas propias frente a modelos de captioning establecidos, midiendo calidad de descripcion y coste de inferencia.
-
-En todos los casos, la ausencia de documentacion obliga a validar el comportamiento real del modelo antes de cualquier uso en produccion.
+- Generación de prompts para modelos de difusión: el modelo produce descripciones multi-párrafo que pueden alimentar directamente a un generador de imágenes para recrear o reinterpretar una escena con fidelidad compositiva.
+- Reconstrucción de escenas para edición de imagen: al detallar posición, iluminación y relaciones espaciales, el caption sirve como especificación para editar una imagen existente mediante inpainting o edición guiada por texto.
+- Catalogación de activos visuales: descripciones largas y estructuradas permiten indexar bancos de imágenes con metadatos semánticos ricos, mejorando la búsqueda por composición y no solo por objeto.
+- Análisis de material editorial y publicitario: el modelo transcribe texto visible y describe tipografía, útil para auditar piezas gráficas, empaquetados o anuncios.
+- Accesibilidad y descripción alternativa: generación de texto alternativo extenso para imágenes en documentación técnica o contenidos web, con nivel de detalle superior al de un caption corto.
+- Documentación de productos: descripción de packaging, etiquetado y disposición visual para fichas de producto o control de calidad de materiales impresos.
+- Investigación en visión-lenguaje: base ligera (8,95 mil millones de parámetros) para experimentos de captioning detallado y evaluación de fidelidad visual en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de aproximadamente 9B parametros, la inferencia en FP16 requeriria del orden de 18-20 GB de VRAM, y en cuantizacion de 8 bits alrededor de 10-12 GB; estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria del tamano real y del formato de pesos, que no se han documentado.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada en BF16: aproximadamente 18 GB solo para pesos, más overhead de activaciones y del codificador visual; se recomienda un mínimo de 24 GB.
+- VRAM estimada en GGUF Q8_0: alrededor de 10-11 GB para pesos, lo que permite ejecución en GPU de 16 GB con margen ajustado.
+- GPU recomendadas para BF16: A100 40 GB, H100, L40S o RTX 4090 de 24 GB.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en BF16 y en GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) usando Q8_0.
+- Opciones de despliegue: transformers (librería declarada), llama.cpp u Ollama para los pesos GGUF, y servidores compatibles con endpoints según el tag endpoints_compatible. No se confirma soporte de vLLM o TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y la falta de datos tecnicos del modelo impide establecer una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
+|---|---|---|---|---|---|
+| ifCaption-9B | 8,95 B | no disponible | Apache 2.0 | safetensors, GGUF | Ajuste parcial de 6/32 bloques de Qwen3.5-9B, orientado a caption detallado |
+| Qwen2.5-VL-7B | 7 B (aprox.) | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Alternativa de visión-lenguaje de tamaño comparable; no confirmado en la información disponible |
+| LLaVA-1.6-7B | 7 B (aprox.) | no disponible en esta ficha | Apache 2.0 | safetensors | Modelo de captioning y VQA de propósito general; no confirmado en la información disponible |
+
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada; la comparativa se limita a parámetros, licencia y formatos declarados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones, lo que impide valorar su calidad y seguridad.
-- Sesgos conocidos: no documentados; cualquier sesgo presente en los datos de entrenamiento seria desconocido para el usuario.
-- Riesgo de alucinacion: no evaluado; en tareas de captioning, el modelo podria generar descripciones inexactas o inventadas.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
-- Sin validacion de la comunidad: 0 descargas y 0 likes en el momento de la consulta; no existen referencias externas que respalden su funcionamiento.
-- Antes de cualquier uso en produccion, se recomienda inspeccionar los archivos del repositorio, verificar los pesos y ejecutar una bateria de pruebas propia.
+- Entrenado con un conjunto muy reducido (unos 400 pares imagen-caption), lo que limita la generalización frente a dominios visuales no representados.
+- Cerca del 50 % de las imágenes de entrenamiento son sintéticas, lo que puede introducir sesgos hacia estilos o artefactos propios de imágenes generadas.
+- Solo soporta inglés; no se declaran capacidades multilingües.
+- Riesgo de alucinación en detalles finos: el modelo está instruido para evitar detalles no respaldados por la imagen, pero no hay garantía en producción.
+- No se documenta la longitud de contexto, por lo que no se puede planificar el truncado de descripciones muy largas.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las obligaciones del modelo base Qwen3.5-9B.
+- El ajuste parcial de 6 de 32 bloques puede degradar capacidades del modelo base no relacionadas con captioning.
+- No se han publicado benchmarks que permitan validar el rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ifmain/ifCaption-9B
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/ifmain/ifCaption-9B
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

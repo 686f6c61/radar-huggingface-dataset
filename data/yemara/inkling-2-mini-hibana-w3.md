@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Inkling-2-Mini-hibana-w3 es una cuantización a 3 bits del modelo thinkingmachines/Inkling-2-Mini, publicada por el usuario yemara bajo el formato W3 de Hibana (anteriormente sharar). No se trata de un modelo nuevo, sino de una copia comprimida de los pesos del modelo base que conserva la arquitectura original: un transformer con mezcla de expertos (MoE) de 128 expertos enrutados por capa y capas con bucle (looped-transformer) en las capas 6 a 17. El repositorio contiene únicamente las matrices cuantizadas (10,25 GB), mientras que el resto de componentes (embeddings, cabeza BF16, normas, router, torre de visión y tokenizer) se cargan desde el checkpoint base.
+Inkling-2-Mini-hibana-w3 es una version cuantizada a 3 bits del modelo thinkingmachines/Inkling-2-Mini, publicada por el usuario yemara bajo licencia Apache 2.0. Se trata de una cuantizacion post-entrenamiento en el formato W3 del proyecto Hibana (anteriormente sharar), que comprime unicamente las matrices de los 128 expertos enrutados de las 24 capas y las proyecciones de atencion (q, k, v, gate, o), manteniendo en BF16 el resto de componentes (embedding, head, normas, router, torre de vision y tokenizador). El modelo base emplea una arquitectura MoE con transformer con bucles (looped transformer), con 26.070 millones de parametros totales.
 
-La relevancia de esta ficha radica en que demuestra una técnica de cuantización agresiva (3,75 bits por peso efectivos sobre 26.070 millones de parámetros, con un modelo servido de 12,22 GB) que mantiene un acuerdo top-1 del 93,5% con el modelo base y una divergencia KL de 0,032. Frente a métodos más simples como round-to-nearest (KL 0,091) o GPTQ estándar (KL 0,045), la combinación de GPTQ consciente del bucle y destilación con reconocimiento de cuantización (QAD) de NVIDIA ModelOpt reduce la pérdida de calidad de forma medible, aunque con una limitación conocida en razonamiento largo.
-
-El modelo está pensado para despliegue en producción con motores que implementen los kernels W3 (Hibana o un port a SGLang), y su licencia Apache 2.0 facilita el uso comercial, sujeto a la política de uso aceptable de Thinking Machines.
+El repositorio ocupa 10,25 GB de matrices de 3 bits, y el modelo completo tal como se sirve ocupa 12,22 GB, lo que equivale a 3,75 bits por peso sobre los 26.070 millones de parametros. La cuantizacion se realizo con GPTQ consciente de los bucles (loop-aware GPTQ) sobre 4,67 millones de tokens de calibracion y se refino con destilacion con conocimiento de cuantizacion (QAD) usando NVIDIA ModelOpt sobre 6,5 millones de tokens. Su relevancia radica en que permite servir un MoE de 26.000 millones de parametros en un unico H100 con perdidas de rendimiento muy contenidas en la mayoria de tareas, aunque con degradacion notable en razonamiento largo y dificil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con looped-transformer (128 expertos enrutados, capas 6-17 con tres pasadas y pesos compartidos) |
-| Parametros totales | 26,07 mil millones |
+| Arquitectura | MoE con transformer con bucles (looped transformer); 24 capas, 128 expertos enrutados por capa |
+| Parametros totales | 26,07 mil millones (26.07B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se mencionan pruebas con truncación a 128K en LongBench v2 y presupuestos de 32K y 64K en HLE) |
-| Tipos de cuantizacion | 3 bits (formato W3 de Hibana: 3,25 bits por peso más 32 bits por fila; 3,75 bits por peso efectivos en el modelo servido) |
+| Longitud de contexto | no disponible (los benchmarks usan truncamientos de 64K, 128K y hasta 596K tokens por muestra en MRCR v2) |
+| Tipos de cuantizacion | 3 bits (formato W3 de Hibana): codebook Lloyd de 8 niveles, escalas E4M3 por grupo de 32 pesos y row_scale FP32; 3,25 bits por peso mas 32 bits por fila; activaciones E4M3 con acumulacion FP32 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (sujeta a la política de uso aceptable de Thinking Machines) |
-| Formato de pesos | Safetensors con `planes` (códigos de 3 bits como planos de bits), `scales` (E4M3 por grupo de 32 pesos) y `row_scale` (FP32 por fila); manifiesto `manifest.json` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (un archivo por matriz) mas manifest.json (formato 1); el resto del modelo se carga en BF16 desde el checkpoint base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos: 24 capas, 128 expertos enrutados por capa y proyecciones de atención con dimensión latente (wq_du de 3072, wk_dv y wv_dv de 1024, gate_attn de 3072, wo_ud de 2304). Las capas 6 a 17 son capas con bucle que ejecutan tres pasadas compartiendo pesos. La cuantización cubre los 128 expertos de las 24 capas y las proyecciones de atención (q, k, v, gate, o), mientras que embeddings, cabeza, normas, router, proyecciones de posición relativa y sink, torre de visión y tokenizer permanecen en BF16.
+El modelo base Inkling-2-Mini es un MoE de 24 capas con 128 expertos enrutados por capa, donde las capas 6 a 17 son capas con bucles (tres pasadas con pesos compartidos). La cuantizacion W3 cubre las matrices de los expertos (w13 de forma [128·2304, 2304] y w2 de forma [128·2304, 1152]) y las proyecciones de atencion (qkvg de forma [8192, 2304] y o de forma [2304, 3072]). Los kernels multiplican pesos de 3 bits con activaciones E4M3 (por fila y por grupo de 32) y acumulan en FP32. Los expertos cuantizados se usan en todas las llamadas; las copias de atencion cuantizadas se usan en decodificacion y verificacion, mientras que el prefill mantiene los pesos BF16.
 
-El proceso de creación tuvo tres fases. Primero, se generaron datos de calibración a partir de prompts de Open-PerfectBlend, UltraChat, OpenCodeInstruct, aya, Nemotron instruction following, validación de MMLU y MMLU-Pro y LongAlign, respondidos por el propio modelo base con thinking activado y esfuerzo bajo, medio y alto (20/30/50%, temperatura 1,0), filtrando cualquier prompt que compartiera un tramo de 13 palabras con conjuntos de evaluación como HLE, LongBench v2, GPQA, MMLU-Pro test, MATH-500, GSM8K, HumanEval, MBPP, IFBench o RULER. Después se aplicó GPTQ consciente del bucle con hessianos por experto ponderados por el cuadrado del peso de enrutamiento, acumulados sobre 4,67 millones de tokens de calibración, sumando las tres pasadas de las capas con bucle al mismo hessiano. Finalmente se aplicó QAD con NVIDIA ModelOpt: estudiante con la numerica exacta de los kernels y profesor el modelo base, minimizando KL sobre el vocabulario con 6,5 millones de tokens de respuestas del propio modelo base en secuencias empaquetadas de 4K, entrenando los códigos latentes y ganancias de fila de las proyecciones de atención y las ganancias de fila de los expertos.
+El proceso de cuantizacion tuvo tres fases. Primero se genero un dataset de calibracion con prompts de Open-PerfectBlend, UltraChat, OpenCodeInstruct, aya, Nemotron instruction following, validacion de MMLU/MMLU-Pro y LongAlign, respondidos por el propio modelo base con thinking activado y esfuerzo bajo/medio/alto en proporciones 20/30/50 por ciento; se filtraron todos los prompts que compartian una ventana de 13 palabras con HLE, LongBench v2, GPQA, MMLU-Pro test, MATH-500, GSM8K, HumanEval, MBPP, IFBench o RULER. Despues se aplico GPTQ consciente de los bucles: Hessians por experto ponderados por el peso de enrutamiento al cuadrado, acumulados sobre 4,67 millones de tokens, sumando las tres pasadas de las capas con bucles al mismo Hessian, con reduccion de los Hessians de expertos dispersos hacia el pool de la capa. Finalmente se aplico QAD con NVIDIA ModelOpt: estudiante igual al modelo de 3 bits con la numerica de los kernels, profesor igual al modelo base, con divergencia KL sobre el vocabulario en 6,5 millones de tokens de respuestas del propio modelo base (secuencias empaquetadas de 4K), entrenando los codigos latentes y las ganancias de fila de las proyecciones de atencion y las ganancias de fila de los expertos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking (esfuerzo configurable bajo, medio y alto).
-- Razonamiento de múltiples pasos y tareas de largo contexto (evaluado en HLE con presupuestos de 32K y 64K tokens y en LongBench v2 con truncación a 128K).
-- Capacidades de visión, ya que el modelo base incluye torre de visión (no cuantizada, se carga en BF16).
-- Soporte de tool calling y function calling, con parser específico (`--tool-call-parser inkling2`) en el motor de servicio.
-- Parsing de razonamiento (`--reasoning-parser inkling`) para separar trazas de pensamiento de la respuesta final.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Generación de código y matemáticas (evaluado en GSM8K y usado en datos de calibración de OpenCodeInstruct y HumanEval/MBPP).
+- Generacion de texto y razonamiento con modo thinking configurable (esfuerzo bajo, medio, alto y xhigh).
+- Razonamiento matematico avanzado: el modelo base obtiene 90,0 por ciento en AIME 2025 y 97,2 por ciento en GSM8K.
+- Generacion de codigo: 87,7 por ciento en LiveCodeBench v6 completo en el modelo base.
+- Razonamiento cientifico de nivel avanzado: 85,1 por ciento en GPQA-Diamond en el modelo base.
+- Manejo de contextos largos: evaluado en LongBench v2 con truncamiento a 128K y en MRCR v2 con 8 agujas y ventanas de 256K a 512K tokens.
+- Capacidad multimodal: el repositorio incluye una torre de vision en el checkpoint base (no cuantizada).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento de largo contexto en documentación técnica: el modelo puede procesar ventanas de hasta 128K tokens (según las pruebas de LongBench v2 con truncación a 128K), lo que permite analizar repositorios completos o informes extensos en una sola pasada.
-- Asistentes con tool calling en producción: el soporte de parsers de tool calling en SGLang permite integrarlo en pipelines de agentes que consultan APIs externas, con separación limpia entre traza de razonamiento y llamada a herramienta.
-- Despliegue en hardware limitado: con 12,22 GB de modelo servido y 3,75 bits por peso, cabe en GPUs de consumo alto (por ejemplo, una RTX 4090 de 24 GB) y en una sola H100, reduciendo costes de infraestructura frente al modelo base en BF16.
-- Evaluación de calidad de cuantizaciones: sirve como referencia para comparar técnicas de cuantización (round-to-nearest, GPTQ, QAD) mediante la métrica de divergencia KL y acuerdo top-1 frente al modelo base.
-- Generación de código asistida: los datos de calibración incluyen OpenCodeInstruct y las evaluaciones de HumanEval y MBPP, lo que lo hace adecuado para autocompletado y revisión de código en entornos de CI/CD.
-- Investigación en arquitecturas con bucle: al preservar el comportamiento de las capas 6-17 con tres pasadas, permite estudiar el efecto de la cuantización en modelos con pesos compartidos entre pasadas.
-- Atención al cliente automatizada: la ventana de contexto larga y el modo thinking permiten gestionar conversaciones multi-turno con historial extenso, aunque la pérdida de precisión en razonamiento largo debe tenerse en cuenta.
+- Servicio de un MoE de 26.000 millones de parametros en una unica GPU H100: el modelo completo ocupa 12,22 GB en el formato W3, lo que permite servir el checkpoint en un solo acelerador con tensor parallelism 1 y expert parallelism 1, reduciendo costes de infraestructura frente a servir el modelo base.
+- Razonamiento matematico en produccion: con 97,2 por ciento en GSM8K y 90,0 por ciento en AIME 2025 (identico al modelo base en este ultimo), es adecuado para tutoria matematica automatizada, verificacion de soluciones y generacion de problemas con solucion.
+- Generacion de codigo asistida: con 83,7 por ciento en LiveCodeBench v6 completo y 67,2 por ciento en el subconjunto de febrero de 2025, puede integrarse en asistentes de programacion y revision de codigo, aunque conviene evitar problemas de dificultad alta donde la perdida es de 7,4 puntos.
+- Analisis de documentos largos: el modelo mantiene 59,0 por ciento en LongBench v2 con truncamiento a 128K (frente a 59,7 por ciento del base), por lo que es util para resumen y preguntas sobre documentos extensos con perdidas minimas.
+- Recuperacion de informacion en contextos muy largos: con 24,4 por ciento en MRCR v2 (8 agujas, 256K-512K), es viable para tareas de recuperacion de agujas en contextos de cientos de miles de tokens donde la precision no sea critica al punto porcentual.
+- Evaluacion y benchmarking de tecnicas de cuantizacion: al publicar resultados detallados con intervalos de confianza pareados frente al modelo base, sirve como referencia reproducible para investigacion en cuantizacion de MoE y transformers con bucles.
+- Despliegue con requisitos de memoria reducidos: el formato W3 reduce el peso de 26.070 millones de parametros a 3,75 bits por peso, adecuado para entornos con presupuesto de VRAM limitado donde el checkpoint base (NVFP4/MXFP8) no encaja.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparando el modelo cuantizado con el modelo base tal como se publicó (expertos en NVFP4/MXFP8), sobre H100 mediante un port a SGLang de los kernels W3.
+Resultados publicados por el autor, medidos en H100 mediante un port a SGLang de los kernels W3, comparando el modelo base tal como se publica (expertos NVFP4/MXFP8) con este modelo de 3 bits:
 
-| Metrica | Base | Este modelo |
-|---|---|---|
-| KL respecto al base, respuestas held-out (465K tokens, vocabulario completo) | — | 0,032 (acuerdo top-1 93,5%) |
-| HLE-Diamond, presupuesto 32K tokens (1000 preguntas) | 7,5% | 7,1% (−0,4 ± 1,8) |
-| HLE-Diamond, presupuesto 64K tokens (1000 preguntas) | 11,9% | 8,8% (−3,1; IC 95% −5,0 a −1,2) |
-| LongBench v2, corto + medio (395 preguntas, truncación 128K) | 59,7% | 59,0% (−0,8; IC 95% −4,6 a +3,1) |
-| GSM8K, primeras 250 (sanidad) | 97,2% | 97,2% |
+| Benchmark | Base | Este modelo | Diferencia (IC 95 por ciento pareado) |
+|---|---|---|---|
+| KL al modelo base, respuestas held-out (465K tokens, vocabulario completo) | — | 0,032 (acuerdo top-1 93,5 por ciento) | — |
+| HLE-Diamond, presupuesto de 32K tokens (1000 preguntas) | 7,5 por ciento | 7,1 por ciento | −0,4 ± 1,8 |
+| LongBench v2, corto + medio (395 preguntas, truncamiento 128K) | 59,7 por ciento | 59,0 por ciento | −0,8 (−4,6 a +3,1) |
+| MRCR v2, 8 agujas, 256K-512K (236 muestras, ~596K tokens cada una, esfuerzo alto, 128K) | 28,1 por ciento | 24,4 por ciento | −3,7 (−9,8 a +2,4) |
+| GPQA-Diamond (198 preguntas × 2 muestras, esfuerzo xhigh, 64K) | 85,1 por ciento | 82,6 por ciento | −2,5 (−5,4 a +0,3) |
+| AIME 2025 (30 problemas × 4 muestras, esfuerzo xhigh, 64K) | 90,0 por ciento | 90,0 por ciento | ±0,0 (−3,3 a +3,3) |
+| LiveCodeBench v6 (131 problemas de 2025-02, esfuerzo xhigh, 64K) | 69,5 por ciento | 67,2 por ciento | −2,3 (−9,2 a +4,6) |
+| LiveCodeBench v6, todos los 1055 problemas (esfuerzo alto, 128K) | 87,7 por ciento | 83,7 por ciento | −4,0 (−5,8 a −2,2) |
+| LiveCodeBench v6, problemas dificiles (350) | 71,1 por ciento | 63,7 por ciento | −7,4 (−11,7 a −3,4) |
+| GSM8K, primeras 250 (sanity) | 97,2 por ciento | 97,2 por ciento | — |
 
-El autor reporta además la misma métrica KL para ajustes más simples: round-to-nearest 0,091 y GPTQ 0,045, frente al 0,032 de esta versión con GPTQ consciente del bucle más QAD.
+Como referencia de la calidad de la cuantizacion, la misma medida de KL para ajustes mas simples es 0,091 con round-to-nearest y 0,045 con GPTQ, frente a 0,032 de este modelo con GPTQ consciente de bucles mas QAD.
 
 ## Requisitos de hardware
 
-- Modelo servido completo: 12,22 GB (matrices de 3 bits de 10,25 GB más componentes BF16 cargados desde el checkpoint base).
-- VRAM estimada para inferencia: al menos 12,22 GB solo para pesos; hay que añadir la caché KV y el espacio de activaciones, no cuantificados, por lo que se recomienda un margen adicional no especificado en la información disponible.
-- GPU recomendadas: H100 (los números de benchmark se obtuvieron en H100 con `--tp 1 --ep 1`).
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (por ejemplo, RTX 4090), aunque la latencia y el throughput en ese hardware no están documentados.
-- Opciones de despliegue: Hibana (motor con kernels W3) o un port a SGLang de los kernels W3, con backend de atención `fa4`, `page-size 128`, `--reasoning-parser inkling` y `--tool-call-parser inkling2`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: 12,22 GB para el modelo completo tal como se sirve (10,25 GB de matrices de 3 bits mas el resto en BF16 desde el checkpoint base); el repositorio de matrices ocupa 10,2 GB.
+- GPU recomendadas: H100 para las mediciones publicadas; el modelo base se sirve con expertos NVFP4/MXFP8, lo que sugiere soporte en GPUs Hopper o superiores.
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada; el tamano de 12,22 GB permitiria en principio encajar en GPUs de 16 GB o mas, pero no se ha verificado en la documentacion.
+- Opciones de despliegue: motor Hibana con kernels W3; el autor uso un port a SGLang de los kernels con `--tp 1 --ep 1 --attention-backend fa4 --page-size 128`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-hibana-w3 | 26,07B | no disponible | 3 bits (3,75 bits/peso efectivos) | Apache 2.0 | Hugging Face (yemara) |
-| thinkingmachines/Inkling-2-Mini (base) | 26,07B | no disponible | NVFP4 / MXFP8 en expertos | Apache 2.0 | Hugging Face (Thinking Machines) |
-| GPTQ estándar sobre el mismo base | 26,07B | no disponible | 3 bits | Apache 2.0 (derivada) | No publicado como artefacto; solo métrica KL (0,045) |
-| Round-to-nearest sobre el mismo base | 26,07B | no disponible | 3 bits | Apache 2.0 (derivada) | No publicado como artefacto; solo métrica KL (0,091) |
+| Inkling-2-Mini-hibana-w3 (este modelo) | 26,07B totales, 3,75 bits/peso | no disponible | Apache 2.0 | Hugging Face (yemara) | Cuantizacion 3 bits del base; 12,22 GB servido |
+| thinkingmachines/Inkling-2-Mini (base) | 26,07B totales | no disponible | no disponible | Hugging Face | Expertos NVFP4/MXFP8; referencia de rendimiento |
+| Variante con expertos 3 bits y atencion/head FP8 | mismo tamano que este modelo | no disponible | no disponible | planificada como siguiente revision | LiveCodeBench dentro del ruido del base (−0,3, IC −1,9 a +1,2; dificiles −1,1) |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (MoE de ~26B con cuantización a 3 bits) en la documentación proporcionada.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pérdida de calidad en razonamiento largo: en HLE con presupuesto de 64K tokens se pierden unos 3 puntos (de 11,9% a 8,8%), con un intervalo de confianza del 95% que excluye el cero.
-- El diagnóstico del autor atribuye la mayor parte del error de largo alcance a las proyecciones de atención cuantizadas a 3 bits; los expertos cuantizados por sí solos se mantienen cerca del modelo base. Hay una revisión con atención de mayor precisión planificada.
-- Dependencia de kernels específicos: requiere un motor con soporte de los kernels W3 y de Inkling-2-Mini (Hibana o port a SGLang); no es compatible con llama.cpp, Ollama ni TGI según la información disponible.
-- El repositorio solo contiene las matrices cuantizadas; es imprescindible cargar el checkpoint base `thinkingmachines/Inkling-2-Mini` (revisión `c9d0283`) junto con este directorio.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información disponible; el modelo base y la cuantización pueden generar contenido incorrecto, especialmente en razonamiento largo.
-- Idiomas soportados: no disponible; la cobertura multilingüe no está documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero está sujeta a la política de uso aceptable de Thinking Machines.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 28 de noviembre de 2026, por lo que su validación por la comunidad es aún inexistente.
+- Razonamiento largo y dificil degradado: en LiveCodeBench v6 completo los problemas dificiles pierden 7,4 puntos (faciles −0,9, medios −3,4). Un diagnostico a nivel de token sobre trazas de razonamiento de 20-64K tokens atribuye la mayor parte del error de largo alcance a las proyecciones de atencion cuantizadas a 3 bits; los expertos de 3 bits por si solos se mantienen cerca del modelo base.
+- Dependencia de kernels especificos: el modelo no es servible con motores estandar; requiere un motor con los kernels W3 y soporte de Inkling-2-Mini (Hibana o el port a SGLang). No hay soporte documentado en llama.cpp, Ollama o TGI.
+- Carga mixta: el repositorio contiene solo las matrices de 3 bits; es imprescindible cargar junto al checkpoint base thinkingmachines/Inkling-2-Mini (revision c9d0283) para obtener embedding, head, normas, router, torre de vision y tokenizador.
+- Formato de pesos no estandar: los pesos usan un codebook Lloyd de 8 niveles con escalas E4M3 por grupo de 32 y row_scale FP32, con filas de w13 en orden de kernel (bloques de 16 filas up seguidas de las 16 filas gate correspondientes), distinto del orden intercalado del checkpoint base; cualquier conversion manual debe respetar ese orden.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de factualidad o alucinacion para este modelo.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible; el dataset de calibracion incluye prompts de aya, lo que sugiere cobertura multilingue, pero no se documenta la lista de idiomas.
+- Restricciones de licencia: Apache 2.0 en este repositorio; la licencia del checkpoint base no se indica en la informacion disponible y debe verificarse antes de uso comercial.
+- Caveat de produccion: la variante con expertos de 3 bits y atencion/head en FP8, del mismo tamano, recupera el rendimiento del base en LiveCodeBench dentro del ruido, por lo que para cargas de razonamiento intensivo conviene esperar a esa revision.
 
 ## Enlaces
 
-- [Hugging Face: yemara/Inkling-2-Mini-hibana-w3](https://huggingface.co/yemara/Inkling-2-Mini-hibana-w3)
-- [Modelo base: thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
-- [Repositorio Hibana (antes sharar)](https://github.com/sharar-project/hibana)
-- [Política de uso aceptable de Thinking Machines](https://thinkingmachines.ai/model-acceptable-use-policy/)
+- Hugging Face: https://huggingface.co/yemara/Inkling-2-Mini-hibana-w3
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Proyecto Hibana (antes sharar): https://github.com/sharar-project/hibana
+- Dataset de evaluacion MRCR v2: giulio98/MRCR_v2_common (8needle_in_262144_524288)

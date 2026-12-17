@@ -2,55 +2,47 @@
 
 ## Resumen
 
-Hy-MT3-30B-A3B-abliterated-MLX es una conversión al formato MLX del modelo de traducción Hy-MT3-30B-A3B de Tencent, publicada por el usuario orcarouter. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 30.000 millones de parámetros totales y 3.000 millones activos por token, especializado en traducción automática multilingüe y adaptado para ejecutarse de forma local en hardware Apple Silicon mediante la librería mlx-lm. La variante "abliterated" implica que se han eliminado o atenuado las capas de rechazo del modelo original, lo que da lugar a una versión sin censura ("uncensored") de la que no se documentan los detalles del procedimiento.
+Hy-MT3-30B-A3B-abliterated-MLX es una conversion a formato MLX del modelo de traduccion automatica Hy-MT3-30B-A3B de Tencent, realizada por el usuario orcarouter. El modelo base es un transformer de arquitectura Mixture-of-Experts (MoE) con 30.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, disenado especificamente para traduccion multilingue. La variante "abliterated" aplica una modificacion de pesos orientada a eliminar el comportamiento de rechazo (uncensoring), y el sufijo MLX indica que los pesos estan empaquetados para ejecucion en Apple Silicon mediante la libreria mlx-lm.
 
-El modelo cubre un conjunto muy amplio de idiomas (más de 90 códigos ISO en las etiquetas), incluyendo pares de alta y baja recursos como chino, inglés, español, árabe, hindi, swahili, criollo haitiano, cebuano o yidis. Su formato MLX con cuantización de precisión mixta y GPTQ está pensado para inferencia en Macs con chip de la serie M, no para GPUs NVIDIA. El repositorio ocupa 37,4 GB y el acceso está restringido: es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
-
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo de traducción MoE de gran tamaño, una variante sin censura y un empaquetado nativo para Apple Silicon. No obstante, al ser una publicación de un tercero sin documentación técnica publicada, muchos datos de entrenamiento, benchmarks y comportamiento real no están disponibles y deben tratarse con cautela.
+La relevancia de esta ficha radica en que combina tres dimensiones poco frecuentes: un modelo MoE de gran tamano pero baja activacion (eficiente en inferencia), un alcance de traduccion que cubre mas de 100 idiomas segun los tags del repositorio, y un formato optimizado para hardware de consumo de Apple. El repositorio ocupa 37,4 GB y utiliza cuantizacion de precision mixta con pesos en safetensors. La licencia declarada es Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en transformer, según el modelo base tencent/Hy-MT3-30B-A3B |
-| Parametros totales | 30.000 millones (30B) |
-| Parametros activos | 3.000 millones (3B) por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precisión mixta y GPTQ (según etiquetas del repo); niveles concretos de bits no disponibles |
-| Idiomas soportados | Más de 90 idiomas, entre ellos zh, en, es, de, fr, it, pt, ru, ar, hi, ja, ko, vi, th, id, tr, nl, pl, uk, fa, ur, sw, yo, etc. |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) |
+| Parametros totales | 30.000 millones (segun el nombre del modelo) |
+| Parametros activos | Aproximadamente 3.000 millones (segun el sufijo A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Precision mixta (mixed-precision) con GPTQ; el repositorio ocupa 37,4 GB |
+| Idiomas soportados | Mas de 100 idiomas, incluyendo zh, en, es, fr, de, it, pt, ru, ja, ko, ar, hi, vi, th, tr, nl, pl, uk y muchos otros (lista completa en los tags) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (mlx-lm) |
-| Modelo base | tencent/Hy-MT3-30B-A3B |
-| Tarea | Traducción automática (pipeline: translation) |
-| Hardware objetivo | Apple Silicon (etiqueta apple-silicon, local) |
-| Acceso | Restringido (gated) en Hugging Face |
+| Formato de pesos | Safetensors (formato MLX, libreria mlx-lm) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una Mixture of Experts con 30B parámetros totales y 3B activos, heredada del modelo base tencent/Hy-MT3-30B-A3B. Esto implica que, aunque el modelo completo requiere cargar 30B parámetros en memoria, el coste computacional por token es el de un modelo de 3B, lo que reduce la latencia y el consumo energético en inferencia. La conversión a MLX aplica cuantización de precisión mixta y GPTQ para reducir el peso del repositorio a 37,4 GB y permitir su ejecución en Macs con memoria unificada.
+El modelo base tencent/Hy-MT3-30B-A3B emplea una arquitectura Mixture-of-Experts con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que permite un rendimiento cercano al de un modelo denso de mayor tamano con un coste computacional por token mucho menor. Esta orientado especificamente a la tarea de traduccion automatica multilingue, como indica el pipeline declarado (translation) y la amplia cobertura de idiomas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni las innovaciones técnicas específicas del modelo base en la información proporcionada. Tampoco se documenta el procedimiento de "abliteration" aplicado por orcarouter, ni qué capas o direcciones de activación se modificaron para eliminar los rechazos. Esta ausencia de documentación es relevante: sin ella no es posible evaluar el impacto del proceso sobre la calidad de traducción ni sobre la estabilidad del modelo.
+La variante aqui descrita es una conversion realizada por orcarouter al formato MLX para Apple Silicon, con cuantizacion de precision mixta y GPTQ, y con una modificacion "abliterated" que altera los pesos para reducir los comportamientos de rechazo del modelo. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal en la informacion proporcionada.
 
 ## Capacidades
 
-- Traducción automática multilingüe entre más de 90 idiomas, incluyendo pares de baja recursos (cebuano, waray, yidis, gaélico escocés, etc.).
-- Generación de texto en el idioma de destino, no solo traducción literal, al ser un modelo generativo.
-- Inferencia local en Apple Silicon mediante mlx-lm, sin necesidad de GPU dedicada.
-- Ejecución con cuantización de precisión mixta, lo que permite cargar el modelo en equipos con memoria unificada limitada.
-- Variante "abliterated" orientada a eliminar rechazos en la generación, lo que puede facilitar contenido que el modelo original bloquearía.
-- Soporte de múltiples pares de idiomas en una sola sesión, sin cambiar de modelo.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Traduccion automatica multilingue entre mas de 100 idiomas, con especial cobertura de pares que incluyen chino, ingles, espanol, frances, aleman, arabe, hindi, japones, coreano y lenguas de menor recursos.
+- Generacion de texto en el contexto de tareas de traduccion y procesamiento multilingue.
+- Comportamiento "uncensored" (abliterated): el modelo ha sido modificado para reducir rechazos, lo que puede ser util en dominios sensibles como traduccion de contenido medico, legal o literario sin filtros excesivos.
+- Ejecucion local en Apple Silicon mediante mlx-lm, con soporte para cuantizacion de precision mixta.
+- No se documenta soporte explicito de tool calling, function calling, agentes o razonamiento multi-paso en la informacion disponible.
+- No se documentan capacidades de vision, audio ni modo de pensamiento (thinking mode) en la informacion disponible.
 
 ## Casos de uso
 
-- Traducción de documentación técnica multilingüe: el modelo puede traducir manuales y guías entre los más de 90 idiomas soportados, con la ventaja de ejecutarse localmente en un Mac sin enviar datos a la nube.
-- Localización de aplicaciones para mercados de baja recursos: pares como inglés-cebuano, inglés-waray o inglés-yidis son poco frecuentes en modelos comerciales, y este modelo los cubre de forma nativa.
-- Procesamiento de textos confidenciales: al ejecutarse en hardware local con MLX, permite traducir contratos, informes médicos o comunicaciones internas sin salir del dispositivo.
-- Investigación lingüística comparada: la amplitud de idiomas permite estudiar fenómenos de traducción en familias lingüísticas diversas con un único modelo y sin dependencia de APIs.
-- Generación de subtítulos y doblaje: la traducción multilingüe combinada con generación de texto puede alimentar pipelines de subtitulado para vídeo en varios idiomas.
-- Prototipado de asistentes de traducción en tiempo real en macOS: gracias a la integración con mlx-lm y a los 3B parámetros activos, es viable una latencia baja en un MacBook con chip M.
-- Traducción de contenido generado por usuarios en foros y redes: el modelo puede gestionar entradas cortas y ruidosas en muchos idiomas, útil para moderación y accesibilidad multilingüe.
-- Evaluación de modelos sin censura en tareas de traducción sensible: la variante abliterated permite estudiar cómo afecta la eliminación de rechazos a la fidelidad de la traducción en textos polémicos.
+- Traduccion de documentacion tecnica multilingue: el modelo puede traducir manuales, guias y articulos entre los mas de 100 idiomas soportados, aprovechando su arquitectura MoE para mantener un coste de inferencia bajo por token en un equipo Apple Silicon.
+- Localizacion de productos para mercados internacionales: con cobertura de idiomas como chino, japones, coreano, arabe, hindi y lenguas europeas, es adecuado para generar versiones localizadas de interfaces y contenidos de marketing en un flujo de trabajo local sin depender de APIs externas.
+- Traduccion de contenido sensible sin filtros: la variante abliterated reduce los rechazos, lo que resulta util para traducir textos medicos, legales o literarios que podrian activar filtros de seguridad en modelos censurados.
+- Procesamiento de corpus multilingues en investigacion: investigadores que necesitan traducir grandes volumenes de texto entre idiomas de forma reproducible y local pueden ejecutar el modelo en un Mac con Apple Silicon, evitando el envio de datos a servicios en la nube.
+- Atencion al cliente multilingue en entornos con requisitos de privacidad: el modelo puede integrarse en un sistema local de traduccion de conversaciones en tiempo real, manteniendo los datos del cliente en el dispositivo.
+- Traduccion de subtitulos y contenido audiovisual: con su amplia cobertura de idiomas y la posibilidad de ejecutarse en hardware de consumo, es viable para pipelines de traduccion de subtitulos en estudios pequenos o proyectos personales.
+- Evaluacion comparativa de tecnicas de abliteration: el repositorio sirve como referencia para estudiar el efecto de la modificacion abliterated sobre la calidad de traduccion en un modelo MoE.
 
 ## Benchmarks y rendimiento
 
@@ -58,38 +50,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio pesa 37,4 GB en cuantización de precisión mixta y GPTQ; se recomienda un Mac con al menos 48 GB de memoria unificada para cargar el modelo con margen para el contexto y el runtime de MLX. Con 64 GB o más el margen es mayor.
-- GPU recomendadas: no aplica GPU NVIDIA; el formato MLX está diseñado para Apple Silicon (series M1, M2, M3, M4 y superiores).
-- ¿Cabe en consumer GPU? No en el sentido habitual: no es un formato para GPUs NVIDIA o AMD de consumo. En Apple Silicon, sí es viable en configuraciones de gama alta (Mac Studio, MacBook Pro con 48-128 GB).
-- Opciones de despliegue: mlx-lm (librería nativa), y potencialmente herramientas compatibles con MLX como mlx-lm.server para exponer una API compatible con OpenAI. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput estimados: no disponibles. Al tener 3B parámetros activos, se espera una latencia inferior a la de un modelo denso de 30B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: el repositorio ocupa 37,4 GB en disco con cuantizacion de precision mixta y GPTQ. En Apple Silicon, la memoria unificada debe ser al menos similar al tamano de los pesos mas el overhead de ejecucion; se recomienda un minimo de 48 GB de memoria unificada para una ejecucion comoda, y 64 GB o mas para contextos largos.
+- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (series M1, M2, M3 y M4, especialmente variantes Pro, Max y Ultra con memoria unificada amplia). No es compatible directamente con GPUs NVIDIA en su formato actual, aunque el modelo base podria convertirse a otros formatos.
+- Cabe en consumer GPU: si, en equipos Apple Silicon con memoria unificada suficiente (Mac Studio, MacBook Pro de gama alta). No cabe en GPUs de consumo NVIDIA con 24 GB o menos en su configuracion actual de 37,4 GB.
+- Opciones de despliegue: mlx-lm (libreria nativa para Apple Silicon). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en el formato MLX, aunque el modelo base podria adaptarse.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy-MT3-30B-A3B-abliterated-MLX (este) | 30B totales / 3B activos | no disponible | Apache 2.0 | MLX safetensors | Gated en HF |
-| tencent/Hy-MT3-30B-A3B (base) | 30B totales / 3B activos | no disponible | Apache 2.0 | safetensors (transformers) | Público en HF |
-| Modelos de traducción densos de 7B-13B (p. ej., NLLB, M2M-100) | 7B-13B | variable | variables (a menudo CC-BY-NC) | safetensors, GGUF | Públicos |
+| Hy-MT3-30B-A3B-abliterated-MLX | 30B totales / ~3B activos | No disponible | Apache 2.0 | MLX safetensors | Gated en Hugging Face |
+| tencent/Hy-MT3-30B-A3B (base) | 30B totales / ~3B activos | No disponible | Apache 2.0 | Safetensors | Publico en Hugging Face |
+| Modelos de traduccion dedicados (p. ej. NLLB-200) | Variable (hasta 54B en variante grande) | No disponible | CC-BY-NC (en algunas variantes) | Safetensors / otros | Publico |
 
-La comparación directa con alternativas concretas no está disponible en la información proporcionada. El modelo base de Tencent es la referencia más directa, ya que esta publicación es una conversión y modificación del mismo. Frente a modelos de traducción densos más pequeños, la ventaja de este MoE es la amplitud de idiomas y el coste computacional reducido por token, a cambio de un mayor requisito de memoria.
+La comparativa detallada con alternativas concretas no esta disponible en la informacion proporcionada. El modelo base de Tencent es la referencia directa mas cercana, del que esta variante se diferencia por la conversion a MLX, la cuantizacion de precision mixta y la modificacion abliterated.
 
 ## Limitaciones y advertencias
 
-- La variante "abliterated" elimina o atenúa los rechazos del modelo original, lo que puede producir contenido inapropiado, ofensivo o inexacto en contextos sensibles; no se documenta el método ni su impacto en la calidad.
-- No se han publicado benchmarks ni evaluaciones independientes de esta conversión MLX, por lo que su calidad de traducción real es desconocida.
-- El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el proceso de abliteration pueden introducir obligaciones o riesgos no documentados; conviene revisar las condiciones del modelo base de Tencent.
-- El formato MLX limita el despliegue a Apple Silicon; no es portable a GPUs NVIDIA, servidores x86 con GPU ni a la mayoría de infraestructuras cloud estándar.
-- Riesgo de alucinación y de traducciones infieles en idiomas de bajos recursos, especialmente en pares sin evaluación publicada.
-- No se documenta la longitud de contexto, lo que impide planificar su uso en documentos largos sin pruebas empíricas.
-- La fecha de creación del repositorio (2026-11-26) y la ausencia de descargas o likes sugieren que es una publicación muy reciente y sin validación comunitaria.
-- El proceso de cuantización de precisión mixta y GPTQ puede degradar la calidad respecto al modelo base en formato completo; no hay comparación publicada.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo de traduccion entrenado con datos web, es probable que herede sesgos de genero, culturales y geopoliticos presentes en los corpus de entrenamiento.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir traducciones inexactas o inventar contenido, especialmente en idiomas de bajos recursos o en textos tecnicos muy especializados. La modificacion abliterated puede incrementar este riesgo al reducir los mecanismos de rechazo.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada. Aunque se declaran mas de 100 idiomas, la calidad variara significativamente entre idiomas de altos y bajos recursos.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face. Es necesario verificar las condiciones del modelo base de Tencent por si imponen restricciones adicionales.
+- Caveats para produccion: la modificacion abliterated puede afectar la calidad de la traduccion y la estabilidad del modelo; se recomienda evaluar exhaustivamente antes de desplegarlo en produccion. El formato MLX limita el despliegue a hardware Apple Silicon, lo que restringe la portabilidad a entornos con GPUs NVIDIA o AMD. El repositorio tiene 0 descargas y 0 likes, lo que indica que es una publicacion reciente y poco validada por la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/orcarouter/Hy-MT3-30B-A3B-abliterated-MLX
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-30B-A3B
-- Librería MLX: https://github.com/ml-explore/mlx
-- mlx-lm: https://github.com/ml-explore/mlx-lm
-- Documentación de MLX: https://ml-explore.github.io/mlx/
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Documentacion de MLX: https://ml-explore.github.io/mlx/

@@ -2,87 +2,88 @@
 
 ## Resumen
 
-`cosmicishan/gemma-7b-PDDL-CoT-SFT` es un ajuste fino supervisado (SFT) del modelo base `google/gemma-7b`, publicado por el usuario cosmicishan en Hugging Face. El modelo está especializado en generación de PDDL (Planning Domain Definition Language) mediante razonamiento en cadena de pensamiento (chain-of-thought, CoT), según indican sus etiquetas y su nombre. Se trata, por tanto, de un modelo orientado a tareas de planificación automática clásica, donde el objetivo es transformar descripciones en lenguaje natural en dominios y problemas PDDL válidos.
+`cosmicishan/gemma-7b-PDDL-CoT-SFT` es un ajuste fino (SFT) de `google/gemma-7b` orientado a la generacion de planes en PDDL (Planning Domain Definition Language) mediante razonamiento en cadena de pensamiento (chain-of-thought). Lo publica el usuario `cosmicishan` en Hugging Face como un modelo de generacion de texto con pesos en safetensors y compatibilidad con `transformers` y text-generation-inference.
 
-El modelo conserva la arquitectura transformer decoder-only del Gemma 7B original, con 8.537.680.896 parámetros totales según los pesos en safetensors, y se distribuye bajo la licencia Gemma de Google, con acceso restringido que requiere aceptar las condiciones en Hugging Face. El repositorio ocupa 17,1 GB y está pensado para usarse con la librería `transformers` y con text-generation-inference.
+El modelo parte de la arquitectura Gemma 7B de Google (transformer decoder-only denso, 8.537.680.896 parametros segun los metadatos del Hub) y anade un ajuste supervisado sobre datos que combinan dominios PDDL con trazas de razonamiento paso a paso. Su relevancia practica es acotada: resuelve una tarea muy especifica (planificacion simbolica asistida por lenguaje natural) y se distribuye bajo la licencia Gemma con acceso restringido, por lo que no esta pensado como modelo generalista.
 
-Su relevancia es acotada pero específica: cubre un nicho poco atendido por los modelos generalistas, como es la traducción de instrucciones en lenguaje natural a representaciones formales PDDL con trazas de razonamiento intermedias. No obstante, la ausencia de documentación técnica publicada, benchmarks y métricas de evaluación limita seriamente la capacidad de evaluar su calidad real en producción.
+No hay informacion publicada sobre el dataset de ajuste, hiperparametros, numero de tokens de entrenamiento ni resultados de evaluacion. La ficha refleja unicamente los datos disponibles en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de google/gemma-7b) |
+| Arquitectura | Transformer decoder-only denso (base: google/gemma-7b) |
 | Parametros totales | 8.537.680.896 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (heredada de google/gemma-7b) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma (acceso restringido, requiere aceptar condiciones) |
+| Licencia | Gemma (licencia de Google) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 17,1 GB |
+| Modelo base | google/gemma-7b |
+| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-7b`, un transformer decoder-only de aproximadamente 8,5 mil millones de parámetros. Sobre esa base se aplicó un ajuste fino supervisado (SFT) orientado a generar PDDL con cadenas de razonamiento intermedias, según reflejan las etiquetas `pddl`, `planning` y `chain-of-thought`. No se ha publicado información sobre el volumen de tokens de entrenamiento, la composición del dataset, la metodología de anotación de las trazas CoT ni si se aplicaron técnicas adicionales como RLHF o DPO.
+La arquitectura subyacente es la de Gemma 7B: un transformer decoder-only denso de Google con 8,5 mil millones de parametros. El ajuste fino se presenta como SFT (supervised fine-tuning) sobre el modelo base `google/gemma-7b`, con el objetivo declarado en el nombre del repositorio de producir planes PDDL acompanados de cadenas de razonamiento (CoT).
 
-Tampoco se documentan innovaciones técnicas propias del ajuste, ni detalles sobre la tokenización de PDDL, el formato exacto de las trazas de razonamiento o el tratamiento de los símbolos y predicados del dominio de planificación. Toda la información disponible se limita a los metadatos del repositorio de Hugging Face.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). Tampoco se documenta si el ajuste fue completo o mediante tecnicas de eficiencia como LoRA/QLoRA, aunque el tamano del repositorio (17,1 GB) es coherente con pesos completos en precision de 16 bits.
 
 ## Capacidades
 
-- Generación de texto con `transformers` y compatibilidad con text-generation-inference y endpoints.
-- Generación de dominios y problemas PDDL a partir de descripciones, presumiblemente en lenguaje natural, según la especialización declarada en las etiquetas.
-- Razonamiento en cadena de pensamiento (CoT) orientado a la construcción de planes formales.
-- Planificación automática clásica como dominio de aplicación principal.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso generalista: no disponible.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Capacidades especiales (visión, audio, thinking mode explícito): no disponibles.
+- Generacion de texto en lenguaje natural (capacidad heredada del modelo base).
+- Generacion de planes en PDDL a partir de descripciones de problemas de planificacion.
+- Razonamiento en cadena de pensamiento (chain-of-thought) para descomponer el proceso de planificacion en pasos intermedios.
+- Soporte de tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: parcialmente implicito por el enfoque CoT, pero no documentado como capacidad de agente.
+- Capacidades multilingues: no disponibles en los metadatos.
+- Capacidades especiales (modo thinking, vision, audio): no documentado.
 
 ## Casos de uso
 
-- Traducción de enunciados de planificación a PDDL: dado un problema descrito en lenguaje natural, el modelo generaría el dominio y el problema en formato PDDL, aprovechando el ajuste SFT específico para esta tarea.
-- Generación de trazas CoT para depuración de planes: el modelo puede producir razonamientos intermedios que ayuden a un ingeniero a auditar por qué se propone un determinado predicado o acción.
-- Asistencia en investigación en planificación automática: útil para generar borradores de dominios PDDL que luego se validan con planificadores como Fast Downward o VAL.
-- Prototipado de pipelines de IA neuro-simbólica: integración del modelo como componente de traducción lenguaje natural a PDDL dentro de un sistema mayor que invoque un planificador simbólico.
-- Generación de datasets sintéticos de PDDL: el modelo puede producir pares instrucción-PDDL para aumentar corpus de entrenamiento en tareas de planificación.
-- Docencia y formación en planificación clásica: generación de ejemplos de dominios y problemas PDDL con explicaciones paso a paso para materiales educativos.
-- Evaluación comparativa de modelos especializados: como referencia en estudios sobre ajuste fino para lenguajes formales.
+- Generacion de planes PDDL en tareas de planificacion simbolica: el modelo recibe una descripcion del dominio y del problema y devuelve un plan PDDL, util en entornos de investigacion en planificacion automatica (IPC, benchmarks de dominios clasicos).
+- Asistencia en la escritura de dominios y problemas PDDL: apoyo a investigadores que necesitan traducir especificaciones informales a sintaxis PDDL correcta.
+- Explicabilidad de planes mediante CoT: al generar trazas de razonamiento intermedias, el modelo permite inspeccionar por que se propone una secuencia de acciones concreta.
+- Integracion en pipelines de investigacion con `transformers` y text-generation-inference: al ser compatible con endpoints, puede desplegarse detras de una API interna para experimentos de planificacion.
+- Prototipado de sistemas neuro-simbolicos: usar el modelo como generador de candidatos de plan que luego se validan con un planificador clasico (Fast Downward, VAL).
+- Evaluacion comparativa de enfoques CoT frente a generacion directa de PDDL en entornos academicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 17 GB solo para pesos, más overhead de activaciones y KV cache, lo que sitúa el requisito práctico en torno a 20-24 GB.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 9-10 GB; en 4 bits, en torno a 5-6 GB, aunque no se han publicado versiones GGUF o cuantizadas oficiales del ajuste.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 6000 Ada para FP16 sin compromisos; RTX 4090 (24 GB) para FP16 ajustado; RTX 3090/4080 para cuantización de 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 en FP16 con margen limitado, y en GPUs de 12-16 GB solo mediante cuantización.
-- Opciones de despliegue: `transformers`, text-generation-inference (declarado en los tags), endpoints compatibles; llama.cpp y Ollama requerirían conversión a GGUF no publicada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 17-18 GB para los pesos mas overhead de activaciones (coherente con el repositorio de 17,1 GB).
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 9-10 GB; en 4 bits, aproximadamente 5-6 GB (estimacion orientativa, no documentada en el repositorio).
+- GPU recomendadas para FP16: A100 40 GB, H100, L40S o dos RTX 4090 en paralelo.
+- GPU consumer: cabe en RTX 4090 (24 GB) en FP16 con margen ajustado; en RTX 3090/4080 (16 GB) requeriria cuantizacion de 8 bits o inferior.
+- Opciones de despliegue: `transformers`, text-generation-inference (TGI, indicado por el tag `text-generation-inference` y `endpoints_compatible`). No se documentan conversiones a GGUF, vLLM ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cosmicishan/gemma-7b-PDDL-CoT-SFT | 8.537.680.896 | no disponible | PDDL con CoT | Gemma | Restringido |
-| google/gemma-7b | ~8.500 millones | 8.192 tokens (modelo base) | Generacion general | Gemma | Restringido |
-| Modelos generalistas de 7-8B (p. ej., Llama 3.1 8B, Mistral 7B) | ~7.000-8.000 millones | 8.192-131.072 tokens | Generacion general | Llama / Apache 2.0 | Abierto o restringido |
+| cosmicishan/gemma-7b-PDDL-CoT-SFT | 8,5 B | no disponible | SFT de Gemma 7B para PDDL + CoT | Gemma | Gated en Hugging Face |
+| google/gemma-7b | 8,5 B | no disponible en esta ficha | Modelo base generalista | Gemma | Gated en Hugging Face |
+| google/gemma-7b-it | 8,5 B | no disponible en esta ficha | Instruction-tuned generalista | Gemma | Gated en Hugging Face |
+| Modelos especializados en PDDL/planificacion | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con alternativas especializadas en PDDL no está disponible en la información proporcionada. Frente al Gemma 7B base, este ajuste añade la especialización en PDDL y CoT, pero carece de documentación sobre la magnitud de la mejora.
+No se dispone de datos de rendimiento que permitan comparar cuantitativamente este ajuste con alternativas.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado información sobre sesgos del ajuste ni sobre la composición del dataset de entrenamiento, lo que impide evaluar riesgos de sesgo.
-- Riesgo de alucinación elevado en la generación de PDDL: predicados, tipos o acciones inventados pueden producir dominios sintácticamente válidos pero semánticamente incorrectos, por lo que es imprescindible validar con herramientas como VAL o un planificador.
-- Longitud de contexto no documentada; no se recomienda asumir la ventana del Gemma 7B base sin verificación empírica.
-- Idiomas soportados no declarados; el comportamiento multilingüe es incierto.
-- Licencia Gemma: uso comercial permitido bajo las condiciones de Google, con obligaciones de atribución y restricciones de uso; el acceso está restringido y requiere aceptar los términos en Hugging Face.
-- Sin descargas ni likes en el momento de la consulta, y sin documentación técnica, benchmarks ni model card detallada: no es un modelo validado para producción.
-- No se ofrecen pesos cuantizados oficiales, lo que complica el despliegue en hardware de consumo.
+- Sesgos conocidos: no documentados; hereda los sesgos del modelo base Gemma 7B.
+- Riesgo de alucinacion: elevado en tareas PDDL si el dominio o el problema no estan bien especificados; los planes generados deben validarse con un planificador o validador externo.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados en el repositorio.
+- Restricciones de licencia: la licencia Gemma impone condiciones de uso, incluida la aceptacion de terminos y obligaciones de atribucion; el acceso al repositorio es restringido (gated).
+- Caveats para produccion: no hay evaluacion publicada, ni datos de dataset de entrenamiento, ni garantias de calidad; el modelo es un experimento de investigacion con 0 descargas y 0 likes en el momento de la consulta.
+- Al ser un ajuste sobre un unico dominio tecnico, el rendimiento fuera de tareas de planificacion PDDL sera inferior al del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cosmicishan/gemma-7b-PDDL-CoT-SFT
+- Hugging Face: https://huggingface.co/cosmicishan/gemma-7b-PDDL-CoT-SFT
 - Modelo base: https://huggingface.co/google/gemma-7b
-- Licencia Gemma: https://ai.google.dev/gemma/terms

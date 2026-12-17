@@ -2,100 +2,101 @@
 
 ## Resumen
 
-`llm-jp-4.1-8b-thinking-rl-m11-della-synergy` es un modelo de lenguaje de 8.590 millones de parámetros publicado por el usuario ChiTako en Hugging Face, derivado del checkpoint `llm-jp/llm-jp-4.1-8b-thinking` del consorcio japonés LLM-jp. No se trata de un entrenamiento desde cero, sino de una fusión de pesos (model merging) de tres checkpoints especializados del proyecto LLM-jp-4-RL mediante una técnica propia denominada `synergy_3way`, que combina un ancla exacta (`val_ckpt/v4`), un primario podado con DELLA (`sft_v2`) y un secundario ortogonalizado selectivamente (`biz_a2_v2/best`).
+`llm-jp-4.1-8b-thinking-rl-m11-della-synergy` es un checkpoint intermedio de 8,59 mil millones de parámetros publicado por el usuario ChiTako sobre el modelo base `llm-jp/llm-jp-4.1-8b-thinking`. Se construye mediante una fusión de tres checkpoints especializados (RL balanceado `rl-v4`, especialización en control de terminal y especialización en herramientas de negocio) aplicando una técnica propietaria denominada `synergy_3way`, que combina anclaje estricto de `rl-v4`, poda DELLA, ortogonalización selectiva de interferencias negativas y proyección de soporte en `bfloat16`, todo ello sin entrenamiento adicional.
 
-El modelo está orientado a tareas de agente con uso de herramientas (tool calling), razonamiento matemático y operación de terminal, y declara soporte para japonés e inglés. Según la model card, alcanza el 87,50 % en la evaluación de herramientas de negocio limpia y 0,690 en Math500, a costa de retroceder en GPQA Diamond (0,490) y LiveCodeBench v6 (0,340) frente a sus hermanos `rl-v4` y `rl-m4-della`.
+El modelo está orientado a tareas de uso de herramientas (tool calling), razonamiento matemático y operación de terminal, con soporte declarado para japonés e inglés. Su relevancia radica en que demuestra que la fusión de modelos especializados puede superar al modelo base en dominios concretos (87,50 % en herramientas de negocio, Math500 de 0,690) sin coste de entrenamiento, aunque con degradación en razonamiento general y código.
 
-Es relevante ahora porque ejemplifica una línea de trabajo emergente: obtener especialización funcional mediante composición de pesos en lugar de reentrenamiento, con un checkpoint intermedio explícitamente marcado como no final. La licencia es Apache 2.0 y el repositorio ocupa 17,2 GB en formato safetensors con arquitectura Llama.
+El autor lo marca explícitamente como un checkpoint en desarrollo, no una versión final, por lo que sus especificaciones y rendimiento pueden cambiar sin aviso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama, según tag `llama` del Hub) |
-| Parametros totales | 8.590.200.832 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens (valor usado en el ejemplo de despliegue con vLLM; la model card menciona una futura extensión a 128K aún no aplicada) |
-| Tipos de cuantizacion | no disponible (el autor solo documenta pesos en `bfloat16` y una proyección de soporte `bf16`) |
-| Idiomas soportados | japonés (`ja`), inglés (`en`) |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only), 32 capas |
+| Parametros totales | 8.590.200.832 (8,59 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 65.536 tokens (configurado en el ejemplo de vLLM con `--max-model-len 65536`) |
+| Tipos de cuantizacion | No disponible (pesos publicados en `bfloat16`) |
+| Idiomas soportados | Japones (ja) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`bfloat16`) |
+| Formato de pesos | safetensors (9 shards, ~17 GB, `bfloat16`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `llm-jp/llm-jp-4.1-8b-thinking`, un transformer decoder-only de 8,6 mil millones de parámetros en la estela de la familia Llama. Sobre esa base, el autor aplica una receta de fusión sin entrenamiento adicional: toma `val_ckpt/v4` (etapa de RL denso) como ancla con peso 1.0, incorpora `sft_v2` (especialista en operación de terminal) con peso 0.35 y poda DELLA (`density=0.5`, `epsilon=0.15`) para evitar colisiones a tres bandas, y añade `biz_a2_v2/best` (especialista en herramientas de negocio) con peso 1.0 aplicando ortogonalización únicamente sobre componentes con producto interno negativo.
+La arquitectura es un transformer decoder-only de tipo Llama (`LlamaForCausalLM`) con 32 capas y 8,59 mil millones de parámetros en precisión `bfloat16`. El modelo parte de `llm-jp/llm-jp-4.1-8b-thinking`, un modelo con modo de razonamiento (etiquetas think) desarrollado por LLM-jp, y hereda su plantilla de chat (`chat_template.jinja`, md5 `85a654879f153ec4216bbcc935c799df`) sin modificaciones.
 
-El argumento técnico central es preservar la dirección de sinergia positiva detectada por forense de pesos (`cos(Δ_sft, Δ_v4)` entre +0,22 y +0,36) en lugar de destruirla con ortogonalización indiscriminada. La receta se cierra con una proyección de soporte `bf16` (`--support-mask`) que evita el colapso por redondeo de 1 ULP y que el autor reporta con una tasa de supervivencia de norma del 100,0 %. La plantilla de chat se mantiene intacta respecto al modelo base (md5 `85a654879f153ec4216bbcc935c799df`). No se documentan volúmenes de tokens, composición del dataset ni detalles del RLHF/DPO original, más allá de que el checkpoint es previo a una fase DPO planificada para mejorar la naturalidad del japonés.
+El entrenamiento no incluye ajuste adicional sobre el modelo base: se trata de una fusión de tres checkpoints especializados derivados del mismo SFT base (`A''`). La técnica `synergy_3way` combina un anclaje estricto al checkpoint `rl-v4`, poda DELLA (que elimina direcciones de peso redundantes), ortogonalización selectiva únicamente de las interferencias negativas entre checkpoints y una proyección de soporte en `bfloat16` con una tasa de supervivencia de norma del 100,0 %. No se dispone de datos sobre el número de tokens, composición del dataset ni uso de RLHF/DPO en las etapas previas de los checkpoints fusionados.
 
 ## Capacidades
 
 - Generación de texto conversacional en japonés e inglés.
-- Modo de razonamiento extendido (thinking), heredado del sufijo `thinking` del modelo base.
-- Uso de herramientas y function calling, con soporte de `--enable-auto-tool-choice` y parser `openai` en vLLM.
-- Operación de terminal y ejecución de comandos en entornos de agente (checkpoint `sft_v2` integrado).
-- Razonamiento matemático de competición (Math500 evaluado en modo `[high]`).
-- Juicio de irrelevancia en llamadas a herramientas (BFCL Irrelevance), es decir, decidir cuándo no invocar ninguna función.
-- Razonamiento multi-paso orientado a tareas de negocio.
-- No se documentan capacidades de visión, audio ni multimodalidad.
+- Modo de razonamiento extendido (etiquetas think) heredado del modelo base.
+- Uso de herramientas y function calling, con parser `openai` compatible con vLLM (`--enable-auto-tool-choice --tool-call-parser openai`).
+- Razonamiento matemático competitivo: Math500 de 0,690, el mejor valor de la familia según el autor.
+- Operación de terminal y tareas agénticas de múltiples pasos (evaluado en benchmarks de control de terminal).
+- Evaluación de relevancia en llamadas a funciones (BFCL Irrelevance de 0,910, el mejor valor empatado de la familia).
+- Capacidades de agente con razonamiento multi-paso, orientadas a flujos de trabajo con herramientas de negocio.
+- No se declaran capacidades de visión, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Automatización de soporte interno con acceso a herramientas: el modelo puede decidir cuándo invocar una API y cuándo responder directamente, gracias a su puntuación de 0,910 en BFCL Irrelevance, que reduce llamadas innecesarias en producción.
-- Agentes de operación de terminal: con el checkpoint `sft_v2` fusionado, es adecuado para tareas de administración de sistemas donde el modelo debe emitir comandos y encadenar pasos, con un 53,04 % en la suite no duplicada de terminal s3.
-- Asistentes de negocio con catálogo de funciones acotado: su 87,50 % en herramientas de negocio limpias lo hace apto para flujos de CRM, facturación o gestión de tickets donde la precisión de la llamada importa más que la creatividad.
-- Tutoría y resolución de problemas matemáticos: el 0,690 en Math500 permite usarlo en entornos educativos japoneses para explicar pasos intermedios en modo thinking.
-- Enrutamiento y clasificación de intenciones con salida estructurada: la ventana de 65.536 tokens permite incluir historiales largos de conversación y esquemas de herramientas extensos en el prompt.
-- Prototipado de agentes multi-paso en investigación: al ser un checkpoint intermedio con licencia Apache 2.0, sirve para experimentar con recetas de fusión y comparar contra los hermanos `rl-v4` y `rl-m4-della`.
-- Generación de documentación técnica bilingüe japonés-inglés en dominios donde no se requiere código de producción de alta calidad.
+- Automatización de flujos de trabajo con herramientas de negocio: el modelo alcanza el 87,50 % en la evaluación de herramientas de negocio limpia (360 episodios), por encima del SFT base (86,11 %), lo que lo hace adecuado para asistentes que encadenan llamadas a APIs internas con validación de argumentos.
+- Agentes de operación de terminal: con un 53,04 % en tareas de terminal no duplicadas (frente al 43,48 % de `rl-v4`), puede emplearse en agentes que ejecutan comandos shell en entornos aislados para tareas de administración o diagnóstico.
+- Razonamiento matemático asistido: el Math500 de 0,690 permite usarlo como componente de resolución de problemas matemáticos en pipelines educativos o de verificación simbólica, siempre con revisión humana.
+- Asistentes conversacionales en japonés: el modelo conserva la plantilla de chat original y el soporte de japonés del base, siendo apto para atención al cliente en japonés con contexto de hasta 65.536 tokens.
+- Enrutamiento y filtrado de llamadas a funciones: el BFCL Irrelevance de 0,910 lo hace útil como capa de decisión que determina cuándo no invocar una herramienta, reduciendo llamadas erróneas en sistemas de function calling.
+- Evaluación comparativa de técnicas de fusión: al ser un checkpoint intermedio con benchmarks publicados frente a `rl-v4` y `rl-m4-della`, sirve como referencia para investigar el equilibrio entre especialización y capacidades generales en fusiones DELLA.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | A'' (SFT original) | rl-v4 (D*) | rl-m11-della-synergy | Delta vs rl-v4 |
+| Benchmark | SFT base (`A''`) | `rl-v4` | `rl-m4-della` | `rl-m11-della-synergy` |
 |---|---:|---:|---:|---:|
-| Herramientas de negocio limpias x3 (360 eps) | 86,11 % | 85,00 % | 87,50 % | +2,50 pt |
-| Terminal no duplicada s3 (115 tareas) | no disponible | 43,48 % | 53,04 % | +9,56 pt |
-| BFCL 800 (Irrelevance) | 0,752 | 0,733 (0,900) | 0,741 (0,910) | +0,008 |
-| Math500 [high] (x1) | 0,640 | 0,640 | 0,690 | +0,050 |
-| GPQA Diamond [high] (x1) | 0,537 | 0,540 | 0,490 | -0,050 |
-| LiveCodeBench v6 [high] (x1) | 0,403 | 0,383 | 0,340 | -0,043 |
+| Terminal 64K x3 (348 eps) | 56,32 % | 57,47 % | — | — |
+| Terminal no duplicado s3 (115 tareas) | — | 43,48 % (AL2 18,3 %) | 54,78 % (AL2 26,7 %) | 53,04 % (AL2 23,3 %) |
+| Herramientas de negocio x3 (360 eps) | 86,11 % | 85,00 % | 84,72 % (BL2 86,7 %) | 87,50 % (89,4/85,6) |
+| Cyber `CY1s0` x3 (165 eps) | 0,00 % | 1,21 % (2/165) | — | — |
+| BFCL 800 (Irrelevance) | 0,752 | 0,737 (0,903) | 0,743 (0,890) | 0,741 (0,910) |
+| Math500 `[high]` | 0,640 | 0,640 | 0,660* | 0,690* |
+| GPQA Diamond `[high]` | 0,537 | 0,540 | 0,570* | 0,490* |
+| LiveCodeBench v6 `[high]` | 0,403 | 0,383 | 0,380* | 0,340* |
+| tau2-bench retail | 21,7 | 24,7 | — | — |
+| MT-Bench JA (x3) | 7,27 | 7,294 | — | — |
 
-Los datos provienen exclusivamente de la model card del autor. Las evaluaciones se realizaron con cero errores de infraestructura y `HARBOR_REUSE=0`. Los valores marcados como x1 son referencias de una sola pasada, no medias.
+Los valores con asterisco corresponden a una única semilla y son orientativos, según indica el autor; `A''` y `rl-v4` son medias de varias semillas. Todas las evaluaciones se realizaron en entorno de contenedor aislado (`HARBOR_REUSE=0`) sin errores de infraestructura.
 
 ## Requisitos de hardware
 
-- VRAM estimada en `bfloat16`: unos 17,2 GB solo para pesos, más caché KV; con 65.536 tokens de contexto la demanda adicional puede superar los 20 GB según el lote.
-- GPU recomendadas para servicio en producción: A100 80 GB, H100 80 GB o L40S 48 GB para aprovechar la ventana completa.
-- En GPU de consumo: cabe en RTX 4090 (24 GB) con contexto reducido o cuantización, y en RTX 3090 (24 GB) con margen ajustado; para contextos largos conviene cuantizar a 8 o 4 bits, aunque el autor no publica recetas de cuantización.
-- Despliegue recomendado: vLLM con `--dtype bfloat16 --max-model-len 65536 --enable-auto-tool-choice --tool-call-parser openai --trust-remote-code`, según el ejemplo de la model card.
-- Alternativas de despliegue: llama.cpp u Ollama requerirían conversión a GGUF, no publicada por el autor; TGI es viable si se valida la plantilla de chat.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM estimada para inferencia en `bfloat16`: alrededor de 17-18 GB solo para pesos, más overhead de KV cache; con 65.536 tokens de contexto el consumo crece de forma notable, por lo que se recomienda GPU con 40-80 GB para contexto completo.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para servir con contexto largo y lotes concurrentes.
+- En GPU de consumo: cabe en RTX 4090 (24 GB) en `bfloat16` con contexto moderado; para contexto máximo sería necesario cuantizar a 8 o 4 bits, aunque el autor no publica versiones cuantizadas.
+- Opciones de despliegue: vLLM (documentado en la model card con `--dtype bfloat16 --max-model-len 65536 --enable-auto-tool-choice --tool-call-parser openai --trust-remote-code`); también compatible con llama.cpp, Ollama y TGI al ser un `LlamaForCausalLM` estándar en safetensors, aunque no están verificados por el autor.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Herramientas negocio | Math500 | GPQA | LCB v6 | Licencia |
+| Modelo | Parametros | Contexto | Herramientas negocio | Math500 | GPQA | LiveCodeBench | Licencia |
 |---|---:|---:|---:|---:|---:|---:|---|
-| rl-m11-della-synergy | 8,59 B | 65.536 | 87,50 % | 0,690 | 0,490 | 0,340 | Apache 2.0 |
-| rl-m4-della | no disponible | no disponible | no disponible | no disponible | superior según el autor | superior según el autor | Apache 2.0 |
-| rl-v4 | no disponible | no disponible | 85,00 % | 0,640 | 0,540 | 0,383 | Apache 2.0 |
+| `rl-m11-della-synergy` (este) | 8,59 B | 65.536 | 87,50 % | 0,690 | 0,490 | 0,340 | Apache 2.0 |
+| `rl-m4-della` | 8,59 B | 65.536 | 84,72 % | 0,660 | 0,570 | 0,380 | Apache 2.0 |
+| `rl-v4` | 8,59 B | 65.536 | 85,00 % | 0,640 | 0,540 | 0,383 | Apache 2.0 |
+| `llm-jp-4.1-8b-thinking` (base) | 8,59 B | 65.536 | 86,11 % | 0,640 | 0,537 | 0,403 | Apache 2.0 |
 
-La comparación se limita a los modelos hermanos del mismo autor, que son los únicos con datos publicados en la información disponible. No se dispone de cifras de alternativas externas de tamaño similar (por ejemplo, Qwen, Llama o Gemma en la franja de 7-9 B) medidas con la misma metodología, por lo que una comparación cruzada sería engañosa.
+La comparativa se limita a la propia familia de checkpoints del autor, ya que no se proporcionan datos frente a modelos externos de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: el autor lo marca explícitamente como trabajo en curso, previo a DPO, conversión arquitectónica, extensión a 128K y RL de tareas largas; no debe tratarse como versión final.
-- Retroceso medido en GPQA Diamond (-0,047 respecto al SFT original) y LiveCodeBench v6 (-0,063), por lo que no es la opción adecuada para código de producción ni para preguntas científicas de alto nivel.
-- Riesgo de alucinación no cuantificado: no se publican tasas de fidelidad ni evaluaciones de sesgo.
-- Cobertura lingüística limitada a japonés e inglés; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
-- Ventana efectiva de 65.536 tokens en el ejemplo de despliegue; la extensión a 128K está anunciada pero no implementada.
-- Sin datos de sesgos conocidos ni de comportamiento en dominios sensibles.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una fusión de checkpoints del proyecto LLM-jp conviene verificar las condiciones de los modelos base y de los datasets originales antes de desplegar en producción.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, sin validación externa independiente de los resultados.
-- La receta de fusión no está publicada como código reproducible en la información disponible, lo que dificulta auditar los pesos resultantes.
+- Checkpoint intermedio en desarrollo activo: el autor advierte de que no es una versión final y que las especificaciones pueden cambiar sin aviso.
+- Degradación en razonamiento general y código: GPQA Diamond cae a 0,490 (frente a 0,537 del base y 0,570 de `rl-m4-della`) y LiveCodeBench v6 a 0,340 (frente a 0,403 del base); no es recomendable para tareas de programación o razonamiento científico general.
+- Los resultados de Math500, GPQA y LiveCodeBench son de una sola semilla, por lo que su fiabilidad estadística es limitada.
+- Soporte lingüístico restringido a japonés e inglés; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
+- Riesgo de alucinación inherente a modelos de 8B sin datos específicos de mitigación publicados; en tareas de uso de herramientas conviene validar argumentos y resultados.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo deriva de `llm-jp-4.1-8b-thinking` y conviene verificar las condiciones del modelo base antes de desplegarlo en producción.
+- El uso de `--trust-remote-code` en vLLM implica ejecutar código del repositorio; debe revisarse antes de desplegar en entornos sensibles.
+- No se publican versiones cuantizadas oficiales, lo que limita el despliegue en hardware de consumo con contexto largo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-m11-della-synergy
+- Modelo en Hugging Face: https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-m11-della-synergy
 - Modelo base: https://huggingface.co/llm-jp/llm-jp-4.1-8b-thinking
-- Hermano `rl-m4-della`: https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-m4-della
-- Hermano `rl-v4`: https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-v4
-- Organización LLM-jp: https://huggingface.co/llm-jp
+- Checkpoint hermano `rl-v4`: https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-v4
+- Checkpoint hermano `rl-m4-della`: https://huggingface.co/ChiTako/llm-jp-4.1-8b-thinking-rl-m4-della

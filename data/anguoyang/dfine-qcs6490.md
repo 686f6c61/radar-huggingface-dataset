@@ -2,95 +2,94 @@
 
 ## Resumen
 
-D-FINE es un modelo de deteccion de objetos basado en arquitectura DETR (DEtection TRansformer) con refinamiento iterativo de cajas, desarrollado originalmente por el grupo de investigacion de D-FINE (publicado en ICLR 2025). Esta ficha concreta, publicada por el usuario `anguoyang` en Hugging Face, no contiene pesos del modelo, sino una medicion de rendimiento del modelo D-FINE exportado a ONNX y compilado para el acelerador Qualcomm QCS6490 mediante Qualcomm AI Hub.
+El repositorio `anguoyang/dfine-qcs6490` no contiene un modelo de lenguaje generativo, sino el registro de una medición de rendimiento del detector de objetos D-FINE sobre el SoC Qualcomm QCS6490, ejecutado en el kit de desarrollo Dragonwing RB3 Gen 2 Vision Kit. La model card documenta exclusivamente una estimación de tiempo de inferencia (214,3 ms para una imagen de entrada de 1 × 3 × 640 × 640 píxeles) obtenida mediante el runtime QNN y la API de Qualcomm AI Hub, sin publicar pesos ni artefactos compilados.
 
-El artefacto documenta la primera medicion publica de D-FINE sobre el kit Dragonwing RB3 Gen 2 Vision Kit (SoC QCS6490), un dispositivo de borde orientado a vision embebida. El resultado principal es un tiempo de inferencia estimado de 214,3 ms por imagen de entrada de 1x3x640x640, ejecutado con el runtime QNN en precision fp32 sin cuantizacion explicita.
-
-La relevancia de esta publicacion es acotada pero practica: aporta un punto de referencia reproducible para quien quiera desplegar detectores DETR-like en hardware Qualcomm de gama media/baja. No es un modelo entrenado ni afinado, sino una tarjeta de medicion (benchmark card) que documenta metodologia, IDs de trabajos en AI Hub y el contexto del barrido de categorias del que forma parte.
+El interés del repositorio es de tipo benchmark: la versión 0.66.0 de `qai-hub-models` no incluía una entrada de D-FINE para el Dragonwing RB3 Gen 2 Vision Kit en su `perf.yaml`, por lo que esta ficha cubre ese hueco con un perfil de grafo único. El modelo D-FINE subyacente es un detector de objetos de la familia DETR, con licencia upstream Apache-2.0, y el autor lo integra en una colección más amplia de mediciones (`qcs-model-zoo` y `qcs-bench`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DETR con refinamiento iterativo (D-FINE), exportada a ONNX |
-| Parametros totales | no disponible (el ONNX exportado ocupa 15.483.564 bytes) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 1x3x640x640) |
-| Tipos de cuantizacion | fp32 en la medicion publicada; el autor indica que no se aplico cuantizacion explicita. Otras cuantizaciones no documentadas |
-| Idiomas soportados | no aplica (vision) |
-| Licencia | Apache-2.0 (modelo upstream D-FINE); la tarjeta no publica pesos ni artefactos compilados |
-| Formato de pesos | ONNX (exportado desde `qai-hub-models` 0.66.0); no se distribuyen pesos en este repositorio |
+| Arquitectura | Detector de objetos D-FINE (familia DETR); grafo ONNX exportado desde `qai-hub-models` 0.66.0 |
+| Parametros totales | No disponible (tamaño del ONNX exportado: 15.483.564 bytes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | fp32 (opciones de compilación por defecto de AI Hub, sin cuantización explícita) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 (modelo upstream); la ficha no publica pesos ni artefactos |
+| Formato de pesos | ONNX exportado; artefactos compilados con QNN no publicados |
+| Entrada | Imagen 1 × 3 × 640 × 640 |
+| Salida | Cajas de detección, puntuaciones y clases |
+| Dispositivo medido | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
+| Runtime | QNN (Qualcomm AI Hub) |
+| Tiempo de inferencia estimado | 214,3 ms (214.337 µs) |
 
 ## Arquitectura y entrenamiento
 
-D-FINE es un detector de objetos basado en la familia DETR que introduce un mecanismo de refinamiento iterativo de las predicciones de cajas y clases, junto con una formulacion de regresion de distribucion (Distribution Focal Loss adaptada) que mejora la localizacion frente a los DETR clasicos. El modelo se exporta a ONNX desde la definicion `dfine` del paquete `qai-hub-models` 0.66.0 y se compila con las opciones por defecto de Qualcomm AI Hub, sin cuantizacion explicita (fp32).
+D-FINE es un detector de objetos de la familia DETR, orientado a detección end-to-end sin necesidad de supresión de no máximos (NMS) posterior. El grafo evaluado en este repositorio se exportó a ONNX desde la definición `dfine` de `qai-hub-models` 0.66.0 y se perfiló con las opciones de compilación por defecto de Qualcomm AI Hub en precisión fp32, sin cuantización explícita.
 
-No se documentan en esta tarjeta los detalles de entrenamiento del modelo upstream (numero de tokens, composicion del dataset, uso de RLHF/DPO u otras tecnicas), ya que el autor solo publica la medicion de rendimiento y la metodologia de perfilado. El perfilado se realizo mediante `submit_inference_job(..., profile=True)` de la API de Qualcomm AI Hub, tomando el valor `execution_summary.estimated_inference_time` del trabajo de perfil. Se trata de una estimacion por grafo, no de una latencia end-to-end de aplicacion.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens o imágenes, ni sobre técnicas de ajuste fino o destilación empleadas en el modelo original. La medición se realizó mediante un perfil de grafo único con la API `submit_inference_job(..., profile=True)`, tomando el valor `execution_summary.estimated_inference_time`. Se trata de una estimación por grafo, no de una latencia de aplicación extremo a extremo. Los identificadores de trabajo son `j571729l5` (compilación) y `jpx8d9x15` (perfilado), y la medición forma parte de un barrido de 14 categorías con tres rondas más una ronda de reintento.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes: produce cajas delimitadoras, puntuaciones de confianza y clases para una imagen de entrada de 640x640.
-- Inferencia en dispositivo de borde Qualcomm (QCS6490) mediante el runtime QNN.
-- Perfilado reproducible a traves de Qualcomm AI Hub con IDs de trabajo documentados (compilacion `j571729l5`, perfil `jpx8d9x15`).
-- Integracion en el barrido de categorias del proyecto `qcs-bench` (14 categorias, tres rondas mas una ronda de reintento).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un detector de vision).
-- No se documentan capacidades de segmentacion, keypoints ni vision-lenguaje.
+- Detección de objetos en imágenes: devuelve cajas delimitadoras, puntuaciones de confianza y clases.
+- Inferencia sobre imágenes de 640 × 640 píxeles en un SoC de borde (Qualcomm QCS6490).
+- Ejecución mediante el runtime QNN de Qualcomm, orientada a despliegue en dispositivos embebidos.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
+- No se documentan modos especiales (thinking, visión multimodal, audio) más allá de la detección visual descrita.
 
 ## Casos de uso
 
-- Despliegue de deteccion de objetos en dispositivos de borde Qualcomm: el modelo puede ejecutarse en el kit Dragonwing RB3 Gen 2 Vision Kit con una latencia estimada de ~214 ms por imagen, adecuado para aplicaciones de vision industrial o vigilancia donde el throughput no sea critico.
-- Evaluacion comparativa de detectores en hardware embebido: sirve como referencia reproducible para comparar D-FINE con otros detectores (YOLO, RT-DETR) en el mismo SoC usando el mismo harness de AI Hub.
-- Prototipado de pipelines de vision en robótica de bajo consumo: la ventana de 640x640 y el runtime QNN permiten integrar el detector en flujos de percepcion en robots o drones con SoC QCS6490.
-- Analisis de imagenes en retail o logistica: deteccion de productos, personas o vehiculos en camaras fijas, con la latencia indicada como cota superior para disenos de frecuencia de muestreo.
-- Investigacion en eficiencia de modelos DETR: el dato de 214,3 ms en fp32 sin cuantizacion sirve de linea base para estudiar el impacto de la cuantizacion int8/int16 en el mismo hardware.
-- Validacion de exportacion ONNX y compilacion QNN: util para ingenieros que necesiten verificar que un detector DETR-like se compila y perfila correctamente en AI Hub antes de invertir en optimizacion.
+- Detección de objetos en dispositivos de borde: el modelo puede ejecutarse en el kit Dragonwing RB3 Gen 2 Vision Kit con una estimación de 214,3 ms por imagen de 640 × 640, adecuado para aplicaciones de visión por computador con requisitos de latencia moderados.
+- Automatización industrial con cámaras embebidas: integración en líneas de inspección donde se requiere detección de piezas o defectos sin depender de la nube, aprovechando la ejecución local con QNN.
+- Robótica y vehículos autónomos de baja potencia: detección de obstáculos o elementos del entorno en plataformas con SoC Qualcomm, usando el perfil de rendimiento medido como referencia de planificación.
+- Retransmisión de vídeo con análisis en el borde: procesamiento de fotogramas a 640 × 640 en el dispositivo, con una tasa teórica aproximada de 4,6 imágenes por segundo según la estimación de 214,3 ms.
+- Selección de hardware para proyectos de visión: la medición sirve como referencia para decidir si el QCS6490 cumple los requisitos de latencia frente a alternativas como CPU, GPU o NPU de otros SoC.
+- Reproducción de benchmarks en Qualcomm AI Hub: el método documentado (perfil de grafo único con `submit_inference_job`) permite replicar la medición bajo condiciones propias o comparar con otras categorías del barrido `qcs-bench`.
+- Evaluación de precisión fp32 frente a cuantización: al haberse medido sin cuantización explícita, sirve como línea base para comparar futuras compilaciones cuantizadas en el mismo dispositivo.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
 | Tiempo de inferencia estimado | 214,3 ms (214.337 µs) |
-| Entrada | 1 x 3 x 640 x 640 |
-| Salida | cajas de deteccion, puntuaciones y clases |
+| Entrada | 1 × 3 × 640 × 640 |
 | Dispositivo | Dragonwing RB3 Gen 2 Vision Kit (QCS6490) |
 | Runtime | QNN |
-| Precision | fp32 (ONNX), opciones de compilacion por defecto de AI Hub, sin cuantizacion explicita |
+| Precision | fp32 ONNX, opciones por defecto de AI Hub |
 | Fecha de medicion | 2026-11-27 |
-| Tamano del ONNX | 15.483.564 bytes |
 
-No se han publicado resultados de benchmarks de precision (mAP, COCO, etc.) en la informacion disponible. El unico dato de rendimiento es el tiempo de inferencia estimado por grafo.
+No se han publicado resultados de benchmarks de precisión (mAP, recall, etc.) ni comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido de GPU; el modelo se ejecuta en el NPU/Hexagon del QCS6490 mediante QNN.
-- GPU recomendadas: no disponible para el despliegue objetivo; el hardware de referencia es el SoC QCS6490 (Dragonwing RB3 Gen 2 Vision Kit).
-- Cabe en GPU de consumo: no se documenta; el ONNX de ~15,5 MB es pequeno y probablemente quepa en cualquier GPU consumer, pero no hay mediciones publicadas.
-- Opciones de despliegue: Qualcomm AI Hub (compilacion y perfilado), runtime QNN en dispositivo; exportacion desde `qai-hub-models` 0.66.0. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de vision).
-- Latencia y throughput estimados: 214,3 ms por imagen en fp32 sin cuantizacion; el throughput equivalente seria de aproximadamente 4,7 imagenes por segundo en el mejor caso, aunque es una estimacion por grafo y no una medida end-to-end.
+- Dispositivo objetivo: Dragonwing RB3 Gen 2 Vision Kit con SoC Qualcomm QCS6490.
+- Runtime: QNN mediante Qualcomm AI Hub; no se documentan alternativas como vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de lenguaje.
+- VRAM estimada: no disponible; el modelo se ejecuta en un SoC embebido con memoria compartida, no en GPU de escritorio.
+- GPU recomendadas: no aplica; el despliegue documentado es sobre el SoC QCS6490.
+- Compatibilidad con GPU de consumo: no disponible.
+- Latencia estimada: 214,3 ms por imagen de 640 × 640 en el dispositivo medido (estimación por grafo, no latencia extremo a extremo).
+- Throughput estimado: aproximadamente 4,6 imágenes por segundo, derivado de la latencia anterior.
+- Los artefactos compilados no se publican; sería necesario recompilar el ONNX con Qualcomm AI Hub para reproducir la medición.
 
 ## Comparativa con modelos similares
 
-No se dispone de mediciones comparables en la informacion proporcionada para otros detectores (YOLO, RT-DETR, Faster R-CNN) en el mismo QCS6490 con el mismo harness. La comparativa cuantitativa queda como no disponible.
-
-| Modelo | Parametros | Contexto/entrada | Rendimiento en QCS6490 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| D-FINE (esta ficha) | no disponible (ONNX 15,5 MB) | 640x640 | 214,3 ms (fp32, QNN) | Apache-2.0 (upstream) | Medicion publica; pesos no incluidos |
-| Alternativas DETR-like | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos con otros detectores de objetos (por ejemplo, variantes de DETR, YOLO o RT-DETR) en la información proporcionada. La model card únicamente señala que no existía entrada previa de D-FINE para el Dragonwing RB3 Gen 2 Vision Kit en `qai-hub-models` 0.66.0, por lo que esta es la primera medición pública conocida en ese dispositivo.
 
 ## Limitaciones y advertencias
 
-- La tarjeta no publica pesos ni artefactos compilados; solo contiene numeros medidos y metodologia. No es un modelo listo para usar.
-- El dato de 214,3 ms es una estimacion por grafo de AI Hub, no una latencia end-to-end de aplicacion; el rendimiento real en produccion puede diferir.
-- La medicion se hizo en fp32 sin cuantizacion explicita; el rendimiento con int8/int16 no esta documentado.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma porque es un detector de vision y la tarjeta no incluye evaluacion de precision.
-- La licencia Apache-2.0 corresponde al modelo upstream D-FINE; la tarjeta en si no concede derechos sobre pesos (no incluidos). Verificar la licencia del repositorio upstream antes de uso comercial.
-- No hay informacion sobre el dataset de entrenamiento, dominio de aplicacion ni clases soportadas; la utilidad practica depende del modelo D-FINE original, no de esta tarjeta.
-- El barrido del que forma parte (`qcs-bench`) usa tres rondas mas una de reintento; la variabilidad entre ejecuciones no se reporta.
+- El repositorio no publica pesos ni artefactos compilados; solo documenta números medidos y el método.
+- La cifra de 214,3 ms es una estimación de perfil de grafo, no una latencia de aplicación extremo a extremo; el rendimiento real dependerá del preprocesado, postprocesado y del pipeline completo.
+- La medición se realizó en fp32 sin cuantización explícita; una compilación cuantizada podría ofrecer latencias distintas no documentadas aquí.
+- No se han publicado métricas de precisión del detector (mAP, recall) en esta ficha, por lo que no es posible evaluar la calidad de las detecciones a partir de la información disponible.
+- La licencia del modelo upstream es Apache-2.0, pero la ficha no aclara las condiciones de uso de los números publicados ni de los artefactos derivados.
+- Al tratarse de un modelo de visión, no es aplicable para tareas de generación de texto, razonamiento o agentes.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas, al no ser un modelo de lenguaje.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anguoyang/dfine-qcs6490
-- Repositorio qcs-model-zoo: https://github.com/anguoyang/qcs-model-zoo
-- Repositorio qcs-bench: https://github.com/anguoyang/qcs-bench
-- Qualcomm AI Hub (documentacion de `qai-hub-models`): no disponible en la informacion proporcionada
-- Paper de D-FINE (ICLR 2025): no disponible en la informacion proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/anguoyang/dfine-qcs6490
+- Colección de mediciones: https://github.com/anguoyang/qcs-model-zoo
+- Seguimiento del barrido de benchmarks: https://github.com/anguoyang/qcs-bench
+- Solicitudes de evaluación: https://forwarddeployedge.com/solutions/evaluation/
+- Qualcomm AI Hub (referenciado en la model card, sin URL explícita): no disponible

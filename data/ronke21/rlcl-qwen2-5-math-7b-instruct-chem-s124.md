@@ -2,54 +2,56 @@
 
 ## Resumen
 
-`ronke21/rlcl-Qwen2.5-Math-7B-Instruct-chem-s124` es un ajuste fino del modelo Qwen2.5-Math-7B-Instruct, publicado por el usuario ronke21 en Hugging Face. El nombre del repositorio sugiere un experimento de *reinforcement learning with continual learning* (RLCL) orientado a mitigar el olvido catastrófico (*forgetting*) mediante fusión de adaptadores LoRA, aplicado a un dominio de química (sufijo `chem`) en una etapa o semilla identificada como `s124`. Se trata, por tanto, de un modelo derivado de investigación más que de un lanzamiento de producción.
+`ronke21/rlcl-Qwen2.5-Math-7B-Instruct-chem-s124` es un ajuste fino (fine-tune) del modelo Qwen2.5-Math-7B-Instruct de Alibaba, publicado por el usuario ronke21 en Hugging Face. Los metadatos lo etiquetan como un experimento de RLCL (reinforcement learning con regularizacion o control de olvido, segun la nomenclatura del autor) orientado a quimica (`chem`) con un paso o semilla `s124`, y con adaptadores LoRA fusionados en los pesos finales (`lora-merged`).
 
-El modelo base, Qwen2.5-Math-7B-Instruct, es un transformer decoder-only de 7.615 millones de parámetros especializado en razonamiento matemático y entrenado por Alibaba Qwen. Este derivado conserva esa arquitectura y ese tamaño, pero incorpora pesos fusionados procedentes de un entrenamiento con LoRA sobre datos de química, lo que lo hace relevante para quienes investigan la transferencia de capacidades matemáticas hacia dominios científicos y el equilibrio entre especialización y retención de conocimiento previo.
+El modelo hereda la arquitectura Qwen2 de tipo transformer decoder-only con aproximadamente 7.615 millones de parametros y pesos en formato safetensors. Su proposito aparente es evaluar como un modelo especializado en matematicas (Qwen2.5-Math) se comporta tras un ajuste adicional en un dominio cientifico concreto (quimica), monitorizando el fenomeno de olvido catastrófico (`forgetting`).
 
-La información publicada es escasa: no se detallan licencia, idiomas, composición del dataset ni resultados de evaluación. El repositorio está sujeto a acceso restringido (gated) y acumula cero descargas en el momento de redactar esta ficha, lo que refuerza su carácter experimental y su escasa validación externa.
+Es relevante ahora como artefacto de investigacion reproducible para estudiar tecnicas de ajuste continuado y retencion de capacidades, aunque su licencia no esta declarada y el acceso esta restringido (gated), lo que limita su uso directo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), con pesos resultantes de fusión de adaptadores LoRA |
-| Parametros totales | 7.615.616.512 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-Math-7B-Instruct soporta hasta 4.096 tokens nativos, ampliables; no confirmado para este derivado) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; al ser safetensors en precisión completa, admite cuantización estándar a 8 y 4 bits mediante herramientas externas (bitsandbytes, GPTQ, AWQ, GGUF) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 7.615.616.512 (~7,6 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-Math-7B-Instruct) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Modelo base | Qwen/Qwen2.5-Math-7B-Instruct |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
 | Tamano del repositorio | 15,2 GB |
+| Acceso | Restringido (gated) |
 | Libreria | transformers |
-| Tags | text-generation, rlcl, forgetting, lora-merged, conversational, text-generation-inference, endpoints_compatible |
+| Pipeline | text-generation |
+| Etiquetas | rlcl, forgetting, lora-merged, conversational, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-Math-7B-Instruct: un transformer decoder-only denso con atención multi-cabeza con Grouped Query Attention (GQA) y normalización RMSNorm, preentrenado y posteriormente ajustado con instrucciones por Alibaba Qwen. Sobre esta base, el autor ha aplicado un procedimiento etiquetado como `rlcl` (probablemente *reinforcement learning with continual learning*) y ha fusionado los adaptadores LoRA resultantes en los pesos principales, como indica el tag `lora-merged`. El sufijo `chem` apunta a un corpus de entrenamiento centrado en química, y `s124` parece identificar una etapa, semilla o configuración concreta del experimento.
+El modelo parte de Qwen2.5-Math-7B-Instruct, un transformer decoder-only de la familia Qwen2 con atencion por query-key-value agrupada (GQA) y RoPE, disenado originalmente para razonamiento matematico. Sobre esa base se ha aplicado un ajuste adicional mediante LoRA, cuyos adaptadores se han fusionado posteriormente en los pesos (`lora-merged`), de modo que el checkpoint resultante es un modelo denso estandar de 7,6 B de parametros cargable con `transformers`.
 
-No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset, el algoritmo de RL empleado (PPO, DPO, GRPO u otro), ni sobre las métricas de retención de capacidades previas. El tag `forgetting` sugiere que el objetivo del experimento era precisamente evaluar o mitigar la degradación de las capacidades matemáticas originales tras el ajuste en el dominio químico, pero no se aportan resultados que lo cuantifiquen.
+Los metadatos indican que el entrenamiento corresponde a un experimento RLCL aplicado a un dominio de quimica (`chem`) con identificador `s124`, y que se registra el fenomeno de olvido (`forgetting`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el algoritmo exacto de RLCL ni si se emplearon tecnicas como DPO o RLHF. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la fusion de LoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato instructivo, heredado del modelo base.
-- Razonamiento matemático y resolución de problemas aritméticos y algebraicos, presumiblemente conservado del base aunque sin verificación publicada.
-- Razonamiento científico orientado a química, objetivo declarado del ajuste fino.
-- Soporte de conversaciones multi-turno (tag `conversational`).
-- Compatibilidad con Text Generation Inference (TGI) y con endpoints compatibles, según los tags del repositorio.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de pensamiento explícito en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto conversacional en formato instruct (etiqueta `conversational`).
+- Razonamiento matematico y resolucion de problemas numericos heredados del modelo base Qwen2.5-Math-7B-Instruct.
+- Razonamiento cientifico en el dominio de quimica, presumiblemente reforzado por el ajuste `chem`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el modelo base Qwen2.5-Math-Instruct soporta razonamiento paso a paso, pero no se confirma en este fine-tune.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Compatibilidad con text-generation-inference y endpoints (etiqueta `endpoints_compatible`).
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: el modelo sirve como artefacto de estudio para medir cuánto se degrada el rendimiento matemático tras un ajuste de dominio con fusión de LoRA, comparándolo con el Qwen2.5-Math-7B-Instruct original.
-- Experimentos de transferencia matemática a química: útil para evaluar si las habilidades de razonamiento simbólico del base se transfieren a problemas estequiométricos, cálculos de concentración o balances de reacción.
-- Reproducción de pipelines RLCL: dado el etiquetado `rlcl` y `lora-merged`, puede emplearse como punto de control intermedio para replicar o extender el procedimiento de entrenamiento.
-- Evaluación comparativa de derivados comunitarios: sirve como muestra en estudios sobre la calidad y trazabilidad de modelos ajustados por usuarios individuales frente a lanzamientos oficiales.
-- Generación de explicaciones químicas con formato instructivo: en entornos controlados de investigación, para producir borradores de resolución de problemas químicos que luego se validan manualmente.
-- Análisis de sesgos y alucinación en dominios científicos: al ser un ajuste de nicho con validación escasa, es un caso útil para estudiar cómo los ajustes finos estrechos afectan a la fiabilidad factual.
+- Investigacion sobre olvido catastrofico: el modelo sirve como punto de comparacion en estudios que miden cuanto conocimiento matematico del base se degrada tras un ajuste en quimica, usando el identificador `s124` como semilla o paso reproducible.
+- Evaluacion de tecnicas RLCL: permite comparar la retencion de capacidades frente a otros checkpoints de la misma serie (por ejemplo, otros `s` o dominios) bajo el mismo protocolo experimental.
+- Prototipado de tutoria en quimica: en un entorno de laboratorio, el modelo puede generar explicaciones paso a paso de problemas estequiometricos o de calculo de concentraciones, aprovechando su base matematica.
+- Generacion de ejercicios resueltos: util para crear bancos de problemas de quimica cuantitativa con solucion detallada, siempre que se valide la correccion numerica.
+- Linea base en benchmarks de dominio cientifico: sirve como referencia para medir el efecto de un ajuste LoRA fusionado frente al Qwen2.5-Math-7B-Instruct original en tareas de quimica.
+- Integracion en pipelines de evaluacion automatizada: al ser compatible con `transformers` y endpoints, puede desplegarse en entornos de test para comparar respuestas frente a otros checkpoints de la serie.
 
 ## Benchmarks y rendimiento
 
@@ -57,40 +59,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: aproximadamente 15,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda un mínimo de 18-20 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 8 GB de pesos, con un total práctico de 10-12 GB.
-- VRAM estimada en cuantización de 4 bits: en torno a 4-5 GB de pesos, con un total práctico de 6-8 GB.
-- GPU recomendadas para FP16: NVIDIA A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB, ajustada pero viable).
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 en FP16 con contexto moderado; en RTX 4080, 4070 Ti Super o GPUs de 16 GB requiere cuantización a 8 o 4 bits.
-- Opciones de despliegue: transformers (nativo), Text Generation Inference (soportado por tags), vLLM, llama.cpp y Ollama previa conversión a GGUF, y bitsandbytes para carga cuantizada.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 15-16 GB para los 7,6 B de parametros mas overhead de activaciones.
+- VRAM estimada en cuantizacion 8 bits: aproximadamente 8-9 GB.
+- VRAM estimada en cuantizacion 4 bits (si se genera GGUF/AWQ a partir de los pesos): aproximadamente 5-6 GB.
+- GPU recomendadas para fp16: A100 40GB, H100, L40S o dos RTX 4090 en tensor parallel; una RTX 4090 de 24 GB es suficiente en fp16 con margen ajustado.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) en fp16, y en GPUs de 8-12 GB solo con cuantizacion 4-8 bits.
+- Opciones de despliegue: `transformers`, text-generation-inference (etiqueta `endpoints_compatible`), vLLM y llama.cpp/Ollama si se convierte a GGUF; no se documentan recetas oficiales.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ronke21/rlcl-Qwen2.5-Math-7B-Instruct-chem-s124 | 7,6 B | No disponible | Química sobre base matemática, experimento RLCL | No disponible | Gated en Hugging Face |
-| Qwen/Qwen2.5-Math-7B-Instruct | 7,6 B | 4.096 tokens nativos (ampliable) | Razonamiento matemático | Apache 2.0 (modelo base Qwen2.5) | Pública en Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 32.768 tokens nativos, ampliable a 131.072 | Propósito general, instrucciones | Apache 2.0 | Pública en Hugging Face |
-| Meta-Llama-3.1-8B-Instruct | 8,0 B | 128.000 tokens | Propósito general, instrucciones | Llama 3.1 Community License | Pública en Hugging Face |
+| ronke21/rlcl-Qwen2.5-Math-7B-Instruct-chem-s124 | ~7,6 B | no disponible | Fine-tune RLCL en quimica sobre Qwen2.5-Math | no disponible | Gated en HF |
+| Qwen/Qwen2.5-Math-7B-Instruct | ~7,6 B | 4.096 tokens (segun documentacion del base) | Razonamiento matematico | Apache 2.0 (segun documentacion del base) | Publico en HF |
+| Qwen/Qwen2.5-7B-Instruct | ~7,6 B | 131.072 tokens (segun documentacion del base) | Instrucciones generales | Apache 2.0 (segun documentacion del base) | Publico en HF |
+| Meta-Llama-3.1-8B-Instruct | ~8 B | 128.000 tokens | Instrucciones generales | Llama 3.1 Community License | Publico en HF |
 
-La comparación directa con el modelo base es la más pertinente: este derivado no documenta mejoras medibles ni cambios de contexto, y su licencia no está declarada, lo que introduce incertidumbre frente al Apache 2.0 del original.
+Nota: los datos de contexto y licencia de los modelos comparables provienen de la documentacion publica de sus respectivos desarrolladores y no de la informacion proporcionada en esta ficha; verifiquelos antes de usarlos en produccion.
 
 ## Limitaciones y advertencias
 
-- Validación inexistente: cero descargas y cero likes en el momento de la ficha, sin benchmarks ni evaluación publicada.
-- Licencia no declarada: no puede asumirse uso comercial; además, el acceso es restringido y requiere aceptar condiciones en Hugging Face.
-- Riesgo de olvido catastrófico no cuantificado: el propio tag `forgetting` indica que la degradación de capacidades matemáticas es una preocupación del experimento, pero no se aportan métricas de retención.
-- Riesgo elevado de alucinación en química: un ajuste fino estrecho sobre un base matemático puede producir contenido factualmente incorrecto en nomenclatura, propiedades o reacciones.
-- Idiomas no documentados: se desconoce si el ajuste preserva el multilingüismo del base o lo ha reducido al inglés.
-- Contexto no confirmado: no se especifica la ventana efectiva tras el ajuste, por lo que conviene asumir la del base (4.096 tokens) hasta verificación.
-- Trazabilidad limitada: autor individual, sin paper, sin model card detallada ni repositorio de código asociado.
-- No apto para producción sin evaluación previa: la ausencia de licencia clara y de pruebas de robustez desaconseja su uso en sistemas críticos.
+- Licencia no declarada: no se especifica permiso de uso comercial ni condiciones de redistribucion; debe contactarse con el autor antes de cualquier uso en produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la reproduccion y al despliegue automatizado.
+- Riesgo de olvido catastrofico: el propio etiquetado (`forgetting`) sugiere que el ajuste en quimica puede haber degradado capacidades matematicas o generales del modelo base; no hay benchmarks que cuantifiquen esta perdida.
+- Riesgo de alucinacion: como todo modelo de 7 B sin verificacion externa, puede inventar resultados numericos o referencias quimicas; requiere validacion en contextos cientificos.
+- Idiomas no declarados: no se confirma el soporte multilingue, por lo que no debe asumirse un rendimiento fiable fuera del ingles o el chino del modelo base.
+- Contexto no documentado: se desconoce si el fine-tune conserva la ventana de contexto original del base; no debe asumirse un contexto largo.
+- Sin datos de entrenamiento: la ausencia de informacion sobre el dataset de quimica impide evaluar sesgos de dominio o contaminacion.
+- Modelo de investigacion: descargas y likes nulos en el momento de la consulta, sin validacion comunitaria; no es un modelo recomendado para produccion sin evaluacion propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-Math-7B-Instruct-chem-s124
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Math-7B-Instruct
-- Familia Qwen2.5: https://huggingface.co/Qwen
-- Repositorio oficial de Qwen2.5 (código): https://github.com/QwenLM/Qwen2.5
-- Paper técnico de Qwen2.5 (arXiv): https://arxiv.org/abs/2412.15115
+- Repositorio Qwen2.5 (GitHub): https://github.com/QwenLM/Qwen2.5
+- Paper Qwen2.5 Technical Report: https://arxiv.org/abs/2412.15115
+- Paper Qwen2.5-Math Technical Report: https://arxiv.org/abs/2409.12122

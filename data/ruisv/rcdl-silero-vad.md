@@ -2,107 +2,107 @@
 
 ## Resumen
 
-`ruisv/rcdl-silero-vad` es una compilación del detector de actividad de voz (VAD) Silero VAD v6.2.3 de Silero Team, empaquetada como modelo RKNN (`.rknn`) listo para cargar en la NPU de los SoC Rockchip RK3588 y RK3588S. La publicación corre a cargo del autor `ruisv`, mantenedor de RCDL, una biblioteca C++17/Python para visión y voz en estas placas. El artefacto evita al usuario el paso de exportar a ONNX y de compilar con `rknn-toolkit2`: se entrega un binario fp16 ya generado con `rknn-toolkit2` 2.3.2 y validado contra el modelo en coma flotante.
+`ruisv/rcdl-silero-vad` es una compilación del detector de actividad de voz Silero VAD v6.2.3 (16 kHz) para la NPU de los SoC Rockchip RK3588 y RK3588S. El autor, ruisv, publica dos builds en fp16 listos para cargar sin necesidad de exportar a ONNX ni de ejecutar rknn-toolkit2: un fichero `.rknn` compilado con rknn-toolkit2 2.3.2 para el runtime oficial librknnrt, y un fichero `.rnpu` compilado con el compilador propio de RCDL para el runtime NPU abierto de RCDL, que solo requiere el driver de kernel rknpu incluido en la imagen de la placa.
 
-El modelo resuelve un problema muy concreto: la detección de voz en tiempo real sobre hardware de bajo consumo, sin depender de CPU ni de frameworks pesados. Procesa fragmentos de 32 ms (512 muestras a 16 kHz más 64 de contexto) y devuelve una probabilidad de habla junto con el estado LSTM actualizado (`h`, `c` de 128 dimensiones), lo que permite segmentar audio en flujo continuo, tanto desde fichero como desde micrófono en vivo.
+El modelo resuelve la detección de voz en tiempo real en dispositivos edge: recibe bloques de 32 ms de audio a 16 kHz y devuelve una probabilidad de voz junto con el estado LSTM actualizado. Su relevancia radica en que elimina la fricción de despliegue en placas RK3588 (pipelines de STFT en CPU más inferencia en NPU con cero copias) y en que mantiene una licencia MIT redistribuible, incluso comercialmente, tanto en el código como en los pesos originales de Silero.
 
-La relevancia práctica está en su coste: 0.83 ms por fragmento de 32 ms (factor de tiempo real 0.026) medido en una RK3588S con `librknnrt` 2.3.2 y driver NPU 0.9.8, con una desviación media de 0.0010 frente al modelo float y coincidencia del 100% en las decisiones voz/no voz. El fichero pesa 0.6 MB y la licencia MIT cubre tanto el código como los pesos, incluido uso comercial.
+No es un modelo de lenguaje: es un componente de preprocesado de audio pensado para alimentar sistemas de reconocimiento de voz, asistentes por voz o pipelines de grabación activada por voz en placas embebidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Silero VAD v6.2.3 (red neuronal ligera con estado LSTM recurrente), compilada a RKNN para NPU Rockchip |
-| Parametros totales | no disponible (el artefacto publicado pesa 0.6 MB en fp16) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32 ms por fragmento (512 muestras a 16 kHz + 64 muestras de contexto previo); estado LSTM de 128 unidades persistente entre fragmentos |
-| Tipos de cuantizacion | fp16 (única build publicada) |
-| Idiomas soportados | no disponible (detección de voz independiente del idioma) |
-| Licencia | MIT (código y pesos de Silero VAD); RCDL es Apache-2.0 |
-| Formato de pesos | `.rknn` (fichero `silero_vad_16k_fp16_rk3588.rknn`) |
+| Arquitectura | Red neuronal recurrente (LSTM) sobre espectro de magnitud; grafo de inferencia con estado LSTM `h`, `c` de 128 unidades |
+| Parametros totales | No disponible (peso del fichero compilado: 0.6 MB en `.rknn`, 0.5 MB en `.rnpu`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; procesa bloques de 32 ms con estado recurrente entre bloques |
+| Tipos de cuantizacion | fp16 (ambos builds) |
+| Idiomas soportados | No disponible (deteccion de voz independiente del idioma) |
+| Licencia | MIT (codigo y pesos de Silero VAD); RCDL es Apache-2.0 y se distribuye aparte |
+| Formato de pesos | `.rknn` (librknnrt) y `.rnpu` (runtime NPU de RCDL) |
+| Entrada | `mag [1,129,4]` (espectro de magnitud) y estado LSTM `h`, `c [1,128]` |
+| Salida | `prob [1,1]` y nuevo estado LSTM |
+| Frecuencia de muestreo | 16 kHz mono PCM16 |
+| Upstream | Silero VAD v6.2.3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Silero VAD v6.2.3, un detector de actividad de voz recurrente que opera sobre el espectro de magnitud. La entrada del grafo compilado es `mag [1,129,4]` (magnitud STFT) junto con el estado LSTM `h` y `c` de forma `[1,128]`; la salida es `prob [1,1]` y el nuevo estado. El cálculo de la STFT se mantiene deliberadamente fuera del grafo RKNN: RCDL lo ejecuta en CPU con 64 muestras de contexto, 512 nuevas y 64 reflejadas, cortadas en cuatro tramas Hann periódicas de 256 muestras.
+El modelo es una red recurrente LSTM que opera sobre el espectro de magnitud de tramas de audio de 32 ms a 16 kHz. El grafo compilado comienza directamente en el espectro de magnitud (`mag [1,129,4]`), de modo que el cálculo de la STFT queda fuera del grafo y se ejecuta en CPU: 64 muestras de contexto, 512 nuevas y 64 reflejadas, divididas en cuatro tramas con ventana Hann periódica de 256 muestras. El estado LSTM (`h`, `c` de 128 dimensiones) se pasa de un bloque al siguiente, lo que permite detección continua en streaming.
 
-La decisión de excluir la STFT del grafo es técnica, no estética: dentro del grafo, elevar al cuadrado partes real e imaginaria sitúa los espectros de potencia en un rango de ~5000, y una build de precisión reducida pierde los bins de baja energía, provocando deriva de la probabilidad a mitad de frase. Alimentar la magnitud evita ese problema. No se dispone de información sobre el volumen de datos de entrenamiento original de Silero VAD ni sobre si hubo RLHF/DPO; esos detalles corresponden al proyecto upstream.
+La decisión de mantener la STFT fuera del grafo es deliberada: si se incluyera, elevar al cuadrado las partes real e imaginaria generaría espectros de potencia con un rango de aproximadamente 5000, y una compilación en precisión reducida perdería los bins de baja energía, provocando deriva en la probabilidad a mitad de frase. Alimentar con magnitud evita ese problema. Los parámetros de segmentación por defecto (umbral 0.5, 250 ms para abrir, 300 ms para cerrar, 30 ms de padding y 20 s máximo por segmento) se ajustaron sobre sesiones de AISHELL a 10 y 0 dB SNR con ruido MUSAN.
 
-El segmentador de RCDL añade una capa de post-proceso con umbral 0.5, 250 ms para abrir segmento, 300 ms para cerrarlo, 30 ms de padding y 20 s máximo por segmento. Estos valores se ajustaron sobre sesiones AISHELL a 10 y 0 dB SNR con ruido MUSAN: no generan segmentos falsos sobre ruido puro y declaran el fin de habla una mediana de 0.36 s tras el silencio del hablante.
+No se dispone de información sobre el dataset de entrenamiento original de Silero VAD v6.2.3 ni sobre si hubo etapas de ajuste fino posteriores a la conversión; los pesos proceden del proyecto upstream de Silero.
 
 ## Capacidades
 
-- Detección de actividad de voz por fragmentos de 32 ms con probabilidad calibrada y estado LSTM persistente.
-- Segmentación en flujo continuo: `seg.feed(block)` acepta audio de cualquier longitud a medida que llega y devuelve las locuciones cerradas en esa llamada.
-- Funcionamiento con micrófono en vivo mediante el mismo objeto segmentador, sin cambios de API.
-- Integración directa con reconocimiento de voz: el `pcm` de cada segmento está listo para el modelo `ruisv/rcdl-paraformer`.
-- Ejecución en NPU RK3588/RK3588S como parte de un pipeline cero-copia con RGA y VPU gestionado por RCDL.
-- Robustez frente a ruido: los umbrales por defecto se validaron a 10 y 0 dB SNR con ruido MUSAN.
-- Independencia del idioma en la tarea de detección (no se publica lista de idiomas).
-- No soporta tool calling, agentes, visión ni audio más allá del pipeline VAD descrito.
+- Detección de actividad de voz (VAD) en audio de 16 kHz mono PCM16, con salida de probabilidad de voz por bloque de 32 ms.
+- Procesamiento en streaming: `seg.feed(block)` acepta audio de longitud arbitraria y devuelve las locuciones cerradas durante la llamada, apto para micrófono en vivo.
+- Segmentación de audio en locuciones con parámetros configurables (`rcdl.VadConfig`): umbral, tiempos de apertura y cierre, padding y duración máxima.
+- Estado LSTM mantenido entre bloques, lo que evita cortes artificiales en mitad de una frase.
+- Ejecución en NPU de RK3588/RK3588S con pipeline de cero copias junto con RGA y VPU mediante RCDL.
+- Dos backends intercambiables: librknnrt (`.rknn`) o runtime NPU abierto de RCDL (`.rnpu`), con cambio mediante la variable de entorno `RCDL_OPEN_NPU=1`.
+- No soporta tool calling, razonamiento multi-paso, visión ni audio más allá de la detección de voz.
 
 ## Casos de uso
 
-- Segmentación previa a ASR en dispositivos empotrados: el modelo corta el audio en locuciones y entrega cada `pcm` listo para `ruisv/rcdl-paraformer`, eliminando silencios antes de la transcripción y reduciendo el coste computacional del reconocedor.
-- Asistentes de voz con activación por habla: `seg.feed(block)` sobre el flujo del micrófono permite abrir y cerrar turnos de captura en tiempo real con un coste de 0.83 ms por fragmento, imperceptible para el usuario.
-- Puertas de audio en kioscos y paneles interactivos RK3588: el VAD filtra ruido ambiental y evita que el sistema procese audio sin habla, con cero segmentos falsos sobre ruido puro según las pruebas del autor.
-- Transcripción de reuniones y notas de voz en grabadoras basadas en RK3588: la segmentación con padding de 30 ms y cierre a 300 ms produce cortes limpios que simplifican el post-proceso y la alineación temporal.
-- Telefonía y atención al cliente en el borde: el VAD separa turnos de hablante en flujos de 16 kHz mono PCM16 antes de enviar solo los tramos con voz a un servicio remoto, reduciendo ancho de banda.
-- Vigilancia y monitoreo de audio en dispositivos de bajo consumo: al ejecutarse en NPU con factor de tiempo real 0.026, permite procesar varios canales simultáneos o mantener la CPU libre para otras tareas del sistema.
-- Preproceso en pipelines de datos de voz: filtrado automático de grabaciones largas para descartar tramos sin habla antes de entrenar o evaluar modelos de reconocimiento.
+- Activación por voz en asistentes embebidos: el modelo filtra audio de micrófono en tiempo real (0.83 ms por bloque de 32 ms, factor de tiempo real 0.026) y solo despierta al reconocedor cuando detecta voz, reduciendo consumo y falsos positivos en placas RK3588.
+- Preprocesado para reconocimiento de voz: cada segmento devuelto por `VadSegmenter` incluye el PCM listo para pasar a un ASR como `ruisv/rcdl-paraformer`, encadenando VAD y transcripción en el mismo pipeline edge.
+- Grabación activada por voz en dispositivos de vigilancia o domótica: el segmentador con umbral 0.5 y 300 ms de cierre evita grabar silencio y declara el fin de la locución una mediana de 0.36 s tras el cese del habla.
+- Telefonía y VoIP en gateway embebido: procesamiento de flujos de audio en tiempo real con estado recurrente entre bloques, sin necesidad de exportar ONNX ni de herramientas de compilación adicionales.
+- Filtrado de ruido y música en pipelines de audio: los valores por defecto ajustados sobre MUSAN no generan segmentos falsos en ruido puro, lo que permite descartar audio no vocal antes de etapas costosas.
+- Sistemas de subtitulado o transcripción por lotes en placa: segmentación previa de ficheros WAV de 16 kHz mono en locuciones de hasta 20 s para alimentar un ASR con bloques manejables.
+- Integración en pipelines de visión y voz con RCDL: al compartir runtime con módulos de visión en la misma NPU, el VAD puede formar parte de una aplicación multimodal edge con una sola pila de ejecución.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Latencia por fragmento de 32 ms (STFT + NPU + estado) | 0.83 ms |
-| Factor de tiempo real | 0.026 |
-| Desviacion media de probabilidad vs modelo float | 0.0010 |
-| Desviacion maxima de probabilidad vs modelo float | 0.015 |
-| Coincidencia en decisiones voz/no voz vs modelo float | 100% |
-| Tiempo hasta declarar fin de habla (mediana) | 0.36 s tras el cese del hablante |
-| Segmentos falsos sobre ruido puro | 0 |
+| Un bloque de 32 ms (STFT + NPU + estado) | 0.83 ms (factor de tiempo real 0.026) |
+| Diferencia media de probabilidad frente al modelo float | 0.0010 (maximo 0.015) |
+| Acuerdo en decisiones voz / no voz frente al modelo float | 100% |
+| Entorno de medida | librknnrt 2.3.2, driver NPU 0.9.8, RK3588S con gobernadores por defecto, a traves de RCDL `SileroVad` |
 
-Medido en RK3588S con `librknnrt` 2.3.2 y driver NPU 0.9.8, a través de `SileroVad` de RCDL y con los gobernadores por defecto de la placa. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a un detector de actividad de voz.
+No se han publicado resultados de benchmarks estandar (como MMLU, HumanEval o GSM8K) en la informacion disponible; no aplican a un modelo de deteccion de voz. El autor indica que el modelo no tiene fila propia en la tabla de benchmarks de RCDL y que la suite de pruebas de placa de RCDL, incluidas las pruebas de VAD, da los mismos resultados en ambos builds.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC Rockchip RK3588 o RK3588S con NPU; el artefacto es específico de esa plataforma y no funciona en otras.
-- VRAM/RAM: el fichero pesa 0.6 MB; el estado LSTM y los buffers de audio son despreciables, por lo que cabe holgadamente en cualquier configuración de placa.
-- GPU: no aplica; la inferencia se ejecuta en la NPU integrada del SoC.
-- Consumer GPU: no aplica; no es un modelo destinado a GPU de escritorio.
-- Despliegue: mediante la biblioteca RCDL (`rcdl.SileroVad` y `rcdl.VadSegmenter`) sobre linux-aarch64, instalable desde el canal conda del autor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Dependencias de runtime: `librknnrt` 2.3.2 y driver NPU 0.9.8 (versiones con las que se midió).
-- Throughput: con 0.83 ms por fragmento de 32 ms, un solo núcleo NPU podría sostener en teoría decenas de flujos de audio en tiempo real; el autor no publica cifras de streams concurrentes.
+- VRAM: no aplica; el modelo corre en la NPU del SoC, no en GPU. El peso compilado ocupa 0.6 MB (`.rknn`) o 0.5 MB (`.rnpu`).
+- Hardware objetivo: Rockchip RK3588 o RK3588S con driver de kernel rknpu (version 0.9.8 en las medidas).
+- Para el build `.rknn`: requiere librknnrt 2.3.2 en la placa.
+- Para el build `.rnpu`: requiere RCDL 0.3.0 o superior y no necesita librknnrt.
+- No cabe ni esta pensado para GPU consumer (RTX 4090, etc.) ni para A100/H100; es un modelo especifico de NPU Rockchip.
+- Despliegue: mediante la libreria RCDL (C++17 / Python), instalable en linux-aarch64 con conda desde `https://mirrors.ruis.ai/conda` y conda-forge.
+- Latencia y throughput: 0.83 ms por bloque de 32 ms en RK3588S, lo que equivale a un factor de tiempo real de 0.026 (unas 38 veces mas rapido que tiempo real en un solo hilo de audio).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Plataforma | Licencia | Formato |
-|---|---|---|---|---|---|
-| `ruisv/rcdl-silero-vad` | no disponible (0.6 MB fp16) | 32 ms, 16 kHz | NPU RK3588/RK3588S | MIT | `.rknn` |
-| Silero VAD v6.2.3 (upstream) | no disponible | 32 ms, 16 kHz | CPU / ONNX runtime | MIT | PyTorch / ONNX |
-| WebRTC VAD | no disponible | tramas de 10/20/30 ms | CPU | BSD | C++ |
-| Silero VAD (PyTorch, paquete oficial) | no disponible | 32 ms, 16 kHz | CPU/GPU | MIT | PyTorch |
+| Modelo | Parametros | Contexto / bloque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `ruisv/rcdl-silero-vad` (este) | No disponible (0.6 MB compilado) | Bloques de 32 ms con estado LSTM | MIT | Hugging Face, builds `.rknn` y `.rnpu` para RK3588 |
+| Silero VAD v6.2.3 (upstream) | No disponible | Bloques de 32 ms, 16 kHz | MIT | Repositorio GitHub de Silero; pesos en ONNX/PyTorch |
+| WebRTC VAD | No disponible (basado en reglas GMM) | Tramas de 10/20/30 ms | BSD (parte de WebRTC) | Codigo fuente en Chromium/WebRTC |
 
-La diferencia clave frente al Silero VAD upstream es el empaquetado: esta versión elimina la dependencia de ONNX runtime y de `rknn-toolkit2` en el dispositivo, y traslada la inferencia a la NPU con una latencia medida de 0.83 ms por fragmento. Frente a WebRTC VAD, el modelo de Silero es una red neuronal con estado, más robusta en condiciones de ruido, aunque no se dispone de comparación cuantitativa publicada entre ambos en esta información. No se dispone de datos de benchmarks comparativos con otras alternativas.
+La comparativa se limita a estos tres porque no se dispone de datos de otros detectores de voz compilados especificamente para NPU Rockchip. Frente al upstream de Silero, este paquete anade la compilacion para NPU y el pipeline de RCDL, con precision fp16 y acuerdo del 100% en decisiones frente al modelo float. Frente a WebRTC VAD, Silero VAD es una red neuronal con mejor comportamiento en ruido, aunque no se dispone de numeros comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Específico de hardware: el `.rknn` solo se ejecuta en NPU Rockchip RK3588/RK3588S; no es portable a otras plataformas sin recompilar.
-- Solo se publica build fp16; no hay variantes cuantizadas a int8 ni versiones para otros SoC Rockchip.
-- La STFT debe calcularse fuera del grafo (en CPU, vía RCDL); integrar el modelo sin respetar ese contrato de entrada (magnitud `[1,129,4]` más estado `[1,128]`) degrada la precisión.
-- Los umbrales por defecto del segmentador están ajustados a un dominio concreto (AISHELL con ruido MUSAN a 10 y 0 dB SNR); en otros entornos puede requerir ajuste vía `rcdl.VadConfig`.
-- La latencia de cierre declarada (mediana 0.36 s tras el fin de habla) implica un retardo inherente en aplicaciones de respuesta inmediata.
-- No se publica información sobre sesgos del modelo subyacente ni sobre su comportamiento en idiomas o acentos distintos de los usados en la validación.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos negativos o positivos en condiciones acústicas alejadas del entrenamiento.
-- La licencia MIT cubre los pesos y el fichero compilado; RCDL se distribuye aparte bajo Apache-2.0, con términos independientes.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validación comunitaria independiente publicada.
+- Modelo especifico de NPU Rockchip RK3588/RK3588S: no funciona en GPU, CPU generica ni en otras NPU sin recompilacion.
+- El build `.rnpu` exige RCDL 0.3.0 o superior; el `.rknn` exige librknnrt 2.3.2. Mezclar versiones puede impedir la carga.
+- La STFT debe calcularse en CPU con el contrato exacto (64 muestras de contexto, 512 nuevas, 64 reflejadas, ventana Hann periodica de 256, cuatro tramas); no es un modelo de audio de proposito general.
+- Los parametros de segmentacion por defecto se ajustaron sobre AISHELL a 10 y 0 dB SNR con ruido MUSAN; en dominios muy distintos (audio muy limpio, musica, habla susurrada) puede requerir reajuste mediante `rcdl.VadConfig`.
+- No se dispone de informacion sobre sesgos por idioma, acento o genero; el modelo detecta voz, no transcribe, pero su calibracion puede variar segun el tipo de habla.
+- Riesgo de alucinacion no aplica en el sentido habitual, pero si existe riesgo de falsos positivos o negativos en condiciones acusticas fuera de la distribucion de ajuste.
+- La licencia MIT cubre los pesos y los ficheros compilados; RCDL se distribuye bajo Apache-2.0 y es un componente separado con sus propios terminos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo figura como 0.0 GB; conviene verificar la integridad de los ficheros al descargarlos.
+- No hay mediciones independientes del modelo en el runtime `.rnpu`; el autor solo reporta paridad con el build `.rknn` en la suite de pruebas de RCDL.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-silero-vad
+- Hugging Face: https://huggingface.co/ruisv/rcdl-silero-vad
 - Repositorio RCDL: https://github.com/ruisv/rcdl
-- Scripts de compilación del modelo: https://github.com/ruisv/rcdl/tree/main/model_zoo/speech
-- Contrato de entrada del modelo: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md#speech
+- Runtime NPU abierto de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Compilador NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/NPU_COMPILER.md
+- Contrato de entrada de modelos de voz: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md#speech
+- Recetas de compilacion de modelos de voz: https://github.com/ruisv/rcdl/tree/main/model_zoo/speech
 - Silero VAD upstream: https://github.com/snakers4/silero-vad
 - Modelo ASR complementario: https://huggingface.co/ruisv/rcdl-paraformer
-- Fichero de pesos: https://huggingface.co/ruisv/rcdl-silero-vad/resolve/main/silero_vad_16k_fp16_rk3588.rknn

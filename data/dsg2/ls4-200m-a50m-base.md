@@ -2,50 +2,48 @@
 
 ## Resumen
 
-LS4-200M-A50M-Base es un modelo de lenguaje publicado en Hugging Face por el usuario Dsg2 bajo licencia Apache 2.0. El nombre del modelo sugiere una arquitectura con aproximadamente 200 millones de parametros totales y 50 millones de parametros activos, lo que apunta a un diseno de tipo mezcla de expertos (MoE) con activacion dispersa, aunque esta interpretacion no viene confirmada de forma explicita en la informacion disponible. El repositorio ocupa 1,7 GB, un tamano coherente con pesos en precision de 16 bits para un modelo de ese orden de magnitud.
+LS4-200M-A50M-Base es un modelo de generacion de texto publicado por el usuario Dsg2 en Hugging Face bajo licencia Apache 2.0. Por la nomenclatura del identificador (200M-A50M) y la etiqueta de pipeline `text-generation`, se trata de un modelo de arquitectura tipo mezcla de expertos (MoE) con aproximadamente 200 millones de parametros totales y unos 50 millones de parametros activos por token, orientado a generacion de texto en ingles.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0, sin descripcion de arquitectura, datos de entrenamiento, capacidades, idiomas ni resultados de evaluacion. No se ha publicado pipeline asociado en Hugging Face, el modelo no tiene descargas ni likes en el momento de redactar esta ficha, y la fecha de creacion registrada es el 24 de noviembre de 2026.
+El modelo se distribuye con un tamano de repositorio de 1,7 GB, lo que resulta coherente con pesos en precision de 16 bits o con multiples formatos de cuantizacion incluidos. La model card publicada es minima: solo declara la licencia, el idioma (ingles) y la tarea, sin descripcion tecnica, datos de entrenamiento ni resultados de evaluacion.
 
-Por tanto, esta ficha se limita a documentar los pocos datos verificables (identificador, autor, licencia, tamano del repositorio y la posible lectura del nombre como MoE) y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico. Cualquier evaluacion practica del modelo requerira descargar los pesos y realizar pruebas directas.
+Su relevancia actual es limitada pero practica: los modelos MoE de escala reducida con muy pocos parametros activos son utiles para experimentacion en entornos con recursos restringidos, prototipado de tecnicas de enrutamiento de expertos y despliegue en CPU o GPU de gama baja. No obstante, la ausencia de documentacion y de benchmarks publicados obliga a validar su comportamiento antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere transformer con mezcla de expertos; no confirmado) |
-| Parametros totales | 200M (segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | 50M (segun el nombre del modelo; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) segun nomenclatura del identificador; detalles no disponibles |
+| Parametros totales | ~200M (inferido del identificador, no confirmado en la model card) |
+| Parametros activos | ~50M (inferido del identificador, no confirmado en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun etiqueta `language: en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el tamano del repo, 1,7 GB, es compatible con safetensors en fp16/bf16) |
+| Formato de pesos | No disponible (el repositorio ocupa 1,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. La convencion de nombres "200M-A50M" es habitual en modelos de mezcla de expertos para indicar parametros totales y parametros activos por token, lo que sugeriria un transformer con capas MoE y enrutamiento disperso, pero el autor no lo confirma en la model card. Tampoco se detalla el numero de capas, dimensiones ocultas, numero de expertos ni la funcion de activacion.
+No se ha publicado informacion sobre la arquitectura en la model card. El identificador `LS4-200M-A50M-Base` sugiere un modelo de tipo mezcla de expertos con 200 millones de parametros totales y 50 millones activos, lo que implicaria un ratio de activacion del 25 %. El sufijo `Base` indica que se trata de un modelo preentrenado sin ajuste fino posterior de instrucciones ni de preferencias.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composicion del corpus, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato objetivo es el tamano del repositorio (1,7 GB), que resulta consistente con un modelo de 200M de parametros almacenado en precision de 16 bits, aunque tambien podria incluir optimizadores u otros artefactos.
+Tampoco hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. El unico dato objetivo es el tamano del repositorio (1,7 GB), que sugiere la presencia de pesos en varios formatos o en precision superior a 16 bits para un modelo de 200M de parametros.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje base, aunque no verificada ni documentada por el autor.
-- Razonamiento, codigo y matematicas: no disponible; no hay evaluaciones publicadas.
+- Generacion de texto en ingles, segun la etiqueta de pipeline `text-generation`.
+- Al ser un modelo `Base`, no se le presupone capacidad de seguir instrucciones ni de mantener conversaciones multi-turno bien alineadas.
 - Soporte de tool calling o function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que la model card no documenta capacidades ni evaluaciones, los siguientes casos son escenarios plausibles para un modelo base de este tamano, no recomendaciones respaldadas por el autor:
-
-- Experimentacion e investigacion en arquitecturas MoE: si se confirma el diseno de 200M totales y 50M activos, el modelo serviria para estudiar eficiencia de enrutamiento y activacion dispersa en entornos con recursos limitados.
-- Fine-tuning ligero en tareas de dominio: un modelo de 200M de parametros puede ajustarse con LoRA en una unica GPU consumer para clasificacion de texto, extraccion de entidades o resumen de documentos cortos.
-- Prototipado rapido de asistentes conversacionales: util para validar pipelines de inferencia (tokenizacion, plantillas de chat, servidores) antes de escalar a modelos mayores.
-- Generacion de texto en dispositivos con poca memoria: con cuantizacion a 8 o 4 bits, un modelo de este tamano cabria en GPUs de gama baja o incluso en CPU, aunque el rendimiento real no esta medido.
-- Educacion y demostraciones: adecuado para explicar el funcionamiento de transformers y MoE en cursos o talleres, dado su reducido tamano.
-- Base para comparativas de eficiencia: permite medir latencia y throughput frente a modelos densos de tamano similar, siempre que se realicen las pruebas pertinentes.
+- Experimentacion con arquitecturas MoE en recursos limitados: el reducido numero de parametros activos (~50M) permite entrenar, ajustar y evaluar variantes de enrutamiento de expertos en una unica GPU de consumo, algo inviable con MoE de mayor escala.
+- Prototipado de pipelines de generacion de texto: sirve como modelo de sustitucion rapida en fases de desarrollo de aplicaciones de NLP antes de migrar a modelos mayores, gracias a su licencia Apache 2.0 y a su baja huella de memoria.
+- Investigacion sobre eficiencia de inferencia: con 50M de parametros activos, es un banco de pruebas adecuado para medir latencia, throughput y consumo energetico de tecnicas de cuantizacion o de decodificacion especulativa.
+- Generacion de texto en entornos embebidos o CPU: el tamano reducido permite ejecutar inferencia en dispositivos sin GPU dedicada, por ejemplo para tareas de completado de texto o generacion de plantillas en aplicaciones locales.
+- Ajuste fino especifico de dominio: al ser un modelo base de 200M, es viable aplicar fine-tuning supervisado sobre corpus pequenos y especializados (documentos tecnicos, logs, descripciones de producto) en una sola GPU.
+- Docencia y formacion: su escala permite ilustrar conceptos de tokenizacion, atencion y mezcla de expertos en cursos practicos sin requerir infraestructura de cluster.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia teorica, 200M de parametros en fp16 ocuparian unos 0,4 GB de pesos; en int8, unos 0,2 GB; en int4, unos 0,1 GB, a lo que habria que sumar la memoria de activaciones y del contexto.
-- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer moderna (RTX 3060 o superior) deberia poder alojar los pesos, pero no hay mediciones publicadas.
-- Compatibilidad con GPU consumer: probable por tamano, no verificada.
-- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en torno a 0,4 GB en FP16 para los 200M de parametros totales; aproximadamente 0,2 GB en cuantizacion de 8 bits y 0,1 GB en 4 bits, sin contar el coste de la cache KV, que depende de la longitud de contexto (no disponible).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el modelo cabe holgadamente en GTX 1650, RTX 3060, RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo de los ultimos diez anos, y tambien en CPU.
+- Opciones de despliegue: al no confirmarse el formato de pesos, no se puede garantizar compatibilidad con vLLM, llama.cpp u Ollama; si los pesos estan en safetensors, seria desplegable con Transformers o TGI. Conviene verificar el contenido del repositorio antes de elegir el motor de inferencia.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma familia ni el autor ofrece referencias. Como orientacion generica, existirian alternativas densas de ~200M de parametros (por ejemplo, variantes pequenas de familias como Qwen o SmolLM), pero no se dispone de datos para establecer una comparacion rigurosa con LS4-200M-A50M-Base.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LS4-200M-A50M-Base | ~200M totales / ~50M activos (inferido) | No disponible | Apache 2.0 | Hugging Face |
+| SmolLM2-135M | 135M densos | 8K tokens (segun documentacion publica del modelo) | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B | 494M densos | 32K tokens (segun documentacion publica del modelo) | Apache 2.0 | Hugging Face |
+| OLMo-1B | ~1.200M densos | 2K tokens (segun documentacion publica del modelo) | Apache 2.0 | Hugging Face |
+
+La comparativa se ofrece solo a efectos de referencia de escala. LS4-200M-A50M-Base no dispone de contexto, benchmarks ni documentacion que permitan una comparacion cuantitativa fiable con estos modelos; los datos de los modelos alternativos provienen de su documentacion publica y no de la informacion proporcionada en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay documentacion sobre arquitectura, datos, sesgos ni evaluaciones, lo que impide valorar su calidad de forma objetiva.
-- Riesgo de alucinacion: desconocido, pero esperable en modelos base de este tamano sin alineacion documentada.
-- Sesgos conocidos: no documentados por el autor; al no declararse la composicion del corpus, no puede evaluarse el sesgo linguistico o cultural.
-- Limitaciones de contexto e idioma: no disponibles; no se especifica ventana de contexto ni idiomas soportados.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y atribucion correspondiente.
-- Estado del repositorio: cero descargas y cero likes en el momento de la consulta, sin pipeline declarado, lo que sugiere un modelo recien publicado y sin validacion por la comunidad.
-- Verificacion recomendada: antes de cualquier uso en produccion, conviene inspeccionar los archivos del repositorio (config.json, tokenizer, pesos) y ejecutar pruebas propias de calidad y latencia.
+- La model card no incluye informacion sobre sesgos; al tratarse de un modelo entrenado presumiblemente con corpus web en ingles, es esperable la presencia de sesgos de genero, raza y dominio, aunque no cuantificados.
+- El riesgo de alucinacion es alto por defecto: es un modelo base de escala reducida, sin alineacion documentada ni ajuste de instrucciones.
+- Limitacion de idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; conviene conservar el aviso de licencia en productos derivados.
+- Ausencia de documentacion tecnica: no se conocen la longitud de contexto, el tokenizador, los formatos de pesos ni los datos de entrenamiento, lo que dificulta la reproducibilidad y la evaluacion de riesgos.
+- El modelo no ha recibido descargas ni likes en el momento de la consulta, lo que indica que no existe validacion por parte de la comunidad.
+- No debe emplearse en produccion sin una evaluacion previa propia sobre el dominio objetivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Dsg2/LS4-200M-A50M-Base
+- Modelo en Hugging Face: https://huggingface.co/Dsg2/LS4-200M-A50M-Base
 - No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

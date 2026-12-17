@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Hemma Inkling-2-Mini v0.7 es un ajuste fino con aprendizaje por refuerzo verificable (RLVR/GRPO) del modelo base thinkingmachines/Inkling-2-Mini, desarrollado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) sobre el superordenador Berzelius con GPUs NVIDIA H200. El objetivo es especializar el modelo en sueco para tareas del sector público: derecho administrativo (förvaltningsrätt), estadística oficial cotejada (Kolada y SCB) y uso de herramientas con abstención controlada, manteniendo la pureza léxica del sueco mediante una puerta multiplicativa.
+`naiss-se/hemma-inkling-2-mini-v0.7` es un modelo de razonamiento post-entrenado en sueco por NAISS (National Academic Infrastructure for Supercomputing in Sweden), construido sobre `thinkingmachines/Inkling-2-Mini`. El modelo base tiene 26,4B parametros totales con aproximadamente 5,4B de computo activo efectivo mediante capas en bucle de tres pasadas (`inkling2_loop`), y esta especializado en tareas del sector publico sueco, derecho administrativo (*förvaltningsrätt*) y estadisticas oficiales de Kolada y SCB.
 
-El modelo base cuenta con 26,4 mil millones de parámetros totales y unos 5,4 mil millones de parámetros activos efectivos gracias a una arquitectura de capas en bucle con tres pasadas (inkling2_loop). Esta versión se exporta en formato nativo NVFP4/MXFP8 de un solo shard, con un tamaño de repositorio de 19,6 GB, lo que permite servirla en vLLM y ejecutarla localmente en Macs con Apple Silicon de 32 GB o más.
+El post-entrenamiento se realizo en el superordenador Berzelius (NVIDIA H200) mediante RL verificable (GRPO/RLVR) con un filtro multiplicativo de pureza lexica sueca. Esta version v0.7 se exporta en formato nativo NVFP4/MXFP8 de un solo shard (~19,5 GB), con 176 tensores MoE expert congelados en NVFP4/MXFP8 y 1.068 pesos BF16 de atencion/LLM entrenados, lo que permite servirlo directamente en vLLM y en Macs Apple Silicon de 32 GB o mas.
 
-La relevancia actual reside en su enfoque de entrenamiento: entornos RLVR verificables sobre derecho administrativo sueco, estadísticas municipales y nacionales, y tareas de abstención en tool-use con salida en sueco limpio. Los resultados publicados muestran mejoras en hechos suecos (MCC 25,55 a 37,05), gramática (MCC 50,08 a 60,68) y proxies estructurales (60,3% a 66,9%), con un tamaño que compite con checkpoints MoE de 35B.
+Es relevante porque demuestra un flujo completo de post-entrenamiento por RL verificable sobre un modelo MoE cuantizado nativamente, orientado a un idioma de recursos medios como el sueco, con evaluaciones especificas del dominio (EuroEval sueco, datos abiertos municipales, derecho administrativo) y despliegue en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas en bucle de 3 pasadas (inkling2_loop), MoE en tensores de expertos |
-| Parametros totales | 26,4B |
-| Parametros activos | ~5,4B (computo efectivo via capas en bucle) |
-| Longitud de contexto | 32768 tokens (configuracion de servicio en vLLM) |
-| Tipos de cuantizacion | NVFP4/MXFP8 nativo (expertos MoE congelados) + BF16 (pesos de atencion y LLM entrenados) |
+| Arquitectura | Transformer MoE con capas en bucle de tres pasadas (`inkling2_loop`) |
+| Parametros totales | 26,4B (segun model card del autor) |
+| Parametros activos | ~5,4B de computo activo efectivo |
+| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de vLLM) |
+| Tipos de cuantizacion | NVFP4/MXFP8 nativo (8-bit) para tensores MoE expert; BF16 para pesos de atencion/LLM; cuantizacion adicional no disponible |
 | Idiomas soportados | Sueco (sv), ingles (en) |
-| Licencia | Hereda la licencia upstream de thinkingmachines/Inkling-2-Mini (no especificada en la informacion disponible) |
-| Formato de pesos | safetensors (shard unico NVFP4/MXFP8), transformers, compatible con vLLM y llama.cpp/Ollama, 8-bit, modelopt |
+| Licencia | Hereda la licencia y terminos de `thinkingmachines/Inkling-2-Mini` (no especificada en la ficha) |
+| Formato de pesos | Safetensors (shard unico nativo NVFP4/MXFP8 + `hf_quant_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de thinkingmachines/Inkling-2-Mini, un transformer con capas en bucle de tres pasadas que logra un computo efectivo de aproximadamente 5,4B parametros sobre un total de 26,4B. La exportacion conserva 176 tensores de expertos MoE congelados en NVFP4/MXFP8 y 1068 pesos entrenados en BF16 (atencion y LLM), junto con hf_quant_config.json, en un unico shard de unos 19,5 GB.
+El modelo es una variante MoE del transformer `Inkling-2-Mini`, con 26,4B parametros totales y ~5,4B activos por token gracias a un esquema de capas en bucle de tres pasadas. Los 176 tensores de expertos MoE se mantienen congelados en formato NVFP4/MXFP8 nativo, mientras que los 1.068 pesos restantes de atencion y capas LLM se entrenan en BF16 y se fusionan con adaptadores LoRA (`q_proj`, `k_proj`, `v_proj`, `o_proj`) reensamblados de forma bit-exacta.
 
-El entrenamiento continuo se realizo con GRPO on-policy desde el checkpoint hemma-inkling-2-mini-v0.6 (checkpoint-150, 10 horas en 1 GPU NVIDIA H200). Los entornos RLVR verificables incluyen derecho administrativo sueco (FL/KL/PBL/OSL y jurisprudencia HFD/RA), estadisticas cotejadas de Kolada v3 y SCB PxWebAPI 2.0, tareas de abstención en tool-use con JSON en ingles respondiendo en sueco limpio, y tareas curadas del sector publico sueco (naiss-se/svenska-rl), todo filtrado por una puerta multiplicativa de pureza lexica sueca. Los adaptadores LoRA (q_proj, k_proj, v_proj, o_proj) se fusionaron en BF16 y se reensamblaron de forma bit-exacta con los tensores MoE congelados.
+El post-entrenamiento parte del checkpoint `hemma-inkling-2-mini-v0.6` (`checkpoint-150`) y continua con GRPO on-policy durante 10 horas en una NVIDIA H200. Los entornos RLVR verificables incluyen derecho administrativo sueco (FL/KL/PBL/OSL y jurisprudencia HFD/RA), estadisticas de Kolada v3 y SCB PxWebAPI 2.0, tareas de abstención en tool-use con respuesta en JSON en ingles pero texto limpio en sueco, y tareas curadas del sector publico sueco (`naiss-se/svenska-rl`). Todo ello filtrado por un gate multiplicativo de pureza lexica sueca.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de razonamiento explicito (reasoning parser inkling en vLLM).
-- Comprension lectora en sueco y respuesta a preguntas sobre textos largos (MultiWikiQA-sv).
-- Reconocimiento de entidades nombradas en sueco (SUC3).
-- Correccion gramatical y evaluacion linguistica en sueco (ScaLA-sv).
-- Conocimiento factual sobre Suecia (Swedish-Facts).
-- Razonamiento estructural y sintactico: analisis de dependencias (ADD) y ordenacion alfabetica sueca.
-- Uso de herramientas (tool calling / function calling) con abstención controlada: responde en sueco limpio cuando no debe invocar una herramienta, con salida JSON en ingles.
-- Recuperacion y calculo sobre estadisticas oficiales cotejadas (Kolada, SCB).
-- Capacidad multilingue limitada a sueco e ingles.
-- Capacidad de vision segun el pipeline image-text-to-text del modelo base (heredada, no validada en esta ficha).
+- Generacion de texto en sueco e ingles, con modo de razonamiento (etiquetas think) parseable mediante `--reasoning-parser inkling` en vLLM.
+- Razonamiento multi-paso orientado a tareas administrativas y estadisticas verificables.
+- Tool calling y function calling, con comportamiento de abstención calibrado en tareas JSON en ingles.
+- Respuestas fundamentadas en datos abiertos municipales y nacionales (Kolada, SCB).
+- Comprension lectora en sueco (MultiWikiQA-sv), reconocimiento de entidades (SUC3), correccion gramatical (ScaLA-sv) y conocimiento factual sueco.
+- Capacidad de procesar entradas imagen-texto segun los tags del repositorio (`image-text-to-text`), aunque la model card no detalla estas capacidades.
+- Soporte multilingue limitado a sueco e ingles.
 
 ## Casos de uso
 
-- Atencion al ciudadano en administracion publica sueca: el modelo gestiona conversaciones multi-turno con 32k tokens de contexto y responde en sueco limpio sobre tramites, plazos y normativa administrativa, apoyandose en el entrenamiento RLVR sobre förvaltningsrätt.
-- Consulta de estadisticas oficiales: dado un municipio o indicador, el modelo puede invocar herramientas contra Kolada v3 o SCB PxWebAPI 2.0 y devolver cifras cotejadas, gracias a las tareas RLVR de estadistica fundamentada.
-- Asistencia en redaccion administrativa: generacion y revision de textos del sector publico con correccion gramatical (ScaLA-sv MCC 60,68) y control de pureza lexica sueca.
-- Extraccion de entidades en documentos oficiales: uso del modelo para NER en sueco (SUC3 Micro-F1 67,90) en pipelines de digitalizacion de expedientes.
-- Agentes con abstención controlada: integracion en flujos de tool-use donde el modelo debe decidir no invocar una herramienta y responder en sueco limpio, util en sistemas de triaje o derivacion.
-- Despliegue local en estaciones de trabajo: ejecucion en Macs con Apple Silicon de 32 GB o mas mediante inkling2-mlx, llama.cpp u Ollama, adecuado para prototipado y entornos con requisitos de privacidad.
-- Generacion de preguntas y respuestas sobre normativa: construccion de asistentes de consulta sobre derecho administrativo con verificacion humana posterior.
+- Atencion al ciudadano en administraciones publicas suecas: el modelo puede mantener conversaciones multi-turno con hasta 32.768 tokens de contexto, respondiendo en sueco puro y con modo de razonamiento activado para justificar decisiones.
+- Consultas sobre derecho administrativo sueco: entrenado con verificadores de FL/KL/PBL/OSL y jurisprudencia HFD/RA, puede asistir a gestores en la localizacion de normativa aplicable, siempre con revision humana.
+- Analisis de estadisticas municipales y nacionales: integrado con Kolada y SCB PxWebAPI, puede responder preguntas cuantitativas sobre datos abiertos (85,0% exact match en el conjunto `sv-open-data` de 60 items).
+- Procesamiento de documentos administrativos con NER: util para extraer entidades en textos suecos (SUC3 micro-F1 67,90) en pipelines de clasificacion o indexado.
+- Correccion y revision gramatical de textos suecos: aplicable en herramientas editoriales o de redaccion institucional (ScaLA-sv MCC 60,68).
+- Agentes con tool calling en entornos controlados: su comportamiento de abstención en tareas JSON en ingles permite integrarlo en flujos donde debe decidir cuando no responder y devolver texto limpio en sueco.
+- Despliegue local en estaciones de trabajo Apple Silicon: al ocupar ~19,5 GB en NVFP4/MXFP8, cabe en Macs de 32 GB o mas mediante `inkling2-mlx` o `llama.cpp`/Ollama compatibles con `inkling2_loop`.
 
 ## Benchmarks y rendimiento
 
@@ -59,44 +56,44 @@ El entrenamiento continuo se realizo con GRPO on-policy desde el checkpoint hemm
 | ScaLA-sv (gramatica) | MCC | 50,08 | 61,76 | 60,68 (Macro-F1 80,30) |
 | Swedish-Facts | MCC | 25,55 | 21,93 | 37,05 (Acc 53,12%) |
 | StructProxy (15 sondas) | Compuesto | 60,3% | 63,4% | 66,9% (ADD 100%, Collat 100%) |
-| Entropy-Flow KL | D_KL(P_gen || P_human) menor es mejor | 0,080 | 0,110 | 0,083 |
-| sv-open-data (60 items) | Exact Match | no disponible (83,3% en 30 items) | no disponible (86,7% en 30 items) | 85,0% (51/60, 100% reasoning) |
+| Entropy-Flow KL | D_KL(P_gen || P_human) ↓ | 0,080 | 0,110 | 0,083 |
+| sv-open-data (60 items) | Exact Match | — (83,3% en 30) | — (86,7% en 30) | 85,0% (51/60, 100% razonamiento) |
 
-Nota: los valores de EuroEval de v0.7 provienen de la suite reducida EuroEval-Quick-SV de 4 tareas con una iteracion, por lo que la varianza es mayor que las medias de 10 iteraciones.
+Nota: las cifras de EuroEval sueco de v0.7 provienen de la suite reducida `EuroEval-Quick-SV` de 4 tareas con `--num-iterations 1`, no del benchmark completo de 27 tareas. Las cifras de base y v0.5 corresponden a ejecuciones completas multi-iteracion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 19,5 GB en formato nativo NVFP4/MXFP8; el repositorio ocupa 19,6 GB.
-- GPU recomendadas: NVIDIA H200 (usada en entrenamiento), A100 y H100 para servicio en vLLM; GPUs con suficiente memoria para el shard de 19,5 GB.
-- Cabe en Apple Silicon con 32 GB o mas de memoria unificada mediante inkling2-mlx, llama.cpp u Ollama con soporte inkling2_loop.
-- Opciones de despliegue: vLLM con --trust-remote-code --reasoning-parser inkling --max-model-len 32768 --gpu-memory-utilization 0.88; llama.cpp; Ollama; inkling2-mlx.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: ~19,5 GB en el formato nativo NVFP4/MXFP8 del repositorio; el ejemplo de vLLM recomienda `--gpu-memory-utilization 0.88`.
+- GPU recomendadas: NVIDIA H200 (usada en entrenamiento); cualquier GPU con al menos ~24 GB de VRAM deberia poder servirlo en el formato nativo.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (por ejemplo RTX 4090) usando el checkpoint NVFP4/MXFP8; no se especifican requisitos para cuantizaciones adicionales.
+- Apple Silicon: Macs con 32 GB o mas de memoria unificada mediante `inkling2-mlx` o `llama.cpp`/Ollama con soporte `inkling2_loop`.
+- Opciones de despliegue: vLLM (`--trust-remote-code --reasoning-parser inkling --max-model-len 32768`), `inkling2-mlx`, `llama.cpp`, Ollama (builds compatibles).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hemma-inkling-2-mini-v0.7 | 26,4B totales / ~5,4B activos | 32768 | Swedish-Facts MCC 37,05; StructProxy 66,9% | Hereda upstream (no especificada) | Hugging Face, vLLM, llama.cpp, MLX |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B totales / ~5,4B activos | no disponible | Swedish-Facts MCC 25,55; StructProxy 60,3% | Upstream | Hugging Face |
-| hemma-inkling-2-mini-v0.5 | 26,4B totales / ~5,4B activos | no disponible | Swedish-Facts MCC 21,93; StructProxy 63,4% | Hereda upstream | Hugging Face |
-| Checkpoints MoE de 35B (mencionados sin identificar) | ~35B | no disponible | Comparables en MultiWikiQA-sv y sv-open-data segun el autor | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hemma-inkling-2-mini-v0.7 | 26,4B totales / ~5,4B activos | 32.768 | Hereda la de Inkling-2-Mini | Hugging Face, vLLM, MLX, llama.cpp |
+| thinkingmachines/Inkling-2-Mini | 26,4B totales / ~5,4B activos | no disponible | no disponible | Hugging Face |
+| hemma-inkling-2-mini-v0.5 | 26,4B totales / ~5,4B activos | no disponible | Hereda la de Inkling-2-Mini | Hugging Face |
+| Checkpoints MoE de ~35B (mencionados por el autor como referencia) | ~35B | no disponible | no disponible | no disponible |
+
+El autor indica que v0.7 es competitivo con checkpoints MoE de 35B en comprension lectora sueca y estadisticas abiertas, pero no se aportan nombres ni cifras de esos modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Ambito de evaluacion reducido: los numeros EuroEval de v0.7 proceden de una suite de 4 tareas con una sola iteracion, con mayor varianza que las medias de 10 iteraciones.
-- Aritmetica introspectiva: falla en el calculo exacto de la formula de legibilidad LIX (LIX MAE = 50,0), igual que el modelo base.
-- No es un asesor legal: aunque se entreno con verificadores de derecho administrativo y sector publico sueco, las salidas deben ser revisadas por profesionales cualificados antes de su uso operativo.
-- Idiomas limitados a sueco e ingles; no hay soporte declarado para otras lenguas.
-- Licencia: hereda los terminos de thinkingmachines/Inkling-2-Mini, que no se detallan en la informacion disponible; es necesario consultar el repositorio upstream antes de uso comercial.
-- Riesgo de alucinacion en datos estadisticos y normativos pese al entrenamiento con verificadores; requiere validacion contra fuentes oficiales.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha, sin validacion externa de la comunidad.
-- El recuento de parametros no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Evaluacion parcial: las cifras EuroEval de v0.7 provienen de una suite reducida de 4 tareas con una sola iteracion, lo que introduce mayor varianza que las medias de 10 iteraciones.
+- Aritmetica de legibilidad: el modelo falla en el calculo exacto de la formula LIX (MAE de 50,0), pese a acertar el 100% en sondas de dependencias (ADD) y ordenacion alfabetica sueca.
+- No es un asesor legal: aunque se entrena con verificadores de derecho administrativo, las salidas requieren revision por profesionales cualificados antes de uso operativo.
+- Cobertura linguistica limitada a sueco e ingles; no se garantiza rendimiento en otros idiomas.
+- Licencia: hereda la de `thinkingmachines/Inkling-2-Mini`, cuyos terminos no se detallan en la ficha; debe consultarse antes de uso comercial.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el modo de razonamiento con etiquetas think puede incrementar el coste computacional en produccion.
+- El checkpoint requiere `--trust-remote-code` en vLLM por el tipo de arquitectura `inkling2_loop`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/naiss-se/hemma-inkling-2-mini-v0.7
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio inkling2-mlx: https://github.com/thinking-machines-lab/inkling2-mlx
-- Dataset naiss-se/svenska-rl: https://huggingface.co/datasets/naiss-se/svenska-rl
-- NAISS: https://www.naiss.se
-- Berzelius (NSC): https://www.nsc.liu.se/systems/berzelius
+- Repositorio MLX: https://github.com/thinking-machines-lab/inkling2-mlx
+- Dataset RL sueco: `naiss-se/svenska-rl` (referenciado en la model card)

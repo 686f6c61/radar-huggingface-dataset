@@ -2,48 +2,48 @@
 
 ## Resumen
 
-PiSA-SR-onnx es un paquete de modelos en formato ONNX publicado por el usuario andrey556785656674 para su uso en la aplicación Dream Camera, una app que descarga estos pesos desde su menú de ajustes. No se trata de un modelo de lenguaje ni de un modelo fundacional entrenado desde cero, sino de una colección de artefactos convertidos a ONNX a partir de varios proyectos de código abierto: el modelo de superresolución PiSA-SR sobre Stable Diffusion 2.1-base, el codificador de etiquetas MobileCLIP2-S0 de Apple, el autoencoder TAESD, el modelo de upscaling Real-ESRGAN Compact y el runtime QNN de Qualcomm para aceleración en NPU.
+PiSA-SR-onnx es un paquete de modelos ONNX distribuido por el usuario andrey556785656674 que agrupa los componentes de inferencia de la aplicacion Dream Camera. No es un modelo de lenguaje, sino un conjunto heterogeneo de redes de vision: un pipeline de superresolucion basado en PiSA-SR sobre Stable Diffusion 2.1-base (UNet, VAE y embeddings del codificador de texto), un tagger de imagenes con OpenCLIP ViT-B-32-256 entrenado en DataComp, decodificadores TAESD, un modulo de superresolucion rapida Real-ESRGAN Compact y variantes optimizadas para la NPU Hexagon de Qualcomm (QNN runtime 2.42) y para el acelerador de Qualcomm AI Hub.
 
-El repositorio ocupa 1,2 GB y se organiza en carpetas (`pisa_sr/`, `taesd/`, `fastsr/`, `npu/`) que agrupan componentes con licencias distintas, de ahí que la licencia global se declare como "mixed". Cada subconjunto conserva la licencia del modelo original del que fue convertido, lo que condiciona su reutilización: parte del contenido está bajo CreativeML Open RAIL++-M con restricciones de uso, otra bajo Apache-2.0, MIT, BSD-3-Clause y la licencia propia de Qualcomm para el runtime.
-
-La relevancia de este repositorio es práctica y acotada: sirve como distribución de pesos para una app concreta de cámara con funciones de restauración y superresolución de imagen, no como un modelo para evaluación genérica. No hay información publicada sobre arquitectura de lenguaje, contexto, idiomas, benchmarks ni pipeline de Hugging Face, por lo que la ficha se limita a documentar lo que la model card declara explícitamente.
+El repositorio ocupa 1,4 GB y se publica con licencia mixta: cada subcarpeta conserva la licencia del modelo original del que fue convertida (Apache-2.0, CreativeML Open RAIL++-M, MIT, BSD-3-Clause, CC-BY-4.0 y la licencia de Qualcomm QNN). Es relevante para desarrolladores moviles que necesitan ejecutar superresolucion y etiquetado de imagenes en Android con aceleracion NPU, sin depender de PyTorch en tiempo de ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible como modelo único; el paquete agrupa una UNet y VAE de Stable Diffusion 2.1-base (PiSA-SR), un codificador MobileCLIP2-S0, TAESD y Real-ESRGAN Compact |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible; los artefactos se distribuyen en ONNX y binarios auxiliares (`.bin`) |
-| Idiomas soportados | No disponible |
-| Licencia | Mixta ("mixed"): PiSA-SR código Apache-2.0; pesos SD 2.1 y derivados CreativeML Open RAIL++-M; MobileCLIP2-S0 Apple AMLR; TAESD MIT; Real-ESRGAN BSD-3-Clause; QNN runtime con licencia de Qualcomm |
-| Formato de pesos | ONNX (`.onnx`) y binarios auxiliares (`.bin`) |
+| Arquitectura | Conjunto de redes de vision: UNet + VAE de difusion (PiSA-SR sobre SD 2.1-base), ViT-B-32-256 (OpenCLIP), decodificador TAESD, PLKSR/Real-ESRGAN Compact |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | Pesos de 8 bits en el tower de imagen de OpenCLIP; build w8a8 en Real-ESRGAN x4plus (Qualcomm AI Hub); 8 bits en 4xNomosWebPhoto_RealPLKSR para NPU |
+| Idiomas soportados | no disponible (modelos de vision; el tagger usa etiquetas en JSON) |
+| Licencia | Mixta: Apache-2.0, CreativeML Open RAIL++-M, MIT, BSD-3-Clause, CC-BY-4.0 y licencia Qualcomm QNN |
+| Formato de pesos | ONNX, ficheros binarios (.bin) y JSON de etiquetas |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado de forma unificada, sino conversiones a ONNX de varios componentes. La parte principal, `pisa_sr/`, deriva de PiSA-SR (csslc/PiSA-SR), un método de superresolución construido sobre Stable Diffusion 2.1-base: incluye la UNet (`pisa_unet_*`), el VAE (`pisa_vae_*`) y los embeddings del text encoder en forma de binarios (`pisa_empty_sd.bin`, `pisa_tag_sd.bin`). El codificador de etiquetas (`pisa_tagger.onnx`, `pisa_tag_clip.bin`) procede de Apple MobileCLIP2-S0.
+El paquete combina varios modelos independientes. El componente principal, `pisa_sr/`, proviene de PiSA-SR (csslc/PiSA-SR), un metodo de superresolucion de imagen unico construido sobre Stable Diffusion 2.1-base: incluye el UNet, el VAE, el fichero `pisa_empty_sd.bin` con embeddings del codificador de texto para prompt vacio y `pisa_tag_sd.bin`. El etiquetado se realiza con `pisa_tagger2.onnx`, el tower de imagen de OpenCLIP ViT-B-32-256 entrenado sobre DataComp (laion/CLIP-ViT-B-32-256x256-DataComp-s34B-b86K) con pesos de 8 bits, acompanado de `pisa_tag_clip2.bin` y `pisa_tags2.json`.
 
-El resto del paquete son componentes auxiliares de inferencia y aceleración: `taesd/` contiene el autoencoder TAESD de madebyollin, `fastsr/` incluye Real-ESRGAN Compact (realesr-general-x4v3 con wdn y denoise 0.5) y `npu/` incorpora el runtime QNN 2.42 de Qualcomm con compilador de grafos HTP y esqueletos NPU V68–V81, tal como se distribuye en el paquete Android de qnn-runtime. No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento ni sobre si se aplicaron técnicas de RLHF o DPO, ya que no se trata de un modelo de lenguaje y la model card no detalla el proceso de entrenamiento de los modelos originales.
+El resto de carpetas aportan decodificacion y superresolucion alternativas: `taesd/` es el autoencoder TAESD de madebyollin/taesd; `fastsr/` es Real-ESRGAN Compact (realesr-general-x4v3 + wdn con denoise 0.5); `esrgan/` es Real-ESRGAN x4plus en build w8a8 de Qualcomm AI Hub; `nomos/` es 4xNomosWebPhoto_RealPLKSR (Phips, OpenModelDB) en 8 bits para la NPU Snapdragon, con las operaciones Mish y las operaciones in-place reescritas a operaciones HTP equivalentes; y `npu/` contiene el runtime Qualcomm QNN 2.42 (compilador de grafos HTP y esqueletos NPU V68-V81) tal como se distribuye en el paquete Android qnn-runtime. No se documentan datos de entrenamiento propios ni proceso de ajuste adicional por parte del autor del repositorio.
 
 ## Capacidades
 
-- Superresolución y restauración de imagen mediante PiSA-SR sobre Stable Diffusion 2.1-base.
-- Etiquetado y codificación de imagen/texto mediante MobileCLIP2-S0 (utilizable para condicionamiento por prompt o clasificación de etiquetas).
-- Compresión y decodificación rápida de latentes con TAESD.
-- Upscaling rápido de imagen con Real-ESRGAN Compact (factor x4, con reducción de ruido configurada a 0.5).
-- Aceleración en NPU Qualcomm mediante el runtime QNN incluido (grafos HTP, esqueletos V68–V81).
-- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo.
+- Superresolucion de imagenes mediante el pipeline PiSA-SR basado en difusion (UNet + VAE de SD 2.1-base).
+- Superresolucion rapida con Real-ESRGAN Compact y Real-ESRGAN x4plus (build w8a8).
+- Superresolucion 4x con 4xNomosWebPhoto_RealPLKSR optimizada para NPU Snapdragon.
+- Etiquetado automatico de imagenes (image tagging) con OpenCLIP ViT-B-32-256 sobre DataComp, con salida en JSON.
+- Decodificacion latente con TAESD.
+- Ejecucion acelerada en NPU Hexagon mediante el runtime QNN 2.42 (esqueletos V68-V81).
+- No soporta generacion de texto, razonamiento, codigo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Restauración de fotografías en una app móvil: el componente PiSA-SR permite aplicar superresolución y mejora de detalle a imágenes capturadas por el usuario, integrándose en el flujo de la app Dream Camera a través de los modelos ONNX descargados desde ajustes.
-- Upscaling rápido en dispositivo: Real-ESRGAN Compact ofrece un aumento x4 con bajo coste computacional, adecuado para previsualizaciones o procesado en tiempo real en móviles de gama media.
-- Aceleración en NPU de smartphones Android: la carpeta `npu/` con el runtime QNN 2.42 y los esqueletos HTP V68–V81 permite ejecutar los grafos en la NPU de dispositivos Qualcomm, reduciendo consumo y latencia frente a CPU/GPU.
-- Condicionamiento por texto en edición de imagen: el tagger MobileCLIP2-S0 y los embeddings del text encoder permiten asociar etiquetas o prompts a la imagen para guiar la restauración o el estilo.
-- Decodificación rápida de latentes en pipelines de difusión: TAESD sustituye al VAE completo en tareas donde se prioriza velocidad sobre fidelidad máxima, útil en iteraciones de previsualización.
-- Distribución de pesos para apps de terceros: el repositorio sirve como CDN de modelos ONNX para integraciones que necesiten los mismos artefactos que Dream Camera, respetando las licencias por componente.
+- Mejora de fotos en una app movil: el pipeline PiSA-SR permite ampliar y mejorar imagenes tomadas con la camara del telefono directamente en el dispositivo, sin enviar los datos a un servidor.
+- Restauracion rapida de imagenes en tiempo real: Real-ESRGAN Compact y Real-ESRGAN x4plus w8a8 ofrecen superresolucion de baja latencia para vistas previas o miniaturas.
+- Superresolucion 4x en dispositivos Snapdragon: 4xNomosWebPhoto_RealPLKSR en 8 bits y reescrito para HTP aprovecha la NPU Hexagon para reducir consumo y latencia.
+- Etiquetado automatico de la galeria: el tagger OpenCLIP genera etiquetas JSON que permiten busqueda por contenido y clasificacion local de fotos.
+- Integracion en flujos de vision por computador en Android: el runtime QNN 2.42 incluido en `npu/` permite desplegar los grafos ONNX compilados sin dependencias de PyTorch.
+- Decodificacion rapida en pipelines de difusion: TAESD sustituye al VAE completo cuando se prioriza velocidad frente a fidelidad en la decodificacion latente.
+- Prototipado multiplataforma: al estar en ONNX, los modelos pueden ejecutarse con ONNX Runtime en escritorio y movil antes de portar a NPU.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del componente ejecutado (la UNet de SD 2.1-base es el más exigente, el resto son modelos ligeros).
-- GPU recomendadas: no disponible en la model card; por el tipo de artefactos (ONNX + QNN), el objetivo declarado es la ejecución en dispositivos Android con NPU Qualcomm.
-- Cabe en GPU de consumo: no disponible; los componentes ligeros (TAESD, Real-ESRGAN Compact, MobileCLIP2-S0) son aptos para hardware modesto, pero no se publican cifras.
-- Opciones de despliegue: ONNX Runtime y el runtime QNN 2.42 de Qualcomm incluido en `npu/`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelos).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 1,4 GB, por lo que el pipeline PiSA-SR (UNet + VAE de SD 2.1-base) requiere del orden de varios GB de memoria en ejecucion en funcion de la resolucion de entrada.
+- GPU recomendadas: no disponible; los modelos estan orientados a ejecucion en Android, con soporte especifico para NPU Hexagon (V68-V81) via QNN.
+- Cabe en GPU de consumo: no disponible; las variantes w8a8 y 8 bits estan pensadas para reducir huella en movil, no se documentan requisitos de GPU de escritorio.
+- Opciones de despliegue: ONNX Runtime (incluido en Android), Qualcomm QNN runtime 2.42 (carpeta `npu/`), Qualcomm AI Hub para el build w8a8 de Real-ESRGAN.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| PiSA-SR-onnx (este repo) | Paquete ONNX de superresolución y utilidades | 1,2 GB (repo) | Mixta | Hugging Face |
-| PiSA-SR (csslc/PiSA-SR) | Superresolución sobre SD 2.1-base | No disponible | Apache-2.0 (código) | Repositorio original |
-| Real-ESRGAN (xinntao) | Superresolución x4 | No disponible | BSD-3-Clause | Repositorio original |
-| TAESD (madebyollin) | Autoencoder rápido | No disponible | MIT | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PiSA-SR-onnx (este repo) | Paquete ONNX de vision (SR + tagging) | no disponible | no disponible | no disponible | Mixta | Hugging Face |
+| PiSA-SR (csslc/PiSA-SR) | Modelo de superresolucion sobre SD 2.1-base | no disponible | no disponible | no disponible | Apache-2.0 (codigo) / CreativeML Open RAIL++-M (pesos SD) | Repositorio original |
+| Real-ESRGAN | Superresolucion de imagenes | no disponible | no disponible | no disponible | BSD-3-Clause | GitHub / Hugging Face |
+| 4xNomosWebPhoto_RealPLKSR | Superresolucion 4x | no disponible | no disponible | no disponible | CC-BY-4.0 | OpenModelDB |
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: los pesos derivados de Stable Diffusion 2.1 están sujetos a CreativeML Open RAIL++-M, que impone restricciones de uso; el resto de componentes tienen licencias distintas (Apache-2.0, MIT, BSD-3-Clause, AMLR, Qualcomm), por lo que un uso comercial requiere revisar cada subcarpeta.
-- El repositorio no es un modelo de lenguaje: no admite prompts de texto libre, tool calling ni razonamiento multi-paso.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de calidad; al ser modelos de imagen, los riesgos se refieren a artefactos visuales y fidelidad de la restauración.
-- No hay información sobre idiomas ni sobre el pipeline de Hugging Face, lo que limita su uso automatizado desde la librería `transformers`.
-- El runtime QNN de Qualcomm está pensado para hardware concreto (NPU V68–V81); fuera de esos dispositivos no será utilizable.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso o validación por la comunidad.
+- Licencia mixta: cada subcarpeta tiene su propia licencia; en particular, los pesos derivados de Stable Diffusion 2.1 estan sujetos a CreativeML Open RAIL++-M, que impone restricciones de uso.
+- El runtime QNN de Qualcomm se distribuye bajo su propia licencia, con terminos especificos de redistribucion.
+- 4xNomosWebPhoto_RealPLKSR exige atribucion (CC-BY-4.0, autor Philip Hofmann / Phips).
+- El build de Real-ESRGAN x4plus procede de Qualcomm AI Hub y esta sujeto a los terminos de modelos de Qualcomm AI Hub.
+- Al ser modelos de vision, no hay capacidades de lenguaje, razonamiento ni agentes.
+- No se documentan sesgos, tasas de alucinacion (no aplica) ni evaluaciones de calidad de la superresolucion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria.
+- La calidad de la superresolucion con PiSA-SR depende de la resolucion de entrada y del prompt (aunque se usa el embedding de prompt vacio en este paquete).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/andrey556785656674/PiSA-SR-onnx
-- PiSA-SR (origen): https://github.com/csslc/PiSA-SR
-- MobileCLIP2-S0 (Apple): https://github.com/apple/ml-mobileclip
-- TAESD: https://huggingface.co/madebyollin/taesd
+- PiSA-SR original: https://github.com/csslc/PiSA-SR
+- OpenCLIP DataComp ViT-B-32-256: https://huggingface.co/laion/CLIP-ViT-B-32-256x256-DataComp-s34B-b86K
+- TAESD: https://github.com/madebyollin/taesd
 - Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
-- Stable Diffusion 2.1-base: https://huggingface.co/stabilityai/stable-diffusion-2-1-base
+- 4xNomosWebPhoto_RealPLKSR: https://openmodeldb.info/models/4x-NomosWebPhoto-RealPLKSR
+- Qualcomm AI Hub: https://aihub.qualcomm.com
+- Qualcomm QNN SDK: https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct-sdk

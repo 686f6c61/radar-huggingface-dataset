@@ -1,92 +1,80 @@
 # BitGeek29/spell-talker-117m-a67m-moe
 
 ## Resumen
+`spell-talker-117m-a67m-moe` es un transformer causal de tipo Mixture-of-Experts (MoE) disperso desarrollado por BitGeek29 y entrenado desde cero en PyTorch. Con 117,3 M de parametros totales y 67,0 M activos por token, aplica enrutamiento Top-2 sobre 4 expertos SwiGLU por capa, lo que reduce el coste computacional por token al 57,1 % del modelo completo.
 
-Spell-talker-117m-a67m-moe es un modelo de lenguaje publicado en Hugging Face por el usuario BitGeek29 bajo licencia Apache 2.0. Su nombre indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 117 millones de parametros totales y 67 millones de parametros activos por token, lo que sugiere un diseno orientado a reducir el coste computacional de inferencia manteniendo una capacidad de representacion superior a la de un modelo denso del mismo tamano activo. El repositorio ocupa 0,8 GB y se creo el 25 de noviembre de 2026.
+El modelo se ha entrenado sobre el dataset `roneneldan/TinyStories`, un corpus de cuentos infantiles sinteticos en ingles, lo que lo orienta a generacion de texto narrativo sencillo y a experimentacion academica con arquitecturas MoE de escala reducida. Su licencia Apache 2.0 y su tamano compacto (0,8 GB de pesos) lo hacen util como banco de pruebas reproducible para investigacion sobre enrutamiento disperso, balanceo de carga y eficiencia de parametros activos.
 
-La model card publicada es practicamente vacia: unicamente declara la licencia Apache 2.0, sin descripcion, sin datos de entrenamiento, sin idiomas soportados y sin pipeline declarado. No hay informacion sobre arquitectura concreta, tokenizador, longitud de contexto, composicion del dataset ni proceso de alineacion. Tampoco se han publicado resultados de benchmarks ni existe documentacion adicional enlazada desde el repositorio.
-
-Por su escala (117M totales, 67M activos), el modelo se situa en la categoria de modelos pequenos, aptos para ejecucion en CPU y GPU de consumo, y potencialmente utiles para tareas acotadas de generacion de texto, experimentacion con arquitecturas MoE o fine-tuning ligero. Cualquier evaluacion en produccion requeriria una validacion empirica propia, dado que la informacion publicada por el autor es insuficiente para caracterizar su comportamiento.
+No obstante, conviene ser claro: no es un modelo de proposito general. Su contexto de 512 tokens, su vocabulario de 32.000 tokens y su entrenamiento exclusivo en TinyStories limitan severamente sus capacidades fuera de ese dominio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), segun el nombre del modelo; detalles no disponibles |
-| Parametros totales | 117M (segun el nombre del modelo) |
-| Parametros activos | 67M (segun el nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal con Mixture-of-Experts disperso (`CustomMoEGPT`), atencion causal SDPA, SwiGLU y RMSNorm |
+| Parametros totales | 117.334.528 (~117,3 M), con embeddings con pesos compartidos (weight-tied) |
+| Parametros activos | 66.990.592 (~67,0 M, 57,1 % activos por token) |
+| Longitud de contexto | 512 tokens (`block_size`) |
+| Tipos de cuantizacion | no disponible (pesos en FP32/BF16 segun repo de PyTorch; no se declaran cuantizaciones publicadas) |
+| Idiomas soportados | Ingles (segun `language: en` de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch (checkpoint `.pt`/`.bin`; no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer causal de 8 capas con 8 cabezas de atencion (`head_dim = 64`), dimension oculta `n_embd = 512` y atencion causal con `scaled_dot_product_attention` (SDPA). Cada capa sustituye el bloque MLP denso por un modulo MoE con 4 expertos SwiGLU y enrutamiento Top-2: para cada token se seleccionan los dos expertos con mayor logit del router (calculado en FP32) y se combinan sus salidas. La normalizacion emplea RMSNorm con `eps = 1e-6` y el vocabulario es de 32.000 tokens.
 
-El nombre del modelo indica una arquitectura de mezcla de expertos con 117 millones de parametros totales y 67 millones activos, lo que implicaria un ratio de activacion aproximado del 57 % y, por tanto, un enrutamiento que activa solo una parte de los expertos en cada token. Mas alla de esa inferencia derivada del identificador, la model card no especifica el numero de expertos, la estrategia de enrutamiento (top-1, top-2, etc.), el tipo de capas (transformer clasico, variantes con atencion lineal, etc.) ni la dimension oculta.
-
-No hay informacion publicada sobre el corpus de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion con ventana deslizante o mecanismos de comparticion de pesos entre expertos. El repositorio unicamente contiene los pesos (0,8 GB) y la declaracion de licencia.
+El entrenamiento utiliza una perdida auxiliar de balanceo de carga estilo Switch / ST-MoE, que penaliza la concentracion de tokens en pocos expertos y favorece una distribucion mas uniforme del trafico. El dataset es `roneneldan/TinyStories`, un corpus sintetico de cuentos infantiles en ingles generado con modelos grandes; no se documentan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La model card menciona `reasoning` como tag, pero no se aporta evidencia tecnica de capacidades de razonamiento mas alla de la generacion de texto narrativo.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva: capacidad esperable en un modelo de lenguaje de esta familia, aunque no verificada por el autor.
-- Razonamiento y conocimiento general: sin datos publicados sobre su calidad en tareas de comprension o sentido comun.
-- Generacion de codigo: no documentada.
-- Matematicas: no documentada.
+- Generacion de texto en ingles, orientada a narrativa corta y cuentos infantiles.
+- Enrutamiento MoE Top-2 con 4 expertos SwiGLU por capa, con balanceo de carga mediante perdida auxiliar.
+- Contexto de 512 tokens, adecuado para parrafos y textos breves, no para documentos largos.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el autor no declara idiomas.
+- Capacidades multilingues: limitadas al ingles; no se declaran otros idiomas.
 - Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Eficiencia computacional: por su naturaleza MoE con 67M parametros activos, se espera un coste de inferencia inferior al de un modelo denso de 117M, aunque no hay mediciones publicadas.
 
 ## Casos de uso
-
-- Experimentacion con arquitecturas MoE: el modelo permite estudiar el comportamiento de un enrutador de expertos a pequena escala, comparando su rendimiento frente a un modelo denso de parametros equivalentes en tareas controladas.
-- Fine-tuning ligero en dominios acotados: con 67M parametros activos, el ajuste sobre datasets pequenos (clasificacion de texto, generacion de respuestas cortas) es viable en una unica GPU de consumo.
-- Prototipado de pipelines de generacion de texto: util como sustituto barato en fases de desarrollo antes de escalar a modelos mayores, siempre que se valide su calidad previamente.
-- Educacion e investigacion: sirve como ejemplo didactico de implementacion MoE y de publicacion de pesos en Hugging Face.
-- Despliegue en entornos con recursos limitados: su tamano permite ejecucion en CPU o en GPU de gama baja, aunque sin garantias de calidad al no haber benchmarks.
-- Pruebas de integracion con librerias de inferencia (transformers, llama.cpp si se generan cuantizaciones): util para validar tooling antes de adoptar modelos mayores.
-- Generacion de texto creativo de baja exigencia: cuentos cortos, variaciones de plantillas o borradores, con revision humana obligatoria dado el riesgo de alucinacion.
+- Investigacion sobre enrutamiento MoE: el modelo sirve como banco de pruebas reproducible para estudiar como se distribuye el trafico entre los 4 expertos y como afecta la perdida auxiliar de balanceo al rendimiento.
+- Experimentos de eficiencia de parametros activos: con 67 M activos frente a 117 M totales, permite medir la relacion entre parametros activos, latencia y calidad en un entorno controlado.
+- Generacion de cuentos infantiles en ingles: dado su entrenamiento en TinyStories, puede producir historias cortas coherentes dentro de ese dominio con prompts simples.
+- Prototipado de pipelines de generacion en PyTorch: al estar implementado desde cero y sin dependencias de frameworks pesados, es util para ensenar o depurar el ciclo completo de entrenamiento e inferencia de un transformer causal.
+- Fine-tuning academico de bajo coste: su tamano (0,8 GB) permite ajustarlo en una unica GPU consumer para estudiar tecnicas de adaptacion sobre un modelo MoE pequeno.
+- Evaluacion de tecnicas de cuantizacion y despliegue: sirve para comparar el impacto de cuantizar expertos SwiGLU y routers en modelos de escala reducida antes de escalar a modelos mayores.
+- Benchmarking de perdida y perplejidad: la model card declara `perplexity` y `loss` como metricas, por lo que puede usarse como referencia para comparar variantes de arquitectura MoE.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara `perplexity` y `loss` como metricas, pero no se aportan valores numericos concretos.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,5 GB para 117M parametros, mas overhead de activaciones y cache KV.
-- VRAM estimada en fp16/bf16: aproximadamente 0,25 GB para los pesos.
-- VRAM estimada en cuantizacion de 4 bits: del orden de 0,1 GB para los pesos, si se generan cuantizaciones compatibles (no publicadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; tambien cabe en GPUs integradas y en CPU.
-- Cabe en GPU de consumo: si, con margen amplio, incluso en configuraciones de 4-8 GB de VRAM.
-- Opciones de despliegue: transformers (PyTorch) como opcion principal; llama.cpp u Ollama requeririan conversion a GGUF, no publicada; vLLM y TGI son compatibles en teoria con modelos de este tamano, pero sin garantias de soporte para la arquitectura MoE concreta.
-- Latencia y throughput: no disponibles; por escala, se espera un throughput alto en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5-0,9 GB en FP32 (0,8 GB de repo); en BF16/FP16 rondaria 0,25-0,5 GB, aunque no se declaran cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien cabe en GPUs de datacenter (A100, H100) sin aprovechar su capacidad.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM.
+- Opciones de despliegue: al ser un modelo PyTorch con arquitectura custom (`CustomMoEGPT`), no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin portar la arquitectura. El despliegue natural es mediante el codigo del repositorio de GitHub del autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BitGeek29/spell-talker-117m-a67m-moe | 117M | 67M | no disponible | Apache 2.0 | Hugging Face |
-| SmolLM-135M (HuggingFaceTB) | 135M | denso | 2.048 tokens | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 500M | denso | 32.768 tokens | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B | 1.1B | denso | 2.048 tokens | Apache 2.0 | Hugging Face |
+| spell-talker-117m-a67m-moe | 117,3 M | 67,0 M (Top-2/4) | 512 | Apache 2.0 | Hugging Face + GitHub |
+| TinyStories-33M (roneneldan) | ~33 M | denso | 512 | MIT (segun repo original) | Hugging Face |
+| TinyStories-1M / 8M (roneneldan) | 1-8 M | denso | 512 | MIT | Hugging Face |
+| GPT-2 small | 124 M | denso | 1024 | MIT | Hugging Face |
 
-La comparativa se limita a escala y licencia: no existen datos publicados de rendimiento para spell-talker-117m-a67m-moe que permitan contrastar calidad frente a SmolLM-135M, Qwen2.5-0.5B o TinyLlama-1.1B. Los modelos citados como alternativas cuentan con model cards detalladas y benchmarks publicados, a diferencia de este.
+La comparativa se basa en modelos de escala y dominio similares (TinyStories y GPT-2 small). El modelo de BitGeek29 se distingue por ser MoE disperso con enrutamiento Top-2, mientras que los alternativos son densos. No se dispone de datos de rendimiento comparativo porque no se han publicado benchmarks.
 
 ## Limitaciones y advertencias
-
-- Model card practicamente vacia: sin informacion sobre datos de entrenamiento, idiomas, contexto o alineacion, lo que impide evaluar sesgos y calidad de forma documentada.
-- Riesgo de alucinacion no cuantificado: al no haber benchmarks ni evaluaciones, no se puede estimar la fiabilidad de sus respuestas.
-- Idiomas no declarados: se desconoce si el modelo esta entrenado en castellano, ingles u otros idiomas, por lo que su uso multilingue no esta respaldado.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Sin cuantizaciones publicadas: la adopcion en llama.cpp, Ollama o LM Studio requeriria conversion manual y validacion.
-- Sin comunidad: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion externa o reportes de uso.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- Fecha de creacion futura en los metadatos (2026-11-25): conviene verificar la integridad del repositorio antes de confiar en el.
-- No apto para produccion sin evaluacion previa: cualquier despliegue deberia ir precedido de una bateria de pruebas propia sobre el dominio objetivo.
+- Entrenado exclusivamente en `roneneldan/TinyStories`: el dominio es cuentos infantiles en ingles; fuera de ese dominio la calidad sera baja y el riesgo de alucinacion alto.
+- Contexto de solo 512 tokens: no apto para documentos largos, conversaciones multi-turno extensas ni tareas que requieran memoria de contexto amplia.
+- Idioma limitado al ingles; no hay soporte multilingue declarado.
+- Arquitectura custom (`CustomMoEGPT`): no es compatible con ecosistemas estandar de inferencia (vLLM, llama.cpp, Ollama, TGI) sin portar el codigo, lo que complica el despliegue en produccion.
+- No se documentan datos de entrenamiento (tokens, composicion, RLHF/DPO), lo que limita la reproducibilidad y la evaluacion de sesgos.
+- El tag `reasoning` de la model card no esta respaldado por benchmarks ni por descripcion tecnica; no debe asumirse capacidad de razonamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no esta pensado para aplicaciones de produccion reales dada su escala y dominio.
+- Sin descargas ni likes registrados en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/BitGeek29/spell-talker-117m-a67m-moe
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Repositorio de codigo (entrenamiento y arquitectura): https://github.com/BitGeek29/spell-talker/tree/main/spell-talker-117m-a67m-moe-model
+- Dataset de entrenamiento: https://huggingface.co/datasets/roneneldan/TinyStories

@@ -39,16 +39,5 @@
   "renamed_to": "imaan3/behavior26-pi05-radio",
   "renamed_at": "2026-11-11T06:50:40.368Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "BEHAVIOR-1K-challenge-2026/configs/pi05_turning_on_radio.yaml ... - GitHub",
-      "url": "https://github.com/ganstadao/BEHAVIOR-1K-challenge-2026/blob/main/configs/pi05_turning_on_radio.yaml",
-      "snippet": "Contribute to ganstadao/BEHAVIOR-1K-challenge-2026 development by creating an account on GitHub."
-    },
-    {
-      "title": "VivekChandra/pi05-behavior-2026-dexterity · Hugging Face",
-      "url": "https://huggingface.co/VivekChandra/pi05-behavior-2026-dexterity",
-      "snippet": "π0.5 for the 2026 BEHAVIOR Challenge — team Dexterity A π0.5 vision-language-action policy fine-tuned with openpi (JAX) on the official 2026 BEHAVIOR Challenge demonstrations: 100 long-horizon household tasks with the Galaxea R1 Pro robot in OmniGibson. This is checkpoint step 135,199, the model behind our challenge submission."
-    }
-  ]
+  "sources": []
 }

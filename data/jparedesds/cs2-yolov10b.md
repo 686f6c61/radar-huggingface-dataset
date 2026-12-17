@@ -2,85 +2,80 @@
 
 ## Resumen
 
-`jparedesDS/cs2-yolov10b` es un ajuste fino (fine-tune) del detector de objetos YOLOv10b, publicado por el usuario jparedesDS en Hugging Face. El modelo base es `onnx-community/yolov10b`, una version en formato ONNX del YOLOv10 de la familia YOLO orientada a deteccion de objetos en tiempo real. El nombre del repositorio sugiere un entrenamiento especifico sobre imagenes relacionadas con el videojuego Counter-Strike 2 (CS2), aunque la informacion disponible no detalla la composicion del dataset ni las clases detectadas.
+`jparedesDS/cs2-yolov10b` es un fine-tuning del detector de objetos YOLOv10b (variante "b" de la familia YOLOv10 de Tsinghua University y Ultralytics) publicado por el usuario `jparedesDS`. El nombre del repositorio sugiere que el ajuste se ha orientado a la deteccion de elementos relacionados con el videojuego Counter-Strike 2 (CS2), aunque la model card no detalla las clases entrenadas. Se trata, por tanto, de un modelo de vision por computador para deteccion de objetos en imagenes, no de un modelo de lenguaje.
 
-Se trata, por tanto, de un modelo de vision por computador para deteccion de objetos, no de un modelo de lenguaje. No hay informacion publica sobre arquitectura interna mas alla de la derivada del YOLOv10b original, ni sobre el numero de parametros, la longitud de contexto (concepto no aplicable a un detector) o los tipos de cuantizacion soportados. El repositorio aparece como de acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargar los pesos.
-
-La relevancia de este modelo es acotada: se trata de un fine-tune de nicho, con cero descargas registradas y cuatro likes, sin pipeline declarado ni licencia especificada. Resulta util como referencia para quien quiera adaptar YOLOv10 a dominios especificos (en este caso, posiblemente escenas de un videojuego), pero no constituye una opcion generalista ni un modelo con documentacion tecnica publica.
+El modelo parte de los pesos `onnx-community/yolov10b`, una conversion a ONNX del YOLOv10b original, y se ha reentrenado o convertido manteniendo el formato de despliegue ligero propio de la familia ONNX Community. La relevancia practica radica en que YOLOv10 introduce deteccion "end-to-end" sin NMS (Non-Maximum Suppression), lo que simplifica el pipeline de inferencia y reduce la latencia en comparacion con versiones anteriores de YOLO. El repositorio tiene un tamano de 0.0 GB, 0 descargas y 4 likes en el momento de la consulta, y el acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv10b (detector de objetos, derivado de `onnx-community/yolov10b`) |
-| Parametros totales | no disponible |
+| Arquitectura | YOLOv10b (CNN de deteccion de objetos, end-to-end sin NMS) |
+| Parametros totales | no disponible (YOLOv10b original ronda los 20 M, dato no confirmado en la ficha) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Longitud de contexto | no aplica (modelo de vision) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, es (segun metadatos; en un detector, relevante solo para etiquetas) |
+| Idiomas soportados | en, es (etiquetas de idioma del repo; irrelevante para un detector) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el base es ONNX; el fine-tune no lo especifica) |
+| Formato de pesos | ONNX (derivado de `onnx-community/yolov10b`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de YOLOv10b, un detector de objetos de la familia YOLOv10 disenado para inferencia en tiempo real con supresion no maxima (NMS) libre. El modelo base referenciado, `onnx-community/yolov10b`, es la conversion a ONNX del checkpoint original de YOLOv10, orientada a despliegue en entornos de produccion con runtime ONNX.
+El modelo hereda la arquitectura YOLOv10b, una red convolucional de una sola etapa con deteccion consistente dual (dual label assignment) que elimina la necesidad de NMS en post-procesado. La variante "b" es la de tamano medio de la familia YOLOv10 (que incluye n, s, m, b, l y x), pensada para un equilibrio entre precision y coste computacional. El backbone y la cabeza de deteccion siguen el diseno de YOLOv10 publicado por Tsinghua University en 2024.
 
-No se dispone de informacion sobre el proceso de fine-tuning: no se indica el numero de imagenes de entrenamiento, la composicion del dataset, las clases objetivo, si hubo aumento de datos, ni la estrategia de optimizacion (learning rate, epocas, funcion de perdida). El nombre del repositorio sugiere un dataset relacionado con Counter-Strike 2, pero no hay confirmacion en los metadatos. Tampoco se documenta si se aplicaron tecnicas como destilacion, pruning o cuantizacion posterior al entrenamiento.
+No se dispone de informacion sobre el dataset de fine-tuning, el numero de imagenes, las clases objetivo ni si se aplicaron tecnicas de aumento de datos o destilacion. El modelo base `onnx-community/yolov10b` es una conversion a ONNX de los pesos oficiales de YOLOv10b, por lo que el fine-tuning probablemente se realizo sobre esa representacion. No hay datos publicados sobre hiperparametros, epochs ni metricas de validacion.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes, heredada de YOLOv10b.
-- Inferencia en tiempo real (la familia YOLOv10 esta optimizada para baja latencia).
-- Posible especializacion en escenas del videojuego Counter-Strike 2 (inferido del nombre, no confirmado).
-- Soporte multilingue en metadatos (en, es), sin implicacion practica en un detector.
-- No se documentan capacidades de segmentacion, pose estimation, tool calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multimodales mas alla de la vision (no hay texto, audio ni video declarados).
+- Deteccion de objetos en imagenes (bounding boxes y clases) en modo end-to-end sin NMS.
+- Inferencia optimizada para despliegue en formato ONNX (compatible con ONNX Runtime, TensorRT y otros runtimes).
+- Etiquetas de idioma en/es en el repositorio, aunque no aportan capacidad multilingue real al ser un detector visual.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni modo thinking.
+- No dispone de capacidades de vision-lenguaje (no es un VLM): solo deteccion de objetos.
 
 ## Casos de uso
 
-- Deteccion de elementos en capturas de Counter-Strike 2: el modelo podria emplearse para localizar jugadores, armas u objetos en fotogramas del juego, si el fine-tune se entreno para ello. La idoneidad depende de las clases reales del dataset, no documentadas.
-- Analisis de repeticiones (demos) de partidas: integrado en un pipeline de extraccion de fotogramas, permitiria anotar automaticamente eventos visuales para herramientas de analitica de eSports.
-- Prototipado de sistemas antitrampas o de monitorizacion visual: como detector especializado en escenas de videojuego, podria servir de base para experimentos de vision en entornos ludicos.
-- Generacion de datasets etiquetados: el modelo puede usarse para pre-etiquetar imagenes de CS2 y acelerar la anotacion manual en proyectos de vision.
-- Investigacion en adaptacion de dominio: util como ejemplo de fine-tune de YOLOv10 sobre un dominio concreto, para estudiar transferencia desde un detector generalista.
-- Despliegue en entornos con ONNX Runtime: al derivar de un modelo ONNX, encaja en pipelines de inferencia en CPU/GPU con runtime ONNX, aunque el formato del fine-tune no esta confirmado.
+- Analisis de fotogramas de Counter-Strike 2: el modelo puede detectar entidades del juego (jugadores, armas, objetivos) en capturas o streams, siempre que las clases entrenadas coincidan con el dominio. Es adecuado por su baja latencia y su formato ONNX listo para produccion.
+- Automatizacion de analisis de partidas: integrado en un pipeline que extrae fotogramas de demos o videos y ejecuta inferencia por lotes con ONNX Runtime para generar estadisticas de presencia de objetos.
+- Sistemas de vision en tiempo real en edge: al ser un detector ligero en ONNX, puede desplegarse en dispositivos con GPU modesta o CPU con ONNX Runtime para tareas de deteccion continua.
+- Prototipado de deteccion de objetos en videojuegos: util como base para experimentos de vision artificial en entornos de juego, con la ventaja de no requerir NMS en post-procesado.
+- Integracion en aplicaciones web o de escritorio: el formato ONNX permite cargar el modelo en navegador (ONNX Runtime Web) o en apps nativas sin dependencias de PyTorch.
+- Filtrado y moderacion de contenido visual: si las clases entrenadas incluyen elementos relevantes, puede usarse como primer filtro en pipelines de revision de imagenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay metricas de mAP, precision, recall ni latencia reportadas en la ficha del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano real del checkpoint y del formato de pesos, no documentados).
-- GPU recomendadas: no disponible; por la familia YOLOv10b, cabria esperar ejecucion en GPUs consumer, pero no hay datos confirmados para este fine-tune.
-- Compatibilidad con GPU consumer: no confirmada.
-- Opciones de despliegue: ONNX Runtime (por herencia del modelo base), potencialmente TensorRT o similar, sin documentacion especifica.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la ficha. Como referencia general de la familia YOLOv10b (aproximadamente 20 M de parametros), la inferencia en FP32 requiere del orden de 1-2 GB de VRAM, y en FP16 menos de 1 GB; estas cifras son estimaciones generales no confirmadas para este repositorio concreto.
+- GPU recomendadas: no disponible. Por el tamano de la familia, cabria esperar buen rendimiento en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, asi como en A100/H100 para lotes grandes, pero no hay datos confirmados.
+- Cabe en GPU consumer: probablemente si, dado el tamano de YOLOv10b, aunque no hay confirmacion en la ficha.
+- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT, OpenVINO y otros runtimes compatibles con ONNX. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jparedesDS/cs2-yolov10b | Detector YOLOv10b fine-tune | no disponible | no aplica | no disponible | Gated en HF |
-| onnx-community/yolov10b | Detector YOLOv10b (base) | no disponible en la informacion | no aplica | no disponible | Publico en HF |
-| YOLOv8 / YOLOv11 (Ultralytics) | Detectores generalistas | no disponible en la informacion | no aplica | AGPL-3.0 (Ultralytics) | Publicos |
+| jparedesDS/cs2-yolov10b | no disponible (familia ~20 M) | no aplica | no disponible | no disponible | Gated en Hugging Face |
+| onnx-community/yolov10b (base) | ~20 M (familia YOLOv10b) | no aplica | no disponible en la ficha | no disponible | Publico en Hugging Face |
+| YOLOv8b / YOLOv9 (alternativas de la misma categoria) | variable | no aplica | no disponible en la ficha | AGPL-3.0 en Ultralytics (segun version) | Publico |
 
-La comparacion se limita a la familia de detectores YOLO; no se dispone de datos de rendimiento para establecer diferencias cuantitativas con alternativas.
+La comparativa se limita a la familia YOLO por ser la categoria directa; no hay datos de rendimiento publicados para este fine-tuning que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se especifican clases, dataset, metricas ni proceso de entrenamiento.
-- Licencia no declarada: riesgo legal para uso comercial; es imprescindible verificar la licencia del modelo base (YOLOv10) y del fine-tune antes de desplegar.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la reproducibilidad.
-- Posible sobreajuste al dominio de CS2: si el fine-tune se entreno solo con imagenes del juego, el rendimiento fuera de ese dominio sera previsiblemente bajo.
-- Riesgo de falsos positivos y negativos no cuantificado: sin benchmarks, no se puede evaluar la fiabilidad.
-- Cero descargas registradas: no hay evidencia de uso en produccion ni validacion por la comunidad.
-- Idiomas declarados (en, es) sin relevancia practica en un detector; no implican soporte de texto.
-- Sin garantias de mantenimiento: el repositorio se actualizo en 2026 pero no hay documentacion de cambios.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo, lo que condiciona su uso en produccion.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base `onnx-community/yolov10b` y de YOLOv10 original (Ultralytics emplea AGPL-3.0 en varias versiones, lo que tiene implicaciones legales para uso comercial).
+- Sin informacion sobre clases entrenadas ni dataset: no se puede garantizar el rendimiento en el dominio objetivo (CS2) sin validacion propia.
+- Riesgo de falsos positivos y negativos propio de cualquier detector de objetos; no hay metricas de validacion publicadas.
+- Tamano del repositorio de 0.0 GB y 0 descargas: el modelo puede estar vacio, incompleto o ser un placeholder; conviene verificar los archivos antes de usarlo.
+- No es un modelo de lenguaje: no debe evaluarse con criterios de LLM (contexto, idiomas, tool calling).
+- Sin soporte documentado de cuantizacion ni de despliegue en runtimes especificos mas alla de ONNX.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jparedesDS/cs2-yolov10b
+- Hugging Face: https://huggingface.co/jparedesDS/cs2-yolov10b
 - Modelo base: https://huggingface.co/onnx-community/yolov10b
-- Repositorio oficial de YOLOv10 (referencia de la arquitectura): https://github.com/THU-MIG/yolov10
-- Paper de YOLOv10: https://arxiv.org/abs/2405.14458
+- Repositorio oficial de YOLOv10 (referencia de arquitectura): no disponible en la informacion proporcionada.

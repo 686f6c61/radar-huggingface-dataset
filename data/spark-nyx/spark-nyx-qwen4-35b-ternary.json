@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "Spark-NYX/Spark-NYX-Qwen4-35B-Ternary",
+  "slug": "spark-nyx-spark-nyx-qwen4-35b-ternary",
+  "author": "Spark-NYX",
+  "url": "https://huggingface.co/Spark-NYX/Spark-NYX-Qwen4-35B-Ternary",
+  "created_at": "2026-12-15T09:50:53.000Z",
+  "updated_at": "2026-12-15T09:50:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Spark: Best email app for Windows, Mac, iOS & Android",
+      "url": "https://sparkmailapp.com/",
+      "snippet": "Spark is a beautifully designed email client with meeting notes, calendar, smart inbox and CLI, which unifies Gmail, Outlook, and …"
+    },
+    {
+      "title": "Apache Spark™ - Unified Engine for large-scale data analytics",
+      "url": "https://spark.apache.org/",
+      "snippet": "Apache Spark is a multi-language engine for executing data engineering, data science, and machine learning on single-node …"
+    },
+    {
+      "title": "Spark : la meilleure app de messagerie pour Windows, Mac, iOS et …",
+      "url": "https://sparkmailapp.com/fr",
+      "snippet": "Spark est une application de messagerie au design élégant, avec notes de réunion, calendrier, boîte de réception intelligente et CLI, …"
+    },
+    {
+      "title": "Ormco - Spark",
+      "url": "https://aligners.ormcodigital.com/",
+      "snippet": "Spark web application If your organization supports single sign on click here"
+    },
+    {
+      "title": "Spark France",
+      "url": "https://www.sparkmodelshop.com/fr",
+      "snippet": "Spark Models Découvrez Spark, le leader du marché des miniatures de sport automobile de haute qualité. Vous y trouverez des …"
+    }
+  ]
+}

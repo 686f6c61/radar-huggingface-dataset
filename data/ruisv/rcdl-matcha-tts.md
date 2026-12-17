@@ -2,105 +2,106 @@
 
 ## Resumen
 
-rcdl-matcha-tts es un paquete de síntesis de voz (text-to-speech) compilado para la NPU del SoC Rockchip RK3588 y RK3588S. No se distribuye como pesos en formato convencional, sino como dos grafos RKNN en fp16 listos para cargar con librknnrt, sin necesidad de exportar desde PyTorch ni de usar rknn-toolkit2 en tiempo de despliegue. El modelo subyacente es Matcha-TTS zh-en, un sistema de síntesis no autorregresivo basado en flow matching, en su empaquetado para sherpa-onnx (`matcha-icefall-zh-en`) y entrenado originalmente para chino e inglés.
+`ruisv/rcdl-matcha-tts` es un paquete de grafos precompilados del modelo de síntesis de voz Matcha-TTS en su variante bilingüe chino-inglés (`matcha-icefall-zh-en`), empaquetados específicamente para la NPU de los SoC Rockchip RK3588 y RK3588S. Lo publica el autor `ruisv` como parte del proyecto RCDL, una biblioteca en C++17 y Python para visión y voz en placas Rockchip que integra NPU, RGA y VPU en un pipeline sin copias. El objetivo es que el texto se convierta en audio de 16 kHz íntegramente en la placa, sin PyTorch, sin exportación a ONNX y sin `rknn-toolkit2` en tiempo de ejecución.
 
-El autor, ruisv, mantiene RCDL, una biblioteca en C++17 y Python para visión y voz en placas Rockchip, donde la NPU, la RGA y la VPU operan como un pipeline de copia cero. Este repositorio es la pieza de síntesis de voz de ese ecosistema: junto con el vocoder Vocos (`ruisv/rcdl-vocos`), convierte texto en audio PCM de 16 kHz íntegramente en la placa. Su relevancia es práctica: permite TTS local de baja latencia en hardware embebido sin GPU dedicada, con un factor de tiempo real medido de 0,27 para una frase de 3,3 s de audio.
+El repositorio no contiene pesos en formato estándar (safetensors, GGUF), sino grafos `.rknn` compilados con `rknn-toolkit2` 2.3.2 para el runtime `librknnrt`, y grafos `.rnpu` equivalentes compilados por el compilador propio de RCDL para su runtime de NPU, que solo requiere el driver `rknpu` del kernel de la placa. Cada variante incluye dos grafos en fp16: un codificador de texto con predictor de duración (hasta 128 tokens, 16,7 MB en `.rknn`) y un decodificador con tres pasos de flow matching compilados dentro (hasta 512 frames, unos 8,2 s de audio, 42,5 MB en `.rknn`). Se acompaña de la tabla de embeddings (1,6 MB, consultada en CPU), la tabla de tokens y el léxico chino.
 
-El interés técnico está en las adaptaciones para hardware limitado: eliminación de la función seno del decodificador mediante una identidad algebraica y evaluación polinómica, enmascaramiento correcto del padding en un grafo de forma fija de 512 frames y traslado de la búsqueda de embeddings a la CPU por la precisión insuficiente de fp16 por encima de 2048.
+Su relevancia es de nicho pero muy concreta: permite desplegar TTS neuronal bilingüe en placas embebidas RK3588 con un factor de tiempo real medido de 0,27 (0,90 s para generar 3,3 s de audio, incluyendo el vocoder Vocos) y sin dependencias de frameworks pesados. Es un artefacto de despliegue, no un modelo entrenado desde cero: el modelo base es `csukuangfj/matcha-icefall-zh-en`, derivado de la arquitectura Matcha-TTS.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS (síntesis no autorregresiva con flow matching condicional); encoder de texto + predictor de duración y decodificador con tres pasos de flow matching compilados |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; límites del grafo: 128 tokens de texto y 512 frames de mel (8,2 s de audio) |
-| Tipos de cuantización | fp16 (grafos RKNN compilados con rknn-toolkit2 2.3.2) |
-| Idiomas soportados | chino (zh) e inglés (en); el front end descarta palabras en alfabeto latino |
-| Licencia | Apache-2.0 (pesos y ficheros compilados); código Matcha-TTS bajo MIT; datos de entrenamiento no divulgados |
-| Formato de pesos | `.rknn` (encoder 16,7 MB, decoder 42,5 MB), `.npy` (tabla de embeddings, 1,6 MB), `.txt` (tokens 21 KB, léxico 1,3 MB) |
+| Arquitectura | Matcha-TTS (encoder-decoder con flow matching y predictor de duración); grafos compilados para NPU Rockchip |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (TTS): codificador hasta 128 tokens de texto; decodificador hasta 512 frames (8,2 s de audio) |
+| Tipos de cuantizacion | fp16 (grafos `.rknn` y `.rnpu`); embeddings en `.npy` consultados en CPU |
+| Idiomas soportados | chino (zh) e inglés (en) |
+| Licencia | Apache-2.0 (con reserva sobre los datos de entrenamiento, ver limitaciones) |
+| Formato de pesos | `.rknn` (runtime `librknnrt`), `.rnpu` (runtime NPU propio de RCDL), `.npy` (embeddings), `.txt` (tokens y léxico) |
 
 ## Arquitectura y entrenamiento
 
-Matcha-TTS es un modelo de síntesis no autorregresivo que combina un encoder de texto con un predictor de duración y un decodificador generativo basado en flow matching condicional, en lugar de la difusión iterativa clásica o de un decoder autorregresivo. El despliegue en RK3588 divide el modelo en dos grafos: el primero agrupa encoder de texto y predictor de duración (hasta 128 tokens), y el segundo es el decodificador con los tres pasos de flow matching ya integrados en el grafo (hasta 512 frames). Entre ambos, en CPU, se calculan duraciones, regulación de longitud y el ruido inicial del decodificador. La tabla de embeddings se consulta en CPU porque los identificadores de token llegan a 2190 y fp16 no los representa de forma exacta por encima de 2048.
+El modelo subyacente es Matcha-TTS, una arquitectura de síntesis de voz no autorregresiva basada en flow matching con un predictor de duración explícito. En este repositorio el modelo se distribuye ya compilado en dos grafos separados: el codificador de texto junto con el predictor de duración, y el decodificador con tres pasos de flow matching fusionados en un único grafo. Entre ambos grafos, en CPU, se ejecutan la regulación de duración y el ruido inicial del decodificador. El front end de texto de RCDL reproduce el de sherpa-onnx para este modelo (verificado identificador a identificador en 100 frases): normaliza puntuación, expande dígitos, divide frases y hace búsqueda de coincidencia más larga en el léxico.
 
-El front end reproduce el de sherpa-onnx para este modelo, verificado identificador a identificador sobre 100 frases: normaliza puntuación, expande dígitos, segmenta frases y hace búsqueda de coincidencia más larga en el léxico. La adaptación más destacable es la reescritura de la activación SnakeBeta del decodificador, que en Matcha es `sin²(αx)`: como la NPU del RK3588 no dispone de `Sin`, una compilación directa la ejecuta en CPU 18 veces por llamada, lo que supone la mitad de los 955 ms del decodificador. Esta versión pliega la entrada al intervalo [0, π/2] con `Abs` anidados, de forma exacta, y evalúa un polinomio en ese dominio, reduciendo el decodificador a 253 ms sin alterar el mel. Además, el grafo enmascara GroupNorm y atención más allá de los frames válidos, corrigiendo la fuga de padding de hasta unos 10 log-mel que presenta la exportación publicada con forma fija.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo base es `csukuangfj/matcha-icefall-zh-en`, cuyo origen es el modelo de ModelScope `dengcunqin/matcha_tts_zh_en_20251010`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la model card no lo detalla. La innovación técnica destacable está en la compilación para NPU: como la activación SnakeBeta del decodificador es `sin²(αx)` y la NPU del RK3588 no tiene instrucción `Sin`, esta build pliega la entrada a `[0, π/2]` con `Abs` anidados (exacto) y evalúa un polinomio, evitando ejecutar 18 senos por llamada en CPU (que suponían la mitad de un decodificador de 955 ms). En el runtime propio de RCDL, además, el polinomio `sin²` se resuelve como una tabla de búsqueda en la convolución previa, el GroupNorm enmascarado se convierte en escala y desplazamiento por canal en NPU (solo las estadísticas en CPU) y la máscara de atención se aplica como sesgo en tiempo de ejecución sobre las puntuaciones.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en chino e inglés, con salida PCM mono a 16 kHz.
-- Control implícito de duración mediante el predictor de duración y la regulación de longitud.
-- Normalización de texto: puntuación, expansión de dígitos, segmentación de frases y consulta de léxico chino.
-- Ejecución íntegra en la NPU del RK3588, con el vocoder Vocos en el mismo pipeline de copia cero.
-- Frases de hasta 128 tokens de texto y hasta 8,2 s de audio por invocación del decodificador.
-- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking: es un modelo exclusivamente de TTS.
-- No soporta visión ni audio de entrada; la entrada es únicamente texto.
-- No soporta palabras en alfabeto latino en la entrada: el front end las descarta, por lo que los términos ingleses deben escribirse en caracteres chinos si deben pronunciarse.
+- Síntesis de voz (text-to-speech) a 16 kHz a partir de texto en chino e inglés.
+- Front end de texto completo: normalización de puntuación, lectura de dígitos, segmentación de frases y búsqueda léxica de coincidencia más larga para chino.
+- Predicción de duración fonética y regulación de longitud, ejecutadas en CPU entre los dos grafos.
+- Decodificación con flow matching en tres pasos integrados en el grafo del decodificador.
+- Ejecución íntegra en NPU Rockchip RK3588/RK3588S con dos backends alternativos: `librknnrt` (`.rknn`) o el runtime NPU propio de RCDL (`.rnpu`), conmutable mediante la variable de entorno `RCDL_OPEN_NPU=1`.
+- Integración con el vocoder `ruisv/rcdl-vocos` para obtener audio final de 16 kHz en la propia placa.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente un modelo de TTS.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos empotrados: el modelo permite generar respuestas habladas localmente en placas RK3588 sin conexión a la nube, con un factor de tiempo real de 0,27 que deja margen para el reconocimiento de voz y la lógica de diálogo en el mismo SoC.
-- Lectura de notificaciones y avisos en kioscos o paneles industriales: frases cortas en chino o inglés se sintetizan en menos de un segundo, suficiente para interfaces de atención en tiempo real.
-- Señalización accesible en transporte público o edificios: anuncios de parada o avisos de emergencia generados dinámicamente a partir de texto, con el pipeline completo en la placa y sin dependencia de servicios externos.
-- Sistemas de navegación guiada por voz en robótica móvil: instrucciones generadas a partir de la planificación del robot, con latencia de decodificador de 253 ms que permite encadenar turnos de interacción.
-- Pruebas de regresión de pipelines de voz: al transcribir su propia salida con `rcdl-paraformer` de vuelta a su texto, el modelo sirve como componente verificable en pruebas automáticas de calidad de síntesis en entornos CI sobre hardware real.
-- Aplicaciones de lectura para personas con discapacidad visual en dispositivos de bajo consumo: conversión de texto a voz en local, sin enviar contenido a servidores externos, lo que reduce exposición de datos.
-- Prototipado de interfaces conversacionales en chino e inglés: el paquete incluye front end, léxico y embeddings, de modo que un equipo puede montar un demostrador de TTS completo en una placa RK3588S sin entrenar ni exportar modelos.
+- Asistentes de voz embebidos en placas RK3588: el modelo sintetiza respuestas en chino o inglés con un factor de tiempo real de 0,27, lo que permite conversación interactiva en dispositivos sin GPU ni framework de deep learning.
+- Lectura de notificaciones y avisos en dispositivos IoT y paneles industriales: el front end normaliza dígitos y puntuación, de modo que mensajes con números, fechas o abreviaturas se leen correctamente sin preprocesado externo.
+- Kioscos y terminales de atención al público bilingües: al cubrir zh y en con un único paquete de 0,1 GB, se puede atender a usuarios de ambos idiomas en el mismo dispositivo.
+- Sistemas de accesibilidad (lectores de pantalla) en dispositivos de bajo consumo: la inferencia completa, incluido el vocoder, ocurre en la NPU con 0,90 s para 3,3 s de audio, adecuado para lectura continua.
+- Integración en pipelines de robótica o automoción embebida: al no requerir PyTorch ni ONNX en tiempo de ejecución, el binario resultante es pequeño y arranca rápido, lo que simplifica el despliegue en imágenes de placa.
+- Evaluación y prototipado de TTS en edge: el paquete permite comparar directamente los grafos `.rknn` y `.rnpu` con el mismo código Python (`rcdl.TextToSpeech.from_files`), útil para medir latencia y precisión de cada backend antes de decidir un despliegue.
+- Verificación de calidad mediante reconocimiento automático: la model card indica que el audio sintetizado, pasado por `ruisv/rcdl-paraformer`, se transcribe de vuelta a su propio texto, lo que habilita tests automáticos de regresión en producción.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado |
-|---|---|
-| Frase de una oración → 3,3 s de audio, con Vocos | 0,90 s (factor de tiempo real 0,27) |
-| Decodificador de 512 frames, una llamada | 0,23 s de NPU |
-| Error absoluto medio del mel por token frente al modelo float | 0,05–0,10 log-mel |
-| Desviación de duración frente al modelo float | ninguna duración desviada un frame |
-| Verificación de inteligibilidad | la salida se transcribe de vuelta a su propio texto con `rcdl-paraformer` |
+Datos medidos por el autor en una placa RK3588S con `librknnrt` 2.3.2 y driver NPU 0.9.8, a través de `TextToSpeech` de RCDL:
 
-Medido en RK3588S con librknnrt 2.3.2 y driver de NPU 0.9.8, a través de `TextToSpeech` de RCDL. No se han publicado resultados de benchmarks estándar (MOS, MCD, WER sobre corpus externos) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Una frase → 3,3 s de audio (con Vocos) | 0,90 s (factor de tiempo real 0,27) |
+| Decodificador de 512 frames, una llamada | 0,23 s de NPU |
+| Error absoluto medio por token de mel frente al modelo en float | 0,05–0,10 log-mel; ninguna duración desviada en un frame |
+| Codificador (un núcleo NPU de RK3588S, relojes fijos) | 8,4 ms por llamada |
+| Decodificador de 512 frames en runtime propio de RCDL (RK3588S) | 67,9 ms |
+| Round-trip de reconocimiento con `rcdl-paraformer` | transcribe de vuelta a su propio texto |
+
+No se han publicado resultados de benchmarks estándar (MOS, MCD, WER) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC Rockchip RK3588 o RK3588S con NPU; no se distribuyen pesos para GPU convencional ni CPU de escritorio.
-- Memoria: los grafos suman 59,2 MB en fp16 (16,7 MB encoder + 42,5 MB decoder) más 1,6 MB de embeddings y 1,3 MB de léxico; el consumo de VRAM no aplica, se ejecuta sobre la NPU y la memoria compartida del SoC.
-- GPU dedicadas: no aplica; el modelo no está compilado para CUDA ni ROCm.
-- GPU de consumo: no aplica; no cabe esperar ejecución en RTX 4090 u otras GPU de consumo con estos ficheros.
-- Despliegue: RCDL (C++17/Python) sobre linux-aarch64, instalable vía conda desde el canal `mirrors.ruis.ai`; requiere librknnrt 2.3.2 y driver de NPU 0.9.8. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que no soportan el formato RKNN.
-- Latencia y throughput: 0,90 s para 3,3 s de audio con Vocos (RTF 0,27); decodificador de 512 frames en 0,23 s de NPU; el decodificador sin la reescritura de `sin²` tardaría 955 ms frente a los 253 ms de esta versión.
+- Hardware objetivo: NPU de Rockchip RK3588 o RK3588S (plataforma linux-aarch64). No está pensado para GPU ni CPU de escritorio.
+- VRAM: no aplica; el modelo reside en la NPU y en memoria del sistema. El paquete completo ocupa 0,1 GB en disco.
+- Grafos: codificador de 16,7 MB (`.rknn`) o 15,5 MB (`.rnpu`); decodificador de 42,5 MB (`.rknn`) o 53,6 MB (`.rnpu`); embeddings de 1,6 MB; léxico de 1,3 MB.
+- GPU recomendadas: no aplica. No hay soporte para A100, H100 ni RTX 4090 en esta distribución.
+- Cabe en consumer GPU: no aplica; requiere NPU Rockchip.
+- Opciones de despliegue: RCDL (C++17/Python) mediante `rcdl.TextToSpeech.from_files`; runtime `librknnrt` 2.3.2 para los `.rknn`; runtime NPU propio de RCDL 0.3.0 o superior para los `.rnpu` (sin `librknnrt`, solo el driver `rknpu` del kernel). Instalación vía conda desde `https://mirrors.ruis.ai/conda` y descarga con `hf download`.
+- Latencia y throughput: 0,90 s para 3,3 s de audio con Vocos (RTF 0,27); codificador 8,4 ms por llamada; decodificador de 512 frames 0,23 s en `librknnrt` y 67,9 ms en el runtime de RCDL.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato y destino | Idiomas | Licencia | Contexto o límites | Notas |
+| Modelo | Parametros | Contexto / limite | Licencia | Plataforma | Disponibilidad |
 |---|---|---|---|---|---|
-| rcdl-matcha-tts | RKNN fp16 para NPU RK3588 | zh, en | Apache-2.0 (datos no divulgados) | 128 tokens, 512 frames (8,2 s) | Optimizado para hardware Rockchip, sin GPU |
-| matcha-icefall-zh-en (base) | ONNX para sherpa-onnx | zh, en | Apache-2.0 según empaquetado | no disponible | Ejecutable en CPU; no usa la NPU del RK3588 |
-| Matcha-TTS original | PyTorch | en (principalmente) | MIT (código) | no disponible | Referencia académica; requiere exportación y no está adaptado a hardware embebido |
-| rcdl-vocos | RKNN fp16 para NPU RK3588 | no aplica (vocoder) | Apache-2.0 | no disponible | Componente complementario necesario para obtener audio a 16 kHz |
+| `ruisv/rcdl-matcha-tts` | no disponible | 128 tokens de texto; 512 frames (8,2 s) de audio | Apache-2.0 (reserva sobre datos) | NPU RK3588/RK3588S | Hugging Face, grafos `.rknn` y `.rnpu` |
+| `csukuangfj/matcha-icefall-zh-en` (modelo base) | no disponible | no disponible | no disponible | sherpa-onnx (CPU, ONNX) | Hugging Face / ModelScope |
+| `ruisv/rcdl-vocos` | no disponible | no aplica (vocoder) | no disponible | NPU RK3588/RK3588S | Hugging Face |
+| `ruisv/rcdl-paraformer` | no disponible | no disponible | no disponible | NPU RK3588/RK3588S | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
+La comparativa se limita al ecosistema del propio autor y al modelo base, ya que no hay datos de benchmarks ni de parámetros que permitan contrastar con otras familias de TTS.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento no se divulgan. El autor advierte que su modelo zh-en anterior usaba un recetario basado en el corpus Baker (BZNSYP, no comercial) y no aclara si este modelo lo incluye; conviene verificarlo antes de un despliegue comercial pese a la licencia Apache-2.0 declarada.
-- El front end descarta las palabras en alfabeto latino, igual que el de sherpa-onnx para este modelo; los términos ingleses deben escribirse en caracteres chinos para que se pronuncien.
-- Límite de 128 tokens de texto y 512 frames de audio (8,2 s) por invocación; textos más largos requieren segmentación externa.
-- Solo admite chino e inglés; no hay soporte de otros idiomas ni de mezcla con alfabetos distintos del chino.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí de artefactos de pronunciación en texto fuera de dominio, siglas o nombres propios ausentes del léxico.
-- La calidad depende de la corrección del enmascaramiento de padding y de la reescritura de `sin²`; las versiones compiladas sin estas correcciones presentan fugas de padding de hasta unos 10 log-mel y un decodificador mucho más lento.
-- El modelo está atado al hardware RK3588/RK3588S y a versiones concretas de librknnrt y del driver de NPU; no es portable a otras plataformas sin recompilación.
-- No se han publicado evaluaciones subjetivas (MOS) ni medidas objetivas de calidad sobre corpus externos, por lo que la valoración de naturalidad queda pendiente de prueba en el dispositivo.
-- La licencia Apache-2.0 cubre los pesos y ficheros compilados; RCDL se distribuye aparte bajo Apache-2.0 y no impone condiciones adicionales sobre estos artefactos.
+- Licencia y datos de entrenamiento: la model card declara Apache-2.0, pero advierte de que no especifica con qué datos se entrenó. El modelo zh-en anterior del autor usaba una receta basada en el corpus Baker (BZNSYP, no comercial) y no se aclara si ese dato está presente en este modelo; conviene verificarlo antes de un uso comercial.
+- El decodificador no contiene la operación `Sin` nativa de Matcha: se sustituye por un polinomio con plegado exacto a `[0, π/2]`. La model card reporta un error medio de 0,05–0,10 log-mel frente al modelo en float, pero es una aproximación numérica que conviene validar en el dominio de aplicación.
+- Solo cubre chino e inglés; no hay soporte para otros idiomas.
+- Límites de longitud: el codificador admite hasta 128 tokens de texto y el decodificador hasta 512 frames (8,2 s de audio); frases más largas deben segmentarse.
+- Dependencia de plataforma: requiere NPU Rockchip RK3588/RK3588S; no es ejecutable en GPU ni en CPU convencional con esta distribución.
+- El front end (normalización, léxico, duración) se ejecuta en CPU entre los dos grafos; el rendimiento total depende también de esa parte.
+- Riesgo de alucinación en el sentido de pronunciación incorrecta de términos fuera del léxico o de números y abreviaturas no cubiertos por la normalización; la model card no documenta tasas de error.
+- No hay fila de este modelo en la tabla de benchmarks de RCDL; las cifras publicadas proceden del changelog y de mediciones del autor.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-matcha-tts
-- Vocoder complementario: https://huggingface.co/ruisv/rcdl-vocos
-- Modelo de reconocimiento usado en la verificación: https://huggingface.co/ruisv/rcdl-paraformer
+- Hugging Face: https://huggingface.co/ruisv/rcdl-matcha-tts
 - Modelo base: https://huggingface.co/csukuangfj/matcha-icefall-zh-en
 - Modelo original en ModelScope: https://modelscope.cn/models/dengcunqin/matcha_tts_zh_en_20251010
-- Repositorio de RCDL: https://github.com/ruisv/rcdl
-- Recetas de compilación de modelos de voz: https://github.com/ruisv/rcdl/tree/main/model_zoo/speech
+- Repositorio RCDL: https://github.com/ruisv/rcdl
+- Documentación del runtime NPU propio: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
 - Arquitectura Matcha-TTS: https://github.com/shivammehta25/Matcha-TTS
+- Vocoder: https://huggingface.co/ruisv/rcdl-vocos
+- Reconocedor para verificación: https://huggingface.co/ruisv/rcdl-paraformer

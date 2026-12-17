@@ -48,6 +48,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Monsoon hi-IN public (Open ASR Leaderboard Hindi set)",
+      "metric": "OIWER (voi_oiwer 0.1.4), self-reported",
+      "value": 8.85
+    }
+  ],
   "sources": []
 }

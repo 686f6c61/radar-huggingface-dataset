@@ -2,82 +2,90 @@
 
 ## Resumen
 
-LFM3-1.7B-EN-AR-Q4_K_M-GGUF es una exportación cuantizada del modelo logand166/LFM3-1.7B-EN-AR-DPO, una adaptación afinada para traducción entre inglés y árabe construida sobre la familia LFM3 de Liquid AI (1.728.801.600 parámetros según los metadatos del Hub). El autor, logand166, publica únicamente la versión cuantizada en formato GGUF con cuantización Q4_K_M, con un tamaño de repositorio de 1,1 GB, pensada para inferencia local ligera mediante llama.cpp o runtimes compatibles.
+LFM3-1.7B-EN-AR-Q4_K_M-GGUF es una cuantizacion GGUF en 4 bits (Q4_K_M) de un ajuste fino del modelo LiquidAI/LFM3-1.7B, especializado en traduccion bidireccional ingles-arabe. Lo publica el usuario logand166 y esta pensado para ejecutarse con llama.cpp en hardware modesto, incluido CPU, con un unico archivo de 1040,82 MiB (5,0503 BPW).
 
-El modelo parte de un ajuste DPO (Direct Preference Optimization) sobre la base LFM3, lo que sugiere un entrenamiento orientado a preferencias humanas en la tarea de traducción EN-AR. La etiqueta de pipeline es `translation`, y los tags declaran soporte de inglés y árabe, así como compatibilidad con endpoints. Es relevante por su tamaño reducido (1,7B parámetros), que permite desplegarlo en hardware de consumo, aunque la información publicada por el autor es mínima: no se detalla la licencia, los idiomas oficiales ni datos de entrenamiento.
+El ajuste se realizo mediante SFT seguido de DPO con LoRA (r=8 sobre q_proj, k_proj, v_proj y o_proj, 63 pasos y 1.000 pares de preferencia) sobre el corpus Helsinki-NLP/opus-100 (ar-en), con pesos LoRA fusionados en el modelo base antes de exportar a GGUF F16 y cuantizar a Q4_K_M. El modelo base tiene 1.728.801.600 parametros y arquitectura Lfm3ForCausalLM.
 
-La ficha se basa exclusivamente en los metadatos del Hub y la model card; cualquier dato no presente se indica como no disponible. No se han publicado resultados de benchmarks ni documentación técnica adicional en la información proporcionada.
+Su relevancia es practica: ofrece traduccion EN-AR en un tamano de 1,1 GB ejecutable en portatiles y equipos sin GPU dedicada, con integracion directa en llama.cpp, llama-server (API compatible con OpenAI) y Ollama. No obstante, el autor no aporta metricas automaticas de calidad (BLEU, chrF, COMET) y advierte de una calidad asimetrica claramente superior en EN → AR que en AR → EN.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3 de Liquid AI; detalles no publicados) |
-| Parámetros totales | 1.728.801.600 (según metadatos del Hub) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Lfm3ForCausalLM (modelo base LiquidAI/LFM3-1.7B) |
+| Parametros totales | 1.728.801.600 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (única versión publicada en este repo) |
-| Idiomas soportados | inglés y árabe (según tags; no confirmado en model card) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp) |
+| Tipos de cuantizacion | Q4_K_M (5,0503 BPW); el repo de pesos completos ofrece F16 |
+| Idiomas soportados | Ingles y arabe (traduccion bidireccional) |
+| Licencia | lfm1.0 (licencia del modelo base LiquidAI/LFM3-1.7B) |
+| Formato de pesos | GGUF (un archivo: LFM3-1.7B-EN-AR-Q4_K_M.gguf, 1040,82 MiB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna en la model card proporcionada. El modelo base declarado es logand166/LFM3-1.7B-EN-AR-DPO, que a su vez deriva de la familia LFM3 de Liquid AI, pero no se detalla si emplea un transformer estándar, atención lineal u otra variante. El sufijo DPO indica que el ajuste se realizó mediante optimización de preferencias directas, presumiblemente sobre pares de traducciones EN-AR, aunque no se especifica el volumen de datos, la composición del dataset ni el número de tokens de entrenamiento.
+El modelo parte de LiquidAI/LFM3-1.7B, con clase Lfm3ForCausalLM, y se adapta mediante un pipeline en dos fases: primero SFT sobre el corpus de traduccion Helsinki-NLP/opus-100 (ar-en), con frases y parrafos, y despues DPO con LoRA de rango 8 aplicado a las proyecciones q_proj, k_proj, v_proj y o_proj en fp16, durante 63 pasos y con 1.000 pares de preferencia. Los adaptadores LoRA se fusionan en el modelo base y el resultado se exporta a GGUF F16 (3298,17 MiB) y se cuantiza a Q4_K_M con llama-quantize de llama.cpp, reduciendo el tamano aproximadamente un 68 %.
 
-La única innovación técnica documentada es la cuantización Q4_K_M aplicada al export GGUF, que reduce el peso a aproximadamente 1,10 GB manteniendo una calidad razonable para inferencia local. No se mencionan técnicas como decodificación especulativa, atención lineal ni modos de razonamiento extendido.
+Todo el entrenamiento se realizo en una unica GPU T4 de Google Colab. La perdida de entrenamiento DPO paso de 0,6817 a 0,6266 en los 63 pasos, dato que el autor senala explicitamente como senal de entrenamiento y no como medida de calidad de traduccion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Traducción inglés-árabe y árabe-inglés (tarea declarada en el pipeline y los tags).
-- Generación de texto conversacional (tag `conversational`).
-- Inferencia local mediante llama.cpp y runtimes compatibles con GGUF.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad de visión, audio ni modo de pensamiento extendido.
-- Capacidades multilingües limitadas a los idiomas declarados (inglés y árabe); no confirmadas oficialmente.
+- Traduccion bidireccional ingles-arabe, con calidad notablemente superior en la direccion EN → AR.
+- Generacion de texto conversacional en el marco del modelo base (tag "conversational").
+- Instrucciones de traduccion explicitas: el modelo responde mejor cuando se indica la direccion ("Translate to Arabic:" / "Translate to English:") y se coloca el texto fuente en una linea aparte.
+- Procesamiento de frases y parrafos, aunque el autor recomienda entrada a nivel de frase para mayor fidelidad.
+- Ejecucion local en llama.cpp, llama-server (API compatible con OpenAI) y Ollama.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- El modelo puede emitir etiquetas think en la salida, que deben eliminarse con post-procesado (por ejemplo, una expresion regular que elimine las etiquetas think).
 
 ## Casos de uso
 
-- Traducción de documentación técnica EN-AR en local: el modelo, con 1,7B parámetros y cuantización Q4_K_M, puede ejecutarse en un portátil sin GPU dedicada para traducir manuales o READMEs sin enviar datos a la nube.
-- Traducción de correspondencia comercial: adecuado para convertir correos y mensajes de inglés a árabe en entornos con requisitos de privacidad, al poder desplegarse íntegramente en la infraestructura propia.
-- Preprocesado de datasets multilingües: útil como traductor ligero en pipelines de aumento de datos, generando pares EN-AR a bajo coste computacional antes de un filtrado humano.
-- Asistencia en atención al cliente bilingüe: puede integrarse en un chatbot que traduzca consultas de usuarios arabófonos al inglés para su procesamiento por un sistema principal, y la respuesta de vuelta al árabe.
-- Traducción de subtítulos y contenido audiovisual: con 1,1 GB de pesos, cabe en dispositivos de borde y permite traducir transcripciones EN-AR en tiempo casi real sin conexión.
-- Prototipado de aplicaciones de traducción: al ser un GGUF compatible con llama.cpp, sirve para validar flujos de traducción en entornos de desarrollo antes de escalar a modelos mayores.
-- Traducción de interfaces de usuario: para localizar cadenas cortas de aplicaciones del inglés al árabe en compilaciones locales, con latencia baja gracias al tamaño reducido.
+- Traduccion EN → AR de contenido web o documentacion: el modelo traduce frases y parrafos cortos con una instruccion explicita de direccion; su tamano de 1,1 GB permite desplegarlo en servidores modestos o incluso en portatiles.
+- Traduccion AR → EN de mensajes de usuario en aplicaciones de mensajeria: util para preprocesar texto arabe antes de pasarlo a otro sistema, siempre que se revise la salida porque esta direccion es la mas debil.
+- Localizacion de interfaces y cadenas cortas: al funcionar a nivel de frase y con un archivo GGUF unico, se puede integrar en scripts de build o pipelines de localizacion que llamen a llama-cli o a llama-server.
+- Servicio de traduccion autoalojado con API compatible con OpenAI: llama-server expone un endpoint HTTP en localhost:8080 que permite sustituir llamadas a APIs en la nube en entornos con requisitos de privacidad.
+- Prototipado rapido en investigacion de NLP arabe: el modelo sirve como linea base ligera para experimentos de traduccion o para generar datos sinteticos EN-AR antes de entrenar modelos mayores.
+- Asistencia a la traduccion en herramientas de escritorio: con Ollama (ollama run hf.co/logand166/LFM3-1.7B-EN-AR-Q4_K_M-GGUF:Q4_K_M) se puede integrar en editores o clientes de chat para traduccion puntual de fragmentos.
+- Filtrado o normalizacion de corpus bilingues: traduccion rapida de frases para tareas de alineacion o comprobacion de calidad en pipelines de datos, con revision humana posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se calcularon metricas automaticas de corpus (BLEU, chrF, COMET) y que la evaluacion se limito a la perdida de entrenamiento DPO (0,6817 → 0,6266 en 63 pasos, senal de entrenamiento y no puntuacion de calidad), a las metricas de tamano tras la cuantizacion (3298,17 MiB → 1040,82 MiB) y a comprobaciones cualitativas directas en ambas direcciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB con cuantización Q4_K_M (pesos de 1,10 GB más overhead de contexto y KV cache).
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM; tarjetas de consumo como RTX 3060, RTX 4060 o superiores son suficientes. También puede ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 4 GB o más; incluso en iGPU y CPU con suficiente RAM.
-- Opciones de despliegue: llama.cpp, Ollama (mediante importación del GGUF), y runtimes compatibles con el formato GGUF; el tag `endpoints_compatible` sugiere compatibilidad con servicios de endpoints.
-- Latencia y throughput: no disponibles; se espera baja latencia por el tamaño reducido, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB para los pesos en Q4_K_M, mas la memoria del contexto y del runtime de llama.cpp; cabe holgadamente en cualquier GPU consumer con 4 GB o mas.
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien funciona en CPU sin GPU dedicada, que es el escenario principal para el que se cuantizo.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con 4 GB o mas de VRAM.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server con API compatible con OpenAI) y Ollama; el repo de pesos completos (LFM3-1.7B-EN-AR-DPO) permite usar Transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor solo indica que el entrenamiento se hizo en una T4 de Google Colab.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (traducción EN-AR de ~1,7B parámetros en GGUF) con datos verificables de parámetros, contexto, rendimiento o licencia. Se puede señalar que el modelo base LFM3 de Liquid AI tiene variantes de mayor tamaño, pero no se dispone de especificaciones de esas variantes en esta información.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-1.7B-EN-AR-Q4_K_M-GGUF (este) | 1,73 mil millones | no disponible | Traduccion EN ↔ AR, GGUF Q4_K_M | lfm1.0 | Hugging Face, llama.cpp, Ollama |
+| LiquidAI/LFM3-1.7B (base) | 1,73 mil millones | no disponible | Modelo generalista | lfm1.0 | Hugging Face |
+| logand166/LFM3-1.7B-EN-AR-DPO (pesos completos) | 1,73 mil millones | no disponible | Traduccion EN ↔ AR, F16 Transformers | lfm1.0 | Hugging Face |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de traduccion con alternativas de la misma categoria; el autor no publico metricas BLEU, chrF ni COMET. Como referencia del ecosistema, existen modelos de traduccion dedicados (por ejemplo, la familia Helsinki-NLP/opus-mt) y modelos multilingues generalistas, pero no hay datos en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible contactar con el autor antes de usarlo en producción.
-- Idiomas no confirmados oficialmente: los tags indican inglés y árabe, pero la model card no detalla la cobertura ni la calidad por variante dialectal del árabe.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad de traducción (BLEU, COMET u otras métricas).
-- Riesgo de alucinación inherente a modelos de 1,7B parámetros, especialmente en textos largos o dominios especializados.
-- Contexto no disponible: se desconoce la ventana máxima, lo que limita la planificación de documentos largos.
-- Modelo derivado de un DPO no documentado: se desconoce el dataset de preferencias y posibles sesgos introducidos.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni reportes de uso.
-- Fecha de creación futura en los metadatos (2026-12-13): posible inconsistencia en el registro del Hub que conviene verificar.
-- Al ser una cuantización Q4_K_M, puede haber una pérdida de calidad respecto al modelo base en precisión de traducción.
+- Calidad asimetrica: la direccion EN → AR es claramente mas fuerte que AR → EN; algunas peticiones AR → EN devuelven el texto sin traducir o parcialmente traducido.
+- Sensibilidad al prompt: la redaccion de la instruccion cambia el resultado, incluida la direccion de traduccion.
+- Fuga de etiquetas think en la salida: es necesario aplicar post-procesado para eliminarlas antes de mostrar el resultado.
+- Parrafos largos o densos: no se garantiza una traduccion fiel; el autor recomienda entrada a nivel de frase.
+- Sin control de terminologia: los terminos de dominio (legal, medico, tecnico) pueden ser inconsistentes.
+- Hereda los limites de conocimiento y sesgos de un modelo base de 1,7 mil millones de parametros; no es adecuado para traduccion legal o medica de alto riesgo sin revision humana.
+- Licencia: es un derivado de LiquidAI/LFM3-1.7B y su uso esta sujeto a la licencia lfm1.0 del modelo base; los datos de entrenamiento estan sujetos a los terminos de Helsinki-NLP/opus-100. Conviene revisar ambas condiciones antes de un uso comercial.
+- Sin metricas automaticas de calidad publicadas: el autor recomienda evaluar con datos propios antes de usar en produccion.
+- El numero de descargas (425) y likes (1) indica una adopcion limitada, por lo que hay poca validacion comunitaria disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/logand166/LFM3-1.7B-EN-AR-Q4_K_M-GGUF
-- Modelo base (DPO): https://huggingface.co/logand166/LFM3-1.7B-EN-AR-DPO
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- Repositorio GGUF: https://huggingface.co/logand166/LFM3-1.7B-EN-AR-Q4_K_M-GGUF
+- Pesos completos ajustados (Transformers): https://huggingface.co/logand166/LFM3-1.7B-EN-AR-DPO
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Licencia del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+- Dataset de entrenamiento: https://huggingface.co/datasets/Helsinki-NLP/opus-100
+- Runtime y cuantizacion (llama.cpp): https://github.com/ggml-org/llama.cpp/releases

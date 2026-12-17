@@ -2,101 +2,124 @@
 
 ## Resumen
 
-`ruisv/rcdl-superres` es un paquete de pesos compilados para la NPU del SoC Rockchip RK3588 y RK3588S, derivado del modelo de superresolución Real-ESRGAN `realesr-general-x4v3` (la variante compacta de propósito general con factor ×4). No se trata de un modelo entrenado desde cero, sino de una conversión a formato `.rknn` lista para cargar en placa, sin necesidad de exportar a ONNX, calibrar ni usar `rknn-toolkit2`. Lo publica el autor `ruisv`, responsable también de RCDL, una biblioteca en C++17 y Python que orquesta NPU, RGA y VPU en un pipeline de copia cero.
+`ruisv/rcdl-superres` es un paquete de modelos de superresolucion x4 precompilados para la NPU de los SoC Rockchip RK3588 y RK3588S. Deriva de `realesr-general-x4v3` de Real-ESRGAN, el modelo compacto de proposito general para reescalado x4, y se distribuye en dos formatos: `.rknn` (compilado con rknn-toolkit2 2.3.2 para el runtime librknnrt de Rockchip) y `.rnpu` (compilado por el compilador propio de RCDL para su runtime de NPU, que solo requiere el driver del kernel `rknpu`).
 
-El modelo resuelve un problema muy concreto de despliegue: llevar superresolución perceptiva a hardware de borde con NPU limitada, evitando el trabajo de conversión y cuantización que normalmente exige cada placa. Cada fichero procesa un tile fijo de 128×128 píxeles RGB y lo reescala a 512×512; la biblioteca RCDL se encarga de trocear fotogramas de cualquier tamaño con solapamiento y recomponerlos con fundido cruzado.
+El interes practico es que elimina todo el pipeline de exportacion a ONNX, calibracion y compilacion con rknn-toolkit2: los ficheros se cargan directamente en la placa. Cada fichero procesa un tile fijo de 128x128 RGB y lo amplia a 512x512, y la libreria RCDL se encarga de trocear la imagen con solape y recomponerla. Hay builds en fp16 (por defecto) e int8, con tamanos de 1,2 a 3,5 MB.
 
-Es relevante ahora porque el ecosistema RK3588 carece de pesos ya compilados y verificados para tareas de visión, y porque el autor publica mediciones reproducibles en placa (acuerdo con el ONNX float, energía de bordes, tiempos por tile) junto con una licencia permisiva BSD-3-Clause que permite uso comercial y redistribución.
+Es relevante porque cubre un nicho concreto de vision en el borde (edge): reescalado de video o imagen en tiempo real sobre hardware Rockchip sin GPU dedicada, con licencia BSD-3-Clause que permite redistribucion y uso comercial de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Real-ESRGAN compacto `realesr-general-x4v3` (red de superresolución, compilada a RKNN) |
+| Arquitectura | Red de superresolucion derivada de Real-ESRGAN (`realesr-general-x4v3`), factor de escala x4 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | fp16 (por defecto) e int8 |
-| Idiomas soportados | no aplica (procesamiento de imagen) |
+| Longitud de contexto | no aplica (modelo de imagen a imagen) |
+| Tipos de cuantizacion | fp16 e int8 |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente textual) |
 | Licencia | BSD-3-Clause (pesos y ficheros compilados); RCDL es Apache-2.0 |
-| Formato de pesos | `.rknn` (dos ficheros: fp16 de 3,5 MB e int8 de 1,9 MB) |
+| Formato de pesos | `.rknn` (librknnrt) y `.rnpu` (runtime propio de RCDL) |
+
+Ficheros incluidos:
+
+| Fichero | Descripcion | Tamano |
+|---|---|---|
+| `realesr_general_x4v3_128_fp16_rk3588.rknn` | 128x128 a 512x512, fp16 (por defecto) | 3,5 MB |
+| `realesr_general_x4v3_128_i8_rk3588.rknn` | Igual en int8, ~1,6x mas rapido y visiblemente mas ruidoso | 1,9 MB |
+| `realesr_general_x4v3_128_fp16_rk3588.rnpu` | Modelo fp16 para el runtime propio de RCDL | 2,4 MB |
+| `realesr_general_x4v3_128_i8_rk3588.rnpu` | Modelo int8 para el runtime propio de RCDL | 1,2 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `realesr-general-x4v3`, la variante compacta de propósito general de la familia Real-ESRGAN, entrenada de forma perceptiva para generar textura plausible en lugar de minimizar el error cuadrático. Esto implica que el modelo "inventa" detalle verosímil: en las pruebas del autor, sobre seis pares de reducción y ampliación ×4, obtiene peor PSNR que el bicúbico (24,55 dB frente a 28,35 dB) pero mucha más nitidez (magnitud de gradiente media de 55,3 frente a 40,5, acercándose a los 62,3 del original).
+El modelo subyacente es `realesr-general-x4v3` de Real-ESRGAN, una red compacta de proposito general para superresolucion x4. La model card no detalla la arquitectura interna, el numero de parametros ni el dataset de entrenamiento; lo unico que indica es que el entrenamiento es perceptual: el modelo genera textura plausible en lugar de la imagen borrosa que minimizaria el error cuadratico medio.
 
-Los ficheros publicados no contienen información sobre el dataset de entrenamiento original, el número de tokens o pasos, ni sobre el proceso de ajuste (RLHF/DPO no aplica). Lo que sí documenta el autor es el pipeline de compilación: `rknn-toolkit2` 2.3.2, `librknnrt` 2.3.2, driver NPU 0.9.8 y ejecución en un solo núcleo NPU. Cada fichero acepta un tile fijo de 128×128 RGB; la normalización `/255` está dentro del modelo, de modo que la entrada debe entregarse en rango 0..255 (bytes para int8, float32 para fp16). La biblioteca RCDL trocea la imagen en tiles solapados, ejecuta una inferencia por tile y recompone con fundido cruzado.
+Los ficheros distribuidos no son pesos en sentido estricto, sino grafos ya compilados para la NPU del RK3588. Los `.rknn` se generaron con rknn-toolkit2 2.3.2; los `.rnpu` los produce el compilador propio de RCDL en la misma precision. La entrada es un tile fijo de 128x128 RGB en rango 0..255 (bytes para int8, float32 para fp16); la division por 255 esta dentro del modelo. La salida es un tile de 512x512. RCDL (`SuperResolver`) divide una imagen de cualquier tamano en tiles solapados, ejecuta una inferencia por tile y mezcla los resultados con cross-fade.
 
 ## Capacidades
 
-- Superresolución de imagen con factor ×4 sobre tiles de 128×128 píxeles RGB.
-- Procesamiento de imágenes de cualquier resolución mediante troceado con solapamiento y recomposición (gestionado por `SuperResolver` de RCDL).
-- Generación de textura perceptiva y detalle plausible en imágenes degradadas o de baja resolución.
-- Ejecución en NPU del RK3588/RK3588S con dos variantes de precisión (fp16 e int8).
-- Integración en pipeline de copia cero con RGA y VPU a través de RCDL.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente image-to-image.
+- Superresolucion x4 de imagenes RGB: cada tile de 128x128 se convierte en 512x512.
+- Procesado de imagenes de cualquier resolucion mediante troceado con solape y fusion (cross-fade) gestionado por la libreria RCDL.
+- Ejecucion sobre la NPU del RK3588/RK3588S mediante dos rutas: librknnrt (`.rknn`) o el runtime propio de RCDL (`.rnpu`), este ultimo sin necesidad de librknnrt.
+- Pipeline zero-copy con RGA y VPU cuando se usa a traves de RCDL (C++17 / Python).
+- No soporta generacion de texto, codigo, tool calling ni capacidades de lenguaje: es un modelo exclusivamente de imagen a imagen.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Reescalado en tiempo real de vídeo de vigilancia: un flujo 480×270 a 1920×1080 requiere 15 tiles y tarda 1237 ms en fp16 (796 ms en int8) según las mediciones del autor, lo que permite procesar secuencias de baja cadencia en la propia placa sin enviar el vídeo a la nube.
-- Mejora de miniaturas y previsualizaciones en dispositivos de borde: el modelo amplía imágenes pequeñas a 512×512 por tile con textura plausible, adecuado para interfaces de usuario en paneles embebidos.
-- Restauración de imágenes médicas o industriales de baja resolución en entornos sin conectividad, donde la NPU del RK3588 permite inferencia local con un consumo contenido.
-- Preprocesado para pipelines de visión por computador: ampliar recortes pequeños antes de pasarlos a un detector o clasificador que rinde mejor con más resolución.
-- Digitalización de documentos y fotografía antigua: el sesgo perceptivo del modelo reconstruye bordes y texturas en imágenes degradadas, aunque conviene validar el resultado por la posible invención de detalle.
-- Prototipado y demostraciones en placas RK3588: al estar los pesos ya compilados, se puede evaluar superresolución en hardware real sin montar un entorno de conversión ONNX ni calibrar la cuantización.
+- Reescalado de video en el borde: en una placa RK3588 se puede aplicar el modelo a fotogramas de video de baja resolucion (por ejemplo, 480x270 a 1920x1080) usando el troceado de RCDL; con 15 tiles por fotograma el coste medido es de 1237 ms en fp16, por lo que encaja en flujos con pocos fotogramas por segundo o en reescalado offline.
+- Captura de camaras embebidas: camaras de bajo coste que entregan imagenes de baja resolucion pueden mejorarse en la propia placa antes de enviarlas por red o almacenarlas, evitando subir el ancho de banda del enlace.
+- Previsualizacion y miniaturas en dispositivos con pantalla: generar miniaturas nitidas a partir de fuentes pequenas sin recurrir a interpolacion bicubica, con un modelo de 1,2-3,5 MB que cabe en cualquier imagen de sistema.
+- Restauracion de imagenes historicas o de baja calidad en equipos autonomos: el modelo esta entrenado de forma perceptual y produce bordes mas nitidos que bicubico (magnitud de gradiente media de 55,3 frente a 40,5 en bicubico), lo que resulta util para documentos escaneados o fotografia antigua.
+- Integracion en pipelines de vision por computador: como etapa previa de un detector o clasificador que rinda mejor con entradas de mayor resolucion, ejecutandose en la NPU mientras la CPU queda libre para el resto del pipeline.
+- Prototipado y despliegue en produccion sin toolchain: al no requerir exportacion a ONNX, calibracion ni rknn-toolkit2, se puede cargar el fichero en la placa y empezar a inferir en minutos, lo que reduce el tiempo de integracion en productos con RK3588.
+- Evaluacion comparativa de precisiones: el par fp16/int8 permite medir en la propia placa el compromiso entre velocidad (1,6x en int8) y calidad (ruido de cuantizacion en los bordes).
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en RK3588S con `librknnrt` 2.3.2, driver NPU 0.9.8 y un núcleo NPU:
+Mediciones en RK3588S con librknnrt 2.3.2, driver de NPU 0.9.8 y un nucleo de NPU:
 
-| Build | Acuerdo con el ONNX float | Energía de bordes | Un tile 128×128 |
+| Build | Concordancia con el ONNX en float | Energia de borde | Un tile 128x128 |
 |---|---|---|---|
-| fp16 (por defecto) | 63,2 dB | 55,3 (igual que el modelo float) | 70–82 ms |
-| int8 | 31,5 dB | 66,4 (supera los 62,3 del original) | 40–53 ms |
+| fp16 (por defecto) | 63,2 dB | 55,3 (igual que el modelo float) | 70-82 ms |
+| int8 | 31,5 dB | 66,4, por encima del original (62,3) | 40-53 ms |
 
-| Métrica | Bicúbico ×4 | Modelo | Original |
-|---|---|---|---|
-| PSNR frente al original | 28,35 dB | 24,55 dB | — |
-| Magnitud de gradiente media | 40,5 | 55,3 | 62,3 |
+Coste lineal en tiles: 480x270 a 1920x1080 son 15 tiles y 1237 ms en fp16, 796 ms en int8.
 
-El coste es lineal en número de tiles: 480×270 a 1920×1080 son 15 tiles, 1237 ms en fp16 y 796 ms en int8.
+Comparacion de calidad frente a bicubico x4 sobre seis pares de reduccion y ampliacion x4:
+
+| | PSNR frente al original | Magnitud de gradiente media |
+|---|---|---|
+| Bicubico x4 | 28,35 dB | 40,5 |
+| El modelo | 24,55 dB | 55,3 |
+| Original | no aplica | 62,3 |
+
+El modelo obtiene peor PSNR que bicubico pero es mucho mas nitido; la model card recomienda juzgarlo por nitidez y no por PSNR.
+
+Rendimiento con el runtime propio de RCDL (`.rnpu`), un nucleo de NPU, mediana de nueve ejecuciones:
+
+| Build | Infer, RK3588S | Un tile, RK3588S | Infer, RK3588 | Un tile, RK3588 | Resultado |
+|---|---|---|---|---|---|
+| fp16 | 52,56 ms | 58,9 ms | 50,97 ms | 56,9 ms | 128x128 a 512x512, 1 tile |
+
+El `.rnpu` int8 no aparece en esa tabla; el changelog de RCDL indica que se ejecuta solo en la NPU (incluidos PReLU y cola), con 34 ms por tile en un nucleo y 19 ms en tres, y una similitud coseno de 0,99924 frente al modelo float tras calibracion con correccion de sesgo.
 
 ## Requisitos de hardware
 
-- SoC objetivo: Rockchip RK3588 o RK3588S con NPU (un núcleo NPU en las mediciones).
-- VRAM: no aplica; el modelo usa la NPU y memoria compartida del SoC. Los ficheros ocupan 3,5 MB (fp16) y 1,9 MB (int8).
-- No cabe ni está pensado para GPU de consumo (RTX 4090, etc.); requiere el runtime `librknnrt` 2.3.2 y driver NPU 0.9.8.
-- Despliegue mediante la biblioteca RCDL (C++17/Python), disponible en canal conda `https://mirrors.ruis.ai/conda` para linux-aarch64.
-- Latencia: 70–82 ms por tile en fp16 y 40–53 ms en int8; throughput aproximado de 12–14 tiles/s en fp16 y 19–25 tiles/s en int8 por núcleo NPU.
-- Alternativas de despliegue en GPU no están documentadas para este paquete; el modelo original Real-ESRGAN sí puede ejecutarse con PyTorch en GPU, pero estos ficheros `.rknn` son específicos de Rockchip.
+- Hardware objetivo: NPU de Rockchip RK3588 o RK3588S. No hay soporte documentado para GPU, CPU ni otros aceleradores.
+- Memoria: los ficheros ocupan entre 1,2 y 3,5 MB, por lo que el modelo cabe holgadamente en la memoria de la NPU y del sistema.
+- Nivel de consumo: es un modelo de borde, no requiere GPU de datacenter ni tarjetas de consumo como RTX 4090.
+- Despliegue: mediante la libreria RCDL (C++17 / Python) instalada desde el canal conda `https://mirrors.ruis.ai/conda` en linux-aarch64; con los `.rknn` se usa librknnrt y con los `.rnpu` el runtime propio de RCDL (requiere RCDL 0.3.0 o superior y solo el driver `rknpu` del kernel).
+- Cambio de runtime sin modificar codigo: manteniendo ambos builds junto al mismo nombre y activando `RCDL_OPEN_NPU=1`, `Engine` carga el `.rnpu` correspondiente.
+- Latencia medida: 70-82 ms por tile en fp16 con `.rknn` en RK3588S; 58,9 ms por tile con `.rnpu` fp16 en RK3588S y 56,9 ms en RK3588; en int8, 40-53 ms por tile con `.rknn` y 34 ms (un nucleo) o 19 ms (tres nucleos) con `.rnpu`.
+- Throughput: no se ha publicado una cifra agregada de imagenes por segundo; al ser el coste lineal en tiles, se puede estimar a partir del tiempo por tile.
 
 ## Comparativa con modelos similares
 
-| Modelo | Factor | Formato | Licencia | Hardware | Contexto de uso |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ruisv/rcdl-superres` (este) | ×4 | `.rknn` | BSD-3-Clause | NPU RK3588/RK3588S | Borde, compilado y verificado |
-| Real-ESRGAN `realesr-general-x4v3` | ×4 | PyTorch/ONNX | BSD-3-Clause | GPU/CPU | Referencia upstream, requiere conversión |
-| Real-ESRGAN `RealESRGAN_x4plus` | ×4 | PyTorch | BSD-3-Clause | GPU/CPU | Mayor calidad, más pesado, no compilado para NPU |
-| SwinIR / HAT | ×4 | PyTorch | Apache-2.0 / MIT | GPU | Alternativas de mayor coste computacional |
+| `ruisv/rcdl-superres` (Real-ESRGAN compact x4) | no disponible | no aplica | 63,2 dB de concordancia con float (fp16); 70-82 ms por tile en RK3588S | BSD-3-Clause | Hugging Face, ficheros `.rknn` y `.rnpu` |
+| Real-ESRGAN `realesr-general-x4v3` (pesos originales) | no disponible | no aplica | Modelo de referencia en float; no hay datos de latencia en NPU | BSD-3-Clause | GitHub de Real-ESRGAN |
+| Bicubico x4 (interpolacion clasica) | no aplica | no aplica | PSNR 28,35 dB, gradiente medio 40,5 | no aplica | Implementado en OpenCV y similares |
 
-No se dispone de datos de benchmarks comparativos entre este paquete y las alternativas en la información proporcionada; las cifras del autor solo comparan contra bicúbico y contra el ONNX float de referencia.
+No se dispone de datos de benchmarks de otros modelos de superresolucion compilados para RK3588 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es perceptivo: inventa textura plausible y puede introducir detalle falso. No es adecuado para tareas que exijan fidelidad pixel a pixel (forense, médico diagnóstico, reconstrucción métrica).
-- El build int8 es 1,6× más rápido pero visiblemente más ruidoso: su energía de bordes (66,4) supera la del original (62,3), lo que indica ruido de cuantización sobre los bordes.
-- Trampa de integración: el build fp16 espera entrada en rango 0..255, no 0..1; normalizar antes produce una imagen oscura e incorrecta.
-- Solo procesa tiles de 128×128; imágenes mayores requieren troceado con solapamiento, lo que añade coste lineal y posibles artefactos en las juntas si el solapamiento es insuficiente.
-- Dependencia fuerte del hardware: los ficheros `.rknn` solo funcionan en NPU Rockchip RK3588/RK3588S con `librknnrt` 2.3.2 y driver 0.9.8; no son portables a otras plataformas.
-- Sin información publicada sobre sesgos del dataset de entrenamiento original ni sobre su composición.
-- La licencia BSD-3-Clause permite uso comercial y redistribución de pesos y ficheros compilados, pero RCDL (Apache-2.0) es un producto separado con sus propios términos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción por terceros.
+- El modelo es perceptual: inventa textura plausible y puede obtener peor PSNR que bicubico (24,55 dB frente a 28,35 dB). No es adecuado cuando se exige fidelidad pixel a pixel.
+- El build int8 anade ruido de cuantizacion en los bordes: su energia de borde (66,4) supera la de la imagen original (62,3). Solo debe usarse cuando la ganancia de velocidad (1,6x) compense ese ruido.
+- Entrada en rango 0..255: el modelo divide por 255 internamente. Si el llamante normaliza antes a 0..1 obtendra una imagen oscura e incorrecta. El riesgo solo afecta a quien use `Engine` directamente en lugar de `SuperResolver`.
+- Dependencia de hardware: solo funciona en NPU de Rockchip RK3588/RK3588S; no hay rutas de ejecucion en GPU o CPU documentadas.
+- Tile fijo de 128x128: las imagenes grandes requieren troceado y fusion, con coste lineal en el numero de tiles (480x270 a 1920x1080 son 15 tiles y 1237 ms en fp16).
+- Licencia: los pesos y los ficheros compilados son BSD-3-Clause y permiten redistribucion y uso comercial; RCDL, la libreria de ejecucion, es Apache-2.0 y tiene terminos independientes.
+- No hay informacion sobre sesgos del modelo, idiomas (no aplica) ni resultados de benchmarks frente a otros modelos de superresolucion.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ruisv/rcdl-superres
-- Repositorio RCDL: https://github.com/ruisv/rcdl
-- Documentación de modelos de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md
-- Zoo de modelos verificados: https://github.com/ruisv/rcdl/tree/main/model_zoo
-- Real-ESRGAN upstream: https://github.com/xinntao/Real-ESRGAN
-- Canal conda de RCDL: https://mirrors.ruis.ai/conda
+- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-superres
+- Repositorio de RCDL: https://github.com/ruisv/rcdl
+- Documentacion del runtime de NPU propio de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Resultados de benchmarks de RCDL: https://github.com/ruisv/rcdl/blob/main/benchmarks/RESULTS.md
+- Real-ESRGAN (proyecto original): https://github.com/xinntao/Real-ESRGAN
+- Descarga directa del build fp16 `.rnpu`: https://huggingface.co/ruisv/rcdl-superres/resolve/main/realesr_general_x4v3_128_fp16_rk3588.rnpu

@@ -2,98 +2,111 @@
 
 ## Resumen
 
-`ruisv/rcdl-depth-anything-v2-small` es un paquete de pesos compilados en formato RKNN del modelo Depth-Anything-V2-Small (ViT-S con cabeza DPT) de Depth Anything, preparado para ejecutarse en la NPU de los SoC Rockchip RK3588 y RK3588S. El autor, ruisv, publica los binarios ya compilados con rknn-toolkit2 2.3.2 en int8, de modo que el usuario no necesita exportar a ONNX, calibrar ni disponer del toolkit: descarga el `.rknn` y lo carga directamente mediante RCDL, una biblioteca C++17/Python que gestiona NPU, RGA y VPU como un único pipeline de copia cero.
+`ruisv/rcdl-depth-anything-v2-small` es una compilación del modelo Depth-Anything-V2-Small (encoder ViT-S con cabeza DPT) preparada para ejecutarse en la NPU del SoC Rockchip RK3588 y RK3588S. El modelo original, desarrollado por el proyecto Depth Anything, estima profundidad monocular relativa a partir de una imagen RGB; esta versión elimina la necesidad de exportar a ONNX, calibrar o usar rknn-toolkit2, ofreciendo ficheros listos para cargar.
 
-El modelo resuelve la estimación de profundidad monocular relativa (en realidad disparidad o profundidad inversa) en placas de bajo consumo, un escenario típico de robótica, visión embebida y domótica donde no hay GPU disponible. Se distribuyen dos variantes: una a 308×308 píxeles (28,3 MB) y otra a 518×518, el tamaño nativo de la red (31,9 MB). Ambas toman uint8 RGB en crudo, con la normalización ImageNet plegada dentro del grafo, y devuelven un mapa `[1, H, W]` de disparidad.
+Se publican dos formatos: `.rknn`, compilado con rknn-toolkit2 2.3.2 para el runtime oficial `librknnrt`, y `.rnpu`, generado con el compilador propio de RCDL para el runtime de NPU de RCDL (sin dependencia de `librknnrt`). Cada formato incluye dos resoluciones de entrada: 308×308 (por defecto) y 518×518 (tamaño nativo de la red). La salida es un mapa de disparidad `[1, H, W]` en profundidad inversa relativa, con la normalización ImageNet plegada en el modelo.
 
-La relevancia actual es doble: por un lado, demuestra que un transformer de visión con atención cuadrática puede cuantizarse a int8 y ejecutarse en una NPU de gama media con una fidelidad alta frente al fp32 (Spearman 0,9951 en la variante pequeña); por otro, la elección del checkpoint Small responde a la licencia, ya que los pesos Base y Large de Depth-Anything-V2 son CC-BY-NC-4.0 y no permiten redistribución comercial.
+Su relevancia radica en que permite desplegar estimación de profundidad en hardware edge con NPU de bajo consumo, y en que el checkpoint Small es Apache-2.0 tanto en código como en pesos, a diferencia de los checkpoints Base y Large, que son CC-BY-NC-4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de visión (ViT-S encoder) con cabeza DPT para profundidad monocular |
-| Parametros totales | no disponible (el checkpoint Small de Depth-Anything-V2 usa ViT-S, ~24,8 M de parámetros según el modelo base, dato no confirmado en la información proporcionada) |
+| Arquitectura | ViT-S (encoder) + cabeza DPT, red de estimación de profundidad monocular |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 308×308 o 518×518) |
-| Tipos de cuantizacion | int8 (compilado con rknn-toolkit2 2.3.2); referencia fp32 ONNX para comparación |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | Apache-2.0 (código y pesos Small; los checkpoints Base y Large son CC-BY-NC-4.0 y no se incluyen) |
-| Formato de pesos | `.rknn` (binario compilado para NPU Rockchip RK3588/RK3588S) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | int8 (`.rknn`); int8 en capas lineales con LayerNorms, atención y residual en fp16 (`.rnpu` con `--int8-linear`) |
+| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
+| Licencia | Apache-2.0 (código y pesos Small) |
+| Formato de pesos | `.rknn` (28,3 MB a 308×308; 31,9 MB a 518×518) y `.rnpu` (37,4 MB a 308×308; 58,4 MB a 518×518) |
+| Entrada | uint8 RGB, 308×308 o 518×518 |
+| Salida | `[1, H, W]` de disparidad (profundidad inversa relativa) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Depth-Anything-V2 en su variante Small: un encoder ViT-S que divide la imagen en parches (22×22 parches en la entrada de 308×308, 37×37 en la de 518×518) y una cabeza DPT que reconstruye un mapa denso de profundidad a partir de las características multi-escala. La salida es profundidad inversa relativa (disparidad), no distancia métrica; no existe una versión métrica de este modelo. La normalización con media y desviación típica de ImageNet está plegada dentro del grafo, de forma que la NPU acepta bytes RGB sin preprocesado.
+El modelo subyacente es Depth-Anything-V2-Small, que combina un encoder Vision Transformer Small (ViT-S) con una cabeza DPT para regresión densa de profundidad. La entrada se procesa con letterbox y la salida es un mapa de disparidad donde un valor mayor indica mayor cercanía. La normalización con media y desviación típica de ImageNet está integrada en el grafo, de modo que la NPU recibe bytes crudos.
 
-Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no se detallan en la información proporcionada; corresponden al trabajo publicado por el equipo de Depth Anything y no al autor de esta compilación. La innovación técnica de este repositorio es la compilación: cuantización int8 de un transformer de visión para NPU Rockchip, con las interpolaciones `align_corners` de la cabeza DPT ejecutándose en CPU (fuera de la NPU) y el resto del grafo en la NPU. Según las mediciones del autor, la variante de 308×308 supera a la de 518×518 tanto en velocidad (330 ms frente a 963 ms por fotograma) como en fidelidad (Spearman 0,9951 frente a 0,9717), porque los parches más grandes y menos numerosos cuantizan mejor.
+No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset ni si hubo etapas de ajuste fino con RLHF/DPO (no aplica en un modelo de visión). La innovación destacable de esta publicación es la compilación para NPU Rockchip: el build `.rknn` usa rknn-toolkit2 2.3.2 y el build `.rnpu` usa el compilador de RCDL, que ejecuta las capas lineales en int8 y el resto del transformer en fp16. Según el changelog de RCDL, el build `.rnpu` a 308×308 alcanza una similitud coseno de 0,9998 frente al modelo en coma flotante.
 
 ## Capacidades
 
 - Estimación de profundidad monocular relativa a partir de una única imagen RGB.
-- Salida como mapa de disparidad `[1, H, W]` donde un valor mayor indica mayor cercanía; opción `inverse=True` para convertir a profundidad relativa.
-- Mapeo del mapa de profundidad de vuelta a las dimensiones de la imagen original (letterboxing gestionado por la API).
-- Normalización por fotograma y coloreado del mapa para visualización (`depth_colorize`).
-- Entrada uint8 RGB en crudo, con preprocesado de normalización integrado en el grafo.
-- Ejecución en NPU Rockchip RK3588/RK3588S con reparto automático de las capas no soportadas a CPU.
-- No soporta tool calling, agentes, texto, audio ni razonamiento multi-paso: es un modelo puramente visual.
+- Salida en disparidad (profundidad inversa); opción `inverse=True` para convertir a profundidad relativa.
+- Normalización por fotograma para visualización (`normalize`, activada por defecto en `depth_estimator()`).
+- Mapeo de la salida de vuelta a los píxeles de la imagen original (`rcdl.estimate_depth`).
+- Colorización del mapa de profundidad (`rcdl.depth_colorize`).
+- Ejecución en NPU RK3588/RK3588S con dos runtimes intercambiables (`.rknn` con `librknnrt` o `.rnpu` con el runtime de RCDL).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Navegación de robots móviles en interiores: el modelo genera un mapa de disparidad a 330 ms por fotograma en una RK3588S, suficiente para evitar obstáculos en un robot de bajo coste que no dispone de GPU ni de sensor LiDAR.
-- Detección de obstáculos en drones o vehículos terrestres autónomos: la salida de profundidad relativa permite clasificar qué regiones del campo visual están más próximas y priorizar la frenada o el desvío.
-- Reconstrucción 3D y fotogrametría ligera: combinando el mapa de disparidad con la imagen RGB se pueden generar nubes de puntos aproximadas para modelado de escenas en campo, sin infraestructura de servidor.
-- Realce de vídeo y efectos de desenfoque selectivo (bokeh) en dispositivos empotrados: el mapa de profundidad por fotograma permite separar primer plano y fondo en tiempo casi real en una placa de bajo consumo.
-- Domótica y cámaras inteligentes: estimación de presencia y distancia relativa de personas u objetos en una cámara IP basada en RK3588, con la inferencia ejecutándose localmente y sin enviar vídeo a la nube.
-- Prototipado de visión en robótica educativa: al no requerir exportación a ONNX ni calibración, el binario `.rknn` se carga directamente con RCDL, lo que reduce el tiempo de puesta en marcha en laboratorios y cursos.
-- Automatización industrial de bajo coste: inspección de presencia y orden de piezas en una cinta transportadora mediante profundidad relativa, con despliegue en placas RK3588 sin GPU dedicada.
+- Robótica móvil en edge: integración en un robot con RK3588 para estimar obstáculos cercanos a partir de la cámara RGB, usando el build 308×308 con ~103 ms por fotograma en RK3588S, suficiente para navegación reactiva a baja frecuencia.
+- Realidad aumentada en dispositivos embebidos: superposición de elementos virtuales usando el mapa de disparidad normalizado por fotograma para ordenar capas por cercanía.
+- Segmentación asistida por profundidad: uso del mapa como entrada auxiliar para separar primer plano y fondo en pipelines de visión clásica (OpenCV) sobre placas Rockchip.
+- Control de drones de bajo coste: estimación de distancia relativa a obstáculos con latencia de ~116 ms en RK3588, adecuada para evitación a velocidad moderada.
+- Análisis de escenas industriales: detección de presencia y orden de piezas en cintas transportadoras mediante umbrales sobre la disparidad normalizada.
+- Prototipado de percepción 3D sin LiDAR: generación de nubes de puntos aproximadas a partir de la disparidad para validación temprana de algoritmos antes de incorporar sensores de profundidad.
+- Documentación y accesibilidad: generación de mapas de profundidad para descripción automática de escenas en aplicaciones de asistencia visual.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor sobre RK3588S (librknnrt 2.3.2, driver NPU 0.9.8, un núcleo NPU), comparadas contra el ONNX fp32 sin tocar sobre la misma entrada con letterboxing:
+Mediciones publicadas por el autor en RK3588S frente al ONNX fp32 original sobre la misma entrada con letterbox:
 
 | Build | Fotograma → mapa | NPU / CPU | Coseno vs fp32 | Spearman | MAE normalizado |
 |---|---|---|---|---|---|
 | 518×518 | 963 ms | 681 / 252 ms | 0,9839 | 0,9717 | 0,080 |
 | 308×308 | 330 ms | 142 / 108 ms | 0,9894 | 0,9951 | 0,059 |
 
-No se han publicado resultados de benchmarks estándar (por ejemplo, en los conjuntos de evaluación del paper de Depth-Anything-V2) en la información disponible; las cifras anteriores son mediciones de fidelidad y latencia de la compilación, no de calidad absoluta del modelo.
+Entorno: `librknnrt` 2.3.2, driver NPU 0.9.8, un núcleo NPU.
+
+Rendimiento del build `.rnpu` (runtime de RCDL):
+
+| Build | Inferencia RK3588S | Fotograma → mapa RK3588S | Inferencia RK3588 | Fotograma → mapa RK3588 |
+|---|---|---|---|---|
+| 308×308 | 100,11 ms | 103,5 ms | 113,34 ms | 116,6 ms |
+
+Medido con un núcleo NPU, gobernador de CPU `performance`, proceso fijado a los cuatro núcleos A76, mediana de nueve ejecuciones tras un calentamiento de al menos un segundo. El build 518×518 en `.rnpu` no tiene fila en esa tabla; el changelog de RCDL registra 515 ms por ejecución frente a 102,9 ms del 308×308 con gobernador `schedutil`.
+
+El autor señala que el build 308×308 supera al 518×518 tanto en velocidad como en precisión: la atención del ViT es cuadrática en el número de tokens (22² parches frente a 37²) y los parches más grandes cuantizan mejor.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC Rockchip RK3588 o RK3588S con NPU (un núcleo NPU en las mediciones).
-- Memoria: el repositorio ocupa 0,1 GB; los binarios son de 28,3 MB (308×308) y 31,9 MB (518×518), por lo que la huella de pesos es mínima y cabe holgadamente en la RAM compartida de la placa.
-- No está pensado para GPU de escritorio (A100, H100, RTX 4090); el formato `.rknn` solo lo carga el runtime de Rockchip.
-- Despliegue: runtime `librknnrt` 2.3.2 y driver NPU 0.9.8 o compatible, más la biblioteca RCDL (instalable vía conda desde el canal `mirrors.ruis.ai` en linux-aarch64). No se usa vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia medida: 330 ms por fotograma en la variante de 308×308 (142 ms en NPU, 108 ms en CPU) y 963 ms en la de 518×518 (681 ms en NPU, 252 ms en CPU).
-- Throughput estimado: aproximadamente 3 fotogramas por segundo en la variante pequeña, según la latencia medida; no se proporcionan cifras de throughput con varios flujos.
+- Hardware objetivo: NPU de Rockchip RK3588 o RK3588S (driver NPU 0.9.8 en las mediciones).
+- Memoria: los ficheros ocupan entre 28,3 MB y 58,4 MB; el repo completo pesa 0,2 GB.
+- No está pensado para GPU de escritorio ni para ejecución en CUDA; no se han publicado requisitos de VRAM para ese escenario.
+- Despliegue con `.rknn`: requiere `librknnrt` 2.3.2 y la librería RCDL (paquetes conda para linux-aarch64).
+- Despliegue con `.rnpu`: requiere RCDL 0.3.0 o superior y el driver de kernel rknpu de la imagen de la placa; no necesita `librknnrt`.
+- Cambio entre runtimes sin modificar el código: mantener ambos builds junto al mismo nombre y definir `RCDL_OPEN_NPU=1`.
+- Latencia: ~103 ms por fotograma en RK3588S y ~117 ms en RK3588 con el build `.rnpu` 308×308 (un núcleo NPU).
+- Throughput: no disponible de forma explícita; implicaría del orden de 8-10 fotogramas por segundo en RK3588S con el build 308×308.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rcdl-depth-anything-v2-small (este) | ViT-S (no confirmado en la ficha) | 308×308 o 518×518 | `.rknn` para NPU RK3588 | Apache-2.0 | Hugging Face |
-| depth-anything/Depth-Anything-V2-Small (base) | ViT-S | 518×518 | safetensors / PyTorch, GPU o CPU | Apache-2.0 | Hugging Face |
-| Depth-Anything-V2-Base | ViT-B | 518×518 | safetensors / PyTorch | CC-BY-NC-4.0 | Hugging Face |
-| Depth-Anything-V2-Large | ViT-L | 518×518 | safetensors / PyTorch | CC-BY-NC-4.0 | Hugging Face |
+| Depth-Anything-V2-Small (original) | no disponible | imagen RGB, 518×518 nativo | referencia fp32 | Apache-2.0 | Hugging Face, PyTorch |
+| `ruisv/rcdl-depth-anything-v2-small` | no disponible | 308×308 o 518×518 uint8 | coseno 0,9894 vs fp32 (308×308, `.rknn`) | Apache-2.0 | Hugging Face, `.rknn` / `.rnpu` |
+| Depth-Anything-V2-Base / Large | no disponible | imagen RGB | superior al Small según el proyecto original | CC-BY-NC-4.0 | Hugging Face, no redistribuible comercialmente |
 
-La comparación relevante es con el checkpoint original Small: misma arquitectura y licencia, pero este paquete añade la compilación int8 para NPU y elimina la necesidad de exportar y calibrar. Frente a Base y Large, la diferencia principal es la licencia (Apache-2.0 frente a CC-BY-NC-4.0) y el tamaño, no la disponibilidad de pesos compilados para RK3588, que no se ofrece en la información disponible para esas variantes.
+No se dispone de datos de benchmarks comparativos con otros modelos de profundidad monocular (MiDaS, ZoeDepth, etc.) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La salida es profundidad relativa (disparidad), no distancia métrica; no debe interpretarse como metros ni usarse para medición absoluta.
-- La cuantización int8 preserva el orden de las profundidades, no sus valores; es necesario normalizar por fotograma para visualización (la API lo hace por defecto).
-- El reparto NPU/CPU implica que parte del grafo (las interpolaciones `align_corners` de la cabeza DPT) se ejecuta en CPU, lo que limita la latencia mínima alcanzable.
-- Solo se publica la variante Small por motivos de licencia; no hay builds comerciales de Base o Large en este repositorio.
-- El modelo está atado al hardware Rockchip RK3588/RK3588S y a versiones concretas de runtime y driver (librknnrt 2.3.2, driver 0.9.8); otras versiones pueden requerir recompilación.
-- No se han publicado evaluaciones de sesgo, robustez ante dominios no vistos ni tasas de alucinación o error en escenas adversas en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente de las mediciones del autor.
-- Uso comercial permitido por la licencia Apache-2.0 de los pesos Small y del código, pero conviene verificar los términos de RCDL (también Apache-2.0) y de las dependencias del sistema.
+- La salida es profundidad inversa relativa (disparidad), no distancia métrica; no existe build métrico de este modelo.
+- La cuantización int8 conserva el orden de las profundidades pero no sus valores absolutos; hay que normalizar por fotograma para visualización.
+- El modelo solo está compilado para NPU Rockchip RK3588/RK3588S; no es ejecutable en GPU NVIDIA ni en CPU genérica sin recompilar.
+- El build 518×518 es más lento y menos preciso que el 308×308 en esta plataforma, según las mediciones del autor.
+- Los checkpoints Base y Large de Depth-Anything-V2 son CC-BY-NC-4.0 y no se incluyen; solo el Small es Apache-2.0 y redistribuible comercialmente.
+- No hay información sobre sesgos del modelo original ni sobre su comportamiento en escenas con iluminación extrema, superficies reflectantes o texturas repetitivas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
+- La licencia Apache-2.0 de RCDL es independiente de la del modelo; el uso del runtime no impone condiciones adicionales sobre los pesos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-depth-anything-v2-small
+- Hugging Face: https://huggingface.co/ruisv/rcdl-depth-anything-v2-small
 - Repositorio RCDL: https://github.com/ruisv/rcdl
-- Documentación de modelos de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md
-- Zoológico de modelos verificados de RCDL: https://github.com/ruisv/rcdl/tree/main/model_zoo
-- Repositorio original de Depth-Anything-V2: https://github.com/DepthAnything/Depth-Anything-V2
-- Checkpoint base en Hugging Face: https://huggingface.co/depth-anything/Depth-Anything-V2-Small
+- Documentación del runtime NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Benchmarks de RCDL: https://github.com/ruisv/rcdl/blob/main/benchmarks/RESULTS.md
+- Proyecto Depth-Anything-V2: https://github.com/DepthAnything/Depth-Anything-V2
+- Modelo base en Hugging Face: https://huggingface.co/depth-anything/Depth-Anything-V2-Small

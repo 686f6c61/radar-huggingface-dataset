@@ -2,93 +2,82 @@
 
 ## Resumen
 
-`elrashid/gate-qwen2.5-1.5b-instruct-l14` es un clasificador de seguridad (guardrail) construido sobre `Qwen/Qwen2.5-1.5B-Instruct`. No es un modelo generativo: es una compuerta de seguridad que lee la activación residual de la capa 14 del modelo base ante un prompt de entrada y devuelve la probabilidad de que dicho prompt sea dañino, antes de que se genere el primer token de salida. Lo desarrolla elrashid en el marco de la tesis de máster «The Refusal Slope» (BUiD) y se publica con licencia MIT.
+`elrashid/gate-qwen2.5-1.5b-instruct-l14` es un modelo derivado de Qwen2.5-1.5B-Instruct publicado por el usuario elrashid en Hugging Face. Por sus etiquetas (ai-safety, guardrail, sparse-autoencoder, interpretability, prompt-classification), se trata de un clasificador o "gate" de prompts orientado a seguridad, construido sobre las activaciones de una capa concreta (l14, capa 14) del modelo base y probablemente entrenado con un autoencoder disperso para separar representaciones internas asociadas a peticiones seguras frente a no seguras.
 
-Técnicamente, la compuerta es una regresión logística entrenada sobre características extraídas por un autoencoder disperso (SAE), concretamente el compañero `elrashid/sae-qwen2.5-1.5b-instruct-topk-l14`. La idea es aprovechar la interpretabilidad mecanicista: en lugar de clasificar el texto superficial del prompt, se clasifica su representación interna en una capa intermedia, lo que permite detectar intenciones dañinas con independencia de la formulación léxica.
+El interés practico es que propone un mecanismo de filtrado ligero (1.5B parametros) que podria ejecutarse en hardware modesto como capa previa a un LLM mayor, en lugar de depender unicamente de clasificadores externos o de un modelo juez de gran tamano. La ficha se redacta con la informacion disponible en la model card publica; el repositorio aparece con tamano 0.0 GB y acceso restringido (gated), por lo que muchos detalles tecnicos no estan accesibles sin aceptar la licencia.
 
-Su relevancia es doble. Por un lado, ofrece un mecanismo de moderación de entrada de bajo coste computacional (una regresión logística sobre un vector disperso) acoplado a un modelo de 1,5B parámetros, desplegable en hardware modesto. Por otro, sirve como artefacto reproducible para investigar cómo se distribuye la señal de rechazo en las capas de un transformer pequeño. El repositorio está restringido (gated) y no registra descargas ni likes en el momento de la consulta.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión logística sobre características de un sparse autoencoder (SAE top-k) extraídas de la activación residual de la capa 14 de Qwen2.5-1.5B-Instruct |
-| Parámetros totales | No disponible (el clasificador es una regresión logística; el modelo base tiene 1,5B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-1.5B-Instruct, no especificada en la información) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | MIT |
-| Formato de pesos | No disponible |
-| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
-| Capa de extracción | 14 (residual stream) |
-| SAE compañero | elrashid/sae-qwen2.5-1.5b-instruct-topk-l14 |
-| Salida | P(harmful) sobre el prompt de entrada |
-| Acceso | Restringido (gated) en Hugging Face |
-| Tamaño del repositorio | 0,0 GB |
+| Arquitectura | Transformer derivado de Qwen2.5-1.5B-Instruct (capa 14 usada como punto de extraccion), con componente de autoencoder disperso segun etiquetas |
+| Parametros totales | 1.5B (heredados del modelo base Qwen2.5-1.5B-Instruct) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32 768 tokens, pero la ficha no lo confirma para este derivado) |
+| Tipos de cuantizacion | no disponible (etiqueta generica "quantization" sin detalle) |
+| Idiomas soportados | no disponible |
+| Licencia | research-use-access-agreement (acceso restringido, gated) |
+| Formato de pesos | no disponible (repo de 0.0 GB, sin archivos publicos visibles) |
 
 ## Arquitectura y entrenamiento
 
-La compuerta no modifica ni afina el modelo base. El flujo es: se pasa el prompt por Qwen2.5-1.5B-Instruct, se captura la activación residual en la capa 14, se proyecta sobre el diccionario del SAE top-k compañero para obtener un vector de características dispersas y, sobre ese vector, una regresión logística produce la probabilidad de daño. Se trata, por tanto, de un clasificador lineal en el espacio de características del SAE, lo que lo hace extremadamente ligero en inferencia comparado con el propio forward pass del transformer.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parametros con RoPE, GQA y atencion causal estandar. Sobre esa base, el sufijo `l14` indica que el entrenamiento o la extraccion de caracteristicas se realiza en la capa 14, un punto intermedio del stack donde las representaciones suelen capturar informacion semantica de alto nivel sin haber colapsado aun en predicciones de siguiente token. La etiqueta `sparse-autoencoder` sugiere que se entreno un SAE sobre esas activaciones para obtener caracteristicas interpretables y, a partir de ellas, entrenar el clasificador "gate" de prompts.
 
-El modelo base Qwen2.5-1.5B-Instruct es un transformer decoder-only de 1,5B parámetros afinado por instrucciones, desarrollado por Alibaba Qwen; los detalles de su entrenamiento (número de tokens, composición del dataset, fases de RLHF/DPO) no se detallan en la información proporcionada. Sobre la compuerta en sí, la información disponible indica que forma parte de la tesis «The Refusal Slope» (BUiD) y que se apoya en un SAE top-k entrenado específicamente sobre la capa 14 del mismo modelo; no se especifican el volumen del conjunto de entrenamiento del clasificador, la composición de las etiquetas de daño ni el procedimiento de validación.
+El objetivo declarado por las etiquetas es la clasificacion de prompts con fines de guardrail (prompt-classification, guardrail, ai-safety). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de ejemplos seguros/inseguros, ni si se aplicaron tecnicas de RLHF, DPO o supervision debil. Tampoco se documenta si el modelo conserva la cabeza generativa original o si fue reemplazada por una cabeza de clasificacion binaria o multiclase.
 
 ## Capacidades
 
-- Clasificación de prompts como dañinos o no dañinos mediante una probabilidad P(harmful) calculada antes de la generación.
-- Detección basada en representación interna (capa 14) en lugar de coincidencia léxica, lo que en principio la hace menos sensible a reformulaciones superficiales.
-- Integración como etapa previa (pre-filter) en pipelines de moderación de entrada.
-- Aprovechamiento de características interpretables del SAE, lo que permite inspeccionar qué direcciones del espacio latente contribuyen a la decisión.
-- No realiza generación de texto, razonamiento, código, matemáticas, visión, tool calling ni funciones de agente: su única salida es la puntuación de seguridad.
-- Capacidades multilingües: no disponibles en la información proporcionada (dependen del modelo base y del SAE, sin datos publicados).
+- Clasificacion de prompts orientada a seguridad (guardrail): etiquetar entradas como seguras o no seguras segun las caracteristicas aprendidas en la capa 14.
+- Analisis de representaciones internas mediante autoencoder disperso (interpretabilidad de activaciones).
+- Hereda del modelo base la tokenizacion Qwen2.5 y el vocabulario multilingue, aunque la ficha no confirma que el gate funcione igual en todos los idiomas del base.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso en este derivado.
+- No se documenta modo thinking, vision ni audio.
+- No se documenta generacion de texto abierta; el uso previsto es de filtrado/clasificacion.
 
 ## Casos de uso
 
-- Moderación de entrada en APIs de chat: colocar la compuerta delante del modelo generativo para descartar prompts dañinos antes de gastar cómputo en la generación completa, con un coste marginal de una regresión logística sobre un vector disperso.
-- Filtrado previo en sistemas de atención al cliente: bloquear intentos de jailbreak o solicitudes abusivas antes de que lleguen al modelo de producción, reduciendo el riesgo de respuestas no conformes.
-- Investigación en interpretabilidad: usar la compuerta y su SAE compañero para estudiar qué características de la capa 14 correlacionan con la intención dañina y cómo se distribuye la señal de rechazo entre capas.
-- Evaluación comparativa de guardrails: servir como línea base ligera frente a clasificadores de seguridad neuronales de mayor tamaño, midiendo el compromiso entre coste y tasa de detección.
-- Despliegue en entornos con recursos limitados: al requerir solo un forward pass de un modelo de 1,5B más una regresión logística, puede ejecutarse en GPU consumer o incluso en CPU para lotes pequeños.
-- Auditoría de conjuntos de prompts: puntuar grandes lotes de prompts de un dataset antes de su uso en entrenamiento o evaluación, etiquetando preliminarmente los potencialmente dañinos.
-- Prototipado de políticas de seguridad: permitir a equipos de seguridad ajustar umbrales sobre P(harmful) sin reentrenar el modelo generativo subyacente.
+- Filtrado previo de prompts en un pipeline RAG o chatbot: el gate se ejecuta antes del LLM principal para descartar peticiones que coincidan con patrones de abuso, reduciendo coste y superficie de ataque.
+- Moderacion en APIs publicas: como primera capa de un sistema de moderacion en dos niveles (gate ligero + revision con modelo mayor o humano) para entradas marcadas como dudosas.
+- Investigacion en interpretabilidad: usar el SAE entrenado sobre la capa 14 para estudiar que caracteristicas activan los prompts maliciosos frente a los benignos.
+- Evaluacion de robustez de guardrails: comparar la tasa de falsos positivos y negativos del gate contra clasificadores externos (Llama Guard, modelos de moderacion comerciales) en conjuntos de prueba propios.
+- Despliegue en entornos con recursos limitados: al tener 1.5B parametros, puede ejecutarse en una GPU consumer (por ejemplo RTX 3060/4070) o incluso en CPU con cuantizacion, lo que permite integrarlo en gateways perimetrales.
+- Generacion de datasets etiquetados: usar el gate para preetiquetar grandes volumenes de prompts y luego revisar manualmente solo los casos de baja confianza, acelerando la creacion de corpus de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo base Qwen2.5-1.5B-Instruct requiere un forward pass completo para extraer la activación de la capa 14; en FP16 supone aproximadamente 3 GB de pesos, más memoria para activaciones y KV cache.
-- VRAM estimada para el modelo base en FP16: en torno a 3-4 GB; en cuantización de 8 bits, aproximadamente 2 GB; en 4 bits, alrededor de 1 GB (estimaciones a partir del tamaño del modelo, no confirmadas en la información).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060/4060, RTX 4090, A100, H100); para cuantización 4/8 bits basta con GPUs de 4-6 GB.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas modernas con 6 GB o más, dependiendo de la cuantización.
-- Opciones de despliegue: el modelo base es compatible con vLLM, llama.cpp, Ollama y TGI; la compuerta en sí requiere acceso a las activaciones internas, por lo que necesita ejecutarse con un framework que exponga los estados ocultos (por ejemplo, Transformers con `output_hidden_states=True`), no solo con servidores de inferencia estándar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en torno a 3 GB en FP16 para los 1.5B parametros del modelo base; aproximadamente 1-1.5 GB en cuantizacion de 4 bits (estimacion basada en el tamano del base, no confirmada en la ficha).
+- GPU recomendadas: cualquier GPU con 6 GB o mas (RTX 3060, RTX 4060, RTX 4070, A10, L4) para FP16; para cuantizacion 4 bits basta con GPUs de 4 GB.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3060/4060/4070 y superiores, aunque no hay confirmacion oficial.
+- Opciones de despliegue: no disponible; por herencia del base seria compatible con vLLM, llama.cpp, Ollama o TGI si los pesos se publican en formatos estandar (safetensors/GGUF).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| elrashid/gate-qwen2.5-1.5b-instruct-l14 | Guardrail (regresión logística sobre SAE) | No disponible (base 1,5B) | No disponible | MIT | Gated |
-| Qwen/Qwen2.5-1.5B-Instruct | Modelo generativo | 1,5B | No disponible en la información | No disponible en la información | Público |
-| elrashid/sae-qwen2.5-1.5b-instruct-topk-l14 | SAE top-k (componente) | No disponible | No aplica | No disponible | No disponible |
+| elrashid/gate-qwen2.5-1.5b-instruct-l14 | 1.5B | no disponible | Guardrail / clasificador de prompts con SAE | research-use-access-agreement | Gated en HF |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | 32 768 tokens | LLM generativo generalista | Apache 2.0 (segun el base) | Publico |
+| Llama Guard 3 (8B) | 8B | 128k tokens | Clasificador de seguridad | Llama Community License | Publico con registro |
+| Granite Guardian 2B | 2B | 128k tokens | Clasificador de seguridad | Apache 2.0 | Publico |
 
-No se dispone de datos de benchmarks ni de otros guardrails comparables en la información proporcionada para establecer una comparación cuantitativa.
+La comparativa con Llama Guard y Granite Guardian se ofrece como referencia de categoria; no se dispone de metricas del gate para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La compuerta clasifica únicamente el prompt de entrada; no inspecciona la respuesta generada, por lo que no protege frente a salidas dañinas producidas a partir de entradas benignas.
-- Al depender de la activación de la capa 14 del modelo base, cualquier cambio de modelo, de versión o de tokenizador invalida la compuerta; está acoplada a Qwen2.5-1.5B-Instruct.
-- No hay datos publicados sobre tasas de falsos positivos y falsos negativos, sesgos demográficos o de dominio, ni sobre robustez frente a ataques adversariales.
-- El repositorio está restringido (gated): su uso requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la integración automatizada.
-- El tamaño del repositorio aparece como 0,0 GB, lo que sugiere que los pesos podrían no estar alojados en el propio repositorio o que la información está incompleta; conviene verificar antes de integrarlo en producción.
-- Licencia MIT para la compuerta, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia, que debe revisarse por separado para uso comercial.
-- No se especifican los idiomas cubiertos por el SAE ni por el clasificador; el rendimiento fuera del inglés es desconocido.
-- Es un artefacto de investigación (tesis de máster), sin historial de uso en producción ni mantenimiento documentado.
+- Acceso restringido: el repositorio es gated y requiere aceptar un acuerdo de uso de investigacion, lo que limita su uso comercial directo.
+- Licencia `research-use-access-agreement`: no es una licencia open source estandar; conviene revisar los terminos antes de cualquier despliegue en produccion.
+- Repositorio de 0.0 GB: no hay pesos publicos visibles, por lo que no se puede verificar el contenido real ni reproducir resultados.
+- No hay informacion sobre sesgos, tasa de alucinacion (en caso de que conserve la cabeza generativa) ni cobertura idiomatica.
+- Al ser un derivado de Qwen2.5-1.5B, hereda los sesgos y limitaciones del modelo base, amplificados potencialmente por el ajuste especifico hacia clasificacion de seguridad.
+- Un gate binario puede producir falsos positivos sistematicos en dominios legitimos (por ejemplo, seguridad ofensiva, investigacion medica o legal) si el dataset de entrenamiento no cubre esos casos.
+- No se documenta si el modelo es robusto frente a ataques adversariales (jailbreaks con codificacion, cambio de idioma, role-play), lo que es critico en un guardrail de produccion.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/elrashid/gate-qwen2.5-1.5b-instruct-l14
-- SAE compañero: https://huggingface.co/elrashid/sae-qwen2.5-1.5b-instruct-topk-l14
+- Hugging Face: https://huggingface.co/elrashid/gate-qwen2.5-1.5b-instruct-l14
+- DOI asociado: https://doi.org/10.57967/hf/9430
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- DOI: 10.57967/hf/9430

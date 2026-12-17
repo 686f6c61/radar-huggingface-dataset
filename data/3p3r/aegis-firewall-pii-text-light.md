@@ -2,106 +2,85 @@
 
 ## Resumen
 
-Aegis Firewall PII Text Light es un clasificador binario de texto desarrollado por el usuario 3p3r que responde a una unica pregunta: si un fragmento de texto en ingles contiene informacion personal identificable (PII) o no. El modelo devuelve exactamente "yes" o "no" y esta pensado como un filtro ligero de primera linea para pipelines de proteccion de datos, no como un sistema de extraccion o enmascaramiento de entidades.
+`aegis-firewall-pii-text-light` es un modelo de clasificación de texto desarrollado por el usuario 3p3r, diseñado como componente ligero de un firewall de datos personales (PII) para filtrar información sensible en flujos de texto en inglés. Está construido mediante fine-tuning de `sentence-transformers/all-MiniLM-L6-v2`, un transformer encoder compacto de la familia MiniLM, y se distribuye en formato safetensors con un tamaño de repositorio de aproximadamente 0,1 GB.
 
-Tecnicamente es un fine-tuning de `all-MiniLM-L6-v2` (encoder transformer de tipo BERT, aproximadamente 22 millones de parametros) ejecutado sobre un acelerador Hailo-10H integrado en un Asus UGen300. La cabeza de clasificacion es una capa lineal que se ejecuta en el host, mientras que el encoder se ejecuta en el NPU. El modelo se ha ajustado con cuatro datasets publicos de PII en ingles: Nemotron-PII, OpenPII 1.5M, pii-masking-400k y Gretel PII Masking EN v1.
+El modelo se entrena sobre una mezcla de datasets de detección y enmascarado de PII: `nvidia/Nemotron-PII`, `ai4privacy/pii-masking-openpii-1.5m`, `ai4privacy/pii-masking-400k` y `gretelai/gretel-pii-masking-en-v1`. Su relevancia actual radica en la necesidad creciente de mecanismos de redacción y control de fuga de datos en pipelines de IA generativa, donde un clasificador pequeño y desplegable en hardware modesto (incluye artefactos para el compilador Hailo-10H) permite aplicar políticas de privacidad antes de que el texto llegue a un LLM.
 
-Su relevancia es acotada pero concreta: ocupa el nicho de la deteccion PII de muy baja latencia en hardware de borde, con tiempos de inferencia de unos 9 ms por llamada en batch 1. La licencia GPLv3 y el sesgo marcado de su rendimiento entre dominios (99,9% en Nemotron frente a 13,9% en PIILO) condicionan fuertemente su uso en produccion.
+La licencia CC BY-NC-SA 4.0 restringe el uso comercial y el acceso está restringido (gated) en Hugging Face, lo que condiciona su adopción en entornos de producción empresariales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (fine-tuning de `all-MiniLM-L6-v2`) con cabeza lineal binaria en host |
-| Parametros totales | no disponible (el modelo base `all-MiniLM-L6-v2` tiene aproximadamente 22,7 M) |
+| Arquitectura | Transformer encoder (fine-tuning de sentence-transformers/all-MiniLM-L6-v2) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, tipicamente 256 tokens; no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | no disponible (repo de 0,0 GB; la model card menciona ejecucion en Hailo-10H, lo que implica un artefacto compilado para el NPU, pero no se especifica el formato) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se mencionan artefactos para Hailo-10H) |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-nc-sa-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `all-MiniLM-L6-v2`, un encoder transformer derivado de la familia BERT con aproximadamente 22,7 millones de parametros y 6 capas, disenado originalmente para embeddings de frases. Sobre esa base se ha realizado un fine-tuning supervisado para clasificacion binaria, anadiendo una capa lineal en el host que produce la respuesta "yes"/"no". La parte encoder se compila y ejecuta en el NPU Hailo-10H del Asus UGen300; la cabeza lineal permanece en CPU. No se especifica en la model card si hubo RLHF, DPO ni tecnicas de alineacion adicionales, ni el numero exacto de tokens de entrenamiento.
+El modelo parte de `sentence-transformers/all-MiniLM-L6-v2`, un encoder transformer destilado de la familia MiniLM orientado originalmente a generación de embeddings de frases. Sobre esta base se aplica un fine-tuning para la tarea de clasificación de texto (`text-classification`), orientada a la detección de PII. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset resultante ni si se aplicaron técnicas de ajuste como RLHF o DPO, que en un modelo encoder de clasificación no serían el procedimiento habitual.
 
-Los datos de ajuste provienen de cuatro conjuntos publicos en ingles: `nvidia/Nemotron-PII`, `ai4privacy/pii-masking-openpii-1.5m`, `ai4privacy/pii-masking-400k` y `gretelai/gretel-pii-masking-en-v1`. No se detalla la composicion exacta del dataset final, el reparto train/validacion/test, ni si se aplico balanceo de clases. La innovacion tecnica destacable no esta en la arquitectura sino en el despliegue: inferencia de un clasificador PII en un acelerador de borde con latencias de milisegundos.
+Los datos de entrenamiento declarados provienen de cuatro conjuntos centrados en PII: `nvidia/Nemotron-PII`, `ai4privacy/pii-masking-openpii-1.5m`, `ai4privacy/pii-masking-400k` y `gretelai/gretel-pii-masking-en-v1`. La inclusión de la etiqueta `hailo` y `hailo-10h` sugiere que el modelo se preparó para su compilación y despliegue en el acelerador Hailo-10H, aunque no se detallan los pasos de conversión ni las métricas de precisión tras la compilación.
 
 ## Capacidades
 
-- Clasificacion binaria de texto en ingles: indica si el texto contiene PII ("yes") o no ("no").
-- Deteccion de PII en texto plano de dominios diversos, con rendimiento muy variable segun la distribucion del dato de entrada.
-- Inferencia de baja latencia en hardware de borde (Hailo-10H), con tiempos medios de 9,0 ms y mediana de 8,9 ms por llamada en batch 1.
-- Ejecucion local sin dependencia de servicios en la nube, adecuada para entornos con requisitos de privacidad estrictos.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No soporta vision, audio ni modo thinking.
-- Capacidad multilingue: solo ingles.
+- Clasificación de texto orientada a la detección de información personal identificable (PII) en inglés.
+- Filtrado y enmascarado de datos sensibles como componente de un firewall de datos.
+- Procesamiento de texto de entrada para pipelines de privacidad previos a la inferencia con LLM.
+- Integración en flujos de compilación para hardware Hailo-10H (según las etiquetas del repositorio).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes, coherentes con su naturaleza de clasificador encoder.
 
 ## Casos de uso
 
-- Filtro previo en pipelines de logging: interceptar mensajes de aplicacion antes de escribirlos en un sistema de logs centralizado y descartar o marcar aquellos que contengan PII, reduciendo el riesgo de exposicion en herramientas de observabilidad.
-- Puerta de admision en sistemas de atencion al cliente: clasificar cada mensaje entrante de un usuario antes de enviarlo a un LLM o a un agente externo, para decidir si requiere un tratamiento especial (redaccion previa, enrutado a un flujo seguro).
-- Cumplimiento en exportacion de datos: prevalidar lotes de registros antes de exportarlos a terceros o a entornos de analitica, marcando los que contienen PII y evitando fugas accidentales.
-- Preprocesado en pipelines de anonimizacion: usar el clasificador como primera etapa para decidir si un documento merece pasar por un extractor de entidades mas costoso, ahorrando computo en el caso mayoritario de textos sin PII.
-- Despliegue en dispositivos de borde: integracion en el Asus UGen300 u otro hardware Hailo-10H para filtrado PII local en entornos sin conectividad o con restricciones de soberania del dato, aprovechando la latencia de ~9 ms.
-- Control de calidad en datasets: auditar corpus de entrenamiento o evaluacion para detectar contaminacion con datos personales antes de publicarlos o usarlos en el ajuste de otros modelos.
-- Moderacion de contenido en foros o formularios: clasificar envios de usuarios en tiempo real para alertar sobre posible exposicion de datos personales en texto publico.
+- Redacción de PII en logs de aplicaciones: el modelo clasifica fragmentos de texto antes de escribirlos en sistemas de observabilidad, permitiendo enmascarar nombres, correos o identificadores y reducir el riesgo de fuga en registros.
+- Preprocesado de prompts hacia LLMs: se sitúa como filtro previo en una pasarela de inferencia para detectar y anonimizar datos personales antes de enviar la consulta a un modelo externo.
+- Cumplimiento normativo en flujos de atención al cliente: permite auditar o redactar transcripciones y mensajes en inglés antes de almacenarlos, apoyando requisitos de protección de datos.
+- Enmascarado en datasets de entrenamiento: se emplea para limpiar corpus en inglés antes de usarlos en fine-tuning, reduciendo la presencia de PII en los datos de entrenamiento.
+- Despliegue en el borde con Hailo-10H: al incluir artefactos para este acelerador, encaja en escenarios de procesamiento local de texto sensible sin salida a la nube.
+- Filtrado en pipelines de ingesta documental: clasifica extractos de documentos en inglés para separar contenido con PII y derivarlo a un flujo de revisión o cifrado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en Hailo-10H, con un maximo de 2.000 filas por bench y contando como correcta solo una respuesta exacta "yes" o "no":
-
-| Bench | Correctos | Precision |
-|---|---|---|
-| Argilla | 1753/2000 | 87,7% |
-| Gretel | 1977/2000 | 98,9% |
-| Nemotron | 1999/2000 | 99,9% |
-| OpenPII | 1997/1999 | 99,9% |
-| PIILO | 278/1999 | 13,9% |
-| PIIMB | 1589/1999 | 79,5% |
-| TAB | 127/127 | 100,0% |
-| Micro (agregado) | 9720/12124 | 80,2% |
-
-Latencia en batch 1, 300 llamadas tras warmup: media 9,0 ms, mediana 8,9 ms.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia objetivo en NPU Hailo-10H (Asus UGen300). No se documentan requisitos de VRAM para GPU.
-- VRAM estimada para ejecucion en GPU: no disponible. Por el tamano del modelo base (~22,7 M de parametros), cabria en cualquier GPU consumer, pero no hay datos publicados de rendimiento en GPU.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del encoder, aunque no hay confirmacion ni cifras de throughput en GPU.
-- Opciones de despliegue: ejecucion en Hailo-10H con cabeza lineal en host segun la model card. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (son frameworks orientados a modelos generativos, no a este clasificador).
-- Latencia: media 9,0 ms y mediana 8,9 ms por llamada en batch 1 sobre Hailo-10H. Throughput agregado no disponible.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere un modelo de muy baja huella, compatible con CPU y GPUs de gama baja.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) sería suficiente, aunque no hay datos confirmados.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del repositorio, sin cifras oficiales.
+- Opciones de despliegue: no se documentan explícitamente; el formato safetensors permite su carga con bibliotecas de Hugging Face Transformers, y las etiquetas indican soporte para Hailo-10H.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base `all-MiniLM-L6-v2` (Sentence Transformers, licencia Apache-2.0, ~22,7 M de parametros) es el encoder del que deriva este fine-tuning, pero no es un clasificador PII y no se han publicado comparaciones directas. Alternativas como clasificadores PII basados en modelos mayores (BERT, DeBERTa, modelos generativos) no estan evaluadas en la model card, por lo que no es posible una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| aegis-firewall-pii-text-light | no disponible | no disponible | Clasificacion PII (en) | CC BY-NC-SA 4.0 | Gated en Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 | no disponible | no disponible | Embeddings de frases | Apache 2.0 | Publico en Hugging Face |
+| Modelos de deteccion PII de ai4privacy | no disponible | no disponible | Enmascarado PII | no disponible | Publico en Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Aegis Firewall PII Text Light | ~22,7 M (base) | no disponible | GPL-3.0 | Hugging Face |
-| `all-MiniLM-L6-v2` (base) | ~22,7 M | 256 tokens (tipico) | Apache-2.0 | Hugging Face |
-| Otros clasificadores PII | no disponible | no disponible | no disponible | no disponible |
+La comparativa se limita a los modelos referenciados en la información disponible; no se aportan métricas comparativas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy dependiente del dominio: 13,9% de precision en PIILO frente a 99,9% en Nemotron y OpenPII. El 80,2% micro agregado oculta una varianza enorme; no debe asumirse un rendimiento uniforme.
-- Solo ingles. Textos en otros idiomas no estan soportados y pueden producir clasificaciones erroneas.
-- Salida estrictamente binaria "yes"/"no": no identifica que entidad es PII, no la localiza ni la enmascara. No sustituye a un sistema de redaccion o anonimizacion.
-- Riesgo de falsos negativos en dominios no representados en el entrenamiento (ver PIILO), lo que en un filtro de seguridad implica fugas potenciales de datos personales.
-- Riesgo de falsos positivos en textos que contengan cadenas con formato similar a PII (numeros, nombres comunes) sin serlo realmente.
-- Benchmarks limitados a 2.000 filas por conjunto por limitaciones de velocidad en el hardware; el autor indica que planea eliminar el tope, pero los resultados actuales no cubren los conjuntos completos.
-- Licencia GPL-3.0: copyleft fuerte. El uso comercial es posible, pero la distribucion de software derivado obliga a liberar el codigo bajo la misma licencia; conviene revisar implicaciones antes de integrarlo en productos propietarios.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: sin validacion independiente por parte de la comunidad.
-- Repo de 0,0 GB y formato de pesos no documentado: la integracion requiere conocer el artefacto compilado para Hailo-10H, lo que limita la portabilidad a otros entornos.
-- No hay informacion sobre sesgos demograficos, de genero o geograficos en la deteccion de PII; la sensibilidad puede variar segun el origen de los nombres o la estructura de los datos personales.
-- No apto para decisiones de cumplimiento normativo sin supervision humana: la clasificacion binaria no constituye una garantia legal de anonimizacion.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y exige compartir bajo la misma licencia las obras derivadas, lo que limita su adopción en productos comerciales.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que añade fricción a la automatización de pipelines.
+- Solo inglés: no hay soporte multilingüe declarado, por lo que su uso en textos en castellano u otros idiomas no está garantizado.
+- Riesgo de falsos negativos y positivos en la detección de PII: no se publican métricas de precisión o recall, por lo que no puede evaluarse su fiabilidad en producción.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas que podrían dejar pasar datos sensibles.
+- No se documentan sesgos conocidos ni limitaciones de contexto específicas.
+- La falta de benchmarks y de documentación técnica detallada impide validar su comportamiento antes de desplegarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/3p3r/aegis-firewall-pii-text-light
-- Dataset Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
-- Dataset OpenPII 1.5M: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
-- Dataset pii-masking-400k: https://huggingface.co/datasets/ai4privacy/pii-masking-400k
-- Dataset Gretel PII Masking EN v1: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
+- Hugging Face: https://huggingface.co/3p3r/aegis-firewall-pii-text-light
+- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Dataset nvidia/Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
+- Dataset ai4privacy/pii-masking-openpii-1.5m: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
+- Dataset ai4privacy/pii-masking-400k: https://huggingface.co/datasets/ai4privacy/pii-masking-400k
+- Dataset gretelai/gretel-pii-masking-en-v1: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1

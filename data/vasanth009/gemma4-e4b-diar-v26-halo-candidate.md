@@ -2,126 +2,110 @@
 
 ## Resumen
 
-Gemma 4 E4B Overlapping Diarization + ASR (identificador interno `e4b_halo_v26`, checkpoint `v26_s35_sc100`) es un ajuste fino del modelo multimodal google/gemma-4-E4B-it orientado a dos tareas conjuntas de audio: reconocimiento automatico del habla (ASR) y diarizacion de hablantes, incluyendo solapamiento de voces. Lo desarrolla el usuario vasanth009 (equipo liderado por @vasanthsreeram) en el marco de la competicion White Circle Halo, en la pista `ft-gemma`, sobre la imagen de contenedor `public.ecr.aws/whitecircle/halo:hopper-1.3.0`.
+`gemma4-e4b-diar-v26-halo-candidate` es un ajuste fino de `google/gemma-4-E4B-it` desarrollado por el usuario de Hugging Face vasanth009 dentro del marco White Circle Halo (versión 1.3.0, rol `ft-gemma`). El modelo está especializado en diarización de hablantes con solapamiento y transcripción con marcas de tiempo en una sola pasada, sin depender de VAD, diarizador ni separador de forma de onda externos. Su salida sigue un formato estricto de anclas temporales monotónicas (`@SS.s <spkN> texto`) con TrueCase y puntuación.
 
-El modelo parte de la arquitectura Gemma 4 de Google (transformer multimodal con entrada de audio) y anade un entrenamiento supervisado (SFT) distribuido con FSDP2 sobre 4 GPU H200, seguido de una fase de RLVR (aprendizaje por refuerzo con verificacion) de 60 pasos centrada en la tasa de error de diarizacion (DER), el cpWER y la prevencion de bucles. El resultado es un modelo que transcribe audio y etiqueta quien habla en cada segmento, con capacidad declarada de manejar solapamientos y clips de mas de 30 segundos.
+Parte de la familia Gemma 4, con una arquitectura multimodal any-to-any (texto, imagen y audio) y un tamaño de pesos de aproximadamente 7.941.100.874 parámetros según los metadatos del Hub; la model card declara 4.5B efectivos y 8.0B incluyendo embeddings. Se distribuye bajo licencia Apache 2.0 en formato safetensors para la librería transformers, con un tamaño de repositorio de 15.9 GB.
 
-Es relevante porque aborda una tarea practica dificil (diarizacion con solapamiento) sobre un modelo base abierto de Google, con una licencia Gemma que permite uso comercial bajo condiciones, y porque publica una scorecard detallada con metricas de DER, cpWER y tasas de alucinacion. El repositorio ocupa 15,9 GB y los pesos suman 7.941.100.874 parametros totales.
+Su relevancia actual radica en que aborda un problema clásico de los pipelines de ASR en producción, la separación de hablantes solapados con marcas de tiempo coherentes, mediante un modelo único en lugar de una cadena de componentes. La model card reporta además que el ajuste no degrada el razonamiento general del modelo base, con una mejora declarada en GSM8K de 36.0% a 80.0%.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Gemma 4 (base google/gemma-4-E4B-it), ajustado para ASR y diarizacion |
-| Parametros totales | 7.941.100.874 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (la model card no especifica idiomas) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors |
+| Arquitectura | Multimodal any-to-any basada en Gemma 4 (detalle de capas y atención no disponible) |
+| Parametros totales | 7.941.100.874 (metadatos del Hub); la model card declara 4.5B efectivos y 8.0B con embeddings |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo se publican pesos safetensors) |
+| Idiomas soportados | No disponible en metadatos; la model card menciona ASR con acentos de Singapur y globales, y evaluaciones en inglés (FLEURS-en, Earnings-22) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Gemma 4 E4B instruct de Google, un transformer multimodal con capacidad de procesar audio, y se especializa mediante ajuste fino para producir transcripciones con atribucion de hablante. El entrenamiento se realizo en dos etapas documentadas en la model card. La etapa 1 consistio en SFT con FSDP2 sobre 4 GPU H200 usando Halo 1.3.0 y la variable `HALO_WRAPPER_FLCE=1`, partiendo de un dataset de 138.105 filas sin fuga de datos (`vasanth009/halo-gemma4-e4b-v24-mega-train`). La etapa 2 fue un RLVR de 60 pasos con un regimen dual que combina DER, cpWER y una penalizacion anti-bucle, sobre el banco `vasanth009/halo-gemma4-e4b-v26-rlvr-bank`, dando lugar al checkpoint `v26_s35_sc100`.
+El modelo se construye sobre `google/gemma-4-E4B-it`, un modelo multimodal any-to-any de la familia Gemma 4 con soporte de imagen, texto y audio. El ajuste se realizó íntegramente en White Circle Halo 1.3.0 sobre 4 GPU H200 con FSDP2, activando `HALO_WRAPPER_FLCE=1`, lo que según la model card aporta un +55.1% de rendimiento y una reducción de 23.7 GB de VRAM. Tras el ajuste supervisado se aplicó un RLVR de 35 pasos con doble régimen (DER y anti-bucle) y una restricción denominada Frozen Fortress que congela los tensores del modelo base para evitar olvido catastrófico (se reportan 0 de 790 tensores derivados).
 
-La innovacion tecnica destacable es el uso de RLVR especifico para diarizacion, con verificacion automatica de metricas (DER, cpWER, conteo de hablantes) y un mecanismo anti-bucle que, segun la scorecard, mantiene `0/790` de deriva en el conjunto Frozen Fortress. Tambien se reporta una tasa de alucinacion del 2,0 % y un 100 % de rechazo ante silencio, lo que sugiere un entrenamiento orientado a evitar transcripciones inventadas en tramos sin voz.
+La innovación técnica principal es la generación de marcas de tiempo estrictamente monotónicas hacia adelante (`monotonic_ts`), que evita saltos hacia atrás en el tiempo y reduce los bucles de repetición al 2.0%, permitiendo reconstruir intervalos de hablantes solapados. El modelo produce TrueCase y puntuación, y rechaza silencios con la etiqueta `[NO_SPEECH]`. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) con transcripcion de audio.
-- Diarizacion de hablantes, incluyendo escenarios de solapamiento de voces.
-- Conteo de hablantes por clip (exact speaker count accuracy reportada).
-- Manejo de clips largos (se reporta `long_gt30s_cnt_acc_pct` de 60,0 %).
-- Rechazo de silencio (silence refusal del 100 % en el benchmark RealWorld-Bench-100).
-- Formato de salida con mayusculas y puntuacion (truecase/punctuation del 100 % en el mismo benchmark).
-- Razonamiento aritmetico basico: la scorecard incluye GSM8K con 80 % de acierto en 50 preguntas, lo que indica que el ajuste no destruye por completo las capacidades del modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; la model card no detalla idiomas.
-- Capacidades de vision o audio adicionales: no disponible mas alla del audio descrito.
+- Reconocimiento automático de voz (ASR) con transcripción con marcas de tiempo en formato `@SS.s <spkN> texto`.
+- Diarización de hablantes en una sola pasada, incluido solapamiento de varios hablantes simultáneos.
+- Marcas de tiempo monotónicas hacia adelante que evitan bucles de repetición.
+- TrueCase y puntuación en la salida, con rechazo explícito de silencios (`[NO_SPEECH]`).
+- Capacidad multimodal any-to-any: entrada de audio, imagen y texto.
+- Buen rendimiento declarado en acentos de Singapur y globales, y en hablantes lejanos con bajo volumen.
+- Razonamiento general preservado y mejorado (GSM8K declarado en 80.0%).
+- No se documenta en la información disponible soporte de tool calling, function calling ni uso como agente multi-paso.
 
 ## Casos de uso
 
-- Transcripcion de reuniones con atribucion de hablante: el modelo genera texto y etiqueta quien habla en cada segmento, adecuado para actas automaticas donde se necesita separar intervenciones y manejar solapamientos.
-- Analisis de llamadas de atencion al cliente: permite transcribir y separar agente y cliente en conversaciones grabadas, util para control de calidad y extraccion de metricas por interlocutor.
-- Subtitulado de contenido audiovisual con multiples locutores: la salida con mayusculas y puntuacion (100 % en el benchmark reportado) reduce el postprocesado necesario para publicar subtitulos.
-- Investigacion en diarizacion: sirve como punto de partida o baseline reproducible para experimentos de DER y cpWER, dado que la model card publica la scorecard completa y los conjuntos de entrenamiento.
-- Procesado de entrevistas y podcasts: el soporte de clips de mas de 30 segundos y el rechazo de silencio lo hacen util para material largo con pausas y turnos de palabra.
-- Generacion de datasets etiquetados: puede usarse para preanotar audio con hablantes y transcripcion antes de una revision humana, acelerando la creacion de corpus de diarizacion.
-- Moderacion y analisis de audio en entornos con ruido: la scorecard reporta `quiet_far_spk_recall_pct` de 35,62 %, lo que orienta su uso a escenarios donde los hablantes lejanos no son criticos o se combinan con otra senal.
+- Transcripción de reuniones con solapamiento: el modelo separa hablantes que hablan a la vez y produce marcas de tiempo monotónicas, lo que permite generar actas con atribución de intervenciones sin un pipeline externo de diarización.
+- Subtitulado y transcripción de contenido audiovisual: la salida TrueCase con puntuación y anclas temporales se puede volcar directamente a formatos de subtítulos, reduciendo el postprocesado.
+- Análisis de llamadas de atención al cliente: al transcribir y separar agente y cliente en una sola pasada, facilita la evaluación de calidad y el cumplimiento sin montar VAD ni diarizador aparte.
+- Investigación en reconocimiento de hablante y solapamiento: el modelo sirve como referencia para experimentos de diarización con solapamiento, dado que la model card publica métricas DER y cpWER comparables.
+- Procesado de audio de campo (far-field): el modelo declara buena recuperación de hablantes lejanos con bajo volumen, útil en grabaciones de sala, aulas o entrevistas con micrófonos lejanos.
+- Transcripción multilingüe con acentos: con rendimiento declarado en acentos de Singapur y globales, es adecuado para ASR en entornos con diversidad de acentos en inglés.
+- Evaluación de modelos de audio en competición: al estar etiquetado para White Circle Halo (`ft-gemma`), sirve como punto de partida reproducible para participantes que quieran comparar o continuar el ajuste.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del autor:
+La model card publica los siguientes resultados (menor es mejor para cpWER, WER y DER; mayor es mejor para recuento de hablantes, recall y GSM8K):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| Halo-300 (3 semillas, rp=1.05) | cpWER (%) | 55,38 (std 0,45) |
-| Halo-300 | Word accuracy (%) | 44,62 |
-| Halo-300 | tcpWER (%) | 55,71 |
-| Halo-300 | DER (%) | 45,55 (std 0,22) |
-| Halo-300 | Count accuracy (%) | 41,0 |
-| RealWorld-Bench-100 | Whisper-agnostic WER (%) | 44,33 |
-| RealWorld-Bench-100 | Whisper cpWER (%) | 49,82 |
-| RealWorld-Bench-100 | Speaker attribution gap (%) | 5,49 |
-| RealWorld-Bench-100 | Quiet far speaker recall (%) | 35,62 |
-| RealWorld-Bench-100 | DER (%) | 28,25 |
-| RealWorld-Bench-100 | Miss (%) | 18,19 |
-| RealWorld-Bench-100 | False alarm (%) | 3,36 |
-| RealWorld-Bench-100 | Confusion (%) | 6,69 |
-| RealWorld-Bench-100 | Exact speaker count accuracy (%) | 71,0 |
-| RealWorld-Bench-100 | Hallucination rate (%) | 2,0 |
-| RealWorld-Bench-100 | Truecase/punctuation (%) | 100,0 |
-| RealWorld-Bench-100 | Silence refusal (%) | 100,0 |
-| RealWorld-Bench-100 | Long >30 s count accuracy (%) | 60,0 |
-| RealWorld-Bench-100 | RTF medio | 0,0564 |
-| RealWorld-Bench-100 | Tiempo total (100 clips) | 82,7 s |
-| Audio Lab-11 | cpWER (%) | 72,72 |
-| Audio Lab-11 | DER (%) | 46,27 |
-| Audio Lab-11 | Count accuracy (%) | 36,4 |
-| GSM8K (n=50) | Accuracy (%) | 80,0 |
-| GSM8K (n=50) | Tiempo total | 36,3 s |
+| Benchmark | Base Gemma 4 E4B | Ours E4B (v26) | Ours E2B (v17i) | 30B Nemotron 3.5 + Diar | Cohere 2.0 + Pyannote |
+|---|---|---|---|---|---|
+| RWB-100 Whisper-norm cpWER ↓ | — | 49.82% | 58.61% | 40.90% | 43.89% |
+| RWB-100 DER ↓ | — | 28.25% | — | 25.02% | 33.48% |
+| RWB-100 Exact Speaker Count ↑ | — | 71.0% | — | 69.0% | 69.0% |
+| Quiet Far-Speaker Recall ↑ | — | 35.62% | — | 28.90% | 34.40% |
+| TrueCase & Punct. / Silence Refusal ↑ | — | 100% / 100% | 5.3% / 100% | 100% / — | 100% / — |
+| VoxConverse DER ↓ (n=50) | — | 30.43% | 31.10% | — | — (Precision-3: 33.3%) |
+| FLEURS-en Whisper-norm WER ↓ (n=100) | — | 6.84% | 9.01% | — | — |
+| Earnings-22 Whisper-norm WER ↓ (n=100) | — | 13.08% | 16.39% | — | — |
+| Halo-300 cpWER ↓ | — | 55.38% (±0.45) | 51.92% | 59.05% | 70.40% |
+| Halo-300 DER ↓ | — | 45.55% (±0.22) | 36.17% | 63.14% | 56.21% |
+| Halo-300 Exact Speaker Count ↑ | — | 41.00% | 46.78% | 34.00% | 29.00% |
+| GSM8K Accuracy ↑ (n=50) | 36.0% | 80.0% | 64.0% | — | — |
 
-No se proporcionan comparaciones directas con otros modelos en la informacion disponible.
+Los datos proceden de la model card del autor y no han sido verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 7,94 mil millones de parametros, en FP16 se necesitan aproximadamente 16 GB solo para pesos, mas overhead de activaciones y del codificador de audio; en cuantizacion de 8 bits rondaria 8-9 GB y en 4 bits unos 5-6 GB, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: el entrenamiento se realizo en 4 GPU H200; para inferencia se puede usar una A100 (40/80 GB) o H100 para FP16 sin problemas de memoria, y una RTX 4090 (24 GB) para FP16 con margen ajustado.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en FP16 con batch pequeno, y en GPUs de 12-16 GB solo mediante cuantizacion no documentada por el autor.
-- Opciones de despliegue: al ser pesos safetensors de un modelo Gemma 4, es compatible con frameworks que soporten esa familia (vLLM, TGI, transformers), aunque la model card no confirma integraciones especificas. No se documenta soporte en llama.cpp u Ollama.
-- Latencia y throughput: la scorecard reporta un RTF medio de 0,0564 y 82,7 s para 100 clips en RealWorld-Bench-100, lo que indica inferencia mas rapida que tiempo real en el hardware usado, aunque no se especifica la GPU de evaluacion.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 7.941.100.874 parámetros en safetensors (15.9 GB de repositorio), la inferencia en precisión completa o bf16 requiere aproximadamente 16 GB solo para pesos, más memoria para activaciones y KV cache; las cuantizaciones no están documentadas.
+- GPU recomendadas: el autor entrenó con 4 GPU H200. Para inferencia no se especifican GPU concretas.
+- Cabe en GPU de consumo: no confirmado en la información disponible; por tamaño de pesos, una GPU de 24 GB (por ejemplo RTX 4090) podría alojar los pesos en bf16, pero no se documenta ni se garantiza.
+- Opciones de despliegue: transformers (librería declarada). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 E4B Diarization + ASR (este) | 7,94 B | no disponible | ASR + diarizacion con solapamiento | gemma | Hugging Face (repo de 15,9 GB) |
-| google/gemma-4-E4B-it | no disponible | no disponible | Modelo base multimodal instruct | gemma | Hugging Face |
-| Whisper large-v3 | no disponible en esta ficha | no disponible | ASR (sin diarizacion nativa) | MIT | Hugging Face |
-| pyannote/speaker-diarization | no disponible en esta ficha | no disponible | Diarizacion (sin ASR) | condiciones del autor | Hugging Face |
+| Gemma 4 E4B v26 (este modelo) | 7.94B (metadatos); 4.5B efectivos | No disponible | RWB-100 DER 28.25%; VoxConverse DER 30.43%; GSM8K 80.0% | Apache 2.0 | Hugging Face, safetensors |
+| Gemma 4 E2B v17i (hermana) | 2.3B (5.1B con embeddings) | No disponible | RWB-100 cpWER 58.61%; Halo-300 DER 36.17% | Apache 2.0 | Hugging Face |
+| 30B Nemotron 3.5 + Diar | 30B | No disponible | RWB-100 cpWER 40.90%; DER 25.02% | No disponible | No disponible |
+| Cohere 2.0 + Pyannote | No disponible | No disponible | RWB-100 cpWER 43.89%; DER 33.48% | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos publicados en la informacion proporcionada para establecer una comparacion cuantitativa con estos modelos.
+La comparativa se basa en las cifras publicadas por el autor en la model card; las alternativas no están verificadas de forma independiente.
 
 ## Limitaciones y advertencias
 
-- El DER reportado es alto en algunos conjuntos: 45,55 % en Halo-300 y 46,27 % en Audio Lab-11, lo que indica un rendimiento limitado en escenarios dificiles.
-- El cpWER en Audio Lab-11 alcanza el 72,72 %, lo que refleja errores importantes de transcripcion en ese conjunto.
-- La precision de conteo de hablantes es baja en Halo-300 (41,0 %) y Audio Lab-11 (36,4 %), aunque sube al 71,0 % en RealWorld-Bench-100.
-- El recall de hablantes lejanos y silenciosos es del 35,62 %, por lo que voces debiles pueden perderse.
-- Tasa de alucinacion del 2,0 % reportada; aun asi, existe riesgo de transcripciones inventadas en audio ruidoso.
-- No se documentan idiomas soportados ni sesgos conocidos; se desconoce el comportamiento fuera del ingles o de los dominios de evaluacion.
-- La licencia Gemma impone condiciones de uso comercial (terminos de Google) y restricciones de redistribucion; debe revisarse antes de produccion.
-- El modelo se publica como candidato de competicion (`halo-candidate`), con 0 descargas y sin validacion externa, por lo que no debe tratarse como un release estable.
-- No se documentan cuantizaciones oficiales ni soporte en herramientas de inferencia populares, lo que anade trabajo de integracion.
-- El contexto maximo de audio no se especifica; el rendimiento en clips muy largos mas alla de 30 s es limitado (60 % de acierto de conteo).
+- Los benchmarks provienen únicamente de la model card del autor y no cuentan con validación independiente.
+- La longitud de contexto, los tipos de cuantización y los idiomas soportados no están documentados en los metadatos ni en la model card.
+- El modelo está etiquetado como candidato (`candidate`) y con solo 31 descargas y 0 likes, lo que sugiere un estado experimental y poca validación comunitaria.
+- El formato de salida (`@SS.s <spkN> texto`, `[NO_SPEECH]`) es específico del proyecto Halo; integrarlo en producción exige un parser dedicado.
+- Los datos de entrenamiento y su composición no se detallan, por lo que no se puede evaluar el riesgo de sesgos de dominio o de acentos no cubiertos.
+- Aunque la licencia es Apache 2.0, el modelo base `google/gemma-4-E4B-it` puede imponer condiciones adicionales que conviene revisar antes de un uso comercial.
+- La model card menciona etiquetas think para el razonamiento interno; no se documenta cómo afectan al formato de salida en producción.
+- El rendimiento en hablantes solapados en Halo-300 (DER 45.55%, recuento exacto 41.00%) es notablemente inferior al de la hermana E2B en ese escenario, por lo que la elección de tamaño debe ajustarse al caso de uso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vasanth009/gemma4-e4b-diar-v26-halo-candidate
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Dataset de entrenamiento SFT: https://huggingface.co/datasets/vasanth009/halo-gemma4-e4b-v24-mega-train (referenciado en la model card)
-- Banco RLVR: https://huggingface.co/datasets/vasanth009/halo-gemma4-e4b-v26-rlvr-bank (referenciado en la model card)
-- Imagen de competicion: public.ecr.aws/whitecircle/halo:hopper-1.3.0
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada.
+- Modelo hermano E2B v17i: https://huggingface.co/vasanth009/gemma4-e2b-diar-halo-champion
+- Demo interactiva (Space): https://huggingface.co/spaces/vasanth009/halo-gemma4-e2b-diarization
+- Repositorio GitHub (rama work, ft-gemma): https://github.com/VasanthSreeram/halo/tree/work
+- Space de optimización de kernels: https://huggingface.co/spaces/vasanth009/halo-opt-gemma-wrapper-flce
+- Dataset de trayectorias de agente: https://huggingface.co/datasets/vasanth009/halo-gemma4-trajectories
+- Perfil del autor: https://github.com/VasanthSreeram

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "KIMMY2323/swaggermouth-glm-5.3-flash-gguf",
+  "slug": "kimmy2323-swaggermouth-glm-5-3-flash-gguf",
+  "author": "KIMMY2323",
+  "url": "https://huggingface.co/KIMMY2323/swaggermouth-glm-5.3-flash-gguf",
+  "created_at": "2026-12-14T23:09:44.000Z",
+  "updated_at": "2026-12-16T21:37:37.000Z",
+  "license": "glm-5.3-license",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 97,
+  "trending_score": 0,
+  "parameters": 320759404382,
+  "parameters_human": "320.76B",
+  "storage_bytes": 199707321472,
+  "storage_human": "199.7 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

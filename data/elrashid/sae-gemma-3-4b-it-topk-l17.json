@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "elrashid/gate-gemma-3-4b-it-l17 - Hugging Face",
-      "url": "https://huggingface.co/elrashid/gate-gemma-3-4b-it-l17",
-      "snippet": "elrashid/gate-gemma-3-4b-it-l17 A SAE safety gate for google/gemma-3-4b-it (multimodal, text tower): logistic regression over sparse-autoencoder features of the layer-17 residual stream, scoring P (harmful) from the prompt before generation. Part of The Refusal Slope (MSc thesis, BUiD). Companion SAE: elrashid/sae-gemma-3-4b-it-topk-l17."
-    },
-    {
-      "title": "google/gemma-3-4b-it · Hugging Face",
-      "url": "https://huggingface.co/google/gemma-3-4b-it",
-      "snippet": "Input a message to start chatting with google/gemma-3-4b-it."
-    }
-  ]
+  "sources": []
 }

@@ -2,115 +2,119 @@
 
 ## Resumen
 
-Majorana 1 es una cuantización extrema del modelo multimodal Inkling-2-Mini de Thinking Machines, desarrollada por SyzygyResearch. Comprime los 26.070 millones de parámetros de texto del modelo base desde 18,89 GB hasta 4,89 GB (variante 1S, a 1,5 bits por peso) o 5,59 GB (variante por defecto, a 1,716 bits por peso), manteniendo la torre de visión y el drafter MTP sin modificar. Está pensada para ejecutar un modelo de escala 26B en hardware de consumo, algo imposible con los pesos originales en BF16.
+Majorana 1 es una cuantización extrema del modelo multimodal Inkling-2-Mini de Thinking Machines, publicada por SyzygyResearch. Comprime los 26,07 mil millones de parámetros de texto del modelo base desde 18,89 GB en BF16 hasta 4,89 GB (variante 1S, 1,5 bits por peso) o 5,59 GB (variante por defecto, 1,716 bits por peso), lo que supone una reducción de en torno al 70-74 % del espacio ocupado por los pesos de texto.
 
-El modelo es relevante porque demuestra que la cuantización agresiva por debajo de 2 bits por peso puede conservar casi íntegramente las capacidades del modelo original: según los datos del autor, la retención media sobre 14 benchmarks es del 99,9%, con una media en tareas agénticas del 102,6% (es decir, ligeramente superior al original en DeepSWE v1.1 y AIME 2025). Esto lo sitúa como una opción práctica para despliegues en GPU de consumo o entornos con VRAM limitada.
+El modelo mantiene la arquitectura Mixture-of-Experts del original, así como la torre de visión y el drafter MTP (multi-token prediction) sin modificar, y se distribuye en dos formatos: pesos empaquetados para decodificar en vLLM y ficheros GGUF para ejecutar con llama.cpp-mach. La propuesta central es la "densidad de inteligencia": Majorana 1S alcanza 17,27 puntos por GB en cuatro benchmarks compartidos y 17,74 puntos por GB en los 11 benchmarks de EvalScope, con una retención media del 99,5 % (Majorana 1) y del 96,9 % (Majorana 1S) respecto al modelo base.
 
-La arquitectura subyacente es un mixture-of-experts (MoE) multimodal con capacidad de procesamiento de imagen y texto, heredada de Inkling-2-Mini. La licencia Apache 2.0 facilita el uso comercial, y el ecosistema incluye pesos empaquetados para vLLM y un fork propio de llama.cpp (llama.cpp-mach) capaz de decodificar directamente los códigos comprimidos.
+Su relevancia radica en que permite desplegar un modelo de 26B parámetros con capacidades de agente, razonamiento y visión en hardware muy limitado, con pérdidas de rendimiento mínimas en la mayoría de tareas. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) multimodal, basada en Inkling-2-Mini |
-| Parametros totales | 26,07 mil millones (parámetros de texto) |
+| Arquitectura | Transformer Mixture-of-Experts (hereda la de Inkling-2-Mini) con torre de visión y drafter MTP |
+| Parametros totales | 26,07 mil millones (parámetros de texto del modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (valor usado en los ejemplos de ejecución del autor); máximo no especificado |
-| Tipos de cuantizacion | 1,5 bits por peso (Majorana 1S) y 1,716 bits por peso (Majorana 1 por defecto) |
+| Longitud de contexto | no disponible (en DeepSWE v1.1 se usó una ventana de 512K tokens) |
+| Tipos de cuantizacion | 1,5 bits/peso (Majorana 1S) y 1,716 bits/peso (Majorana 1, por defecto) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors empaquetados (para vLLM) y GGUF (para llama.cpp-mach) |
+| Formato de pesos | Pesos empaquetados para vLLM y GGUF para llama.cpp-mach |
 
 ## Arquitectura y entrenamiento
 
-Majorana 1 no es un modelo entrenado desde cero, sino una cuantización del modelo base thinkingmachines/Inkling-2-Mini, que es un mixture-of-experts multimodal (image-text-to-text). El proceso de cuantización comprime únicamente los parámetros de texto, dejando intactas la torre de visión y el drafter MTP (multi-token prediction) del modelo original, que se copian sin cambios en el decodificador. Los pesos resultantes se empaquetan en dos variantes: 1,5 bits por peso (4,89 GB) y 1,716 bits por peso (5,59 GB).
+Majorana 1 no es un modelo entrenado desde cero, sino una cuantización post-entrenamiento de Inkling-2-Mini. Conserva la arquitectura Mixture-of-Experts del base y aplica una compresión agresiva de los pesos de texto hasta 1,5-1,716 bits por peso, reduciendo el tamaño de 18,89 GB a 4,89 GB o 5,59 GB. La torre de visión y el drafter MTP se copian sin cambios desde el modelo original, de modo que las capacidades multimodales y de decodificación especulativa se preservan íntegras.
 
-El autor no detalla en la información disponible el dataset de entrenamiento ni si hubo fases de RLHF o DPO, ya que se trata de una compresión de un modelo preexistente. La innovación técnica principal es el formato de pesos empaquetados que vLLM puede decodificar, junto con un fork específico de llama.cpp (llama.cpp-mach) que ejecuta el modelo directamente desde sus códigos comprimidos, algo que el llama.cpp principal no puede hacer. Además, se conserva la posibilidad de usar decodificación especulativa con el drafter DSpark oficial de Inkling-2-Mini.
+El proceso de cuantización se realizó con ModelOpt (etiqueta `modelopt` en el repositorio). No se dispone de información sobre el dataset de calibración, el número de tokens empleados ni si hubo ajuste posterior. La evaluación publicada se ejecutó con la imagen `vllm/vllm-openai:inkling-2-mini`, temperatura 1,0 y decodificación especulativa desactivada, lo que sugiere que el pipeline de inferencia está optimizado para vLLM.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, con retención casi total en benchmarks como MMLU-Redux (98,4%) y MuSR (95,5%).
-- Razonamiento matemático de alto nivel: AIME 2025 con retención del 101,3% y MATH-500 con retención del 100%.
-- Generación de código: HumanEval+ (100,6% de retención) y MBPP+ (100%).
-- Capacidades agénticas y de uso de terminal: Terminal-Bench 2.1 (97,2% de retención) y AutomationBench (94,5%).
-- Tool calling y function calling: BFCL v3 con retención del 100%.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), gracias a la torre de visión heredada.
-- Seguimiento de instrucciones: IFEval (98,0%) e IFBench (97,3%).
-- Soporte de decodificación especulativa mediante el drafter MTP/DSpark del modelo base.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto y razonamiento de nivel alto: mantiene el 98,4-101,3 % del rendimiento del base en MMLU-Redux, AIME 2025 y AIME 2026.
+- Programación: HumanEval+ (94,51), MBPP+ (96,56-97,09) y MATH-500 (98,20-98,40) prácticamente idénticos al modelo original.
+- Matemáticas: GSM8K en torno al 94-96 % y AIME con retención superior al 97 %.
+- Capacidades multimodales: pipeline `image-text-to-text`, con torre de visión heredada sin cambios.
+- Soporte de tool calling y function calling: BFCL v3 con retención del 98,1-100 %.
+- Uso como agente: Terminal-Bench 2.1, AutomationBench 1.0.6 y DeepSWE v1.1, con retenciones del 88-116 % según la variante y el agente.
+- Seguimiento de instrucciones: IFEval (96,4-98,0 % de retención) e IFBench (97,3-98,6 %).
+- Razonamiento multi-paso: MuSR con retención del 95,5-96,1 %.
+- Decodificación especulativa mediante el drafter MTP heredado del base.
 
 ## Casos de uso
 
-- Despliegue de un modelo de 26B en GPU de consumo: con 4,89 GB de pesos empaquetados, Majorana 1S cabe en tarjetas con 8-12 GB de VRAM, permitiendo razonamiento de escala grande en estaciones de trabajo locales.
-- Asistencia de codificación en producción: la retención del 100,6% en HumanEval+ y del 100% en MBPP+ lo hace adecuado para integrarse en pipelines de CI/CD y revisión de código, con tool calling verificado en BFCL v3.
-- Agentes autónomos de terminal: los resultados en Terminal-Bench 2.1 (76,11 frente a 78,33 del original) lo hacen viable para tareas de automatización de sistemas y ejecución de comandos en entornos controlados.
-- Automatización de flujos de trabajo empresariales: AutomationBench 1.0.6 con 55,67 puntos permite orquestar tareas de múltiples pasos en dominios diversos.
-- Razonamiento matemático y educativo: AIME 2025 con 95,83 puntos y MATH-500 con 98,20 lo sitúan como opción para tutores automáticos y verificación de problemas.
-- Procesamiento de documentos con imagen y texto: la torre de visión intacta permite extracción de información de capturas, formularios o gráficos combinada con razonamiento textual.
-- Servicio de API compatible con OpenAI: el fork llama.cpp-mach incluye llama-server con plantilla Jinja, lo que facilita sustituir endpoints existentes sin reescribir clientes.
+- Despliegue en GPU de consumo: con 4,89-5,59 GB de pesos, el modelo cabe en tarjetas de 8-12 GB de VRAM, permitiendo ejecutar un 26B MoE con visión y capacidades de agente en equipos domésticos o estaciones de trabajo modestas.
+- Agentes de automatización de terminal: Terminal-Bench 2.1 y AutomationBench 1.0.6 muestran retenciones del 88-94 %, por lo que puede emplearse en agentes que ejecutan comandos, editan ficheros y completan flujos de varias decenas de pasos.
+- Asistentes de programación integrados en CI/CD: HumanEval+ y MBPP+ se mantienen por encima del 94 %, y el soporte de tool calling (BFCL v3) permite integrarlo en pipelines que generan parches, revisan código o ejecutan pruebas.
+- Atención al cliente multimodal: el pipeline image-text-to-text permite procesar capturas, documentos escaneados o imágenes junto con texto en conversaciones multi-turno.
+- Razonamiento matemático en entornos con recursos limitados: AIME 2025 y MATH-500 mantienen retenciones del 99-101 %, adecuado para tutores o verificadores de ejercicios desplegados en servidores pequeños.
+- Evaluación e investigación sobre cuantización extrema: sirve como referencia reproducible para estudiar el impacto de 1,5 bits por peso en modelos MoE, con 11 benchmarks de EvalScope y métricas de retención publicadas.
+- Prototipado rápido con llama.cpp: la disponibilidad de GGUF (5,01-5,71 GB) permite probar el modelo en portátiles o CPU antes de pasar a un despliegue con vLLM.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor para la variante de 1,716 bits por peso, comparados con Inkling-2-Mini original ejecutado en el mismo harness:
+Cada columna de Majorana muestra la puntuación y, entre paréntesis, la retención respecto a Inkling-2-Mini.
 
-| Benchmark | Tareas | Majorana 1 | Original | Retención |
+| Benchmark | Tareas | Inkling-2-Mini | Majorana 1 | Majorana 1S |
 |---|---:|---:|---:|---:|
-| DeepSWE v1.1 | 107 | 46,73 | 40,19 | 116,3% |
-| Terminal-Bench 2.1 | 60 x 3 | 76,11 | 78,33 | 97,2% |
-| AutomationBench 1.0.6 | 600 | 55,67 | 58,92 | 94,5% |
-| AIME 2025 | 30 x 8 | 95,83 | 94,58 | 101,3% |
-| HumanEval+ | 164 | 94,51 | 93,90 | 100,6% |
-| GSM8K | 1.319 | 95,68 | 95,22 | 100,5% |
-| MATH-500 | 500 | 98,20 | 98,20 | 100,0% |
-| MBPP+ | 378 | 96,56 | 96,56 | 100,0% |
-| BFCL v3 | 4.441 | 67,01 | 67,01 | 100,0% |
-| AIME 2026 | 30 x 8 | 95,00 | 96,25 | 98,7% |
-| MMLU-Redux | 5.700 | 89,44 | 90,93 | 98,4% |
-| IFEval | 541 | 91,13 | 92,98 | 98,0% |
-| IFBench | 300 | 71,67 | 73,67 | 97,3% |
-| MuSR | 756 | 64,95 | 67,99 | 95,5% |
-| Media core (11 EvalScope) | | | | 99,1% |
-| Media agéntica (3 suites) | | | | 102,6% |
-| Media global (14 benchmarks) | | | | 99,9% |
+| DeepSWE v1.1 (Claude Code) | 107 | 40,19 | 46,73 (116,3 %) | — |
+| DeepSWE v1.1 (mini-swe-agent) | 109 | 39,45 | — | 35,78 (90,7 %) |
+| Terminal-Bench 2.1 | 72 × 3 | 68,06 | 62,96 (92,5 %) | 60,19 (88,4 %) |
+| AutomationBench 1.0.6 | 600 | 58,92 | 55,67 (94,5 %) | 55,31 (93,9 %) |
+| AIME 2025 | 30 × 8 | 94,58 | 95,83 (101,3 %) | 93,75 (99,1 %) |
+| HumanEval+ | 164 | 93,90 | 94,51 (100,6 %) | 94,51 (100,6 %) |
+| GSM8K | 1.319 | 95,22 | 95,68 (100,5 %) | 94,39 (99,1 %) |
+| MATH-500 | 500 | 98,20 | 98,20 (100,0 %) | 98,40 (100,2 %) |
+| MBPP+ | 378 | 96,56 | 96,56 (100,0 %) | 97,09 (100,5 %) |
+| BFCL v3 | 4.441 | 67,01 | 67,01 (100,0 %) | 65,73 (98,1 %) |
+| AIME 2026 | 30 × 8 | 96,25 | 95,00 (98,7 %) | 93,75 (97,4 %) |
+| MMLU-Redux | 5.700 | 90,93 | 89,44 (98,4 %) | 88,60 (97,4 %) |
+| IFEval | 541 | 92,98 | 91,13 (98,0 %) | 89,65 (96,4 %) |
+| IFBench | 300 | 73,67 | 71,67 (97,3 %) | 72,67 (98,6 %) |
+| MuSR | 756 | 67,99 | 64,95 (95,5 %) | 65,34 (96,1 %) |
+| Media EvalScope (11) | — | — | 99,1 % | 98,5 % |
+| Media agente (3) | — | — | 101,1 % | 91,0 % |
+| Media global (14) | — | — | 99,5 % | 96,9 % |
 
-Todas las pruebas se ejecutaron con vllm/vllm-openai:inkling-2-mini sin decodificación especulativa y temperatura 1,0. El autor advierte que las columnas deben compararse entre sí y no con puntuaciones publicadas bajo otros agentes o límites de contexto.
+Condiciones de evaluación: DeepSWE v1.1 con ventana de 512K tokens; Majorana 1 con Claude Code, caché KV en BF16 y límite de 90 minutos; Majorana 1S con mini-swe-agent 2.4.6 y límites variables. Terminal-Bench 2.1 con Terminus 2, tres ensayos por tarea y cuatro horas por ensayo. EvalScope con ocho muestras por problema de AIME. Temperatura 1,0 y decodificación especulativa desactivada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5-6 GB para los pesos de texto en las variantes 1,5 y 1,716 bits, más el coste del contexto KV y de la torre de visión. El tamaño del repositorio es de 16 GB, pero los pesos empaquetados de texto son de 4,89-5,59 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para la variante 1S; se recomienda 12 GB o más para contexto largo y visión. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores, dado el reducido tamaño de los pesos.
-- Opciones de despliegue: vLLM con los pesos empaquetados, y llama.cpp-mach (fork del autor) con el GGUF de 5,71 GB. El llama.cpp principal no puede cargar este modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para pesos: 4,89 GB (Majorana 1S) o 5,59 GB (Majorana 1) en pesos empaquetados; GGUF de 5,01 GB y 5,71 GB.
+- VRAM total estimada: hay que sumar la caché KV y los buffers de activación. Con ventanas de contexto largas (512K tokens en las pruebas de agente) el consumo crece de forma significativa; para contextos moderados, 8-12 GB deberían bastar.
+- GPU recomendadas: en las evaluaciones se mencionan B200 para ejecutar ensayos de agente; el tamaño reducido permite también RTX 4090, RTX 3090, L40S, A100 y H100.
+- GPU de consumo: sí, cabe en tarjetas de 8 GB o más con cuantización 1,5-1,716 bits, siempre que el contexto no sea muy largo.
+- Despliegue: vLLM (imagen `vllm/vllm-openai:inkling-2-mini`) para pesos empaquetados; llama.cpp-mach para GGUF.
+- Latencia y throughput: no disponible. Las pruebas de agente indican hasta 20 ensayos concurrentes por B200 en Majorana 1 y hasta 27 en Majorana 1S, lo que da una idea del paralelismo soportado, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Tamaño de pesos | Notas |
 |---|---|---|---|---|---|
-| Majorana 1 (1,716 bpw) | 26,07B (MoE) | 32K (usado en ejemplos) | Apache 2.0 | Pesos empaquetados + GGUF | Retención del 99,9% frente a Inkling-2-Mini |
-| Majorana 1S (1,5 bpw) | 26,07B (MoE) | 32K (usado en ejemplos) | Apache 2.0 | Pesos empaquetados + GGUF | 4,89 GB, un 12,5% menos que la variante por defecto |
-| Inkling-2-Mini (original) | 26,07B (MoE) | no disponible | no disponible | BF16, 18,89 GB | Modelo base; referencia de los benchmarks |
-| Ternary-Bonsai-2.5-27B | 27B | no disponible | no disponible | GGUF ternario | Citado por el autor en la comparativa de densidad de inteligencia; puntuaciones y tamaños tomados del informe de PrismML |
+| Majorana 1 (1,716 bpw) | 26,07B (texto) | no disponible | Apache 2.0 | 5,59 GB | Cuantización de Inkling-2-Mini; retención media 99,5 % |
+| Majorana 1S (1,5 bpw) | 26,07B (texto) | no disponible | Apache 2.0 | 4,89 GB | Variante más comprimida; retención media 96,9 % |
+| Inkling-2-Mini (BF16) | 26,07B (texto) | no disponible | no disponible | 18,89 GB | Modelo base; referencia de rendimiento |
+| Ternary-Bonsai-2.5-27B | 27B | no disponible | no disponible | no disponible | Citado en el informe de PrismML como comparación de densidad de inteligencia |
 
-No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría más allá de las citadas en la model card.
+La comparación directa con Bonsai 2.5 se limita a cuatro benchmarks compartidos y a la métrica de puntos por GB; no se dispone de una tabla completa de rendimiento de Bonsai en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1,5-1,716 bits por peso puede degradar tareas no cubiertas por los benchmarks publicados; la retención del 99,9% se refiere únicamente a las 14 pruebas reportadas.
-- Ligera pérdida en tareas de seguimiento de instrucciones y conocimiento factual: IFEval 98,0%, MMLU-Redux 98,4% y MuSR 95,5% de retención.
-- El modelo solo es ejecutable con el fork llama.cpp-mach en formato GGUF; el llama.cpp principal no puede cargarlo, lo que limita la portabilidad.
-- Los pesos empaquetados para vLLM requieren el decodificador correspondiente a cada revisión; mezclar revisiones puede romper la carga.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingüe.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Inkling-2-Mini antes de un uso comercial a gran escala.
-- El autor advierte que las comparaciones de benchmarks deben hacerse entre las dos columnas de su tabla y no con puntuaciones externas obtenidas con otros agentes o límites de contexto.
+- La cuantización a 1,5-1,716 bits por peso introduce degradación medible: la retención global cae al 96,9 % en Majorana 1S y al 99,5 % en Majorana 1, con pérdidas más acusadas en tareas de agente (91,0 % de media en Majorana 1S frente a 101,1 % en Majorana 1).
+- El rendimiento en DeepSWE depende fuertemente del agente empleado: Majorana 1 con Claude Code obtiene 46,73, mientras que Majorana 1S con mini-swe-agent obtiene 35,78; no son comparables directamente.
+- No se especifican los idiomas soportados; el modelo hereda los del base, pero no hay confirmación explícita.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni evaluación de seguridad del modelo cuantizado.
+- La torre de visión y el drafter MTP se copian sin cambios del base; cualquier limitación multimodal del original se mantiene.
+- El uso de pesos empaquetados requiere decodificarlos para vLLM y mantener el decodificador junto a los pesos de la revisión correspondiente; mezclar revisiones puede romper la inferencia.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base Inkling-2-Mini, no disponible en la información proporcionada.
+- El repositorio ocupa 10,5 GB porque incluye ambas variantes y artefactos auxiliares; la descarga selectiva por revisión es necesaria para evitar bajar todo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SyzygyResearch/Majorana-1
-- GGUF: https://huggingface.co/SyzygyResearch/Majorana-1-GGUF
-- Fork de llama.cpp: https://github.com/SyzygyResearch/llama.cpp-mach
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Informe de Ternary-Bonsai-2.5-27B citado: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF#benchmarks
-- Revisión 1.5bpw: https://huggingface.co/SyzygyResearch/Majorana-1/tree/1.5bpw
+- Repositorio Hugging Face: https://huggingface.co/SyzygyResearch/Majorana-1
+- Variante 1S (revisión 1.5bpw): https://huggingface.co/SyzygyResearch/Majorana-1/tree/1.5bpw
+- GGUF de Majorana 1: https://huggingface.co/SyzygyResearch/Majorana-1-GGUF/resolve/main/Majorana-1.gguf?download=true
+- GGUF de Majorana 1S: https://huggingface.co/SyzygyResearch/Majorana-1-GGUF/resolve/1.5bpw/Majorana-1-1.5bpw.gguf?download=true
+- Repositorio llama.cpp-mach: https://github.com/SyzygyResearch/llama.cpp-mach
+- Modelo base Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Informe de Bonsai 2.5 (comparación): https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF#benchmarks
+- Gráfica de densidad de inteligencia: https://huggingface.co/SyzygyResearch/Majorana-1/resolve/main/assets/majorana1_intelligence_density.png
+- Gráfica de tamaño frente a rendimiento: https://huggingface.co/SyzygyResearch/Majorana-1/resolve/main/assets/size_vs_performance.png

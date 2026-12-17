@@ -2,110 +2,114 @@
 
 ## Resumen
 
-Nuansa Large es un clasificador de sentimiento de tres clases (negativo, neutro, positivo) para indonesio, desarrollado por el usuario independiente 0xrsydn. Se trata de un fine-tuning del backbone IndoBERT Large (indobenchmark/indobert-large-p1) con 335 millones de parámetros y 24 capas, orientado específicamente a texto informal de redes sociales, reseñas de producto y detección de sarcasmo. Forma parte de la familia Nuansa v1.1, que incluye también un modelo base de 110 millones de parámetros.
+`nuansa-large` es un clasificador de sentimiento en tres clases (`negative`, `neutral`, `positive`) para indonesio, desarrollado por el usuario 0xrsydn y publicado en Hugging Face. Se construye mediante fine-tuning del backbone `indobenchmark/indobert-large-p1` (BERT large, 24 capas, 335 millones de parámetros) y esta disenado especificamente para texto social y de comercio electronico: resenas de producto, quejas corteses, lenguaje coloquial y, de forma destacada, sarcasmo con palabras positivas y significado negativo.
 
-El problema que aborda es la detección de sentimiento en contextos donde los modelos genéricos fallan: reseñas con múltiples cláusulas contradictorias, quejas expresadas con cortesía, y especialmente sarcasmo formulado con palabras positivas (por ejemplo, "qué calidad tan buena, se rompió a los dos días"). Para ello emplea pares mínimos contrafactuales durante el entrenamiento y una separación por margen coseno en el token de clasificación, sin coste adicional en inferencia.
+El modelo forma parte de la familia Nuansa v1.0, que incluye tambien `nuansa-base` (110M) y una configuracion de ensemble 50/50 entre ambos. La innovacion principal es el entrenamiento con pares minimos contrafactuales de sarcasmo y una separacion coseno de `[CLS]` con margen entre pares, sin coste adicional en inferencia. Declara resultados de 0.944 de accuracy en IndoNLU SmSA, 0.933 en NusaX-senti y 0.921 de accuracy por pares en un conjunto de sarcasmo de dominio no visto.
 
-Es relevante porque combina un rendimiento sólido en benchmarks académicos formales (0,944 de accuracy en IndoNLU SmSA) con capacidades específicas de sarcasmo en dominio no visto, un nicho poco cubierto por los modelos indonesios disponibles en Hugging Face. El modelo se distribuye bajo licencia CC BY-SA 4.0 y soporta indonesio, javanés, sondanés e inglés.
+Es relevante porque el indonesio es un idioma con pocos modelos especializados de calidad en clasificacion de sentimiento, y el sarcasmo es un fallo sistematico de los clasificadores basados en palabras clave. El modelo se publica con licencia CC BY-SA 4.0 y con un compromiso declarado de entrenamiento exclusivamente sobre datos publicos academicos y comentarios publicos depurados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT), 24 capas, fine-tuning de IndoBERT Large |
+| Arquitectura | Transformer encoder BERT large (24 capas), fine-tuning de `indobenchmark/indobert-large-p1` |
 | Parametros totales | 335.144.963 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (arquitectura BERT, típicamente 512 tokens) |
-| Tipos de cuantizacion | ONNX disponible; cuantizaciones GGUF/INT8 no documentadas explícitamente |
-| Idiomas soportados | Indonesio (id), javanés (jv), sondanés (su), inglés (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (limitada por el backbone IndoBERT, no declarada en la informacion) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos safetensors y ONNX) |
+| Idiomas soportados | indonesio (id), javanes (jv), sondanes (su), ingles (en) |
 | Licencia | CC BY-SA 4.0 |
 | Formato de pesos | safetensors, ONNX |
+| Tarea | text-classification (sentiment-analysis, sarcasm-detection) |
+| Etiquetas | `negative` (0), `neutral` (1), `positive` (2) |
+| Tamano del repositorio | 3.4 GB |
+| Descargas / likes | 68 descargas, 2 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en IndoBERT Large, un encoder transformer BERT de 24 capas y 335 millones de parámetros preentrenado sobre corpus indonesios. Sobre esta base se aplica un fine-tuning de clasificación con tres etiquetas (negativo, neutro, positivo). La innovación técnica destacada es el uso de pares mínimos contrafactuales de sarcasmo combinados con una separación por margen coseno en el embedding del token de clasificación ([CLS]), lo que permite al modelo distinguir enunciados literalmente positivos pero sarcásticos sin añadir latencia en inferencia.
+El modelo es un encoder BERT large de 24 capas y 335 millones de parametros, inicializado desde `indobenchmark/indobert-large-p1` (licencia MIT) y ajustado para clasificacion de secuencias en tres clases. La cabeza de clasificacion produce las etiquetas `negative`, `neutral` y `positive`.
 
-El entrenamiento se realizó exclusivamente sobre datos públicos: los benchmarks académicos IndoNLU (SmSA), NusaX-senti e IndoLEM Sentiment, junto con un conjunto curado de comentarios públicos de redes sociales y productos (jakisjis/e-commerce-sentiment-bahasa-indonesia). El autor declara una garantía de clean-room: cero datos propietarios de clientes ni texto social redistribuido en bruto. No se especifica el número de tokens de entrenamiento ni si hubo RLHF o DPO (no aplica en un clasificador). El preprocesamiento incluye expansión de emojis Unicode y etiquetas de TikTok.
+El entrenamiento combina conjuntos academicos publicos (IndoNLU SmSA, NusaX-senti, IndoLEM sentiment) con comentarios sociales y de producto depurados en un entorno clean-room. El autor declara que no se emplearon datos propietarios ni texto social redistribuido en bruto. La tecnica diferenciadora es el uso de pares minimos contrafactuales de sarcasmo junto con una separacion coseno con margen sobre el vector `[CLS]` entre los dos miembros de cada par, lo que fuerza al modelo a distinguir una frase literalmente positiva de su version sarcastica sin anadir coste computacional en inferencia. No se indica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO (poco habitual en un encoder de clasificacion).
 
 ## Capacidades
 
-- Clasificación de sentimiento en tres clases (negativo, neutro, positivo) para indonesio formal e informal.
-- Detección de sarcasmo con palabras positivas (deadpan sarcasm) mediante pares contrafactuales.
-- Manejo de reseñas de producto con múltiples cláusulas y sentimiento contrastivo.
-- Detección de quejas corteses y solicitudes de atención al cliente.
-- Comprensión de jerga de redes sociales (TikTok, Instagram) y emojis expandidos.
-- Soporte multilingüe parcial: javanés, sondanés e inglés además del indonesio.
-- No dispone de tool calling, function calling, capacidades de agente ni generación de texto; es un clasificador puro.
-- No dispone de modo thinking, visión ni audio.
+- Clasificacion de sentimiento en tres clases (`negative`, `neutral`, `positive`) sobre texto en indonesio.
+- Deteccion de sarcasmo, incluido sarcasmo deadpan formulado con palabras positivas y sentido negativo.
+- Manejo de resenas de producto con multiples clausulas, quejas corteses y sentimiento contrastivo.
+- Procesamiento de lenguaje coloquial de redes sociales (TikTok, Instagram) y jerga de comercio electronico.
+- Cobertura multilingue declarada para indonesio, javanes, sondanes e ingles.
+- No dispone de generacion de texto, razonamiento generativo, tool calling, function calling, capacidades de agente ni vision: es un clasificador puro.
+- No dispone de modo de razonamiento explicito (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Moderación de reseñas de e-commerce: clasificar automáticamente comentarios de producto en negativo, neutro y positivo, incluyendo casos de sarcasmo donde el texto contiene palabras positivas pero la intención es negativa, gracias al entrenamiento con pares contrafactuales.
-- Atención al cliente en marketplaces: detectar quejas corteses ("mohon dibantu") y enrutarlas a agentes humanos con prioridad, usando la clase negativa como señal de escalado.
-- Análisis de sentimiento en redes sociales indonesias: procesar comentarios de TikTok e Instagram con jerga y emojis, donde el modelo base de 110M es más rápido pero esta variante aporta mayor precisión en textos complejos.
-- Monitorización de reputación de marca: agregar sentimiento sobre menciones públicas en indonesio, javanés y sondanés para paneles de analítica en tiempo casi real.
-- Investigación en PLN de lenguas austronesias: usar el modelo como baseline o componente en estudios de análisis de sentimiento y sarcasmo en indonesio y lenguas regionales.
-- Filtrado previo en pipelines de datos: clasificar grandes volúmenes de comentarios antes de un análisis más costoso (LLM generativo), reduciendo el coste computacional.
-- Detección de sarcasmo en encuestas de satisfacción: identificar respuestas formalmente positivas pero irónicas que sesgarían las métricas de NPS.
+- Moderacion y triaje de resenas en marketplaces: clasificar automaticamente resenas de producto en positivas, neutras y negativas para priorizar las quejas y detectar resenas sarcasticas que un analisis por palabras clave marcaria como positivas.
+- Analisis de satisfaccion de cliente en redes sociales: procesar comentarios de TikTok e Instagram en indonesio coloquial y jerga para medir el sentimiento de marca con un modelo afinado especificamente en ese registro.
+- Enrutado de tickets de atencion al cliente: usar la etiqueta `negative` y la deteccion de sarcasmo para escalar automaticamente quejas corteses o ironicas que de otro modo pasarian desapercibidas.
+- Monitorizacion de reputacion de producto en comercio electronico: agregar el sentimiento de miles de resenas por SKU y detectar patrones de queja recurrente en textos con multiples clausulas.
+- Filtrado previo en pipelines de analitica: como primera etapa de bajo coste que descarta o etiqueta comentarios antes de pasar a un modelo generativo mas caro.
+- Investigacion en PLN para lenguas de Indonesia: como baseline publico y reproducible para experimentos de sentimiento y sarcasmo en indonesio, javanes y sondanes, con pesos en safetensors y ONNX.
+- Procesamiento en CPU o entornos con recursos limitados: al ser un encoder de 335M, puede desplegarse con ONNX Runtime o text-embeddings-inference sin GPU dedicada para volumenes moderados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Datos declarados por el autor en el model-index de la model card (no verificados):
 
-| Tarea | Dataset | Métrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Análisis de sentimiento | IndoNLU SmSA (test) | Accuracy | 0,944 |
-| Análisis de sentimiento | IndoNLU SmSA (test) | Macro F1 | 0,924 |
-| Análisis de sentimiento | NusaX-senti indonesio (test) | Accuracy | 0,933 |
-| Análisis de sentimiento | NusaX-senti indonesio (test) | Macro F1 | 0,927 |
-| Análisis de sentimiento | IndoLEM Sentiment 2-clase (test) | Accuracy | 0,922 |
-| Análisis de sentimiento | IndoLEM Sentiment 2-clase (test) | Macro F1 | 0,906 |
-| Sarcasmo (zero-shot) | E-commerce Sarcasm (n=64) | Negative Recall | 0,5625 |
-| Sarcasmo (zero-shot) | E-commerce Sarcasm (n=64) | F1 | 0,720 |
-| Sarcasmo (pares mínimos) | Unseen-Domain Sarcasm Minimal Pairs (n=101 pares) | Pair Accuracy | 0,921 |
-| Sarcasmo (pares mínimos) | Unseen-Domain Sarcasm Minimal Pairs (n=101 pares) | Literal Positive Recall | 1,000 |
+| Sentiment Analysis | IndoNLU SmSA (test) | Accuracy | 0.944 |
+| Sentiment Analysis | IndoNLU SmSA (test) | Macro F1 | 0.924 |
+| Sentiment Analysis | NusaX-senti indonesio (test) | Accuracy | 0.933 |
+| Sentiment Analysis | NusaX-senti indonesio (test) | Macro F1 | 0.927 |
+| Sentiment Analysis | IndoLEM Sentiment 2-class enmascarado (test) | Accuracy | 0.922 |
+| Sentiment Analysis | IndoLEM Sentiment 2-class enmascarado (test) | Macro F1 | 0.906 |
+| Sarcasm Sentiment Detection | E-commerce Sarcasm zero-shot (n=64) | Negative Recall | 0.5625 |
+| Sarcasm Sentiment Detection | E-commerce Sarcasm zero-shot (n=64) | F1 | 0.720 |
+| Counterfactual Sarcasm Minimal Pairs | Unseen-Domain Sarcasm Minimal Pairs (n=101 pares) | Pair Accuracy | 0.921 |
+| Counterfactual Sarcasm Minimal Pairs | Unseen-Domain Sarcasm Minimal Pairs (n=101 pares) | Literal Positive Recall | 1.000 |
 
-El autor declara además un rendimiento de 0,786 de accuracy y 0,737 de F1 en sarcasmo real recolectado de la web, y de 0,848 / 0,847 en dominio social interno. El ensemble con nuansa-base alcanza 0,836 de accuracy combinada sobre 2.305 comentarios curados.
+La model card menciona ademas, en texto, resultados sobre comentarios reales raspados (0.786 de accuracy y 0.737 de F1 en sarcasmo real; 0.848 / 0.847 en dominio social) y un ensemble con `nuansa-base` que alcanza 83.6% de accuracy combinada sobre 2.305 comentarios, con ECE de 0.0558. Estos datos no aparecen en el model-index estructurado y proceden solo de la descripcion textual del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 1,3 GB solo para pesos (335M × 4 bytes), más overhead de activaciones; en la práctica unos 2-3 GB.
-- En FP16: aproximadamente 670 MB de pesos; en INT8 unos 335 MB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (RTX 3060, RTX 4060, T4). Para lotes grandes, A10G, L4 o A100.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con 4 GB o más; también es viable en CPU para volúmenes moderados.
-- Opciones de despliegue: transformers (pipeline de text-classification), ONNX Runtime (pesos ONNX incluidos), Text Embeddings Inference (tag text-embeddings-inference), endpoints compatibles de Hugging Face. No se documenta soporte explícito para vLLM ni llama.cpp (no es un modelo generativo).
-- Latencia y throughput: no disponibles en la información proporcionada; el modelo base de 110M se declara 3× más rápido, lo que da una referencia relativa.
+- VRAM estimada para inferencia en fp32: aproximadamente 1.3 GB solo de pesos (335M parametros), mas activaciones; en fp16/bf16 alrededor de 0.7 GB de pesos. Con cuantizacion a int8 el peso baja a unos 335 MB, aunque los formatos de cuantizacion disponibles no estan declarados.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para fp16 en lotes pequenos; RTX 3060, RTX 4090, A10, L4, A100 o H100 son suficientes y sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1660, RTX 2060 en adelante) e incluso en CPU.
+- Opciones de despliegue: transformers, ONNX Runtime (hay pesos ONNX en el repositorio), text-embeddings-inference (el modelo esta marcado como endpoints_compatible) y servidores de inferencia compatibles con el pipeline de text-classification de transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor indica que `nuansa-base` (110M) es aproximadamente 3 veces mas pequeno y rapido que `nuansa-large`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | SmSA (Acc) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nuansa-large (este) | 335M | No disponible | 0,944 | CC BY-SA 4.0 | Hugging Face |
-| nuansa-base | 110M | No disponible | No disponible | CC BY-SA 4.0 | Hugging Face |
-| indobenchmark/indobert-large-p1 | 335M | 512 tokens (típico BERT) | No disponible como clasificador de sentimiento | MIT | Hugging Face |
-| IndoBERT base (indobenchmark/indobert-base-p1) | 124M | 512 tokens (típico BERT) | No disponible | MIT | Hugging Face |
+La model card incluye una comparativa parcial frente a `w11wo/indonesian-roberta-base-sentiment-classifier`. Los datos disponibles son:
 
-La comparación directa con alternativas de la misma categoría (clasificadores de sentimiento indonesios) no está disponible en la información proporcionada; los modelos base de IndoBERT no incluyen cabeza de clasificación de sentimiento y requieren fine-tuning.
+| Modelo | Accuracy en mundo real (2.305 comentarios) | Falsas quejas (neutral/pos marcadas como neg) | Sarcasmo deadpan (101 pares no vistos) | Zero-shot `ecomm_sarcasm` (64) |
+|---|---|---|---|---|
+| `0xrsydn/nuansa-large` | no disponible en el fragmento | no disponible en el fragmento | 92.1% (pair accuracy) | 56.2% recall / 0.720 F1 |
+| `w11wo/indonesian-roberta-base-sentiment-classifier` | 56.1% | 49.6% | 36.6% | 31.2% |
+
+No se dispone en la informacion proporcionada de comparativas completas con otros modelos de la misma categoria (por ejemplo, otros clasificadores de sentimiento en indonesio basados en IndoBERT o mBERT). El propio autor menciona en la model card mejoras de +25 a +31 puntos sobre baselines abiertos de Hugging Face en `ecomm_sarcasm` zero-shot, pero sin detallar que baselines concretos.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (campo verified: false en el model-index).
-- El rendimiento en sarcasmo zero-shot en e-commerce es moderado (recall negativo de 0,5625), lo que indica que el sarcasmo fuera de dominio sigue siendo difícil.
-- El conjunto de evaluación de sarcasmo zero-shot es muy pequeño (n=64), por lo que la métrica tiene alta varianza.
-- Es un clasificador de tres clases; no genera texto, no razona de forma abierta y no soporta tool calling ni agentes.
-- La licencia CC BY-SA 4.0 es copyleft: obliga a compartir bajo la misma licencia las obras derivadas, lo que puede ser restrictivo para uso comercial propietario.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos, ironía sutil o dominios muy alejados del entrenamiento.
-- La longitud de contexto no está documentada; al derivar de BERT, probablemente esté limitada a 512 tokens, insuficiente para documentos largos.
-- El soporte de javanés, sondanés e inglés es secundario y no se cuantifica con benchmarks propios en la información disponible.
-- El modelo se creó en diciembre de 2026 según los metadatos del Hub y tiene cero descargas y cero likes, por lo que carece de validación comunitaria.
+- Los resultados de benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`) en el model-index.
+- El recall de clase negativa en sarcasmo de comercio electronico en zero-shot es bajo (0.5625), lo que implica que una parte importante del sarcasmo negativo no se detecta fuera del dominio de entrenamiento.
+- El conjunto de evaluacion de sarcasmo zero-shot tiene solo 64 ejemplos, por lo que la estimacion tiene alta varianza.
+- Es un clasificador de tres clases: no genera explicaciones, no razona y no puede seguir instrucciones. No debe usarse como asistente conversacional.
+- La longitud de contexto no esta declarada; esta limitada por el backbone IndoBERT y no es adecuada para documentos largos.
+- Aunque declara soporte para javanes, sondanes e ingles, el entrenamiento se centra en indonesio; el rendimiento en las otras lenguas no esta cuantificado en la informacion disponible.
+- La licencia CC BY-SA 4.0 es copyleft: obliga a compartir obras derivadas bajo la misma licencia y a dar atribucion, lo que puede ser restrictivo para uso comercial propietario. Ademas, hereda la licencia de los datasets SmSA, NusaX-senti e IndoLEM.
+- El modelo puede presentar sesgos propios de los datos sociales y de comercio electronico con los que se entreno; no hay analisis de sesgos publicado en la informacion disponible.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificaciones erroneas en textos ambiguos, ironia sutil o dominios muy alejados del entrenamiento.
+- El repositorio ocupa 3.4 GB por incluir safetensors y ONNX; conviene seleccionar solo el formato necesario en despliegues con almacenamiento limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/0xrsydn/nuansa-large
-- Modelo base: https://huggingface.co/indobenchmark/indobert-large-p1
-- Modelo hermano (nuansa-base): https://huggingface.co/0xrsydn/nuansa-base
-- Código y benchmarks: https://git.rasyidanaf.com/0xrsydn/nuansa
+- Hugging Face: https://huggingface.co/0xrsydn/nuansa-large
+- Modelo hermano: https://huggingface.co/0xrsydn/nuansa-base
+- Backbone base: https://huggingface.co/indobenchmark/indobert-large-p1
+- Codigo y benchmarks completos: https://git.rasyidanaf.com/0xrsydn/nuansa
 - Dataset IndoNLU: https://huggingface.co/datasets/indonlp/indonlu
 - Dataset NusaX-senti: https://huggingface.co/datasets/indonlp/NusaX-senti
 - Dataset IndoLEM Sentiment: https://huggingface.co/datasets/SEACrowd/indolem_sentiment
 - Dataset E-commerce Sarcasm: https://huggingface.co/datasets/jakisjis/e-commerce-sentiment-bahasa-indonesia
+- Modelo comparable citado: https://huggingface.co/w11wo/indonesian-roberta-base-sentiment-classifier

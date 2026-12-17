@@ -2,54 +2,47 @@
 
 ## Resumen
 
-ACE-Music-V1-Flash es un modelo de generacion de musica (texto a audio) publicado por la organizacion ACE-Music. Esta ficha concreta, `gguf-org/ace-music-v1-flash-gguf`, es una conversion al formato GGUF del modelo original, realizada por el usuario `gguf-org`, que empaqueta los pesos en cuantizacion FP8 (e4m3) para su uso con la herramienta `ggk`. El modelo base cuenta con aproximadamente 5.120 millones de parametros segun los metadatos del Hub.
+ACE-Music-V1-Flash es un modelo de generacion de musica a partir de texto desarrollado por ACE-Music, distribuido aqui en formato GGUF por el usuario gguf-org. El modelo recibe una descripcion de estilo (por ejemplo, "pop, upbeat, female vocals") y una letra opcional con etiquetas de estructura ([Verse], [Chorus]) y produce un archivo de audio, segun se deduce del ejemplo de uso incluido en la model card. Los metadatos del Hub indican 5.120.682.760 parametros en los pesos completos y un tamano de repositorio de 10,5 GB.
 
-El modelo resuelve la tarea de sintetizar audio musical a partir de una descripcion textual de estilo (prompt) y, opcionalmente, una letra estructurada por secciones. La model card del repositorio GGUF es minima: unicamente incluye un ejemplo de invocacion por linea de comandos con los parametros `--lyrics`, `--audio-duration`, `--steps` y `-o`. No se documentan arquitectura interna, datos de entrenamiento ni resultados de evaluacion.
-
-Es relevante ahora por su formato de distribucion: al estar en GGUF y en precision FP8, reduce el peso del repositorio a 6,9 GB, lo que facilita su despliegue en hardware de consumo frente a los pesos completos en BF16/FP32. No obstante, la ausencia de model card detallada, licencia declarada e idiomas soportados limita seriamente su evaluacion para produccion.
+La relevancia de esta ficha radica en que permite ejecutar un modelo generativo de audio de aproximadamente 5.100 millones de parametros en local mediante el formato GGUF y la herramienta `ggk`, con parametros de inferencia como `--audio-duration` y `--steps`, lo que facilita la experimentacion sin depender de APIs externas. La informacion publicada es muy escasa: no se documentan arquitectura, licencia, idiomas ni resultados de benchmarks, por lo que varios apartados de esta ficha quedan marcados como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de generacion de audio musical; detalles internos no documentados) |
-| Parametros totales | 5.120.682.760 (~5,12 mil millones) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 e4m3 (fichero `ace_music_v1_flash-f8_e4m3.gguf`) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de 6,9 GB) |
-| Modelo base | ACE-Music/ACE-Music-V1-Flash |
-| Herramienta de inferencia | `ggk` (segun la model card) |
+| Arquitectura | No disponible |
+| Parametros totales | 5.120.682.760 (segun metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF; se referencia al menos una variante f8_e4m3 en el ejemplo de la model card |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (repositorio de 10,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en la documentacion disponible. Por la naturaleza de la tarea (texto a musica) y el tamano (~5,12 mil millones de parametros), se trata presumiblemente de un modelo generativo de audio condicionado por texto y letra, pero no se confirma si emplea difusion, autoregresion sobre tokens de audio, un codec neuronal o una combinacion hibrida.
+No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. El uso de parametros como `--steps` y `--audio-duration` en el ejemplo de la model card sugiere un proceso de generacion iterativo (probablemente difusion o un esquema de muestreo por pasos) que produce audio de duracion configurable, pero se trata de una inferencia a partir del comando de ejemplo y no de un dato confirmado por el autor.
 
-Tampoco se documentan el volumen de datos de entrenamiento, la composicion del dataset musical, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion operativa es el ejemplo de la model card, que muestra control mediante prompt de estilo, letras con marcado de secciones (`[Verse]`, `[Chorus]`), duracion de audio y numero de pasos de muestreo (`--steps 8`), lo que sugiere un proceso de generacion iterativo por pasos.
+Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas concretas. El modelo base es ACE-Music/ACE-Music-V1-Flash, y esta version es una cuantizacion GGUF del mismo realizada por gguf-org.
 
 ## Capacidades
 
-- Generacion de audio musical a partir de un prompt de estilo en texto libre (por ejemplo, "pop, upbeat, female vocals").
-- Control de la letra mediante el parametro `--lyrics`, con soporte de marcado de estructura por secciones (`[Verse]`, `[Chorus]`).
-- Control de la duracion del audio generado (`--audio-duration`, en el ejemplo 30 segundos).
-- Control del numero de pasos de generacion (`--steps`, en el ejemplo 8), lo que permite ajustar calidad frente a velocidad.
-- Exportacion directa a fichero de audio (`-o out.mp3`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio de entrada: no disponible.
+- Generacion de musica a partir de una descripcion textual de estilo (genero, animo, tipo de voz), segun el ejemplo "pop, upbeat, female vocals".
+- Generacion de audio con letra: el ejemplo incluye un parametro `--lyrics` con etiquetas de estructura como [Verse] y [Chorus].
+- Control de la duracion del audio generado mediante el parametro `--audio-duration` (30 segundos en el ejemplo).
+- Control del numero de pasos de generacion mediante `--steps` (8 pasos en el ejemplo).
+- Salida en formato de audio MP3, segun el archivo `out.mp3` del ejemplo y el audio de muestra incluido en el repositorio.
+- No se documenta soporte de tool calling, agentes, vision, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Prototipado rapido de jingles y cortes publicitarios: con prompts de estilo y letras breves se pueden generar fragmentos de 30 segundos para validar ideas creativas antes de producir en estudio, gracias al control de duracion y estructura por secciones.
-- Generacion de bandas sonoras para videojuegos indie: el modelo permite producir loops y temas cortos con un estilo definido por prompt, ajustando los pasos de muestreo para equilibrar calidad y tiempo de generacion en pipelines de build.
-- Maquetas musicales para compositores: la combinacion de letra estructurada (`[Verse]`, `[Chorus]`) y prompt de genero permite obtener demos cantadas que sirvan como referencia para arreglos posteriores.
-- Creacion de contenido para redes sociales: generacion de clips musicales cortos y personalizados a partir de una descripcion textual, integrable en flujos automatizados de publicacion.
-- Experimentacion en investigacion de generacion musical: al estar en GGUF FP8 y pesar 6,9 GB, sirve para reproducir y comparar resultados en entornos con recursos limitados, aunque la falta de documentacion metodologica limita su uso como referencia academica.
-- Educacion y talleres de IA generativa: el ejemplo de linea de comandos de la model card facilita demostraciones practicas de texto a musica en cursos, sin requerir infraestructura de gran escala.
-- Generacion de musica de fondo para podcasts o videos: prompts de estilo ambiental o instrumental con duracion controlada permiten producir pistas de relleno de forma automatizada.
+- Prototipado musical rapido: un compositor puede describir el estilo y el estado de animo deseado y obtener un borrador de 30 segundos en pocos pasos de generacion, util para explorar ideas antes de una produccion completa.
+- Generacion de sintonias y jingles: el control de duracion permite crear piezas cortas de longitud fija para anuncios, podcasts o videos, ajustando el estilo mediante el prompt textual.
+- Maquetas con letra estructurada: gracias al parametro de letras con etiquetas de seccion, se pueden generar versiones cantadas de estrofas y estribillos para validar una letra antes de grabarla.
+- Musica de fondo para contenido digital: creadores de video pueden generar pistas de ambiente o genero concreto sin problemas de licencias de terceros, siempre que la licencia del modelo lo permita (dato no disponible; ver advertencias).
+- Experimentacion en investigacion sobre generacion de audio: el formato GGUF y la herramienta `ggk` permiten ejecutar el modelo en local para estudiar el efecto de los pasos de muestreo, la duracion y las variaciones de prompt.
+- Educacion y demostraciones: al ser ejecutable en local con un unico comando, resulta adecuado para talleres sobre modelos generativos de audio donde no se quiera depender de servicios en la nube.
+- Integracion en pipelines creativos automatizados: el comando de linea de comandos facilita encadenar la generacion de audio con otras herramientas de postproduccion, aunque no se documenta una API programatica.
 
 ## Benchmarks y rendimiento
 
@@ -57,29 +50,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio GGUF en FP8 e4m3 ocupa 6,9 GB, por lo que se requiere al menos ese espacio en memoria o VRAM, mas overhead de ejecucion (no cuantificado en la documentacion).
-- GPU recomendadas: no disponible. Por tamano, una GPU con 10-12 GB de VRAM o mas deberia poder alojar los pesos FP8; no confirmado por el autor.
-- Compatibilidad con GPU de consumo: probable en tarjetas con 12 GB o mas de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090), sujeto a validacion practica.
-- Opciones de despliegue: la model card solo documenta la herramienta `ggk`. No se confirma soporte de llama.cpp, Ollama, vLLM ni TGI, que estan orientados principalmente a LLM y no necesariamente a modelos de audio.
-- Latencia y throughput: no disponible. El parametro `--steps 8` sugiere un coste proporcional al numero de pasos, pero no se publican tiempos medidos.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 5.120 millones de parametros en cuantizacion de 8 bits requiere del orden de 5-6 GB solo para los pesos, mas el overhead de activaciones y del proceso de generacion de audio; en cuantizaciones de 4 bits bajaría a unos 3-4 GB. Estas cifras son estimaciones generales, no datos del autor.
+- GPU recomendadas: no disponibles. Por tamano, el modelo podria ejecutarse en GPUs de consumo con 8 GB o mas de VRAM en cuantizaciones bajas, y con mayor holgura en GPUs de 16-24 GB (por ejemplo, RTX 4080, RTX 4090) o en GPUs de datacenter (A100, H100), pero no hay requisitos confirmados.
+- Cabe en GPU de consumo: probablemente si en cuantizaciones de 4-8 bits con 8 GB o mas de VRAM, segun la estimacion anterior; no confirmado.
+- Opciones de despliegue: la model card muestra el uso de la herramienta `ggk` con archivos GGUF (`ggk -m ace_music_v1_flash-f8_e4m3.gguf ...`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de generacion musical con datos verificables de parametros, contexto, rendimiento o licencia.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada, ni de datos de rendimiento que permitan establecer una comparacion rigurosa. Como referencia de categoria, existirian otros sistemas de generacion de musica a partir de texto (por ejemplo, familias como MusicGen o Stable Audio), pero no se han aportado datos de estos modelos en la busqueda realizada, por lo que la comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card es practicamente inexistente: no hay descripcion de arquitectura, datos de entrenamiento ni evaluacion, lo que impide validar calidad y comportamiento.
-- No se declara licencia, por lo que el uso comercial queda sin marco legal claro y no deberia asumirse permitido.
-- No se declaran idiomas soportados; el comportamiento con letras en castellano u otros idiomas es desconocido.
-- Riesgo de alucinacion y artefactos de audio: sin benchmarks ni muestras publicadas, no se puede estimar la fidelidad musical ni la inteligibilidad vocal.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no se pueden evaluar sesgos de genero, culturales o de estilo.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de validacion por la comunidad.
-- Dependencia de una herramienta concreta (`ggk`) no estandar en el ecosistema, lo que puede complicar la integracion en produccion.
-- El formato FP8 e4m3 puede degradar la calidad respecto a los pesos originales; no se documenta comparacion con el modelo base.
-- No se confirma soporte de tool calling, agentes ni otras capacidades propias de LLM; no debe tratarse como un modelo de lenguaje general.
+- La licencia no esta indicada en el repositorio, por lo que no se puede confirmar si el uso comercial esta permitido; conviene consultar el modelo base ACE-Music/ACE-Music-V1-Flash antes de cualquier uso en produccion.
+- No se documentan los idiomas soportados; el ejemplo de letra esta en ingles, pero no hay confirmacion de si el modelo maneja otros idiomas.
+- No hay informacion sobre sesgos del modelo, datos de entrenamiento ni riesgos de alucinacion en el contenido generado (letras o audio).
+- No se dispone de arquitectura ni de detalles tecnicos, lo que dificulta evaluar su comportamiento, limites de contexto o calidad de generacion.
+- El modelo es una cuantizacion GGUF de terceros (gguf-org); la cuantizacion puede degradar la calidad del audio respecto al modelo original.
+- El repositorio tiene solo 2 likes y 3.415 descargas en el momento de la consulta, con una documentacion minima; se recomienda validar la calidad de salida antes de integrarlo en flujos de trabajo.
+- No se documentan requisitos de hardware ni rendimiento, por lo que las estimaciones de VRAM de esta ficha son orientativas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/gguf-org/ace-music-v1-flash-gguf
 - Modelo base: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
+- Audio de muestra: https://huggingface.co/gguf-org/ace-music-v1-flash-gguf/resolve/main/out.mp3

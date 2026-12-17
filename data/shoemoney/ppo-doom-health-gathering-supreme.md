@@ -2,92 +2,99 @@
 
 ## Resumen
 
-PPO ViZDoom Health Gathering Supreme es un agente de aprendizaje por refuerzo entrenado con el algoritmo PPO (Proximal Policy Optimization) sobre el escenario `doom_health_gathering_supreme` de ViZDoom, un entorno de investigacion clasico en el que el agente debe recoger pociones de salud mientras esquiva ataques enemigos en un mapa de Doom. El modelo lo publica el usuario shoemoney en Hugging Face y se distribuye como checkpoint de la libreria Sample Factory, el framework de RL de alto rendimiento desarrollado por el grupo de Aleksei Petrenko.
+`shoemoney/ppo-doom-health-gathering-supreme` es un agente de aprendizaje por refuerzo (RL) entrenado con el algoritmo PPO sobre el entorno `doom_health_gathering_supreme` de ViZDoom, utilizando la librería Sample Factory. No es un modelo de lenguaje: es una política neuronal que controla al jugador en un escenario de Doom donde el objetivo es recoger botiquines para mantener la salud mientras se esquiva el ataque de monstruos. El autor declara haberlo entrenado desde inicialización aleatoria durante 4.005.888 pasos de entorno en una CPU gratuita de Google Colab, sin importar ningún modelo preentrenado.
 
-El interes de esta ficha es acotado: no es un modelo de lenguaje ni un sistema multimodal, sino un artefacto de investigacion reproducible. El autor declara explicitamente que el entrenamiento parte de inicializacion aleatoria, sin importar pesos preentrenados, durante 507.904 pasos de entorno en una CPU gratuita de Google Colab. Se trata, por tanto, de un checkpoint temprano y de baja escala, pensado como material didactico o como referencia minima de un pipeline PPO completo (configuracion, log, codigo y replay incluidos).
+El resultado declarado es una recompensa media de 11,74 ± 5,80 en 30 episodios estocásticos de posentrenamiento, evaluados con la ruta oficial `enjoy` de Sample Factory. El repositorio ocupa 3,3 GB e incluye el checkpoint entrenado, la configuración, el código, los logs y una repetición (replay) real. Su relevancia es principalmente educativa y de reproducibilidad: demuestra que se puede completar el presupuesto de entrenamiento de 4 millones de pasos del cuaderno del curso en hardware muy limitado.
 
-La relevancia practica es limitada fuera del ambito del RL experimental. El agente obtiene una recompensa media de 4,38 +/- 1,19 en 30 episodios estocasticos evaluados con la ruta oficial `enjoy` de Sample Factory. No hay informacion sobre licencia, idiomas ni formato de pesos mas alla del propio checkpoint de Sample Factory, y el repositorio ocupa 0,5 GB.
+Al tratarse de un artefacto de RL y no de un modelo generativo, varias filas de la ficha técnica no aplican o no están disponibles; se indican explícitamente como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional de politica PPO gestionada por Sample Factory (detalles de capas no disponibles) |
+| Arquitectura | Política neuronal de aprendizaje por refuerzo (PPO) sobre observaciones del entorno ViZDoom; detalles de capas no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entorno de RL, no modelo de lenguaje) |
+| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | checkpoint de Sample Factory (no safetensors ni GGUF) |
+| Formato de pesos | checkpoint de Sample Factory (tamano del repo: 3,3 GB) |
+| Algoritmo | PPO (Proximal Policy Optimization) |
+| Entorno | `doom_health_gathering_supreme` (ViZDoom) |
+| Pasos de entrenamiento | 4.005.888 pasos de entorno |
+| Hardware de entrenamiento | CPU gratuita de Google Colab |
+| Libreria | sample-factory |
+| Pipeline | reinforcement-learning |
 
 ## Arquitectura y entrenamiento
 
-El agente se entrena con PPO, un algoritmo de gradiente de politica con recorte de la relacion de probabilidades para limitar la magnitud de las actualizaciones. La implementacion corresponde a Sample Factory, que paraleliza la recoleccion de experiencia y el calculo de gradientes en multiples workers. La politica consume observaciones visuales del entorno ViZDoom (`doom_health_gathering_supreme`), un escenario de recompensa dispersa en el que el agente recibe senal al recoger pociones de salud y penalizacion al morir.
+El agente se ha entrenado con PPO, un algoritmo de gradiente de política con recorte de la ratio de probabilidad (*clipped surrogate objective*), implementado en la librería Sample Factory, orientada a entrenamiento de RL de alto rendimiento. La política consume observaciones del entorno `doom_health_gathering_supreme` de ViZDoom, un escenario en primera persona donde el agente debe recoger objetos de salud mientras sobrevive al ataque de enemigos. La model card no detalla la arquitectura concreta de la red (número de capas, canales, tamaño de las capas ocultas ni si usa convoluciones sobre píxeles o características del entorno).
 
-Segun la model card, el entrenamiento se ejecuto desde inicializacion aleatoria durante 507.904 pasos de entorno en una CPU gratuita de Colab, sin importar pesos preentrenados. El autor senala que el cuaderno del curso asociado emplea un presupuesto mayor, de 4 millones de pasos, por lo que este checkpoint es deliberadamente temprano. Se incluyen configuracion, codigo, log y replay real del entrenamiento, lo que permite reproducir el proceso. No se documentan tecnicas adicionales como RLHF, DPO, decodificacion especulativa ni atencion lineal, que no aplican a este tipo de artefacto.
+El entrenamiento partió de inicialización aleatoria, sin pesos preentrenados, y completó el presupuesto de 4 millones de pasos del cuaderno del curso, ejecutándose en una CPU gratuita de Google Colab durante 4.005.888 pasos de entorno. Según el autor, el repositorio incluye el checkpoint entrenado, la configuración, el código, el log y una repetición real. No se mencionan técnicas adicionales como RLHF, DPO, decodificación especulativa ni atención lineal, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Control de un agente en el entorno ViZDoom `doom_health_gathering_supreme`: navegacion y recogida de pociones de salud.
-- Politica estocastica entrenada con PPO, evaluable mediante la ruta `enjoy` de Sample Factory.
-- Reproducibilidad: el repositorio incluye checkpoint, configuracion, codigo, log y replay del entrenamiento.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso en el sentido de agentes basados en LLM.
-- No tiene capacidades multilingues ni procesamiento de lenguaje natural.
-- No dispone de modo thinking, vision general, audio ni otras capacidades multimodales mas alla de la observacion visual propia del entorno de Doom.
+- Control de un agente en el entorno ViZDoom `doom_health_gathering_supreme` mediante política PPO entrenada.
+- Toma de decisiones secuenciales en un entorno parcialmente observable de primera persona.
+- Política estocástica evaluada en 30 episodios de posentrenamiento con la ruta oficial `enjoy` de Sample Factory.
+- Reproducibilidad: el repositorio incluye checkpoint, configuración, código, log y replay.
+- No dispone de generación de texto, razonamiento simbólico, código, matemáticas, visión general ni capacidades multilingües.
+- No soporta tool calling, function calling ni razonamiento multi-paso fuera del propio bucle de interacción con el entorno.
+- No dispone de modo de pensamiento (*thinking mode*), audio ni otras modalidades distintas de las observaciones del entorno.
 
 ## Casos de uso
 
-- Docencia y cursos de aprendizaje por refuerzo: el checkpoint sirve como ejemplo minimo y reproducible de un pipeline PPO completo con Sample Factory, util para que estudiantes comparen su propia ejecucion con una referencia publicada.
-- Verificacion de pipelines de entrenamiento: al incluir configuracion, log y replay, permite depurar discrepancias en la recoleccion de experiencia o en la evaluacion `enjoy` antes de escalar a presupuestos mayores.
-- Baseline de referencia en ViZDoom: util como punto de partida de baja calidad (507.904 pasos) frente al que medir mejoras al aumentar el numero de pasos o ajustar hiperparametros.
-- Experimentos de reproducibilidad en CPU: el hecho de haberse entrenado en Colab CPU permite replicar el flujo en hardware modesto, sin GPU, para validar la infraestructura antes de invertir en computo.
-- Analisis de curvas de aprendizaje: el log incluido permite estudiar la evolucion de la recompensa en un regimen de pocos pasos y compararla con el presupuesto de 4 millones de pasos del cuaderno del curso.
-- Demostracion de evaluacion estocastica: el autor documenta 30 episodios post-entrenamiento con la ruta oficial, lo que sirve como plantilla para reportar metricas con desviacion estandar en RL.
+- Reproducción de experimentos de RL: el paquete incluye checkpoint, configuración, código y log, lo que permite reproducir el entrenamiento y la evaluación en Sample Factory con la ruta `enjoy`.
+- Docencia en aprendizaje por refuerzo: sirve como ejemplo completo de un ciclo PPO de 4 millones de pasos ejecutado en CPU, útil para cursos y cuadernos introductorios.
+- Comparación de algoritmos de RL: la recompensa media declarada (11,74 ± 5,80) permite contrastar PPO frente a otros algoritmos o hiperparámetros en el mismo entorno.
+- Estudio de entornos ViZDoom: el agente puede utilizarse como política de referencia en `doom_health_gathering_supreme` para analizar comportamiento, trayectorias y recompensas.
+- Análisis de repeticiones (replays): la repetición incluida permite inspeccionar cualitativamente la política entrenada sin necesidad de reentrenar.
+- Base para experimentos de ajuste fino o currículo: al partir de un checkpoint entrenado en CPU, se puede reutilizar como inicialización en experimentos posteriores sobre el mismo entorno o variantes.
+- Validación de infraestructura de RL: útil para verificar que un entorno de ejecución (por ejemplo, un contenedor con Sample Factory y ViZDoom) funciona correctamente antes de lanzar entrenamientos más costosos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en la model card (no verificados):
 
-| Tarea | Dataset / entorno | Metrica | Valor |
-|---|---|---|---|
-| Reinforcement Learning | doom_health_gathering_supreme | Mean reward | 4,3843 +/- 1,1920 |
+| Tarea | Dataset / entorno | Metrica | Valor | Verificado |
+|---|---|---|---|---|
+| Reinforcement Learning | `doom_health_gathering_supreme` | Mean reward | 11,738666666666655 ± 5,8032994829571685 | No |
 
-La evaluacion corresponde a 30 episodios estocasticos post-entrenamiento usando la ruta oficial `enjoy` de Sample Factory. No se han publicado en la informacion disponible resultados comparativos con otros agentes ni curvas de aprendizaje detalladas.
+La evaluación se realizó sobre 30 episodios estocásticos de posentrenamiento usando la ruta oficial `enjoy` de Sample Factory. No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 0,5 GB y el entrenamiento se realizo en CPU, por lo que la inferencia es viable sin GPU.
-- GPU recomendadas: no disponibles; no se documenta un requisito de GPU para la evaluacion `enjoy`.
-- Compatibilidad con GPU de consumo: el artefacto se entreno en CPU de Colab, de modo que cualquier GPU consumer es, en principio, suficiente o sobredimensionada para la inferencia.
-- Opciones de despliegue: Sample Factory (ruta `enjoy`), que es la unica via documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el autor entrenó en CPU gratuita de Google Colab, lo que sugiere que la inferencia es viable en CPU, aunque no se especifican requisitos concretos.
+- GPU recomendadas: no disponible; no se documentan GPU utilizadas ni recomendadas.
+- Compatibilidad con GPU de consumo: no disponible explícitamente; el entrenamiento se realizó en CPU, por lo que no se requiere GPU para reproducir el flujo descrito.
+- Opciones de despliegue: Sample Factory (ruta oficial `enjoy`) y ViZDoom como entorno de ejecución.
+- Latencia y throughput estimados: no disponibles.
+- Tamaño del repositorio: 3,3 GB, que incluye checkpoint, configuración, código, log y replay.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entorno | Algoritmo | Pasos de entrenamiento | Recompensa media | Licencia |
-|---|---|---|---|---|---|
-| PPO ViZDoom Health Gathering Supreme (este) | doom_health_gathering_supreme | PPO (Sample Factory) | 507.904 | 4,38 +/- 1,19 | no disponible |
-| Checkpoint de referencia del cuaderno del curso | doom_health_gathering_supreme | PPO (Sample Factory) | 4.000.000 (presupuesto declarado) | no disponible | no disponible |
-| Otros agentes ViZDoom publicos | doom_health_gathering_supreme | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia de categoría, otros agentes PPO entrenados con Sample Factory sobre entornos ViZDoom serían los comparables naturales, pero no se han incluido datos de ellos en esta ficha.
 
-No se dispone de datos de benchmarks de terceros en la informacion proporcionada para establecer una comparacion cuantitativa fiable.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `shoemoney/ppo-doom-health-gathering-supreme` | no disponible | no aplica | Mean reward 11,74 ± 5,80 (30 episodios, no verificado) | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Checkpoint temprano: 507.904 pasos frente al presupuesto de 4 millones del cuaderno del curso, por lo que el rendimiento esta lejos del techo del entorno.
-- Recompensa media baja y con alta varianza (desviacion estandar de 1,19 sobre 4,38), lo que indica comportamiento inestable entre episodios.
-- Entrenado en CPU de Colab, lo que limita la escala y puede introducir diferencias frente a ejecuciones en GPU.
-- Sin licencia declarada: no se puede asumir uso comercial ni redistribucion sin consultar al autor.
-- Sin informacion sobre sesgos; en un agente de RL de Doom el concepto de sesgo es distinto al de un LLM y no se documenta.
-- Riesgo de sobreajuste al escenario concreto `doom_health_gathering_supreme`; no se declara generalizacion a otros mapas o variantes de ViZDoom.
-- No apto para tareas de lenguaje, codigo, vision general ni atencion al cliente; su uso esta restringido al entorno de RL para el que fue entrenado.
-- Los resultados de la model card no estan verificados de forma independiente (`verified: false`).
+- Es un agente de RL específico del entorno `doom_health_gathering_supreme`; no generaliza a otras tareas ni a otros entornos sin reentrenamiento.
+- La recompensa declarada (11,74 ± 5,80) presenta una desviación estándar alta en relación con la media, lo que indica variabilidad considerable entre episodios.
+- Los resultados están marcados como no verificados (`verified: false`) en el model-index.
+- No se especifica la licencia, por lo que el uso comercial y la redistribución quedan sin marco legal explícito.
+- No se documentan sesgos, pero el comportamiento del agente está limitado al escenario de ViZDoom y a la política aprendida.
+- El tamaño del repositorio (3,3 GB) puede ser elevado para despliegues ligeros o entornos con almacenamiento restringido.
+- No se detalla la arquitectura de la red ni los hiperparámetros de PPO, lo que dificulta la reproducibilidad exacta más allá de lo incluido en el paquete.
+- No hay información sobre idiomas, cuantización ni formatos alternativos de pesos, ya que no aplican a este tipo de artefacto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shoemoney/ppo-doom-health-gathering-supreme
-- Sample Factory (framework de entrenamiento): https://github.com/alex-petrenko/sample-factory
-- ViZDoom (entorno): https://github.com/mwydmuch/ViZDoom
-- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repos o demos especificos de este checkpoint.
+- Sample Factory (librería utilizada): no se proporciona enlace en la información disponible.
+- ViZDoom (entorno): no se proporciona enlace en la información disponible.
+- Paper o blog del autor: no disponible.

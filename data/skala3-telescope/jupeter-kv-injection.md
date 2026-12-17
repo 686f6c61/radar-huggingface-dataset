@@ -2,101 +2,117 @@
 
 ## Resumen
 
-jupeter-kv-injection es un checkpoint experimental de investigación publicado por el usuario skala3-telescope en Hugging Face. No es un modelo de lenguaje generativo al uso, sino un adaptador especializado construido sobre el modelo base coreano kakaocorp/kanana-1.5-2.1b-base (2.100 millones de parámetros). Su objetivo es predecir qué tipo de evidencia (de entre 11 categorías) y con qué enfoque analítico se elaborará un informe de analista financiero, además de señalar qué celdas de los datos de entrada sirven como respaldo de dicha predicción.
+jupeter-kv-injection es un checkpoint experimental de investigación desarrollado por skala3-telescope que adapta el modelo base kakaocorp/kanana-1.5-2.1b-base (2.100 millones de parámetros, coreano) mediante inyección de memoria KV multimodal tabla-texto. El objetivo es predecir, a partir de datos financieros tabulares y texto de informes previos, qué tipo de evidencia y qué ángulo temático abordará un informe de analista bursátil, además de señalar las celdas y fragmentos de texto que sustentan esa predicción.
 
-La innovación técnica consiste en una inyección de pares clave-valor (KV injection) de tipo multimodal tabla-texto: un codificador de conjuntos lee cada fila de datos tabulares como una celda y genera una memoria, que se introduce mediante compuertas en las capas de atención superiores del LLM. El repositorio no contiene los pesos originales de Kanana, solo los componentes entrenados (LoRA o atención de capas superiores, codificador de ítems, proyector y compuertas KV, y cabeceras de salida), con un tamaño total de 0,5 GB.
+La innovación técnica principal es un codificador de conjuntos que lee cada fila de datos original como una celda y construye una memoria que se inyecta como claves y valores (K·V) con compuertas en las capas superiores de atención del LLM. El repositorio no contiene los pesos originales de Kanana: solo los componentes entrenados (LoRA r=16 en q·k·v·o de todas las capas, codificador de ítems, proyector y compuertas KV, y cabezas de salida). El checkpoint final es `d7/` (23 MB de parámetros entrenables en bf16), que implementa la especificación de entrada/salida `PredictionInput` → `PredictionOutput` versión 1.0.
 
-Es relevante ahora como ejemplo temprano de arquitecturas híbridas que combinan datos tabulares estructurados con un transformer de texto mediante inyección KV, un patrón que está ganando tracción para tareas de análisis financiero asistido. No obstante, el propio autor lo califica explícitamente como un checkpoint de investigación que aún no supera a una línea base simple (TF-IDF + GBDT) en varias de sus métricas principales, por lo que no debe confundirse con un modelo listo para producción.
+Es relevante ahora porque explora una arquitectura híbrida poco común (memoria estructurada inyectada en atención de un LLM pequeño) aplicada a un dominio vertical concreto (análisis financiero en coreano), y publica resultados honestos frente a una línea base simple de TF-IDF + GBDT, incluyendo limitaciones explícitas sobre la transferencia de información de la memoria al LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Kanana 1.5 2.1B) con inyección KV multimodal tabla-texto en capas superiores de atención |
-| Parametros totales | 2.100 millones (modelo base Kanana 1.5 2.1B); componentes entrenados adicionales no cuantificados |
+| Arquitectura | Transformer decoder (Kanana 1.5 2.1B) + inyección de memoria KV tabla-texto con compuertas en capas superiores; LoRA r=16 en q·k·v·o de todas las capas |
+| Parametros totales | 2.100 millones (modelo base); componentes entrenados: 23 MB en bf16 (d7) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 384 tokens de texto reciente en la entrada del LLM; hasta 512 celdas tabulares por informe (media de 236) |
+| Longitud de contexto | no disponible (se mencionan 384 tokens de texto reciente y hasta 512 celdas de entrada) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | coreano (ko) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`trainable.pt`, diccionario de tensores en bf16) |
+| Formato de pesos | `trainable.pt` (diccionario `{nombre_parametro: tensor bf16}`), cargado con `load_state_dict(..., strict=False)` sobre el modelo `D5`/`D7` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Kanana 1.5 2.1B, un transformer decoder de 2.100 millones de parámetros, y le añade un mecanismo de inyección KV. Un codificador de conjuntos procesa cada celda tabular de forma independiente (fuente, nombre de columna, valor, antigüedad en días y trimestres, item_id original) y produce una memoria. Esta memoria se proyecta en pares clave-valor que se insertan mediante compuertas en la atención de las capas superiores del LLM, de modo que el texto del prompt puede atender directamente a los datos estructurados sin serializarlos como texto plano.
+El modelo parte de Kanana 1.5 2.1B (kakaocorp) y le añade un mecanismo de inyección KV multimodal tabla-texto: un codificador de conjuntos lee cada fila de datos original como una celda (tupla de origen, nombre de columna, valor, antigüedad en días/trimestres, item_id) y genera una memoria; esa memoria se inyecta como K y V con compuertas en la atención de las capas superiores del LLM. La adaptación del LLM se hace con LoRA r=16 sobre q·k·v·o en todas las capas. Los embeddings de nombres de columna y texto se calculan con `skala3-telescope/kf_deberta_ft-finale` (v2.1).
 
-Se publican cuatro variantes de entrenamiento. `d5-base` aplica LoRA con rango 16 en las proyecciones q, k, v y o de todas las capas y entrena con todas las pérdidas conjuntas. `d5` ajusta completamente la atención de las 16 capas superiores, incorpora aislamiento de conocimiento (la pérdida de etiquetas no fluye hacia el LLM) y añade una pérdida de generación de resumen. `d5lm0` congela el LLM y entrena solo los componentes nuevos. El entrenamiento se realizó durante una época con una única semilla sobre un corpus de 42.124 informes. La supervisión de evidencia es débil, generada automáticamente por coincidencia numérica y similitud de frases, con una precisión estimada de aproximadamente 0,88. Los datos de entrenamiento (`skala3-telescope/Jupeter-data-v0`) son privados.
+El entrenamiento usa 42.124 informes de analista (conjuntos test de 5.157 y holdout de 1.752), una época y una única semilla. La entrada sigue la especificación 1.0: datos financieros de 16 cuentas × hasta 12 trimestres, 5 indicadores de resultados provisionales, hasta 96 fragmentos de informes previos/IR/noticias, 12 derivadas de precio, y opcionalmente casa de bolsa, informe previo de la misma casa y sector. Durante el entrenamiento se eliminan aleatoriamente entradas opcionales para que el modelo funcione en condiciones de servicio sin ellas. El conjunto de datos (`skala3-telescope/Jupeter-data-v0`) es privado. No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Predicción de la categoría de evidencia (11 clases) que sustentará un informe de analista, con salida de probabilidades.
-- Predicción de sentencia de resultados, ajuste de estimaciones y variación de precio objetivo.
-- Estimación de ocho ratios de enfoque analítico.
-- Puntuación de evidencia por celda: identifica qué datos de entrada respaldan cada predicción (Hit@10 de 0,835-0,836 en las variantes D5).
-- Procesamiento conjunto de datos tabulares financieros (16 cuentas estándar por 8 trimestres, resultados provisionales, filas de IR, titulares de noticias, derivados de precio y consenso de precio objetivo) y texto (informes previos, frases de IR, hasta 384 tokens recientes).
-- Codificación de nombres de columna mediante embeddings de texto del modelo `skala3-telescope/kf_deberta_ft-finale` (v2.1), con un vocabulario de 74 nombres de columna y 81 sinónimos.
-- No soporta tool calling, function calling, uso como agente, visión, audio ni modo de razonamiento extendido. El autor advierte explícitamente que la variante `d5` no debe usarse para generación de texto.
+- Predicción de tipo de evidencia (11 clases con probabilidad) y ángulo temático de un informe de analista.
+- Recomendación de inversión (BUY/HOLD/SELL) y dirección del precio objetivo.
+- Predicción de sorpresa de resultados y ajuste de estimaciones.
+- Generación de pesos de palabras clave de agenda (agenda keywords).
+- Mapa de calor de celdas financieras y selección de celdas y fragmentos de texto como evidencia (Hit@10 de 0,926 en test).
+- Funcionamiento con entradas parciales: sin casa de bolsa, sin informe previo, sin datos de precio y con modo de ángulo AUTO.
+- Procesamiento de entradas estructuradas tabulares junto con texto no estructurado (informes, noticias, IR) en un único modelo.
+- No es un modelo generativo de texto: la perplejidad se mantiene (28,75 → 29,06) pero no se recomienda su uso para generación.
 
 ## Casos de uso
 
-- Investigación sobre inyección KV multimodal: el checkpoint sirve como referencia reproducible para estudiar cómo inyectar memoria tabular en las capas superiores de un LLM mediante compuertas, comparando las cuatro variantes publicadas (`d5-base`, `d5`, `d5lm0`).
-- Señalización de evidencia en herramientas de análisis financiero: dado un conjunto de datos de una empresa y una fecha, el modelo puntúa qué celdas respaldan una hipótesis de informe, con un Hit@10 de 0,835, muy superior a la regla heurística de referencia (0,547).
-- Clasificación previa de enfoque analítico: estimar los ocho ratios de perspectiva que un analista adoptará ante un valor, como entrada auxiliar en un pipeline de generación de borradores de informe.
-- Predicción de variación de precio objetivo y ajuste de estimaciones: útil como característica adicional en modelos de scoring, aunque su F1 (0,385-0,413) queda por debajo de la línea base simple (0,616).
-- Estudio de aislamiento de conocimiento: la variante `d5` ejemplifica una técnica para evitar que la pérdida de tareas auxiliares degrade el LLM, aunque en este caso el resultado fue un colapso del lenguaje general (perplejidad 1.302 frente a 25,8 original).
-- Comparación de estrategias de adaptación: `d5-base` (LoRA), `d5` (fine-tuning completo de atención superior) y `d5lm0` (solo componentes nuevos) permiten evaluar empíricamente el compromiso entre rendimiento en la tarea y preservación del lenguaje.
-- Docencia y reproducción de experimentos: el directorio `code/` incluye scripts de construcción de datos, entrenamiento y evaluación, lo que facilita replicar el pipeline en entornos académicos.
+- Asistencia a analistas de renta variable: dado el histórico financiero trimestral y los informes previos de una compañía, el modelo sugiere el tipo de evidencia y el ángulo temático que un informe nuevo abordaría, además de señalar las celdas financieras y fragmentos de texto más relevantes como soporte documental.
+- Enrutado de cobertura temática: clasificar automáticamente qué temas (resultados, valoración, sector, eventos corporativos) son más probables en la próxima publicación de una casa de bolsa, usando las probabilidades de las 11 clases de evidencia.
+- Extracción de evidencia para revisión humana: el Hit@10 de 0,926 en la selección de celdas y fragmentos permite construir un panel de "fuentes citadas" que un analista revisa antes de redactar, reduciendo el tiempo de búsqueda en tablas de 16 cuentas × 12 trimestres.
+- Investigación sobre arquitecturas de memoria estructurada: el checkpoint sirve como banco de pruebas reproducible (código de entrenamiento, evaluación y línea base incluidos) para estudiar la inyección KV de datos tabulares en LLMs pequeños.
+- Priorización de agendas en salas de análisis: generar pesos de palabras clave de agenda (precisión@3 de 0,436 en test) para orientar la estructura de un informe o una nota rápida.
+- Señal auxiliar de sentimiento de recomendación: la salida de inversión (BUY/HOLD/SELL, F1 de 0,345 en test) puede usarse como característica adicional en modelos de scoring, siempre con supervisión humana por su fiabilidad limitada.
+- Evaluación comparativa de líneas base: el repositorio incluye una línea base TF-IDF + GBDT con la misma entrada y etiquetas, útil para medir si una arquitectura con memoria KV aporta valor frente a métodos clásicos en tareas tabulares-textuales.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre test (5.157 casos) y holdout (1.752 casos), con 42.124 informes de referencia, una época y una semilla:
+Resultados D7 (test 5.157 / holdout 1.752, 42.124 informes, 1 época, 1 semilla). La línea base "simple" es TF-IDF + GBDT + media de ángulo con la misma entrada y etiquetas.
 
-| Métrica (test) | Modelo simple (TF-IDF + GBDT) | d5-base | d5 | d5lm0 |
+| Métrica (test / holdout) | D7 full | Simple full | D7 no_angle | Simple no_angle | D7 service_now | Simple service_now |
+|---|---|---|---|---|---|---|
+| AUC tipo de evidencia | 0,757 / 0,754 | 0,755 / 0,751 | 0,731 / 0,727 | 0,725 / 0,717 | 0,685 / 0,687 | 0,694 / 0,693 |
+| AUC tema nuevo | 0,749 / 0,746 | 0,744 / 0,747 | 0,724 / 0,722 | 0,722 / 0,720 | 0,685 / 0,685 | 0,694 / 0,702 |
+| F1 juicio de resultados | 0,463 / 0,442 | 0,466 / 0,479 | 0,449 / 0,426 | no disponible | 0,403 / 0,383 | 0,398 / 0,390 |
+| F1 dirección precio objetivo | 0,433 / 0,363 | 0,712 / 0,692 | 0,432 / 0,357 | no disponible | 0,421 / 0,370 | 0,372 / 0,348 |
+| F1 recomendación | 0,345 / 0,341 | 0,366 / 0,395 | no disponible | no disponible | 0,350 / 0,337 | 0,324 / 0,319 |
+| MAE retorno precio objetivo (constante) | 0,164 (0,143) / 0,182 (0,142) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Hit@10 evidencia | 0,926 / 0,900 | no disponible | no disponible | no disponible | 0,915 / 0,897 | no disponible |
+| Precisión@3 palabras clave | 0,436 (0,406) / 0,459 (0,423) | no disponible | no disponible | no disponible | 0,436 / 0,465 | no disponible |
+
+Resultados D5 (test 5.157 / holdout 1.752, 1 época, 1 semilla) para comparación interna:
+
+| Métrica (test) | Simple | d5-base | d5 | d5lm0 |
 |---|---|---|---|---|
 | AUC tipo de evidencia | 0,773 | 0,740 | 0,728 | 0,734 |
 | AUC tema nuevo | 0,746 | 0,722 | 0,715 | 0,717 |
-| F1 sentencia de resultados | 0,457 | 0,403 | 0,462 | 0,415 |
+| F1 juicio de resultados | 0,457 | 0,403 | 0,462 | 0,415 |
 | F1 ajuste de estimaciones | 0,406 | 0,335 | 0,335 | 0,344 |
-| F1 variación de precio objetivo | 0,616 | 0,401 | 0,413 | 0,385 |
-| Hit@10 de evidencia | no disponible | 0,835 | 0,836 | 0,835 |
-| Perplejidad en texto general (25,8 antes de entrenar) | no disponible | 26,9 | 1.302 | 25,8 |
-
-La regla heurística de referencia para evidencia (resultados provisionales, luego financieros, luego informe previo) obtiene un Hit@10 de 0,547, claramente inferior a las variantes D5.
+| F1 cambio de precio objetivo | 0,616 | 0,401 | 0,413 | 0,385 |
+| Hit@10 evidencia | no disponible | 0,835 | 0,836 | 0,835 |
+| Perplejidad texto general (25,8 antes) | no disponible | 26,9 | 1.302 | 25,8 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 0,5 GB, pero requiere cargar el modelo base Kanana 1.5 2.1B, cuyos requisitos no se detallan.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; un modelo de 2.100 millones de parámetros en bf16 requiere aproximadamente 4,2 GB solo para pesos, más memoria para activaciones y el codificador de celdas, pero no se confirma en la documentación.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La carga se realiza mediante `D5` de `d5model.py` y `load_state_dict(..., strict=False)` sobre un diccionario de tensores bf16.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible explícitamente; con un LLM base de 2.100 millones de parámetros en bf16 se requiere aproximadamente 4-5 GB solo para el LLM, más el codificador de ítems y el modelo de embeddings v2.1 (no cuantificado).
+- GPU recomendadas: no disponible. El autor indica que funciona en bf16 si hay GPU disponible.
+- GPU de consumo: no confirmado; por tamaño del modelo base es plausible en GPUs de 8-16 GB, pero el repositorio no lo documenta.
+- Opciones de despliegue: el repositorio proporciona `D7Predictor` (`code/d7/predict.py`) como servicio de inferencia; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
+- Dependencias: `torch`, `transformers==4.57.1`, `pydantic>=2`, `numpy<2`, `pandas`, `sentencepiece`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| jupeter-kv-injection | 2.100 M (base) + adaptadores | 384 tokens de texto + 512 celdas | Predicción de evidencia y enfoque en informes financieros | no disponible | Hugging Face (checkpoint experimental) |
-| kakaocorp/kanana-1.5-2.1b-base | 2.100 M | no disponible | LLM generativo coreano | no disponible | Hugging Face (modelo base) |
-| Línea base TF-IDF + GBDT | no aplica | no aplica | Misma tarea tabular | no disponible | Código en el repositorio |
+No se han publicado comparativas frente a modelos de la misma categoría (sistemas de extracción de evidencia financiera o modelos de análisis de informes en coreano) en la información disponible. La única comparación documentada es frente a la línea base simple TF-IDF + GBDT incluida en el propio repositorio, con resultados mixtos: D7 supera a la línea base en AUC de tipo de evidencia y tema nuevo en condiciones full y no_angle (diferencias de 0,002 a 0,006, posiblemente ruido con una sola semilla), pero queda por debajo en dirección de precio objetivo (0,433 frente a 0,712), recomendación (0,345 frente a 0,366) y en condiciones de servicio (AUC 0,685 frente a 0,694).
 
-No se dispone de datos de benchmarks de Kanana 1.5 2.1B ni de otros modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento frente a alternativas de la misma categoría.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jupeter-kv-injection (d7) | 2.100 M base + 23 MB entrenables | no disponible | Ver tabla de benchmarks | no disponible | Hugging Face (skala3-telescope) |
+| Línea base simple (TF-IDF + GBDT) | no aplica | no aplica | Ver tabla de benchmarks | no disponible | Código en el repositorio |
+| kakaocorp/kanana-1.5-2.1b-base | 2.100 M | no disponible | no disponible | no disponible | Hugging Face |
+| skala3-telescope/kf_deberta_ft-finale (v2.1) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El autor califica el modelo como checkpoint de investigación, no apto para uso real: en las métricas de tema y enfoque queda por debajo de una línea base simple (TF-IDF + GBDT) sobre los mismos datos.
-- La variante `d5` sufre colapso del lenguaje general: perplejidad de 1.302 frente a 25,8 del modelo base. No debe emplearse para generación de texto.
-- Entrenamiento con una sola semilla: diferencias de aproximadamente 0,01 pueden ser ruido estadístico.
-- Las etiquetas de evidencia son débiles (coincidencia numérica y similitud de frases, precisión estimada de 0,88), lo que introduce ruido en la supervisión.
-- El enfoque de eventos corporativos es el más débil, ya que el texto completo de las comunicaciones regulatorias no forma parte de la entrada.
-- Solo soporta coreano; no hay evidencia de capacidades multilingües.
-- Licencia no especificada: no se puede confirmar el uso comercial. El modelo base Kanana tiene sus propias condiciones, que deben verificarse por separado.
-- Los datos de entrenamiento son privados, lo que impide auditar la composición del corpus y los posibles sesgos.
-- Riesgo de alucinación no evaluado en la documentación; al tratarse de un modelo discriminativo con cabeceras de salida, el riesgo se traslada a predicciones mal calibradas más que a texto inventado.
-- Sin soporte documentado de cuantización ni de despliegue en servidores de inferencia estándar.
+- Una sola semilla de entrenamiento: las diferencias de 0,01 o menos pueden ser ruido estadístico.
+- Las etiquetas de evidencia son "débiles" (coincidencia numérica + similitud de frases, precisión de muestra aproximada de 0,88), lo que introduce ruido en la supervisión.
+- La perspectiva de eventos corporativos es la más débil, porque el texto de los comunicados de hechos relevantes no está en la entrada.
+- La compuerta de memoria KV de D7 permanece pequeña tras el entrenamiento (0,02-0,08): eliminar bloques de entrada (informe previo, noticias, IR, precio, financieros) apenas cambia el AUC de tema y el F1 de dirección de precio objetivo. La información de la memoria apenas llega a la salida a través del LLM. La selección de evidencia que lee directamente la memoria sí cae de 0,93 a 0,66 al quitar los datos financieros.
+- Las proporciones de ángulo de D7 se calcularon en entrenamiento a partir del cuerpo del propio informe, por lo que los resultados con ángulo especificado pueden contener fuga de información.
+- La dirección de precio objetivo no aprovecha el precio objetivo previo de la misma casa de bolsa (puntuación similar en full y en servicio, muy por debajo de la línea base).
+- El error de retorno de precio objetivo es mayor que predecir siempre la mediana: la salida no es utilizable.
+- El checkpoint `d5` destruye la capacidad lingüística (perplejidad 1.302); no debe usarse para generación. D7 mantiene la perplejidad (28,75 → 29,06).
+- El repositorio no contiene los pesos originales de Kanana; es necesario descargar el modelo base y el modelo de embeddings v2.1 desde Hugging Face.
+- El conjunto de datos de entrenamiento es privado, lo que dificulta la reproducción completa.
+- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor.
+- Modelo experimental de investigación, no un modelo de producción en servicio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/skala3-telescope/jupeter-kv-injection
+- Hugging Face: https://huggingface.co/skala3-telescope/jupeter-kv-injection
 - Modelo base: https://huggingface.co/kakaocorp/kanana-1.5-2.1b-base
-- Modelo de embeddings de columnas: https://huggingface.co/skala3-telescope/kf_deberta_ft-finale
-- Dataset de entrenamiento (privado): https://huggingface.co/datasets/skala3-telescope/Jupeter-data-v0
+- Modelo de embeddings v2.1: https://huggingface.co/skala3-telescope/kf_deberta_ft-finale
+- Conjunto de datos (privado, referenciado en la model card): skala3-telescope/Jupeter-data-v0

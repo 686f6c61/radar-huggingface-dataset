@@ -2,94 +2,98 @@
 
 ## Resumen
 
-ACE Music V1 Flash — Max-Speed Halo (`u4a16-halo`) es una redistribución de pesos pre-fusionados del modelo `ACE-Music/ACE-Music-V1-Flash`, publicada por el usuario `robrary`. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue optimizado para la generación de música a partir de texto sobre hardware AMD Strix Halo (iGPU Radeon 8060S, arquitectura `gfx1151`) mediante la herramienta `txt2music-halo`.
+`robrary/ace-music-v1-flash-u4a16-halo` es un fine-tune cuantizado en INT4 del modelo ACE Music V1 Flash, orientado a generacion de musica a partir de texto (text-to-music) con voces e instrumentales. Lo publica el usuario `robrary` bajo licencia Apache 2.0 y esta empaquetado especificamente para ejecutarse en hardware AMD Strix Halo (APU Ryzen AI MAX+ 395 con GPU integrada Radeon 8060S, arquitectura `gfx1151`) mediante la pila ROCm.
 
-El paquete incluye tres componentes con precisiones distintas: un modelo de lenguaje "looped" basado en Qwen3.5-2B cuantizado a UINT4 asimétrico por grupos, un conjunto de codificadores de texto y un DiT bidireccional de flujo en BF16, y un decodificador de audio EAR_VAE2 en FP16. El objetivo es reducir la latencia de inferencia de música (RTF inferior a 1) y hacer viable la síntesis musical local en un sistema de memoria unificada en lugar de depender de GPUs discretas.
+El modelo no es una arquitectura unica, sino un pipeline de tres componentes: un language model looped basado en Qwen3.5-2B cuantizado a UINT4 con grupo de 32, un text encoder junto con un DiT bidireccional de 24 capas en BF16, y un decoder de audio EAR_VAE2 en FP16. El objetivo es ofrecer generacion musical local de calidad de estudio con una huella de memoria reducida y un motor de inferencia minimo (el contenedor Braid ocupa 63,2 MB y no requiere Python, PyTorch, MIOpen ni LLVM en tiempo de ejecucion).
 
-Es relevante ahora porque demuestra una vía práctica de cuantización híbrida (W4A16 para el LM, W8A16 para los codificadores, BF16/FP16 para el DiT y el decodificador) aplicada a un pipeline multimodal de audio, con benchmarks medidos de velocidad y calidad de audio frente a una referencia en `ggml/HIP`.
+Su relevancia actual radica en que demuestra que es posible ejecutar un pipeline de generacion musical completo en una APU de consumo con memoria unificada, con tiempos de generacion de 78,30 s para una pieza vocal de tres minutos, frente a los 526,81 s de la linea base original. El repositorio ocupa 7,4 GB y acumula 46 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline text-to-music: LM "looped" Qwen3.5-2B + codificadores de texto Qwen3.5 + DiT bidireccional de flujo (24 capas) + decodificador de audio EAR_VAE2 |
-| Parametros totales | no disponible (el LM base es Qwen3.5-2B; el total del pipeline no se declara) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | LM: UINT4 asimétrico por grupo (group_size=32), escalas/mins FP16, activaciones BF16; codificadores de texto: W8A16; DiT: BF16; decodificador: FP16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Pipeline hibrido: LM looped Qwen3.5-2B + text encoders causales Qwen3.5 + DiT bidireccional de 24 capas + decoder de audio EAR_VAE2 |
+| Parametros totales | No disponible (desglose por fichero: LM 1,9 GB, DiT y text encoders 4,6 GB, decoder 346 MB) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | LM en UINT4 asimetrico con `group_size = 32` (escalas y minimos FP16); text encoders en W8A16; DiT en BF16; decoder en FP16 |
+| Idiomas soportados | No disponible (el prompt de texto se procesa con text encoders Qwen3.5, pero la model card no declara cobertura linguistica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`ace_lm_u4a16.safetensors`, `ace_dit_hp.safetensors`, `ace_decoder_fp16.safetensors`) |
+| Formato de pesos | Safetensors (`ace_lm_u4a16.safetensors`, `ace_dit_hp.safetensors`, `ace_decoder_fp16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no aporta información sobre su entrenamiento; es una redistribución de pesos del modelo base `ACE-Music/ACE-Music-V1-Flash` con precisiones pre-fusionadas. La arquitectura del pipeline consta de un LM autorregresivo "looped" derivado de Qwen3.5-2B, con proyecciones fusionadas (`in_proj_qkvzba`, `qkv_proj`, `gate_up_proj`) empaquetadas en bloques de 16 bytes alineados a wave32, y estados Gated DeltaNet en F32. Este LM genera la secuencia musical latente a una velocidad medida de entre 116 y 124 tokens por segundo.
+El pipeline combina un language model looped basado en Qwen3.5-2B con proyecciones pre-fusionadas (`in_proj_qkvzba`, `qkv_proj`, `gate_up_proj`), cuantizado en UINT4 asimetrico por grupos de 32 empaquetado en bloques coalescidos de 16 bytes (`uint4`) para wave32, con activaciones nativas en BF16 y estados Gated DeltaNet en F32. Este LM se encarga de la planificacion condicionada por el prompt de texto. A continuacion, dos text encoders causales Qwen3.5 en W8A16 (con embeddings BF16 mapeados desde host) alimentan un DiT bidireccional de 24 capas en BF16 que modela el flujo latente de audio. Finalmente, un decoder EAR_VAE2 en FP16 con convoluciones espectrales pre-plegadas, convolucion de salida directa 7x7 y parametros `SnakeBeta` en F32 reconstruye el audio a 48 kHz estereo en WAV.
 
-La segunda etapa la forman codificadores de texto Qwen3.5 en W8A16 con embeddings BF16 mapeados desde host, y un DiT bidireccional de 24 capas en BF16 que aplica un solver AB3 con `steps = 8` (9 NFE), alcanzando un coseno latente de 0.9978 y una SNR de 23.4 dB. La tercera etapa es el decodificador de audio EAR_VAE2 en FP16 con convoluciones espectrales pre-plegadas y parámetros SnakeBeta en F32, con 56.32 dB de SNR frente a la referencia FP32. La innovación principal es la fusión previa de pesos y la disposición de memoria adaptada a la iGPU de Strix Halo para maximizar el ancho de banda efectivo.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo es un fine-tune cuantizado del checkpoint `ACE-Music/ACE-Music-V1-Flash`; la model card no detalla el procedimiento de cuantizacion ni el proceso de ajuste respecto al modelo base. Como innovaciones tecnicas destacables, la model card cita el empaquetado de pesos UINT4 para wave32, el pre-plegado de convoluciones del decoder y la verificacion de fidelidad frente a la referencia: 0,9978 de coseno latente y 23,4 dB de SNR en el test de calidad del DiT, 56,32 dB de SNR en el decoder FP32 de referencia y un minimo de 79,27 dB de SNR en WAV frente al decoder de referencia.
 
 ## Capacidades
 
-- Generación de música a partir de texto (text-to-music), tanto instrumental como con voz.
-- Producción de clips de distinta duración: los benchmarks documentan 30 s instrumentales y 60 s y 180 s con voz.
-- Inferencia local en hardware AMD con ROCm, sin dependencia de GPUs NVIDIA.
-- Ejecución acelerada en iGPU Radeon 8060S (`gfx1151`) mediante `txt2music-halo`.
-- Cuantización de precisión mixta que preserva calidad de audio medible (SNR y coseno latente documentados).
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni multilingüismo textual.
+- Generacion de musica a partir de texto (text-to-music), tanto instrumental como con voz.
+- Salida en audio WAV estereo a 48 kHz.
+- Generacion de piezas de hasta tres minutos (se documenta una pieza vocal de 180 s).
+- Razonamiento condicionado por prompt mediante el LM looped Qwen3.5-2B.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
+- Vision y audio de entrada: no disponible (el modelo es text-to-music, sin entrada de audio).
+- Ejecucion local en hardware AMD Strix Halo mediante ROCm y el motor Braid (`braid-halo`).
 
 ## Casos de uso
 
-- Producción musical asistida en estación de trabajo local: un compositor puede generar borradores instrumentales de 30 s en unos 15 s sobre un equipo con Ryzen AI MAX+ 395, lo que permite iterar sobre variaciones de prompt sin salir del portátil.
-- Generación de bandas sonoras para vídeo corto: clips vocales de 60 s en aproximadamente 31 s encajan en flujos de edición donde se necesita música original sin licencias de terceros.
-- Prototipado de jingles y sintonías: la licencia Apache 2.0 permite usar las salidas en proyectos comerciales, y la velocidad de generación (RTF ~0.5) facilita probar decenas de variantes en una sesión.
-- Demostraciones y talleres sobre IA de audio en hardware AMD: el paquete está pensado para `txt2music-halo` y ROCm, por lo que sirve como ejemplo reproducible de cuantización W4A16 en iGPU.
-- Investigación en cuantización de pipelines multimodales: los pesos pre-fusionados permiten comparar directamente UINT4 asimétrico con W8A16 y BF16 dentro del mismo modelo, con métricas de SNR y coseno latente ya publicadas.
-- Generación de música de fondo para entornos interactivos (juegos, instalaciones): la latencia baja y el consumo contenido de memoria unificada permiten generar pistas bajo demanda en el mismo equipo que ejecuta la aplicación.
-- Evaluación de calidad de audio en producción: la SNR de 56.32 dB del decodificador frente a FP32 permite usar el paquete como referencia para validar otras cuantizaciones del mismo modelo base.
+- Generacion de bandas sonoras para videojuegos independientes: el modelo produce instrumentales de 30 s en 13,80 s en caliente, lo que permite iterar rapidamente sobre variaciones de un tema a partir de prompts de texto en un equipo de desarrollo sin GPU dedicada.
+- Creacion de demos musicales con voz: una pieza vocal de 60 s se genera en 26,74 s, adecuada para prototipar canciones completas antes de pasar a produccion en estudio.
+- Produccion de musica de fondo para podcasts y contenido audiovisual: la salida en WAV estereo a 48 kHz evita conversiones adicionales y encaja directamente en pipelines de edicion.
+- Investigacion en generacion musical local: el pipeline separado en LM, text encoders, DiT y decoder permite estudiar y modificar cada etapa por separado sobre hardware de consumo.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse integramente en local con un contenedor de 63,2 MB y sin dependencias de Python o PyTorch en tiempo de ejecucion, es apto para entornos donde no se permite enviar prompts a servicios en la nube.
+- Prototipado de interfaces de generacion musical: el servidor web de `braid-halo` en el puerto 8000 y la descarga integrada desde Hugging Face facilitan montar demos interactivas para validar ideas de producto.
+- Evaluacion de cuantizacion INT4 en pipelines de audio: los datos de SNR y coseno latente publicados permiten comparar el impacto de la cuantizacion frente al modelo base en tareas de generacion musical.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en AMD Ryzen AI MAX+ 395 / Radeon 8060S (`gfx1151`) con ROCm 10.2.0:
+Los datos publicados corresponden a tiempos de generacion medidos en un AMD Ryzen AI MAX+ 395 con Radeon 8060S (`gfx1151`) y ROCm 10.2.0, comparando la linea base `audiocpp` Q8_0 (`ggml/HIP`) con la implementacion actual de `braid-halo`. Cada resultado de Max-Speed es una peticion en caliente, desde el envio hasta la recuperacion del WAV, con el modelo ya cargado.
 
-| Prompt | `audiocpp` Q8_0 (`ggml/HIP`) | `txt2music-halo` Max-Speed | Aceleración | Velocidad del LM |
-|---|---:|---:|---:|---:|
-| 30 s instrumental | 74.11 s (2.47× RTF) | 15.42 s (0.51× RTF) | 4.81× | 124.0 tok/s |
-| 60 s con voz | 172.28 s (2.87× RTF) | 30.91 s (0.52× RTF) | 5.57× | 122.6 tok/s |
-| 180 s con voz | 526.81 s (2.93× RTF) | 88.72 s (0.49× RTF) | 5.94× | 116.0 tok/s |
+| Carga de trabajo | Linea base original | `braid-halo` actual |
+|---|---:|---:|
+| Instrumental de 30 s | 74,11 s | 13,80 s |
+| Vocal de 60 s | 172,28 s | 26,74 s |
+| Vocal de 180 s | 526,81 s | 78,30 s |
 
-Métricas de calidad declaradas: coseno latente de 0.9978 y SNR de 23.4 dB en el DiT (solver AB3, 8 pasos, 9 NFE), y SNR de 56.32 dB en el decodificador EAR_VAE2 frente a la referencia FP32. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje generalista.
+Un instrumental de 30 s tardo 17,88 s en arranque en frio, incluyendo la carga del modelo. La model card tambien reporta metricas de fidelidad: 0,9978 de coseno latente y 23,4 dB de SNR en el test de calidad del DiT (ocho intervalos), 56,32 dB de SNR en la comprobacion del decoder FP32 de referencia y un minimo de 79,27 dB de SNR en WAV frente al decoder de referencia. No se han publicado resultados de benchmarks estandar de generacion musical (por ejemplo, FAD o CLAP) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el repositorio ocupa 7.4 GB en total; el LM cuantizado pesa 1.9 GB, el DiT con codificadores 4.6 GB y el decodificador 346 MB. Se recomienda al menos 8 GB de memoria unificada disponible para cargar el pipeline completo.
-- GPU objetivo: AMD Strix Halo (`gfx1151`, Radeon 8060S) con ROCm 10.2.0. Los benchmarks se midieron en un Ryzen AI MAX+ 395.
-- GPU discrete: no se documenta compatibilidad con A100, H100 ni RTX 4090; el paquete está optimizado específicamente para la iGPU de Strix Halo.
-- Consumer GPU: no se documenta soporte para GPUs de consumo NVIDIA; el formato UINT4 empaquetado en bloques wave32 está orientado a la arquitectura AMD mencionada.
-- Despliegue: herramienta `txt2music-halo` (https://github.com/therobrary/txt2music-halo). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF de 0.49 a 0.52 según duración, con velocidad del LM de 116 a 124 tok/s en el hardware de referencia.
+- VRAM estimada: el pipeline completo ocupa 7,93 GiB de GPU GTT mientras esta activo y se libera automaticamente hasta unos 450 MiB en reposo. El repositorio de pesos ocupa 7,4 GB en disco.
+- GPU recomendadas: AMD Ryzen AI MAX+ 395 con Radeon 8060S (`gfx1151`) es el objetivo declarado y el unico hardware con mediciones publicadas. No hay datos para GPUs NVIDIA ni para otras arquitecturas AMD.
+- Cabe en GPU de consumo: si, en APUs Strix Halo con memoria unificada; no hay datos sobre GPUs de consumo discretas.
+- Opciones de despliegue: motor Braid (`braid-halo`) mediante Docker Compose, con contenedor `FROM scratch` de 63,2 MB y sin Python, PyTorch, MIOpen ni LLVM en tiempo de ejecucion. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 13,80 s para 30 s de instrumental, 26,74 s para 60 s de vocal y 78,30 s para 180 s de vocal, en caliente sobre Strix Halo con ROCm 10.2.0. El arranque en frio de un instrumental de 30 s fue de 17,88 s incluyendo la carga del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ACE Music V1 Flash — Max-Speed Halo (`u4a16-halo`) | LM Qwen3.5-2B + DiT + decodificador (total no disponible) | no disponible | RTF 0.49–0.52 en Strix Halo; 4.81–5.94× frente a `audiocpp` Q8_0 | Apache 2.0 | Hugging Face (repo de 7.4 GB) |
-| `ACE-Music/ACE-Music-V1-Flash` (base) | no disponible | no disponible | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| `audiocpp` Q8_0 (`ggml/HIP`) | no disponible | no disponible | RTF 2.47–2.93 en el mismo hardware | no disponible en esta ficha | Referencia usada por el autor |
+| `robrary/ace-music-v1-flash-u4a16-halo` | No disponible (repo de 7,4 GB) | No disponible | 13,80 s / 26,74 s / 78,30 s (30 s instr. / 60 s vocal / 180 s vocal en Strix Halo) | Apache 2.0 | Hugging Face, 46 descargas |
+| `ACE-Music/ACE-Music-V1-Flash` (modelo base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| `audiocpp` Q8_0 (`ggml/HIP`) | No disponible | No disponible | 74,11 s / 172,28 s / 526,81 s (mismas cargas, linea base) | No disponible | No disponible |
 
-No se dispone de datos de otros modelos text-to-music comparables en la información proporcionada.
+No se dispone de datos de otros modelos comparables de generacion musical en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una redistribución de pesos, no un modelo nuevo: la calidad final depende del modelo base `ACE-Music/ACE-Music-V1-Flash` y de su model card original.
-- Optimizado exclusivamente para AMD Strix Halo (`gfx1151`) y ROCm 10.2.0; el rendimiento en otro hardware no está documentado y podría degradarse o no funcionar.
-- Los benchmarks son mediciones del propio autor en un único equipo; no hay validación independiente.
-- No se documentan idiomas soportados, sesgos, tasas de alucinación ni limitaciones de contexto.
-- Riesgo de alucinación en el sentido musical: el LM puede generar estructuras incoherentes o artefactos en pasajes largos; la SNR de 23.4 dB en el DiT indica cierta pérdida frente a la referencia de mayor precisión.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los pesos originales antes de redistribuir derivados.
-- El repositorio no tiene descargas ni likes y fue creado en diciembre de 2026; la madurez y el mantenimiento del proyecto no están contrastados.
-- El tamaño de 7.4 GB y la dependencia de memoria unificada limitan su despliegue en entornos con GPUs discretas de poca VRAM.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; al ser un modelo generativo de audio, la fidelidad al prompt no esta cuantificada en la model card.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan declarados; el comportamiento con prompts en idiomas distintos del ingles no esta documentado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card no aclara si el modelo base `ACE-Music/ACE-Music-V1-Flash` impone condiciones adicionales que se hereden en el fine-tune.
+- Dependencia de hardware: el despliegue documentado esta ligado a AMD Strix Halo (`gfx1151`) y ROCm 10.2.0 mediante el motor Braid; no hay soporte documentado para otras GPUs ni para pilas de inferencia habituales.
+- Caveat de produccion: las metricas de rendimiento proceden de una unica configuracion de hardware y de peticiones en caliente; no se documentan pruebas de carga concurrente ni de estabilidad en ejecuciones prolongadas.
+- El modelo es un fine-tune cuantizado en INT4; aunque se reportan SNR altos frente a la referencia, la cuantizacion puede degradar casos limite no cubiertos por los tests publicados.
+- La model card no documenta el procedimiento de cuantizacion ni el dataset de ajuste, lo que dificulta evaluar la reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/robrary/ace-music-v1-flash-u4a16-halo
+- Hugging Face: https://huggingface.co/robrary/ace-music-v1-flash-u4a16-halo
 - Modelo base: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
-- Herramienta de inferencia `txt2music-halo`: https://github.com/therobrary/txt2music-halo
+- Repositorio del motor Braid: https://github.com/robertefreeman/braid-halo
+- Metodos y resultados de benchmarks: https://github.com/robertefreeman/braid-halo/blob/main/docs/BENCHMARKS.md

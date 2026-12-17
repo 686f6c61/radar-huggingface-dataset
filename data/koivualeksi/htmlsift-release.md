@@ -1,81 +1,93 @@
 # koivualeksi/htmlsift-release
 
 ## Resumen
-htmlsift es un modelo de extracción de contenido principal de páginas web: recibe HTML como entrada y devuelve texto limpio, HTML depurado o Markdown. Lo desarrolla el usuario independiente koivualeksi y se publica bajo licencia Apache-2.0. No es un modelo generativo de propósito general, sino un encoder derivado de IBM Granite Embedding 311M Multilingual R2, adaptado a una tarea de clasificación y segmentación de nodos del DOM para discriminar el contenido principal del ruido (menús, anuncios, cabeceras, pies de página).
 
-El repositorio distribuye dos variantes: `mini/`, un paquete ONNX cuantizado a int8 que se ejecuta en CPU, y `base/`, un encoder de 311M parámetros que usa las primeras 10 capas de Granite r2 y puede ejecutarse en GPU. La relevancia actual está en los pipelines de scraping y curación de datos para entrenamiento de LLM, donde la limpieza fiable del HTML es un cuello de botella habitual y donde un modelo pequeño y ejecutable en CPU reduce el coste frente a soluciones basadas en LLM generativos.
+htmlsift es un modelo de extracción de contenido principal de HTML basado en aprendizaje automático, desarrollado por el usuario koivualeksi. Su función es recibir HTML crudo y devolver texto limpio, Markdown o HTML depurado, eliminando el ruido (boilerplate, navegación, anuncios, etc.) que contamina las páginas web. Se publica como un paquete de pesos para la librería `htmlsift` (versión 0.4.0), con dos variantes: `mini` (43 MB, ONNX int8, orientada a CPU) y `base` (311M parámetros, primeros 10 capas del encoder Granite R2, apta para GPU).
 
-El modelo se integra mediante el paquete `htmlsift` de Python, que descarga los pesos automáticamente en el primer uso. El repositorio ocupa 2,3 GB, aunque la huella real en inferencia es mucho menor para la variante mini.
+El modelo se construye sobre `ibm-granite/granite-embedding-311m-multilingual-r2` como modelo base y utiliza una arquitectura de clasificación de tokens (token-classification) con un cabezal BiGRU a nivel de página. Su relevancia actual radica en su uso en pipelines de RAG y scraping web: en pruebas con Common Crawl y herramientas como NeMo Curator y datatrove, `htmlsift mini` supera a trafilatura en velocidad (1,55× en Curator, 1,95× en datatrove) y en rendimiento de tokens filtrados por calidad.
 
-## Especificaciones técnicas
+La licencia es Apache-2.0 y el repositorio ocupa 3,4 GB. El modelo está entrenado sobre un corpus web neutral respecto a benchmarks, por lo que las evaluaciones públicas son zero-shot.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer derivado de Granite Embedding 311M Multilingual R2 (primeras 10 capas) para extracción de contenido principal en HTML |
-| Parámetros totales | 311M en la variante `base/`; no disponible para `mini/` |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Token-classification con encoder transformer (Granite R2, primeras 10 capas) + BiGRU a nivel de página; variante mini sin self-attention con embeddings mmap |
+| Parametros totales | 311M (variante base); mini: no disponible (43 MB int8 ONNX) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | int8 (variante `mini/`, ONNX); la variante `base/` no especifica cuantización |
-| Idiomas soportados | No disponible (el modelo base es multilingüe; el alcance efectivo de htmlsift no se detalla) |
+| Tipos de cuantizacion | int8 (ONNX) para mini; base sin cuantizar (no disponible detalle) |
+| Idiomas soportados | Multilingüe (heredado de Granite R2); lista concreta no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`mini/`); no disponible para `base/` |
+| Formato de pesos | ONNX (mini y base); repositorio de 3,4 GB |
 
 ## Arquitectura y entrenamiento
-htmlsift reutiliza un encoder transformer de IBM Granite Embedding 311M Multilingual R2, truncado a las primeras 10 capas, y lo especializa en la tarea de identificar el contenido principal de un documento HTML. La salida del encoder se emplea para puntuar o clasificar fragmentos del DOM y componer la extracción final en texto, HTML limpio o Markdown. La variante `mini/` se distribuye como grafo ONNX cuantizado a int8 para inferencia en CPU, mientras que `base/` mantiene el encoder completo en precisión nativa y admite GPU.
 
-El entrenamiento se realizó sobre WebMainBench, un benchmark de extracción de contenido principal publicado por OpenDataLab bajo Apache-2.0. La model card no detalla el número de tokens, la composición exacta del dataset, ni si hubo ajuste fino supervisado, RLHF o DPO. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal; se trata de un modelo discriminativo orientado a una tarea concreta, no de un generador autoregresivo.
+htmlsift emplea un enfoque híbrido: renderizado del DOM con `lxml`, pooling por línea y un cabezal BiGRU sobre la página completa. La diferencia entre las dos variantes está en el encoder de líneas: `mini` usa una tabla de embeddings multilingües mapeada en memoria (sin self-attention), mientras que `base` utiliza las primeras 10 capas del encoder `ibm-granite/granite-embedding-311m-multilingual-r2`. El modelo se entrena sobre un corpus web neutral respecto a benchmarks, de modo que todas las evaluaciones públicas son zero-shot. La versión 0.4.0 se entrenó sin páginas de benchmarks públicos; versiones anteriores (0.3.x) se entrenaron sobre WebMainBench (Apache-2.0). El modelo es reentrenable con 25–100 páginas etiquetadas para adaptarse a una política de extracción propia.
 
 ## Capacidades
-- Extracción de contenido principal a partir de HTML crudo, con salida en texto plano, HTML limpio o Markdown.
-- Eliminación de ruido estructural: navegación, cabeceras, pies, barras laterales, banners y bloques publicitarios.
-- Ejecución en CPU mediante la variante `mini/` en ONNX int8, sin necesidad de GPU.
-- Ejecución acelerada en GPU con la variante `base/` de 311M parámetros.
-- Integración como biblioteca de Python (`pip install htmlsift`), con descarga automática de pesos en el primer uso.
-- Capacidad multilingüe heredada del encoder Granite r2, aunque el alcance por idioma no está documentado.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de extracción, no un LLM conversacional.
-- No se documentan modos de thinking, visión ni audio.
+
+- Extracción de contenido principal de HTML crudo con salida en texto plano, Markdown o HTML limpio.
+- Eliminación de boilerplate (navegación, anuncios, menús, pies de página).
+- Clasificación de tokens a nivel de línea para distinguir contenido relevante de ruido.
+- Procesamiento multilingüe (heredado del encoder Granite R2).
+- Funcionamiento en CPU (variante mini, ~33 ms/página en 1 hilo) y en GPU (variante base, ~1 GB).
+- Integración con pipelines de RAG, scraping web y limpieza de datos para entrenamiento.
+- Reentrenamiento con pocas páginas etiquetadas (25–100) para ajustar la política de extracción.
+- No se menciona soporte de tool calling, agentes ni modos de razonamiento.
 
 ## Casos de uso
-- Curación de datasets para entrenamiento de LLM: htmlsift convierte páginas web crudas en texto limpio antes de tokenizar, reduciendo el ruido de navegación y publicidad que degrada la calidad del corpus.
-- Pipelines de scraping a escala: al ejecutarse en CPU con la variante `mini/`, permite procesar grandes volúmenes de páginas en paralelo en nodos sin GPU, con un coste por documento muy bajo.
-- Extracción de artículos para agregadores y lectores RSS: el modelo aísla el cuerpo del artículo y lo entrega en Markdown, listo para renderizar en interfaces de lectura.
-- Indexación para motores de búsqueda internos: la limpieza previa del HTML mejora la señal textual indexada y reduce el almacenamiento de contenido irrelevante.
-- Archivado y preservación documental: la salida en HTML limpio conserva la estructura semántica del contenido principal sin los elementos de presentación del sitio original.
-- Procesamiento de documentación técnica y blogs: la conversión a Markdown facilita la ingesta en sistemas RAG y en repositorios de conocimiento internos.
-- Preprocesado en pipelines de CI/CD de datos: al ser una dependencia de Python con pesos descargados automáticamente, se integra en tareas programadas de actualización de corpus sin gestión manual de artefactos.
+
+- Limpieza de datos para entrenamiento de LLM: htmlsift mini puede procesar miles de páginas de Common Crawl en pipelines como NeMo Curator o datatrove, eliminando boilerplate y aumentando el rendimiento de tokens filtrados por calidad (+15,6% DCLM, +20,3% en inglés en FineWeb).
+- Construcción de bases de conocimiento para RAG: extraer texto limpio y Markdown de páginas web antes de generar embeddings, reduciendo ruido y mejorando la precisión de la recuperación.
+- Scraping web a escala: integrar htmlsift en un scraper para obtener contenido principal de artículos, noticias o documentación con salida Markdown lista para consumo.
+- Resumen y análisis de contenido web: usar la salida de texto limpio como entrada para modelos de resumen o clasificación, evitando que el boilerplate degrade la calidad.
+- Monitorización de cambios en páginas web: extraer el contenido principal de forma consistente para detectar modificaciones relevantes en sitios monitorizados.
+- Procesamiento de documentación técnica: convertir páginas HTML de documentación a Markdown limpio para alimentar asistentes o wikis internas.
+- Evaluación de calidad de contenido web: usar la clasificación de tokens para medir la proporción de contenido principal frente a ruido en un sitio.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente indica que los pesos se entrenaron sobre WebMainBench, sin reportar métricas de precisión, recall ni comparaciones numéricas.
+
+| Benchmark | Metrica | htmlsift base (GPU) | htmlsift mini (CPU) | trafilatura (board) | trafilatura 2.4.0 | resiliparse | Mejor heuristica CPU |
+|---|---|---:|---:|---:|---:|---:|---|
+| WMB 7.809 | ROUGE-5 | 0,8650 | 0,8461 | 0,6402 | 0,7234 | 0,6290 | trafilatura 2.4.0: 0,7234 |
+| WMB 545 | Fine-grained (USE_LLM) | 0,6544 | 0,6322 | 0,4013 | 0,4821 | 0,2898 | magic-html: 0,4996 |
+| WCXB Dev (1.497) | Word-F1 | 0,8549 | 0,8526 | 0,791 | 0,8221 | 0,797 | rs-trafilatura: 0,859 |
+| WCXB Test (511) | Word-F1 | 0,8736 | 0,8680 | 0,833 | 0,8643 | — | rs-trafilatura: 0,893 |
+| DAnIEL (1.689, 5 idiomas) | Macro ROUGE-L | 0,8615 | 0,8576 | 0,8255 | 0,8268 | 0,7094 | readability: 0,8904 |
+
+En pruebas de estrés con 30.000 páginas de Common Crawl, htmlsift mini fue 1,55× más rápido que trafilatura en NeMo Curator 1.4.0 y 1,95× más rápido en datatrove (FineWeb y FineWeb-2), con mayor rendimiento de tokens filtrados por calidad.
 
 ## Requisitos de hardware
-- VRAM estimada: 0 GB para la variante `mini/` (ONNX int8 en CPU); para `base/` (311M parámetros) se estima un uso de VRAM en torno a 1-2 GB en fp16, aunque el dato no está publicado.
-- GPU recomendadas para `base/`: cualquier GPU con al menos 4 GB de VRAM; una RTX 4090, A100 o H100 son sobredimensionadas para este tamaño y solo aportan throughput.
-- Cabe en GPU de consumo: sí, la variante `base/` cabe en cualquier GPU consumer moderna; la variante `mini/` está pensada para CPU.
-- Opciones de despliegue: paquete `htmlsift` de Python con runtime ONNX Runtime; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
-- Latencia y throughput: no disponibles.
+
+- Variante mini: 43 MB int8 ONNX, ~33 ms/página en 1 hilo de CPU, sin dependencia de PyTorch. Cabe en cualquier CPU moderna; no requiere GPU.
+- Variante base: 311M parámetros, ~1 GB de VRAM en GPU. Apta para GPU consumer como RTX 4090, así como A100 o H100.
+- Despliegue: paquete Python `htmlsift` (`pip install htmlsift` para mini, `pip install htmlsift[full]` para base). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato es ONNX.
+- Latencia estimada: ~33 ms/página en CPU para mini; no disponible para base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (WMB ROUGE-5) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| htmlsift | Extractor de contenido principal (encoder) | 311M (`base/`), no disponible (`mini/`) | No disponible | Apache-2.0 | Hugging Face y PyPI |
-| Trafilatura | Extractor heurístico de contenido web | No aplica (reglas) | No aplica | Apache-2.0 | PyPI y GitHub |
-| Readability.js | Extractor heurístico de contenido web | No aplica (reglas) | No aplica | Apache-2.0 | npm y GitHub |
-| IBM Granite Embedding 311M Multilingual R2 | Encoder de embeddings multilingüe | 311M | No disponible | Apache-2.0 | Hugging Face |
-
-La comparación con Trafilatura y Readability.js es cualitativa: son extractores basados en reglas y heurísticas del DOM, sin parámetros entrenados, mientras que htmlsift aplica un encoder ajustado sobre WebMainBench. No se dispone de métricas comparativas publicadas que permitan establecer una superioridad numérica.
+| htmlsift base | 311M | No disponible | 0,8650 | Apache-2.0 | Hugging Face + pip |
+| htmlsift mini | No disponible (43 MB int8) | No disponible | 0,8461 | Apache-2.0 | Hugging Face + pip |
+| trafilatura 2.4.0 | Heurístico (sin parámetros) | No aplica | 0,7234 | Apache-2.0 (según proyecto) | pip |
+| resiliparse | Heurístico (sin parámetros) | No aplica | 0,6290 | No disponible | pip |
+| magic-html | Heurístico (sin parámetros) | No aplica | No disponible (WMB 545: 0,4996) | No disponible | pip |
 
 ## Limitaciones y advertencias
-- No se han publicado métricas de evaluación, por lo que el rendimiento real frente a extractores heurísticos consolidados no está cuantificado.
-- El alcance multilingüe efectivo es desconocido: aunque el encoder base es multilingüe, no se documenta en qué idiomas se entrenó la tarea de extracción.
-- Riesgo de extracción incompleta en páginas con estructuras poco convencionales, aplicaciones de una sola página o contenido cargado dinámicamente por JavaScript, ya que el modelo opera sobre el HTML recibido.
-- La licencia Apache-2.0 permite uso comercial, pero la model card exige atribuir WebMainBench al utilizar los pesos.
-- El proyecto tiene un único mantenedor y un historial de adopción muy bajo (0 descargas y 1 like en el momento de la consulta), lo que implica riesgo de mantenimiento a largo plazo.
-- No se documentan sesgos específicos; al derivar de un encoder multilingüe, podría heredar sesgos de representación del corpus original de Granite.
-- La variante `base/` depende de las primeras 10 capas del modelo original, por lo que no se beneficia de la profundidad completa del encoder de 311M.
+
+- Sesgos conocidos: no se documentan sesgos específicos; el entrenamiento sobre corpus web puede heredar sesgos de dominio y idioma.
+- Riesgo de alucinación: al ser un modelo de extracción y no generativo, el riesgo de alucinación es bajo, pero puede clasificar incorrectamente contenido como principal o boilerplate en páginas atípicas.
+- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el soporte multilingüe se hereda de Granite R2 pero no se detalla la lista de idiomas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial; las versiones 0.3.x se entrenaron sobre WebMainBench (Apache-2.0), mientras que 0.4.0 usa corpus neutral.
+- Caveats para producción: el modelo está entrenado para una política de extracción general; para dominios específicos puede requerir reentrenamiento con 25–100 páginas etiquetadas. Las evaluaciones son zero-shot y pueden no reflejar el rendimiento en sitios concretos. El repositorio ocupa 3,4 GB, lo que puede afectar al despliegue en entornos con espacio limitado.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/koivualeksi/htmlsift-release
-- Repositorio del proyecto: https://github.com/koivualeksi/htmlsift
-- WebMainBench: https://github.com/opendatalab/WebMainBench
+
+- Hugging Face: https://huggingface.co/koivualeksi/htmlsift-release
+- Demo en Spaces: https://huggingface.co/spaces/koivualeksi/htmlsift
+- Repositorio del paquete: https://github.com/koivualeksi/htmlsift
+- Writeup técnico: https://koivualeksi.github.io/blog/htmlsift-pipelines/
+- Reproducciones Colab: https://github.com/koivualeksi/htmlsift-pipelines
 - Modelo base: https://huggingface.co/ibm-granite/granite-embedding-311m-multilingual-r2

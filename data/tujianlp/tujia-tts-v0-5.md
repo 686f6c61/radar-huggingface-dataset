@@ -2,94 +2,101 @@
 
 ## Resumen
 
-tujia-tts v0.5 (identificador interno `vits_tujia-v0.5`, versión `0.5.0a1`) es un modelo de síntesis de voz (text-to-speech) para el idioma tujia, una lengua minoritaria en peligro de extinción hablada en China. Lo desarrolla el grupo TujiaNLP y se distribuye como un único grafo ONNX de aproximadamente 63,4 MB, pensado para ejecutarse con onnxruntime. El modelo es de un solo hablante (la voz denominada `badou`) y genera audio mono a 16 kHz.
+`tujia-tts v0.5` es un modelo de síntesis de voz (text-to-speech) de un solo hablante desarrollado por TujiaNLP para la lengua tujia, una lengua minoritaria en peligro de desaparición. El modelo recibe como entrada pinyin Ye (la transcripción de Ye De-shu, con letras de tono `x / f / r / v`) o IPA con tonos, y produce audio mono a 16 kHz con una única voz: `badou`. No acepta caracteres chinos como entrada.
 
-La entrada no es texto en caracteres chinos, sino notación fonética: pinyin Ye (la transcripción de Ye De-shu, con letras de tono `x/f/r/v`) o IPA con tonos. El modelo no acepta caracteres chinos y delega el troceado silábico y el análisis de iniciales/finales en la librería `tujia-nlp`. La arquitectura es VITS con hop 256 y upsampling 8/8/4, con un vocabulario de 40 símbolos (34 fonemas, cinco tokens de tono `T0`–`T4` y cuatro tokens de control).
+Técnicamente se trata de un VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) exportado a ONNX (opset 15, IR 8), con hop 256 y factores de sobremuestreo 8/8/4. El checkpoint corresponde a la época 387 de un entrenamiento desde cero de 400 épocas, con una pérdida de mel de validación de 0.4413. El repositorio ocupa 0.2 GB y el archivo de pesos pesa 63.354.317 bytes.
 
-Es relevante porque aborda un caso de bajos recursos (4,66 horas de audio útil) para una lengua con muy poca tecnología de voz disponible, y porque documenta con transparencia sus limitaciones: es una versión preliminar, el entrenamiento seguía en curso en el momento de la publicación (epoch 162 de una programación de 400) y presenta un problema conocido de deriva en la duración a nivel de frase. Está pensado para investigación y prototipado, no para producción.
+Su relevancia radica en que aborda un caso de baja disponibilidad de datos (4,655 horas y 9.757 clips) para una lengua con pocos recursos, y lo hace mediante conversión de voz de 17 hablantes originales hacia la voz consentida `badou`, de modo que el modelo nunca ve los timbres originales. La licencia es de tipo research-preview: los pesos son solo para investigación y el código es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference TTS), hop 256, upsample 8/8/4 |
-| Parametros totales | no disponible (pesos ONNX de 63.354.317 bytes) |
+| Arquitectura | VITS (texto a mel + vocoder integrado), hop 256, upsample 8/8/4 |
+| Parametros totales | no disponible (peso ONNX de 63.354.317 bytes) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, entrada fonética por sílabas) |
-| Tipos de cuantizacion | no disponible (se distribuye un ONNX en precisión original) |
+| Longitud de contexto | no aplica; entrada estable hasta ~8 s (≈30 sílabas) por llamada |
+| Tipos de cuantizacion | no disponible (distribución en ONNX, sin variantes cuantizadas publicadas) |
 | Idiomas soportados | zh (tujia, con notación pinyin Ye o IPA con tonos) |
-| Licencia | research-preview (uso solo de investigación; código MIT, pesos bajo NOTICE) |
+| Licencia | research-preview (pesos solo para investigación; código MIT) |
 | Formato de pesos | ONNX (opset 15, IR 8) + `.onnx.json` |
+
+Datos adicionales de la model card: 40 símbolos (34 fonemas + `T0`–`T4` + 4 tokens de control), un solo hablante (`badou`), frecuencia de muestreo 16.000 Hz mono, SHA256 `cfd6b4ede4af9bd9a9281aa173949068c983de672702cd264516aad51d9d6bf9`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VITS de un solo hablante. El `SynthesizerTrn` no tiene condicionamiento por hablante: el grafo ONNX expone exactamente tres entradas (`input`, `input_lengths`, `scales`) y carece de canal `emb_g`/`sid`, de modo que cambiar de voz exige cambiar de fichero de modelo. El vocabulario tiene 40 símbolos: 34 fonemas más `T0`–`T4` y cuatro tokens de control; los finales `-ng` se representan como `aŋ/eŋ/iŋ/oŋ` y `z/c/s/r + i` se mapean a `ɿ`. Los símbolos fuera de la tabla se descartan y se contabilizan en `n_unknown` en lugar de lanzar error.
+El modelo es un VITS de un solo hablante. El grafo ONNX de `SynthesizerTrn` tiene exactamente tres entradas (`input`, `input_lengths`, `scales`) y carece de canal `emb_g` / `sid`, por lo que no hay condicionamiento por hablante: cambiar de voz exige cambiar de archivo de modelo. La salida es audio mono a 16 kHz.
 
-Los datos de entrenamiento son 9.757 clips que suman 4,655 horas. La corpus original es multihablante (17 hablantes), pero cada clip se pasó por conversión de voz hacia la voz consentida `badou` y se igualó en ecualización antes del entrenamiento, de modo que el modelo nunca ve el timbre crudo de los demás hablantes ni puede reproducir sus voces. El checkpoint publicado corresponde al epoch 162 de una programación de 400 epochs. No hay información sobre uso de RLHF/DPO ni sobre composición detallada del corpus más allá de estas cifras. El preprocesado de texto incluye normalización de notación, troceado silábico y análisis inicial/final mediante `tujia-nlp`, conversión a IPA y adición de un token de tono por sílaba; el postprocesado de audio recorta silencios (−40 dBFS respecto al pico, margen de 30 ms), normaliza a −1 dBFS y aplica fundidos de 10 ms.
+El entrenamiento se realizó desde cero durante 400 épocas; el checkpoint publicado es la época 387 (pérdida de mel de validación 0.4413), y las 13 épocas restantes no mejoraron ese valor. El corpus consta de 9.757 clips con una duración total de 4,655 horas, procedentes de 17 hablantes originales, todos convertidos al timbre `badou` mediante conversión de voz y ecualizados antes del entrenamiento. Los clips están recortados en enunciados más cortos (mediana de 1,35 s, p90 de 2,93 s, rango 0,65–7,96 s). El modelo nunca ve los timbres originales de los otros hablantes y no puede reproducirlos. Los clips no se distribuyen.
+
+En el lado del texto, el preprocesado delega la división silábica, el análisis de iniciales/finales y la normalización de tonos en el paquete `tujia-nlp` (`tujia_nlp.corpus`, `tujia_nlp.tones`). La tabla de 40 símbolos incluye finales `-ng` como `aŋ/eŋ/iŋ/oŋ` y la regla `z/c/s/r + i → ɿ`. Los símbolos ausentes de la tabla (por ejemplo la oclusiva retrofleja `ʈ`, presente en v0.4 y ausente en v0.5) se descartan y se contabilizan en `n_unknown` en lugar de lanzar un error. En el lado de la onda, `postprocess()` recorta silencios iniciales y finales (−40 dBFS respecto al pico, margen de 30 ms), normaliza el pico a −1 dBFS y aplica fundidos de 10 ms de entrada y salida.
 
 ## Capacidades
 
-- Síntesis de voz a partir de notación fonética tujia: pinyin Ye con letras de tono (`x/f/r/v`) o IPA con tonos.
-- Salida de audio mono a 16 kHz en una única voz (`badou`).
-- Control limitado de velocidad mediante `length_scale` (único parámetro de ajuste).
-- Gestión robusta de símbolos desconocidos: se descartan y se cuentan en `n_unknown`.
-- Postprocesado integrado de la forma de onda (recorte de silencios, normalización de pico, fundidos).
-- No soporta caracteres chinos, tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- Síntesis de voz mono a 16 kHz a partir de pinyin Ye con letras de tono o de IPA con tonos.
+- Voz única (`badou`), sin condicionamiento por hablante ni cambio de voz en tiempo de inferencia.
+- Control de velocidad mediante el parámetro `length_scale` (único control disponible).
+- Troceado automático de texto en puntuación mediante `tujia_tts.split_text()`, con costura de fragmentos con una pausa de 180 ms en el Space.
+- Descarte controlado de símbolos desconocidos con contador `n_unknown`.
+- No soporta caracteres chinos como entrada.
+- No dispone de control de prosodia (sin SSML, pausas ni énfasis).
+- No dispone de tool calling, razonamiento, visión ni capacidades de agente: es un modelo puramente de TTS.
 
 ## Casos de uso
 
-- Investigación en TTS de bajos recursos: sirve como referencia reproducible para estudiar técnicas de aumento de datos mediante conversión de voz en lenguas con corpus escasos, comparando con las versiones v0.2–v0.4 del mismo proyecto.
-- Prototipado de interfaces de voz en tujia: permite construir demos de lectura de frases en pinyin Ye o IPA para validar flujos de interacción antes de invertir en un modelo final.
-- Material de demostración para la comunidad: generar audios de ejemplo que hablantes nativos revisen antes de su difusión en contextos comunitarios o educativos.
-- Evaluación de pipelines fonéticos: al integrarse con `tujia-nlp`, permite probar el troceado silábico, el análisis inicial/final y la normalización de tonos de extremo a extremo.
-- Docencia e investigación lingüística: producir estímulos auditivos controlados a partir de transcripciones IPA con tonos para experimentos de percepción, siempre con revisión de hablantes nativos.
-- Pruebas de despliegue en entornos ligeros: su tamaño (63 MB) y formato ONNX permiten ejecutarlo en CPU con onnxruntime para validar latencia y calidad en prototipos embebidos.
+- Investigación en TTS de bajos recursos: el modelo sirve como línea base reproducible para experimentar con VITS sobre una lengua con menos de 5 horas de audio, comparando configuraciones de entrenamiento y tablas fonéticas.
+- Material de demostración comunitaria: generar muestras de audio en tujia para que hablantes nativos las revisen y validen antes de difundirlas en contextos culturales.
+- Prototipado de interfaces de voz en tujia: integrar el modelo en un prototipo de asistente o lector que convierta texto en pinyin Ye a audio, usando el troceado automático para frases largas.
+- Accesibilidad y preservación lingüística: producir locuciones de apoyo para materiales de documentación de la lengua, siempre con revisión de hablantes nativos.
+- Evaluación de tuberías de conversión de voz: el modelo permite estudiar cómo afecta la conversión de timbre previa al entrenamiento a la calidad final, dado que todo el corpus se pasó por VC hacia `badou`.
+- Pruebas de integración ONNX: al ser un grafo ONNX de tres entradas, es adecuado para validar despliegues con `onnxruntime` en entornos sin GPU y medir latencia de un modelo de 63 MB.
+- Generación de audiolibros o canciones de prueba: la model card menciona un test fijo de 53 líneas de letra, útil para medir deriva de duración en fragmentos largos antes de un despliegue real.
 
 ## Benchmarks y rendimiento
 
-| Metrica | v0.4 | v0.5.0a1 |
+| Metrica | v0.4 | v0.5.0 |
 |---|---|---|
 | Clips / horas | 3.881 / 6,47 h | 9.757 / 4,66 h |
 | Simbolos | 41 | 40 |
-| Perdida mel de validacion | 0,4195 | 0,4700 (epoch 162) |
-| Sonda ASR de ida y vuelta | 0,972 | no ejecutada aun |
-| Duracion silabica mediana vs humano | 221 ms (humano 222 ms) | ver problemas conocidos |
+| Validation mel loss | 0.4195 | 0.4413 (epoca 387) |
+| Round-trip ASR probe | 0.972 | no ejecutado todavia |
+| Duracion mediana de silaba vs humano | 221 ms (humano 222 ms) | ver problemas conocidos |
 
-El autor advierte explicitamente de que los valores de `val_mel` de v0.4 y v0.5 no son comparables: se calcularon sobre particiones de validación distintas y con inventarios de 41 y 40 símbolos respectivamente. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La model card advierte explicitamente de que los valores de `val_mel` de v0.4 y v0.5 no son comparables: v0.4 se ajusto sobre una particion de validacion distinta y con un inventario de 41 simbolos. La sonda round-trip y las estadisticas de duracion no se han vuelto a ejecutar para v0.5. En el test fijo de 53 lineas de letra, este checkpoint tarda 124,7 s frente a 111,7 s de la epoca 362 del mismo entrenamiento (+11,6 %), pese a tener menor perdida de validacion (0.4413 frente a 0.4415).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el grafo ONNX ocupa unos 63 MB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte de onnxruntime (por ejemplo, RTX 4090, A100 o H100) es sobredimensionada para este modelo.
-- Cabe en GPU consumer: sí, en cualquier modelo actual; también en CPU.
-- Opciones de despliegue: onnxruntime (librería declarada), con posibilidad de exportación a otros runtimes ONNX; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo TTS.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el peso ONNX ocupa 63.354.317 bytes (≈60 MB), por lo que la huella en memoria es muy reducida y cabe en CPU.
+- GPU recomendadas: no se especifican; al ser un modelo ONNX de ~60 MB, cualquier GPU consumer moderna es suficiente y probablemente innecesaria.
+- Cabe en GPU consumer: si, en cualquier GPU con unos cientos de MB libres; tambien en CPU via `onnxruntime`.
+- Opciones de despliegue: `onnxruntime` (libreria declarada), y el Space asociado que aplica `postprocess()` y la costura de fragmentos con pausa de 180 ms.
+- Latencia y throughput estimados: no disponibles. La model card solo reporta tiempos agregados del test de 53 lineas (124,7 s para el checkpoint v0.5).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tujia-tts v0.5.0a1 | no disponible (63 MB ONNX) | no aplica | val_mel 0,4700 (epoch 162); sin sonda ASR | research-preview | Hugging Face |
-| tujia-tts v0.4 | no disponible | no aplica | val_mel 0,4195; sonda ASR 0,972 | research-preview | Hugging Face |
-| Otros TTS para lenguas minoritarias | no disponible | no disponible | no disponible | no disponible | no disponible |
+| tujia-tts v0.5 | no disponible (ONNX de 63,35 MB) | hasta ~8 s por llamada (≈30 silabas) | val_mel 0.4413; round-trip ASR no ejecutado | research-preview (pesos), MIT (codigo) | Hugging Face, ONNX |
+| tujia-tts v0.4 | no disponible | no disponible | val_mel 0.4195 (no comparable); round-trip ASR 0.972 | research-preview | version anterior del mismo proyecto |
+| tujia-tts v0.1 | no disponible | no disponible | fallo en la sonda de inteligibilidad; no publicado | no aplica | no disponible |
 
-No se dispone de información sobre modelos comparables de terceros en la documentación proporcionada.
+No se dispone de datos de otros modelos TTS de tujia en la informacion proporcionada para establecer una comparativa externa.
 
 ## Limitaciones y advertencias
 
-- Deriva de duración a nivel de frase: frente al epoch 152 de la misma ejecución, este checkpoint es un 20 % más largo en el test fijo de 53 líneas, con mediana de línea 1,20× y algunas líneas hasta 2,24×; el predictor de duración es inestable en ciertos patrones de frase.
-- El tono es aproximado: los tokens de tono provienen de la anotación del corpus y no se modelan sandhi ni alargamientos enfáticos.
-- El timbre es convertido, no grabado: todo el audio de entrenamiento es salida de conversión de voz hacia `badou`; voces de origen muy susurrantes o muy jóvenes pueden dejar artefactos.
-- Las palabras monosílabas son el punto más débil, sensibles a la prosodia y a la tasa de 16 ms por fotograma.
-- Sin control de prosodia: no hay SSML, pausas ni énfasis; `length_scale` es el único ajuste.
-- La tabla de fonemas cambió (41 → 40 símbolos): los `.onnx.json` de v0.4 no son intercambiables con este modelo.
-- Es una versión preliminar con entrenamiento en curso; no se debe fijar en sistemas de producción.
-- Licencia de solo investigación: el uso comercial o la redistribución requieren una revisión de derechos; el código es MIT pero los pesos están bajo NOTICE.
-- No apto para material educativo o de publicación sin revisión de hablantes nativos, ni para afirmar que la salida es la grabación de una persona real.
-- El tujia está en peligro de extinción; las salidas deben revisarse por hablantes nativos antes de uso comunitario o educativo.
+- Deriva de duracion a nivel de frase: en el test fijo de 53 lineas de letra, el modelo tarda 124,7 s frente a 111,7 s de la epoca 362 (+11,6 %), aunque su perdida de validacion sea menor. El predictor de duracion funciona mejor en enunciados cortos de validacion que en lineas largas; conviene escuchar antes de desplegar y usar `length_scale` ligeramente por debajo de 1.0 si una linea suena arrastrada.
+- Tono aproximado: los tokens de tono se entrenan con la anotacion del corpus; no se modelan sandhi ni alargamientos enfaticos.
+- Timbre vocal convertido, no grabado: todo el audio de entrenamiento es salida de conversion de voz en el timbre `badou`; voces de origen muy susurradas o muy jovenes pueden dejar artefactos que sobrevivieron a la conversion.
+- Las palabras monosilabicas siguen siendo el punto mas debil, por su sensibilidad a la prosodia y a la tasa de 16 ms por trama.
+- Sin control de prosodia: no hay SSML, pausas ni enfasis; `length_scale` es el unico parametro ajustable.
+- Tabla de fonemas cambiada: los `.onnx.json` de v0.4 no son intercambiables con este modelo (41 → 40 simbolos).
+- Longitud de entrada: los clips de entrenamiento van de 0,65 a 7,96 s (mediana 1,35 s, p90 2,93 s). Una llamada es estable hasta ~8 s (≈30 silabas); mas alla, el predictor de duracion deriva. `tujia_tts.split_text()` trocea en puntuacion y el Space cose los fragmentos con 180 ms de pausa; los cortes caen en fronteras de palabra separadas por espacios, nunca dentro de una palabra, por lo que la entrada debe estar tokenizada con espacios: una cadena sin espacios se considera una sola palabra y no se corta.
+- No soporta caracteres chinos como entrada.
+- Licencia: los pesos son solo para uso en investigacion segun `NOTICE`; el codigo es MIT. El uso comercial o la redistribucion requieren una revision de derechos.
+- Etica: el tujia esta en peligro de desaparicion; las salidas deben ser revisadas por hablantes nativos antes de uso comunitario o educativo. No debe afirmarse que la salida es la grabacion de una persona real.
+- Sesgos conocidos: no disponibles de forma explicita en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TujiaNLP/tujia-tts-v0.5
-- Aviso de licencia (NOTICE): https://github.com/ibaibing/tujia-tts/blob/main/NOTICE
-- Repositorio del proyecto: https://github.com/ibaibing/tujia-tts
+- Modelo en Hugging Face: https://huggingface.co/TujiaNLP/tujia-tts-v0.5
+- Repositorio del proyecto (aviso de licencia): https://github.com/ibaibing/tujia-tts/blob/main/NOTICE

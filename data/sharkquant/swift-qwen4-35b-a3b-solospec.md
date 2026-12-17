@@ -2,111 +2,104 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-SoloSpec es un adaptador LoRA junto con una cabeza de reordenación (LiteTree) diseñados para decodificación especulativa autoinducida sobre el modelo base `ukisai/Swift-Qwen4-35B-A3B`, un modelo MoE de arquitectura híbrida (atención lineal Gated DeltaNet + atención completa QSA). Lo desarrolla SharkQuant y se apoya en el marco SoloSpec de NVlabs. El objetivo no es generar texto de forma autónoma, sino acelerar la inferencia del modelo base prediciendo bloques de tokens candidatos que el modelo grande verifica después.
+Swift-Qwen4-35B-A3B-SoloSpec es un adaptador LoRA experimental publicado por SharkQuant sobre el modelo base Qwen/Qwen4-35B-A3B, orientado a decodificación especulativa (speculative decoding) mediante la técnica SoloSpec de NVIDIA y el pipeline de optimización NVIDIA Model Optimizer. No es un modelo generativo independiente: es un draft model acoplado al verificador congelado del modelo base, diseñado para proponer tokens candidatos que el modelo grande verifica en paralelo y así reducir el número de pasos de decodificación.
 
-El adaptador se entrena sobre las proyecciones de atención (`self_attn` y `linear_attn`) con rango 128 y alpha 256, y opera en modo de atención bidireccional por bloques de 16 tokens, compartiendo el enrutamiento top-8 de expertos MoE dentro de cada bloque. La cabeza LiteTree (profundidad 15, K=20, rank 256, 8 nodos) reordena el árbol de candidatos para mejorar la tasa de aceptación.
+El repositorio (4,5 GB, librería PEFT, formato safetensors) se encuentra en estado claramente experimental. La propia model card lo marca como no listo para producción y advierte de que el entrenamiento y la validación siguen en curso. Las versiones publicadas (v0.3 y v0.4) son checkpoints de investigación; la v0.5, centrada en la integración con NVIDIA ModelOpt, solo ha superado validación numérica en CPU sobre un modelo en miniatura de 259.848 parámetros.
 
-Es relevante porque aborda uno de los cuellos de botella prácticos de los MoE grandes: el coste de decodificación autoregresiva token a token. Al reutilizar el propio modelo como borrador (self-speculative), evita mantener un modelo draft separado y aprovecha la estructura de expertos del base. El repositorio ocupa 0,5 GB y contiene únicamente los pesos del adaptador y de la cabeza, no el modelo completo.
+Su relevancia actual es metodológica más que práctica: documenta un intento reproducible de entrenar un drafter LoRA (rango 512, alpha 1024) con objetivo de longitud de aceptación esperada sobre una arquitectura MoE híbrida como Qwen4, incluyendo soporte para atención indexada QSA, embeddings por capa (PLE) y reconstrucción FP8 de escala compartida. Los benchmarks preliminares en GPU L4 muestran mejoras de longitud de aceptación (hasta 2,133) pero sin ganancia de throughput frente a la decodificación autorregresiva estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer MoE híbrido (30 capas Gated DeltaNet linear_attention + 10 capas QSA full_attention) + cabeza LiteTree de reordenación |
-| Parametros totales | no disponible (el adaptador LoRA y la cabeza; el base tiene 35B según nomenclatura) |
-| Parametros activos | 8 expertos activos de 256 por capa MoE (modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el base se entrena con expertos Q4 congelados) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT), `.pt` y safetensors para la cabeza LiteTree |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen4-35B-A3B, arquitectura MoE híbrida del modelo base |
+| Parametros totales | No disponible para el adaptador; el modelo base se denomina 35B-A3B (35B totales, 3B activos según nomenclatura) |
+| Parametros activos | No disponible (heredado del modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; la v0.5 menciona objetivo de entrenamiento BF16 derivado de NVFP4 y reconstrucción FP8 de embeddings |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `ukisai/Swift-Qwen4-35B-A3B`, un modelo de 40 capas con arquitectura híbrida: 30 capas de atención lineal Gated DeltaNet y 10 capas de atención completa QSA, con 256 expertos MoE y 8 activos por token, más una tabla PLE (hashed n-gram) en la capa 2. Los objetivos LoRA son `self_attn.{q,k,v,o}_proj` y `linear_attn.{in_proj_qkv,in_proj_z,in_proj_b,in_proj_a,out_proj}`, con rango 128 y alpha 256. El borrador opera con atención bidireccional en bloques de 16 tokens, enrutamiento MoE top-8 compartido por bloque y `ple_input_ids` explícitos (pending en la fila 0, carry top-1 o `<|fim_pad|>` en las siguientes). Durante el entrenamiento se congelan los expertos Q4 y la PLE en CPU, y se ejecuta en una única A100 de 40 GB.
+El adaptador se entrena con LoRA de rango 512 y alpha 1024 sobre el modelo base Qwen4-35B-A3B, que emplea una arquitectura MoE híbrida con atención indexada QSA, embeddings por capa (PLE) y regla delta con compuertas (gated delta rule). El objetivo de entrenamiento es la longitud de aceptación esperada (expected-acceptance-length), con un verificador objetivo congelado que no se actualiza durante la optimización del drafter. La integración con NVIDIA ModelOpt registra la familia Qwen4-MoE y permite entrenamiento por lotes con múltiples ventanas.
 
-El entrenamiento consta de dos fases: 80 pasos con `nvidia/Nemotron-Post-Training-Dataset-v2` (code/math/chat/stem) y 40 pasos con una mezcla de 20 % del mismo dataset, 40 % Nemotron-Cascade-2 no-code (SFT+RL) y 40 % Nemotron-Cascade-2 code (SFT+RL), con `think_prob=0.5`. En total 120 pasos y 480 bloques (4 bloques por paso). La cabeza LiteTree se entrena aparte durante 239 pasos con 56 de validación, alcanzando su mejor época en la 37 con un `val_al` de 2,1607. El pipeline se basa en NVlabs/SoloSpec.
+Los datos de entrenamiento disponibles son limitados: la v0.4 se entrenó durante 200 pasos sobre 3.188 bloques, partiendo de una longitud de aceptación de 1,642 y alcanzando 1,921 (mejora relativa del 17,0%). La v0.5 añade un backend de entrenamiento portable validado en CPU con un modelo en miniatura de 259.848 parámetros: paridad de forward por lotes con error máximo de 2,38e-07, paridad de gradientes con error máximo de 1,38e-08, conversión y paso de optimizador reales de ModelOpt correctos, 38 tensores LoRA actualizados y salida del verificador bit a bit sin cambios. El entrenamiento a tamaño completo en GPU sigue pendiente.
 
 ## Capacidades
 
-- Decodificación especulativa autoinducida: genera bloques candidatos de 16 tokens que el modelo base verifica, reduciendo el número de pasos autoregresivos.
-- Reordenación de árbol de candidatos mediante la cabeza LiteTree (8 nodos, profundidad 15) para aumentar la longitud media aceptada.
-- Soporte de modo borrador bidireccional con enrutamiento MoE compartido por bloque.
-- Integración con el ecosistema PEFT (carga como adaptador LoRA sobre el base).
-- Compatibilidad con prompts de código, matemáticas, razonamiento, QA, STEM y escritura (categorías evaluadas en SPEED-Bench).
-- No es un modelo generativo autónomo: requiere el base `ukisai/Swift-Qwen4-35B-A3B` para funcionar.
-- Capacidades multilingües, tool calling y agentes: no disponible en la información proporcionada.
+- Generación de tokens candidatos para decodificación especulativa sobre Qwen4-35B-A3B, con verificación por árbol por lotes (batched tree verification) y puntuación de candidatos LiteTree.
+- Reproducción exacta en modo greedy de la salida autorregresiva en las secuencias probadas (16 tokens en el smoke test de L4 y 32 tokens en el experimento de enrutamiento).
+- Soporte de entrenamiento con objetivo de longitud de aceptación esperada y verificador congelado.
+- Compatibilidad con el pipeline de conversión y optimización de NVIDIA ModelOpt para la familia Qwen4-MoE.
+- Soporte de atención indexada QSA y embeddings por capa (PLE) en el backend de entrenamiento.
+- No es un modelo de chat ni de generación autónoma: no se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo propias.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción: desplegar el base con este adaptador para reducir la latencia de decodificación en servicios de chat o generación de código, aprovechando la verificación por bloques de 16 tokens.
-- Servidores de código asistido: en pipelines de autocompletado o generación de parches, el borrador propone bloques que el modelo grande valida, manteniendo la calidad del base con menor coste por token.
-- Razonamiento multi-paso con modo think: la mezcla de entrenamiento incluye `think_prob=0.5`, por lo que el adaptador está expuesto a trayectorias de razonamiento y puede usarse en asistentes que alternan razonamiento explícito y respuesta directa.
-- Evaluación de decodificación especulativa: como referencia reproducible para comparar estrategias de draft (chain, stock tree, LiteTree) sobre SPEED-Bench con 6 categorías.
-- Investigación en decodificación con MoE: estudiar el efecto del enrutamiento compartido por bloque y del carry top-1 en la tasa de aceptación.
-- Despliegue en una sola GPU de 40 GB: el entrenamiento se hizo en una A100-40GB, lo que indica que el adaptador y la cabeza pueden convivir con el base cuantizado en entornos de un solo acelerador.
-- Fine-tuning ligero sobre el base: al ser un adaptador PEFT, puede combinarse con otros adaptadores o servir de plantilla para nuevos dominios.
+- Investigación en decodificación especulativa: el adaptador sirve como base reproducible para experimentar con drafters LoRA sobre arquitecturas MoE híbridas, comparando longitudes de aceptación y coste de verificación en entornos controlados.
+- Validación de pipelines de entrenamiento con NVIDIA ModelOpt: los artefactos de la v0.5 (backend validado en CPU, paquete piloto de GPU, informe de validación) permiten reproducir la conversión y el paso de optimizador antes de escalar a GPU.
+- Estudio de reconstrucción FP8/NVFP4: la técnica de reconstrucción de embeddings FP8 de escala compartida y el objetivo BF16 derivado de NVFP4 son útiles para investigar cuantización en modelos MoE grandes.
+- Prototipado de verificación por árbol: el componente LiteTree y la verificación por lotes pueden integrarse en prototipos de motores de inferencia para medir el compromiso entre aceptación y latencia.
+- Análisis de paridad numérica: los informes de paridad de forward y gradientes sirven como referencia para auditar implementaciones de Qwen4-MoE en CPU y GPU.
+- Evaluación comparativa de drafters: el checkpoint v0.4 (200 pasos, aceptación 1,921) permite comparar recetas de entrenamiento alternativas bajo las mismas condiciones de verificación.
 
 ## Benchmarks y rendimiento
 
-Evaluación cualitativa sobre `nvidia/SPEED-Bench` (subconjunto retenido de 6 categorías), con `max_new_tokens=24`, `block_len=16` y `n_nodes=8`:
+| Configuracion | Decode tokens/sec | Longitud media de aceptacion |
+|---|---:|---:|
+| Decodificacion autorregresiva estandar (L4, enrutamiento) | 2,652 | 1,000 |
+| SoloSpec con enrutamiento optimizado (L4) | 1,775 | 2,133 |
+| Decodificacion autorregresiva estandar (L4, smoke test v0.4) | 2,78 | 1,00 |
+| SoloSpec v0.4 (L4, smoke test) | 0,97 | 1,78 |
 
-| Metrica | Valor |
-|---|---|
-| mean_chain_al | 1,585 |
-| mean_stock_tree_al | 1,6167 |
-| mean_litetree_al | 1,75 |
-| litetree_exact_ar_match_rate | 0,3333 |
-| litetree_val_replay_al | 2,1607 |
-| stock_val_replay_al | 1,8393 |
+| Metrica de entrenamiento (v0.4) | Valor |
+|---|---:|
+| Pasos de entrenamiento | 200 |
+| Bloques de entrenamiento | 3.188 |
+| Longitud de aceptacion inicial | 1,642 |
+| Longitud de aceptacion final | 1,921 |
+| Mejora relativa | 17,0% |
 
-Desglose por categoría (longitud media aceptada):
+| Metrica (validacion CPU v0.5, modelo en miniatura) | Valor |
+|---|---:|
+| Error maximo de forward | 2,3841858e-07 |
+| Error maximo de gradiente | 1,3795216e-08 |
+| Tensores LoRA actualizados | 38 |
+| Perdida de entrenamiento | 12,737993 |
+| Norma de gradiente | 0,048987 |
 
-| Categoria | chain_al | stock_tree_al | litetree_al | exact_litetree |
-|---|---|---|---|---|
-| coding | 1,7143 | 1,6 | 2,0 | true |
-| math | 1,4118 | 1,5 | 1,5 | false |
-| reasoning | 1,4118 | 1,5 | 1,5 | false |
-| qa | 1,8462 | 2,0 | 2,0 | true |
-| stem | 1,4118 | 1,5 | 1,5 | false |
-| writing | 1,7143 | 1,6 | 2,0 | false |
-
-Métricas de entrenamiento: fase 1 (`el` 0,518, `ce` 2,1714, `al` 2,15) y fase 2 (`el` 0,7246, `ce` 3,3011, `al` 1,65). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Los resultados de L4 usan kernels PyTorch de respaldo y establecen reproducción exacta en modo greedy para las secuencias probadas, no exactitud generalizada ni mejora de throughput. En ambas configuraciones la decodificación especulativa resultó más lenta que la autorregresiva pese a la mayor longitud de aceptación.
 
 ## Requisitos de hardware
 
-- El adaptador y la cabeza ocupan 0,5 GB; requieren el base `ukisai/Swift-Qwen4-35B-A3B` cargado.
-- Entrenamiento realizado en una única A100 de 40 GB con expertos Q4 y PLE en CPU.
-- VRAM de inferencia: no disponible de forma explícita; depende de la cuantización del base (35B con 8 expertos activos).
-- GPU recomendadas: A100 40/80 GB, H100; en consumer, posible con cuantización agresiva del base, pero no confirmado.
-- Opciones de despliegue: PEFT (carga del adaptador), con el marco SoloSpec de NVlabs para la decodificación especulativa. vLLM, llama.cpp, Ollama o TGI no están confirmados.
-- Latencia y throughput: no disponibles; la métrica `al` (longitud aceptada) es el indicador indirecto de ganancia.
+- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base Qwen4-35B-A3B (35B parámetros totales, 3B activos) y de la cuantización empleada.
+- GPU recomendadas: no disponible; los experimentos publicados se ejecutaron en NVIDIA L4 con kernels PyTorch de respaldo.
+- Cabe en GPU de consumo: no disponible; el tamaño del modelo base sugiere que no cabe en GPUs de consumo sin cuantización agresiva, pero no se documenta.
+- Opciones de despliegue: carga como adaptador PEFT sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 2,652 tokens/s autorregresivo frente a 1,775 tokens/s con SoloSpec en L4 (experimento de enrutamiento); 2,78 frente a 0,97 tokens/s en el smoke test de la v0.4. No se declara ninguna aceleración de extremo a extremo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-SoloSpec | LoRA + LiteTree para decodificación especulativa | adaptador sobre base 35B MoE | no disponible | no disponible | Hugging Face (SharkQuant) |
-| SoloSpec (NVlabs) | Marco de decodificación especulativa | no disponible | no disponible | no disponible | GitHub NVlabs |
-| Swift-Qwen4-35B-A3B (base) | MoE híbrido | 35B (8 activos) | no disponible | no disponible | Hugging Face (ukisai) |
-
-No se dispone de datos de rendimiento de los comparables en la información proporcionada.
+No se han publicado comparativas con otros drafters o adaptadores de decodificación especulativa en la información disponible. Las alternativas habituales de la categoría (drafters EAGLE, Medusa o adaptadores LoRA de decodificación especulativa sobre modelos MoE) no aparecen referenciadas en la model card, por lo que no es posible establecer una comparación con datos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: sin el base `ukisai/Swift-Qwen4-35B-A3B` no genera texto.
-- Licencia no especificada: no se puede confirmar el uso comercial; hay que verificar la del base y la del marco SoloSpec.
-- Evaluación limitada: SPEED-Bench cualitativo con solo 24 tokens generados y 6 prompts; no hay benchmarks estándar.
-- `litetree_exact_ar_match_rate` de 0,3333: en dos tercios de los casos la salida no coincide exactamente con la decodificación autoregresiva.
-- En math, reasoning y stem la ganancia de LiteTree sobre stock tree es nula (1,5 en ambos).
-- Idiomas y sesgos: no disponibles; el entrenamiento usa Nemotron (code/math/chat/stem), lo que puede desequilibrar hacia dominios técnicos.
-- Riesgo de alucinación: heredado del base; el borrador no corrige la calidad, solo acelera.
-- Restricciones de producción: requiere integración con SoloSpec y gestión de `ple_input_ids` y enrutamiento compartido; no es plug-and-play en servidores estándar.
+- Estado experimental explícito: la model card advierte de que el modelo no está listo para producción y de que no debe esperarse aceleración de inferencia.
+- Entrenamiento incompleto: la v0.5 no ha completado el entrenamiento a tamaño completo en GPU; solo existe validación numérica en CPU sobre un modelo en miniatura de 259.848 parámetros.
+- Sin ganancia de rendimiento demostrada: en todos los experimentos publicados la decodificación especulativa fue más lenta que la autorregresiva (1,775 frente a 2,652 tokens/s en L4).
+- Exactitud no generalizada: la coincidencia greedy exacta solo se verificó en secuencias de 16 y 32 tokens con kernels de respaldo.
+- Licencia no disponible: no se especifica licencia, lo que impide evaluar restricciones de uso comercial.
+- Idiomas no disponibles: no se documenta cobertura lingüística.
+- Dependencia del modelo base: el adaptador requiere Qwen/Qwen4-35B-A3B y hereda sus sesgos, riesgos de alucinación y limitaciones de contexto.
+- Artefactos de desarrollo en ramas: los paquetes de la v0.5 residen en la rama v0.5-modelopt-wip, no en la rama principal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-SoloSpec
-- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- SoloSpec (NVlabs): https://github.com/NVlabs/SoloSpec
-- Dataset Nemotron-Post-Training-Dataset-v2: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
-- SPEED-Bench: https://huggingface.co/datasets/nvidia/SPEED-Bench
+- Repositorio en Hugging Face: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-SoloSpec
+- Backend ModelOpt validado en CPU (v0.5): https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-SoloSpec/blob/v0.5-modelopt-wip/v05_wip/Swift-Qwen4-SoloSpec-v05-CPU-Validated.zip
+- Paquete piloto de GPU portable (v0.5): https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-SoloSpec/blob/v0.5-modelopt-wip/v05_wip/Swift-Qwen4-SoloSpec-v05-GPU-Pilot.zip
+- Informe de validación en CPU (v0.5): https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-SoloSpec/blob/v0.5-modelopt-wip/v05_wip/CPU_VALIDATION.md
+- Rama de desarrollo v0.5: https://huggingface.co/SharkQuant/Swift-Qwen4-35B-A3B-SoloSpec/tree/v0.5-modelopt-wip/v05_wip
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

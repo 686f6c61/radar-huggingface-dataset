@@ -2,77 +2,81 @@
 
 ## Resumen
 
-`lol-map-tracking-object-detection` es un modelo de detección de objetos publicado por el usuario jparedesDS en Hugging Face, orientado al seguimiento y localización de elementos sobre el mapa del videojuego League of Legends. El repositorio se declara bajo la tarea `object-detection` y emplea TensorBoard como herramienta de registro de entrenamiento, lo que sugiere un flujo de trabajo basado en frameworks habituales de visión por computador (probablemente Ultralytics YOLO o Detectron2, aunque no se especifica).
+`jparedesDS/lol-map-tracking-object-detection` es un modelo de deteccion de objetos publicado en Hugging Face por el usuario `jparedesDS`, orientado al seguimiento de objetos sobre el mapa del videojuego League of Legends. El repositorio se etiqueta con la tarea `object-detection` y el pipeline `object-detection`, e incluye trazas de TensorBoard, lo que sugiere un entrenamiento supervisado con un framework de vision por computador (no se especifica cual en la informacion disponible).
 
-La relevancia del proyecto es acotada: se trata de un modelo comunitario, con cero descargas y tres "likes", sin documentación técnica publicada en la información disponible. El repositorio tiene un tamaño de 0,0 GB, lo que indica que los pesos no están alojados en el propio repositorio o que el cálculo de tamaño no se ha materializado. Además, el acceso es restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargarlo.
+El modelo es relevante para desarrolladores interesados en analitica de videojuegos, vision por computador aplicada a entornos competitivos y prototipos de seguimiento de unidades o elementos de interfaz en tiempo real. Su licencia MIT facilita la reutilizacion, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-No se dispone de información sobre arquitectura, número de parámetros, longitud de contexto (no aplica a un detector), datos de entrenamiento ni resultados de benchmarks. La ficha se limita a reflejar lo declarado en la model card y en los metadatos del repositorio.
+La informacion publica disponible es muy limitada: el tamano del repositorio figura como 0.0 GB, no se declaran idiomas y no hay especificaciones de arquitectura, parametros ni contexto. Todos los datos no confirmados se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de detección de objetos; framework no especificado) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no generativo de texto) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no aplica ventana de contexto textual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica a detección de objetos) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el tamaño del repo figura como 0.0 GB) |
+| Formato de pesos | no disponible (repo de 0.0 GB en la informacion proporcionada) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la información disponible. Por la etiqueta `object-detection` y el uso de TensorBoard, cabe esperar un detector basado en CNN (familia YOLO, Faster R-CNN o similar) o un detector transformer (DETR y variantes), pero no se confirma en la model card.
+No se ha publicado informacion sobre la arquitectura del modelo en los datos disponibles. El pipeline declarado es `object-detection`, lo que apunta a un detector de objetos basado en vision por computador (posiblemente una familia tipo YOLO, Faster R-CNN o DETR, pero no se confirma). El repositorio incluye trazas de TensorBoard, lo que indica que se registro el entrenamiento, aunque no se detallan hiperparametros, numero de epochs, composicion del dataset ni tecnicas de aumento de datos.
 
-Tampoco se especifican el volumen de datos de entrenamiento, la composición del dataset (presumiblemente capturas del minimapa de League of Legends), ni si se aplicaron técnicas de aumento de datos, destilación o ajuste fino desde un checkpoint previo. No hay información sobre innovaciones técnicas.
+Tampoco se especifica si el entrenamiento empleo datasets publicos de League of Legends, capturas propias etiquetadas manualmente o una combinacion. No hay informacion sobre funciones de perdida, resolucion de entrada, backbone ni estrategia de anclajes o consultas.
 
 ## Capacidades
 
-- Detección de objetos sobre imágenes del mapa de League of Legends (según la tarea declarada `object-detection`).
-- Seguimiento ("tracking") de elementos del mapa, a tenor del nombre del repositorio; no se detalla el mecanismo.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la visión.
-- No se documentan capacidades multilingües (no aplica).
-- No se documenta ningún modo especial (thinking, audio, etc.).
+- Deteccion de objetos en imagenes del mapa de League of Legends (unidades, estructuras u otros elementos, segun la etiqueta `object-detection`).
+- Seguimiento de objetos entre fotogramas (el nombre del modelo menciona "tracking", aunque no se detalla el mecanismo).
+- Inferencia sobre imagenes individuales mediante el pipeline `object-detection` de Hugging Face.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no es un modelo de lenguaje).
+- Capacidades especiales (modo thinking, vision, audio): vision por computador orientada a deteccion; no se declaran otras.
 
 ## Casos de uso
 
-- Análisis de partidas de League of Legends: el modelo podría emplearse para localizar campeones u objetivos sobre el minimapa en capturas de pantalla, facilitando estadísticas post-partida. La idoneidad depende de la calidad real del detector, no verificada.
-- Herramientas de coaching y revisión de VODs: detección automática de posiciones en el mapa para generar mapas de calor de movimiento y rotaciones.
-- Automatización de overlays en streaming: identificación de elementos del mapa para enriquecer la retransmisión con información contextual.
-- Investigación en visión por computador aplicada a videojuegos: servir como base o punto de partida para experimentos de detección en dominios con estética de mapa 2D.
-- Prototipos de asistentes in-game: integración en pipelines que analicen el minimapa y sugieran rotaciones, siempre que se valide la precisión del modelo.
-- Extracción de datos para analítica esports: procesamiento por lotes de capturas para construir datasets etiquetados de posiciones y eventos.
-
-En todos los casos, la viabilidad práctica está condicionada por la ausencia de documentación sobre precisión, clases detectadas y formato de salida.
+- Analitica post-partida de League of Legends: procesar grabaciones o capturas para extraer posiciones y trayectorias de unidades, permitiendo generar estadisticas de mapa y mapas de calor de actividad.
+- Herramientas de entrenamiento para jugadores: integrar el detector en una aplicacion que resalte objetivos y eventos sobre el minimapa en tiempo real para revision de partidas.
+- Deteccion de eventos en directos: aplicar el modelo sobre streams para localizar automaticamente objetivos, muertes o estructuras y disparar clips o alertas.
+- Investigacion en vision por computador aplicada a videojuegos: usar el modelo como linea base para experimentos de deteccion y seguimiento en entornos con interfaz grafica compleja.
+- Automatizacion de anotacion: emplear el detector como preetiquetador en un pipeline de etiquetado humano para acelerar la creacion de nuevos datasets de League of Legends.
+- Prototipos de arbitraje o analisis competitivo: detectar presencia de unidades en zonas concretas del mapa para validar reglas o generar informes automaticos en torneos amateur.
+- Integracion en dashboards de analitica: exponer las detecciones mediante una API REST o un servicio de inferencia y alimentar paneles de metricas en tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamaño del modelo y la resolución de entrada).
+- VRAM estimada para inferencia: no disponible (no se especifica tamano de pesos ni arquitectura).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño del modelo; los detectores ligeros tipo YOLO suelen caber en GPUs de 4-8 GB, pero no se confirma.
-- Opciones de despliegue: no documentadas. Al ser un modelo de detección, sería desplegable con frameworks como Ultralytics, ONNX Runtime o TorchServe si los pesos estuvieran en esos formatos, extremo no verificado.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible; al tratarse presumiblemente de un detector de objetos, es probable que quepa en GPU de consumo, pero no se confirma.
+- Opciones de despliegue: no se detallan; el uso del pipeline `object-detection` de Hugging Face es la via natural, aunque el acceso esta restringido (gated).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de detección de objetos específicos para el minimapa de League of Legends, ni se dispone de datos de rendimiento para establecer una comparación rigurosa con detectores genéricos (YOLOv8, DETR, etc.).
+No se dispone de informacion suficiente para establecer una comparativa fiable con alternativas concretas. Como referencia generica de categoria (detectores de objetos para videojuegos), podrian considerarse familias como YOLOv8/YOLOv11 o DETR, pero no se han encontrado datos comparativos en la informacion proporcionada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jparedesDS/lol-map-tracking-object-detection | no disponible | no aplica | no disponible | MIT | Gated en Hugging Face |
+| Alternativas de la categoria | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay model card detallada, ni descripción de clases, ni métricas de validación.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de la descarga, lo que puede limitar la reproducibilidad y la integración automatizada.
-- Tamaño del repositorio de 0,0 GB: no se confirma que los pesos estén efectivamente alojados; podría tratarse de un repositorio incompleto o de solo configuración.
-- Cero descargas y tres "likes": no hay evidencia de uso comunitario ni de validación externa.
-- Riesgo de sobreajuste al dominio: un detector entrenado solo con imágenes del minimapa de League of Legends probablemente generaliza mal a otros mapas o estilos visuales.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías; conviene verificar la procedencia de los datos de entrenamiento por posibles problemas de derechos sobre capturas del juego.
-- Sin información sobre sesgos, alucinación (no aplica en sentido generativo) ni limitaciones idiomáticas.
+- Sesgos conocidos: no disponible; al entrenarse presumiblemente sobre imagenes de League of Legends, el modelo puede degradarse fuera de ese dominio (otros juegos, resoluciones o interfaces).
+- Riesgo de alucinacion: en deteccion de objetos se traduce en falsos positivos y falsos negativos; no hay metricas publicadas (mAP, precision, recall) para cuantificarlo.
+- Limitaciones de contexto o idioma: no aplica idioma; se desconoce la resolucion de entrada soportada y el rango de condiciones visuales cubiertas.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para produccion: no hay informacion sobre versionado de pesos, formato de exportacion (ONNX, TensorRT, etc.), latencia ni estabilidad; el tamano del repo figura como 0.0 GB, lo que sugiere que los artefactos podrian no estar publicados o no ser accesibles sin aceptar la solicitud. Conviene validar el modelo en el entorno objetivo antes de integrarlo en un sistema en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jparedesDS/lol-map-tracking-object-detection
-- No se han encontrado en la información proporcionada papers, blogs, repositorios de código ni demos adicionales.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

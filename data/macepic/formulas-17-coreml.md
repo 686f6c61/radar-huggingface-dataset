@@ -2,86 +2,82 @@
 
 ## Resumen
 
-`formulas-17-coreml` es un modelo de reconocimiento de formulas matematicas impresas desarrollado por MacEpic. Su funcion es concreta: recibe una imagen que contiene una unica formula y devuelve su representacion en LaTeX. No es un modelo de lenguaje generativo de proposito general, sino un sistema especializado de vision y transcripcion, empaquetado en formato Core ML para su ejecucion en el Neural Engine de los dispositivos Apple.
+`MacEpic/formulas-17-coreml` es un modelo de reconocimiento de fórmulas matemáticas impresas convertido al formato Core ML para su ejecución nativa en el ecosistema Apple. Recibe como entrada una imagen que contiene una única expresión matemática impresa y devuelve su representación en LaTeX. El repositorio, publicado por el usuario MacEpic, distribuye el modelo dividido en dos componentes: un encoder con una función estática por cada tamaño de lienzo de entrada y un decoder de un solo paso con una función por cada longitud de memoria, lo que permite compilar y ejecutar la inferencia con Core ML sin dependencias de Python en tiempo de ejecución.
 
-El modelo se ha entrenado y exportado dentro del entorno propietario de MacEpic denominado TextRecognitionLab (identificado internamente como `formulas-17`, TRL-103), y su exportacion para Core ML se documenta con las referencias TRL-082 y TRL-085. La aplicacion TextSniper descarga esta copia en una revision fija y la consume a traves de la peticion `RecognizeFormulaRequest` de MEVision2 (TRL-108), lo que indica que es un componente de produccion de un ecosistema cerrado de aplicaciones.
+El paquete ocupa 41.198.330 bytes repartidos en 10 archivos, e incluye un `bundle.json` con el tamaño y el hash SHA-256 de cada fichero, así como metadatos embebidos (lienzos soportados, vocabulario, límite de tokens y versión de preprocesado) que el lector necesita para interpretar correctamente las salidas. No se publican parámetros, arquitectura interna, datos de entrenamiento ni benchmarks en la información disponible.
 
-La relevancia de esta ficha es limitada para la comunidad open source: el modelo no publica parametros, arquitectura detallada, datos de entrenamiento ni resultados de benchmarks, y su licencia restringe explicitamente el uso a las aplicaciones del propio autor. Se documenta aqui por su interes como ejemplo de despliegue de reconocimiento de formulas en Core ML, no como modelo reutilizable.
+Su relevancia es acotada pero específica: cubre la tarea de conversión imagen-a-LaTeX en aplicaciones de escritorio y móviles de Apple con inferencia local, aunque su licencia restringe el uso exclusivamente a las aplicaciones de MacEpic, lo que lo descarta para la mayoría de proyectos de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (encoder + decoder en dos `.mlmodelc`; el decoder es de un paso por longitud de memoria) |
+| Arquitectura | Encoder-decoder (detalles internos no disponibles); empaquetado como Core ML con funciones estáticas por lienzo y por longitud de memoria |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la model card menciona un limite de tokens en los metadatos, sin cifra) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la salida es LaTeX, independiente del idioma natural) |
-| Licencia | other (uso exclusivo por las aplicaciones de MacEpic; no se licencia ningun otro uso) |
-| Formato de pesos | Core ML (`.mlmodelc`), mas `bundle.json` con tamanos y SHA-256 |
-
-Datos adicionales verificables: el repositorio contiene 10 archivos con un total de 41.198.374 bytes (aproximadamente 39,3 MiB), y el campo de tamano del repo aparece como 0.0 GB. La libreria declarada es `coreml`.
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la model card menciona un límite de tokens en los metadatos, sin cifra) |
+| Tipos de cuantizacion | no disponible (formato Core ML; no se detallan precisiones) |
+| Idiomas soportados | no disponible (la tarea es reconocimiento de notación matemática, no de lenguaje natural) |
+| Licencia | other (uso exclusivo para aplicaciones de MacEpic) |
+| Formato de pesos | Core ML (`.mlmodelc`), con `bundle.json` de integridad |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura de dos componentes. El primero, `formulas-17-encoder.mlmodelc`, es un encoder con una funcion estatica por cada lienzo de entrada (canvas), lo que sugiere que el modelo se compila para resoluciones de imagen predefinidas y no para entrada de tamano arbitrario. El segundo, `formulas-17-decoder.mlmodelc`, es un decoder de un solo paso con una funcion por cada longitud de memoria, es decir, el grafo se especializa para cada longitud de secuencia de contexto admitida. Este patron es habitual en la exportacion a Core ML de modelos secuencia a secuencia, donde la ausencia de formas dinamicas obliga a generar variantes del decoder.
+El modelo se distribuye como dos artefactos Core ML compilados: `formulas-17-encoder.mlmodelc`, que expone una función estática por cada tamaño de lienzo de entrada, y `formulas-17-decoder.mlmodelc`, que expone una función por cada longitud de memoria, es decir, un decoder de un solo paso que se invoca iterativamente durante la generación. Esta organización es típica de la conversión de un modelo secuencia-a-secuencia (encoder de imagen más decoder autorregresivo) a Core ML, donde las dimensiones dinámicas se resuelven enumerando variantes estáticas.
 
-Los metadatos del modelo incluyen los lienzos admitidos, el vocabulario, el limite de tokens y la version de preprocesado, de modo que el lector (MEVision2) puede adaptarse sin informacion externa. No se publican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se detalla si el encoder es una CNN, un Vision Transformer o un hibrido. Toda esta informacion debe considerarse no disponible.
+No se proporciona información sobre el número de parámetros, la composición del dataset de entrenamiento, el número de tokens vistos, ni sobre si se aplicó ajuste supervisado, RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. Los metadatos del paquete incluyen vocabulario, límite de tokens, lienzos soportados y versión de preprocesado, pero sus valores concretos no aparecen en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento de formulas matematicas impresas: dada una imagen con una unica formula, genera su equivalente en LaTeX.
-- Salida en LaTeX, lo que permite renderizar la formula o integrarla en documentos y editores.
-- Ejecucion en el Neural Engine de Apple mediante Core ML, con encoder y decoder compilados por separado.
-- Autodescripcion mediante metadatos: lienzos de entrada, vocabulario, limite de tokens y version de preprocesado incluidos en el propio modelo.
-- Integracion con la peticion `RecognizeFormulaRequest` de MEVision2 y con la aplicacion TextSniper.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision general, audio ni modo de pensamiento.
+- Reconocimiento de una única expresión matemática impresa contenida en una imagen.
+- Generación de la transcripción en LaTeX como salida.
+- Soporte de múltiples tamaños de lienzo de entrada mediante funciones estáticas del encoder.
+- Decodificación autorregresiva de un paso con funciones específicas por longitud de memoria.
+- Inferencia local en el ecosistema Apple a través de Core ML.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento.
+- No se documentan capacidades multilingües; la salida es notación LaTeX.
 
 ## Casos de uso
 
-- Digitalizacion de apuntes y libros de texto: el modelo convierte capturas de formulas impresas en LaTeX editable, lo que permite reutilizarlas en editores como Overleaf o en sistemas de gestion documental. Es adecuado porque su unica tarea es la transcripcion de una formula por imagen.
-- Captura en aplicaciones de productividad para macOS: TextSniper lo descarga en una revision fija y lo invoca mediante `RecognizeFormulaRequest`, de modo que el usuario puede extraer una formula de la pantalla y pegarla como LaTeX en otra aplicacion.
-- Construccion de bases de datos cientificas: un pipeline puede procesar lotes de imagenes de articulos y almacenar las formulas en LaTeX para busqueda y recuperacion, aprovechando la ejecucion local en el Neural Engine.
-- Accesibilidad: conversion de formulas impresas a LaTeX para su lectura por sintetizadores de voz o su renderizado a gran tamano, sin depender de servicios en la nube.
-- Preprocesado para modelos mayores: usar el LaTeX generado como entrada textual para un LLM que explique, resuelva o clasifique la formula, separando la vision (este modelo) del razonamiento (otro modelo).
-- Procesamiento offline en dispositivos Apple: al ejecutarse en Core ML, el reconocimiento puede realizarse sin conexion y sin enviar imagenes a servidores externos, lo que resulta relevante por privacidad.
-- Verificacion de integridad de despliegue: el `bundle.json` con tamanos y SHA-256 permite comprobar que los archivos descargados son los esperados antes de cargarlos en produccion.
+- Digitalización de apuntes y libros de texto en aplicaciones macOS/iOS: el modelo convierte recortes de fórmulas impresas en LaTeX editable, aprovechando la ejecución nativa de Core ML y la ausencia de dependencias de red.
+- Indexación de documentos científicos: un pipeline puede segmentar páginas en regiones de fórmula y llamar al encoder con el lienzo adecuado para poblar un índice de búsqueda en LaTeX.
+- Accesibilidad: conversión de fórmulas impresas a LaTeX para su posterior renderizado con VoiceOver o para alimentar lectores de pantalla que verbalizan expresiones matemáticas.
+- Corrección y verificación de material docente: extracción automática de fórmulas de exámenes o fichas para compararlas contra una fuente LaTeX de referencia.
+- Integración en editores de ecuaciones: el usuario fotografía una fórmula impresa y la aplicación inserta el LaTeX resultante en el documento, con el decoder invocado paso a paso hasta el límite de tokens.
+- Procesado por lotes en servidores macOS: el paquete Core ML puede ejecutarse en equipos Apple para transcribir grandes volúmenes de recortes de fórmulas sin enviar datos a servicios externos.
+- Prototipado de pipelines de OCR matemático: como componente de un sistema mayor que detecte regiones de fórmula y delegue el reconocimiento en este modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo esta pensado para el Neural Engine de Apple, no para GPU con memoria dedicada.
-- GPU recomendadas: no aplica en el sentido habitual; el destino es el Neural Engine y, en su defecto, CPU o GPU integrada de Apple mediante Core ML.
-- Cabe en GPU de consumo: si, en el sentido de que el paquete completo ocupa unos 39,3 MiB y esta disenado para hardware Apple de consumo (Mac, iPhone, iPad).
-- Opciones de despliegue: Core ML exclusivamente; no se proporcionan pesos en safetensors, GGUF ni formatos compatibles con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible. El paquete completo ocupa 41.198.330 bytes (aproximadamente 41 MB) en disco, lo que sugiere un modelo pequeño, pero no se detalla el consumo en memoria durante la inferencia.
+- GPU recomendadas: no disponible. Al ser Core ML, la ejecución está pensada para el hardware Apple (Apple Silicon o GPUs Intel/AMD compatibles con Core ML en macOS).
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del paquete, aunque no se confirma en la documentación.
+- Opciones de despliegue: Core ML en macOS/iOS; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| formulas-17-coreml | no disponible | no disponible | Core ML | other (solo apps de MacEpic) | Hugging Face, uso restringido |
-| Alternativas de reconocimiento de formulas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MacEpic/formulas-17-coreml | no disponible | no disponible | no disponible | other (solo apps MacEpic) | Hugging Face, formato Core ML |
+| Alternativas de reconocimiento de fórmulas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada; no se ofrecen cifras de rendimiento ni de licencia de terceros para evitar datos no verificados.
+No se dispone de información suficiente para establecer una comparativa con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la model card indica explicitamente que el modelo es para uso por las aplicaciones de MacEpic y que no se licencia ningun otro uso. No es apto para uso comercial ni para integracion en productos de terceros sin autorizacion.
-- Alcance limitado a una formula por imagen: el modelo reconoce una unica formula impresa; no se documenta soporte para paginas completas, formulas manuscritas ni diagramas.
-- Sin informacion sobre sesgos: no se publican analisis de sesgo, y al tratarse de reconocimiento de formulas impresas el riesgo principal es de error de transcripcion, no de sesgo social.
-- Riesgo de alucinacion en la transcripcion: como todo modelo secuencia a secuencia, puede generar LaTeX sintacticamente valido pero incorrecto respecto a la imagen; no se documentan tasas de error.
-- Dependencia de metadatos y de un lector concreto: el uso correcto requiere respetar los lienzos, el vocabulario y el limite de tokens declarados, y esta pensado para consumirse a traves de MEVision2.
-- Portabilidad nula fuera de Apple: el formato Core ML y la compilacion por lienzo y por longitud de memoria impiden su uso en entornos no Apple.
-- Idiomas: no se especifican; la salida es LaTeX, pero no se detalla el tratamiento de notacion no latina.
-- Repositorio sin senales de comunidad: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado.
+- La licencia restringe el uso exclusivamente a las aplicaciones de MacEpic, por lo que no es apta para uso comercial ni para integración en productos de terceros sin autorización expresa.
+- El modelo reconoce una única expresión matemática impresa por imagen; no está diseñado para páginas completas ni para fórmulas manuscritas, según la descripción de la model card.
+- No se documentan sesgos, tasas de alucinación ni precisión en la transcripción a LaTeX.
+- No se especifica el límite de tokens ni el vocabulario, aunque los metadatos del paquete los contienen.
+- El formato Core ML limita el despliegue a plataformas Apple; no hay pesos en safetensors ni GGUF para otros entornos.
+- El repositorio no registra descargas ni likes y no incluye pipeline declarado, lo que dificulta evaluar su madurez.
+- No se proporcionan datos de entrenamiento ni de evaluación, por lo que la fiabilidad en producción no puede verificarse a partir de la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MacEpic/formulas-17-coreml
-- Referencias internas citadas en la model card: TextRecognitionLab (`formulas-17`, TRL-103), exportacion TRL-082 y TRL-085, MEVision2 `RecognizeFormulaRequest` (TRL-108), aplicacion TextSniper.
-- Paper, blog, repositorio o demo: no disponible.

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Hamanasu-4B-Instruct-KTO-V1-GGUF",
+  "slug": "mradermacher-hamanasu-4b-instruct-kto-v1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Hamanasu-4B-Instruct-KTO-V1-GGUF",
+  "created_at": "2025-04-07T09:34:53.000Z",
+  "updated_at": "2026-12-16T22:17:20.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama",
+    "roleplay",
+    "finetune",
+    "storywriting",
+    "en",
+    "dataset:NewEden/KTO-IF-Dans",
+    "base_model:Delta-Vector/Hamanasu-4B-Instruct-KTO-V1",
+    "base_model:quantized:Delta-Vector/Hamanasu-4B-Instruct-KTO-V1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 208,
+  "trending_score": 0,
+  "parameters": 4512746560,
+  "parameters_human": "4.51B",
+  "storage_bytes": 40639276800,
+  "storage_human": "40.6 GB",
+  "context_length": 131072,
+  "base_model": "Delta-Vector/Hamanasu-4B-Instruct-KTO-V1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

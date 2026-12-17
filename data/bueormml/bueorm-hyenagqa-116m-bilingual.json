@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "BueormML/Bueorm-HyenaGQA-116M-Bilingual",
+  "slug": "bueormml-bueorm-hyenagqa-116m-bilingual",
+  "author": "BueormML",
+  "url": "https://huggingface.co/BueormML/Bueorm-HyenaGQA-116M-Bilingual",
+  "created_at": "2026-12-16T22:31:11.000Z",
+  "updated_at": "2026-12-16T22:46:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "hyena_local_gqa",
+    "hyena",
+    "gqa",
+    "bilingual",
+    "from-scratch",
+    "long-context",
+    "en",
+    "es",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 117109632,
+  "parameters_human": "117.1M",
+  "storage_bytes": 468464200,
+  "storage_human": "468 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

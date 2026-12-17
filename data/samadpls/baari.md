@@ -2,57 +2,57 @@
 
 ## Resumen
 
-baari (باری, "turno" en urdu) es un modelo de deteccion de fin de turno (end-of-turn detection) para agentes de voz en urdu. Lo desarrolla samadpls y se publica como un clasificador de audio ONNX de 8,8 MB en su variante int8 por defecto. Resuelve un problema concreto de los sistemas conversacionales por voz: decidir, en cada pausa del hablante, si este ha terminado de hablar (responder ya) o solo esta haciendo una pausa a mitad de frase (seguir escuchando). Sin esta señal, los agentes de voz o interrumpen demasiado pronto o esperan en exceso, degradando la fluidez de la conversacion.
+baari (باری, "turno" en urdu) es un modelo de deteccion de fin de turno (end-of-turn detection) para agentes de voz en urdu. Lo desarrolla samadpls y se distribuye como modelo ONNX de 0,1 GB en el repositorio de Hugging Face. Su funcion es decidir, en cada pausa del hablante, si este ha terminado de hablar (responder ahora) o solo esta haciendo una pausa a mitad de frase (seguir escuchando), un problema critico en sistemas de voz conversacionales donde la latencia y los cortes prematuros degradan la experiencia.
 
-El modelo parte de Indic Smart Turn tiny, un encoder de Whisper-tiny con pooling por atencion y un clasificador pequeno de unos 8 millones de parametros, y se afina sobre conversaciones telefonicas reales en urdu. La interfaz es identica a la de Smart Turn de Pipecat, por lo que sustituye a este en una sola linea de codigo. Es relevante ahora porque cubre un idioma poco atendido (urdu) en el ecosistema de agentes de voz y porque ofrece latencias de 12 a 36 ms en CPU, lo que lo hace desplegable sin GPU.
+El modelo parte de Indic Smart Turn tiny (un encoder Whisper-tiny con attention pooling y un clasificador pequeno, unos 8 millones de parametros) y se afina con 57.182 clips de conversaciones telefonicas reales en urdu del split `train` de IndicVoices, mezclados con 39.925 clips de otros 11 idiomas indios para no perder el conocimiento previo. La entrada es el espectrograma log-mel de Whisper de los ultimos 8 segundos de audio a 16 kHz y la salida es una probabilidad de que el hablante haya terminado.
 
-La licencia es BSD-2-Clause, permisiva para uso comercial, y el repositorio ocupa 0,1 GB. No es un modelo generativo: es un clasificador binario que devuelve la probabilidad de que el hablante haya terminado su turno.
+Su relevancia practica es directa: se integra en Pipecat sustituyendo a Smart Turn con una sola linea de codigo, y en el conjunto de test de 1.588 clips reales alcanza un 77,0% de balanced accuracy en int8, superando a Indic Smart Turn tiny int8 (73,4%) y a Smart Turn v3.2 (63,4%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de Whisper-tiny con attention pooling y clasificador pequeno (transformer encoder) |
-| Parametros totales | Aproximadamente 8 millones |
+| Arquitectura | Encoder Whisper-tiny con attention pooling y clasificador pequeno (heredada de Indic Smart Turn tiny) |
+| Parametros totales | ~8 millones (segun la model card: "8M parameters") |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8 segundos de audio de entrada (espectrograma log-mel de 80 x 800) |
-| Tipos de cuantizacion | int8 (por defecto) y fp32 |
-| Idiomas soportados | Urdu (ur) |
+| Longitud de contexto | 8 segundos de audio a 16 kHz (espectrograma log-mel de 80 x 800) |
+| Tipos de cuantizacion | int8 (por defecto, 8,8 MB) y fp32 (32 MB) |
+| Idiomas soportados | urdu (ur); entrenado con mezcla de datos de 11 idiomas indios adicionales |
 | Licencia | BSD-2-Clause |
-| Formato de pesos | ONNX (baari-int8.onnx, baari-fp32.onnx) y PyTorch (baari.pt) |
+| Formato de pesos | ONNX (`baari-int8.onnx`, `baari-fp32.onnx`) y PyTorch (`baari.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura de Indic Smart Turn tiny: un encoder de Whisper-tiny seguido de attention pooling y una cabeza clasificadora pequena. La entrada es el espectrograma log-mel de Whisper de los ultimos 8 segundos de audio a 16 kHz, con relleno de ceros al principio y normalizacion de media cero y varianza unitaria, con forma `[batch, 80, 800]`. La salida es un tensor `logits` de forma `[batch, 1]` que, pese al nombre, contiene la probabilidad de que el hablante haya terminado; por encima de 0,5 se interpreta como "responder ya".
+El modelo reutiliza la arquitectura de Indic Smart Turn tiny: un encoder Whisper-tiny seguido de attention pooling y un clasificador binario que produce un unico logit. La entrada es `input_features`, un tensor float32 de forma `[batch, 80, 800]` correspondiente al espectrograma log-mel de Whisper de los ultimos 8 segundos de audio a 16 kHz, con relleno de ceros al principio y normalizacion de media cero y varianza unitaria. La salida es `logits` de forma `[batch, 1]`, que en realidad representa la probabilidad de que el hablante haya terminado (por encima de 0,5 significa "responder ahora").
 
-El entrenamiento parte de los pesos fp32 de Indic Smart Turn tiny, que solo se distribuia en ONNX y se reconstruyeron en PyTorch (la comprobacion de equivalencia con el ONNX original queda dentro de 6e-6). Se usaron 57.182 clips de conversaciones del split `train` de IndicVoices en urdu, excluyendo los hablantes de test y ambos lados de cada llamada de test, y se mezclaron 39.925 clips del split de entrenamiento de Indic Smart Turn (11 idiomas indios adicionales) para preservar el conocimiento previo. En total, 97.107 clips de entrenamiento, de los cuales 17.417 son "inacabados". Las etiquetas las genero un agente LLM que leyo cada transcripcion en orden y marco si el hablante habia terminado al final de cada segmento, usando un prompt publicado en el repositorio. Cada clip toma los ultimos 8 segundos de audio que terminan en el segmento, con los segmentos anteriores del hablante como contexto.
-
-El ajuste fue de 3 epocas con AdamW, tasa de aprendizaje 2e-5 con warm-up y decaimiento lineal, batch de 64 y fp16, en una sola GPU T4 durante 34 minutos. Cada batch pondera las clases segun su frecuencia.
+El entrenamiento parte de Indic Smart Turn tiny fp32, cuyos pesos se leyeron de vuelta a PyTorch desde el ONNX original (una reconstruccion que coincide con el archivo ONNX con un error de 6e-6). Se anadieron 57.182 clips de conversaciones en urdu del split `train` de IndicVoices, excluyendo hablantes de test y ambos lados de cada llamada de test, y se mezclaron 39.925 clips del split de entrenamiento de Indic Smart Turn (11 idiomas indios adicionales). En total, 97.107 clips de entrenamiento, de los cuales 17.417 son "unfinished". Las etiquetas se generaron haciendo que un agente LLM leyera la transcripcion de cada llamada en orden y marcara si el hablante habia terminado al final de cada segmento. Cada clip comprende los ultimos 8 segundos de audio que terminan en el segmento, usando los segmentos anteriores del hablante como contexto. El entrenamiento fue de 3 epocas con AdamW, learning rate 2e-5 con warm-up y decaimiento lineal, batch 64 y fp16.
 
 ## Capacidades
 
-- Deteccion de fin de turno: clasifica si el hablante ha terminado o solo hace una pausa, devolviendo una probabilidad entre 0 y 1.
-- Integracion directa con Pipecat mediante `LocalSmartTurnAnalyzerV3`, sustituyendo Smart Turn con una linea.
-- API Python sencilla (`TurnDetector`) con metodos `is_finished()` y `probability()`.
-- Entrada de audio mono a 16 kHz, en float o int16; requiere remuestreo previo si el audio es de 8 kHz (telefonia).
-- Inferencia en CPU con 1 o 4 hilos, sin necesidad de GPU.
-- No soporta tool calling, agentes multi-paso, vision ni audio generativo; es exclusivamente un clasificador binario de audio.
+- Clasificacion binaria de fin de turno: dada una pausa en audio de 16 kHz, devuelve si el hablante ha terminado o sigue hablando.
+- Salida probabilistica: `probability()` devuelve un valor entre 0 y 1, ademas de la decision booleana `is_finished()`.
+- Integracion directa con Pipecat mediante `LocalSmartTurnAnalyzerV3(smart_turn_model_path=model_path())`, sustituyendo a Smart Turn con una linea.
+- Compatibilidad de interfaz con Smart Turn: misma entrada (`input_features`) y misma salida (`logits`) que Smart Turn v3.
+- Ejecucion en CPU con ONNX Runtime, con control del numero de hilos (`threads=1` o `4`).
+- Soporte de audio float o int16 mono a 16 kHz (requiere remuestreo previo si la fuente es telefonica a 8 kHz).
+- Multilingue parcial: el modelo esta especializado en urdu, pero conserva capacidad sobre los 11 idiomas indios presentes en los datos de Indic Smart Turn.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni modo de pensamiento.
 
 ## Casos de uso
 
-- Agentes de voz telefonicos en urdu: el modelo decide en cada pausa si el usuario ha terminado para disparar la respuesta del agente, reduciendo interrupciones y esperas innecesarias en llamadas reales.
-- Integracion en pipelines de Pipecat: se sustituye Smart Turn v3.2 por baari con `LocalSmartTurnAnalyzerV3(smart_turn_model_path=model_path())`, manteniendo el resto del pipeline intacto y mejorando la precision en urdu.
-- Atencion al cliente automatizada: al gestionar conversaciones multi-turno, la deteccion fiable de fin de turno evita que el bot responda a mitad de una frase del cliente, algo critico en un idioma con pausas frecuentes.
-- Despliegue en servidores sin GPU: con 12 ms por llamada a 4 hilos y 36 ms a 1 hilo en CPU (M3 Pro), permite atender muchas llamadas concurrentes en hardware modesto usando 1 hilo por llamada.
-- Sistemas de transcripcion con diarizacion en tiempo real: la senal de fin de turno ayuda a segmentar el habla y cerrar turnos en la transcripcion de llamadas en urdu.
-- Investigacion en agentes de voz multilingues: sirve como punto de partida o referencia para afinar detectores de turno en otros idiomas poco representados, dado que el autor documenta el proceso completo de reconstruccion de pesos y etiquetado.
-- Evaluacion comparativa de detectores de turno: con sus metricas publicadas y su conjunto de test, permite comparar alternativas como Smart Turn v3.2 o urdu-turn-v2 en condiciones controladas.
+- Deteccion de fin de turno en agentes de voz en urdu: en cada pausa del usuario, baari decide si el agente debe responder o seguir escuchando, evitando cortes prematuros en conversaciones telefonicas reales. Es su proposito principal y para el que se entreno con 57.182 clips de IndicVoices.
+- Integracion en pipelines de Pipecat: se sustituye el analizador de turno por defecto (`LocalSmartTurnAnalyzerV3`) por baari con una sola linea, manteniendo el resto del pipeline sin cambios y ganando 3,3 puntos de balanced accuracy sobre Indic Smart Turn tiny int8.
+- Atencion al cliente telefonica automatizada: el modelo procesa audio de 8 kHz remuestreado a 16 kHz (por ejemplo con `soxr.resample(audio, 8000, 16000)`) y decide en 12 ms con 4 hilos si el cliente ha terminado, lo que permite respuestas mas naturales en lineas de soporte en urdu.
+- Despliegue en servidores de alta concurrencia: con `threads=1` y la version int8 (8,8 MB), el modelo consume muy poca CPU y memoria, adecuado para granjas de servidores que atienden muchas llamadas simultaneas.
+- Ejecucion en dispositivos de borde o moviles: la version int8 de 8,8 MB y 36 ms por llamada en un solo hilo de un Apple M3 Pro permite ejecutar la deteccion de turno en local sin GPU.
+- Filtrado de pausas en sistemas de transcripcion y diarizacion: el modelo puede usarse para segmentar audio de conversaciones en urdu en turnos reales frente a pausas internas, aprovechando su entrenamiento con etiquetas generadas por un LLM sobre transcripciones.
+- Evaluacion comparativa de analizadores de turno: el repositorio incluye `metrics.json` con el registro de entrenamiento y las puntuaciones de dev y test por epoca, util para reproducir y comparar frente a Smart Turn v3.2 o Indic Smart Turn.
 
 ## Benchmarks y rendimiento
 
-Conjunto de test: 1.588 clips de conversaciones telefonicas reales en urdu del split `valid` de IndicVoices (1.470 terminados, 118 inacabados). La metrica justa es la exactitud balanceada, ya que la clase mayoritaria es "terminado". Un modelo que siempre responde "terminado" obtiene un 50%.
+Conjunto de test: 1.588 clips de conversaciones telefonicas reales en urdu del split `valid` de IndicVoices (1.470 terminados, 118 con pausa a mitad de frase). Evaluado en CPU de un MacBook Pro (M3 Pro) con la preparacion de audio de Pipecat.
 
-| Modelo | Exactitud balanceada (IC 95%) | Espera si inacabado | Responde si terminado |
+| Modelo | Balanced accuracy (IC 95%) | Espera si no ha terminado | Responde si ha terminado |
 |---|---|---|---|
 | baari int8 (por defecto) | 77,0% (72,9-81,0) | 62,7% | 91,4% |
 | baari fp32 | 76,8% (72,4-80,7) | 63,6% | 89,9% |
@@ -63,54 +63,56 @@ Conjunto de test: 1.588 clips de conversaciones telefonicas reales en urdu del s
 | Smart Turn v3.2 (GPU, fp32) | 58,8% (54,8-63,0) | 76,3% | 41,3% |
 | PuristanLabs1/urdu-turn-v2 | 51,8% (48,4-55,4) | 16,9% | 86,7% |
 
-Notas del autor: la exactitud de int8 depende de la CPU; baari int8 obtiene 77,0% en Arm (Apple) y 74,9% en x86 (Intel y AMD), mientras que fp32 obtiene 76,8% en ambas. En los mismos clips, baari fp32 supera a Indic Smart Turn tiny int8 en 3,3 puntos (bootstrap emparejado, IC 95% +0,3 a +6,4) y a su punto de partida, Indic Smart Turn tiny fp32, en 6,7 puntos (+3,8 a +10,0).
+Notas del autor: la balanced accuracy de int8 depende de la CPU; baari int8 obtiene 77,0% en Arm (Apple) y 74,9% en x86 (Intel y AMD, lo habitual en servidores), mientras que fp32 obtiene 76,8% en ambos. Sobre los mismos clips, baari fp32 supera a Indic Smart Turn tiny int8 en 3,3 puntos (bootstrap emparejado, IC 95% +0,3 a +6,4) y a su punto de partida Indic Smart Turn tiny fp32 en 6,7 puntos (+3,8 a +10,0).
 
-Latencia por llamada, incluida la preparacion del audio, en CPU de un MacBook Pro (M3 Pro):
+Latencia por llamada (incluida la preparacion de audio, CPU de MacBook Pro M3 Pro):
 
-| Fichero | 1 hilo | 4 hilos |
+| Archivo | 1 hilo | 4 hilos |
 |---|---|---|
 | int8 (por defecto) | 36 ms | 12 ms |
-| fp32 | 77 ms | 23 ms |
+| fp32 (`TurnDetector(precision="fp32")`) | 77 ms | 23 ms |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo int8 ocupa 8,8 MB y el fp32 32 MB, por lo que cabe en memoria RAM de cualquier maquina.
-- GPU recomendadas: no necesarias. El autor evalua en CPU (MacBook Pro M3 Pro); en servidores se recomienda 1 hilo por llamada concurrente.
-- GPU de consumo: irrelevante para este modelo; no hay dependencia de CUDA.
-- Opciones de despliegue: ONNX Runtime a traves del paquete `baari` (pip), o integracion en Pipecat con `LocalSmartTurnAnalyzerV3`.
-- Latencia: 36 ms a 1 hilo y 12 ms a 4 hilos para int8 en M3 Pro; 77 ms y 23 ms para fp32.
-- Requisito de audio: 16 kHz mono; el audio telefonico de 8 kHz debe remuestrearse antes (por ejemplo, con `soxr.resample(audio, 8000, 16000)`).
+- VRAM estimada para inferencia: no requiere GPU; el modelo corre en CPU con ONNX Runtime. El archivo int8 ocupa 8,8 MB y el fp32 32 MB.
+- GPU recomendadas: no aplica; no se documenta uso de GPU. El autor evalua en CPU (MacBook Pro M3 Pro).
+- Cabe en cualquier consumer GPU y en cualquier CPU moderna, incluso en dispositivos de borde, por el tamano de 8,8 MB en int8.
+- Opciones de despliegue: ONNX Runtime (via el paquete `baari` en PyPI), integracion en Pipecat con `LocalSmartTurnAnalyzerV3`, y uso directo de los archivos `.onnx` en cualquier runtime compatible con ONNX.
+- Latencia y throughput estimados: 36 ms con 1 hilo y 12 ms con 4 hilos en int8; 77 ms y 23 ms respectivamente en fp32. El autor recomienda 1 hilo en servidores que atienden muchas llamadas a la vez.
+- Requisito de audio: 16 kHz mono; si la fuente es telefonica a 8 kHz, remuestrear antes (por ejemplo `soxr.resample(audio, 8000, 16000)`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Exactitud balanceada | Licencia | Formato |
+| Modelo | Parametros | Contexto | Balanced accuracy (test urdu) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| baari (este modelo) | ~8 M | 8 s | 77,0% (int8) | BSD-2-Clause | ONNX, PyTorch |
-| Indic Smart Turn tiny | ~8 M | 8 s | 73,4% (int8) | no disponible | ONNX |
-| Indic Smart Turn base | no disponible | 8 s | 70,9% (fp32) | no disponible | ONNX |
-| Smart Turn v3.2 | no disponible | 8 s | 63,4% (CPU int8) | no disponible | no disponible |
-| PuristanLabs1/urdu-turn-v2 | no disponible | no disponible | 51,8% | no disponible | no disponible |
+| baari int8 | ~8 M | 8 s de audio | 77,0% | BSD-2-Clause | ONNX + PyPI + Hugging Face |
+| Indic Smart Turn tiny (int8) | ~8 M | 8 s de audio | 73,4% | no disponible en la informacion | ONNX |
+| Indic Smart Turn base (fp32) | no disponible | 8 s de audio | 70,9% | no disponible en la informacion | ONNX |
+| Smart Turn v3.2 (CPU, int8) | no disponible | 8 s de audio | 63,4% | no disponible en la informacion | repo pipecat-ai/smart-turn |
+| PuristanLabs1/urdu-turn-v2 | no disponible | no disponible | 51,8% | no disponible en la informacion | Hugging Face |
+
+La comparativa se limita a la tarea de deteccion de fin de turno; no se dispone de datos de parametros ni licencia de las alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta urdu; no se ha validado en otros idiomas, aunque se mezclaron datos de 11 idiomas indios durante el entrenamiento para preservar conocimiento.
-- El conjunto de test esta desbalanceado (1.470 terminados frente a 118 inacabados), por lo que la exactitud bruta no es representativa; debe usarse la exactitud balanceada.
-- La exactitud de int8 varia segun la CPU: 77,0% en Arm y 74,9% en x86. Para resultados consistentes entre plataformas, usar fp32.
-- El modelo depende de etiquetas generadas por un agente LLM a partir de transcripciones, lo que puede introducir errores sistematicos en la definicion de "turno terminado".
-- Requiere audio a 16 kHz; el audio telefonico de 8 kHz debe remuestrearse, y un remuestreo deficiente puede degradar la deteccion.
-- Es un clasificador binario: no genera texto ni mantiene estado conversacional; la logica del agente debe gestionarse fuera del modelo.
-- Licencia BSD-2-Clause, permisiva para uso comercial, pero conviene revisar las licencias de los datos de origen (IndicVoices) si se redistribuye el modelo o se usa en produccion.
-- El repositorio tiene 0 descargas en el momento de la consulta y fue creado en noviembre de 2026, por lo que su validacion en produccion es limitada.
+- El modelo esta especializado en urdu; su rendimiento en otros idiomas no esta documentado, aunque conserva datos de 11 idiomas indios del entrenamiento base.
+- La balanced accuracy de la version int8 depende de la arquitectura de CPU: 77,0% en Arm y 74,9% en x86. Si el despliegue es en servidores x86, conviene validar el impacto o usar fp32 (76,8% estable).
+- La tasa de acierto cuando el hablante no ha terminado es del 62,7% (int8), es decir, en torno a un 37% de las pausas a mitad de frase se clasifican como fin de turno, lo que puede provocar interrupciones.
+- El conjunto de test tiene un fuerte desbalance (1.470 terminados frente a 118 en pausa), por lo que la accuracy simple no es una metrica fiable; el autor recomienda usar balanced accuracy.
+- El modelo requiere audio a 16 kHz; no remuestrear audio telefonico de 8 kHz degrada la entrada.
+- Riesgo de alucinacion no aplica (no genera texto), pero si hay riesgo de falsos positivos y falsos negativos en la deteccion de turno.
+- La licencia BSD-2-Clause permite uso comercial con atribucion; no se documentan restricciones adicionales.
+- No se documentan sesgos especificos mas alla de los derivados de los datos de IndicVoices (conversaciones telefonicas reales en urdu).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/samadpls/baari
-- Codigo en GitHub: https://github.com/samadpls/baari
-- Paquete en PyPI: https://pypi.org/project/baari/
-- Sitio del autor: https://samadpls.com
+- Hugging Face: https://huggingface.co/samadpls/baari
+- Repositorio GitHub: https://github.com/samadpls/baari-urdu-turn-detector
+- Paquete PyPI: https://pypi.org/project/baari/
 - Smart Turn (Pipecat): https://github.com/pipecat-ai/smart-turn
 - Pipecat: https://github.com/pipecat-ai/pipecat
-- Prompt de etiquetado: https://github.com/samadpls/baari/blob/main/prompts/label.md
-- Modelo base: https://huggingface.co/adimyth/indic-smart-turn
+- Prompt de etiquetado: https://github.com/samadpls/baari-urdu-turn-detector/blob/main/prompts/label.md
 - Dataset IndicVoices: https://huggingface.co/datasets/ai4bharat/IndicVoices
-- Dataset de entrenamiento: https://huggingface.co/datasets/adimyth/indic-smart-turn-data
+- Dataset indic-smart-turn-data: https://huggingface.co/datasets/adimyth/indic-smart-turn-data
+- Modelo base: https://huggingface.co/adimyth/indic-smart-turn
+- Web del autor: https://samadpls.com

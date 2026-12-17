@@ -2,118 +2,124 @@
 
 ## Resumen
 
-MiniMax-H3-AX8860 es un paquete de pesos y kernels del modelo de generación de vídeo MiniMax-H3, adaptado por AXERA-TECH para ejecutarse íntegramente sobre la NPU del SoC AX8860. No se trata de un modelo nuevo: es una compilación del modelo original de MiniMax (texto a vídeo con audio) cuyos componentes —codificador de texto, codificador visual, DiT, VAE de vídeo y VAE de audio— se ejecutan todos en la NPU, sin intervención de la GPU ni de la CPU para las etapas de cómputo pesado.
+MiniMax-H3-AX8860 es el paquete de pesos y kernels del modelo de generación de vídeo MiniMax-H3 preparado por AXERA-TECH para ejecutarse íntegramente sobre la NPU del acelerador AX8860. Incluye el codificador de texto, el codificador visual, el DiT (Diffusion Transformer), el VAE de vídeo y el VAE de audio, de modo que todo el pipeline —desde el prompt hasta el MP4 final con pista de audio— corre en la NPU sin intervención de la GPU. El modelo genera vídeo a 24 fps con audio estéreo a 32 kHz mediante muestreo destilado en 4 pasos y sin CFG (classifier-free guidance).
 
-La relevancia de esta ficha es doble. Por un lado, documenta una de las pocas implementaciones de un modelo de vídeo generativo de gran tamaño que corre en hardware de borde (edge) con aceleración NPU dedicada. Por otro, el repositorio incluye el runtime C++ `axdiffusion.cpp`, con interfaz de línea de comandos, servidor HTTP y página web, lo que permite desplegar generación de vídeo en un dispositivo embebido sin depender de CUDA.
+El paquete cubre cuatro modos de uso: texto a vídeo, primer fotograma a vídeo (y primer/último fotograma para control de planos), vídeo a partir de 1–3 imágenes de referencia, y un preset de 15 segundos a 1344×768 que emplea generación en dos fases (una pasada a baja resolución de 672×384 y un refinado posterior a 1344×768). La relevancia de esta publicación es de despliegue: no es un checkpoint de entrenamiento, sino una distribución de inferencia lista para hardware de borde, con binarios C++ precompilados (CLI, servidor HTTP y web) y un modo de bajo consumo de memoria que reduce el pico de NPU a unos 7–11 GiB.
 
-El modelo cubre tres tareas: texto a vídeo, imagen a vídeo (primer fotograma, último fotograma o ambos) y vídeo a partir de imágenes de referencia. Genera vídeo a 24 fps con audio estéreo a 32 kHz, con muestreo destilado de 4 pasos y sin CFG. El repositorio ocupa 48,4 GB e incluye dos directorios de modelo independientes (uno para texto/imagen a vídeo y otro para referencia a vídeo).
+La ficha se centra en los datos publicados en la model card (presets, tiempos medidos, requisitos de memoria y estructura de directorios). Los detalles de arquitectura interna, número de parámetros y datos de entrenamiento no están documentados en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) con VAE de vídeo y VAE de audio; codificador de texto y codificador visual (ViT) separados |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible (limitada por longitud de secuencia del DiT; se documentan límites prácticos por resolución y duración) |
-| Tipos de cuantización | no disponible (pesos y kernels precompilados para NPU AX8860; no se documentan formatos de cuantización alternativos) |
+| Arquitectura | DiT (Diffusion Transformer) con codificador de texto, codificador visual (ViT), VAE de vídeo y VAE de audio |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el condicionamiento es por prompt, imagen de primer/último fotograma y 1–3 imágenes de referencia) |
+| Tipos de cuantizacion | no disponible como cuantización declarada; el repo incluye pesos DiT en formato `dit/` (modo residente) y `dit_fp8/` (modo de baja memoria, lectura capa a capa) |
 | Idiomas soportados | chino (zh), inglés (en) |
-| Licencia | other (pesos propiedad de MiniMax, sujetos a la licencia del repositorio upstream) |
-| Formato de pesos | kernels y manifiestos propietarios para NPU (`axmodels/`), directorios `dit/`, `text_encoder/`, `vit/`, `vae/`; binarios precompilados aarch64 |
-| Resolución de salida | 768p (6 relaciones de aspecto), 480p, 360p, 240p (solo 16:9) |
-| Duración | 3 s (73 fotogramas) y 5 s (124 fotogramas) |
-| Frecuencia de fotogramas | 24 fps |
-| Audio | estéreo a 32 kHz |
-| Pasos de muestreo | 4 (fijo), sin CFG |
+| Licencia | `other` (licencia personalizada; condiciones no detalladas en la model card) |
+| Formato de pesos | no disponible (pesos propios del runtime `axdiffusion`, más kernels y manifiestos en `axmodels/`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla el proceso de entrenamiento del modelo original. Lo que sí se documenta es la arquitectura de despliegue: un pipeline de difusión con un DiT como generador principal, un codificador de texto que transforma el prompt en embeddings, un codificador visual ViT que procesa las imágenes de condición (primer fotograma, último fotograma o referencias) y dos decodificadores VAE, uno para vídeo y otro para audio. El muestreo es destilado a 4 pasos fijos y prescinde de classifier-free guidance, lo que reduce el coste computacional por inferencia.
+El pipeline combina un codificador de texto, un codificador visual ViT, un DiT de difusión, un VAE de vídeo y un VAE de audio, todos ejecutados en la NPU del AX8860. La generación emplea muestreo destilado de 4 pasos sin CFG, lo que explica los tiempos de denoising dominantes en las mediciones (478 s de 520 s totales en el preset 768p 16:9 de 5 segundos). La salida es vídeo a 24 fps con audio estéreo a 32 kHz.
 
-La innovación técnica destacable no está en el modelo sino en la implementación: todos los componentes se ejecutan en la NPU del AX8860 (4 núcleos), con los pesos cargados en memoria NPU al arrancar (unos 26 s de inicio y unos 29,5 GiB residentes). El proceso mantiene un uso de memoria de sistema muy bajo (unos 1,1 GiB de pico en 768p), lo que permite dedicar el SoC casi por completo a la generación. El repositorio separa dos conjuntos de pesos DiT: uno para texto e imagen a vídeo y otro específico para referencia a vídeo, de modo que cada proceso carga solo el directorio que necesita.
+El preset de 15 segundos a 1344×768 usa una estrategia de dos fases: primero genera el vídeo completo a 672×384 en 4 pasos, después lo amplía 2× y lo proyecta al espacio latente del modelo de refinado, y finalmente aplica 3 pasos de refinado a 1344×768 con el decodificador de vídeo del modelo de refinado. El modo de baja memoria (`--memory low`) carga cada peso cuando se necesita y lee el DiT capa a capa desde disco, manteniendo el pico de NPU en 7,3–10,7 GiB con tiempos de generación comparables al modo residente.
+
+No se han publicado datos sobre número de tokens de entrenamiento, composición del dataset ni sobre el uso de RLHF o DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (`txt2video`) con prompt descriptivo.
-- Generación de vídeo a partir de primer fotograma (`img2video`), útil para animar una imagen fija.
-- Generación de vídeo con primer y último fotograma simultáneamente, lo que permite controlar la transición entre dos imágenes y el encuadre final.
-- Generación de vídeo a partir de 1 a 3 imágenes de referencia (`ref2video`), manteniendo el sujeto y el escenario de las referencias en el vídeo resultante.
-- Generación de audio sincronizado con el vídeo, en estéreo a 32 kHz.
-- Soporte de seis relaciones de aspecto en 768p (21:9, 16:9, 4:3, 1:1, 3:4, 9:16) y de resoluciones reducidas (480p, 360p, 240p) para pruebas rápidas de prompt y composición.
-- Interfaz de línea de comandos, servidor HTTP asíncrono (`/v1/videos`) y página web integrada en el binario `axdiffusion-server`.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; el modelo es exclusivamente generativo de vídeo.
+- Texto a vídeo (`txt2video`) con 6 relaciones de aspecto a 768p y 16:9 en 480p, 360p y 240p.
+- Primer fotograma a vídeo (`img2video`): condicionamiento con una imagen inicial, una imagen final o ambas; con ambas, el vídeo transita del primer al último fotograma para controlar el plano.
+- Vídeo a partir de imágenes de referencia (`ref2video`): 1–3 imágenes de referencia cuya identidad y escenario se trasladan al vídeo. Requiere el directorio `MiniMax-H3-Ref2V-AX8860`, con un conjunto de pesos DiT distinto.
+- Generación de vídeo largo: preset de 15 segundos y 361 fotogramas a 1344×768 (solo en modo de baja memoria, 16:9), disponible para texto a vídeo y primer fotograma a vídeo.
+- Generación de audio asociada: audio estéreo a 32 kHz producido por el VAE de audio en el mismo pipeline.
+- Salida H.264 + AAC en MP4 si `ffmpeg` está presente en el sistema; en caso contrario, Motion-JPEG AVI y WAV.
+- Modo de baja memoria (`--memory low`) para entornos con NPU de 8–11 GiB.
+- Interfaz de servicio: CLI (`axdiffusion-cli`), servidor HTTP y página web (`axdiffusion-server`, puerto 18500 por defecto).
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Publicación de vídeo corto en redes: generar clips verticales de 3 o 5 segundos en 9:16 a 768p directamente en el dispositivo, sin subir material a la nube. La relación 9:16 y la duración corta encajan con formatos de stories y reels.
-- Prototipado rápido de ideas audiovisuales: usar 240p o 360p para iterar sobre el prompt y la composición en 19-59 s por clip, y solo después lanzar la versión final a 768p.
-- Animación de fotografías para presentaciones o catálogos: la tarea `img2video` con primer fotograma permite convertir una imagen de producto o un retrato en un clip breve con movimiento.
-- Control de transiciones entre dos imágenes: la tarea de primer y último fotograma sirve para generar intermedios animados entre dos estados de una escena, útil en storyboards y previsualización de montaje.
-- Generación de vídeo con personaje consistente: con `ref2video` y 1-3 imágenes de referencia se puede mantener la identidad visual de un sujeto a lo largo de varios clips, aplicable a series de contenido con personaje fijo.
-- Demostraciones y ferias en hardware de borde: el servidor HTTP integrado y la página web permiten montar un puesto de demostración donde el público introduce un prompt y recibe un vídeo generado localmente, sin conexión a internet.
-- Integración en pipelines automatizados: el endpoint `/v1/videos` asíncrono y el nombrado determinista de archivos (`<tarea>_<timestamp>_<ancho>x<alto>_<duración>_seed<semilla>`) facilitan encadenar generación y publicación en un flujo de trabajo.
+- Publicación de vídeo corto en redes: el preset 768p 9:16 de 3 segundos (229 s, 35,9 GiB de pico NPU) cubre el formato vertical de móvil con audio integrado, sin necesidad de pipeline de audio separado.
+- Control de plano en producción audiovisual: `img2video` con `--image` y `--last-image` permite fijar el primer y el último fotograma y dejar que el modelo genere la transición, útil para storyboards y previsualización de secuencias.
+- Consistencia de personaje entre planos: `ref2video` con 1–3 imágenes de referencia mantiene la identidad del sujeto y el escenario en el vídeo generado, aplicable a piezas de marca o series con personaje recurrente.
+- Generación de vídeo largo para fondos y loops: el preset de 15 segundos a 1344×768 en modo de baja memoria (541 s de texto a vídeo, 9,1 GiB de pico) sirve para material de fondo, cabeceras o contenido de señalización.
+- Iteración rápida de prompts y composición: los presets 240p (19 s para 3 segundos de texto a vídeo) y 360p (39 s) permiten validar la idea y el encuadre antes de lanzar la generación a 768p.
+- Despliegue en hardware de borde sin GPU: los binarios `bin/` (AXCL, host aarch64 + tarjeta AX8860) y `bin/native/` (placa de desarrollo AX8860) permiten integrar la generación en servidores de borde con NPU, con un pico de memoria de sistema de unos 1,1 GiB a 768p.
+- Servicio HTTP interno: `axdiffusion-server` expone una API y una interfaz web en el puerto 18500, adecuada para prototipos de herramientas internas de generación de vídeo.
+- Previsualización de primer fotograma con underlay: `img2video` codifica el primer fotograma a la resolución de salida y garantiza que el primer fotograma del vídeo sea exactamente la imagen de entrada, lo que encaja en flujos de animación de fotografías o productos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (FVD, CLIP score, etc.) en la información disponible. Sí se documentan medidas de latencia y memoria en el hardware objetivo, AX8860 con SDK 0.6.0, 4 núcleos NPU y 4 pasos de muestreo:
+No se han publicado resultados de benchmarks de calidad (FVD, VBench, etc.) en la información disponible. La model card sí publica mediciones de latencia y memoria en AX8860 (SDK 0.6.0, 4 núcleos NPU, 4 pasos):
 
-| Tarea (768p, 16:9) | Duración | Tiempo total | De ellos, denoising | Decodificación de vídeo | Pico de memoria NPU |
-|---|---|---|---|---|---|
-| Texto a vídeo | 5 s | 520 s | 478 s | 41 s | 39,0 GiB |
-| Imagen a vídeo (primer fotograma) | 5 s | 576 s | 517 s | 43 s | 42,0 GiB |
-| Referencia a vídeo (1 referencia) | 5 s | 575 s | 521 s | 41 s | 41,4 GiB |
+| Tarea (768p 16:9, 5 s) | Total | Denoising 4 pasos | Decodificación vídeo | Pico NPU |
+|---|---|---|---|---|
+| Texto a vídeo | 520 s | 478 s | 41 s | 39,0 GiB |
+| Primer fotograma a vídeo | 576 s | 517 s | 43 s | 42,0 GiB |
+| Referencia a vídeo (1 imagen) | 575 s | 521 s | 41 s | 41,4 GiB |
 
 | Tarea (480p) | 3 s | 5 s |
 |---|---|---|
 | Texto a vídeo | 67 s | 126 s |
-| Imagen a vídeo | 73 s | 165 s |
-| Referencia a vídeo (1 referencia) | 102 s | 166 s |
+| Primer fotograma a vídeo | 73 s | 165 s |
+| Referencia a vídeo (1 imagen) | 102 s | 166 s |
+| Referencia a vídeo (2 imágenes) | 121 s | no disponible |
 
-| Tarea (360p / 240p) | 360p 3 s | 360p 5 s | 240p 3 s | 240p 5 s |
+| Tarea | 360p 3 s | 360p 5 s | 240p 3 s | 240p 5 s |
 |---|---|---|---|---|
 | Texto a vídeo | 39 s | 59 s | 19 s | 33 s |
-| Imagen a vídeo | 48 s | no disponible | 27 s | no disponible |
-| Referencia a vídeo (1 referencia) | 57 s | no disponible | 36 s | no disponible |
+| Primer fotograma a vídeo | 48 s | no disponible | 27 s | no disponible |
+| Referencia a vídeo (1 imagen) | 57 s | no disponible | 36 s | no disponible |
 
-Datos adicionales de rendimiento: el arranque con todos los pesos en memoria NPU tarda unos 26 s; la memoria NPU residente tras la carga es de unos 29,5 GiB; en 480p el pico está entre 32 y 36 GiB y en 360p/240p entre 31 y 34 GiB. La codificación VAE de la imagen de condición añade 4-6 s al total. El uso de memoria de sistema es de aproximadamente 1,1 GiB de pico en 768p.
+| Modo baja memoria (`--memory low`) | Preset | Total | Fase 1 (4 pasos) | Escalado | Refinado (3 pasos) | Decodificación | Pico NPU |
+|---|---|---|---|---|---|---|---|
+| Texto a vídeo | 15 s 1344×768 | 541 s | 294 s | 15 s | 160 s | 50 s | 9,1 GiB |
+| Primer fotograma a vídeo | 15 s 1344×768 | 554 s | 303 s | 15 s | 159 s | 50 s | 10,7 GiB |
+| Texto a vídeo | 768p 16:9 5 s | 512 s | 458 s | — | — | — | 7,3 GiB |
+
+Otras mediciones relevantes: el arranque en modo residente tarda unos 26 s y deja 29,5 GiB de NPU ocupados en reposo; el modo de baja memoria arranca en 2–3 s con unos 3 GiB en reposo. La codificación VAE del primer fotograma o de la imagen de referencia cuesta 4–6 s, ya incluidos en los totales. La memoria de sistema del proceso a 768p tiene un pico de aproximadamente 1,1 GiB.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC AX8860 de AXERA con NPU de 4 núcleos y SDK 0.6.0. No se documenta ejecución en GPU convencional.
-- Memoria NPU: unos 29,5 GiB residentes tras la carga; pico de 39-42 GiB en 768p, 32-36 GiB en 480p y 31-34 GiB en 360p/240p. El dispositivo debe disponer de esa capacidad de memoria NPU.
-- Memoria de sistema: muy baja, en torno a 1,1 GiB de pico en 768p.
-- GPU recomendadas: no aplica; el modelo está compilado para NPU AX8860. No cabe en GPU de consumo (RTX 4090, etc.) con estos binarios.
-- Opciones de despliegue: binarios precompilados `axdiffusion-cli` y `axdiffusion-server` (aarch64) incluidos en `bin/`; servidor HTTP con endpoint asíncrono `/v1/videos` y página web en el puerto 18500 por defecto.
-- Dependencia externa: `ffmpeg` en el `PATH` para producir MP4 H.264 + AAC; sin él, la salida es AVI Motion-JPEG y WAV.
-- Latencia: de 19 s (240p, 3 s de vídeo) a 576 s (768p, 5 s, imagen a vídeo) por clip, según resolución, duración y tarea. El throughput no se documenta en clips por minuto, pero puede derivarse de estos tiempos.
+- Acelerador: NPU AX8860 (4 núcleos). No se documenta ejecución en GPU ni en CPU.
+- Memoria NPU en modo residente: 29,5 GiB en reposo; picos de 33,5–39,2 GiB según relación de aspecto y duración a 768p, 32–36 GiB a 480p y 31–34 GiB a 360p/240p.
+- Memoria NPU en modo de baja memoria: pico de 7,3 GiB (768p 5 s), 9,1 GiB (15 s texto a vídeo) y 10,7 GiB (15 s primer fotograma a vídeo).
+- Memoria de sistema: pico de proceso de unos 1,1 GiB a 768p.
+- Host: aarch64 con tarjeta AX8860 mediante AXCL (`bin/`) o placa de desarrollo AX8860 nativa (`bin/native/`). El modo de baja memoria y el preset de 15 s solo se han probado en la versión nativa de placa.
+- Almacenamiento: el repositorio ocupa 87,0 GB; `dit_fp8/` y `refine/` pueden omitirse si no se usan el modo de baja memoria ni el preset de 15 s.
+- Dependencias: `ffmpeg` en el PATH para obtener MP4 H.264 + AAC; sin él, la salida es Motion-JPEG AVI y WAV.
+- Despliegue: runtime propio `axdiffusion.cpp` (CLI, servidor HTTP y web). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: 520 s por clip de 5 s a 768p 16:9 (texto a vídeo), 126 s a 480p y 33 s a 240p.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolución / duración | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniMax-H3-AX8860 (esta ficha) | Texto/imagen/referencia a vídeo con audio | Hasta 768p, 3-5 s, 24 fps, audio 32 kHz | NPU AX8860 | other (pesos MiniMax) | Hugging Face, binarios aarch64 |
-| MiniMax-H3 (original) | Texto a vídeo con audio | No disponible en la información proporcionada | GPU (no especificado) | Sujeta a licencia de MiniMax | Repositorio upstream de MiniMax |
-| MiniMax-H3-Image-AX8860 | Generación de imagen en AX8860 | No disponible | NPU AX8860 | other | Hugging Face (mismo autor) |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La única referencia cruzada de la model card es MiniMax-H3-Image-AX8860, que comparte codificador de texto y codificador visual con este paquete y sirve como referencia de estructura de directorios.
 
-No se dispone de datos de benchmarks comparativos con otros modelos de vídeo (por ejemplo, de la familia open source de generación de vídeo) en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa de calidad.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MiniMax-H3-AX8860 | no disponible | no disponible | 520 s / clip 5 s 768p 16:9 en AX8860 | `other` | Hugging Face, 37.096 descargas |
+| MiniMax-H3-Ref2V-AX8860 | no disponible | no disponible | 575 s / clip 5 s 768p 16:9 (1 referencia) | `other` | Incluido en el mismo repo |
+| MiniMax-H3-Image-AX8860 | no disponible | no disponible | no disponible | `other` | Hugging Face (repo separado) |
 
 ## Limitaciones y advertencias
 
-- La licencia es "other": los pesos pertenecen a MiniMax y su uso queda sujeto a la licencia del repositorio upstream. Es imprescindible revisarla antes de cualquier uso comercial.
-- El número de pasos de muestreo está fijado en 4; no se documenta la posibilidad de ajustarlo, lo que limita el control fino sobre calidad frente a velocidad.
-- La tarea de primer y último fotograma en 768p y 5 s falla por superar la longitud de secuencia máxima en las relaciones 21:9, 16:9 y 9:16; hay que usar 3 s, relaciones 4:3/1:1/3:4 o bajar a 480p.
-- La generación con 2-3 imágenes de referencia solo está validada en 480p y 3 s; en 768p supera la longitud de secuencia disponible.
-- En 240p pueden aparecer costuras visibles por el troceado de la decodificación de vídeo.
-- En composiciones verticales (3:4, 9:16) con prompts que describen escenas horizontales, el modelo puede generar el contenido girado; conviene reforzar en el prompt que se trata de un plano vertical.
-- Idiomas soportados limitados a chino e inglés; no se documenta soporte de castellano en los prompts.
-- Riesgo de alucinación visual y de inconsistencias en escenas complejas no cuantificado en la información disponible; no hay métricas de fidelidad publicadas.
-- El despliegue está atado al hardware AX8860; no hay ruta documentada para ejecutarlo en GPU o CPU convencionales.
-- El consumo de memoria NPU (hasta 42 GiB en el peor caso) exige un dispositivo con esa capacidad; no es un modelo desplegable en equipos de consumo.
+- Licencia `other`: las condiciones concretas de uso comercial no están detalladas en la model card; es necesario consultar el texto de la licencia en el repositorio antes de un despliegue comercial.
+- Solo se documentan los idiomas chino e inglés; el comportamiento con prompts en castellano no está verificado.
+- El paquete está atado al hardware AX8860 y al runtime `axdiffusion`; no hay rutas de ejecución en GPU o CPU documentadas, lo que limita la portabilidad.
+- Los picos de memoria en modo residente (hasta 39,2 GiB a 768p 21:9 de 5 s) obligan a usar el modo de baja memoria en configuraciones de NPU más pequeñas, y ese modo solo se ha probado en la placa de desarrollo nativa.
+- El preset de 15 segundos solo está disponible en 16:9, a 1344×768 y en modo de baja memoria.
+- Los tiempos publicados corresponden a la primera petición tras arrancar el proceso en la mayoría de los casos; las cifras de 480p de texto a vídeo y primer fotograma a vídeo son de peticiones consecutivas en un proceso residente, por lo que no son directamente comparables entre filas.
+- El repositorio ocupa 87,0 GB; conviene descargar solo el subdirectorio del modo que se vaya a usar.
+- No se han publicado evaluaciones de sesgo, tasas de alucinación visual ni métricas de calidad objetivas del vídeo generado.
+- La generación a 768p tarda varios minutos por clip (hasta 576 s en primer fotograma a vídeo), lo que descarta su uso interactivo en tiempo real.
+- El audio se genera de forma conjunta con el vídeo; no se documenta control independiente del contenido de audio mediante el prompt.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/MiniMax-H3-AX8860
-- Runtime C++ axdiffusion.cpp: https://github.com/AXERA-TECH/axdiffusion.cpp
-- Documentación de la API HTTP: `docs/api.md` dentro del repositorio axdiffusion.cpp
-- Modelo relacionado (imagen): https://huggingface.co/AXERA-TECH/MiniMax-H3-Image-AX8860
-- Modelo original MiniMax-H3: no disponible en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/AXERA-TECH/MiniMax-H3-AX8860
+- Runtime de inferencia axdiffusion.cpp: https://github.com/AXERA-TECH/axdiffusion.cpp
+- Modelo relacionado (MiniMax-H3-Image-AX8860): https://huggingface.co/AXERA-TECH/MiniMax-H3-Image-AX8860

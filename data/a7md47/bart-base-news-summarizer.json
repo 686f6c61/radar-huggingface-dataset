@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "A7md47/bart-base-news-summarizer",
+  "slug": "a7md47-bart-base-news-summarizer",
+  "author": "A7md47",
+  "url": "https://huggingface.co/A7md47/bart-base-news-summarizer",
+  "created_at": "2026-12-17T00:30:59.000Z",
+  "updated_at": "2026-12-17T00:31:41.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bart",
+    "text2text-generation",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 139470681,
+  "parameters_human": "139.5M",
+  "storage_bytes": 557912620,
+  "storage_human": "558 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Creative Ways to Decorate Your Home in Farmhouse Style",
+      "url": "https://tucocoo.com/blogs/news/creative-farmhouse-decor-on-a-budget",
+      "snippet": "May 6, 2025 · Transform your home with farmhouse decor on a budget using thrift finds, DIY crafts, and repurposed items for a cozy, …Read more"
+    }
+  ]
+}

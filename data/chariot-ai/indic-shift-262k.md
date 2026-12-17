@@ -2,93 +2,108 @@
 
 ## Resumen
 
-Indic Shift 262K es un tokenizador byte-level BPE disenado especificamente para las lenguas programadas de la India, el ingles y codigo fuente. Lo desarrolla chariot-ai y se distribuye bajo licencia Apache 2.0. No se trata de un modelo de lenguaje completo, sino de un componente de tokenizacion que puede integrarse en pipelines de `transformers` mediante `AutoTokenizer`, o utilizarse de forma independiente a traves del paquete Python `indic-shift`.
+Indic Shift 262K es un tokenizador byte-level BPE de 262.144 identificadores, desarrollado por Chariot AI, diseñado para las lenguas programadas de la India, el inglés y código. No es un modelo de pesos: el repositorio contiene únicamente la configuración de `transformers` y un cargador que delega en el paquete `indic-shift` de PyPI, donde se distribuyen los ficheros del tokenizador con comprobación de sha256 al cargar.
 
-Su innovacion central es una transformacion reversible del texto que se aplica antes del BPE y despues de la decodificacion: las escrituras brahmicas comparten un unico conjunto de simbolos de letras y un marcador registra la escritura activa. De este modo, caracteres como `क`, `ক`, `ਕ`, `ક`, `କ`, `க`, `క`, `ಕ` y `ക` se mapean al mismo simbolo y el BPE aprende piezas de palabra una sola vez para varias escrituras. Los digitos decimales de cada escritura tambien comparten diez simbolos. La decodificacion restaura el texto original exacto para cualquier cadena Unicode y no existen tokens desconocidos.
+Su innovación principal es una transformación reversible de texto que se aplica antes del BPE y a la inversa tras la decodificación: las escrituras bráhmica comparten un único conjunto de símbolos de letra y un marcador registra la escritura activa. Así, caracteres como `क`, `ক`, `ਕ`, `ગ`, `କ`, `க`, `క`, `ಕ` y `ക` se mapean al mismo símbolo, de modo que el BPE aprende piezas de palabra una sola vez para varias escrituras. Los dígitos decimales de cada escritura comparten igualmente diez símbolos.
 
-El repositorio contiene la variante de 262.144 identificadores, pensada para modelos de mayor tamano. Existe una variante de 131.072 identificadores (indic-shift-131k) orientada a modelos pequenos o con restricciones de latencia, cuyos identificadores son un prefijo exacto de los del 262K. El tokenizador esta disenado para lenguas programadas de India, con cobertura de 23 idiomas, e incorpora una regla de espacio inicial y un decodificador con estado para generacion en streaming.
+La relevancia práctica es doble: reduce el coste de vocabulario para modelos multilingües indios sin perder exactitud (la decodificación restaura el texto original para cualquier cadena Unicode y no hay tokens desconocidos) y ofrece dos tamaños, 262K y 131K, donde el segundo es un prefijo exacto del primero, lo que permite reutilizar embeddings y merges al escalar entre modelos pequeños y grandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador byte-level BPE con transformacion reversible de escrituras brahmicas |
-| Parametros totales | no disponible (no es un modelo de lenguaje) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (depende del modelo que lo use) |
-| Tipos de cuantizacion | no aplica (tokenizador, sin pesos numericos) |
+| Arquitectura | Tokenizador byte-level BPE con transformación reversible de escrituras bráhmica |
+| Parametros totales | No aplica (tokenizador, sin pesos de modelo) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (depende del modelo que lo use) |
+| Tipos de cuantizacion | No aplica |
 | Idiomas soportados | en, hi, bn, ta, te, mr, gu, kn, ml, ur, ne, or, pa, as, sa, mai, gom, sd, sat, mni, brx, doi, ks (23 idiomas) |
-| Licencia | Apache 2.0 (tablas de transformacion tambien bajo Unicode License V3) |
-| Formato de pesos | no aplica; ficheros de tokenizer de `transformers` y paquete `indic-shift` en PyPI |
+| Licencia | Apache 2.0 (tablas de transformación derivadas de Unicode Character Database, también bajo Unicode License V3) |
+| Formato de pesos | No aplica; ficheros de tokenizador en el paquete `indic-shift` y configuración `transformers` en el repositorio |
+
+Especificaciones adicionales del tokenizador:
+
+| Parametro | Valor |
+|---|---|
+| Tamaño de vocabulario | 262.144 ids |
+| Variante reducida | indic-shift-131k, 131.072 ids (prefijo exacto del 262K) |
+| Tokens especiales | Ninguno añadido (sin BOS ni EOS) |
+| Tokens desconocidos | Ninguno |
+| Offsets | No soportados (`return_offsets_mapping` no disponible) |
+| Decodificación en streaming | Estado (escritura activa y espacio inicial); requiere `StreamDecoder` |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador emplea BPE a nivel de byte con un paso previo de transformacion de texto reversible. Las escrituras brahmicas (devanagari, bengali, gurmukhi, gujarati, oriya, tamil, telugu, kannada, malayalam y otras) comparten un conjunto comun de simbolos de letras, y un marcador codifica la escritura activa. Esto permite que el BPE aprenda piezas de palabra una sola vez para multiples escrituras, reduciendo la fragmentacion y el numero de merges necesarios para cubrir el mismo vocabulario linguistico. Los digitos decimales de cada escritura comparten igualmente diez simbolos.
+El tokenizador aplica una transformación de texto reversible antes del BPE y su inversa después de la decodificación. Las escrituras bráhmica comparten un conjunto común de símbolos de letra y un marcador codifica la escritura activa; los dígitos decimales de cada escritura comparten diez símbolos. Sobre esa representación normalizada se entrena un BPE byte-level, de forma que las piezas de palabra se aprenden una sola vez y se reutilizan entre escrituras. La transformación es exacta e invertible para cualquier cadena Unicode, incluidos caracteres fuera de las escrituras cubiertas.
 
-El vocabulario resultante es de 262.144 identificadores. La transformacion es reversible para cualquier cadena Unicode: la decodificacion restaura exactamente el texto original y no hay tokens desconocidos. No se han publicado en la informacion disponible detalles sobre el corpus de entrenamiento, el numero de tokens utilizados ni la composicion del dataset. La transformacion se deriva de la Unicode Character Database y esta cubierta tambien por la Unicode License V3.
+El repositorio no publica detalles de entrenamiento (corpus, número de tokens, composición del dataset) ni de procesos de alineación o RLHF, ya que no se trata de un modelo de lenguaje. Los ficheros del tokenizador se distribuyen dentro del paquete `indic-shift` de PyPI y se verifican contra valores sha256 fijados al cargar; el repositorio de Hugging Face contiene la configuración de `transformers`, un cargador pequeño y la documentación de la especificación (`SPEC.md` en GitHub).
 
 ## Capacidades
 
-- Tokenizacion byte-level BPE con cobertura de 23 idiomas (lenguas programadas de India e ingles).
-- Uso compartido reversible de escrituras brahmicas: un mismo simbolo representa caracteres equivalentes en distintas escrituras, con marcador de escritura activa.
-- Decodificacion exacta y reversible para cualquier cadena Unicode, sin tokens desconocidos.
-- Soporte de digitos decimales de todas las escrituras con diez simbolos compartidos.
-- Integracion con `transformers` mediante `AutoTokenizer` (requiere `trust_remote_code=True`) y uso directo con el paquete `indic-shift`.
-- Sin tokens especiales BOS/EOS por defecto; los tokens anadidos con `add_special_tokens` reciben identificadores posteriores al vocabulario.
-- Decodificacion con estado para generacion en streaming mediante `StreamDecoder` (`tok.stream_decoder()`).
-- Regla de espacio inicial: cada llamada a `encode` es un unico run de texto y el tokenizador anade un espacio delante de un run que empieza por espacio o por una letra de una escritura que separa palabras con espacios.
-- Compatibilidad de prefijo con la variante 131K: cualquier secuencia de identificadores 131K decodifica al mismo texto con cualquiera de los dos tokenizadores.
+- Tokenización byte-level BPE con vocabulario de 262.144 ids para 23 idiomas, con foco en las lenguas programadas de la India.
+- Compartición exacta y reversible de símbolos entre escrituras bráhmica: un mismo símbolo representa letras equivalentes de `hi`, `bn`, `pa`, `gu`, `or`, `ta`, `te`, `kn`, `ml`, etc.
+- Compartición de los diez símbolos de dígitos decimales entre todas las escrituras.
+- Decodificación exacta: `decode(encode(x)) == x` para cualquier cadena Unicode; sin tokens desconocidos.
+- Soporte de inglés y código dentro del mismo vocabulario.
+- Regla de espacio inicial: cada llamada a `encode` es una ejecución de texto y el tokenizador antepone un espacio cuando la ejecución empieza por espacio o por una letra de una escritura que separa palabras con espacios.
+- Decodificación con estado mediante `StreamDecoder` (`tok.stream_decoder()`) para generación token a token.
+- Adición de tokens especiales con `add_special_tokens`: reciben ids por encima del vocabulario y el texto entre ellos se codifica y decodifica por ejecuciones.
+- Compatibilidad con `transformers` (`AutoTokenizer` con `trust_remote_code=True`) y con la API directa del paquete `indic_shift`.
+- No soporta `return_offsets_mapping`.
+- No incluye capacidades de generación, razonamiento, visión ni tool calling: es un componente de tokenización, no un modelo.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje multilingues para India: el tokenizador reduce la fragmentacion en escrituras brahmicas al compartir simbolos entre scripts, lo que se traduce en secuencias mas cortas y un uso mas eficiente del vocabulario en modelos que cubren varias lenguas programadas.
-- Modelos pequenos o con restricciones de latencia: la variante 131K, prefijo exacto del 262K, permite reducir el tamano del vocabulario manteniendo la misma cobertura linguistica, adecuada para despliegues en dispositivos con memoria limitada.
-- Pipelines de codigo y texto mixto: al cubrir ingles y codigo fuente junto con las lenguas indias, es adecuado para asistentes de programacion y herramientas de documentacion tecnica en contextos multilingues.
-- Traduccion automatica entre lenguas indias: el uso compartido de simbolos entre escrituras facilita que el modelo aprenda representaciones comunes para caracteres equivalentes en distintos idiomas, lo que puede ayudar en tareas de traduccion entre pares de lenguas programadas.
-- Procesamiento de documentos oficiales multilingues: la decodificacion exacta y la ausencia de tokens desconocidos garantizan la fidelidad del texto en tareas de extraccion, resumen o indexacion de documentos en multiples escrituras.
-- Generacion en streaming en produccion: el `StreamDecoder` con estado permite emitir tokens de forma incremental manteniendo la coherencia de la escritura activa y el espacio inicial, adecuado para interfaces conversacionales en tiempo real.
-- Normalizacion y tokenizacion en sistemas de busqueda o recuperacion: la cobertura de 23 idiomas y la reversibilidad permiten indexar y comparar texto en distintas escrituras sin perdida de informacion.
+- Entrenamiento de modelos de lenguaje multilingües para la India: el tokenizador reduce el tamaño efectivo de vocabulario necesario para cubrir 23 idiomas, ya que las piezas de palabra se comparten entre escrituras bráhmica, lo que abarata la matriz de embeddings y mejora la eficiencia en modelos pequeños.
+- Modelos pequeños o con restricciones de latencia: la variante `indic-shift-131k` es un prefijo exacto del 262K (mismos ids, primeros merges), por lo que se puede entrenar un modelo con 131K y migrar a 262K reutilizando embeddings y merges sin retokenizar el corpus.
+- Tokenización de código y texto mixto inglés-hindi-bengalí: el vocabulario cubre inglés y código junto con las lenguas indias, adecuado para asistentes de programación o documentación técnica en contextos multilingües.
+- Pipelines de evaluación y análisis de corpus: la decodificación exacta y la ausencia de tokens desconocidos permiten medir tasas de compresión y reconstruir el texto original sin pérdidas en corpus de las 23 lenguas.
+- Servidores de inferencia con decodificación en streaming: `StreamDecoder` mantiene el estado de escritura activa y espacio inicial, necesario para integrar el tokenizador en stacks de serving con detokenizadores por ventana.
+- Sistemas de búsqueda y recuperación multilingües: la compartición de símbolos entre escrituras facilita representaciones consistentes para indexar y comparar texto en distintas lenguas indias.
+- Preprocesado en producción con verificación de integridad: los ficheros se validan contra sha256 fijados al cargar y el cargador se puede fijar a una revisión concreta (`revision="v1.0.0"`), lo que da reproducibilidad en despliegues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de compresión, comparativas de fertibilidad ni evaluaciones frente a otros tokenizadores.
 
 ## Requisitos de hardware
 
-- No aplica VRAM para el tokenizador en si: es un componente de software sin pesos numericos; el consumo de memoria depende del modelo de lenguaje que lo utilice.
-- El coste computacional del tokenizador es el de un BPE byte-level con transformacion previa, adecuado para CPU.
-- No se han publicado datos de latencia o throughput en la informacion disponible.
-- Despliegue: integrable en pipelines de `transformers`, en stacks de serving que soporten tokenizers de Hugging Face, o mediante el paquete `indic-shift` directamente.
-- Las pilas de serving con detokenizador por ventanas deben implementar la semantica de decodificacion con estado del `StreamDecoder` para generar texto correctamente.
+- VRAM para inferencia: no aplica; el tokenizador es una pieza de CPU sin pesos de modelo. El consumo de memoria es el de las tablas de transformación y merges del vocabulario (262.144 ids), del orden de decenas de megabytes, no cuantificado en la documentación.
+- GPU recomendadas: no aplica al tokenizador; la GPU la determina el modelo de lenguaje que lo utilice.
+- Cabe en cualquier máquina: al ser CPU-only, funciona en portátiles y contenedores sin acelerador.
+- Opciones de despliegue: `transformers` con `AutoTokenizer` y `trust_remote_code=True` (o `indic_shift.hf.IndicShiftTokenizer.from_pretrained` para evitar ejecutar código del repositorio), o el paquete `indic_shift` directamente con `indic_shift.load("262k")`. La integración con stacks de serving (vLLM, TGI, llama.cpp, Ollama) no está documentada en la información disponible; la model card advierte que los detokenizadores por ventana deben respetar la semántica de `StreamDecoder`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Vocabulario | Idiomas | Uso compartido de escrituras | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| indic-shift-262k | 262.144 | 23 (lenguas programadas de India e ingles) | Si, reversible con marcador de escritura | Apache 2.0 | Hugging Face, PyPI |
-| indic-shift-131k | 131.072 | 23 (mismas) | Si, mismo transform | Apache 2.0 | Hugging Face, PyPI |
-| Tokenizadores multilingues genericos | no disponible | variable | No especifico | variable | variable |
+No se han publicado comparativas con otros tokenizadores en la información disponible. La única comparación interna documentada es entre las dos variantes del propio proyecto:
 
-No se dispone en la informacion proporcionada de datos sobre otros tokenizadores comparables (por ejemplo, tokenizadores de modelos multilingues de proposito general) que permitan una comparacion cuantitativa de fertilidad o cobertura.
+| Tokenizador | Vocabulario | Relación | Uso previsto |
+|---|---|---|---|
+| indic-shift-262k | 262.144 ids | — | Modelos más grandes |
+| indic-shift-131k | 131.072 ids | Prefijo exacto del 262K (mismos ids y primeros merges) | Modelos pequeños o con latencia crítica |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni realiza tareas de razonamiento; es exclusivamente un tokenizador.
-- Requiere `trust_remote_code=True` en `transformers`; sin ello, la carga falla en lugar de devolver un tokenizador con identificadores incorrectos. En produccion se recomienda fijar la revision (`revision="v1.0.0"`).
-- No soporta `return_offsets_mapping`: los offsets de caracteres no estan disponibles.
-- La decodificacion es con estado: las rodajas de identificadores decodificadas por separado no se concatenan al texto correcto; es necesario usar `StreamDecoder` o decodificar el run completo.
-- La regla de espacio inicial exige codificar cada documento entero o cada pieza de texto entre tokens de control del modelo por separado; un uso incorrecto puede alterar el texto decodificado.
-- No se anaden tokens BOS/EOS ni otros tokens especiales por defecto.
-- No se han publicado datos sobre sesgos, tasas de alucinacion (no aplica al tokenizador) ni evaluaciones de calidad en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial; las tablas de transformacion estan tambien sujetas a la Unicode License V3, que debe respetarse.
-- El rendimiento real depende del modelo que integre el tokenizador; no hay datos publicados sobre su impacto en la calidad de modelos concretos.
+- Es un tokenizador, no un modelo: cargarlo con `AutoModel` falla; debe usarse `AutoTokenizer` o la API de `indic_shift`.
+- `trust_remote_code=True` es obligatorio con `transformers`; sin él la carga falla en lugar de devolver ids incorrectos. En producción se recomienda fijar `revision="v1.0.0"` o usar la clase del paquete `indic_shift.hf.IndicShiftTokenizer`.
+- No se añaden tokens especiales (BOS, EOS ni otros); si el modelo los necesita, deben añadirse con `add_special_tokens` y quedan por encima del vocabulario.
+- No soporta `return_offsets_mapping`, lo que limita tareas que requieren alineación entre tokens y caracteres (por ejemplo, NER a nivel de carácter o resaltado de citas).
+- La regla de espacio inicial implica que codificar un documento de una vez y codificar sus fragmentos por separado puede producir ids distintos; hay que codificar cada ejecución entre tokens de control del modelo de forma independiente.
+- La decodificación es con estado: decodificar por separado trozos de ids no reconstruye el texto correcto; es obligatorio usar `StreamDecoder` o un detokenizador con la misma semántica en serving.
+- La compartición de símbolos entre escrituras es una transformación previa al BPE: cualquier consumidor que inspeccione tokens directamente (análisis de tokens, reglas sobre piezas de palabra) debe tener en cuenta que un mismo id puede corresponder a letras de escrituras distintas según el marcador activo.
+- Cobertura declarada de 23 idiomas; el comportamiento fuera de esas lenguas y escrituras no está documentado.
+- Licencia Apache 2.0 para el tokenizador; las tablas de transformación derivadas de Unicode Character Database quedan además cubiertas por Unicode License V3, que debe respetarse en la redistribución.
+- No hay datos publicados de compresión, fertibilidad ni rendimiento comparado, por lo que la evaluación debe hacerse en el corpus concreto de cada proyecto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chariot-ai/indic-shift-262k
 - Variante 131K: https://huggingface.co/chariot-ai/indic-shift-131k
+- Blog: https://chariot.in/news/indic-shift/
+- Web: https://chariot.in/
 - GitHub: https://github.com/Chariot-AI/indic-shift
-- PyPI: https://pypi.org/project/indic-shift/
-- Especificacion: https://github.com/Chariot-AI/indic-shift/blob/main/SPEC.md
+- Especificación: https://github.com/Chariot-AI/indic-shift/blob/main/SPEC.md
 - Regla de espacio inicial: https://github.com/Chariot-AI/indic-shift#the-leading-space-rule
-- Streaming decode: https://github.com/Chariot-AI/indic-shift#streaming-decode
+- Decodificación en streaming: https://github.com/Chariot-AI/indic-shift#streaming-decode
+- PyPI: https://pypi.org/project/indic-shift/

@@ -2,111 +2,93 @@
 
 ## Resumen
 
-DPT-Hybrid-MiDaS es un modelo de estimacion de profundidad monocular (monocular depth estimation) basado en un transformer de prediccion densa. Fue desarrollado originalmente por Intel como parte de MiDaS v3.0 y presentado en el articulo "Vision Transformers for Dense Prediction" (Ranftl et al., 2021). El repositorio analizado, `ashwmurt/dpt-hybrid-midas`, no es un entrenamiento nuevo: es una receta ("recipe") independiente de Qualcomm AI Hub Models que empaqueta el checkpoint de Hugging Face `Intel/dpt-hybrid-midas` (~122 millones de parametros) para poder compilarlo, perfilarlo y evaluarlo en dispositivos Snapdragon reales a traves de Qualcomm AI Hub Workbench.
+DPT-Hybrid-MiDaS es un modelo de estimación de profundidad monocular (relative depth estimation) basado en el Dense Prediction Transformer (DPT) de MiDaS v3.0, originalmente publicado por Intel. Combina un stem convolucional BiT-R50 con un encoder ViT-Base y un decoder convolucional DPT que fusiona progresivamente los tokens intermedios del transformer hasta obtener un mapa de profundidad a resolución completa. El modelo predice profundidad inversa relativa (hasta una escala y desplazamiento globales desconocidos), no distancia métrica.
 
-Su relevancia practica no esta en la arquitectura, que es de 2021, sino en el canal de despliegue: permite exportar un modelo de profundidad a TensorFlow Lite, ONNX Runtime o Qualcomm AI Engine Direct y ejecutarlo en hardware movil y de borde. El modelo devuelve profundidad inversa relativa (no distancia metrica en metros), con una escala y un desplazamiento globales desconocidos, lo que lo hace util como modulo de percepcion intermedio y no como sensor de distancia calibrado.
-
-El repositorio tiene 0 descargas y 0 likes y fue creado el 23 de septiembre de 2026 segun los metadatos de Hugging Face, por lo que se trata de una publicacion reciente y sin adopcion documentada. La licencia declarada es Apache-2.0.
+El repositorio `ashwmurt/dpt-hybrid-midas` es una receta independiente empaquetada para el ecosistema Qualcomm AI Hub Models: envuelve el checkpoint de Hugging Face `Intel/dpt-hybrid-midas` (122M parámetros) a su resolución nativa de 384x384 y proporciona artefactos compilados (ONNX, QNN_DLC y TFLITE) listos para desplegar en dispositivos Snapdragon y Dragonwing. Es relevante para desarrolladores que necesitan estimación de profundidad en tiempo real en el borde (móvil, IoT, robótica) con cuantización w8a8 y aceleración NPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: stem convolucional BiT-R50 + encoder ViT-Base + decoder convolucional DPT (neck + head) |
-| Parametros totales | ~122 millones |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; la entrada es una imagen, no una secuencia de texto) |
-| Resolucion de entrada | 384 x 384 px (resolucion nativa del checkpoint) |
-| Tipos de cuantizacion | no disponible (la model card no especifica tipos; el pipeline de Qualcomm AI Hub permite exportar a TFLite, ONNX Runtime y Qualcomm AI Engine Direct) |
-| Idiomas soportados | no aplicable (no procesa lenguaje natural) |
-| Licencia | apache-2.0 |
-| Formato de pesos | PyTorch (checkpoint de Hugging Face `Intel/dpt-hybrid-midas`); exportable a TFLite, ONNX y Qualcomm AI Engine Direct |
-| Pipeline declarado | depth-estimation |
-| Salida | mapa denso de profundidad inversa relativa (por pixel), hasta escala y desplazamiento globales desconocidos |
+| Arquitectura | DPT híbrido: stem convolucional BiT-R50 + encoder ViT-Base + decoder convolucional DPT |
+| Parametros totales | 122M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 384x384) |
+| Tipos de cuantizacion | float (FP32/FP16 según runtime) y w8a8 (int8 pesos y activaciones) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (checkpoint original), ONNX, QNN_DLC, TFLITE |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el diseno DPT de dos etapas. Un stem convolucional BiT-R50 procesa la imagen de entrada y genera un mapa de caracteristicas que se tokeniza; esos tokens alimentan un encoder ViT-Base. A continuacion, un decoder convolucional de tipo DPT ("neck" mas "head") reensambla progresivamente los tokens intermedios del transformer en representaciones de mayor resolucion hasta producir un mapa de profundidad denso a la resolucion de entrada. La variante "hybrid" se distingue de la variante puramente ViT precisamente por ese stem convolucional BiT-R50 y por tomar activaciones intermedias del backbone.
+El modelo sigue la arquitectura DPT (Dense Prediction Transformer) aplicada a estimación de profundidad monocular. Un stem convolucional BiT-R50 procesa la imagen de entrada y alimenta un encoder ViT-Base; el decoder convolucional DPT reensambla y fusiona progresivamente los tokens intermedios del transformer para reconstruir un mapa de profundidad denso a resolución completa. La entrada nativa es de 384x384 píxeles.
 
-El entrenamiento original se realizo sobre MIX-6, una mezcla de seis conjuntos de datos de profundidad, con aproximadamente 1,4 millones de imagenes, y esta orientado a la transferencia zero-shot. La consecuencia directa es que el modelo predice profundidad inversa relativa y no distancia metrica: la salida es correcta en su ordenacion relativa pero requiere una calibracion externa (por ejemplo, con puntos de referencia conocidos) para convertirse en metros. La receta de Qualcomm no reentrena el modelo; unicamente envuelve el checkpoint publicado y anade scripts de preprocesado, postprocesado y exportacion.
+Fue entrenado sobre MIX-6, una mezcla de seis conjuntos de datos de profundidad, con el objetivo de lograr transferencia zero-shot. La salida es profundidad inversa relativa, normalizada hasta una escala y un desplazamiento globales desconocidos, por lo que no proporciona distancias métricas absolutas. El repositorio de `ashwmurt` no aporta detalles adicionales sobre el entrenamiento (número de tokens, composición exacta del dataset, RLHF/DPO u otras innovaciones); esa información no está disponible en la documentación proporcionada.
 
 ## Capacidades
 
-- Estimacion de profundidad monocular densa a partir de una sola imagen RGB, con salida por pixel a 384 x 384 px.
-- Transferencia zero-shot a dominios no vistos, gracias al entrenamiento sobre MIX-6.
-- Prediccion de profundidad inversa relativa, adecuada para ordenar objetos de cerca a lejos dentro de una misma escena.
-- Exportacion y ejecucion en dispositivos moviles y de borde mediante el CLI de Qualcomm AI Hub Models y el runtime Qualcomm AI Engine Direct.
-- Evaluacion y perfilado en dispositivos Snapdragon alojados en la nube a traves de Qualcomm AI Hub Workbench.
-- Generacion de texto: no soportada (no es un modelo de lenguaje).
-- Razonamiento, codigo, matematicas: no soportados.
-- Tool calling / function calling: no soportado.
-- Soporte de agentes y multi-step reasoning: no soportado.
-- Capacidades multilingues: no aplicables.
-- Vision: si, limitada a estimacion de profundidad. No hay deteccion de objetos, segmentacion semantica ni captioning en la informacion disponible.
-- Modo thinking, audio: no disponibles.
+- Estimación de profundidad monocular densa a partir de una única imagen RGB.
+- Predicción de profundidad inversa relativa (no métrica) con transferencia zero-shot.
+- Entrada de imagen a resolución nativa 384x384.
+- Ejecución en dispositivo (on-device) mediante runtimes ONNX, QNN_DLC y TFLITE con aceleración NPU.
+- Cuantización w8a8 con pérdida mínima de precisión (δ1 de 92.1 frente a 92.6 en float).
+- No dispone de generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Efecto bokeh y retrato computacional en aplicaciones moviles: el mapa de profundidad relativa permite separar primer plano y fondo para aplicar desenfoque selectivo. Es adecuado porque el modelo esta preparado para exportarse y ejecutarse en dispositivos Snapdragon mediante Qualcomm AI Engine Direct.
-- Realidad aumentada con oclusion: insertar objetos virtuales que queden ocluidos correctamente por elementos reales de la escena. La profundidad por pixel a 384 x 384 px es suficiente para generar una mascara de oclusion aproximada en tiempo de ejecucion.
-- Reconstruccion 3D y generacion de nubes de puntos: la salida de profundidad inversa se puede reproyectar con la matriz intrinseca de la camara para obtener una nube de puntos densa. Requiere fijar manualmente la escala, ya que la profundidad es relativa.
-- Preprocesado para modelos generativos de imagen: los mapas de profundidad se usan habitualmente como condicionamiento (por ejemplo en pipelines de difusion tipo ControlNet-depth), y este modelo es una fuente ligera de ese condicionamiento.
-- Robotica movil y evasion de obstaculos: un mapa de profundidad relativa permite detectar la estructura de la escena y jerarquizar distancias sin necesidad de un sensor LiDAR. Es adecuado para plataformas con computo limitado por su tamano de 122M de parametros.
-- Ayudas a la navegacion para personas con discapacidad visual: la profundidad relativa por regiones de la imagen se puede traducir en avisos sonoros o hapticos de proximidad de obstaculos, ejecutados en el propio telefono.
-- Postproduccion de video y VFX: generar mapas de profundidad por fotograma para desenfoques de profundidad, cambios de plano de enfoque o separacion de capas en edicion.
-- Automocion y ADAS de bajo coste: estimacion de profundidad relativa como senal auxiliar de percepcion. No sustituye a un sensor metrico calibrado, dado que la salida no esta en unidades fisicas.
+- Realidad aumentada en móvil: el modelo genera mapas de profundidad a ~27-36 ms por frame en un Snapdragon 8 Elite, lo que permite oclusión y colocación de objetos virtuales coherente con la escena en aplicaciones AR.
+- Robótica de bajo consumo: en kits como el Dragonwing RB3 Gen 2 Vision Kit (QCS6490) se ejecuta en CPU a ~1 s por imagen, adecuado para navegación lenta o detección de obstáculos en robots de interior.
+- Automoción y ADAS embebido: la versión ONNX w8a8 a ~42 ms en NPU de chips Dragonwing IQ-9075 permite estimar profundidad para alertas de colisión o asistencia de aparcamiento sin depender de LiDAR.
+- Drones y cámaras inteligentes: la variante TFLITE w8a8 (105 MB) cabe en dispositivos con poca memoria y ofrece estimación de profundidad para evitación de obstáculos o seguimiento de sujetos.
+- Segmentación y edición de imagen: el mapa de profundidad sirve como entrada auxiliar para desenfoque de fondo (bokeh), recorte de primer plano o generación de efectos de parallax en pipelines de edición.
+- Wearables y gafas inteligentes: la inferencia en NPU con 8-11 MB de memoria pico en float permite integrar percepción de profundidad en dispositivos con presupuesto energético muy ajustado.
+- Análisis de escenas en IoT industrial: cámaras conectadas pueden estimar distancias relativas para control de presencia, conteo de personas o monitorización de espacios con hardware Qualcomm de bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye tablas de evaluacion, y los resultados de busqueda consultados no aportan cifras concretas de metricas de profundidad (como AbsRel, RMSE o delta1) para este empaquetado.
+Delta Threshold Accuracy (δ1) en NYUv2 (porcentaje de píxeles con error inferior al 25 %; mayor es mejor), evaluado sobre 100 muestras del split de validación. Referencia PyTorch: 92.6; benchmark publicado: 92.6.
+
+| Runtime | Precisión | δ1 (Samsung Galaxy S25) | Δ vs. PyTorch |
+|---|---|---|---|
+| ONNX | float | 92.6 | 0 |
+| ONNX | w8a8 | 92.1 | -0.5 |
+| QNN_DLC | float | 92.6 | 0 |
+| TFLITE | w8a8 | 92.3 | -0.3 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: las cifras siguientes son estimaciones aritmeticas derivadas del numero de parametros (~122M) y no datos publicados. En fp32, aproximadamente 488 MB solo de pesos; en fp16, aproximadamente 244 MB; en int8, aproximadamente 122 MB. Hay que sumar el consumo de activaciones, que depende del tamano de lote y de la resolucion.
-- GPU recomendadas: cualquier GPU moderna con al menos 2-4 GB de VRAM libre es suficiente en fp16 para inferencia con lotes pequenos. No se dispone de recomendaciones especificas del autor.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo reciente (por ejemplo, series RTX 30 y 40). Tambien puede ejecutarse en CPU, con mayor latencia.
-- Despliegue en el borde: el proposito principal de esta receta es la ejecucion en dispositivos con SoC Snapdragon, usando Qualcomm AI Hub Workbench para compilar, perfilar y evaluar en hardware alojado.
-- Opciones de despliegue: PyTorch nativo, CLI de Qualcomm AI Hub Models (`qai-hub-models demo dpt_hybrid_midas`, `qai-hub-models export dpt_hybrid_midas`), TensorFlow Lite, ONNX Runtime y Qualcomm AI Engine Direct.
-- vLLM, llama.cpp, Ollama y TGI no aplican: son entornos orientados a modelos de lenguaje y este es un modelo de vision.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo tiene 122M parámetros; en float ocupa ~429 MB en disco (ONNX/QNN_DLC) y en w8a8 ~356 MB (ONNX) o ~105 MB (TFLITE). La memoria pico medida en dispositivo varía entre 0 y 2325 MB según runtime y chipset.
+- GPU recomendadas: no se proporcionan datos de GPU de escritorio; el foco del repositorio es NPU de Qualcomm (Snapdragon 8 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-6690, Q-7790, Q-8750, QCS6490, QCS8550).
+- Cabe en hardware consumer: sí, en móviles y placas embebidas con NPU Qualcomm; no hay datos de ejecución en GPU consumer (RTX 4090, etc.).
+- Opciones de despliegue: ONNX Runtime, Qualcomm AI Hub Workbench (QAIRT 2.51), LiteRT 1.4.2 (TFLITE), QNN_DLC; el checkpoint original es PyTorch.
+- Latencia y throughput estimados (Samsung Galaxy S25, Snapdragon 8 Elite, NPU): ONNX float 35.99 ms; ONNX w8a8 26.85 ms; QNN_DLC float 39.78 ms; TFLITE w8a8 111.28 ms. En Dragonwing IQ-9075: ONNX w8a8 42.14 ms. En QCS6490 (CPU): TFLITE w8a8 1051.87 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ashwmurt/dpt-hybrid-midas (este repositorio) | ~122M | 384 x 384 | apache-2.0 | Receta en Hugging Face; requiere el CLI de Qualcomm AI Hub Models para el flujo de despliegue |
-| Intel/dpt-hybrid-midas (checkpoint original envuelto) | ~122M | 384 x 384 | apache-2.0 | Disponible en Hugging Face |
-| Otras variantes DPT del mismo articulo (por ejemplo, la version basada en ViT-Large) | no disponible | no disponible | no disponible | no disponible |
-| MiDaS v2.1 | no disponible | no disponible | no disponible | no disponible |
-| Alternativas mas recientes de estimacion de profundidad monocular | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Entrada | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DPT-Hybrid-MiDaS (este repo) | 122M | 384x384 | no aplica | Apache 2.0 | Hugging Face + artefactos Qualcomm |
+| Intel/dpt-hybrid-midas | 122M | 384x384 | no aplica | Apache 2.0 | Hugging Face (checkpoint original) |
+| Alternativas de depth estimation (p. ej. MiDaS v3.1, ZoeDepth) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Comparativa con modelos de lenguaje: no aplicable, la tarea es distinta.
+No se dispone de datos comparativos de benchmarks frente a otros modelos de estimación de profundidad en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La salida es profundidad inversa relativa, no distancia metrica. La escala y el desplazamiento globales son desconocidos, por lo que el modelo no puede usarse para medir distancias sin calibracion externa.
-- Alucinacion en el sentido de artefactos: pueden aparecer bordes de profundidad espurios o transiciones incorrectas en superficies transparentes, reflectantes, con texturas repetitivas o con iluminacion muy plana.
-- Sesgos de dominio: el entrenamiento sobre MIX-6 (aproximadamente 1,4 millones de imagenes) condiciona el comportamiento del modelo hacia las distribuciones de esos conjuntos de datos. El rendimiento en dominios muy alejados (imagen medica, microscopia, escenas nocturnas extremas) es incierto.
-- Resolucion fija de 384 x 384 px: el detalle de profundidad en escenas con objetos finos o muy lejanos queda limitado por esa resolucion.
-- Sin capacidades de lenguaje: no procesa texto, no responde a instrucciones y no soporta tool calling ni flujos de agentes.
-- Licencia: el repositorio declara apache-2.0, lo que permite uso comercial. Conviene verificar de forma independiente la licencia del checkpoint original de Intel y la de la implementacion de referencia en `isl-org/DPT`, ya que la model card enlaza a la licencia del repositorio de transformers de Hugging Face como licencia de la implementacion original.
-- Madurez del repositorio: 0 descargas, 0 likes y una unica contribucion registrada. No hay evidencia publica de uso en produccion ni de validacion por terceros.
-- Dependencia de herramienta: el flujo de despliegue en dispositivo exige `qai-hub-models`, Python entre 3.10 y 3.14 inclusive, una cuenta de Qualcomm ID y un token de API de Qualcomm AI Hub Workbench.
-- El autor del repositorio es `ashwmurt`, no Intel ni Qualcomm; se trata de una receta de terceros que envuelve un checkpoint ajeno.
+- La salida es profundidad inversa relativa hasta una escala y desplazamiento globales desconocidos; no sirve para medir distancias métricas sin calibración adicional.
+- Resolución de entrada fija de 384x384; escenas con detalles finos o campos de visión amplios pueden perder precisión.
+- Modelo de visión sin capacidades lingüísticas, de razonamiento ni de tool calling.
+- Riesgo de degradación en dominios muy distintos a MIX-6 (interiores, exteriores, escenas sintéticas); la transferencia zero-shot no garantiza precisión en todos los entornos.
+- La cuantización w8a8 introduce una pérdida pequeña pero medible (δ1 -0.3 a -0.5); en aplicaciones críticas conviene validar con datos propios.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las condiciones de los datasets de entrenamiento originales (MIX-6) si el uso es comercial.
+- El repositorio es una receta de terceros (`ashwmurt`) con 0 descargas y 1 like; no es el repositorio oficial de Intel ni de Qualcomm, por lo que la reproducibilidad y el mantenimiento no están garantizados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ashwmurt/dpt-hybrid-midas
-- Repositorio alternativo con guion bajo: https://huggingface.co/ashwmurt/dpt_hybrid_midas
-- Arbol de ficheros del repositorio: https://huggingface.co/ashwmurt/dpt_hybrid_midas/tree/main
+- Hugging Face: https://huggingface.co/ashwmurt/dpt-hybrid-midas
 - Checkpoint original: https://huggingface.co/Intel/dpt-hybrid-midas
-- Articulo: Vision Transformers for Dense Prediction: https://arxiv.org/abs/2103.13413
-- Implementacion de referencia: https://github.com/isl-org/DPT
+- Implementación DPT: https://github.com/isl-org/DPT
 - Qualcomm AI Hub Models: https://github.com/quic/ai-hub-models
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Documentacion de Workbench: https://workbench.aihub.qualcomm.com/docs/
-- Comunidad Slack de AI Hub: https://aihub.qualcomm.com/community/slack
-- Contacto de soporte: mailto:ai-hub-support@qti.qualcomm.com
-- Ficha en aimodels.fyi: https://www.aimodels.fyi/models/huggingFace/dpt-hybrid-midas-intel
-- Ficha en ModelScope: https://www.modelscope.cn/models/Intel/dpt-hybrid-midas
-- Ficha en Inferix: https://inferix.co/models/Intel/dpt-hybrid-midas
+- Paper DPT (arXiv:2103.13413): https://arxiv.org/abs/2103.13413
+- Dataset NYUv2: https://cs.nyu.edu/~fergus/datasets/nyu_depth_v2.html

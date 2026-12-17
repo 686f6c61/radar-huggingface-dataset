@@ -2,78 +2,84 @@
 
 ## Resumen
 
-`jparedesDS/welding-defects-detection` es un modelo de detección de objetos publicado en Hugging Face por el usuario jparedesDS, orientado especificamente a la identificacion de defectos en soldaduras. El repositorio se distribuye con la pipeline `object-detection` y las etiquetas `welding`, `defects`, `detection`, lo que situa su ambito de aplicacion en el control de calidad industrial y la inspeccion visual automatizada de uniones soldadas. El modelo fue creado el 15 de octubre de 2024 y su ultima actualizacion data del 23 de noviembre de 2026.
+`jparedesDS/welding-defects-detection` es un modelo de deteccion de objetos publicado por el usuario jparedesDS en Hugging Face, orientado especificamente a la identificacion de defectos en soldaduras. El repositorio esta etiquetado con el pipeline `object-detection` y con descriptores como `welding`, `defects` y `detection`, lo que indica que su proposito es localizar y clasificar imperfecciones en imagenes de uniones soldadas, una tarea critica en control de calidad industrial y mantenimiento predictivo.
 
-Se trata de un artefacto de aproximadamente 0,1 GB, un tamano coherente con arquitecturas de deteccion ligeras (tipo YOLO, Faster R-CNN o DETR de pequena escala), aunque la informacion publica disponible no confirma la arquitectura concreta ni el backbone empleado. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos.
+El modelo se distribuye bajo acceso restringido (gated), lo que exige aceptar condiciones en la plataforma antes de descargar los pesos. El repositorio ocupa aproximadamente 0,1 GB, un tamano compatible con arquitecturas de deteccion ligeras tipo YOLO o similares, aunque la arquitectura concreta no se detalla en la informacion disponible. Cuenta con 23 likes y 0 descargas registradas en el momento de la consulta, y su ultima actualizacion data de noviembre de 2026.
 
-El interes del modelo radica en su nicho: la deteccion automatica de defectos de soldadura es una tarea critica en sectores como el naval, el automovilistico, la energia o la construccion metalica, donde la inspeccion manual es lenta y costosa. A pesar de ello, la ausencia de documentacion tecnica publica (sin model card detallada, sin benchmarks, sin licencia declarada) limita seriamente su evaluacion rigurosa y su adopcion en produccion.
+Su relevancia radica en el nicho de inspeccion visual automatizada de soldaduras, donde los modelos genericos de vision rara vez ofrecen clases especificas de defectos. No obstante, la ausencia de model card detallada, licencia y especificaciones limita su evaluacion rigurosa antes de un despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (pipeline: object-detection) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no aplica contexto de texto) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no aplica como LLM) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (tarea de vision, no linguistica) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (tamano del repo: 0,1 GB) |
+| Formato de pesos | no disponible (repo de 0,1 GB; acceso gated) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. Por la pipeline declarada (`object-detection`) y el tamano del repositorio (0,1 GB), cabe inferir que se trata de un detector de objetos de escala pequena o media, pero no se confirma si emplea un backbone CNN (ResNet, CSPDarknet), un transformer de vision (DETR, Deformable DETR) o una arquitectura hibrida. Tampoco se especifican el numero de parametros, la resolucion de entrada ni las tecnicas de aumento de datos empleadas.
+No se ha publicado informacion sobre la arquitectura interna del modelo en los datos disponibles. El pipeline declarado (`object-detection`) sugiere una red de deteccion de objetos, posiblemente basada en familias como YOLO, Faster R-CNN o DETR, pero no se confirma cual. Tampoco se especifican el backbone, el numero de parametros ni la resolucion de entrada.
 
-Respecto al entrenamiento, no se dispone de datos sobre el volumen del dataset, la composicion de las clases de defectos (por ejemplo, porosidad, grietas, falta de fusion, socavado, inclusiones de escoria), el origen de las imagenes ni si se aplicaron tecnicas de aumento, balanceo de clases o fine-tuning desde un checkpoint preentrenado. No consta informacion sobre el proceso de anotacion ni sobre la metrica de validacion utilizada durante el entrenamiento.
+Respecto al entrenamiento, no hay datos sobre el conjunto de datos utilizado, el numero de imagenes, las clases de defectos detectadas (por ejemplo, porosidad, grietas, socavado o inclusiones) ni si se aplicaron tecnicas de aumento de datos o fine-tuning desde un modelo preentrenado. La ausencia de esta informacion impide evaluar la reproducibilidad y la generalizacion del modelo.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de soldaduras, orientada a la localizacion de defectos.
-- Salida esperada en formato de deteccion estandar (bounding boxes con etiquetas de clase y puntuaciones de confianza), segun la pipeline declarada.
-- Aplicable a inspeccion visual automatizada en entornos industriales.
-- No consta soporte de segmentacion, clasificacion por region ni estimacion de severidad del defecto.
-- No consta soporte de tool calling, function calling ni capacidades de agente (no aplica a un modelo de vision de este tipo).
-- No consta soporte multilingue ni capacidades de texto, ya que la tarea es puramente visual.
-- No consta modo de razonamiento, vision multimodal ni audio.
+- Deteccion de objetos en imagenes, orientada al dominio de soldaduras.
+- Localizacion y clasificacion de defectos de soldadura (clases concretas no disponibles).
+- Integracion en pipelines de vision por computador mediante la API de Hugging Face (`pipeline("object-detection")`).
+- Procesamiento de imagenes individuales o por lotes segun el framework de inferencia empleado (no confirmado).
+- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
+- No se indica soporte de vision multimodal ni modos especiales (thinking, audio, etc.).
 
 ## Casos de uso
 
-- Inspeccion de calidad en linea de produccion: el modelo puede integrarse en una camara industrial sobre la linea de soldadura para detectar defectos en tiempo real y activar el rechazo automatico de piezas, sustituyendo la revision visual manual.
-- Control de calidad en fabricacion naval y estructural: permite revisar uniones soldadas en grandes estructuras metalicas donde la inspeccion humana es lenta y propensa a errores por fatiga.
-- Mantenimiento predictivo en plantas industriales: analisis periodico de imagenes de soldaduras existentes para detectar degradacion o defectos latentes antes de que provoquen fallos estructurales.
-- Auditoria documental de soldaduras: procesamiento por lotes de archivos fotograficos historicos para clasificar y priorizar casos que requieran inspeccion humana detallada.
-- Formacion de inspectores: uso del modelo como herramienta de apoyo para senalar posibles defectos en imagenes de entrenamiento de personal de soldadura.
-- Integracion en sistemas de vision embebidos: dado el reducido tamano del repositorio (0,1 GB), es plausible su despliegue en dispositivos con recursos limitados, aunque no se confirma la latencia ni el rendimiento en hardware concreto.
-- Verificacion post-soldadura en automocion: revision de puntos de soldadura en carrocerias antes del ensamblaje final.
+- Control de calidad en linea de produccion: el modelo puede aplicarse sobre imagenes capturadas por camaras industriales para detectar defectos en soldaduras en tiempo real, siempre que se valide su precision con datos propios de la planta.
+- Inspeccion post-soldadura en fabricacion metalurgica: integrado en una estacion de vision, permite flaggear uniones con posibles imperfecciones antes del envio a cliente.
+- Mantenimiento de infraestructura: analisis de imagenes de inspeccion de estructuras soldadas (tuberias, puentes, recipientes a presion) para priorizar revisiones manuales.
+- Automatizacion de informes de inspeccion: combinado con un pipeline de vision, genera anotaciones y bounding boxes que alimentan informes de no conformidad.
+- Formacion y auditoria: uso como herramienta de apoyo para inspectores que revisan grandes volumenes de imagenes y necesitan un primer filtrado automatico.
+- Investigacion en vision industrial: base para fine-tuning con datasets propios de defectos de soldadura, aprovechando que el repo es ligero (0,1 GB) y facil de desplegar en entornos de laboratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas como mAP, precision, recall ni comparaciones con modelos de deteccion genericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con un repositorio de 0,1 GB, es plausible que quepa en GPUs de consumo (por ejemplo, RTX 3060 o superiores), pero no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada, aunque el tamano del artefacto sugiere que si.
-- Opciones de despliegue: no se especifican. Al ser un modelo de `object-detection` en Hugging Face, podria cargarse mediante `transformers` con la pipeline correspondiente, pero no se confirma la compatibilidad con vLLM, llama.cpp, Ollama ni TGI (estas herramientas estan orientadas a modelos de lenguaje, no a deteccion de objetos).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamano del repo (0,1 GB) sugiere que el modelo cabe holgadamente en GPUs de consumo, pero no se confirma.
+- GPU recomendadas: no disponible; por tamano, probablemente ejecutable en GPUs consumer tipo RTX 3060 o superiores, aunque no hay datos oficiales.
+- Cabe en consumer GPU: probablemente si, dado el tamano del repositorio, pero sin confirmacion.
+- Opciones de despliegue: la API `pipeline` de Hugging Face Transformers es la via natural; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de deteccion).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion rigurosa con alternativas de deteccion de defectos de soldadura.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jparedesDS/welding-defects-detection | no disponible | no aplica | no disponible | no disponible | gated |
+| YOLOv8 (Ultralytics) | variable (n/s/m/l/x) | no aplica | benchmarks publicos en COCO | AGPL-3.0 / comercial | publica |
+| Faster R-CNN (torchvision) | variable | no aplica | benchmarks publicos en COCO | BSD-3-Clause | publica |
+| DETR (Facebook) | ~41M (base) | no aplica | benchmarks publicos en COCO | Apache 2.0 | publica |
+
+La comparativa es orientativa: los modelos genericos de deteccion no estan especializados en defectos de soldadura, por lo que la ventaja de este modelo residiria en el dominio especifico, no en metricas generales. No se dispone de datos para comparar rendimiento real.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, datos de entrenamiento, metricas ni proceso de validacion.
-- Licencia no declarada: no se puede determinar si el uso comercial esta permitido; esto es un bloqueo critico para adopcion en produccion.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion y puede implicar terminos adicionales no publicados.
-- Riesgo de alucinacion y falsos positivos/negativos: sin benchmarks publicados no es posible estimar la precision, el recall ni la tasa de error en clases de defectos concretas.
-- Sesgo desconocido: al no documentarse el dataset de entrenamiento, se desconoce si el modelo generaliza a distintos materiales, tipos de soldadura, condiciones de iluminacion o camaras.
-- Idiomas: no aplica, pero la ausencia de documentacion sobre el dominio de las imagenes limita la confianza en su robustez fuera del conjunto de entrenamiento.
-- Sin garantias de mantenimiento: el autor es un usuario individual y no consta soporte, versionado ni actualizaciones documentadas.
-- No apto como unica herramienta de inspeccion critica: en aplicaciones de seguridad estructural, cualquier deteccion automatica debe validarse con inspeccion humana y metodos certificados (ultrasonidos, radiografia, liquidos penetrantes).
+- Ausencia de model card detallada: no se documentan arquitectura, datos de entrenamiento ni metricas, lo que dificulta la evaluacion rigurosa.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es un riesgo relevante para produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que anade friccion a la integracion automatizada.
+- Riesgo de alucinacion y falsos positivos/negativos: sin metricas publicadas no se puede estimar la fiabilidad en entornos reales.
+- Sesgos desconocidos: no hay informacion sobre la diversidad del dataset de entrenamiento (tipos de soldadura, condiciones de iluminacion, materiales).
+- Generalizacion incierta: un modelo especializado puede degradarse fuera del dominio de las imagenes con las que fue entrenado.
+- 0 descargas registradas: indica baja validacion por parte de la comunidad, lo que reduce la confianza en su robustez.
+- Fecha de actualizacion futura (2026-11-30): conviene verificar la vigencia y posibles cambios en el repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jparedesDS/welding-defects-detection
+- Hugging Face: https://huggingface.co/jparedesDS/welding-defects-detection
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

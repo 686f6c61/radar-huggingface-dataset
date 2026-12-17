@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Clover-35B-A3B-Preview es el primer modelo publicado por DiffuSpace, una empresa centrada en modelos de lenguaje difusivos. Se trata de un modelo de generación de texto que combina un backbone mixture-of-experts (MoE) de 35B parámetros con aproximadamente 3B parámetros activos por token, generación por bloques difusivos y una ventana de contexto de 128K tokens (131.072 tokens exactos). Según el blog de lanzamiento del autor, ofrecía el mejor rendimiento entre los modelos de lenguaje difusivos open source en el momento de su publicación.
+Clover-35B-A3B-Preview es el primer modelo publicado por DiffuSpace y se presenta como un modelo de lenguaje de difusion de codigo abierto con arquitectura de mezcla de expertos (MoE). Combina un backbone de aproximadamente 35.000 millones de parametros totales con unos 3.000 millones de parametros activos por token, generacion por difusion en bloques y una ventana de contexto de 128K tokens (131.072 exactamente).
 
-Este repositorio contiene las cuantizaciones GGUF oficiales para inferencia local mediante una integración específica en llama.cpp (PR #31306). Su rasgo más distintivo es el soporte de decodificación auto-especulativa (self-speculative decoding) con un único modelo: las variantes de 8 y 4 bits proponen tokens mediante su capacidad difusiva por bloques y los verifican con su propia ruta de decodificación causal, sin necesidad de un modelo draft separado.
+Este repositorio contiene las cuantizaciones oficiales en formato GGUF para inferencia local mediante una integracion especifica en llama.cpp (PR #31306). Las variantes de 8 y 4 bits permiten decodificacion autoespeculativa con un unico modelo, sin necesidad de pesos de un modelo borrador separado, lo que reduce el coste de despliegue en equipos locales.
 
-La arquitectura híbrida Gated DeltaNet / atención completa, junto con la generación difusiva y el contexto largo, hace que Clover sea relevante para desarrolladores que buscan modelos MoE eficientes ejecutables en local, especialmente en escenarios agénticos y de generación con latencia reducida.
+Su relevancia actual radica en que es una de las primeras implementaciones practicas de un modelo de difusion de gran escala con MoE disponible en GGUF, lo que permite ejecutarlo en hardware de consumo y en entornos sin GPU dedicada, algo poco habitual en esta categoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Gated DeltaNet (GDN) / atención completa, MoE con generación difusiva por bloques |
-| Parametros totales | 34.661.350.848 (~35B) |
-| Parametros activos | ~3B por token |
+| Arquitectura | Hibrida Gated DeltaNet (GDN) / atencion completa, con backbone MoE y generacion por difusion en bloques |
+| Parametros totales | 34.661.350.848 (aproximadamente 35B) |
+| Parametros activos | Aproximadamente 3B por token |
 | Longitud de contexto | 131.072 tokens (128K), incluyendo prompt y respuesta |
-| Tipos de cuantizacion | Q8_0, Q4_K_M, Q4_0 (GGUF, con imatrix) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, Q4_0 (GGUF) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base en safetensors BF16) |
+| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en BF16 |
 
 ## Arquitectura y entrenamiento
 
-Clover emplea un backbone MoE híbrido que combina capas Gated DeltaNet (GDN), una arquitectura recurrente lineal, con capas de atención completa. El modelo incorpora parámetros GDN adicionales entrenados que permiten atención bidireccional dentro de los bloques difusivos, manteniendo un prefijo causal. Esta combinación habilita la generación difusiva por bloques: el modelo propone varios tokens en paralelo y los refina, en contraste con la decodificación autorregresiva token a token.
+Clover emplea un backbone hibrido que combina Gated DeltaNet (GDN) con capas de atencion completa, integradas en una arquitectura de mezcla de expertos. Los parametros GDN aprendidos adicionales permiten atencion bidireccional dentro de los bloques de difusion, manteniendo al mismo tiempo un prefijo causal. La generacion se realiza por difusion en bloques, un paradigma distinto de la decodificacion autorregresiva clasica.
 
-La integración en llama.cpp implementa self-speculative decoding mediante el modo `draft-self`: el propio modelo propone tokens con su capacidad difusiva por bloques y los verifica con su ruta de decodificación causal, eliminando la necesidad de un modelo draft independiente. Sobre los datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO u otras técnicas de alineación), no se ha publicado información en la documentación disponible. Tampoco se detalla el formato de chat más allá del uso de plantillas tipo `<|im_start|>` visibles en los ejemplos de prompt.
+La innovacion tecnica mas destacable en esta integracion es la decodificacion autoespeculativa mediante la opcion `draft-self` de llama.cpp: el modelo propone tokens aprovechando su capacidad de difusion en bloques y los verifica con su propia ruta de decodificacion causal, sin requerir un modelo borrador independiente. Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, etiqueta "conversational").
-- Generación difusiva por bloques con decodificación auto-especulativa integrada, que acelera la inferencia sin modelo draft separado.
-- Contexto largo de 128K tokens para procesar documentos extensos.
-- Inferencia local y on-device mediante GGUF y llama.cpp, con soporte CUDA y builds solo CPU.
-- Capacidad agéntica: el blog de lanzamiento incluye benchmarks agénticos, aunque sin cifras detalladas en la model card.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modalidades adicionales (visión, audio, thinking mode): no disponibles.
+- Generacion de texto conversacional, con formato de chat basado en etiquetas tipo `<|im_start|>`.
+- Razonamiento y tareas de tipo agente, segun los benchmarks de la model card (resultados de benchmarks agenticos publicados en el blog de lanzamiento).
+- Generacion por difusion en bloques con decodificacion autoespeculativa integrada en llama.cpp.
+- Ventana de contexto de 128K tokens para prompts largos y conversaciones multi-turno extensas.
+- Ejecucion local en CPU y GPU mediante llama.cpp.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Chatbots locales con contexto largo: la ventana de 128K tokens permite mantener conversaciones multi-turno o incorporar documentos completos en el prompt, ejecutándose en una única GPU de gama alta gracias a la cuantización Q4.
-- Asistentes de análisis documental: con Q4_K_M (21,42 GiB) es posible cargar el modelo en una RTX 4090 de 24 GB y consultar sobre contratos, informes o bases de código extensas.
-- Generación de texto con baja latencia: el self-speculative decoding reduce el tiempo de generación al aceptar varios tokens por paso de verificación, útil en aplicaciones interactivas.
-- Experimentación con modelos difusivos de lenguaje: al ser uno de los primeros modelos difusivos open source con soporte en llama.cpp, sirve como base para investigación en decodificación no autorregresiva.
-- Despliegue en CPU: el build solo CPU de llama.cpp permite ejecutar el modelo en máquinas sin GPU, aprovechando los ~3B parámetros activos por token, aunque con latencias mayores.
-- Sistemas agénticos de bajo coste: la combinación de MoE con pocos parámetros activos y licencia Apache 2.0 facilita su integración en pipelines de agentes sin costes de licenciamiento ni API externa.
+- Asistencia conversacional local: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 128K tokens, lo que permite mantener historiales largos o documentos de referencia extensos sin truncar, ejecutandose en equipos sin conexion a la nube.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: con las variantes Q4_0 (18,24 GiB) o Q4_K_M (21,42 GiB), el modelo cabe en equipos con 24-32 GB de memoria, usando la build de CPU o GPU de consumo de llama.cpp.
+- Prototipado de agentes con razonamiento multi-paso: la model card reporta resultados en benchmarks agenticos, por lo que es adecuado para experimentar con flujos de agentes en local antes de escalar a infraestructura mayor.
+- Investigacion sobre modelos de difusion para lenguaje: al ser un modelo de difusion MoE con pesos abiertos y GGUF, sirve como base para estudiar decodificacion no autorregresiva y autoespeculativa en entornos academicos.
+- Evaluacion de cuantizacion en modelos de difusion: el repositorio ofrece tres niveles de cuantizacion (Q8_0, Q4_K_M, Q4_0) que permiten medir el impacto de la cuantizacion en calidad y velocidad en un modelo de difusion.
+- Integracion en pipelines de generacion de texto offline: mediante `llama-speculative-simple` y el servidor de llama.cpp, puede integrarse en herramientas internas que requieran generacion de texto sin dependencia de APIs externas.
 
 ## Benchmarks y rendimiento
 
-El blog de lanzamiento incluye resultados de benchmarks agénticos comparando Clover con otros modelos, presentados como gráfico (benchmark.png) sin cifras numéricas en la model card. El propio repositorio advierte que esos resultados corresponden al modelo original y no a las cuantizaciones GGUF, y que la cuantización y los ajustes de inferencia pueden afectar a calidad y velocidad. No se han publicado resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+La model card indica que el modelo alcanza "state-of-the-art performance among open-source diffusion language models at release" en los benchmarks reportados en el blog de lanzamiento, con resultados de benchmarks agenticos mostrados en una imagen enlazada. Sin embargo, los valores numericos concretos no estan disponibles en la informacion proporcionada. Tampoco hay evaluaciones separadas de las cuantizaciones GGUF; la model card advierte explicitamente que la cuantizacion y los ajustes de inferencia pueden afectar a la calidad y la velocidad.
+
+No se han publicado resultados de benchmarks numericos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para pesos: Q8_0 requiere ~35,26 GiB; Q4_K_M ~21,42 GiB; Q4_0 ~18,24 GiB. A esto hay que añadir memoria adicional para cachés de atención, estado recurrente y buffers de cómputo; contextos largos aumentan el consumo.
-- GPU recomendadas: para Q4_K_M y Q4_0, una GPU de 24 GB como la RTX 3090 o RTX 4090 puede albergar los pesos; para Q8_0 se necesita una GPU con más de 36 GB (A100 40 GB, A100 80 GB o H100). También es viable offload parcial con `-ngl`.
-- Consumer GPUs: cabe en una RTX 4090 (24 GB) con las variantes Q4_K_M y Q4_0, reservando margen para el contexto. La variante Q8_0 no cabe en consumer GPUs habituales.
-- CPU: existe build solo CPU documentado en la model card; el rendimiento será notablemente inferior al de GPU.
-- Despliegue: llama.cpp mediante el ejemplo `llama-speculative-simple` del PR #31306 (build con `GGML_CUDA=ON` o solo CPU). No se menciona soporte en vLLM, Ollama o TGI.
-- Latencia y throughput: no disponibles en cifras concretas; la model card indica que dependen del hardware, la cuantización, la longitud del prompt y el número de tokens draft aceptados.
+- VRAM/RAM estimada para inferencia: el tamano del archivo no es la memoria total de inferencia; hay que sumar cache de atencion, estado recurrente y buffers de computo. Como referencia de pesos: Q8_0 ocupa 35,26 GiB, Q4_K_M 21,42 GiB y Q4_0 18,24 GiB. Con contexto largo, el consumo adicional crece.
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible. La model card muestra una build con CUDA (`-DGGML_CUDA=ON`) y una build solo CPU (`-DGGML_CUDA=OFF`, `-ngl 0`).
+- Cabe en GPU de consumo: las variantes Q4_0 y Q4_K_M son las candidatas para GPUs de consumo con 24 GB o mas, aunque el margen para contexto largo es reducido; Q8_0 requiere mas memoria.
+- Opciones de despliegue: llama.cpp con la integracion del PR #31306, usando el ejemplo `llama-speculative-simple` para decodificacion autoespeculativa. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles. La model card indica que la velocidad depende del hardware, la cuantizacion, la longitud del prompt y el numero de tokens borrador aceptados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Arquitectura | Licencia |
-|---|---|---|---|---|---|
-| Clover-35B-A3B-Preview | ~35B | ~3B | 128K | Híbrida GDN/atención, MoE, difusiva | Apache 2.0 |
-| Qwen3-30B-A3B | 30B | 3B | 32K-128K (según variante) | Transformer MoE | Apache 2.0 |
-| Llama 4 Scout | 109B | ~17B | 10M | Transformer MoE | Llama 4 Community License |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Clover-35B-A3B-Preview (GGUF) | 35B totales / ~3B activos | 128K | Apache 2.0 | GGUF en llama.cpp (PR #31306) y BF16 en Hugging Face |
+| Modelos de difusion de lenguaje open source comparables | No disponible | No disponible | No disponible | No disponible |
+| Otros MoE de ~35B con ~3B activos | No disponible | No disponible | No disponible | No disponible |
 
-Clover se sitúa en la categoría de MoE con ~3B parámetros activos, similar a Qwen3-30B-A3B en eficiencia por token, pero con la diferencia sustancial de su generación difusiva por bloques y su arquitectura híbrida GDN/atención. Frente a Llama 4 Scout, Clover es mucho más ligero en memoria y usa una licencia Apache 2.0 sin restricciones comunitarias. No se dispone de cifras de benchmarks comparativos directos en la información proporcionada.
+La informacion proporcionada no incluye modelos comparables concretos ni datos de rendimiento de alternativas, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks publicados corresponden al modelo BF16 original, no a las cuantizaciones GGUF; la cuantización puede degradar la calidad.
-- El tamaño del fichero no equivale a la memoria total de inferencia: hay que reservar memoria adicional para cachés y buffers, y los contextos largos incrementan el consumo significativamente.
-- El soporte en llama.cpp depende del PR #31306, que aún puede no estar fusionado en la rama principal; hay que compilar desde ese commit concreto.
-- El ejemplo `llama-speculative-simple` lee prompts en crudo, por lo que el formato de chat debe añadirse manualmente.
-- No hay información publicada sobre sesgos conocidos, riesgo de alucinación, idiomas soportados ni datos de entrenamiento.
-- Es un modelo "Preview": puede presentar inestabilidades o cambios en versiones futuras.
-- La licencia Apache 2.0 no impone restricciones al uso comercial, pero no se dispone de un modelo de instrucciones afinado documentado (aparece como modelo base).
+- La evaluacion de benchmarks corresponde al modelo original; no hay evaluaciones independientes de las cuantizaciones GGUF y la cuantizacion puede degradar la calidad.
+- El tamano del archivo no refleja la memoria total de inferencia: hay que prever memoria adicional para cache de atencion, estado recurrente y buffers de computo, especialmente con contextos largos.
+- La decodificacion autoespeculativa requiere la integracion especifica de llama.cpp (PR #31306); no funciona con builds estandar de llama.cpp ni con otros runtimes no mencionados.
+- El ejemplo `llama-speculative-simple` lee el prompt en bruto, por lo que el formato de chat debe incluirse manualmente.
+- Idiomas soportados no disponibles: no se puede garantizar el rendimiento en castellano u otros idiomas distintos del ingles sin evaluacion propia.
+- Soporte de tool calling y function calling no disponible en la informacion proporcionada; no asumir su funcionamiento en produccion sin verificar.
+- Riesgo de alucinacion y sesgos conocidos: no se documentan en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos del modelo base y de la integracion de llama.cpp.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Diffuspace/Clover-35B-A3B-Preview-GGUF
 - Modelo base BF16: https://huggingface.co/Diffuspace/Clover-35B-A3B-Preview
+- Informe tecnico (arXiv): https://arxiv.org/abs/2611.24636
 - Blog de lanzamiento: https://diffuspace.ai/blog/clover-35b/
-- Código fuente: https://github.com/DiffuSpace/Clover-35B-A3B-Preview
-- Integración en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/31306
+- Codigo: https://github.com/DiffuSpace/Clover-35B-A3B-Preview
+- Integracion llama.cpp (PR #31306): https://github.com/ggml-org/llama.cpp/pull/31306
 - Web de DiffuSpace: https://diffuspace.ai/

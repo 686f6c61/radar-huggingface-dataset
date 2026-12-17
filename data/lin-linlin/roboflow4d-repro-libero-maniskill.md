@@ -2,83 +2,104 @@
 
 ## Resumen
 
-RoboFlow4D es un modelo de flujo (flow model) orientado a robótica que se distribuye en este repositorio como una reproducción del entrenamiento oficial sobre los entornos simulados LIBERO y ManiSkill3. El autor del repositorio, LIN-linlin, publica el checkpoint resultante de aplicar la receta oficial del proyecto EDEM-AI/RoboFlow4D (commit 31c9507) con dos modificaciones explícitas: sin preentrenamiento en DROID y con 10 épocas en lugar de 100. El artefacto principal es `flow/lbms_flow_best_ep2.pt`, el mejor checkpoint tras la época 2 de 10 (17.834 de 89.165 actualizaciones).
+Reproducción no oficial del modelo de flujo 3D RoboFlow4D (referenciado en el artículo arXiv 2605.17522), entrenada por el usuario LIN-linlin con el código oficial del proyecto (commit 31c9507) sobre datos de simulador de los benchmarks LIBERO y ManiSkill3. No se trata del lanzamiento de los autores originales de RoboFlow4D. El checkpoint corresponde a la época 7 de un plan de 10 épocas y se publica bajo términos de uso restringidos a investigación no comercial.
 
-El modelo resuelve el problema de generar trayectorias de flujo para manipulación robótica a partir de representaciones 3D, empleando las etiquetas exportadas de los simuladores en el formato nativo de RoboFlow4D y características VGGT. No es un modelo de lenguaje: no procesa texto ni mantiene conversación, y su pipeline en Hugging Face es `robotics`, no `text-generation`. Su relevancia es la de un artefacto de reproducibilidad: permite a otros grupos verificar el pipeline de entrenamiento y comparar el efecto de recortar el preentrenamiento y el número de épocas.
+El modelo toma como entrada observaciones visuales e instrucciones textuales y predice flujos 3D (trayectorias métricas de puntos de la pinza, visibilidad y seguimiento 2D) para tareas de manipulación robótica. Es relevante porque demuestra que un modelo de flujo 3D preentrenado con pseudoetiquetas (Grounded-SAM2, SpaTrackerV2) puede reproducirse con etiquetas de verdad fundamental del simulador y con un presupuesto de cómputo muy inferior (una sola A100 de 80 GB frente a las 100 épocas del plan original).
 
-El repositorio pesa 3,1 GB e incluye, además del checkpoint, el código oficial sin modificar, el entrenador parcheado que se ejecutó realmente y los scripts de exportación de datos y de extracción de características. No se dispone de información sobre arquitectura interna, número de parámetros ni longitud de contexto, por lo que esos campos se marcan como no disponibles.
+El checkpoint tiene 759,6 M de parámetros en el módulo `model` (incluye los codificadores congelados SigLIP base de 203,2 M y DINOv2 base de 86,6 M) más 5,8 M en `align_tok`, con una configuración de transformer de 768 dimensiones, 10 capas y 12 cabezas de atención.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de flujo para robótica, RoboFlow4D) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no linguistico) |
-| Licencia | other (ver limitaciones) |
-| Formato de pesos | PyTorch (`.pt`) |
+| Arquitectura | Modelo de flujo 3D basado en transformer (dim 768, 10 capas, 12 cabezas) con codificadores visuales congelados SigLIP base y DINOv2 base |
+| Parametros totales | 759,6 M en `model` (incluye 203,2 M de SigLIP base y 86,6 M de DINOv2 base congelados) + 5,8 M en `align_tok` |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica: entrada visual + instrucción textual, 100 puntos, k_steps 20) |
+| Tipos de cuantizacion | no disponible (checkpoint en fp32) |
+| Idiomas soportados | no disponible (instrucciones textuales en inglés derivadas de los nombres de tarea de LIBERO y ManiSkill) |
+| Licencia | non-commercial-research-terms (licencia "other", términos en TERMS.md) |
+| Formato de pesos | PyTorch `.pt` (diccionario del entrenador oficial, carga estricta con `3DFlowModel/predict_flow_hdf5.py`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo más allá de identificarlo como un flow model de RoboFlow4D, un enfoque de generación de flujos aplicado a robótica. El entrenamiento se realizó con el entrenador oficial del proyecto EDEM-AI/RoboFlow4D (commit 31c9507) más ganchos de reanudación y registro (`code/run/rf4d_patch.py`); según la model card, el modelo, la función de pérdida y el optimizador no se modificaron respecto al original.
+El modelo sigue la arquitectura RoboFlow4D: un transformer de flujo con 768 dimensiones, 10 capas y 12 cabezas que opera sobre 100 puntos y 20 pasos de muestreo (`k_steps 20`, `num_points 100`, `train_noise_timesteps 100`), en precisión fp32. Incluye una pérdida de alineamiento con peso 0,5 (`--vggt_feature`) cuyo profesor es el front-end VGGT de SpatialTrackerV2 (`Yuxihenry/SpatialTrackerV2_Front`), ejecutado con el preprocesado de RoboFlow4D. Como el VGGT4Track público no devuelve `preds["features"]`, el autor reconstruyó la señal del profesor usando los tokens de parche de la última capa del agregador (`[1369, 2048]`), con mean-pooling por fotograma. El profesor no se incluye en el repositorio.
 
-Los datos de entrenamiento proceden de los simuladores LIBERO y ManiSkill3, exportados al formato de RoboFlow4D mediante `rf4d_export.py`, y se emplearon características VGGT. La receta difiere de la oficial en dos puntos declarados: ausencia de preentrenamiento en DROID y reducción de 100 a 10 épocas. El checkpoint publicado corresponde a la época 2 (17.834 de 89.165 actualizaciones, md5 `d5ceaebb32fc700380219e19ca9b0e23`); el checkpoint final de 10 épocas no se conservó. No se especifican el número de tokens, la composición del dataset ni si hubo RLHF o DPO.
+El entrenamiento usó los valores por defecto oficiales: batch 32 con acumulación de gradiente 2, tasa de aprendizaje constante de 5e-5 (sin annealing), semilla 0, y una única NVIDIA A100 de 80 GB durante las 7 épocas completadas (62.419 de 89.170 actualizaciones de optimizador, 8.917 por época). La pérdida de validación `val/loss_total` descendió de 0,00375 (época 2) a 0,00279 (época 7) y seguía bajando al detenerse. Los datos de entrenamiento son 8.956 demostraciones de simulador (133 tareas): LIBERO (libero_spatial, libero_object, libero_goal, libero_10 con 470 demos cada uno y libero_90 con 4.230) y ManiSkill3 (PickCube-v1 con 950, PushCube-v1 con 947, StackCube-v1 con 949). Las etiquetas provienen de la verdad fundamental del simulador (100 puntos de pinza por demostración movidos con las poses corporales), no de pseudoetiquetas, y no se usó DROID. Las instrucciones textuales se derivan del nombre de la carpeta de tarea (`normalize_instr_key`).
 
 ## Capacidades
 
-- Generación de flujos de acción para manipulación robótica en entornos simulados LIBERO y ManiSkill3.
-- Procesamiento de representaciones 3D y características VGGT como entrada.
-- Entrenamiento y evaluación reproducibles mediante el código y los scripts incluidos en el repositorio.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingües, de visión general, audio ni modo de razonamiento explícito.
-- No se documentan capacidades de generación de texto, código o matemáticas.
+- Predicción de flujos 3D métricos y trayectorias de puntos de la pinza a partir de observaciones visuales e instrucción textual.
+- Estimación de visibilidad y seguimiento 2D de puntos a lo largo de la demostración.
+- Condicionamiento por instrucción textual (instrucciones LIBERO o cadenas `pickcube-v1`, `pushcube-v1`, `stackcube-v1` para ManiSkill).
+- Generación de trayectorias para planificación y control robótico en simulación.
+- Alineamiento de características con representaciones 3D de VGGT mediante pérdida auxiliar durante el entrenamiento.
+- No dispone de tool calling, function calling, modo de razonamiento extendido, visión general fuera del dominio robótico, audio ni capacidades multilingües documentadas.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RoboFlow4D: el repositorio permite reejecutar el entrenamiento con el entrenador parcheado y comparar el checkpoint de la época 2 con la receta oficial completa, aislando el efecto de eliminar el preentrenamiento en DROID.
-- Investigación en políticas de manipulación simulada: el checkpoint sirve como punto de partida para evaluar flujos de acción en tareas de LIBERO y ManiSkill3 antes de escalar a entrenamientos más largos.
-- Auditoría de pipelines de datos: los scripts de exportación (`rf4d_export.py`) y de extracción de características VGGT documentan cómo transformar etiquetas de simulador al formato RoboFlow4D, útil para construir datasets propios.
-- Comparación de recetas de entrenamiento: al conservar el código oficial sin modificar junto al parcheado, se puede medir el impacto de los ganchos de reanudación y registro sobre la dinámica de entrenamiento.
-- Docencia y formación en robótica basada en simulación: el tamaño manejable del repositorio (3,1 GB) y la presencia de todos los artefactos facilitan su uso en cursos prácticos de aprendizaje por imitación.
-- Base para experimentos de transferencia sim-to-real: aunque no se documenta evaluación en hardware real, el checkpoint y el pipeline permiten iniciar estudios de transferencia desde los entornos simulados incluidos.
+- Planificación de manipulación en LIBERO: el modelo predice trayectorias 3D de la pinza condicionadas por la instrucción de la tarea, lo que permite generar políticas de imitación o guiones de movimiento para los entornos libero_spatial, libero_object, libero_goal, libero_10 y libero_90.
+- Investigación en representaciones de flujo 3D: sirve como referencia reproducible para comparar etiquetas de verdad fundamental del simulador frente a pseudoetiquetas de Grounded-SAM2 y SpaTrackerV2 en el entrenamiento de modelos de flujo.
+- Evaluación de transferencia sim-a-real en laboratorio: al estar entrenado solo con datos de simulador, permite medir la brecha de dominio antes de invertir en datos reales como DROID.
+- Generación de datos sintéticos de trayectorias: las predicciones de flujo 3D y seguimiento 2D pueden usarse para aumentar demostraciones en ManiSkill3 (PickCube, PushCube, StackCube) con nuevas condiciones iniciales.
+- Estudio de eficiencia de entrenamiento: el checkpoint permite analizar la curva de pérdida (0,00375 en época 2 a 0,00279 en época 7) y el efecto de reducir el plan de 100 a 10 épocas con una sola A100 de 80 GB.
+- Línea base para ablaciones de arquitectura: con 759,6 M de parámetros y configuración 768/10/12, es un punto de partida manejable para probar cambios en el número de capas, pasos de muestreo (`k_steps`) o puntos (`num_points`).
+- Docencia y formación en robótica basada en modelos generativos: el repositorio incluye `demo_list.csv` (9.496 filas), `summary.json` y `train_config.json`, lo que facilita reproducir el pipeline completo en un curso o taller.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado es la pérdida de validación interna del entrenador (`val/loss_total`), que no constituye una evaluación de benchmark:
+
+| Metrica | Valor |
+|---|---|
+| val/loss_total (epoca 2) | 0,00375 |
+| val/loss_total (epoca 3) | 0,00343 |
+| val/loss_total (epoca 4) | 0,00338 |
+| val/loss_total (epoca 5) | 0,00304 |
+| val/loss_total (epoca 6) | 0,00307 |
+| val/loss_total (epoca 7, mejor) | 0,00279 |
+
+Advertencia importante: la validación se extrae aleatoriamente (2 % de las ventanas, semilla 0) de las demostraciones de entrenamiento, por lo que no es una puntuación sobre datos no vistos. Además, todas las 130 tareas de LIBERO se entrenaron (47 de 50 demostraciones por tarea), de modo que cualquier evaluación LIBERO se realiza sobre tareas, escenas e instrucciones vistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se indican parámetros ni tamaño del checkpoint).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el artefacto es un checkpoint PyTorch (`.pt`) pensado para cargarse con el código de RoboFlow4D incluido.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint pesa 3.061.958.141 bytes (aproximadamente 2,85 GiB en fp32), más los codificadores SigLIP base (203,2 M) y DINOv2 base (86,6 M) ya incluidos en esos 759,6 M. Con activaciones y 100 puntos, se estima un consumo en el rango de 6-10 GB en fp32, aunque el dato no está publicado.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA A100 de 80 GB; para inferencia no se documentan GPU concretas.
+- Compatibilidad con GPU de consumo: no confirmada; por tamaño de pesos (menos de 3 GB en fp32) es plausible en tarjetas de 12-16 GB, pero no hay datos publicados que lo verifiquen.
+- Opciones de despliegue: el script oficial `3DFlowModel/predict_flow_hdf5.py --ckpt flow/lbms_flow_best_ep7.pt --hdf5_root <data>` del repositorio RoboFlow4D (commit 31c9507). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
-- Espacio en disco: el repositorio completo ocupa 3,1 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto / configuracion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RoboFlow4D (repro LIBERO + ManiSkill3, este repo) | no disponible | no disponible | other | Hugging Face, checkpoint época 2 | Sin preentrenamiento DROID, 10 épocas |
-| RoboFlow4D oficial (EDEM-AI/RoboFlow4D, commit 31c9507) | no disponible | no disponible | no disponible | Repositorio de código referenciado | Receta completa: preentrenamiento DROID y 100 épocas |
-| Otros modelos robóticos de flujo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| LIN-linlin/roboflow4d-repro-libero-maniskill (este) | 759,6 M + 5,8 M align_tok | 100 puntos, k_steps 20, 10 capas, 768 dim | val/loss_total 0,00279 (epoca 7, validacion interna) | non-commercial-research-terms | Hugging Face, 0 descargas |
+| RoboFlow4D original (arXiv 2605.17522) | no disponible | no disponible | no disponible | no disponible (el repositorio de código no tiene fichero de licencia) | Código en github.com/EDEM-AI/RoboFlow4D, commit 31c9507 |
+| SpatialTrackerV2 (Yuxihenry/SpatialTrackerV2_Front) | no disponible | front-end VGGT usado como profesor de alineamiento | no disponible | no disponible | Hugging Face |
+
+La comparación cuantitativa con alternativas de la misma categoría (modelos de flujo 3D para robótica) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint publicado es la época 2 de 10, no el modelo final; el checkpoint de la época 10 no se conservó, por lo que el rendimiento está lejos del entrenamiento completo.
-- Se omite el preentrenamiento en DROID, lo que aleja esta reproducción de la receta oficial y limita la comparabilidad directa con los resultados del proyecto original.
-- `rf4d_export.py` importa funciones auxiliares de una base de código del autor que no se ha publicado, por lo que la exportación de datos no es totalmente reproducible con lo disponible.
-- La licencia es "other" sin texto adicional en la información proporcionada; es imprescindible revisar los términos antes de cualquier uso comercial.
-- Solo se ha entrenado y evaluado en simulación (LIBERO y ManiSkill3); no hay evidencia de transferencia a robots reales.
-- No se documentan sesgos, tasas de alucinación ni comportamiento fuera de distribución; al no ser un modelo lingüístico, esas métricas no aplican directamente, pero sí existe riesgo de fallo silencioso en políticas de acción.
-- El repositorio tiene 0 descargas y 0 likes, sin validación externa conocida.
-- No se dispone de información sobre parámetros, contexto ni cuantizaciones, lo que dificulta planificar el despliegue.
+- Licencia restringida a investigación no comercial: es obligatorio leer `TERMS.md` antes de cualquier uso; no se permite uso comercial.
+- No es el lanzamiento oficial de RoboFlow4D; es una reproducción de terceros y debe citarse como tal.
+- El código de RoboFlow4D no se incluye en el repositorio y su repositorio original carece de fichero de licencia, lo que genera incertidumbre legal sobre la redistribución del pipeline de inferencia.
+- Entrenado solo con datos de simulador (LIBERO y ManiSkill3), sin DROID ni datos reales; el rendimiento en entornos reales no está validado.
+- Todas las tareas de LIBERO se usaron en entrenamiento (47 de 50 demos por tarea), por lo que cualquier resultado LIBERO es sobre tareas vistas y no constituye una prueba de generalización.
+- La validación reportada (`val/loss_total` 0,00279) proviene de un 2 % aleatorio de las demostraciones de entrenamiento, no de datos retenidos.
+- El checkpoint está incompleto: época 7 de 10 planificadas y 62.419 de 89.170 actualizaciones de optimizador; la pérdida seguía descendiendo.
+- El profesor de alineamiento (VGGT de SpatialTrackerV2) no se incluye y la señal de características fue reconstruida por el autor con tokens de parche mean-pooled, lo que introduce una diferencia respecto al recetario del artículo.
+- El plan de entrenamiento se redujo de 100 a 10 épocas respecto al artículo original.
+- Las instrucciones textuales en inferencia deben coincidir exactamente con las usadas en entrenamiento (`normalize_instr_key`): instrucción LIBERO o `pickcube-v1` / `pushcube-v1` / `stackcube-v1`.
+- El índice `maniskill_conversion_index` no coincide con el `traj_<id>` oficial; el emparejamiento debe hacerse por `maniskill_seed`.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia comunitaria de validación independiente.
+- No hay información sobre sesgos, idiomas soportados ni riesgo de alucinación fuera del dominio robótico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LIN-linlin/roboflow4d-repro-libero-maniskill
-- Código oficial RoboFlow4D (referenciado en la model card): EDEM-AI/RoboFlow4D, commit 31c9507
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Modelo en Hugging Face: https://huggingface.co/LIN-linlin/roboflow4d-repro-libero-maniskill
+- Términos de uso: https://huggingface.co/LIN-linlin/roboflow4d-repro-libero-maniskill/blob/main/TERMS.md
+- Repositorio oficial del código RoboFlow4D: https://github.com/EDEM-AI/RoboFlow4D (commit 31c9507)
+- Artículo RoboFlow4D: arXiv 2605.17522
+- Profesor de alineamiento (front-end VGGT de SpatialTrackerV2): https://huggingface.co/Yuxihenry/SpatialTrackerV2_Front
+- Demostraciones oficiales de ManiSkill: https://huggingface.co/datasets/haosulab/ManiSkill_Demonstrations

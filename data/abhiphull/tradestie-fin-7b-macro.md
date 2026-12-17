@@ -2,98 +2,108 @@
 
 ## Resumen
 
-Tradestie-Fin-7B-Macro es un modelo de lenguaje de 7.615.616.512 parámetros desarrollado por Tradestie, un fine-tune del modelo base Qwen/Qwen2.5-7B-Instruct. Está especializado en análisis financiero cuantitativo, ingeniería de payoffs de opciones, síntesis de régimen de mercado y tool calling estructurado para aplicaciones de trading. Se distribuye con licencia Apache 2.0 y pesos en formato safetensors bajo la librería transformers.
+Tradestie-Fin-7B-Macro es un ajuste fino de Qwen/Qwen2.5-7B-Instruct, desarrollado por abhiphull para Tradestie, orientado a analisis macroeconomico y financiero: proyecciones a 6 meses de la curva de tipos del Tesoro estadounidense (2Y, 10Y y spread 2s10s), regimenes de spreads de credito High-Yield e Investment-Grade, transmision de la politica monetaria de la Reserva Federal y ciclos de Capex de los cuatro grandes hiperescaladores por los 12 sectores de renta variable.
 
-El modelo aborda un problema concreto: los modelos generalistas cometen errores aritméticos en cálculos de opciones (breakeven, max profit, max loss, return-on-risk) y alucinan retornos con precisión falsa. Tradestie lo corrige mediante un entrenamiento en dos etapas: primero un SFT assistant-only con contexto de 8192 tokens y después una fase de Direct Preference Optimization (DPO), orientadas ambas a producir JSON válido y aritmética exacta en estructuras como Bull Call Debit Spreads, Bear Put Debit Spreads, Cash-Secured Puts, Iron Condors, diagonales financiadas con LEAP y spreads 1x1x1 financiados con puts.
+El modelo tiene 7.615.616.512 parametros en pesos completos (aproximadamente 7,6 mil millones) y se distribuye en formato safetensors en cuatro shards con un tamano de repositorio de 15,2 GB, lo que corresponde a pesos en bf16. La model card declara un corpus de entrenamiento de 1.143 registros macroeconomicos sin fuga de datos (975 de SFT y 168 de DPO), combinando matrices de transmision sectorial en regimenes restrictivos, de relajacion, de inversion de curva y de estres de credito, junto con literatura de FOMC y finanzas cuantitativas.
 
-Es relevante para desarrolladores que construyen asistentes financieros, pipelines de análisis de opciones o agentes de trading que necesitan salidas estructuradas fiables y compatibilidad con la API de OpenAI. El modelo solo declara soporte para inglés y su ecosistema de despliegue incluye vLLM, transformers y Ollama con GGUF.
+Su relevancia radica en que es un ejemplo de especializacion vertical sobre un modelo base abierto con licencia Apache 2.0, con guardrails de DPO disenados para forzar la citacion de cifras concretas (spreads de curva, niveles de HY OAS, tasas de crecimiento de Capex) y rechazar generalidades macroeconomicas sin numeros. Forma parte de una familia de cinco modelos financieros abiertos de Tradestie.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) |
+| Arquitectura | Transformer decoder-only (Qwen2, ajuste fino de Qwen2.5-7B-Instruct) |
 | Parametros totales | 7.615.616.512 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (contexto de entrenamiento SFT) |
-| Tipos de cuantizacion | no disponible en la model card; se menciona GGUF para Ollama |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; GGUF para despliegue local |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan GGUF ni AWQ) |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (4 shards, ~15 GB en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-7B-Instruct, un transformer decoder-only de 7.6 mil millones de parámetros. El fine-tune se realizó en dos etapas: una primera de Supervised Fine-Tuning assistant-only con ventana de 8192 tokens, seguida de una etapa de Direct Preference Optimization (DPO). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni los detalles del proceso de anotación de preferencias.
+El modelo hereda la arquitectura Qwen2 de Qwen2.5-7B-Instruct: transformer decoder-only con atencion por grupos de consultas (GQA), normalizacion RMSNorm y embeddings rotatorios (RoPE). No se documenta en la informacion disponible ninguna modificacion arquitectonica respecto al modelo base; el trabajo se concentra en el ajuste fino supervisado (SFT) y el ajuste por preferencias (DPO).
 
-La innovación principal no es arquitectónica sino de alineamiento de comportamiento: el entrenamiento está orientado a forzar JSON válido según esquema estricto, aritmética exacta de payoffs de opciones y disciplina de régimen basada en el llamado "Sector Domino" (fases 1 a 4). Incluye además tool calling nativo compatible con la API de OpenAI para las funciones `get_support_resistance_levels`, `get_sector_domino_context` y `analyze_option_payoff`, con parser `hermes` en vLLM.
+El entrenamiento se realizo sobre 1.143 registros macroeconomicos sin solapamiento con los conjuntos de validacion: 975 ejemplos de SFT y 168 de DPO. El corpus cubre las 12 matrices de transmision sectorial de renta variable en cuatro regimenes (restrictivo, de relajacion, de curva invertida y de estres de credito), ademas de material de FOMC y literatura de finanzas cuantitativas. Los guardrails de DPO estan orientados a que el modelo cite spreads exactos de la curva, niveles de HY OAS y tasas de crecimiento de Capex, y a penalizar respuestas vagas sin cifras. No se especifica el numero de tokens de entrenamiento ni la composicion detallada del dataset.
 
 ## Capacidades
 
-- Generación de texto y razonamiento financiero especializado en renta variable y derivados.
-- Cálculo determinista de payoffs de opciones: net debit/credit, breakeven, max profit, max loss, colateral y return-on-risk (ROR %).
-- Cobertura de estructuras: Bull Call Debit Spreads, Bear Put Debit Spreads, Cash-Secured Puts, Iron Condors, diagonales OTM financiadas con LEAP (1x1) y spreads 1x1x1 financiados con puts.
-- Tool calling / function calling nativo compatible con OpenAI, con tres funciones financieras predefinidas.
-- Soporte de conversaciones multi-turno y agentes con razonamiento multi-paso.
-- Aplicación de reglas de disciplina de régimen: bloqueo de iniciación bajista en fase 4 (Capitulation Washouts, Domino Score >= 80) y ajuste de stops a 4,0% en Overbought Holdouts.
-- Síntesis de probabilidad calibrada por buckets, distancias a Call/Put Gamma Walls e invalidación explícita de riesgo.
-- Salida estructurada en JSON con validez de esquema estricta.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generacion de texto conversacional en ingles con foco en analisis macroeconomico y financiero.
+- Proyeccion a 6 meses de la curva de tipos del Tesoro (2Y, 10Y y spread 2s10s).
+- Clasificacion y descripcion de regimenes de spreads de credito High-Yield e Investment-Grade.
+- Analisis de transmision de la politica monetaria de la Reserva Federal (FOMC).
+- Modelado de ciclos de Capex de los hiperescaladores y su transmision a los 12 sectores de renta variable.
+- Valoracion por DCF inverso (Reverse DCF) con juicio de valoracion, segun los benchmarks declarados.
+- Extraccion de JSON a partir de documentos SEC 10-K (adherencia a JSON valido del 76% en el conjunto de validacion).
+- Capacidad de orquestacion autonoma en tareas financieras (segun el benchmark de "Autonomous Orchestrator").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (thinking mode): no disponible.
+- Capacidades multimodales (vision, audio): no disponibles; el pipeline es text-generation.
 
 ## Casos de uso
 
-- Cálculo automatizado de payoffs de opciones: dado un spread concreto (por ejemplo, +1 $140C / -1 $150C a $3,60 de débito neto), el modelo devuelve breakeven, max profit, max loss y ROR en JSON con aritmética exacta, lo que lo hace adecuado para integrarse en calculadoras o pre-trade checks.
-- Asistente de mesa de opciones: conversaciones multi-turno donde el usuario pide estructurar spreads definidos por riesgo y el modelo aplica reglas de régimen y gamma walls para validar la operación.
-- Generación de JSON estructurado para pipelines: con un 99,6% de validez de esquema declarada, encaja como componente de extracción y normalización en sistemas que alimentan bases de datos o dashboards de riesgo.
-- Motor de reglas de disciplina de cartera: el modelo aplica guardarraíles institucionales (bloqueo de shorts en fase 4, ajuste de stops) que se pueden usar como capa de validación previa a la ejecución.
-- Agente con tool calling en producción: desplegado con vLLM y `--enable-auto-tool-choice`, puede orquestar llamadas a `get_support_resistance_levels`, `get_sector_domino_context` y `analyze_option_payoff` dentro de un agente mayor.
-- Educación y soporte a analistas: explicación razonada de estructuras de opciones y métricas de riesgo para formación interna o documentación.
-- Investigación cuantitativa: generación de hipótesis y especificaciones de estrategias con salidas estructuradas que se pueden parsear y evaluar automáticamente.
+- Proyeccion macroeconomica para mesas de renta fija: el modelo genera escenarios a 6 meses de la curva 2Y/10Y citando niveles y spreads concretos, lo que permite integrarlo en flujos de trabajo de estrategia de tipos donde se exige trazabilidad numerica.
+- Monitorizacion de regimenes de credito: a partir de niveles de HY OAS e IG spreads, clasifica el regimen (estres, inversion, relajacion) y sugiere implicaciones sectoriales, util para informes diarios de riesgo de credito.
+- Analisis de transmision sectorial: dada una variacion de tipos o de Capex de hiperescaladores, el modelo recorre las 12 matrices sectoriales y produce un mapa de impacto por sector, adecuado para research de renta variable.
+- Generacion de informes de estrategia macro: combinado con datos de mercado, redacta secciones de outlook macro con cifras citadas y veredictos de regimen, reduciendo el tiempo de elaboracion de notas de research.
+- Extraccion estructurada de filings SEC: el modelo produce JSON a partir de 10-K con una adherencia del 76% en validacion, util como primer paso de pipelines de extraccion que luego validan el esquema.
+- Componente de un sistema multi-agente de research: la model card lo posiciona como "Specialist #3" de una mesa de research, encargado de escribir outlooks macro y de transmision sectorial que otros agentes (valoracion, orquestador) consumen.
+- Evaluacion de sensibilidad a shocks de politica monetaria: permite simular el efecto de subidas o bajadas de tipos sobre spreads y sectores, como apoyo a analisis de escenarios.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en validación cronológica out-of-time con lookahead embargo:
+Resultados declarados por el autor sobre 87 tareas de validacion estrictamente reservadas, con decodificacion greedy y sin solapamiento con entrenamiento:
 
-| Dimensión | Qwen2.5-7B-Instruct base | Tradestie-Fin-7B-Macro (SFT + DPO) |
-|---|---|---|
-| Validez estricta de esquema JSON | 84,2% | 99,6% |
-| Exactitud de breakeven y max profit en opciones | 68,5% | 98,9% |
-| Cumplimiento de prohibición de shorts en fase 4 | 31,0% | 99,2% |
-| Selección direccional Day+1 vs delta de calendario | 54,0% | 96,5% |
+| Dominio (tareas reservadas) | Metrica | Qwen 2.5 base | Tradestie-Fin | Ganancia |
+|---|---|---|---|---|
+| Orquestador autonomo (12 tareas) | Fidelidad numerica exacta | 10,4% | 100,0% | +89,6 pp |
+| Reverse DCF (25 tareas) | Fidelidad numerica exacta | 34,0% | 99,3% | +65,3 pp |
+| Reverse DCF (25 tareas) | Precision del veredicto de valoracion | 40,0% | 100,0% | +60,0 pp |
+| Macro a 6 meses y credito (25 tareas) | Fidelidad numerica exacta | 81,6% | 100,0% | +18,4 pp |
+| Macro a 6 meses y credito (25 tareas) | Precision de regimen macro | 84,0% | 100,0% | +16,0 pp |
+| JSON de SEC 10-K (25 tareas) | Adherencia a JSON valido | 60,0% | 76,0% | +16,0 pp |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son internos del autor y no han sido verificados de forma independiente.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni comparaciones con modelos de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 15,2 GB solo para pesos, más overhead de KV cache; el repositorio ocupa 15,2 GB.
-- En cuantización de 8 bits: en torno a 8 GB de VRAM; en 4 bits: en torno a 4-5 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas para producción: A100 40/80 GB, H100, L40S o A10G para bfloat16 con contexto completo de 8192 tokens.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en bfloat16 con margen ajustado; en RTX 3090/4080 conviene usar cuantización 8 o 4 bits.
-- Despliegue: vLLM (recomendado por el autor, con `--enable-prefix-caching` y `--tool-call-parser hermes`), transformers, Ollama con GGUF y TGI (tag `text-generation-inference` presente en el Hub).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 15-16 GB solo para pesos, mas la memoria de la cache KV; en la practica se recomienda al menos 24 GB para contexto moderado.
+- En cuantizacion de 8 bits: alrededor de 8-9 GB de pesos; en 4 bits: alrededor de 4-5 GB, aunque el autor no publica versiones cuantizadas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX A6000 para despliegue en bf16 con contexto largo; RTX 4090 (24 GB) es suficiente para bf16 con contexto moderado o para cuantizaciones de 8 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 en bf16 con contexto limitado, y en GPUs de 12-16 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: transformers (ejemplo oficial en la model card con `AutoModelForCausalLM` y `device_map="auto"`), vLLM y TGI para servicio en produccion; llama.cpp u Ollama requeririan conversion a GGUF, no documentada por el autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tradestie-Fin-7B-Macro | 7,6 B | 8192 | Finanzas cuantitativas y opciones | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct | 7,6 B | 32768 (modelo base) | Propósito general | Apache 2.0 | Hugging Face |
-| Modelos financieros abiertos de 7B (categoría general) | ~7 B | variable | Finanzas generales | variable | Hugging Face |
+| Tradestie-Fin-7B-Macro | 7,6B | no disponible | Macro a 6 meses, curva del Tesoro, spreads de credito, Capex | Apache 2.0 | Hugging Face |
+| Tradestie-Fin-7B-Valuation | 7B | no disponible | Reverse DCF, shocks de WACC, multiplos comparables | no disponible en la informacion | Hugging Face |
+| Tradestie-Fin-8B-Instruct | 8B | no disponible | Estructura de mercado en vivo, gamma walls, catalizadores | no disponible en la informacion | Hugging Face |
+| Qwen2.5-7B-Instruct (base) | 7,6B | no disponible | Proposito general, conversacional | Apache 2.0 | Hugging Face |
 
-Frente a su modelo base, Tradestie sacrifica parte del contexto nativo (8192 frente a 32768 tokens de Qwen2.5) a cambio de especialización vertical y salidas estructuradas. No se dispone de comparativas publicadas con otros fine-tunes financieros específicos en la información proporcionada.
+La comparativa con modelos financieros de terceros (por ejemplo, variantes de FinGPT o Llama ajustadas a finanzas) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación en datos de mercado: el autor advierte explícitamente que sustituye retornos ruidosos por buckets calibrados, pero las cifras siguen siendo generadas y deben verificarse contra cotizaciones en vivo.
-- No constituye asesoramiento financiero, legal ni fiscal individualizado; los propios benchmarks son internos y no verificados de forma independiente.
-- El contexto de 8192 tokens es inferior al del modelo base, lo que limita el análisis de documentos largos.
-- El modelo está entrenado para aplicar reglas de régimen concretas (Sector Domino, fases 1 a 4); fuera de ese marco puede comportarse de forma menos fiable.
-- La licencia Apache 2.0 permite uso comercial, pero el autor declara el modelo solo para investigación cuantitativa, ingeniería de software financiero y soporte educativo a la decisión.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validación comunitaria; conviene tratarlo como artefacto experimental.
-- Las opciones conllevan riesgo sustancial de pérdida; verificar cotizaciones, especificaciones de contrato y requisitos de margen antes de cualquier ejecución.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un ajuste sobre datos macroeconomicos de EE. UU., es previsible un sesgo hacia el contexto regulatorio y de mercado estadounidense.
+- Riesgo de alucinacion: el modelo esta entrenado para citar cifras concretas, pero no se documenta verificacion de que esas cifras correspondan a datos reales en el momento de la inferencia; en un dominio financiero esto exige validacion externa de cada numero.
+- Limitaciones de contexto e idioma: solo se declara soporte de ingles; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct impone sus propios terminos, que deben revisarse.
+- Caveats para produccion: el corpus de entrenamiento es muy pequeno (1.143 registros) y los benchmarks declarados son internos, sobre tareas disenadas por el autor y con 87 ejemplos; no hay evaluacion independiente ni resultados en benchmarks estandar. El modelo no debe usarse como unica fuente para decisiones de inversion.
+- La model card incluye enlaces promocionales a la plataforma Tradestie; conviene tratarlos como material comercial y no como evidencia tecnica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/abhiphull/Tradestie-Fin-7B-Macro
-- Página del proyecto Tradestie (developer hub y API): https://tradestie.com/tools/open-source-finance-llm/
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Tradestie-Fin-3B-JSON: https://huggingface.co/abhiphull/Tradestie-Fin-3B-JSON
+- Tradestie-Fin-7B-Valuation: https://huggingface.co/abhiphull/Tradestie-Fin-7B-Valuation
+- Tradestie-Fin-8B-Instruct: https://huggingface.co/abhiphull/Tradestie-Fin-8B-Instruct
+- Tradestie-Fin-8B-Orchestrator: https://huggingface.co/abhiphull/Tradestie-Fin-8B-Orchestrator
+- Plataforma Tradestie: https://tradestie.com/
+- Centro de LLM financieros open source de Tradestie: https://tradestie.com/tools/open-source-finance-llm/
+- Tradestie Smart Alerts: https://tradestie.com/apps/alerts/
+- Sector Domino Tracker: https://tradestie.com/tools/sector-domino-tracker/

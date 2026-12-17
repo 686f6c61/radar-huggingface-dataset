@@ -55,16 +55,5 @@
   "renamed_to": "OpenRAL/rskill-3d_diffuser_actor-franka_panda-rlbench",
   "renamed_at": "2026-12-04T04:33:26.817Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "openral/rskills/3d-diffuser-actor-rlbench at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/tree/master/rskills/3d-diffuser-actor-rlbench/",
-      "snippet": "3D Diffuser Actor lifts the four RLBench camera RGB-D streams into a 3D point-cloud scene token field, attends over it with a relative-position transformer, and runs a DDPM diffusion head (100 denoising steps) to denoise an end-effector keypose trajectory. Each predicted keypose is executed in RLBench by its sampling-based motion planner (EndEffectorPoseViaPlanning), then the policy re ..."
-    },
-    {
-      "title": "OpenRAL/rskill-3d-diffuser-actor-rlbench · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-3d-diffuser-actor-rlbench",
-      "snippet": "OpenRAL rskill diffuser-actor 3d-diffuser-actor rlbench coppeliasim peract manipulation franka arxiv:2402.10885 License:mit Model card FilesFiles and versions xet Community Copy to bucket new rskill-3d-diffuser-actor-rlbench What this skill does How it works Observation → action contract Upstream model / training Supported robots Sensors ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,86 +2,86 @@
 
 ## Resumen
 
-G4-26B-A4B-NEMOTRON-001 es un ajuste fino (fine-tune) del modelo `google/gemma-4-26B-A4B-it`, publicado por el usuario Nithish2410 en Hugging Face. El nombre interno que aparece en la model card es `12k_msm_parallelai_nemotron_stock_recall_ndcg_001`, lo que sugiere que el entrenamiento se ha orientado a tareas de recuperación de información (retrieval) evaluadas con métricas de recall y NDCG, dentro de un proyecto de RL para retrieval.
+G4-26B-A4B-NEMOTRON-001 es un ajuste fino (fine-tuning) del modelo google/gemma-4-26B-A4B-it, desarrollado por el usuario Nithish2410 y publicado en Hugging Face. El modelo ha sido entrenado mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), la tecnica introducida en DeepSeekMath, utilizando la libreria TRL de Hugging Face. El nombre interno del entrenamiento (12k_msm_parallelai_nemotron_stock_recall_ndcg_001) sugiere un ajuste orientado a tareas de recuperacion de informacion bursatil, con metricas de recall y NDCG.
 
-El modelo se ha entrenado con GRPO (Group Relative Policy Optimization), la técnica de aprendizaje por refuerzo introducida en DeepSeekMath, usando la librería TRL de Hugging Face. Esto indica un proceso de optimización por recompensa sobre el modelo base, no un simple SFT. El modelo base, Gemma 4 26B A4B IT, es una variante instruction-tuned de la familia Gemma 4 de Google con arquitectura Mixture of Experts (MoE), según se deduce de la nomenclatura "26B-A4B" (26 mil millones de parámetros totales, 4 mil millones activos).
+El modelo hereda la arquitectura y el tamano del modelo base google/gemma-4-26B-A4B-it, que por su nomenclatura corresponde a un modelo Mixture of Experts (MoE) de aproximadamente 26.000 millones de parametros totales con unos 4.000 millones de parametros activos por token. El repositorio ocupa 8,6 GB en formato safetensors y es compatible con la libreria transformers y con endpoints compatibles.
 
-La relevancia de esta ficha es limitada: se trata de un experimento de ajuste con cero descargas y cero likes en el momento de la consulta, sin licencia declarada, sin idiomas especificados y sin benchmarks publicados. Es útil como referencia de un pipeline de RL con GRPO sobre Gemma 4, pero no como modelo listo para producción.
+La relevancia de esta ficha es limitada: se trata de un modelo experimental con cero descargas y cero likes en el momento de la consulta, sin licencia ni idiomas declarados en los metadatos, y sin resultados de benchmarks publicados. Es util como ejemplo de un pipeline de RL con GRPO aplicado a un modelo base de gran tamano, pero no hay evidencia publicada de su calidad frente al modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture of Experts (derivada del base Gemma 4 26B A4B IT; no confirmado en la model card) |
-| Parametros totales | 26B (según nomenclatura del modelo base) |
-| Parametros activos | 4B (según nomenclatura del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors, 3.7 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica "licence: license" sin concretar) |
+| Arquitectura | Transformer Mixture of Experts (MoE), heredada de google/gemma-4-26B-A4B-it |
+| Parametros totales | Aproximadamente 26.000 millones (segun nomenclatura del modelo base) |
+| Parametros activos | Aproximadamente 4.000 millones (segun nomenclatura del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible (la model card indica "licence: license", sin especificar) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-26B-A4B-it`, un modelo de la familia Gemma 4 de Google. La nomenclatura "26B-A4B" indica una arquitectura Mixture of Experts con 26 mil millones de parámetros totales y aproximadamente 4 mil millones activos por token, aunque la model card no detalla la configuración de expertos ni el mecanismo de enrutamiento. El tamaño del repositorio (3.7 GB) es llamativamente pequeño para un modelo de 26B en safetensors, lo que sugiere que los pesos publicados podrían estar en precisión reducida o que el repo contiene solo una parte de los artefactos; no hay información que lo confirme.
+El modelo parte de google/gemma-4-26B-A4B-it, un modelo de la familia Gemma 4 con arquitectura Mixture of Experts: la nomenclatura "26B-A4B" indica 26.000 millones de parametros totales y 4.000 millones activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. No se dispone de detalles adicionales sobre el numero de expertos, la longitud de contexto nativa ni la composicion del dataset de preentrenamiento del modelo base en la informacion proporcionada.
 
-El entrenamiento se realizó con GRPO mediante TRL 1.19.0, Transformers 5.22.2, PyTorch 2.14.0, Datasets 5.2.0 y Tokenizers 0.23.3. El nombre del run (`12k_msm_parallelai_nemotron_stock_recall_ndcg_001`) apunta a un conjunto de datos de 12 mil ejemplos orientado a retrieval, con recompensas basadas en recall y NDCG, dentro de un proyecto de RL para recuperación de información. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases previas de SFT o DPO.
+Sobre esa base se ha aplicado un ajuste fino con GRPO (Group Relative Policy Optimization), un algoritmo de aprendizaje por refuerzo sin modelo critico que estima la ventaja relativa dentro de un grupo de respuestas generadas para cada prompt. El entrenamiento se realizo con TRL 1.19.0, Transformers 5.22.2, PyTorch 2.14.0, Datasets 5.2.0 y Tokenizers 0.23.3. El identificador del run (12k_msm_parallelai_nemotron_stock_recall_ndcg_001) apunta a un conjunto de datos de unas 12.000 muestras orientado a recuperacion de acciones ("stock recall") con evaluacion mediante NDCG, aunque no se documenta la composicion exacta del dataset ni la funcion de recompensa empleada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Gemma 4 26B A4B IT.
-- Ajuste específico orientado a tareas de recuperación de información (retrieval), según el nombre del run y las métricas de recompensa (recall, NDCG).
-- Soporte de tool calling y function calling: no confirmado en la información disponible; probablemente heredado del base instruction-tuned, pero sin verificación.
-- Razonamiento multi-paso y uso como agente: no confirmado para este fine-tune.
-- Capacidades multilingües: no disponibles; la model card no declara idiomas.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto en formato conversacional (chat), heredada del modelo base instruct.
+- Razonamiento y respuesta a preguntas de proposito general, segun las capacidades del modelo base google/gemma-4-26B-A4B-it.
+- Ajuste especifico orientado a tareas de recuperacion y ranking (recall y NDCG en el dominio bursatil), segun el nombre del run de entrenamiento.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Reordenación (reranking) de resultados de búsqueda: el ajuste con recompensas de NDCG sugiere que el modelo puede puntuar y reordenar candidatos recuperados por un motor de búsqueda, usando la señal de relevancia aprendida durante el RL.
-- Evaluación de relevancia en sistemas RAG: dado un par consulta-documento, el modelo puede estimar la utilidad del documento para la consulta, integrándose como etapa de filtrado antes de la generación.
-- Recuperación iterativa en pipelines de agentes: el modelo puede decidir si la información recuperada es suficiente o si debe reformular la consulta, aunque esta capacidad no está verificada en la model card.
-- Investigación en RL para retrieval: sirve como referencia reproducible de un pipeline GRPO + TRL para experimentar con funciones de recompensa basadas en recall y NDCG.
-- Generación de texto general: al derivar de un modelo instruction-tuned, puede usarse para tareas conversacionales, aunque el ajuste específico puede haber degradado capacidades generales (riesgo de olvido catastrófico no evaluado).
-- Prototipado de asistentes con acceso a herramientas: si el base conserva tool calling, podría emplearse en flujos de consulta a APIs, pero requiere validación previa.
+- Recuperacion y ranking de activos financieros: el ajuste con GRPO sobre metricas de recall y NDCG sugiere su uso para ordenar candidatos (por ejemplo, acciones relevantes para una consulta) en un pipeline de busqueda o recomendacion financiera, donde el modelo puntua o selecciona resultados.
+- Evaluacion de pipelines de RL con GRPO: sirve como referencia practica para reproducir un entrenamiento GRPO con TRL sobre un modelo MoE de 26B, incluyendo la configuracion de recompensas basadas en NDCG.
+- Generacion de texto conversacional general: al estar construido sobre un modelo instruct, puede emplearse en tareas de chat y respuesta a preguntas, aunque sin garantias de calidad frente al modelo original.
+- Prototipado de asistentes financieros: integrable mediante transformers con `pipeline("text-generation")` para experimentar con respuestas sobre consultas bursatiles en entornos de investigacion.
+- Investigacion academica sobre ajuste fino de modelos MoE: util para estudiar el efecto de GRPO en modelos de gran tamano con parametros activos reducidos.
+- Despliegue en endpoints compatibles: la etiqueta `endpoints_compatible` indica que puede servirse en infraestructuras compatibles con la API de Hugging Face, aunque no hay datos de latencia ni throughput.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación, y el enlace a Weights & Biases apunta a un run de entrenamiento, no a una comparativa de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de 26B en FP16 se necesitarían aproximadamente 52 GB solo para pesos; en cuantización de 8 bits, unos 26 GB; en 4 bits, unos 13-15 GB. Estas cifras son estimaciones generales, no datos del autor.
-- GPU recomendadas: para FP16, A100 80 GB o H100; para cuantización 8 bits, A100 40 GB o dos RTX 4090; para 4 bits, una RTX 4090 (24 GB) podría ser suficiente en teoría.
-- Compatibilidad con GPU de consumo: posible en RTX 4090/3090 solo con cuantización agresiva (4 bits) y verificando que el repo contiene los pesos completos.
-- Opciones de despliegue: transformers (librería declarada), y potencialmente vLLM, TGI o llama.cpp si se generan pesos GGUF, aunque no hay artefactos de cuantización publicados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con pesos en safetensors de 8,6 GB en el repositorio, la inferencia en precision reducida (por ejemplo, bf16 o fp16) requiere del orden de 50-55 GB de VRAM para los 26.000 millones de parametros totales; en cuantizacion de 8 bits, aproximadamente 26-30 GB; en 4 bits, aproximadamente 14-16 GB. Estas cifras son estimaciones basadas en el tamano del modelo base, no datos publicados.
+- GPU recomendadas: A100 80 GB, H100 80 GB o varias GPU de 24-48 GB para precision completa; una RTX 4090 (24 GB) solo seria viable con cuantizacion de 4 bits.
+- Cabe en GPU consumer: si, en GPUs de 24 GB como la RTX 4090, unicamente con cuantizacion de 4 bits y asumiendo que la arquitectura MoE permita cargar los expertos de forma eficiente.
+- Opciones de despliegue: transformers (libreria declarada en el repositorio); vLLM, llama.cpp, Ollama y TGI no estan documentados para este modelo, aunque podrian ser compatibles si se generan los formatos correspondientes.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| G4-26B-A4B-NEMOTRON-001 | 26B totales / 4B activos | no disponible | no disponible | Hugging Face, 0 descargas | Fine-tune GRPO para retrieval |
-| google/gemma-4-26B-A4B-it | 26B totales / 4B activos | no disponible | Gemma (términos de Google) | Hugging Face, modelo base oficial | Modelo base instruction-tuned |
-| DeepSeekMath (referencia GRPO) | no disponible | no disponible | no disponible | Hugging Face | Origen del algoritmo GRPO citado |
+| G4-26B-A4B-NEMOTRON-001 | ~26B totales / ~4B activos | No disponible | Sin benchmarks publicados | No disponible | Hugging Face, 0 descargas |
+| google/gemma-4-26B-A4B-it (modelo base) | ~26B totales / ~4B activos | No disponible | No disponible en la informacion | No disponible en la informacion | Hugging Face (modelo oficial) |
+| Modelos MoE de ~26B de otras familias | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La unica comparativa solida es frente a su modelo base: el ajuste fino anade un entrenamiento GRPO orientado a ranking bursatil, pero no hay datos que permitan afirmar mejora o degradacion respecto al modelo original en tareas generales.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada de forma explícita: la model card indica "licence: license" sin especificar términos, lo que impide determinar si el uso comercial está permitido. Además, al derivar de Gemma, probablemente herede los términos de uso de Google, pero no está confirmado.
-- Cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad ni de que el modelo funcione correctamente.
-- Tamaño del repo (3.7 GB) inconsistente con un modelo de 26B en safetensors: posible que los pesos estén incompletos, en cuantización no declarada o que el repo contenga solo adaptadores. Debe verificarse antes de usarlo.
-- Riesgo de olvido catastrófico: el ajuste con GRPO sobre una tarea específica de retrieval puede degradar capacidades generales de conversación y razonamiento del modelo base.
-- Sin benchmarks ni evaluación publicada: no hay forma de verificar la calidad del fine-tune ni compararlo con alternativas.
-- Idiomas no declarados: no se puede garantizar un rendimiento multilingüe adecuado.
-- Riesgo de alucinación: inherente a los modelos generativos; el ajuste a retrieval no elimina este comportamiento en tareas abiertas.
-- La model card contiene un ejemplo de código con `model="None"`, lo que indica que no está lista para uso directo sin corrección.
+- Sesgos conocidos: no documentados; al heredar el modelo base, arrastra los sesgos de este, que no se detallan en la informacion disponible.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; el ajuste con recompensas de ranking no elimina la posibilidad de generar contenido incorrecto, especialmente en datos financieros.
+- Limitaciones de contexto o idioma: no se especifican ni la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: la licencia no esta declarada de forma concreta ("licence: license"), lo que impide determinar si el uso comercial esta permitido; debe consultarse la licencia del modelo base google/gemma-4-26B-A4B-it antes de cualquier uso en produccion.
+- Caveats para produccion: el modelo tiene cero descargas y cero likes, no incluye benchmarks ni evaluacion de calidad, y el identificador del run sugiere un experimento acotado a un dataset de 12.000 muestras; no hay evidencia de robustez ni de generalizacion fuera del dominio de entrenamiento.
+- El repositorio ocupa 8,6 GB, lo que sugiere pesos en precision reducida o parcialmente cuantizados, pero no se documenta el formato exacto de los tensores.
+- La model card incluye un ejemplo de codigo con `model="None"`, lo que indica que la documentacion no esta completa ni revisada.
 
 ## Enlaces
 
-- [Hugging Face: Nithish2410/G4-26B-A4B-NEMOTRON-001](https://huggingface.co/Nithish2410/G4-26B-A4B-NEMOTRON-001)
-- [Modelo base: google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it)
-- [Paper GRPO: DeepSeekMath](https://huggingface.co/papers/2402.03300)
-- [Repositorio TRL](https://github.com/huggingface/trl)
-- [Run de entrenamiento en Weights & Biases](https://wandb.ai/typesense/RL%20Retrieval/runs/12k_msm_parallelai_nemotron_stock_recall_ndcg_001)
+- Hugging Face: https://huggingface.co/Nithish2410/G4-26B-A4B-NEMOTRON-001
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
+- Repositorio TRL: https://github.com/huggingface/trl
+- Run de Weights & Biases: https://wandb.ai/typesense/RL%20Retrieval/runs/12k_msm_parallelai_nemotron_stock_recall_ndcg_001_clean

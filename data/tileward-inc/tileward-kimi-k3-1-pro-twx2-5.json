@@ -46,9 +46,45 @@
   "benchmarks": [
     {
       "task": "Text Generation",
-      "dataset": "MMLU (5-shot)",
-      "metric": "accuracy",
+      "dataset": "MMLU (5-shot, 14,042 questions)",
+      "metric": "accuracy % (original 91.1)",
       "value": 90.5
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "SWE-bench Verified (500 issues)",
+      "metric": "issues resolved % (original 76.6)",
+      "value": 76.2
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "DeepSWE (113 tasks)",
+      "metric": "tasks solved % (original 78.8)",
+      "value": 77
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Terminal-Bench 2.0 (78 tasks)",
+      "metric": "tasks solved % (original 76.9)",
+      "value": 79.5
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Tool calls (Tileward test, 1,200 calls)",
+      "metric": "tool calls right % (1,198 of 1,200; original 1,200)",
+      "value": 99.8
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Made-up facts (Tileward test)",
+      "metric": "facts made up %, lower is better (original 0.0)",
+      "value": 0.1
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Next-word agreement with the original (Tileward test)",
+      "metric": "same next word as the original %",
+      "value": 88.4
     }
   ],
   "sources": []

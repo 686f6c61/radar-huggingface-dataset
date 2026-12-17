@@ -47,15 +47,15 @@
   "benchmarks": [
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "FLEURS Kabuverdianu validation (exact raw references)",
+      "dataset": "KeaASR ST validation",
       "metric": "WER (%)",
-      "value": 18.075763533883865
+      "value": 65.67577155019511
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "FLEURS Kabuverdianu validation (exact raw references)",
+      "dataset": "KeaASR ST validation",
       "metric": "CER (%)",
-      "value": 5.0427389082357195
+      "value": 39.57393561144411
     }
   ],
   "sources": []

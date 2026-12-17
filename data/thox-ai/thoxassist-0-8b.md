@@ -2,86 +2,99 @@
 
 ## Resumen
 
-ThoxAssist-0.8B es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-0.8B desarrollado por THOX.ai para su programa de dispositivos de borde (edge). Se presenta como un asistente on-device orientado a enrutamiento de herramientas (tool routing) y conversacion dentro del ecosistema THOX, que abarca dispositivos como ThoxAir, ThoxMini, ThoxClip, ThoxUltra y ThoxKey. El modelo se publica en dos formatos: pesos en safetensors y una cuantizacion GGUF Q4_K_M de 529 MB, pensada para ejecutarse en hosts con al menos 1 GB de RAM.
+ThoxAssist-0.8B es un ajuste fino (SFT) del modelo Qwen/Qwen3.5-0.8B desarrollado por Thox-ai para su programa de dispositivos edge (ThoxAir, ThoxMini, ThoxClip y ThoxKey). El modelo se publica tanto en safetensors como en GGUF cuantizado Q4_K_M (529 MB), lo que permite ejecutarlo en hardware muy limitado, como placas Allwinner A733 con 4 GB de RAM o incluso hosts con 8 GB.
 
-El modelo declara 873 millones de parametros en la model card, aunque los metadatos del Hub registran 752.393.024 parametros de pesos completos. Esta discrepancia no se aclara en la documentacion publicada. La arquitectura subyacente es la de Qwen3.5 (etiquetada como `qwen3_5_text` en el Hub), por lo que hereda las caracteristicas tecnicas del modelo base de Alibaba.
+El objetivo declarado es funcionar como asistente conversacional local-first en dispositivos con recursos restringidos, con soporte de contexto de hasta 32.768 tokens en las configuraciones de 12 GB. El repositorio se presenta explícitamente como experimental: no hay log de entrenamiento, ni validación on-device, ni evaluación del modelo base publicada.
 
-La relevancia de este modelo reside en su enfoque local-first y su licencia Apache-2.0, que permite uso comercial sin restricciones adicionales. Sin embargo, el propio autor lo marca explicitamente como **experimental**: no se ha publicado registro de entrenamiento, benchmark medido ni validacion on-device para esta build, lo que limita seriamente su uso en produccion sin una evaluacion previa por parte del integrador.
+Su relevancia radica en ser una de las pocas alternativas de menos de 1.000 millones de parámetros orientadas específicamente a inferencia local en dispositivos de borde, con artefactos listos para Ollama y llama.cpp y una licencia permisiva Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5, tag `qwen3_5_text`) |
-| Parametros totales | 873M segun model card; 752.393.024 segun metadatos del Hub |
+| Arquitectura | Transformer basada en Qwen/Qwen3.5-0.8B (tag `qwen3_5_text`); detalles internos no disponibles |
+| Parametros totales | 752.393.024 (metadatos del Hub); la model card indica 873M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); pesos completos en safetensors |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | 8.192 tokens (ThoxAir, 4 GB) y 32.768 tokens (ThoxMini, ThoxClip, ThoxKey, 12 GB) |
+| Tipos de cuantizacion | Q4_K_M (GGUF, 529 MB); pesos safetensors en precisión completa |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF, Modelfile de Ollama |
+| Formato de pesos | safetensors (1,50 GB) y GGUF Q4_K_M (529 MB); Modelfile de Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del Qwen3.5-0.8B, un transformer denso de la familia Qwen3.5. La model card no detalla la arquitectura interna mas alla del tag `qwen3_5_text`, por lo que no se especifican innovaciones como atencion lineal, decodificacion especulativa ni mecanismos hibridos. El ajuste fino se realizo mediante SFT (supervised fine-tuning) sobre corpus de chat y de uso de agentes/herramientas de THOX, segun los tags del repositorio.
+El modelo parte de Qwen/Qwen3.5-0.8B, una arquitectura transformer de la familia Qwen3.5, y se somete a un ajuste supervisado (SFT) sobre corpus propios de chat y de uso de herramientas/agentes de THOX. No se publica el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco hay log de entrenamiento ni hiperparámetros.
 
-No se publica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card indica explicitamente que "no training beyond what this card describes is claimed for this repository" y que no hay registro de entrenamiento publicado. El repositorio incluye `chat_template.jinja`, `tokenizer.json`, `config.json` y `generation_config.json`, lo que sugiere una integracion estandar con pipelines de Hugging Face y llama.cpp.
+La model card advierte que las afirmaciones de la sección "About this model" proceden de una versión anterior de la ficha y no se han re-medido. Las únicas mediciones publicadas corresponden a una ejecución de la evaluación estándar de THOX del 3 de diciembre de 2026 sobre el modelo de Ollama, con 150 ítems por conjunto, sin modo de razonamiento y con semilla por ítem.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a asistencia on-device.
-- Enrutamiento de herramientas (tool routing) y uso de funciones, segun el corpus de entrenamiento declarado.
-- Soporte de agentes y razonamiento multi-paso (declarado en el corpus de SFT, sin validacion publicada).
-- Ejecucion local en dispositivos de borde mediante GGUF Q4_K_M.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades multilingues limitadas: solo ingles declarado; el autor advierte que la calidad en otros idiomas es inferior.
-- No se declaran capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Generación de texto conversacional en inglés.
+- Razonamiento aritmético y matemático básico (GSM8K 22,7 %, MATH niveles 1-4 26,0 %).
+- Respuesta a preguntas de conocimiento general y científico (ARC-Challenge 64,0 %).
+- Capacidad de razonamiento con etiquetas think (la evaluación se realizó sin modo de razonamiento).
+- Soporte de tool calling: no soportado. El modelo de Ollama no declara la capacidad de herramientas y las pruebas de function calling no se realizaron.
+- Capacidades de agente y razonamiento multi-paso: no disponibles.
+- Capacidades multilingües: solo inglés.
+- Visión, audio y otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- **Asistente conversacional en dispositivos THOX**: el modelo esta disenado para ejecutarse en ThoxAir (4 GB), ThoxMini (12 GB), ThoxClip (12 GB) y ThoxUltra (16 GB) con el GGUF Q4_K_M de 0,49 GB, encajando en los presupuestos de memoria de cada dispositivo (2 GB, 7 GB, 7 GB y 10 GB respectivamente, tras ThoxOS).
-- **Enrutamiento de herramientas en local**: el corpus de SFT incluye datos de agent/tool-use, por lo que puede usarse para decidir que funcion invocar en un flujo de automatizacion domestica u ofimatica, siempre con un paso de confirmacion humana.
-- **Prototipado rapido de asistentes edge**: con 529 MB en Q4_K_M y ejecucion via `llama-cli` u Ollama, sirve para validar flujos de asistente en hardware de bajo consumo antes de escalar a modelos mayores.
-- **Integracion en ThoxKey (host-run)**: al ejecutarse en el ordenador anfitrion con 4 GB+ de RAM, puede emplearse como asistente de escritorio ligero sin depender de la nube.
-- **Clasificacion y extraccion de intenciones**: para tareas de etiquetado simple o extraccion de entidades en ingles dentro de pipelines locales, donde el coste de un modelo mayor no se justifica.
-- **Demostraciones y educacion**: su tamano reducido y licencia Apache-2.0 lo hacen adecuado para ensenar tecnicas de fine-tuning y despliegue edge, no para decisiones criticas.
+- Asistente de voz o texto en dispositivos de borde: con 529 MB en Q4_K_M y un pico de RAM de 1.313 MB en ThoxAir, el modelo cabe en placas Allwinner A733 con 4 GB y puede gestionar conversaciones locales sin conexión.
+- Atención al cliente en kioscos o terminales embebidos: el contexto de 32.768 tokens en configuraciones de 12 GB permite mantener historiales multi-turno largos en dispositivos de bajo coste.
+- Automatización de tareas domésticas o de oficina en hardware dedicado (ThoxKey): el modelo puede actuar como asistente de escritorio local con inferencia en host, sin enviar datos a la nube.
+- Prototipado rápido de aplicaciones conversacionales: al estar disponible en Ollama (`ollama run Thox-ai/thoxassist-0.8b`), sirve para validar flujos de chat en entornos de desarrollo con recursos limitados.
+- Clasificación y respuesta a preguntas de conocimiento general: con un 64,0 % en ARC-Challenge, es adecuado para tareas de QA simple en aplicaciones educativas o de consulta embebida.
+- Procesamiento de texto en entornos air-gapped: al ser local-first y Apache-2.0, puede desplegarse en instalaciones sin acceso a internet donde no se permite enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente: "No THOX GATE49 result or benchmark is published for this model. Treat it as experimental."
+| Test | Base | ThoxAssist-0.8B |
+|---|---|---|
+| GSM8K accuracy | no medido | 22,7 % |
+| MATH L1-4 accuracy | no medido | 26,0 % |
+| ARC-Challenge accuracy | no medido | 64,0 % |
+| GSM8K median reply tokens | no medido | 808 |
+| MATH median reply tokens | no medido | 1.169 |
+| ARC median reply tokens | no medido | 423 |
+| Tool calls (native / exact) | no disponible | no soportado |
+
+Las mediciones se realizaron con 150 ítems por conjunto, Ollama 0.40.17, sin modo de razonamiento y con semilla por ítem. La model card indica que los conjuntos pequeños tienen un margen de ±4 puntos a 150 ítems y ±7 a 50 ítems, por lo que las cifras cercanas deben tratarse como empates.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada**: el GGUF Q4_K_M ocupa 529 MB; se recomienda un host con al menos 1 GB de RAM para inferencia. Los pesos completos en safetensors ocupan 1,5 GB.
-- **GPU recomendadas**: no se especifican; el modelo esta pensado para CPU y dispositivos de borde. Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) con holgura, aunque no se documenta rendimiento en GPU.
-- **Consumer GPU**: si, cabe en cualquier GPU consumer moderna e incluso en dispositivos sin GPU dedicada.
-- **Opciones de despliegue**: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/Thox-ai/ThoxAssist-0.8B:Q4_K_M`), y potencialmente vLLM/TGI con los pesos safetensors (no documentado). Se requiere una build de llama.cpp/Ollama con soporte para esta arquitectura.
-- **Latencia y throughput**: no disponibles; no se han publicado mediciones.
+- VRAM/RAM para inferencia: 1.313 MB de pico en ThoxAir (4 GB, contexto 8.192) y 3.048 MB de pico en ThoxMini/ThoxClip/ThoxKey (12 GB, contexto 32.768), ambos con Q4_K_M.
+- GPU recomendadas: no se especifican; el modelo está orientado a CPU y SoC de borde (Allwinner A733) y a hosts con 8 GB de RAM.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM para Q4_K_M; no se han publicado pruebas en RTX 4090, A100 o H100.
+- Opciones de despliegue: Ollama (`ollama run Thox-ai/thoxassist-0.8b`), llama.cpp (`llama-cli`), y pesos safetensors para otros runtimes. Se requiere una build de llama.cpp/Ollama con soporte para la arquitectura `qwen3_5_text`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ThoxAssist-0.8B | 873M (card) / 752M (Hub) | no disponible | Apache-2.0 | Hugging Face (safetensors + GGUF) | Experimental, sin benchmarks |
-| Qwen3.5-0.8B (base) | ~0.8B | no disponible | Apache-2.0 | Hugging Face | Modelo base del fine-tune |
-| no disponible | — | — | — | — | No se dispone de datos de benchmarks para comparar rendimiento |
+| ThoxAssist-0.8B | 752M (metadatos) / 873M (card) | 8.192-32.768 | Apache-2.0 | GGUF, safetensors, Ollama | Experimental, sin tool calling, solo inglés |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8B | no disponible | Apache-2.0 | safetensors | Modelo base; no evaluado en la card |
+| Alternativas de <1B | no disponible | no disponible | no disponible | no disponible | No se han identificado comparables en la información proporcionada |
 
-No se han publicado resultados de benchmarks que permitan una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- **Build no validada**: el autor declara que el comportamiento on-device no se ha medido; hay que verificar las salidas antes de confiar en ellas.
-- **Riesgo de alucinacion**: los modelos pequenos cometen errores factuales y pueden producir salidas seguras pero incorrectas.
-- **Sesgos**: el comportamiento y los sesgos reflejan los datos de entrenamiento, mayoritariamente en ingles; la calidad en otros idiomas es inferior.
-- **Cuantizacion**: Q4_K_M intercambia precision por tamano; puede degradar la calidad respecto a los pesos completos.
-- **Licencia**: Apache-2.0 permite uso comercial, pero la licencia y el NOTICE del modelo base deben conservarse.
-- **Fuera de alcance**: decisiones sanitarias, legales o de seguridad sin supervision humana; control no atendido de dispositivos fisicos sin paso de confirmacion.
-- **Discrepancia de parametros**: la card declara 873M y el Hub 752M; conviene verificar antes de dimensionar recursos.
+- Estado experimental: no hay log de entrenamiento, validación on-device ni evaluación del modelo base publicada.
+- Tool calling no soportado: el modelo de Ollama no declara la capacidad de herramientas y las pruebas de function calling no se realizaron.
+- Solo inglés: no hay soporte multilingüe declarado.
+- Riesgo de alucinación: al ser un modelo de 0,8B con un 22,7 % en GSM8K y 26,0 % en MATH, la fiabilidad en tareas de razonamiento matemático es baja y las respuestas pueden ser incorrectas con frecuencia.
+- Sesgos conocidos: no se documentan sesgos específicos, pero al derivar de Qwen3.5-0.8B y entrenarse con corpus propios de THOX, puede heredar sesgos del modelo base y del dataset de ajuste.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe conservar la licencia y el NOTICE del modelo base.
+- Caveat de producción: la model card advierte que las afirmaciones de la sección "About this model" no se re-midieron; las cifras de la tabla de resultados son las únicas verificadas.
+- Contexto limitado a 8.192 tokens en ThoxAir (4 GB); el contexto de 32.768 requiere 12 GB de RAM.
 
 ## Enlaces
 
-- [Hugging Face: Thox-ai/ThoxAssist-0.8B](https://huggingface.co/Thox-ai/ThoxAssist-0.8B)
-- [Modelo base: Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B)
-- [Whitepapers y datasets de THOX](https://huggingface.co/datasets/Thox-ai/thox-whitepapers)
-- [Catalogo de modelos THOX](https://www.thox.ai/models)
-- [Sitio oficial de THOX](https://www.thox.ai)
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxAssist-0.8B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Repositorio de Ollama: `ollama run Thox-ai/thoxassist-0.8b`
+- Descarga directa GGUF: https://huggingface.co/Thox-ai/ThoxAssist-0.8B/resolve/main/ThoxAssist-0.8B.Q4_K_M.gguf
+- Documentación de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Documentación de Ollama: https://ollama.com

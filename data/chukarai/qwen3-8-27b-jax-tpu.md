@@ -2,111 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-JAX-TPU es un port de inferencia en JAX/XLA del modelo Qwen/Qwen3.8-27B, desarrollado por Chukar AI. No se trata de un modelo nuevo con pesos propios, sino de una implementación independiente que carga de forma streaming los pesos originales de Qwen y los ejecuta sobre TPU v5e-8 (8 chips TPU v5 lite con 16,9 GB de HBM cada uno). El objetivo es ofrecer una vía de despliegue verificable y reproducible en infraestructura TPU de Google, un entorno tradicionalmente menos cubierto por el ecosistema de inferencia centrado en GPU.
+ChukarAI/Qwen3.8-27B-JAX-TPU es un port de inferencia en JAX/XLA del modelo Qwen/Qwen3.8-27B, desarrollado por Chukar AI y orientado a hardware TPU (específicamente Kaggle TPU v5e-8 y TPU v5 lite). No es un modelo nuevo ni un fine-tune de pesos: el repositorio contiene exclusivamente código, fixtures congelados e informes de validación, mientras que los pesos se descargan en streaming directamente desde el repositorio oficial de Qwen. El objetivo es ofrecer una implementación de referencia numérica en JAX con paridad estricta en FP32 frente a la implementación PyTorch oficial.
 
-El modelo base es un decoder híbrido de 48 capas Gated DeltaNet más 16 capas de atención completa, con un total de 26.896 mil millones de parámetros en la ruta de texto (851 tensores, 53,792 GB en BF16), tamaño de hidden 5120 y vocabulario de 248.320 tokens. El port excluye explícitamente los 333 tensores visuales y los 15 tensores MTP del checkpoint original, por lo que esta release es estrictamente text-only.
-
-La relevancia de esta ficha radica en su enfoque en la verificación: el autor publica resultados de paridad numérica frente a referencias FP32 en CPU y CUDA, incluyendo un fallo estricto declarado abiertamente a 4096 tokens (top-5 en 4094/4096 posiciones). Es un artefacto útil para quien necesite ejecutar Qwen3.8-27B en TPU con garantías documentadas de fidelidad numérica, no para quien busque un modelo afinado o con benchmarks de calidad de tarea.
+El modelo base es un decoder híbrido con 48 capas Gated DeltaNet y 16 capas de atención completa (atención completa en los índices donde `(i+1) % 4 == 0`), tamaño oculto 5120, FFN de 17.408 y vocabulario de 248.320 tokens. El port carga únicamente los 851 tensores del camino de texto (26.896 B parámetros, 53.792 GB en BF16) y excluye los 333 tensores visuales y 15 MTP del modelo original. La relevancia de este lanzamiento radica en que permite ejecutar un modelo de 27B en TPUs de 16,9 GB de HBM por chip mediante sharding TP=8 y carga en streaming, algo poco habitual en el ecosistema open source, dominado por CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 48 capas Gated DeltaNet + 16 capas de atención completa (atención completa en índices `(i+1) % 4 == 0`); hidden size 5120, FFN 17.408, 256 dims de cabeza con RoPE parcial θ=1e7 sobre 64 dims |
-| Parametros totales | 26.896 B en la ruta de texto (851 tensores); el checkpoint completo pesa 55,6 GB |
-| Parametros activos | no disponible (no es MoE según la información proporcionada) |
-| Longitud de contexto | no disponible como límite declarado; verificado numéricamente hasta 4096 tokens |
-| Tipos de cuantizacion | no disponible; los pesos se cargan en BF16 y la referencia se ejecuta en FP32 |
-| Idiomas soportados | no disponible (la verificación incluye prompts en inglés, persa y código) |
+| Arquitectura | Decoder híbrido: 48 capas Gated DeltaNet + 16 capas de atención completa (atención completa en `(i+1) % 4 == 0`) |
+| Parametros totales | 26.896 B (851 tensores del camino de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | No especificada en la model card; se han validado ejecuciones a 512, 1024 y 4096 tokens |
+| Tipos de cuantizacion | BF16 para pesos almacenados, FP32 para activaciones y precisión `highest` en matmul |
+| Idiomas soportados | en, eo, fa, de, fr, zh, ja, ko, it, es, ru, hi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cargados por streaming desde `Qwen/Qwen3.8-27B`, revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`); el repo solo contiene código, fixtures y reports |
+| Formato de pesos | safetensors (18 shards, descargados en streaming desde Qwen/Qwen3.8-27B) |
 
 ## Arquitectura y entrenamiento
 
-El port reproduce la arquitectura del modelo base Qwen3.8-27B: un decoder híbrido que combina capas Gated DeltaNet (estado recurrente lineal) con capas de atención completa intercaladas cada cuatro capas. La implementación en JAX usa sharding TP=8: los pesos 2D se dividen en el eje de salida de Hugging Face, los embeddings y el `lm_head` se dividen en el eje de vocabulario, y los tensores de rango 1 y 3 se replican. Las proyecciones `k_proj`/`v_proj` de atención completa se re-replican porque 4 cabezas KV no pueden repartirse entre 8 dispositivos.
+La arquitectura del modelo base combina capas Gated DeltaNet (una variante de atención lineal con estado recurrente) con capas de atención completa intercaladas cada cuatro capas. El hidden size es 5120, el FFN 17.408 y el vocabulario 248.320 tokens. Se aplica RoPE parcial con θ = 1e7 sobre 64 de las 256 dimensiones de cabeza. Los kernels de Gated DeltaNet provienen de Google MaxText (Apache 2.0), y las operaciones de capa replican exactamente la implementación oficial `qwen3_5` de Transformers.
 
-El autor no aporta información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO); esa información correspondería a la model card de Qwen. Lo que sí documenta es la infraestructura de inferencia: un loader de streaming por shards con pico de RSS en host de aproximadamente 11,2 GB, una referencia FP32 capa a capa (`StreamedQwen35Ref`) con TF32 desactivado y precisión `highest`, una caché KV de capacidad fija mediante `jax.lax.dynamic_update_slice` con longitud válida escalar que reutiliza un único ejecutable de decode (`decode_trace_count = 1`), y un arnés de verificación fail-closed con contratos exactos de 26 etapas, 3 compilaciones y 8 dispositivos.
+El repositorio no incluye información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO). Lo que documenta es el port en sí: carga en streaming de un solo shard en RAM del host cada vez, sharding TP=8 sobre 8 chips TPU v5 lite, y re-replicación de las proyecciones k/v de atención completa porque 4 KV heads no pueden repartirse entre 8 dispositivos. La validación se realiza con paridad estricta FP32 contra PyTorch, priorizando corrección sobre velocidad.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con decodificación token a token verificada contra referencia FP32.
-- Razonamiento y generación de código: la verificación free-running incluye prompts de código con coincidencia exacta token a token en 6/6 prompts.
-- Soporte multilingüe parcial verificado: inglés y persa aparecen en las pruebas de generación libre.
-- Inferencia con caché KV persistente entre prefill y decode, con consistencia numérica comprobada (496 prefill + 16 decode frente a 512 prefill).
-- Ejecución distribuida en 8 chips TPU v5 lite con sharding de pesos.
-- No incluye visión: los 333 tensores visuales del checkpoint original quedan excluidos de esta release.
-- No incluye MTP (multi-token prediction): los 15 tensores MTP también se excluyen.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto autorregresiva con decodificación greedy (batch size 1 en la configuración validada).
+- Razonamiento y generación de código heredados del modelo base Qwen3.8-27B.
+- Capacidades multilingües según los 12 idiomas declarados en la model card (en, eo, fa, de, fr, zh, ja, ko, it, es, ru, hi).
+- Soporte de contexto largo validado hasta 4096 tokens (con una falla de gate estricto documentada a esa longitud).
+- Capacidades visuales y de predicción multi-token (MTP) del modelo base: excluidas en este port, que es text-only.
+- Tool calling / function calling: no documentado en la información disponible para este port.
 
 ## Casos de uso
 
-- Despliegue de Qwen3.8-27B en infraestructura TPU: el port permite ejecutar el modelo en Kaggle TPU v5e-8 sin materializar el checkpoint completo en el host, gracias al loader de streaming con pico de RSS de 11,2 GB, lo que encaja en el límite de cgroup de 32,2 GB del contenedor.
-- Validación numérica de implementaciones propias: el arnés fail-closed y los reports de paridad (mrel, cosine, top-1/top-5) sirven como referencia para contrastar portes alternativos del mismo modelo en otros backends.
-- Investigación en inferencia sobre aceleradores alternativos: útil para estudiar el rendimiento de Gated DeltaNet y atención híbrida en TPU, con métricas concretas de prefill (0,153 s a 512 tokens, 1,200 s a 4096) y decode (17,3–19,9 ms/token a 512, 29,4–30,4 ms/token a 4096).
-- Generación de código en pipelines de investigación: los prompts de código verificados token a token permiten usar el port como componente determinista en entornos donde la reproducibilidad exacta es requisito.
-- Reproducción de experimentos académicos: la release incluye manifiesto de extracción, sumas SHA-256 (24/24 OK) y scripts de compilación, lo que facilita replicar los resultados en un entorno controlado.
-- Benchmarking de sharding TP=8: el reparto documentado (eje de salida para pesos 2D, eje de vocabulario para embeddings y `lm_head`, replicación de tensores rank-1/rank-3) es una plantilla práctica para portar otros modelos de tamaño similar a TPU multichip.
+- Referencia numérica para portar modelos híbridos a JAX/TPU: el repositorio sirve como implementación de referencia con paridad FP32 verificada frente a PyTorch, útil para equipos que necesitan validar sus propias implementaciones de Gated DeltaNet en aceleradores no-CUDA.
+- Investigación en arquitecturas híbridas atención lineal/atención completa: permite estudiar el comportamiento de las 48 capas DeltaNet y 16 de atención completa en hardware TPU con métricas de latencia y memoria publicadas.
+- Ejecución de un modelo de 27B en TPUs de gama de entrada: con 12,9–15,3 GB de HBM por chip en TPU v5e-8, es una vía para experimentar con modelos grandes en Kaggle TPU gratuito o TPU VMs alquiladas sin GPUs de 80 GB.
+- Benchmarking de compilación XLA: los tiempos de cold-start (≈901 s para la ejecución de 4K en tres pasos) y la separación entre TTFT en caliente y compilación sirven para planificar despliegues con XLA.
+- Prototipado de pipelines de inferencia en streaming: el cargador que mantiene un solo shard en RAM del host es reutilizable para entornos con memoria de host limitada (~32,2 GB de cgroup en el contenedor de Kaggle).
+- Evaluación multilingüe en TPU: los 12 idiomas declarados permiten probar generación en lenguas como persa, esperanto o hindi sobre infraestructura TPU, aunque sin benchmarks publicados que cuantifiquen la calidad por idioma.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de paridad numérica y rendimiento de inferencia, no de calidad de tarea (MMLU, HumanEval, GSM8K no aparecen en la información proporcionada).
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento publicados son de latencia y memoria en TPU v5e-8, TP=8, batch size 1, decodificación greedy:
 
-| Comparación | mrel | cosine | max abs | top-1 | top-5 |
-|---|---:|---:|---:|---|---|
-| TPU 512 vs CUDA FP32 ref | 4,8016e-06 | 0,9999999999875 | 2,151e-04 | match | 5/5 |
-| TPU 512 vs CPU FP32 ref | 3,8195e-06 | 0,9999999999910 | 1,950e-04 | match | 5/5 |
-| TPU 1024 vs CUDA FP32 ref | 2,5573e-05 | 0,9999999996826 | 3,475e-04 | match | 5/5 |
-| TPU 1024 vs CPU FP32 ref | 2,5600e-05 | 0,9999999996829 | 3,153e-04 | match | 5/5 |
+| Metrica | Valor |
+|---|---|
+| TTFT (prefill en caliente FP32) | 153 ms a 512 tokens · 309 ms a 1024 tokens |
+| Latencia inter-token (decode en caliente FP32) | 17,3–18,1 ms/token a 512 · 19,2–19,9 ms/token a 1024 |
+| HBM pico por chip | 12,932 GB (baseline P0) · 15,315 GB (ejecución 4K) |
+| Compilación XLA en frío (ejecución 4K) | ≈901 s en tres pasos (590,0 + 2,5 + 308,4 s), excluida del TTFT |
 
-| Gate a 4096 tokens (P1, JAX 0.11.0) | Medido | Resultado |
-|---|---|---|
-| top-1 | 4096 / 4096 | PASS |
-| top-5 | 4094 / 4096 | FAIL |
-| mrel | 1,008e-04 (< 5e-3) | PASS |
-| cosine | 0,99999990 (> 0,999) | PASS |
-| peak HBM | 15,315 GB (chip 0) / 8,552 GB (chips 1–7) < 15,5 GB | PASS |
-| compilaciones | 590,02 / 2,54 / 308,42 s ≤ 1200 s | PASS |
-| trazas de decode | 1 (8 pasos) | PASS |
-
-Datos adicionales: consistencia de caché (496 prefill + 16 decode frente a 512 prefill) con mrel 2,7405e-06, cosine 0,9999999999952 y top-1 match; generación libre con 6/6 prompts con coincidencia exacta token a token y 63/63 pasos teacher-forced en CPU y Tesla T4 CUDA; error absoluto máximo de 0,9572 en la posición 2701 a 4096 tokens, con top-1 y top-5 correctos en esa posición. Las dos discrepancias de top-5 son intercambios casi empate entre rangos 5 y 6 (márgenes de referencia 0,0084 y 0,0144).
+No se han medido latencia y memoria frente a longitud de contexto, batch sizes mayores que 1 ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM/HBM: el port está diseñado para TPU v5e-8 (8 × TPU v5 lite, 16,9 GB de HBM por chip). Pico medido de 15,315 GB en el chip 0 y 8,552 GB en los chips 1–7 a 4096 tokens; 12,932 GB de pico a 512 tokens.
-- Memoria de host: pico de RSS de aproximadamente 11,2 GB durante la carga por streaming; el contenedor de Kaggle dispone de 32,2 GB de cgroup RAM.
-- GPU: no es el objetivo del port, pero la referencia de verificación se ejecutó en una Tesla T4 CUDA. No hay datos de despliegue en A100, H100 o RTX 4090 en la información proporcionada.
-- Consumer GPU: no disponible; el checkpoint completo en BF16 (55,6 GB) excede la memoria de cualquier GPU de consumo actual, y el port no documenta cuantizaciones.
-- Opciones de despliegue: JAX/XLA sobre TPU v5e-8 (Kaggle), con scripts `run_4k_tpu.py` y `run_4k_reference.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill en caliente de 0,153 s (512 tokens) y 1,200 s (4096 tokens); decode de 17,3–19,9 ms/token a 512 y 29,4–30,4 ms/token a 4096. Tiempos de compilación de 590,02 s, 2,54 s y 308,42 s.
+- VRAM/HBM estimada: 12,932 GB por chip en el baseline P0 y 15,315 GB por chip en la ejecución de 4K, sobre TPU v5 lite con 16,9 GB de HBM por chip.
+- GPU recomendadas: no aplica; el port está diseñado para TPU. La model card menciona una referencia CUDA para PyTorch, pero no se publican requisitos de GPU.
+- Cabe en GPU consumer: no disponible; el objetivo declarado es TPU v5e-8 (8 chips) y TP=1 para modelos más pequeños de la familia.
+- Opciones de despliegue: JAX/XLA sobre TPU con `jax`, `jaxlib` y `libtpu` del entorno; no es un stack de serving (se describe como "Numerical Reference Engine"). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Memoria de host: ~32,2 GB de cgroup RAM en el contenedor de Kaggle; el cargador mantiene un solo shard en RAM cada vez.
+- Latencia y throughput: TTFT de 153 ms a 512 tokens y 309 ms a 1024; 17,3–19,9 ms por token en decode en caliente; throughput no medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ChukarAI/Qwen3.8-27B-JAX-TPU | 26,896 B (ruta texto) | verificado hasta 4096 | Port JAX/TPU text-only | Apache 2.0 | Hugging Face + GitHub |
-| Qwen/Qwen3.8-27B | 26,896 B (ruta texto) + visión + MTP | no disponible | Modelo base original | Apache 2.0 (según el port) | Hugging Face |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ChukarAI/Qwen3.8-27B-JAX-TPU | 26,896 B (texto) | Validado hasta 4096 tokens | TTFT 153 ms @512, 17,3–18,1 ms/token en TPU v5e-8 | Apache 2.0 | Hugging Face + GitHub |
+| Qwen/Qwen3.8-27B | 27B (modelo completo, incluye visión y MTP) | no disponible en la información | no disponible | Apache 2.0 | Hugging Face |
+| Qwen3.8-9B / 4B / 2B / 0.8B (familia JAX/TPU) | 9B / 4B / 2B / 0.8B | no disponible | Paridad TP=8 y TP=1 verificada según release v1.1.0 | Apache 2.0 | GitHub Release v1.1.0 |
 
-La comparación relevante es contra el modelo base: este port elimina visión y MTP, y añade una implementación JAX verificada numéricamente frente a referencias FP32. No se dispone de información sobre otros portes o modelos comparables en la documentación proporcionada.
+La comparativa se limita a la familia Qwen3.8 porque la información proporcionada no incluye datos de modelos de terceros con arquitectura híbrida DeltaNet comparable en TPU.
 
 ## Limitaciones y advertencias
 
-- Release text-only: excluye 333 tensores visuales y 15 tensores MTP, por lo que no puede realizar tareas de visión ni multi-token prediction.
-- Fallo estricto declarado a 4096 tokens: top-5 en 4094/4096 posiciones, con dos discrepancias de casi empate. Para aplicaciones que dependan de top-5 exacto a contexto largo, esto es un caveat real.
-- Modo de precisión diagnóstica: todos los números aceptados usan pesos almacenados en BF16; no se documentan modos de cuantización para producción.
-- Divergencia forense: el análisis indica que la divergencia a 4096 tokens se origina en el backbone de 64 capas, sin artefacto de chunking ni discrepancia de precisión en RoPE (cos/sin ≤ 1 ULP frente a `transformers==5.16.1`).
-- Dependencias fijadas: requiere `torch==2.10.0` y `transformers==5.16.1` para la referencia; en Kaggle hay que añadir `torchvision==0.25.0` y `torchaudio==2.10.0` para alinear el ABI de torch.
-- Idiomas: no se declara una lista de idiomas soportados; la verificación cubre inglés, persa y código, lo que no garantiza cobertura multilingüe amplia.
-- Repositorio sin pesos: el repo tiene 0,0 GB y solo contiene código, fixtures y reports; los pesos se descargan de `Qwen/Qwen3.8-27B` en la revisión fijada, por lo que la reproducibilidad depende de que esa revisión permanezca disponible.
-- Credenciales: las instrucciones de reproducción exigen usar credenciales rotadas configuradas fuera del repositorio; el autor advierte explícitamente de no commitear secretos.
-- Sesgos y alucinación: no hay información específica en la documentación proporcionada sobre sesgos del modelo base ni tasas de alucinación.
-- Uso comercial: la licencia Apache 2.0 del port lo permite, pero conviene verificar la licencia del modelo base Qwen3.8-27B de forma independiente antes de un despliegue en producción.
+- Falla documentada de un gate estricto a 4096 tokens: el propio autor lo declara en la model card, por lo que el contexto largo no está plenamente validado.
+- Port text-only: excluye 333 tensores visuales y 15 MTP, de modo que no ofrece capacidades de visión ni predicción multi-token.
+- No es un stack de serving: es una implementación de referencia numérica; no se han medido throughput, batch sizes mayores que 1 ni escalado con la longitud de contexto.
+- Compilación XLA en frío muy costosa (≈901 s para la ejecución de 4K), lo que penaliza despliegues con reinicios frecuentes.
+- Solo se ha validado con batch size 1 y decodificación greedy; no hay datos sobre sampling, beam search ni concurrencia.
+- Dependencia de un stack JAX/libtpu concreto: la model card advierte de no reinstalar ni actualizar `jax`/`jaxlib`/`libtpu` en la imagen de Kaggle.
+- Sesgos y riesgo de alucinación: no documentados en la información disponible; heredados del modelo base Qwen3.8-27B.
+- Licencia Apache 2.0: permite uso comercial, pero el repositorio no incluye los pesos, que se rigen por la licencia de Qwen/Qwen3.8-27B.
+- Repositorio con 0 descargas y tamaño de 0,0 GB: no contiene pesos, solo código y fixtures, por lo que requiere descarga adicional de 53,79 GB en BF16.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ChukarAI/Qwen3.8-27B-JAX-TPU
+- Hugging Face: https://huggingface.co/ChukarAI/Qwen3.8-27B-JAX-TPU
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio GitHub v1.0.0: https://github.com/ChukarAI/qwen3.8-27b-jax-tpu
-- Informe forense P1: `docs/reports/13_p1_final_verdict_and_forensics.md` (dentro del repositorio GitHub)
-- Artefacto de verificación: `tpu_report.json`, SHA-256 `039dff4e37dcd8bf6b7eee17af8464a440ecb2d29806bc27245aa7b4d8454f47`
+- GitHub v1.0.0: https://github.com/ChukarAI/qwen3.8-27b-jax-tpu
+- GitHub Release v1.1.0: https://github.com/ChukarAI/qwen3.8-27b-jax-tpu/releases/tag/v1.1.0
+- Dataset de benchmarks: https://huggingface.co/datasets/ChukarAI/qwen-hybrid-jax-tpu-benchmarks

@@ -2,105 +2,103 @@
 
 ## Resumen
 
-LightGlue es una red neuronal profunda disenada para emparejar caracteristicas locales dispersas entre pares de imagenes. Sustituye la combinacion tradicional de matching por vecino mas cercano y ajuste geometrico robusto por un modelo ligero basado en atencion que realiza tanto el emparejamiento como una poda aprendida de puntos no emparejables en una unica pasada forward. El modelo consume keypoints y descriptores ya producidos por un extractor de caracteristicas separado (SuperPoint) y devuelve correspondencias de puntos entre las dos imagenes.
+LightGlue es una red neuronal profunda que empareja características locales dispersas entre pares de imágenes. Sustituye la combinación tradicional de emparejamiento por vecino más cercano y ajuste geométrico robusto por un modelo ligero basado en atención que realiza el emparejamiento y una poda aprendida de puntos no emparejables en una única pasada hacia delante. Consume keypoints y descriptores ya producidos por un extractor de características separado (SuperPoint) y devuelve correspondencias de puntos entre las dos imágenes.
 
-La implementacion original proviene del repositorio cvg/LightGlue y este repositorio de Hugging Face contiene los ficheros pre-exportados y optimizados para dispositivos Qualcomm. La ficha corresponde a la version empaquetada por Qualcomm AI Hub Models, que combina el checkpoint oficial de LightGlue (entrenado contra el SuperPoint de Magic Leap) con el port de SuperPoint bajo licencia MIT de este repositorio. La precision reportada es, por tanto, orientativa y no una reproduccion directa de las cifras del paper.
+La ficha corresponde a la exportación de Qualcomm (repositorio `qualcomm/LightGlue`), que empaqueta el checkpoint oficial de LightGlue (entrenado frente a SuperPoint de Magic Leap) junto con un port de SuperPoint con licencia MIT del mismo repositorio. El modelo tiene 11,3 millones de parámetros, 9 capas de transformer, descriptores de dimensión 256, admite hasta 500 keypoints por imagen y trabaja sobre coordenadas de 480x640 píxeles. El peso en float ocupa 43,7 MB.
 
-El modelo tiene 11,3 millones de parametros, 9 capas transformer, una dimension de descriptor de 256, resolucion de entrada de 480x640 pixeles y un maximo de 500 keypoints por imagen. Ocupa 43,7 MB en float y esta pensado para inferencia en tiempo real sobre NPU de chipsets Snapdragon y Dragonwing, con latencias del orden de 36 a 124 ms segun el chipset. Es relevante para desarrolladores que necesitan estimacion de pose, SLAM visual o reconstruccion 3D en movil y edge con bajo consumo energetico.
+Es relevante porque ofrece artefactos pre-exportados (ONNX y TFLite) optimizados para ejecutarse en la NPU de chipsets Snapdragon y Dragonwing, con tiempos de inferencia de decenas de milisegundos en dispositivos móviles, lo que habilita aplicaciones de visión por computador en tiempo real en el borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de atencion basada en transformer para matching de features (9 capas transformer) |
+| Arquitectura | Transformer de atención ligera para emparejamiento de características (9 capas), acoplado a SuperPoint como extractor |
 | Parametros totales | 11,3 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | float (los assets pre-exportados son float; no se listan otras precisiones) |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX, TFLITE (assets pre-exportados); checkpoint original superpoint_lightglue_v0-1_arxiv.pth |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de hasta 500 keypoints por imagen y resolución 480x640) |
+| Tipos de cuantizacion | float (ONNX y TFLite); no se documentan otras precisiones en la información disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
+| Licencia | Apache 2.0 (el port de SuperPoint incluido es MIT) |
+| Formato de pesos | PyTorch (.pth), ONNX, TFLite |
 
 ## Arquitectura y entrenamiento
 
-LightGlue es una red de atencion con 9 capas transformer que opera sobre keypoints y descriptores de 256 dimensiones extraidos previamente por SuperPoint. En lugar de calcular distancias entre descriptores seguido de un ajuste geometrico (RANSAC u homografia), el modelo procesa conjuntamente los conjuntos de puntos de ambas imagenes mediante atencion cruzada y predice directamente las correspondencias, incluyendo una poda aprendida de puntos que no tienen correspondencia valida. Esto reduce el coste computacional frente a pipelines clasicos y permite un unico forward pass para matching y filtrado.
+LightGlue es un transformer de atención que opera sobre conjuntos de keypoints y descriptores (dimensión 256) producidos por SuperPoint. En lugar de calcular distancias entre descriptores y aplicar RANSAC, el modelo ejecuta capas de auto-atención y atención cruzada entre ambos conjuntos de puntos, con mecanismos de poda que descartan puntos no emparejables, todo en una sola pasada. La configuración exportada consta de 9 capas de transformer y procesa hasta 500 keypoints por imagen sobre coordenadas de 480x640 píxeles.
 
-El checkpoint utilizado es `superpoint_lightglue_v0-1_arxiv.pth`, entrenado originalmente contra el SuperPoint de Magic Leap. En este repositorio, Qualcomm lo empareja con su propio port de SuperPoint bajo licencia MIT, lo que implica que las metricas de precision reportadas son orientativas y no reproducen exactamente las del paper (arXiv:2306.13643). No se dispone en la informacion proporcionada de detalles sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO, ya que se trata de un modelo de vision supervisado para matching.
+El checkpoint utilizado es `superpoint_lightglue_v0-1_arxiv.pth`, entrenado contra el SuperPoint de Magic Leap. La model card advierte de que, al emparejarlo con el port de SuperPoint con licencia MIT de este repositorio, la precisión reportada es direccionalmente significativa pero no una reproducción directa de las cifras del paper. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF/DPO (no aplica a un modelo de visión de este tipo).
 
 ## Capacidades
 
-- Deteccion y emparejamiento de keypoints entre pares de imagenes (pipeline `keypoint-detection`).
-- Matching de features locales dispersas con poda aprendida de puntos no emparejables en una sola pasada.
+- Emparejamiento de características locales dispersas entre pares de imágenes en una sola pasada.
+- Poda aprendida de puntos no emparejables, sin necesidad de etapa geométrica posterior obligatoria.
 - Consumo de keypoints y descriptores de 256 dimensiones generados por SuperPoint.
-- Entrada de hasta 500 keypoints por imagen a resolucion de 480x640 pixeles.
-- Inferencia optimizada en NPU de chipsets Qualcomm (Snapdragon y Dragonwing).
-- Exportacion configurable via la libreria Qualcomm AI Hub Models (pesos fine-tuneados, formas de entrada personalizadas, dispositivo y runtime objetivo).
-- No dispone de tool calling, capacidades de agente, multilingues ni modos de razonamiento, al no ser un modelo de lenguaje.
+- Procesamiento de hasta 500 keypoints por imagen sobre entradas de 480x640 píxeles.
+- Ejecución optimizada en NPU de chipsets Qualcomm (Snapdragon y Dragonwing) vía ONNX Runtime y TFLite.
+- Exportación con configuraciones personalizadas (pesos ajustados, formas de entrada propias, dispositivo y runtime objetivo) mediante la librería Qualcomm AI Hub Models.
+- No dispone de generación de texto, tool calling, agentes ni capacidades multilingües: es un modelo puramente de visión.
 
 ## Casos de uso
 
-- Estimacion de pose relativa entre dos imagenes: el modelo devuelve correspondencias de puntos que alimentan un solver de pose (PnP, homografia) en pipelines de realidad aumentada movil, con latencia inferior a 50 ms en Snapdragon 8 Elite.
-- SLAM visual en dispositivos moviles: el matching ligero permite rastrear features entre fotogramas consecutivos en NPU con consumo energetico bajo, adecuado para odometria visual en drones o robots.
-- Reconstruccion 3D y fotogrametria: emparejar features entre vistas para triangulacion dispersa, aprovechando la poda aprendida para descartar correspondencias invalidas antes del ajuste geometrico.
-- Registro de imagenes medicas o satelitales: alinear pares de imagenes con transformaciones rigidas o homografias usando correspondencias de keypoints en lugar de metodos clasicos de correlacion.
-- Realidad aumentada y vision por computador en Android: integracion del asset TFLITE float en apps Android para tracking de marcadores y anclaje de contenido virtual.
-- Automocion y sistemas ADAS: matching de features entre camaras o fotogramas en chipsets SA8650P, SA8295P y SA8775P con latencias de 116 a 124 ms en TFLITE.
-- Edge computing industrial: despliegue en Dragonwing IQ-8275, IQ-9075 o Q-8750 para inspeccion visual y control de calidad con inferencia en NPU.
+- Odometría visual y SLAM en robótica móvil: LightGlue empareja keypoints entre fotogramas consecutivos en decenas de milisegundos sobre NPU, permitiendo estimar el movimiento de la cámara en tiempo real con un presupuesto de cómputo reducido.
+- Realidad aumentada en móvil: el modelo establece correspondencias entre la imagen de la cámara y una referencia para anclar objetos virtuales, con latencias de 35 a 120 ms según el chipset, compatible con la cadencia de un dispositivo de consumo.
+- Reconstrucción 3D y fotogrametría: alimenta pipelines de estructura a partir del movimiento (SfM) emparejando pares de imágenes con hasta 500 puntos por imagen, sustituyendo el emparejamiento por vecino más cercano y RANSAC.
+- Localización visual en vehículos y drones: comparación de la vista actual con un mapa de keypoints previo para posicionamiento absoluto, ejecutable en plataformas Dragonwing y SA8650P orientadas a automoción.
+- Costura y registro de imágenes: alineación de panorámicas o imágenes médicas/satélite mediante correspondencias puntuales obtenidas en una única pasada del modelo.
+- Inspección industrial en el borde: detección de desplazamientos o defectos comparando la pieza capturada con una plantilla de referencia, aprovechando la ejecución en NPU de bajo consumo.
+- Seguimiento de objetos entre cámaras: emparejamiento de características para reidentificación visual en sistemas multi-cámara con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (como MMLU, HumanEval o GSM8K) en la informacion disponible, ya que se trata de un modelo de vision. La model card proporciona exclusivamente metricas de latencia y memoria de inferencia por chipset:
+No se han publicado resultados de benchmarks de precisión (por ejemplo, MMA, F-score o AUC de pose) en la información disponible. La model card solo proporciona métricas de inferencia por dispositivo:
 
-| Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|---|---|
-| ONNX | float | Snapdragon 8 Elite Extreme Gen 6 Mobile | 36,05 | 23 - 356 | NPU |
-| ONNX | float | Snapdragon 8 Elite For Galaxy Mobile | 46,805 | 22 - 385 | NPU |
-| ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 48,077 | 23 - 402 | NPU |
-| ONNX | float | Snapdragon X2 Elite | 59,137 | 32 - 32 | NPU |
-| ONNX | float | Snapdragon X Elite | 118,295 | 32 - 32 | NPU |
-| TFLITE | float | Snapdragon 8 Elite Extreme Gen 6 Mobile | 38,452 | 14 - 700 | NPU |
-| TFLITE | float | Snapdragon 8 Elite For Galaxy Mobile | 55,718 | 14 - 805 | NPU |
-| TFLITE | float | Snapdragon 8 Gen 1 Mobile | 118,9 | 15 - 1052 | NPU |
-| TFLITE | float | Dragonwing IQ-8275 | 103,289 | 14 - 80 | NPU |
-| TFLITE | float | Dragonwing IQ-9075 | 110,159 | 12 - 78 | NPU |
-| TFLITE | float | SA8650P / SA8775P / SA8255P | 116,398 | 15 - 800 | NPU |
+| Modelo | Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
+|---|---|---|---|---|---|---|
+| lightglue | ONNX | float | Snapdragon 8 Elite Extreme Gen 6 Mobile | 34,753 | 21 - 354 | NPU |
+| lightglue | ONNX | float | Snapdragon 8 Elite For Galaxy Mobile | 46,975 | 22 - 387 | NPU |
+| lightglue | ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 48,122 | 23 - 402 | NPU |
+| lightglue | ONNX | float | Snapdragon X2 Elite | 59,421 | 33 - 33 | NPU |
+| lightglue | ONNX | float | Snapdragon X Elite | 114,628 | 31 - 31 | NPU |
+| lightglue | TFLITE | float | Snapdragon 8 Elite Extreme Gen 6 Mobile | 38,436 | 13 - 697 | NPU |
+| lightglue | TFLITE | float | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 49,184 | 0 - 821 | NPU |
+| lightglue | TFLITE | float | Snapdragon 8 Gen 1 Mobile | 120,466 | 15 - 1054 | NPU |
+| superpoint | ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 6,844 | 28 - 200 | NPU |
+| superpoint | ONNX | float | Snapdragon X2 Elite | 7,464 | 40 - 40 | NPU |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido tradicional; el modelo ocupa 43,7 MB en float y la memoria pico de inferencia reportada oscila entre 12 y 1052 MB segun runtime y chipset.
-- GPU recomendadas: no se listan GPU de escritorio; la optimizacion esta orientada a NPU de Qualcomm (Snapdragon 8 Elite, Snapdragon X Elite, Dragonwing IQ-8275, IQ-9075, Q-8750, SA8650P, SA8295P, SA8775P, entre otros).
-- Cabe en consumer GPU: no disponible en la informacion proporcionada; los assets estan pensados para NPU movil y edge.
-- Opciones de despliegue: ONNX Runtime 1.30.0 (QAIRT 2.51) y TFLite (QAIRT 2.51), ademas de exportacion via Qualcomm AI Hub Models. No se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: latencia de 36,05 a 124,412 ms por inferencia segun chipset y runtime (ver tabla de benchmarks).
+- VRAM/memoria estimada para inferencia: el peso en float ocupa 43,7 MB; la memoria pico reportada en NPU va de 13 MB a 1054 MB según chipset y runtime (TFLite suele mostrar picos mayores que ONNX).
+- GPU recomendadas: el modelo está optimizado para NPU de Qualcomm (Snapdragon 8 Elite, 8 Gen 1, X Elite, X2 Elite, Dragonwing IQ y Q series, SA8650P, SA8255P, SA8295P, QCS8450, QCS8550). No se documentan requisitos para GPU de escritorio en la información disponible.
+- Cabe en dispositivos de consumo: sí, en móviles y plataformas embebidas con NPU Qualcomm; no se aportan datos de ejecución en GPU consumer tipo RTX.
+- Opciones de despliegue: ONNX Runtime 1.28.0 (artefacto ONNX float universal), QAIRT 2.51 (artefacto TFLite float universal), y exportación personalizada con la librería Qualcomm AI Hub Models; también es posible usar la implementación original de PyTorch del repositorio cvg/LightGlue.
+- Latencia y throughput estimados: entre 34,753 ms y 124,126 ms por inferencia de LightGlue según chipset y runtime; SuperPoint añade entre 6,844 ms y 16,947 ms en los chipsets medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Enfoque | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LightGlue (esta ficha) | 11,3 M | 500 keypoints/imagen, 480x640 | apache-2.0 | ONNX, TFLITE en NPU Qualcomm | Matching aprendido con poda integrada |
-| SuperPoint (port incluido en el repo) | no disponible | no disponible | MIT | ONNX, TFLITE en NPU Qualcomm | Extractor de keypoints y descriptores; latencias de 6,8 a 9,4 ms en ONNX |
-| Pipeline clasico NN + RANSAC | no aplica | keypoints variables | no aplica | CPU/GPU generica | Referencia tradicional que LightGlue sustituye |
+| LightGlue (esta ficha) | 11,3 M | Transformer de atención para emparejamiento | Hasta 500 keypoints, 480x640 | Apache 2.0 | ONNX/TFLite para NPU Qualcomm, PyTorch |
+| SuperPoint | no disponible en la información | Extractor de keypoints y descriptores | Resolución de imagen | MIT (port incluido) | ONNX/TFLite en el mismo repositorio |
+| Emparejamiento clásico (vecino más cercano + RANSAC) | no aplica | Algoritmo geométrico | Sin límite de keypoints definido | no aplica | Implementaciones estándar (OpenCV) |
 
-No se dispone en la informacion proporcionada de datos comparativos de precision frente a otros matchers aprendices (por ejemplo, SuperGlue) ni de cifras de benchmarks del paper original.
+No se dispone de datos de otros emparejadores aprendidos (por ejemplo, SuperGlue) en la información proporcionada, por lo que la comparativa se limita a las alternativas citadas.
 
 ## Limitaciones y advertencias
 
-- Las metricas de precision reportadas son orientativas: el checkpoint oficial de LightGlue se ha emparejado con el port SuperPoint de este repositorio (MIT), no con el SuperPoint de Magic Leap original, por lo que no reproducen directamente las cifras del paper arXiv:2306.13643.
-- Depende de un extractor de features externo (SuperPoint): el modelo no detecta keypoints por si mismo, solo empareja los ya extraidos.
-- Limite de 500 keypoints por imagen y resolucion de entrada de 480x640 pixeles; escenarios con muchas mas features o resoluciones mayores requieren reexportacion con formas personalizadas.
-- Rendimiento optimizado exclusivamente para hardware Qualcomm; no se documentan latencias en GPU de escritorio ni en CPU generica.
-- No dispone de capacidades linguisticas, de razonamiento, tool calling ni agentes; no es adecuado para tareas de texto.
-- Riesgo de correspondencias erroneas en imagenes con texturas repetitivas, cambios de iluminacion extremos o oclusiones, que deben filtrarse con un ajuste geometrico posterior (RANSAC u homografia).
-- Licencia apache-2.0 para el modelo; el port SuperPoint del repositorio es MIT. Verificar compatibilidad de licencias en uso comercial combinado.
-- Los assets pre-exportados estan en precision float; no se documentan variantes cuantizadas en la informacion disponible.
+- La precisión reportada no es una reproducción directa de las cifras del paper, porque el checkpoint oficial se empareja con el port MIT de SuperPoint del repositorio.
+- Requiere un extractor de características externo (SuperPoint); no genera keypoints por sí mismo.
+- Límite de 500 keypoints por imagen y resolución de entrada de 480x640 píxeles en la configuración exportada; entradas mayores requieren reexportación.
+- Los artefactos están optimizados para NPU Qualcomm; el rendimiento en otras plataformas no está documentado.
+- Riesgo de emparejamientos erróneos en escenas con texturas repetitivas o cambios severos de iluminación y punto de vista; la poda aprendida reduce pero no elimina los falsos positivos.
+- Licencia Apache 2.0 permite uso comercial, pero el port de SuperPoint incluido es MIT y conviene verificar la compatibilidad en la distribución final.
+- No apto para tareas de texto, razonamiento o generación: es exclusivamente un modelo de visión para correspondencia de puntos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/LightGlue
-- Modelo en Qualcomm AI Hub: https://aihub.qualcomm.ai/models/lightglue
-- Repositorio Qualcomm AI Hub Models (LightGlue): https://github.com/qualcomm/ai-hub-models/blob/v0.67.0/src/qai_hub_models/models/lightglue
-- Implementacion original LightGlue: https://github.com/cvg/LightGlue
-- Paper LightGlue (arXiv): https://arxiv.org/abs/2306.13643
+- Qualcomm AI Hub (modelo LightGlue): https://aihub.qualcomm.com/models/lightglue
+- Repositorio Qualcomm AI Hub Models (LightGlue): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/lightglue
+- Implementación original de LightGlue: https://github.com/cvg/LightGlue
+- Paper (arXiv:2306.13643): https://arxiv.org/abs/2306.13643
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/lightglue/releases/v0.67.0/lightglue-onnx-float.zip
-- Descarga TFLITE float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/lightglue/releases/v0.67.0/lightglue-tflite-float.zip
+- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/lightglue/releases/v0.69.0/lightglue-onnx-float.zip
+- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/lightglue/releases/v0.69.0/lightglue-tflite-float.zip

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`jparedesDS/fluorescent-penetrant-inspection` es un repositorio de Hugging Face publicado por el usuario jparedesDS cuyo propósito, a tenor de sus etiquetas (LIQUID, PENETRANT, TEST, INSPECTION, DETECTION) y de su nombre, es la inspección por líquidos penetrantes fluorescentes, una técnica de ensayo no destructivo (NDT) empleada en la industria para detectar discontinuidades superficiales en materiales. El repositorio contiene artefactos compatibles con TensorBoard, lo que sugiere que se trata de pesos de un modelo entrenado más sus registros de entrenamiento, y no de una librería o aplicación.
+`jparedesDS/fluorescent-penetrant-inspection` es un repositorio de Hugging Face publicado por el usuario jparedesDS que, por su identificador y sus etiquetas (`LIQUID`, `PENETRANT`, `TEST`, `INSPECTION`, `DETECTION`), apunta a un modelo de visión por computador orientado a la inspección por líquidos penetrantes con luz fluorescente, una técnica no destructiva habitual en el sector aeronáutico y metalúrgico. El repositorio tiene un tamaño de 0,1 GB, lo que sugiere pesos ligeros o un conjunto de artefactos de entrenamiento más que un modelo de lenguaje de gran escala.
 
-No se dispone de información sobre la arquitectura, el tamaño, el contexto, los datos de entrenamiento ni los resultados de benchmarks. El repositorio es de acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los artefactos, aunque la licencia declarada es MIT. Su tamaño es de 0,1 GB, lo que apunta a un modelo de pequeñas dimensiones o a un conjunto reducido de pesos.
+No se dispone de model card descriptiva, pipeline declarado, idiomas ni especificaciones de arquitectura en la información proporcionada. El acceso está restringido (gated): requiere aceptar condiciones en Hugging Face antes de poder descargar los archivos. Con 0 descargas y 3 likes en el momento de la consulta, se trata de un proyecto incipiente o de uso interno, no de un modelo ampliamente validado por la comunidad.
 
-La relevancia de esta ficha es limitada para el público general de un blog de IA open source: se trata de un repositorio de nicho, con cero descargas y tres likes, sin documentación pública sobre su funcionamiento. Se documenta aquí con rigor y señalando explícitamente los datos no disponibles, sin inferir especificaciones que no consten en la información proporcionada.
+Su relevancia radica en el nicho: la inspección automática de defectos superficiales mediante líquidos penetrantes fluorescentes es un caso de uso industrial concreto donde los modelos de detección de objetos o segmentación pueden reducir la dependencia de inspectores humanos. No obstante, la ausencia de documentación pública limita seriamente su evaluabilidad.
 
 ## Especificaciones tecnicas
 
@@ -14,66 +14,66 @@ La relevancia de esta ficha es limitada para el público general de un blog de I
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio incluye artefactos compatibles con TensorBoard) |
+| Formato de pesos | no disponible (tamano del repo: 0,1 GB) |
+| Pipeline declarado | no disponible |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura del modelo. Las etiquetas del repositorio (LIQUID, PENETRANT, TEST, INSPECTION, DETECTION) y el nombre del mismo indican que el dominio de aplicación es la inspección por líquidos penetrantes fluorescentes, una técnica de ensayo no destructivo, pero no se especifica si se trata de un modelo de visión por computador, de un detector de objetos, de un clasificador de imágenes o de otro tipo de sistema.
+No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. Las etiquetas del repositorio (`tensorboard`, `LIQUID`, `PENETRANT`, `TEST`, `INSPECTION`, `DETECTION`) indican que el proyecto se entrenó o se monitorizó con TensorBoard y que su dominio de aplicación es la detección en inspección por líquidos penetrantes, pero no especifican si se trata de un detector tipo YOLO, un segmentador semántico, un clasificador o un modelo multimodal.
 
-Tampoco se documentan el volumen de datos de entrenamiento, la composición del dataset, la existencia de fases de ajuste fino supervisado o por refuerzo (RLHF/DPO), ni innovaciones técnicas destacables. La presencia de la etiqueta `tensorboard` sugiere que el repositorio incluye registros de entrenamiento, pero no se ha publicado información que permita describir el proceso.
+Tampoco hay datos sobre el volumen de entrenamiento, la composición del dataset, el uso de técnicas de ajuste fino supervisado, aumentado de datos o validación cruzada. El tamaño del repositorio (0,1 GB) es compatible con pesos de un modelo de visión de tamaño pequeño o medio, pero no permite inferir la arquitectura con rigor. No se dispone de información sobre innovaciones técnicas como atención lineal, decodificación especulativa u otras.
 
 ## Capacidades
 
-- No se dispone de información pública que describa las capacidades del modelo.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre capacidades especiales (modo de razonamiento, visión, audio u otras).
-- Por el dominio indicado en las etiquetas, se infiere un posible uso en inspección visual de defectos superficiales, pero esta inferencia no está confirmada por documentación alguna.
+- Detección o inspección visual en el dominio de líquidos penetrantes fluorescentes, según las etiquetas del repositorio.
+- No se documenta soporte de generación de texto, razonamiento, código ni matemáticas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles (no es un modelo de lenguaje, presumiblemente).
+- Capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Inspección por líquidos penetrantes fluorescentes: el repositorio se asocia a esta técnica de ensayo no destructivo, por lo que su uso previsto sería el análisis automatizado de imágenes de indicaciones fluorescentes en superficies metálicas. No obstante, no se documenta el formato de entrada ni el tipo de salida del modelo.
-- Control de calidad en fabricación: si el modelo implementase detección o clasificación de defectos, podría integrarse en líneas de inspección para reducir la dependencia de revisión manual. Esta aplicación es hipotética y no está confirmada por la documentación disponible.
-- Investigación en NDT asistido por IA: el repositorio podría servir como referencia o punto de partida para investigadores que trabajen en la automatización de ensayos no destructivos, siempre que acepten las condiciones de acceso.
-- Reproducción de experimentos: la presencia de artefactos de TensorBoard permitiría, en principio, revisar curvas de entrenamiento, aunque no se detalla qué métricas se registran.
-- Docencia y formación: el material podría emplearse en contextos académicos para ilustrar pipelines de entrenamiento en dominios industriales, sujeto a la licencia MIT y a las condiciones de acceso.
-- Evaluación comparativa de modelos de inspección visual: únicamente si se dispusiera de documentación adicional; en su ausencia, no es un caso de uso realista.
+- Inspección automatizada de piezas metálicas en línea de producción: el modelo podría aplicarse a imágenes capturadas bajo luz ultravioleta para localizar indicaciones fluorescentes asociadas a grietas o porosidad, reduciendo el tiempo de revisión manual. La idoneidad depende de que los pesos estén disponibles tras aceptar las condiciones de acceso.
+- Control de calidad en mantenimiento aeronáutico: integrado en un pipeline de visión que procese fotografías de componentes tras la aplicación de líquido penetrante, permitiendo priorizar las piezas que requieren revisión humana.
+- Clasificación de defectos en fundición: uso como etapa de cribado para separar piezas conformes de piezas sospechosas antes de una inspección detallada.
+- Análisis retrospectivo de archivos de inspección: procesamiento por lotes de imágenes históricas para auditar la consistencia de las inspecciones previas.
+- Prototipado de sistemas de visión industrial en investigación: base para experimentos de detección de defectos superficiales en entornos académicos o de I+D, dado que la licencia MIT facilita la reutilización.
+- Integración en sistemas de documentación de no conformidades: el modelo podría generar candidatos de región defectuosa que se adjunten automáticamente a informes de inspección.
+- Formación de inspectores: uso como herramienta de apoyo para señalar regiones de interés en imágenes de ejemplo durante programas de capacitación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,1 GB) sugiere que, si se trata de pesos de un modelo de visión, podría ejecutarse en GPUs de consumo, pero no hay confirmación.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el modelo sea compatible con estos motores.
-- Latencia y throughput estimados: no disponible.
-- Tamaño del repositorio: 0,1 GB, lo que sugiere que los artefactos son de pequeñas dimensiones, pero no permite derivar requisitos de hardware concretos.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del repo es plausible en RTX 3060 o superiores, pero no hay datos oficiales.
+- Opciones de despliegue: no disponibles (no se declara compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con frameworks de visión como Detectron2, Ultralytics o TorchVision).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la misma categoría a partir de la información proporcionada, y el repositorio carece de documentación que permita establecer una comparación técnica rigurosa.
+No disponible. No se han identificado en la información proporcionada modelos comparables de inspección por líquidos penetrantes fluorescentes con los que establecer una comparación rigurosa. Los modelos genéricos de detección de defectos superficiales (por ejemplo, detectores YOLO ajustados a datasets industriales) podrían ser alternativas funcionales, pero no se dispone de datos de rendimiento de este repositorio para comparar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación pública sobre arquitectura, datos de entrenamiento y evaluación; no es posible validar su comportamiento.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los artefactos, lo que puede limitar su uso en entornos automatizados.
-- Cero descargas y tres likes en el momento de la consulta: no hay evidencia de adopción ni de validación por parte de la comunidad.
-- No se han publicado resultados de benchmarks; no se puede afirmar nada sobre su precisión o robustez.
-- Riesgo de alucinación y sesgos: no evaluable sin documentación ni pruebas.
-- Licencia MIT declarada, lo que en principio permite uso comercial, pero las condiciones de acceso restringido del repositorio pueden imponer restricciones adicionales que deben revisarse antes de cualquier uso en producción.
-- Dominio muy específico (ensayos no destructivos); no es un modelo de propósito general y no debe presentarse como tal.
-- No se dispone de información sobre idiomas soportados ni sobre el formato exacto de los pesos.
+- Ausencia total de model card: no se describen arquitectura, datos de entrenamiento, métricas ni limitaciones conocidas.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede bloquear su uso en pipelines automatizados o en entornos corporativos con políticas estrictas de descarga.
+- Repositorio con 0 descargas y 3 likes: no hay evidencia pública de validación por parte de la comunidad.
+- Riesgo de alucinación o falsos positivos/negativos: no evaluable sin métricas publicadas; en un contexto industrial, la ausencia de benchmarks de precisión y recall es un riesgo crítico.
+- Sesgos conocidos: no disponibles; en visión industrial, los sesgos suelen estar asociados a condiciones de iluminación, tipo de material y protocolo de aplicación del penetrante, pero no hay documentación al respecto.
+- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución con atribución, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de uso en producción.
+- Caveat para producción: sin documentación de arquitectura, formato de pesos ni métricas, no es recomendable desplegar este modelo en un entorno industrial crítico sin una validación independiente previa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/jparedesDS/fluorescent-penetrant-inspection
-- No se han encontrado en la búsqueda web papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.

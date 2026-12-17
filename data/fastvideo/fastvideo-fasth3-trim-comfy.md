@@ -2,65 +2,66 @@
 
 ## Resumen
 
-FastVideo FastH3 Trim Comfy es un reempaquetado de los pesos del modelo FastH3 Trim, un modelo de difusion de texto a video (con generacion de audio asociada) derivado de MiniMax-H3 y destilado por el equipo de FastVideo. La version Trim es una variante experimental podada: conserva 42 bloques transformer en lugar de los 50 del modelo base y sustituye el acondicionamiento temporal por uno de rango 16, lo que reduce el tamano del modelo en un factor de 4,2 respecto a MiniMax-H3 base y lo hace mas rapido que FastH3 V2. La inferencia esta disenada para 8 pasos, con un sampler `res_multistep` y el nodo `MiniMaxH3SigmaShift` fijado en 10 para video y 3 para audio.
+FastVideo-FastH3-Trim-Comfy es un paquete de pesos en formato single-file para ComfyUI derivado de FastVideo-FastH3-Trim-8-Step, que a su vez es un ajuste fino del modelo base MiniMaxAI/MiniMax-H3. Se trata de un modelo de difusion para generacion conjunta de video y audio a partir de texto, distribuido como archivos `.safetensors` listos para cargar en el nodo `UNETLoader` de ComfyUI 0.36.0 o superior.
 
-Este repositorio concreto no aporta entrenamiento ni arquitectura nueva: su funcion es servir los ficheros de difusion en formato single-file listos para cargar en ComfyUI (version 0.36.0 o superior) mediante la plantilla "FastVideo FastH3: Text to Video". Se distribuyen cuatro cuantizaciones del bloque de difusion (nvfp4, fp8, int8 con rotacion de convolucion y bf16), junto con el text encoder basado en Qwen3-VL de 32B y los VAE de video y audio de MiniMax-H3.
+La variante "Trim" es un modelo experimental podado: reduce el backbone de 50 a 42 bloques transformer e incorpora un condicionamiento de timestep de rango 16, con muestreo en 8 pasos. Segun el autor, el resultado es 4,2 veces mas pequeno que el H3 base y mas rapido que FastH3 V2, manteniendo la generacion nativa de audio sincronizado con el video.
 
-Es relevante porque permite ejecutar un modelo de generacion de video con audio en GPUs de consumo (la variante nvfp4 ocupa 11,9 GB) sin necesidad de infraestructura de datacenter, algo poco habitual en modelos de video de esta familia. El repo pesa 190,9 GB en total, aunque el usuario final solo descarga los ficheros de la cuantizacion que le interese.
+Su relevancia practica reside en que ofrece cuatro formatos de cuantizacion (NVFP4, FP8, INT8 convrot y BF16) que cubren desde GPUs Blackwell de consumo hasta servidores de referencia, y en que el repo acumula mas de 30.000 descargas, lo que indica adopcion activa en flujos de trabajo de ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (DiT) podado: 42 bloques transformer, acondicionamiento temporal de rango 16 |
+| Arquitectura | Modelo de difusion (backbone transformer con condicionamiento de timestep) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | nvfp4, fp8, int8 con rotacion de convolucion (convrot), bf16 |
+| Tipos de cuantizacion | NVFP4, FP8, INT8 convrot, BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | safetensors single-file (diffusion-single-file) |
+| Licencia | minimax-h3-community-license-agreement (licencia "other") |
+| Formato de pesos | safetensors (diffusion-single-file) |
 
-Especificaciones adicionales de los ficheros:
+Datos adicionales del paquete:
 
-| Componente | Fichero | Tamano |
-|---|---|---:|
-| Difusion | `fastvideo_fasth3_trim_8step_nvfp4.safetensors` | 11,9 GB |
-| Difusion | `fastvideo_fasth3_trim_8step_int8_convrot.safetensors` | 18,9 GB |
-| Difusion | `fastvideo_fasth3_trim_8step_fp8.safetensors` | 19,7 GB |
-| Difusion | `fastvideo_fasth3_trim_8step_bf16.safetensors` | 37,5 GB |
-| Text encoder | `qwen3vl_32b_minimax_h3_bf16.safetensors` | no disponible |
-| Text encoder | `qwen3vl_32b_minimax_h3_int8_convrot.safetensors` | no disponible |
-| Text encoder | `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | no disponible |
-| VAE video | `minimax_h3_video_vae_fp16.safetensors` / `_int8_convrot` | no disponible |
-| VAE audio | `minimax_h3_audio_vae_fp32.safetensors` | no disponible |
+| Elemento | Valor |
+|---|---|
+| Bloques transformer | 42 (frente a 50 del H3 base) |
+| Rank de condicionamiento de timestep | 16 |
+| Pasos de muestreo | 8 |
+| Tamano del repo | 190,9 GB |
+| Descargas | 30.423 |
+| Likes | 43 |
+| Modelo base | MiniMaxAI/MiniMax-H3, FastVideo/FastVideo-FastH3-Trim-8-Step |
+| Fecha de creacion | 2026-10-06 |
+| Ultima actualizacion | 2026-12-17 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusion (DiT) para generacion conjunta de video y audio, heredado de MiniMax-H3. La variante Trim reduce la profundidad de la red de 50 a 42 bloques y reemplaza el acondicionamiento de paso temporal por uno de rango 16, lo que rebaja el coste computacional y el tamano de los pesos a costa de capacidad de representacion. El muestreo esta configurado para 8 pasos mediante `res_multistep` con scheduler `simple`, y el desplazamiento de sigma se controla con el nodo `MiniMaxH3SigmaShift` (10 para video, 3 para audio).
+El modelo es un modelo de difusion para generacion de video con audio nativo, construido sobre el backbone de MiniMax-H3 y ajustado en dos etapas: primero como FastH3-Trim-8-Step y despues reempaquetado en archivos unicos para ComfyUI. La innovacion principal es la poda estructural: se eliminan 8 de los 50 bloques transformer y se sustituye el condicionamiento de timestep por una proyeccion de rango 16, lo que reduce el coste computacional y el tamano del checkpoint en un factor de 4,2 respecto al H3 base.
 
-El pipeline completo incluye un text encoder Qwen3-VL de 32B en versiones bf16, int8 convrot y nvfp4 AWQ, y dos VAE separados para video (fp16 o int8 convrot) y audio (fp32). La informacion disponible no detalla el numero de tokens de entrenamiento ni la composicion del dataset. La busqueda web asocia a la familia FastH3 una destilacion few-step DMD2 sin datos (data-free) aplicada sobre MiniMax-H3 FL2VA; el repositorio reempaquetado no incluye procedimiento de entrenamiento, solo pesos de inferencia. No se documentan en la informacion disponible fases de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El muestreo esta configurado para 8 pasos con el sampler `res_multistep`, schedule `simple` y el nodo `MiniMaxH3SigmaShift` con valor 10 para video y 3 para audio. El pipeline completo requiere, ademas del UNET de difusion, un text encoder basado en Qwen3-VL de 32.000 millones de parametros (disponible en BF16, INT8 convrot y NVFP4 AWQ) y dos VAE separados, uno de video (FP16 o INT8 convrot) y otro de audio (FP32).
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre el uso de RLHF o DPO en la model card proporcionada.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video), segun la plantilla oficial "FastVideo FastH3: Text to Video".
-- Generacion de audio asociada al video, evidenciada por el VAE de audio `minimax_h3_audio_vae_fp32` y por el parametro de sigma shift especifico de audio.
-- Inferencia few-step: el modelo esta calibrado para 8 pasos de muestreo.
-- Comprension de prompts multimodales a traves del text encoder Qwen3-VL 32B, que aporta capacidad de codificacion de instrucciones e imagen.
-- Ejecucion local en ComfyUI mediante nodo `UNETLoader` y carga de ficheros safetensors sueltos.
-- Cuantizaciones especificas por arquitectura de GPU: nvfp4 para Blackwell, fp8 para Ada y posteriores, int8 convrot para GPUs NVIDIA recientes en general.
-- No se documenta en la informacion disponible soporte de tool calling, function calling, modo agente ni razonamiento multi-paso.
-- No se documenta en la informacion disponible cobertura multilingue concreta.
+- Generacion de video a partir de texto (T2V) con audio nativo sincronizado.
+- Generacion de video a partir de imagen (I2V) segun la referencia del nodo ComfyUI-Nuva, que menciona soporte T2V, I2V y Ref2V multimodal.
+- Generacion multimodal con referencia (Ref2V) segun la documentacion del nodo de terceros citado en la model card.
+- Condicionamiento mediante text encoder Qwen3-VL de 32B, lo que aporta comprension visual y textual en la codificacion de prompts.
+- Inferencia en 8 pasos, orientada a reducir latencia frente a configuraciones de mas pasos.
+- Integracion nativa con ComfyUI mediante el nodo `UNETLoader` y plantilla dedicada "FastVideo FastH3: Text to Video".
+- Despliegue remoto mediante el nodo ComfyUI-Nuva y API alojada de NuvaLab (no forma parte del modelo, es un servicio de terceros).
 
 ## Casos de uso
 
-- Generacion de clips de video con audio para prototipado creativo: con la cuantizacion nvfp4 (11,9 GB) un creador con una RTX 50 puede generar secuencias en 8 pasos dentro de ComfyUI sin infraestructura externa.
-- Iteracion rapida de storyboards: al reducir el numero de bloques a 42 y fijar el muestreo en 8 pasos, el ciclo prompt-resultado es mas corto que con MiniMax-H3 base, lo que encaja en flujos de previsualizacion donde se descartan muchas variantes.
-- Integracion en pipelines de ComfyUI existentes: los pesos son single-file y se cargan con `UNETLoader` usando la plantilla oficial, por lo que se pueden insertar en workflows de postprocesado, upscaling o composicion ya montados.
-- Investigacion sobre destilacion de modelos de difusion: al ser un derivado podado y destilado de MiniMax-H3, sirve como punto de comparacion para estudiar el impacto de recortar bloques y reducir el rango del acondicionamiento temporal.
-- Desarrollo de LoRA y ajustes especificos: la existencia de guias publicas de entrenamiento de LoRA sobre la familia FastH3 8-Step V2 indica que el modelo se usa como base para adaptaciones personalizadas.
-- Evaluacion comparativa de formatos de cuantizacion en hardware heterogeneo: el repositorio ofrece el mismo modelo en nvfp4, fp8, int8 convrot y bf16, lo que permite medir diferencias de calidad y velocidad entre formatos en distintas generaciones de GPU.
-- Generacion de material audiovisual para demostraciones tecnicas: la salida conjunta de video y audio evita tener que sincronizar una pista de audio generada por un modelo aparte.
+- Generacion de clips publicitarios cortos: el modelo produce video con audio sincronizado en 8 pasos, lo que permite iterar rapidamente sobre prompts y variaciones creativas dentro de ComfyUI sin salir del grafo.
+- Prototipado de storyboards animados: a partir de una descripcion textual o una imagen de referencia (I2V/Ref2V), el modelo genera planos de prueba con audio ambiente para validar una secuencia antes de producirla en alta calidad.
+- Creacion de contenido para redes sociales: la variante NVFP4 de 11,9 GB cabe en GPUs Blackwell de consumo (RTX 50), lo que habilita generar clips con audio en equipos de creador sin infraestructura de servidor.
+- Postproduccion y doblaje asistido: el VAE de audio separado y el condicionamiento multimodal permiten generar pistas de audio junto al video, utiles para maquetas de locucion o efectos.
+- Investigacion en modelos de difusion de video: la disponibilidad de pesos en BF16 de referencia (37,5 GB) y de formatos cuantizados facilita reproducir experimentos de poda y comparar calidad entre cuantizaciones.
+- Automatizacion de pipelines de video en produccion: mediante la API alojada de NuvaLab y el nodo ComfyUI-Nuva se puede invocar la generacion sin VRAM local, integrándola en flujos batch o agentes que generen clips bajo demanda.
+- Evaluacion de tecnicas de cuantizacion (NVFP4, FP8, INT8 convrot) sobre un mismo modelo base, comparando fidelidad visual y de audio frente al BF16 de referencia.
 
 ## Benchmarks y rendimiento
 
@@ -68,45 +69,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el bloque de difusion, a partir del tamano de los ficheros y sin contar text encoder ni VAE: en torno a 12 GB para nvfp4, 19-20 GB para int8 convrot, 20-22 GB para fp8 y 38-40 GB para bf16.
-- VRAM adicional necesaria para el text encoder Qwen3-VL 32B y los VAE; la informacion disponible no especifica el consumo exacto de estos componentes.
-- GPU recomendadas segun el propio autor: NVIDIA Blackwell (RTX 50, RTX PRO 6000, DGX Spark) para nvfp4; NVIDIA Ada y posteriores (RTX 40) para fp8; cualquier GPU NVIDIA reciente para int8 convrot.
-- Cabe en GPU de consumo: si, con la variante nvfp4 en tarjetas Blackwell con 12 GB o mas, y con int8 convrot o fp8 en GPUs de 20-24 GB como la RTX 4090.
-- Opciones de despliegue: ComfyUI 0.36.0 o superior con la plantilla "FastVideo FastH3: Text to Video". La informacion disponible no menciona soporte para vLLM, llama.cpp, Ollama ni TGI, lo cual es coherente con un modelo de difusion.
-- Configuracion de muestreo obligatoria: 8 pasos, `res_multistep`, scheduler `simple`, nodo `MiniMaxH3SigmaShift` a 10 para video y 3 para audio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para el UNET de difusion segun formato: NVFP4 11,9 GB, FP8 19,7 GB, INT8 convrot 18,9 GB, BF16 37,5 GB. A esto hay que sumar el text encoder Qwen3-VL de 32B (BF16, INT8 convrot o NVFP4 AWQ) y los VAE de video y audio, por lo que el consumo total supera ampliamente el tamano del UNET.
+- GPU recomendadas por formato segun el autor: NVFP4 para NVIDIA Blackwell (RTX 50, RTX PRO 6000, DGX Spark); FP8 para NVIDIA Ada y posteriores (RTX 40); INT8 convrot para cualquier GPU NVIDIA reciente; BF16 como referencia de calidad o para conversion.
+- Cabe en GPU de consumo: si, en la variante NVFP4 sobre RTX 50 y en la variante FP8 sobre RTX 40, siempre que se anada la VRAM del text encoder y los VAE o se descarguen a otro dispositivo.
+- Opciones de despliegue: ComfyUI 0.36.0 o superior con la plantilla "FastVideo FastH3: Text to Video"; nodo ComfyUI-Nuva para ejecucion remota; API alojada de NuvaLab. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de este tipo.
+- Latencia y throughput estimados: no disponibles. El autor solo indica que es mas rapido que FastH3 V2 y que muestrea en 8 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relacion | Bloques / pasos | Tamano de pesos | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FastVideo FastH3 Trim Comfy (este) | Reempaquetado para ComfyUI | 42 bloques, 8 pasos | 11,9-37,5 GB segun cuantizacion | minimax-h3-community-license-agreement | Hugging Face, uso via ComfyUI |
-| FastVideo/FastVideo-FastH3-Trim-8-Step | Modelo original del que deriva este repo | 42 bloques, 8 pasos | no disponible | no disponible en la informacion | Hugging Face |
-| MiniMaxAI/MiniMax-H3 | Modelo base | 50 bloques | 4,2x mayor que la version Trim | minimax-h3-community-license-agreement | Hugging Face |
-| FastVideo/FastVideo-FastH3-Comfy | Reempaquetado de otra variante FastH3 | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| FastVideo-FastH3-Trim-Comfy | 42 bloques, repo de 190,9 GB, UNET de 11,9 a 37,5 GB | no disponible | 8 pasos, 4,2x menor que H3 base | minimax-h3-community-license-agreement | Hugging Face, ComfyUI |
+| MiniMaxAI/MiniMax-H3 (base) | 50 bloques, mayor tamano | no disponible | referencia de calidad | minimax-h3-community-license-agreement | Hugging Face |
+| FastVideo/FastVideo-FastH3-Trim-8-Step | misma arquitectura podada, sin reempaquetar para ComfyUI | no disponible | mas lento que Trim-Comfy segun el autor | minimax-h3-community-license-agreement | Hugging Face |
+| FastH3 V2 | no disponible | no disponible | mas lento que Trim segun el autor | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado (benchmarks) entre estas variantes en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar calidad objetiva entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- La poda de 50 a 42 bloques y la reduccion del acondicionamiento temporal a rango 16 implican una perdida de capacidad respecto a MiniMax-H3 base; el propio autor la describe como variante experimental.
-- Los parametros de muestreo no son libres: usar un numero de pasos o un sigma shift distinto del indicado puede degradar notablemente la calidad de salida.
-- Riesgo de alucinacion visual y de artefactos temporales inherente a los modelos de difusion de video; no hay metricas publicadas en la informacion disponible que cuantifiquen este extremo.
-- La licencia es `minimax-h3-community-license-agreement`, no una licencia de codigo abierto estandar. Es imprescindible revisar el texto completo antes de cualquier uso comercial.
-- No se especifican los idiomas soportados ni el comportamiento del modelo con prompts en castellano.
-- El repositorio completo ocupa 190,9 GB, por lo que conviene descargar unicamente los ficheros necesarios.
-- El modelo esta creado en fecha 2026-10-06 segun los metadatos de Hugging Face, con solo 33 descargas y 2 likes, lo que indica una adopcion muy temprana y una comunidad de validacion practicamente inexistente.
-- No se documentan sesgos conocidos, limites de contexto ni requisitos de VRAM exactos para el conjunto text encoder + VAE + difusion.
-- Requiere ComfyUI 0.36.0 o superior; versiones anteriores pueden no reconocer los nodos ni el formato de los ficheros.
+- Modelo experimental y podado: la reduccion de 50 a 42 bloques y el condicionamiento de timestep de rango 16 pueden degradar la fidelidad respecto al H3 base; el autor no publica metricas de calidad.
+- Licencia "minimax-h3-community-license-agreement": es una licencia comunitaria con condiciones especificas; debe revisarse el texto completo antes de cualquier uso comercial.
+- Requiere un ecosistema completo (text encoder Qwen3-VL 32B, VAE de video y VAE de audio) ademas del UNET; el repo de 190,9 GB refleja esa dependencia y no es un modelo autonomo.
+- Dependencia de ComfyUI 0.36.0 o superior y de ajustes de sampler concretos (8 pasos, `res_multistep`, `simple`, `MiniMaxH3SigmaShift` 10/3); cambiar estos parametros puede producir resultados degradados.
+- Los formatos cuantizados (NVFP4, FP8, INT8 convrot) estan atados a generaciones concretas de GPU NVIDIA; no hay soporte documentado para AMD, Apple Silicon ni CPU.
+- No se documentan sesgos, idiomas soportados ni riesgo de alucinacion visual; al ser un modelo de difusion, la "alucinacion" se manifiesta como artefactos o incoherencias en video y audio.
+- La mencion al nodo ComfyUI-Nuva y a la API de NuvaLab es contenido promocional de terceros incluido en la model card; no forma parte del modelo ni esta avalado por el autor del checkpoint.
+- No hay informacion sobre limites de duracion, resolucion o relacion de aspecto de los clips generados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/FastVideo/FastVideo-FastH3-Trim-Comfy
-- Modelo del que deriva: https://huggingface.co/FastVideo/FastVideo-FastH3-Trim-8-Step
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Texto de la licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Guia de entrenamiento de LoRA FastH3 8-Step V2: https://www.runcomfy.com/trainer/ai-toolkit/fasth3-8-step-v2-lora-training-guide
-- Lista awesome-minimax-H3 (incluye referencia a la destilacion DMD2 de FastH3): https://github.com/wildminder/awesome-minimax-H3/blob/main/README.md
-- Lista awesome-minimax-h3-integration (integraciones, incluido Comfy-Org): https://github.com/MiniMax-AI/awesome-minimax-h3-integration
-- Plantilla ComfyUI FastVideo FastH3: Image to Video: https://comfy.org/workflows/templates_liveportrat.app-b6c2a0bf375b/
-- Workflow Product Scene Transformation (usa FastVideo FastH3): https://comfy.org/workflows/templates_product_scene_transformation-d686f64879fb/
+- Modelo base de la poda: https://huggingface.co/FastVideo/FastVideo-FastH3-Trim-8-Step
+- Modelo original: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Nodo ComfyUI-Nuva (terceros): https://github.com/Nuva-Lab/ComfyUI-Nuva
+- Servicio NuvaLab (terceros): https://nuvalab.ai
+- Panel de claves NuvaLab (terceros): https://platform.nuvalab.ai/dashboard/keys

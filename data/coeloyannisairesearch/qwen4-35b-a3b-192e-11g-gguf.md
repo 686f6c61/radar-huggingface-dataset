@@ -1,97 +1,96 @@
 # Coeloyannisairesearch/Qwen4-35B-A3B-192E-11G-GGUF
 
 ## Resumen
+Qwen4-35B-A3B-192E-11G-GGUF es una derivación cuantizada en formato GGUF del modelo Qwen4-35B-A3B, publicada por el usuario Coeloyannisairesearch. Se trata de una modificación del modelo base en la que se retienen 192 de los 256 expertos enrutados originales, junto con la capa de borrador MTP (multi-token prediction) integrada, todo empaquetado en un único archivo GGUF de 20,9 GB.
 
-Qwen4-35B-A3B-192E-11G-GGUF es una derivación cuantizada y modificada del modelo Qwen4-35B-A3B, publicada por el usuario Coeloyannisairesearch. Se trata de un archivo GGUF único pensado para su ejecución en llama.cpp, que conserva 192 de los 256 expertos enrutados del modelo base y mantiene la capa borrador MTP (multi-token prediction) integrada. Su principal atractivo es el bajo consumo de memoria: unos 11.030 MiB en pico con una ventana de contexto de 65.536 tokens y caché KV en q8_0, manteniendo la tabla de embeddings por capa (PLE) en CPU.
+El interés principal de esta variante reside en su optimización extrema para inferencia local: según la model card, alcanza un pico de memoria total de 11.030 MiB (10,8 GiB) con una ventana de contexto de 65.536 tokens usando caché KV en `q8_0` y manteniendo la tabla de embeddings por capa (`per_layer_token_embd`) en CPU. Esto permite ejecutar un modelo MoE de gran tamaño en hardware de consumo, como un Apple Silicon de 24 GB.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 48.116.926.336 parámetros totales según los metadatos del Hub, aunque el nombre comercial indica 35B totales y 3B activos, con 192 expertos enrutados en esta variante. Está publicado bajo licencia Apache-2.0 y orientado a generación de texto conversacional y razonamiento, con soporte multilingüe.
-
-La relevancia de esta ficha radica en que permite ejecutar un MoE de gran tamaño en hardware de consumo (Apple Silicon de 24 GB en las pruebas del autor) con velocidades de 40,9 tok/s a 8k de contexto y 39,1 tok/s a 32k. No obstante, es una publicación con cero descargas y un único like en el momento de la consulta, y las capacidades de visión y decodificación especulativa no han sido verificadas por el autor.
+El modelo está orientado a generación de texto conversacional y razonamiento, con soporte multilingüe declarado, y se distribuye bajo licencia Apache-2.0. Su relevancia actual radica en demostrar que es posible comprimir y podar modelos MoE de frontera para llevarlos a equipos personales sin renunciar por completo a la ventana de contexto larga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con capa MTP y tabla PLE por capa |
-| Parametros totales | 48.116.926.336 (metadatos Hub); nombre comercial 35B |
-| Parametros activos | 3B (según nombre del modelo) |
-| Longitud de contexto | 65.536 tokens (probado con caché KV q8_0) |
-| Tipos de cuantizacion | GGUF (variante 192E-11G; no se detalla el tipo exacto de quant, aparentemente ~1 bit por peso en el archivo de 20,9 GB) |
+| Arquitectura | Transformer MoE (Mixture of Experts) con 192 de 256 expertos enrutados retenidos y capa MTP integrada |
+| Parametros totales | 48.116.926.336 (según metadatos del Hub) |
+| Parametros activos | 3B (según la nomenclatura A3B del modelo base; no confirmado en la información disponible) |
+| Longitud de contexto | 65.536 tokens (medido con caché KV `q8_0`) |
+| Tipos de cuantizacion | GGUF (archivo único `Qwen4-35B-A3B-192E-11G-YC.gguf`, 20,9 GB); se menciona también `UD-IQ1_S` como comparación |
 | Idiomas soportados | Inglés y multilingüe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivo único `Qwen4-35B-A3B-192E-11G-YC.gguf`, 20.934.201.248 bytes) |
+| Formato de pesos | GGUF (912 tensores en un único archivo, incluye tabla PLE y capa MTP) |
 
 ## Arquitectura y entrenamiento
+El modelo es una derivación cuantizada y podada del Qwen4-35B-A3B original. La arquitectura subyacente es un transformer de tipo Mixture of Experts con 256 expertos enrutados en el modelo base, de los cuales esta versión conserva 192. Adicionalmente, el archivo GGUF incluye la capa de borrador MTP (multi-token prediction), que permite decodificación especulativa, y la tabla de embeddings por capa (`per_layer_token_embd` / PLE), que puede mantenerse en CPU para ahorrar VRAM.
 
-El modelo es una derivación del Qwen4-35B-A3B, un transformer de mezcla de expertos con 256 expertos enrutados en el original, de los cuales esta variante conserva 192. Incluye una capa borrador MTP (multi-token prediction) integrada en el mismo archivo GGUF, lo que en teoría permite decodificación especulativa, aunque el autor indica que no la ha evaluado en esta build. También incorpora una tabla de embeddings por capa (PLE / n-gram) que puede mantenerse en CPU para liberar VRAM.
+No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la información proporcionada. La model card únicamente documenta el proceso de modificación y empaquetado: la combinación del núcleo modificado de 192 expertos con el tensor de embeddings por capa sin modificar procedente de `unsloth/Qwen4-35B-A3B-GGUF`, ambos bajo Apache-2.0.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO en el modelo base. La model card no detalla el proceso de entrenamiento del original ni el de esta derivación; únicamente se indica que los pesos modificados combinan el núcleo de 192 expertos con el tensor PLE sin modificar procedente de `unsloth/Qwen4-35B-A3B-GGUF`. No se documentan innovaciones técnicas adicionales más allá de la mencionada capa MTP y la PLE.
+La innovación técnica destacable es el empaquetado en un único archivo GGUF sin necesidad de shard `-00002` ni flag `--ple`, junto con la posibilidad de offload de la tabla PLE a CPU, lo que reduce significativamente el uso de VRAM. También se documenta el uso de decodificación especulativa mediante la capa MTP integrada, con una mejora de aproximadamente el 16% en velocidad de generación a cambio de unos 638 MiB adicionales de memoria.
 
 ## Capacidades
-
-- Generación de texto conversacional y razonamiento en modo thinking (con etiquetas think) y no-thinking, controlable mediante `--reasoning on/off` y `--reasoning-budget`.
-- Razonamiento multi-paso y tareas de codificación, con benchmarks propios de HumanEval+ y pruebas de coding hard.
-- Soporte de tool calling y function calling, evaluado con BFCL (Berkeley Function Calling Leaderboard) en modo paralelo no-live.
-- Capacidades multilingües (inglés y multilingüe según los tags).
-- Decodificación especulativa mediante la capa MTP integrada (no benchmarkeada en esta build).
-- Visión: el autor menciona que existen archivos `mmproj` upstream para la arquitectura base, pero no se ha probado la entrada de imágenes en esta compilación.
+- Generación de texto conversacional con soporte de modo de razonamiento (thinking) configurable mediante `--reasoning on/off` y `--reasoning-budget`.
+- Razonamiento multi-paso con presupuesto de tokens de pensamiento ajustable.
+- Soporte de tool calling y function calling (se mencionan benchmarks BFCL y una prueba de "tool screen").
+- Capacidades multilingües declaradas (inglés y multilingüe).
+- Decodificación especulativa mediante capa MTP integrada.
+- Capacidad de visión potencial: existen archivos `mmproj` upstream para la arquitectura base, aunque la entrada de imagen no ha sido evaluada en esta build.
+- Compatible con endpoints (`endpoints_compatible` en los tags del Hub).
 
 ## Casos de uso
-
-- Asistente de código en local: con 65.536 tokens de contexto y soporte de tool calling, se puede integrar en un IDE o CLI para autocompletado, refactorización y generación de tests, ejecutándose en un Apple Silicon de 24 GB con ~40 tok/s.
-- Atención al cliente automatizada: la ventana de contexto larga permite gestionar conversaciones multi-turno con historial extenso sin truncar, y el modo no-thinking reduce latencia para respuestas simples.
-- Agente autónomo con llamadas a herramientas: el soporte BFCL paralelo (340,0 de media en dos semillas) lo hace adecuado para pipelines de agentes que encadenan varias funciones en paralelo.
-- Razonamiento matemático y analítico: el modo thinking con presupuesto de razonamiento configurable permite tareas de varios pasos, aunque el rendimiento en MMLU-Pro (44 sobre 60) es moderado.
-- Procesamiento de documentos largos: con 65k de contexto se pueden resumir o extraer información de contratos, informes o transcripciones extensas en una sola pasada.
-- Despliegue en estaciones de trabajo sin GPU dedicada: al mantener la PLE en CPU y usar mmap, el modelo cabe en equipos con 24 GB de RAM unificada, lo que facilita prototipado y demos locales.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para estudiar el impacto de recortar expertos (192 frente a 256) en calidad y memoria.
+- Asistente conversacional local en equipos de consumo: el modelo cabe en un Apple Silicon de 24 GB con 65.536 tokens de contexto, lo que permite mantener conversaciones largas con historial extenso sin depender de la nube.
+- Generación de código asistida en IDE local: el soporte de tool calling y el modo de razonamiento con presupuesto configurable permiten integrarlo en flujos de autocompletado y refactorización, ajustando el esfuerzo de pensamiento según la tarea.
+- Agentes autónomos multi-paso: la ventana de 65k tokens y el soporte de function calling lo hacen adecuado para tareas que requieren mantener estado y llamar a herramientas externas durante varias iteraciones.
+- Procesamiento de documentos largos: con 65.536 tokens de contexto se pueden analizar contratos, informes o artículos extensos en una sola pasada, manteniendo la tabla PLE en CPU para no agotar la VRAM.
+- Servidor de inferencia privado para desarrollo: mediante `llama-server` con `--jinja` y modo de razonamiento, se puede desplegar una API compatible con endpoints en hardware local para prototipado sin costes de API externa.
+- Evaluación y benchmarking de técnicas de poda MoE: al ser una derivación con 192 de 256 expertos, sirve como caso de estudio reproducible para investigar el impacto de la poda de expertos en calidad y velocidad.
+- Traducción y generación multilingüe: el soporte multilingüe declarado permite tareas de traducción y generación en varios idiomas, aunque sin benchmarks específicos publicados en la información disponible.
 
 ## Benchmarks y rendimiento
+Los datos disponibles provienen de mediciones locales del autor con `llama.cpp b13002` en Apple Silicon (24 GB), con modo de razonamiento activado (`--reasoning-budget 2048`), caché KV `q8_0`, `-ot per_layer_token_embd=CPU`, muestreo con semilla (`temperature 1.0`, `top_p 0.95`, `top_k 20`, `min_p 0`, sin penalizaciones), límite de respuesta de 8.192 tokens y contexto de 32.768 tokens para precisión; memoria y velocidad medidas a 65.536 tokens.
 
-Los datos provienen de la model card del autor, ejecutados con llama.cpp b13002 en Apple Silicon de 24 GB, thinking on con presupuesto 2048, caché KV q8_0, PLE en CPU, muestreo con semilla y contexto de 32.768 tokens para precisión y 65.536 para memoria y velocidad.
+| Metrica | Valor |
+|---|---|
+| Memoria pico @ 65k (archivo único, PLE en CPU) | 11.030 MiB (10,8 GiB) |
+| Velocidad de generación (8k / 32k) | 40,9 / 39,1 tok/s |
+| Memoria pico (split de 2 partes) | 10.999 MiB |
+| Velocidad (split de 2 partes) | 41,1 / 39,3 tok/s |
+| Hard coding A (dos semillas) | 43/80 y 29/80 intentos |
+| BFCL non-live parallel | 341 / 339 |
+| Decodificación especulativa MTP | ~16% más rápida, +638 MiB, 34/80 vs 43/80 (diferencia no estadísticamente separada) |
 
-| Modelo | Memoria pico @65k | Velocidad (8k / 32k) | Tool screen (150) | BFCL paralelo no-live (400, 2 semillas) | HumanEval+ (164) | Coding hard A (40) | Coding hard B (80) | MMLU-Pro (60) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B-192E-11G (este repo) | 11.030 MiB | 40,9 / 39,1 tok/s | 114 | 340,0 (media) | 141 | 21 | 38 | 44 |
-| Unsloth UD-IQ1_S (256E) | 11.213 MiB | 44,3 / 42,5 tok/s | 106 | 338,5 (media) | 134 | 13 | 35 | 49 |
-| Jakevin 192E (@7e63d13) | 10.145 MiB | 43,5 / 41,4 tok/s | 80 | no disponible | 48/60 (slice) | no disponible | no disponible | no disponible |
-| Unsloth UD-IQ1_M (referencia >12 GiB) | 12.267 MiB | 44,4 / 42,7 tok/s | 111 | 342,0 (media) | 53/60 (slice) | 19 | no disponible | 50 |
-| Qwen3.5-9B (denso, referencia) | 11.170 MiB | ≈12 tok/s | 121 | 358 (1 semilla) | no disponible | 10 | no disponible | no disponible |
-
-El autor señala que este modelo está a la par de UD-IQ1_S en BFCL paralelo de dos semillas (340,0 frente a 338,5, IC 95% [−9, +12]) y en la prueba de coding hard B emparejada.
+La model card menciona también una prueba de "tool screen" con 150 casos y una ejecución, y comparaciones con `UD-IQ1_S` (43/80 vs 29/80 en hard coding A), pero los datos completos de esas tablas no están íntegramente disponibles en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: 11.030 MiB en pico con contexto de 65.536 y caché KV q8_0, manteniendo la PLE en CPU (0 VRAM para esa tabla).
-- GPU recomendadas: el autor verificó en Apple Silicon con Metal (24 GB); no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en equipos con 24 GB de memoria unificada (Apple Silicon) según las pruebas del autor; no hay datos para RTX 4090 (24 GB) ni GPUs inferiores.
-- Opciones de despliegue: llama.cpp b13002 o superior (llama-server, llama-cli), con soporte de Qwen4 MoE; no se mencionan vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput: 40,9 tok/s a 8k y 39,1 tok/s a 32k en Apple Silicon de 24 GB; 7,5 s por caso en la prueba de tool screen.
+- VRAM estimada: 11.030 MiB (10,8 GiB) de memoria total pico con contexto de 65.536 tokens, caché KV `q8_0` y tabla PLE en CPU. Con la tabla PLE en GPU el consumo sería mayor.
+- GPU recomendadas: el autor ha verificado el funcionamiento en Apple Silicon de 24 GB con Metal. No se han documentado mediciones en GPU NVIDIA o AMD en la información disponible.
+- Cabe en GPU de consumo: sí, en Apple Silicon de 24 GB (verificado). Para GPUs NVIDIA de consumo (RTX 4090 de 24 GB, por ejemplo) no hay datos publicados en la información disponible.
+- Opciones de despliegue: `llama.cpp` versión b13002 o superior (requerido para soporte Qwen4 MoE), con `llama-server` y `llama-cli`. Se menciona compatibilidad con endpoints. No se documenta soporte para vLLM, Ollama o TGI en la información disponible.
+- Latencia y throughput: 40,9 tok/s a 8k de contexto y 39,1 tok/s a 32k en Apple Silicon de 24 GB con Metal. La decodificación especulativa MTP ofrece aproximadamente un 16% más de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Memoria @65k | BFCL paralelo | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Qwen4-35B-A3B-192E-11G (este repo) | 48,1B totales / 3B activos (192E) | 65.536 | 11.030 MiB | 340,0 | Apache-2.0 | GGUF en HF |
-| Unsloth UD-IQ1_S (256E) | 35B / 3B activos (256E) | no disponible | 11.213 MiB | 338,5 | Apache-2.0 | GGUF en HF |
-| Jakevin 192E | 35B / 3B activos (192E) | no disponible | 10.145 MiB | no disponible | Apache-2.0 | GGUF en HF |
-| Qwen3.5-9B (denso) | 9B | no disponible | 11.170 MiB | 358 (1 semilla) | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-192E-11G-GGUF (este) | 48,1B totales (192/256 expertos) | 65.536 | Apache-2.0 | GGUF, archivo único | Pico de 11.030 MiB @ 65k, 40,9/39,1 tok/s |
+| Qwen/Qwen4-35B-A3B (base) | 48,1B totales (256 expertos) | No disponible en la información | Apache-2.0 | Pesos originales | Modelo base sin poda; mayor tamaño y consumo |
+| unsloth/Qwen4-35B-A3B-GGUF | No disponible | No disponible | Apache-2.0 | GGUF | Fuente del tensor PLE sin modificar usado en esta derivación |
+| UD-IQ1_S (mencionado) | No disponible | No disponible | No disponible | GGUF | Comparado en hard coding A: 29/80 vs 43/80 |
+
+No se dispone de datos suficientes para comparar con modelos de otras familias (Llama, Mistral, DeepSeek) en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo derivado y modificado: recorta 64 de los 256 expertos del original, lo que puede degradar calidad en dominios poco representados; el MMLU-Pro de 44 frente a 50 del UD-IQ1_M sugiere cierta pérdida.
-- Publicación con cero descargas y un solo like: no hay validación comunitaria ni auditoría independiente de los pesos.
-- La decodificación especulativa con MTP y la entrada de visión no han sido benchmarkeadas en esta build; su funcionamiento no está garantizado.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Limitaciones de idioma: los tags indican inglés y multilingüe, pero no se detalla la cobertura real por idioma ni la calidad en castellano.
-- Licencia Apache-2.0 permite uso comercial, pero el autor incluye un aviso de derivación (§4(b)) que obliga a mantener las atribuciones correspondientes.
-- Requiere llama.cpp b13002 o superior; versiones anteriores no cargarán el archivo.
-- El tamaño del repo (20,9 GB) y el formato GGUF único limitan su uso en pipelines que esperan safetensors.
+- La poda de 256 a 192 expertos puede degradar la calidad respecto al modelo base; no se publican comparativas de calidad frente al Qwen4-35B-A3B completo en la información disponible.
+- La decodificación especulativa MTP mostró una diferencia de precisión (34/80 vs 43/80) que el autor califica como no estadísticamente separada, pero que indica cierta variabilidad.
+- La entrada de imagen (`--mmproj`) no ha sido evaluada en esta build, por lo que las capacidades de visión no están verificadas.
+- Los benchmarks se han ejecutado en un único entorno (Apple Silicon, `llama.cpp b13002`) con un harness concreto; la generalización a otras plataformas no está documentada.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad o tasas de alucinación en la información disponible.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y aviso de cambios (sección 4(b) aplicada a la derivación). Es necesario conservar los avisos de licencia del modelo base y de la fuente del tensor PLE.
+- El modelo requiere `llama.cpp b13002` o superior; versiones anteriores pueden no cargar correctamente la arquitectura Qwen4 MoE.
+- La model card advierte de que los valores por defecto de `llama-server` difieren de los recomendados por el autor si no se pasan explícitamente los parámetros de muestreo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Coeloyannisairesearch/Qwen4-35B-A3B-192E-11G-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de referencia del tensor PLE: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Fuente del tensor PLE: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp (referencia al motor b13002 mencionado en la model card)

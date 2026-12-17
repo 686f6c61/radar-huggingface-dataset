@@ -2,90 +2,113 @@
 
 ## Resumen
 
-`mohinska/mmcqa-lora_rag_grpo_r16_n4000` es un adaptador LoRA publicado en Hugging Face por el usuario mohinska, construido sobre el modelo base multimodal Qwen/Qwen3-VL-4B-Instruct. El nombre del repositorio sugiere un ajuste fino orientado a tareas de question answering multimodal (MMCQA) combinando recuperacion aumentada (RAG) y optimizacion con GRPO (Group Relative Policy Optimization), con rango de LoRA 16 y un conjunto de entrenamiento de aproximadamente 4000 muestras. No obstante, la model card no confirma ninguno de estos extremos: es la plantilla por defecto de Hugging Face sin rellenar.
+`mmcqa-lora_rag_grpo_r16_n4000` es un adaptador LoRA (PEFT) sobre el modelo multimodal `Qwen/Qwen3-VL-4B-Instruct`, desarrollado por el usuario mohinska como proyecto del curso "Artificial Intelligence" de la UCU. Su proposito es responder preguntas culturales sobre imagenes (platos, indumentaria, monumentos, costumbres de Oriente Medio y el norte de Africa) con respuestas breves de una o dos frases, imitando el estilo de las respuestas de referencia del dataset MMCultureQA.
 
-El interes tecnico del artefacto reside en el modelo base: Qwen3-VL-4B-Instruct es un transformer multimodal de aproximadamente 4000 millones de parametros de la familia Qwen3-VL, capaz de procesar imagen y texto. El adaptador, de apenas 0,1 GB, modifica ese comportamiento mediante PEFT para una tarea concreta, lo que permite desplegarlo sobre el modelo base sin duplicar los pesos completos.
+El adaptador parte de otro adaptador (`mmcqa-lora_rag_r16_n4000`) que incorpora recuperacion aumentada (RAG) sobre un indice de imagenes SigLIP 2, y se refina con GRPO usando BERTScore F1 frente a la respuesta dorada como recompensa. Fue creado para la tarea Textual VQA del track en ingles de SemEval-2027 Task 6.
 
-La relevancia es limitada y experimental: cero descargas, cero likes, licencia no declarada y ausencia total de documentacion sobre datos, hiperparametros o evaluacion. Debe tratarse como un checkpoint de investigacion no validado, no como un modelo listo para produccion.
+Su relevancia es principalmente metodologica y documental: el propio autor indica que no supera a su punto de partida (0,8627 frente a 0,8611 en dev, diferencia dentro del ruido estadistico) y lo publica como registro del experimento. El adaptador ocupa unos 0,1 GB y requiere el modelo base de 4.000 millones de parametros para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Qwen3-VL-4B-Instruct |
-| Parametros totales | No disponible para el adaptador; el modelo base tiene aproximadamente 4B |
+| Arquitectura | LoRA (PEFT) sobre transformer multimodal Qwen3-VL-4B-Instruct |
+| Parametros totales | No disponible (adaptador LoRA de rango 16; el modelo base tiene 4.000 millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en el adaptador; heredada del modelo base Qwen3-VL-4B-Instruct (no confirmada en la informacion proporcionada) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA | 16 (inferido del nombre del repositorio, no confirmado en la model card) |
-| Tamano del repositorio | 0,1 GB |
-| Version de PEFT | 0.22.0 |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el ejemplo de uso emplea float16) |
+| Idiomas soportados | Ingles |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | safetensors (adaptador PEFT, no es un modelo fusionado) |
+
+Configuracion LoRA declarada por el autor:
+
+| Ajuste LoRA | Valor |
+|---|---|
+| Rango / alpha / dropout | 16 / 32 / 0,05 |
+| Modulos objetivo | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Punto de partida | `mmcqa-lora_rag_r16_n4000` (entrenable, mismo rango) |
+| Tasa de aprendizaje | 2e-5 |
+| Tamano de grupo / preguntas por paso | 8 respuestas (temperatura 1,0) / 4 preguntas |
+| Recompensa | BERTScore F1 de la respuesta frente a la dorada; ventaja = (recompensa - media del grupo) / max(desviacion tipica del grupo, 0,02) |
+| Pasos | 105 de 150 planificados (detenido por limite de 4 horas, unos 2,3 minutos por paso en una T4) |
+| Checkpoint | El mejor sobre 150 preguntas de train reservadas (paso 40: F1 reservado 0,8557 -> 0,8607) |
+| Semilla | 0 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo. Se aplica sobre Qwen3-VL-4B-Instruct, un transformer multimodal (vision-lenguaje) de la familia Qwen3-VL, y modifica un subconjunto de sus matrices mediante descomposiciones de bajo rango. El nombre del repositorio sugiere rango 16 y un dataset de unas 4000 muestras, pero la model card no aporta confirmacion, ni detalla que modulos se adaptaron (q_proj, v_proj, capas del proyector visual, etc.).
+El adaptador se monta sobre `Qwen/Qwen3-VL-4B-Instruct`, un modelo de lenguaje y vision de 4.000 millones de parametros. El entrenamiento se realizo con GRPO (group-relative policy gradient) sin modelo de valor ni modelo de referencia: en cada paso, para cada una de las 4 preguntas de train no vistas, el modelo muestreo 8 respuestas, cada una puntuada con BERTScore F1 frente a la respuesta dorada; las respuestas por encima de la media del grupo se hicieron mas probables y las de debajo, menos.
 
-El nombre tambien apunta a un pipeline de entrenamiento en dos fases: recuperacion aumentada (RAG) sobre un corpus de question answering multimodal (MMCQA) y optimizacion con GRPO, un algoritmo de RL sin critico que compara recompensas relativas dentro de un grupo de respuestas generadas. Sin embargo, no se documentan el dataset, la funcion de recompensa, el numero de tokens de entrenamiento, la composicion de datos, ni si hubo etapas de SFT previas o DPO. Tampoco se especifican hiperparametros como learning rate, batch size, precision (fp16/bf16) o duracion del entrenamiento. Toda esta seccion debe considerarse no verificada.
+Los datos provienen del split de entrenamiento de `QCRI/MMCQA-SemEval27` (imagen, pregunta y respuesta dorada; licencia CC BY-NC), con el prompt `rag_v1`, que requiere un indice de imagenes SigLIP 2 del split de train. Se reservaron 150 filas de train para elegir el checkpoint, que fue el del paso 40; los pasos posteriores no mejoraron el resultado. Las respuestas doradas se usaron unicamente para calcular la recompensa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional, heredados del modelo base Qwen3-VL-4B-Instruct.
-- Procesamiento multimodal de imagen y texto (el modelo base es vision-lenguaje); el adaptador podria especializar este comportamiento en tareas de QA sobre imagenes, segun sugiere el nombre, aunque no esta documentado.
-- Posible soporte de tool calling y function calling heredado del modelo base; no confirmado para el adaptador.
-- Posible razonamiento multi-paso y comportamiento agentico por la etapa de GRPO indicada en el nombre; no verificado.
-- Capacidades multilingues: no disponibles para el adaptador; dependen del modelo base.
-- No se documentan modos especiales (thinking mode, audio, etc.) para este adaptador.
+- Respuesta a preguntas visuales (VQA) sobre una imagen: platos, indumentaria, monumentos y costumbres, principalmente de Oriente Medio y el norte de Africa.
+- Generacion de respuestas breves de una o dos frases (unas 20-30 palabras), en el estilo de las respuestas doradas de MMCultureQA.
+- Integracion con recuperacion aumentada mediante el prompt `rag_v1` y el indice de imagenes SigLIP 2 del proyecto.
+- Procesamiento de imagen y texto en un unico paso (pipeline `image-text-to-text`).
+- Decodificacion voraz (greedy) recomendada por el autor.
+- No dispone de modo de razonamiento explicito, tool calling, soporte de agentes ni capacidades de audio documentadas.
+- Soporte multilingue limitado al ingles.
 
 ## Casos de uso
 
-- Investigacion sobre RL aplicado a QA multimodal: el adaptador sirve como punto de partida reproducible para estudiar el efecto de GRPO con recompensas relativas en tareas de question answering sobre imagenes, cargandolo sobre Qwen3-VL-4B-Instruct.
-- Experimentos de RAG multimodal: el nombre sugiere un pipeline de recuperacion aumentada; puede usarse para probar como un adaptador LoRA especializa al modelo base en responder preguntas a partir de contexto recuperado (documentos escaneados, capturas, diagramas).
-- Prototipado rapido en entornos con VRAM limitada: al ser un adaptador de 0,1 GB, se puede cargar y descargar sobre el modelo base cuantizado en una sola GPU consumer para pruebas de concepto.
-- Fine-tuning comparativo: util como referencia para comparar estrategias de adaptacion (LoRA r16 frente a otros rangos o metodos) sobre el mismo modelo base multimodal.
-- Evaluacion de robustez de adaptadores no documentados: sirve para medir cuanto degrada o mejora un LoRA sin model card frente al modelo base en benchmarks estandar de VQA.
-- Docencia y formacion: ejemplo practico de como se estructura un repositorio PEFT (adapter_config.json, adapter_model.safetensors) y de los riesgos de publicar sin documentacion.
+- Evaluacion academica de tecnicas de RL sobre adaptadores LoRA: el adaptador sirve como referencia reproducible de un pipeline GRPO con recompensa BERTScore sobre un VLM, documentado paso a paso.
+- Investigacion en VQA cultural: permite reproducir la linea base del track en ingles de SemEval-2027 Task 6 (Textual VQA) y comparar variantes de recuperacion y ajuste.
+- Prototipado de asistentes de identificacion cultural sobre imagenes: por ejemplo, dado un plato o una prenda, devolver una descripcion breve de su origen o significado, siempre con revision humana.
+- Generacion de respuestas cortas para anotacion asistida: el estilo conciso (20-30 palabras) encaja en tareas de etiquetado donde se necesita una respuesta de referencia rapida de revisar.
+- Estudio de metodos de recompensa en modelos de vision-lenguaje: permite analizar como BERTScore F1 guia el ajuste fino de un VLM de 4.000 millones de parametros.
+- Docencia en cursos de IA: ejemplo practico de PEFT, GRPO y evaluacion con BERTScore sobre un dataset multimodal real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion con el scorer oficial (BERTScore F1 con mmBERT-base), split `dev`, subconjunto de 200 elementos (`n=200, seed=0`), decodificacion voraz, float16 y prompt `rag_v1`:
+
+| Sistema | BERTScore F1 | BLEU | ROUGE-L |
+|---|---:|---:|---:|
+| Este adaptador | 0,8627 | 33,25 | 0,514 |
+| Su punto de partida, `mmcqa-lora_rag_r16_n4000` | 0,8611 | 33,24 | 0,516 |
+| LoRA sin recuperacion, 4.000 filas (`mmcqa-lora_r16_n4000`), `gold_style_v1` | 0,8571 | 32,05 | 0,503 |
+| Qwen3-VL-4B-Instruct, `gold_style_v1` (sin adaptador) | 0,7914 | 16,63 | 0,323 |
+| Linea base de los organizadores, Qwen2.5-Omni-3B 4-bit (n=1000) | 0,7396 | 9,67 | 0,251 |
+
+En devtest (1.000 elementos, evaluados por los organizadores en EvalAI): BERTScore F1 0,8592, BLEU 32,47 y ROUGE-L 0,516, frente a 0,8594, 32,26 y 0,517 de su punto de partida. El autor advierte que el subconjunto de 200 elementos tiene un margen de unos +-0,005 y que la diferencia frente al punto de partida no es significativa (+0,0016, intervalo de confianza pareado al 95 % de -0,003 a +0,006; 95 preguntas mejores, 74 peores y 31 iguales).
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,1 GB; el coste real lo determina el modelo base Qwen3-VL-4B-Instruct.
-- VRAM estimada para el modelo base en bf16: aproximadamente 8-9 GB solo para pesos, mas memoria para el proyector visual, cache KV y activaciones; en la practica, 16-24 GB para inferencia comoda con contexto moderado.
-- Cuantizacion a 8 bits: alrededor de 5-6 GB de pesos; a 4 bits: alrededor de 3-4 GB, lo que permite ejecucion en GPUs consumer de 8-12 GB (RTX 3060, 4060 Ti, 4070) con contexto limitado.
-- GPUs recomendadas: A100 40/80 GB, H100 para servicio de alta concurrencia; RTX 4090 (24 GB) para desarrollo e inferencia local sin cuantizar.
-- Despliegue: transformers + PEFT (carga del adaptador sobre el modelo base); vLLM y TGI admiten adaptadores LoRA, aunque la compatibilidad con modelos multimodales debe validarse; llama.cpp/Ollama requeririan conversion del adaptador a GGUF.
+- VRAM estimada: no disponible de forma explicita; el ejemplo de la model card carga el modelo base de 4.000 millones de parametros en float16 con `device_map="auto"`, lo que supone del orden de 8-10 GB de VRAM mas el adaptador (0,1 GB).
+- GPU recomendadas: el autor entrenó con una T4 (unos 2,3 minutos por paso). Para inferencia son adecuadas GPU con al menos 12-16 GB de VRAM, como RTX 4080, RTX 4090, A10, L4, A100 o H100.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas en float16; no se documentan cuantizaciones del adaptador.
+- Opciones de despliegue: `transformers` con `PeftModel` y `Qwen3VLForConditionalGeneration` (unico metodo documentado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | BERTScore F1 (dev, n=200) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mohinska/mmcqa-lora_rag_grpo_r16_n4000 | Adaptador LoRA (~4B base) | No disponible | Imagen + texto | No disponible | Hugging Face |
-| Qwen/Qwen3-VL-4B-Instruct | ~4B | No disponible en la informacion proporcionada | Imagen + texto | No disponible en la informacion proporcionada | Hugging Face |
-| Adaptadores LoRA genericos sobre Qwen3-VL | Depende del rango | Heredado del base | Imagen + texto | Segun autor | Hugging Face |
-
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+| Este adaptador (sobre Qwen3-VL-4B-Instruct) | 4.000 millones (base) + LoRA r16 | No disponible | 0,8627 | CC BY-NC 4.0 | Hugging Face (26 descargas) |
+| `mmcqa-lora_rag_r16_n4000` (punto de partida) | 4.000 millones (base) + LoRA r16 | No disponible | 0,8611 | No disponible | Hugging Face |
+| `mmcqa-lora_r16_n4000` (sin recuperacion) | 4.000 millones (base) + LoRA r16 | No disponible | 0,8571 | No disponible | Hugging Face |
+| Qwen3-VL-4B-Instruct sin adaptador | 4.000 millones | No disponible | 0,7914 | No disponible | Hugging Face |
+| Qwen2.5-Omni-3B 4-bit (linea base organizadores) | 3.000 millones | No disponible | 0,7396 (n=1000) | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni uso previsto; no debe asumirse ningun comportamiento no verificado.
-- Licencia no declarada: no se puede confirmar el uso comercial; ademas, la licencia del modelo base Qwen3-VL-4B-Instruct condiciona cualquier redistribucion.
-- Riesgo de alucinacion: inherente al modelo base y potencialmente agravado por un ajuste con RL sin evaluacion publicada.
-- Sesgos: desconocidos; dependen del dataset de entrenamiento (no documentado) y del modelo base.
-- Idiomas: no declarados; el comportamiento multilingue no esta garantizado.
-- Contexto: la ventana efectiva del adaptador no esta documentada y puede diferir de la del modelo base.
-- Cero descargas y cero likes: sin validacion por parte de la comunidad; tratar como checkpoint experimental.
-- El nombre del repositorio (r16, n4000, grpo, rag) es la unica fuente de informacion sobre el metodo; no debe tomarse como especificacion tecnica confirmada.
-- Compatibilidad: requiere PEFT 0.22.0 o superior y el modelo base exacto; el uso con otras versiones o cuantizaciones puede fallar.
+- Solo ingles; el dataset cubre mayoritariamente Oriente Medio y el norte de Africa, por lo que otras culturas quedan fuera.
+- El modelo puede afirmar un dato incorrecto con una frase corta y segura; el estilo breve oculta la incertidumbre.
+- Las respuestas imitan el estilo de las respuestas doradas, lo que infla el BERTScore frente a respuestas libres largas; la metrica no mide veracidad.
+- Hereda los sesgos y limites del modelo base y del dataset.
+- Licencia CC BY-NC 4.0: uso comercial prohibido, ya que los datos de entrenamiento son no comerciales.
+- No es un modelo fusionado: requiere descargar y cargar `Qwen/Qwen3-VL-4B-Instruct` y aplicar el adaptador con PEFT.
+- Requiere el prompt `rag_v1` y el indice de imagenes SigLIP 2 del split de train (codigo en el repositorio del proyecto) para el uso previsto.
+- El autor declara explicitamente que el adaptador no mejora a su punto de partida de forma significativa; se publica por registro.
+- No apto para respuestas largas, conversaciones multi-turno ni hechos culturales que deban ser correctos sin revision humana.
+- La informacion disponible no documenta longitud de contexto, cuantizaciones ni rendimiento en otros idiomas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mohinska/mmcqa-lora_rag_grpo_r16_n4000
+- Modelo en Hugging Face: https://huggingface.co/mohinska/mmcqa-lora_rag_grpo_r16_n4000
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Paper de referencia sobre impacto ambiental citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora ML Impact: https://mlco2.github.io/impact
+- Adaptador de partida: https://huggingface.co/mohinska/mmcqa-lora_rag_r16_n4000
+- Dataset: https://huggingface.co/datasets/QCRI/MMCQA-SemEval27
+- Repositorio del proyecto: no disponible como URL en la informacion proporcionada (el autor menciona `src/mmcqa/t2_text/` con `prompts.py`, `rag.py`, `vlm.py`, `selftrain.py` y `grpo.py`)

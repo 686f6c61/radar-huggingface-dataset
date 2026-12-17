@@ -2,85 +2,82 @@
 
 ## Resumen
 
-`badoot/gemma-4-e4b-zero-trust-GGUF` es la versión cuantizada en formato GGUF del modelo `badoot/gemma-4-e4b-zero-trust`, un ajuste fino de `google/gemma-4-E4B-it` desarrollado por el equipo liderado por `@Badoot` para la competición White Circle Halo (pista `ft-gemma`). El modelo está orientado a un uso de herramientas ("tool-use") bajo un paradigma que el autor denomina "zero-trust", entrenado con la técnica Halo SMPO.
+`badoot/gemma-4-e4b-zero-trust-GGUF` es la versión cuantizada en formato GGUF del modelo `badoot/gemma-4-e4b-zero-trust`, un ajuste fino de `google/gemma-4-E4B-it` orientado a uso de herramientas ("tool-use") bajo un esquema de gobierno denominado "zero-trust". El modelo fue desarrollado por el usuario `badoot` (equipo liderado por `@Badoot`) como participación en la competición White Circle Halo, en la categoría `ft-gemma`, utilizando el método de entrenamiento Halo SMPO.
 
-Se distribuye como un único fichero GGUF con cuantización `Q4_K_M` generada mediante imatrix, con atención y embeddings en `Q6_K`, lo que sitúa el peso total en 5,46 GB repartidos en 720 tensores. Está pensado para ejecutarse localmente con `llama.cpp` y su servidor `llama-server`, con soporte de plantillas Jinja y ventana de contexto configurable hasta 32.768 tokens según el ejemplo de invocación del autor.
-
-La relevancia principal es doble: por un lado, ofrece una vía de despliegue en hardware de consumo de un modelo Gemma 4 de la variante E4B; por otro, documenta un caso de ajuste fino orientado a gobernanza de llamadas a herramientas. No obstante, la información pública disponible es muy limitada (0 descargas, 0 likes, sin pipeline declarado) y los detalles técnicos completos remiten a la model card del modelo base BF16.
+La relevancia de esta publicación reside en que ofrece una versión lista para inferencia local con `llama.cpp`, cuantizada en `Q4_K_M` con matrices de importancia (imatrix) y con tensores concretos preservados en precisión superior (`Q6_K` en embeddings de tokens, embeddings por capa y las proyecciones de atención `q/k/v/o`). El repositorio ocupa 5,5 GB y el checkpoint original declara 7.518.069.290 parámetros en los metadatos del Hub. La model card no detalla arquitectura interna, longitud de contexto nativa ni composición del dataset de entrenamiento, por lo que esos datos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de `google/gemma-4-E4B-it`); detalles completos no disponibles en la informacion proporcionada |
-| Parametros totales | No disponible (variante E4B de Gemma 4; cifra exacta no confirmada en la informacion) |
+| Arquitectura | No disponible (modelo base: `google/gemma-4-E4B-it`; familia Gemma 4) |
+| Parametros totales | 7.518.069.290 (según metadatos del Hub) |
 | Parametros activos | No disponible |
-| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de `llama-server` del autor); maximo nativo no confirmado |
-| Tipos de cuantizacion | `Q4_K_M` con imatrix; embeddings de tokens, embeddings por capa y tensores de atencion `q/k/v/o` en `Q6_K` |
-| Idiomas soportados | Ingles (`en`) segun la model card |
-| Licencia | Gemma (terminos de licencia de Google Gemma) |
-| Formato de pesos | GGUF (720 tensores, 5,46 GB) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de ejecución usa `-c 32768` |
+| Tipos de cuantizacion | GGUF `Q4_K_M` con imatrix (embeddings de tokens, embeddings por capa y tensores `q/k/v/o` en `Q6_K`) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Gemma |
+| Formato de pesos | GGUF (720 tensores, 5,46 GB el archivo cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de `google/gemma-4-E4B-it`, la variante E4B de la familia Gemma 4 de Google. El entrenamiento se realizo con la tecnica Halo SMPO, en el marco de la competicion White Circle Halo (pista `ft-gemma`), y el objetivo declarado es un uso de herramientas gobernado bajo un enfoque "zero-trust". No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO adicionales.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. El modelo base declarado es `google/gemma-4-E4B-it`, de la familia Gemma 4, y el ajuste se realizó mediante el método Halo SMPO, según la model card, en el marco de la competición White Circle Halo (categoría `ft-gemma`). El modelo está etiquetado como "zero-trust" y "governed tool-use", lo que sugiere un entrenamiento orientado a la ejecución controlada de llamadas a herramientas, aunque la model card no describe el proceso de entrenamiento, el volumen de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-La version distribuida aqui es una conversion directa a GGUF del checkpoint BF16 `badoot/gemma-4-e4b-zero-trust`, cuantizada con imatrix a `Q4_K_M` y con precision elevada (`Q6_K`) en los tensores mas sensibles: embeddings de tokens, embeddings por capa y proyecciones de atencion `q/k/v/o`. Esta estrategia de cuantizacion mixta busca preservar la calidad en las capas de mayor impacto numerico mientras reduce el peso total a 5,46 GB. El autor remite a la model card del modelo base y a una pagina interactiva para benchmarks completos, procedencia y reproduccion en un solo comando.
+La innovación técnica documentada en esta publicación es la cuantización: se trata de un GGUF `Q4_K_M` generado con matrices de importancia (imatrix), en el que se han mantenido en `Q6_K` los embeddings de tokens, los embeddings por capa y los tensores de atención `q/k/v/o`, una estrategia habitual para reducir la pérdida de calidad en capas sensibles. El archivo contiene 720 tensores y pesa 5,46 GB.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Uso de herramientas y function calling, con un enfoque de gobernanza "zero-trust" declarado por el autor (los detalles del mecanismo no se especifican en la informacion disponible).
-- Ejecucion local mediante `llama.cpp` con soporte de plantillas Jinja (`--jinja`), lo que habilita el formateo de turnos y de llamadas a herramientas en el servidor.
-- Ventana de contexto ampliable a 32.768 tokens en la configuracion de ejemplo.
-- Capacidades de razonamiento y codigo heredadas del modelo base Gemma 4 E4B (no verificadas con benchmarks en la informacion disponible).
-- Capacidades multilingues: la model card declara unicamente ingles.
+- Generación de texto conversacional en inglés (etiqueta `conversational`).
+- Uso de herramientas ("tool-use") bajo un enfoque declarado de "zero-trust" y gobierno de llamadas.
+- Compatible con `llama.cpp` y con el formato de plantilla Jinja (`--jinja`), lo que permite aplicar la plantilla de chat del modelo.
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Capacidades multilingües: limitadas al inglés según la model card.
+- No se documentan capacidades de visión, audio, modo de razonamiento extendido ni razonamiento multi-paso más allá de lo que implica el uso de herramientas.
 
 ## Casos de uso
 
-- Asistente local con uso de herramientas: desplegado con `llama-server` y `--jinja`, el modelo puede recibir definiciones de funciones y emitir llamadas estructuradas para integrarse con APIs internas, manteniendo la inferencia en local.
-- Automatizacion de agentes en entornos con requisitos de gobernanza: el enfoque "zero-trust" del ajuste encaja en pipelines donde cada llamada a herramienta debe validarse antes de ejecutarse, por ejemplo en orquestadores con permisos por accion.
-- Prototipado en estaciones de trabajo sin GPU de datacenter: con 5,46 GB en `Q4_K_M`, cabe en GPUs de consumo y permite iterar sobre flujos de agentes sin coste de API.
-- Procesamiento de documentos largos en ingles: la ventana de 32.768 tokens permite resumir o extraer informacion de contratos, informes o transcripciones en una sola pasada.
-- Backend de chat para herramientas de desarrollo: integracion en editores o CLIs que necesiten un modelo local capaz de invocar funciones del sistema (busqueda, ejecucion de comandos controlada, consultas a bases de datos).
-- Evaluacion comparativa de tecnicas de ajuste: util como referencia reproducible para estudiar el efecto de Halo SMPO y de la cuantizacion mixta `Q4_K_M`/`Q6_K` frente al checkpoint BF16.
-- Filtrado y clasificacion con contexto largo: clasificacion de tickets o correos en ingles con contexto extendido, siempre que se valide la calidad frente al modelo base.
+- Agentes de uso de herramientas en local: el modelo está ajustado específicamente para "governed tool-use", por lo que encaja en asistentes que deben invocar funciones externas (APIs, consultas a bases de datos) con un control estricto de qué herramientas se permiten en cada paso.
+- Despliegue en estaciones de trabajo sin GPU dedicada de gran capacidad: al ser un GGUF `Q4_K_M` de 5,46 GB, puede ejecutarse con `llama.cpp` en equipos con 8-12 GB de VRAM o incluso en CPU, lo que facilita prototipos de agentes locales.
+- Integración en pipelines de automatización con `llama-server`: el ejemplo de la model card arranca un servidor HTTP en el puerto 8000 con plantilla Jinja y `-ngl 99`, adecuado para exponer el modelo como servicio interno en un flujo de CI/CD o en un orquestador de agentes.
+- Evaluación reproducible de técnicas de cuantización: al documentar explícitamente qué tensores se mantienen en `Q6_K`, el repositorio sirve como referencia para comparar el impacto de la cuantización con imatrix frente al modelo BF16 original.
+- Investigación en alineación y gobierno de modelos: el enfoque "zero-trust" y el método SMPO de Halo son relevantes para quienes estudian cómo restringir el comportamiento de un modelo en entornos donde las llamadas a herramientas tienen efectos secundarios.
+- Reproducción de experimentos de competición: la model card enlaza una aplicación interactiva y un proceso de reproducción en un comando, útil para validar resultados de la categoría `ft-gemma` de White Circle Halo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor remite a la model card del modelo base `badoot/gemma-4-e4b-zero-trust` y a la pagina `pixel-perfect-pagecraft-374.lovable.app` para benchmarks completos, pero esos datos no forman parte del material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio del modelo BF16 (`badoot/gemma-4-e4b-zero-trust`) y a la aplicación interactiva para consultar benchmarks completos, pero no incluye cifras en esta publicación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,5-6 GB solo para los pesos en `Q4_K_M`; con contexto de 32.768 tokens y cache KV, el consumo real sera superior (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el modelo en `Q4_K_M` con contexto moderado; GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070, RTX 4080) permiten contexto amplio. Para el checkpoint BF16 se requiere hardware de mayor capacidad (A100, H100 o GPUs de 24 GB o mas).
-- Cabe en GPU de consumo: si, en configuraciones de 8 GB o mas con cuantizacion `Q4_K_M`; el autor usa `-ngl 99` para descargar todas las capas en GPU.
-- Opciones de despliegue: `llama.cpp` mediante `llama-server` (comando documentado por el autor), y por extension cualquier runtime compatible con GGUF (Ollama, LM Studio, etc.), aunque no estan verificados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 6-8 GB para el archivo `Q4_K_M` de 5,46 GB, incluyendo overhead de contexto; con `-c 32768` la caché KV aumenta el consumo.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070) para descargar todas las capas con `-ngl 99`; en GPUs de 16-24 GB (RTX 4080, RTX 4090, A10) sobra capacidad para contextos largos.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB o más de VRAM; también puede ejecutarse parcialmente en CPU mediante `llama.cpp`.
+- Opciones de despliegue: `llama.cpp` (`llama-server` con `--jinja -ngl 99 -c 32768 -fa on`), y por extensión cualquier runtime compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `badoot/gemma-4-e4b-zero-trust-GGUF` | No disponible (variante E4B) | 32.768 (config. de ejemplo) | GGUF `Q4_K_M` (5,46 GB) | Gemma | Ajuste fino para tool-use "zero-trust"; solo ingles |
-| `badoot/gemma-4-e4b-zero-trust` (BF16) | No disponible (variante E4B) | No disponible | Safetensors (presumiblemente) | Gemma | Checkpoint de referencia del que deriva esta version |
-| `google/gemma-4-E4B-it` | No disponible (variante E4B) | No disponible | No disponible | Gemma | Modelo base instruct original de Google |
+| `badoot/gemma-4-e4b-zero-trust-GGUF` | 7.518.069.290 (metadatos) | No disponible (ejemplo con 32768) | Gemma | GGUF `Q4_K_M` | Ajuste "zero-trust" para tool-use, solo inglés |
+| `badoot/gemma-4-e4b-zero-trust` | No disponible | No disponible | Gemma | BF16 (presumible) | Modelo base del GGUF, misma licencia y ajuste |
+| `google/gemma-4-E4B-it` | No disponible | No disponible | Gemma | No disponible | Modelo base original de Google; sin ajuste de tool-use |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, formato y licencia.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card declara unicamente ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
-- Datos de evaluacion ausentes: no hay benchmarks publicados en la informacion disponible, por lo que no es posible validar la calidad del ajuste frente al modelo base.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; el modo "zero-trust" no elimina la posibilidad de llamadas a herramientas erroneas o mal formadas, que deben validarse en el orquestador.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de licencia de Google Gemma, que imponen restricciones y obligaciones de atribucion; revisar antes de desplegar en produccion.
-- Madurez del artefacto: 0 descargas y 0 likes en el momento de la ficha, creado y actualizado el mismo dia; sin senales de validacion por parte de la comunidad.
-- Procedencia limitada: los detalles de entrenamiento (datos, tokens, fases de alineamiento) no se documentan en la informacion disponible; la trazabilidad depende de la model card del modelo base.
-- Cuantizacion: `Q4_K_M` introduce perdida de precision frente al BF16; para tareas sensibles conviene comparar contra el checkpoint original.
+- Idiomas: el modelo está documentado únicamente para inglés (`en`); su rendimiento en castellano u otros idiomas no está garantizado.
+- Licencia Gemma: el uso comercial está sujeto a los términos de la licencia Gemma de Google, que incluyen condiciones y restricciones de uso aceptable que deben revisarse antes de desplegar en producción.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación en la información disponible.
+- Sesgos: no se documentan sesgos conocidos, pero al derivar de un modelo base de Google y de un ajuste comunitario, puede heredar los sesgos del modelo original y los del dataset de ajuste (no especificado).
+- Cuantización: el uso de `Q4_K_M` implica pérdida de precisión respecto al BF16; aunque se preservan tensores sensibles en `Q6_K`, no se han publicado comparativas de calidad entre ambas versiones.
+- Contexto: la model card no declara la longitud de contexto nativa; el valor `-c 32768` del ejemplo es una configuración de servidor, no una garantía de calidad en esa longitud.
+- Trazabilidad del ajuste: no se describe el dataset, el proceso SMPO ni los criterios de "zero-trust", lo que dificulta auditar el comportamiento del modelo en producción.
+- Reputación del repositorio: el modelo tiene 355 descargas y 1 like en el momento de la consulta, por lo que no existe validación comunitaria extensa.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/badoot/gemma-4-e4b-zero-trust-GGUF
+- Hugging Face (GGUF): https://huggingface.co/badoot/gemma-4-e4b-zero-trust-GGUF
 - Modelo base BF16: https://huggingface.co/badoot/gemma-4-e4b-zero-trust
-- Pagina interactiva del autor (benchmarks y reproduccion): https://pixel-perfect-pagecraft-374.lovable.app
-- Modelo original de Google: `google/gemma-4-E4B-it` (referenciado en la model card; enlace directo no incluido en la informacion proporcionada)
+- Aplicación interactiva y writeup: https://ztd-white-circle-halo.lovable.app

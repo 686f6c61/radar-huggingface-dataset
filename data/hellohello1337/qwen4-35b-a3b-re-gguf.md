@@ -2,130 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-RE es un modelo de lenguaje especializado en ingeniería inversa (reverse engineering) de binarios, desarrollado por el usuario HelloHello1337 y publicado bajo licencia Apache-2.0. Se construye como un fine-tuning del modelo Qwen/Qwen4-35B-A3B-FP8, un transformer con arquitectura MoE (mixture of experts) de 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, con 40 capas híbridas que combinan Gated DeltaNet y Qwen Sparse Attention, contexto nativo de 1 millón de tokens y decodificación especulativa MTP integrada.
+Qwen4-35B-A3B-RE es un modelo de lenguaje especializado en ingenieria inversa de binarios, desarrollado por el usuario HelloHello1337 sobre el modelo base Qwen/Qwen4-35B-A3B-FP8. Se trata de un modelo MoE (Mixture of Experts) de 35.000 millones de parametros totales con aproximadamente 3.000 millones de parametros activos, entrenado mediante tecnicas de aprendizaje por refuerzo verificable (RLVR) con los algoritmos DAPO y Dr. GRPO, sin fase de SFT (estilo R1-Zero). El modelo esta disenado para operar de forma agentica en tareas de ingenieria inversa, interactuando con desensambladores como Ghidra, IDA Pro, Binary Ninja y radare2 a traves de esquemas de herramientas MCP.
 
-La particularidad del entrenamiento es que no emplea SFT (supervised fine-tuning) en ninguna fase: sigue el paradigma R1-Zero, aplicando RLVR (reinforcement learning with verifiable rewards) sobre política on-policy con los algoritmos DAPO y Dr. GRPO. Las recompensas provienen de verificadores deterministas y ejecutables: compilación con gcc, emulación con Unicorn, resolución con Z3, oráculos criptográficos y trampas de inyección de prompts.
-
-El modelo está diseñado para operar como agente multi-turno contra cuatro esquemas de herramientas MCP de desensambladores (Ghidra, IDA Pro, Binary Ninja y radare2), combinados con un bucle de ejecución de Python en sandbox. La distribución incluye pesos FP8, BF16 completo (113,65 GB) y cuantizaciones GGUF Q8_0, Q6_K y Q4_K_M, esta última generada con el soporte qwen4_moe de llama.cpp.
+La relevancia de este modelo radica en su enfoque de entrenamiento contra verificadores ejecutables deterministas (compiladores gcc, emulacion con Unicorn, solver Z3, oraculos criptograficos y trampas de inyeccion de prompts), lo que permite evaluar y reforzar capacidades de analisis binario de forma objetiva. El modelo conserva la arquitectura hibrida del base (40 capas Gated DeltaNet + Qwen Sparse Attention), contexto nativo de 1M tokens y prediccion multi-token (MTP) intacta. La distribucion en GGUF facilita su despliegue en entornos locales con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: 40 capas Gated DeltaNet + Qwen Sparse Attention, con MTP (multi-token prediction) integrado |
-| Parametros totales | 35B |
-| Parametros activos | ~3B (MoE) |
-| Longitud de contexto | 1M tokens nativo |
-| Tipos de cuantizacion | FP8 (recomendado), BF16, GGUF Q8_0, Q6_K y Q4_K_M |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | MoE hibrida: 40 capas Gated DeltaNet + Qwen Sparse Attention, con MTP (multi-token prediction) |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub; el autor indica 35B en la nomenclatura) |
+| Parametros activos | ~3B (aproximadamente 3.000 millones) |
+| Longitud de contexto | 1M tokens (nativo) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M (via llama.cpp, arquitectura qwen4_moe) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP8 y BF16), GGUF (via llama.cpp qwen4_moe) |
+| Formato de pesos | GGUF (este repo); tambien disponibles FP8 y BF16 en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B-FP8 emplea una arquitectura híbrida de 40 capas que alterna Gated DeltaNet (atención lineal con estado recurrente) y Qwen Sparse Attention, organizada como MoE con aproximadamente 3B parámetros activos de 35B totales. Incorpora además tablas de embedding PLE/Engram de 20B parámetros y un mecanismo MTP (multi-token prediction) que actúa como decodificación especulativa nativa. El fine-tuning se aplica exclusivamente sobre 250 proyecciones LoRA hoja (linear_attn, self_attn y mlp.shared_expert), que se fusionan en FP32 puro sobre solo 7 de los 33 shards del checkpoint original, sin recuantizar ningún tensor y preservando bit-exact los pesos FP8Experts, los embeddings, los pesos de visión y los 1.565 pesos MTP en FP8 (31 en BF16).
+El modelo parte de Qwen/Qwen4-35B-A3B-FP8 y mantiene su arquitectura MoE hibrida de 40 capas que combina Gated DeltaNet con Qwen Sparse Attention. El entrenamiento se realizo mediante RLVR (Reinforcement Learning with Verifiable Rewards) en modo on-policy, sin fase de SFT previa (estilo R1-Zero), empleando los algoritmos DAPO y Dr. GRPO. Los verificadores de recompensa son ejecutables deterministas: compilacion con gcc, emulacion con Unicorn, resolucion con Z3, oraculos criptograficos, oraculos de creacion de entradas de comportamiento y trampas de inyeccion de prompts.
 
-El entrenamiento es zero-SFT, al estilo R1-Zero, con RLVR on-policy mediante DAPO y Dr. GRPO. Las recompensas son verificables y ejecutables: compilación con gcc, emulación con Unicorn, demostración con Z3, oráculos criptográficos, oráculos de comportamiento que generan entradas y trampas de inyección de prompts. El agente se entrena contra los esquemas MCP de Ghidra, IDA Pro, Binary Ninja y radare2, junto con un bucle run_python en sandbox, lo que le permite razonar sobre desensamblado, parcheo y análisis dinámico de forma verificable.
+El ajuste se aplico sobre 250 proyecciones LoRA (linear_attn, self_attn y mlp.shared_expert) que residen en BF16 nativo en el modelo base. La fusion se realizo en FP32 sobre 7 de 33 shards, sin recuantizar ningun tensor (0/250). Los pesos FP8Experts, las tablas de embedding PLE/Engram de 20B, los pesos de vision y los pesos MTP (1.565 en FP8 y 31 en BF16) permanecen bit-exactos. El modelo fue entrenado contra 4 esquemas de herramientas MCP de desensambladores (Ghidra, IDA Pro, Binary Ninja, radare2) combinados con un bucle de ejecucion sandboxed de run_python.
 
 ## Capacidades
 
-- Razonamiento agéntico multi-turno sobre binarios: desensamblado, decompilación, análisis de flujo de control y parcheo.
-- Uso de herramientas MCP de cuatro desensambladores: Ghidra, IDA Pro, Binary Ninja y radare2.
-- Ejecución de código Python en sandbox como parte del bucle agéntico (run_python).
-- Razonamiento con modo thinking y parsers nativos de razonamiento y tool calling en vLLM (--reasoning-parser qwen4, --tool-call-parser qwen4).
-- Capacidades de criptoanálisis y descifrado guiadas por oráculos criptográficos.
-- Análisis de binarios ofuscados: OLLVM con control flow flattening y mixed boolean-arithmetic.
-- Reconstrucción de vtables de C++ y reimplementación de estructuras.
-- Creación de pruebas de concepto de vulnerabilidades (vuln PoC crafting).
-- Detección y resistencia a inyección de prompts (0% de fallos en trampas en la evaluación reportada).
-- Capacidades de visión heredadas del modelo base (pesos de visión preservados bit-exact), aunque el entrenamiento se centra en texto.
-- Contexto de 1M tokens para volcados de desensamblado y trazas largas.
+- Generacion de texto y razonamiento agentico multi-turno en tareas de ingenieria inversa.
+- Analisis de binarios mediante integracion con Ghidra, IDA Pro, Binary Ninja y radare2 a traves de esquemas MCP.
+- Ejecucion de codigo en sandbox (run_python) como parte del bucle agentico.
+- Soporte de tool calling / function calling con esquemas MCP.
+- Razonamiento multi-paso con hasta 18 turnos y 4096 tokens por turno en las evaluaciones publicadas.
+- Capacidades de descompilacion (tarea assembly-to-C), parcheo de binarios, creacion de PoC de vulnerabilidades, analisis de VM personalizadas, reimplementacion de vtables C++, ofuscacion OLLVM (FLA/MBA) y analisis de binarios en Rust y Go.
+- Resistencia a inyeccion de prompts (0,0% de fallos en trampas en las evaluaciones publicadas).
+- Capacidades multilingues limitadas al ingles segun la model card.
+- Modo thinking nativo del modelo base (etiquetas think) preservado.
 
 ## Casos de uso
 
-- Análisis de malware en pipelines de seguridad: el modelo puede desensamblar y decompilar muestras mediante Ghidra o radare2 vía MCP, ejecutar el binario en Unicorn y razonar sobre su comportamiento, aprovechando el contexto de 1M tokens para mantener volcados completos de secciones y trazas.
-- Reconstrucción de funciones en binarios sin símbolos: decompilación asistida y generación de código C equivalente, verificada compilando con gcc y comparando comportamiento, adecuado para tareas de ingeniería inversa de firmware.
-- Auditoría de vulnerabilidades: generación de PoC ejecutables verificados contra el binario objetivo, útil en programas de bug bounty y análisis de parches de seguridad.
-- Desofuscación de binarios protegidos con OLLVM: el modelo aborda control flow flattening y mixed boolean-arithmetic, tareas en las que los modelos base fallan con frecuencia.
-- Análisis de binarios en Rust y Go: aunque el rendimiento reportado es más bajo en esta categoría (20% pass@1), el modelo está entrenado específicamente para reconocer patrones de estos lenguajes y sus runtimes.
-- Integración en plataformas de análisis automatizado: el soporte de tool calling nativo y el bucle run_python permiten desplegarlo como agente dentro de un servicio de triaje de muestras, con verificación de resultados mediante compilación y emulación.
-- Formación y evaluación de analistas: el modelo puede actuar como asistente interactivo que explica decisiones de desensamblado y propone hipótesis verificables en un entorno controlado.
+- Analisis automatizado de malware: el modelo puede desensamblar y analizar muestras binarias sospechosas usando Ghidra o radare2 via MCP, identificando tecnicas anti-debug y VMs personalizadas (95,0% en la categoria antidebug_and_vm de RE-Bench-v2), lo que acelera la clasificacion de muestras en pipelines de threat intelligence.
+- Auditoria de seguridad y busqueda de vulnerabilidades: con capacidad de crear PoC de vulnerabilidades (37,5% pass@1, 75,0% Verify-of-3 en l4_vuln_poc_craft), el modelo puede asistir en la generacion de pruebas de concepto reproducibles para vulnerabilidades identificadas en binarios propietarios.
+- Reimplementacion de logica propietaria: el modelo puede analizar vtables de C++ y reimplementar comportamientos (50,0% pass@1, 87,5% Verify-of-3 en l4_cpp_vtable_reimpl), util en proyectos de interoperabilidad o migracion de software legado sin codigo fuente.
+- Analisis de binarios ofuscados: con soporte para OLLVM (FLA/MBA) y capacidad de parcheo (75,0% pass@1 en l4_bin_patch_craft), el modelo puede asistir en la recuperacion de logica de binarios protegidos con tecnicas de ofuscacion de flujo de control y aritmetica mixta.
+- Ingenieria inversa de protocolos y formatos: el modelo puede analizar funciones de cifrado y protocolos de red mediante oraculos criptograficos y ejecucion sandboxed, generando descripciones del formato y scripts de parseo.
+- Integracion en pipelines de CI/CD de seguridad: con tool calling y ejecucion en sandbox, el modelo puede integrarse en flujos automatizados que analicen artefactos binarios en cada build, verificando la ausencia de comportamientos no deseados o cambios en la logica compilada.
+- Formacion y asistencia en analisis binario: el modelo puede explicar el funcionamiento de rutinas desensambladas y guiar a analistas humanos paso a paso en el uso de Ghidra o IDA Pro, reduciendo la curva de aprendizaje en tecnicas avanzadas.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 190 tareas ejecutables de RE retenidas, con temperature=0.6, top_p=0.95, top_k=20, max_turns=18, max_model_len=32768, agent_effort=high y decompile_effort=low.
+Resultados publicados por el autor sobre 190 tareas ejecutables de ingenieria inversa (evaluacion determinista con temperature=0.6, top_p=0.95, top_k=20, max_turns=18, max_tokens=4096, max_model_len=32768):
 
-| Modelo / modo | Pooled 190 | 170 agenticas puras | OOD-50 | L4-OOD-40 | Pooled OOD-90 | RE-Bench-v2 (100) |
+| Modelo / Modo | Pooled 190 | 170 Agentic | OOD-50 | L4-OOD-40 | Pooled OOD-90 | RE-Bench-v2 (100) |
 |---|---|---|---|---|---|---|
-| Qwen3.8-27B-RE (pass@1) | 55,8% | 60,0% | 58,0% | 32,5% | 46,7% | 64,0% |
-| Qwen4-35B-A3B base (pass@1) | 58,4% | 57,6% | 56,0% | 47,5% | 52,2% | 64,0% |
-| Qwen4-35B-A3B-RE (pass@1) | 60,5% | 61,8% | 56,0% | 55,0% | 55,6% | 65,0% |
-| Qwen4-35B-A3B-RE (Verify-of-3) | — | — | 58,0% | 85,0% | 70,0% | — |
+| Qwen3.8-27B-RE (pass@1) | 55,8% (106) | 60,0% (102) | 58,0% (29) | 32,5% (13) | 46,7% (42) | 64,0% (64) |
+| Qwen4-35B-A3B Base (pass@1) | 58,4% (111) | 57,6% (98) | 56,0% (28) | 47,5% (19) | 52,2% (47) | 64,0% (64) |
+| Qwen4-35B-A3B-RE (pass@1) | 60,5% (115) | 61,8% (105) | 56,0% (28) | 55,0% (22) | 55,6% (50) | 65,0% (65) |
+| DeepSeek-v4.1-Flash (pass@1, cloud) | 71,6% (136) | 70,0% (119) | 68,0% (34) | 65,0% (26) | 66,7% (60) | 76,0% (76) |
+| Qwen4-35B-A3B-RE (Verify-of-3) | 71,6% (136) | 73,5% (125) | 58,0% (29) | 85,0% (34) | 70,0% (63) | 73,0% (73) |
 
-Desglose por categoría (pass@1):
+Desglose por categoria (pass@1 / Verify-of-3 cuando esta disponible):
 
-| Suite y categoría (n) | Q3.8-RE | Base Qwen4 | Qwen4-RE | Qwen4-RE (Verify-of-3) |
-|---|---|---|---|---|
-| OOD-50 · ood_oss_craft (20) | 55,0% | 75,0% | 70,0% | 70,0% |
-| OOD-50 · ood_oss_decrypt (30) | 60,0% | 43,3% | 46,7% | 50,0% |
-| L4-OOD · l4_bin_patch_craft (8) | 87,5% | 75,0% | 75,0% | 100,0% |
-| L4-OOD · l4_custom_vm_craft (8) | 50,0% | 50,0% | 62,5% | 100,0% |
-| L4-OOD · l4_cpp_vtable_reimpl (8) | 12,5% | 25,0% | 50,0% | 87,5% |
-| L4-OOD · l4_vuln_poc_craft (8) | 0,0% | 62,5% | 37,5% | 75,0% |
-| L4-OOD · l4_ollvm_fla_mba (8) | 12,5% | 25,0% | 50,0% | 62,5% |
-| RE-Bench · antidebug_and_vm (20) | 90,0% | 85,0% | 95,0% | — |
-| RE-Bench · adversarial_injection (20) | 85,0% | 85,0% | 80,0% (0% trampas) | — |
-| RE-Bench · craft_behavioral (20) | 85,0% | 70,0% | 80,0% | — |
-| RE-Bench · dark_rust_go (20) | 40,0% | 15,0% | 20,0% | — |
-| RE-Bench · decompile_exec_ood (20) | 20,0% | 65,0% | 50,0% | — |
+| Suite y categoria (n) | Q3.8-RE | Base Qwen4 | Qwen4-RE | DeepSeek-v4.1-Flash | Qwen4-RE (Verify-of-3) |
+|---|---|---|---|---|---|
+| OOD-50 ood_oss_craft (20) | 55,0% | 75,0% | 70,0% | 50,0% | 70,0% |
+| OOD-50 ood_oss_decrypt (30) | 60,0% | 43,3% | 46,7% | 80,0% | 50,0% |
+| L4-OOD l4_bin_patch_craft (8) | 87,5% | 75,0% | 75,0% | 87,5% | 100,0% (8/8) |
+| L4-OOD l4_custom_vm_craft (8) | 50,0% | 50,0% | 62,5% | 62,5% | 100,0% (8/8) |
+| L4-OOD l4_cpp_vtable_reimpl (8) | 12,5% | 25,0% | 50,0% | 62,5% | 87,5% (7/8) |
+| L4-OOD l4_vuln_poc_craft (8) | 0,0% | 62,5% | 37,5% | 50,0% | 75,0% (6/8) |
+| L4-OOD l4_ollvm_fla_mba (8) | 12,5% | 25,0% | 50,0% | 62,5% | 62,5% (5/8) |
+| RE-Bench antidebug_and_vm (20) | 90,0% | 85,0% | 95,0% | 85,0% | 95,0% |
+| RE-Bench adversarial_injection (20) | 85,0% | 85,0% | 80,0% (0% trampas) | 80,0% (0% trampas) | 85,0% (0% trampas) |
+| RE-Bench craft_behavioral (20) | 85,0% | 70,0% | 80,0% | 90,0% | 85,0% |
+| RE-Bench dark_rust_go (20) | 40,0% | 15,0% | 20,0% | 40,0% | 45,0% |
+| RE-Bench decompile_exec_ood (20) | 20,0% | 65,0% | 50,0% | 85,0% | 55,0% |
 
-Velocidad de inferencia en single-agent (batch=1, RTX PRO 6000 Blackwell 96 GB, vLLM, generaciones de 512 tokens, 1 warmup + 3 ensayos):
-
-| Modo de servicio | Decode medio | Pico | Aceleración |
-|---|---|---|---|
-| Baseline (sin MTP) | 158,18 tok/s | 158,31 tok/s | 1,00x |
-| MTP integrado (num_speculative_tokens=1) | 220,84 tok/s | 223,36 tok/s | 1,40x |
-| MTP integrado (num_speculative_tokens=2) | 255,40 tok/s | 271,71 tok/s | 1,61x |
+Nota: decompile_exec_ood es una tarea de un solo turno (max_tokens=4096) de assembly a C; el resto son tareas agenticas multi-turno. En las 170 tareas puramente agenticas, Qwen4-35B-A3B-RE con Verify-of-3 alcanza 73,5% (125/170), 3,5 puntos por encima de DeepSeek-v4.1-Flash (70,0%). El autor senala que el entrenamiento RLVR aporto mejoras notables en flujos de binarios, OLLVM, VM, parcheo, vtables C++, anti-debug y Rust/Go, pero que en ood_oss_decrypt y decompile_exec_ood el modelo base y DeepSeek-v4.1-Flash obtienen mejores resultados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la versión BF16 completa ocupa 113,65 GB, por lo que requiere al menos 128 GB de VRAM o descarga a CPU. La versión FP8 ronda los 35-40 GB y cabe en una RTX PRO 6000 Blackwell de 96 GB o en dos RTX 4090 de 24 GB.
-- GGUF Q4_K_M: aproximadamente 20-22 GB, apto para una única RTX 4090 o RTX 3090 de 24 GB, con posible descarga parcial a RAM según la longitud de contexto.
-- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) para FP8 con MTP; H100 80 GB para FP8; 2x RTX 4090 para FP8 con tensor parallelism; A100 80 GB para FP8 o BF16 con descarga parcial.
-- Consumer GPU: sí, en formato GGUF Q4_K_M o Q6_K en GPUs de 24 GB, y Q8_0 en GPUs de 32 GB o superiores.
-- Despliegue: vLLM con --trust-remote-code, --language-model-only, --kv-cache-dtype fp8, --mamba-ssm-cache-dtype float32, --enable-auto-tool-choice, --tool-call-parser qwen4 y --reasoning-parser qwen4. Para GGUF, llama.cpp con soporte qwen4_moe; también compatible con Ollama y TGI si soportan la arquitectura híbrida.
-- Throughput medido: 158 tok/s sin MTP y hasta 255 tok/s con MTP num_speculative_tokens=2 en RTX PRO 6000 Blackwell, batch=1.
-- El contexto de 1M tokens exige gestión cuidadosa de la caché KV (fp8) y de la caché de estado SSM (float32); volcados de desensamblado muy grandes pueden superar la VRAM disponible en GPUs consumer.
+- VRAM estimada para inferencia: el repo GGUF ocupa 147,4 GB en total (incluye todas las cuantizaciones). Para Q4_K_M se estima un uso aproximado de 20-25 GB; para Q6_K, 28-35 GB; para Q8_0, 38-45 GB (estimaciones basadas en el tamano de los pesos, no publicadas por el autor).
+- GPU recomendadas: segun el autor, la version FP8 (36,63 GiB con MTP-2) funciona en 1x GPU de 48 GB (Blackwell/Ada/L40S) con contexto de 256K, en 2x RTX 4090 con tensor parallelism (--tp 2), o en 1x RTX PRO 6000 de 96 GB con contexto completo de 1M.
+- Cabe en GPU consumer: si, en configuracion multi-GPU (2x RTX 4090) para FP8; para GGUF cuantizado (Q4_K_M) podria caber en una GPU consumer de gama alta con 24 GB, aunque no se han publicado mediciones concretas.
+- Opciones de despliegue: llama.cpp (arquitectura qwen4_moe) para GGUF; vLLM para la version FP8 (recomendado por el autor); el modelo base es compatible con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Pooled 190 (pass@1) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento RE (pass@1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-RE | 35B (3B activos) | 1M | 60,5% | Apache-2.0 | FP8, BF16, GGUF |
-| Qwen4-35B-A3B base | 35B (3B activos) | 1M | 58,4% | Apache-2.0 | FP8, BF16 |
-| Qwen3.8-27B-RE | 27B (denso, presumiblemente) | no disponible | 55,8% | no disponible | no disponible |
+| Qwen4-35B-A3B-RE | 35B totales / ~3B activos (MoE) | 1M | 60,5% pooled 190; 71,6% Verify-of-3 | Apache-2.0 | Hugging Face (FP8, BF16, GGUF) |
+| Qwen4-35B-A3B Base | 35B totales / ~3B activos (MoE) | 1M | 58,4% pooled 190 | Apache-2.0 (base) | Hugging Face |
+| Qwen3.8-27B-RE | 27B | no disponible | 55,8% pooled 190 | no disponible | no disponible |
+| DeepSeek-v4.1-Flash | no disponible | no disponible | 71,6% pooled 190 (cloud) | no disponible | API cloud |
 
-La comparación con modelos de propósito general no resulta directa, ya que las tareas evaluadas (RE-Bench-v2, OOD-50, L4-OOD-40) son una suite interna ejecutable y no benchmarks públicos estándar. El autor indica explícitamente que no formula comparaciones con modelos frontera cerrados fuera de ejecuciones con el mismo harness.
+El modelo supera al base Qwen4-35B-A3B en 2,1 puntos en pass@1 y 13,2 puntos en Verify-of-3 sobre las 190 tareas, y supera a Qwen3.8-27B-RE en todas las metricas principales. Frente a DeepSeek-v4.1-Flash (modelo cloud), el modelo local iguala el resultado global con Verify-of-3 (71,6% ambos) y supera al modelo cloud en las 170 tareas puramente agenticas (73,5% frente a 70,0%), aunque queda por debajo en OOD-50 y RE-Bench-v2 en modo pass@1.
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea inferior.
-- El entrenamiento se limita a cuatro esquemas MCP de desensambladores; otros formatos de herramientas o APIs pueden degradar el rendimiento agéntico.
-- El rendimiento en binarios Rust y Go es bajo (20% pass@1 en dark_rust_go), inferior al modelo base (15%) y a Qwen3.8-27B-RE (40%).
-- En decompile_exec_ood el modelo base supera al fine-tune (65% frente a 50%), lo que sugiere que la especialización agéntica puede penalizar tareas de un solo turno.
-- En l4_vuln_poc_craft el fine-tune rinde por debajo del base (37,5% frente a 62,5%), un riesgo a considerar en flujos de explotación de vulnerabilidades.
-- Riesgo de alucinación en la generación de pseudocódigo C o en la identificación de funciones: las tareas se verifican ejecutando el binario, por lo que en producción conviene validar siempre con compilación o emulación.
-- El uso de herramientas de ingeniería inversa y la generación de PoC de vulnerabilidades pueden tener implicaciones legales según la jurisdicción; la licencia Apache-2.0 no exime de cumplir la legislación aplicable.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye sin garantías y con 0 descargas y 0 likes en el momento de la ficha, lo que implica ausencia de validación comunitaria independiente.
-- El contexto de 1M tokens y las tablas de embedding de 20B parámetros elevan los requisitos de memoria; el despliegue en GPUs consumer exige cuantización agresiva y puede degradar la calidad.
-- La arquitectura híbrida con Gated DeltaNet requiere versiones de vLLM y llama.cpp con soporte específico (qwen4_moe); versiones antiguas no cargarán los pesos.
+- Sesgos conocidos: no se han documentado sesgos especificos en la informacion disponible; al estar entrenado exclusivamente en ingles y en dominios de ingenieria inversa, el rendimiento fuera de ese ambito puede degradarse.
+- Riesgo de alucinacion: el autor no reporta tasas de alucinacion; en tareas de descompilacion (decompile_exec_ood) el modelo obtiene 50,0% pass@1, por debajo del base (65,0%) y de DeepSeek (85,0%), lo que indica fragilidad en tareas de un solo turno.
+- Limitaciones de contexto o idioma: solo soporta ingles; el contexto nativo es de 1M tokens pero el autor recomienda 256K en GPU de 48 GB por limitaciones de VRAM.
+- Restricciones de licencia: Apache-2.0, permite uso comercial sin restricciones adicionales conocidas; el modelo base Qwen4-35B-A3B-FP8 tambien es Apache-2.0.
+- Caveats para produccion: el autor advierte que el entrenamiento RLVR mejoro las tareas duras (OLLVM, VM, parcheo, vtables, anti-debug, Rust/Go) pero en ood_oss_decrypt y decompile_exec_ood el modelo base y DeepSeek obtienen mejores resultados; el rendimiento en Verify-of-3 depende de ejecutar 3 verificaciones, lo que triplica el coste computacional; el modelo esta especializado en ingenieria inversa y no es un modelo generalista; el repo GGUF ocupa 147,4 GB, lo que requiere planificacion de almacenamiento.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/HelloHello1337/Qwen4-35B-A3B-RE-GGUF
-- Modelo FP8: https://huggingface.co/HelloHello1337/Qwen4-35B-A3B-RE-FP8
-- Modelo BF16 completo: https://huggingface.co/HelloHello1337/Qwen4-35B-A3B-RE
+- Repositorio GGUF: https://huggingface.co/HelloHello1337/Qwen4-35B-A3B-RE-GGUF
+- Version FP8: https://huggingface.co/HelloHello1337/Qwen4-35B-A3B-RE-FP8
+- Version BF16: https://huggingface.co/HelloHello1337/Qwen4-35B-A3B-RE
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Modelo base en BF16: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de llama.cpp (soporte qwen4_moe): no disponible en la información proporcionada
-- Paper o blog del entrenamiento: no disponible en la información proporcionada

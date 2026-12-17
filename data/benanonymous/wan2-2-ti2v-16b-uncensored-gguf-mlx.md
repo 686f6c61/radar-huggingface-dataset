@@ -2,78 +2,89 @@
 
 ## Resumen
 
-WAN2.2-TI2V-16B-Uncensored-GGUF.MLX es una cuantización en formato GGUF del modelo Phr00t/WAN2.2-14B-Rapid-AllInOne, un derivado de la familia Wan 2.2 orientada a la generación de vídeo texto-a-vídeo e imagen-a-vídeo. El autor de esta publicación, benANONYMOUS, distribuye los pesos cuantizados en un repositorio de 175,1 GB, etiquetado como no apto para todas las audiencias (not-for-all-audiences) y con licencia Apache 2.0 heredada del modelo base.
+Wan 2.2 TI2V 17B Uncensored (V10) es una cuantización en formato GGUF.MLX, publicada por el usuario benANONYMOUS, del modelo Phr00t/WAN2.2-14B-Rapid-AllInOne, una variante "uncensored" de la familia WAN 2.2 de Wan-AI. No es un modelo de lenguaje, sino un modelo generativo de vídeo que soporta dos tareas: texto a vídeo (T2V) e imagen a vídeo (I2V). El repositorio ocupa 221,1 GB e incluye pesos en safetensors y GGUF, con 16.394.878.784 parámetros según los metadatos del Hub (el autor lo etiqueta como 17B).
 
-El modelo base se presenta como una variante "Rapid AllInOne" del Wan 2.2 de 14B, lo que sugiere un ajuste orientado a acelerar la inferencia y unificar distintos modos de generación en un único checkpoint. Esta versión concreta añade una capa de cuantización GGUF pensada para su uso en ComfyUI mediante la herramienta ComfyUI-GGUF, lo que reduce los requisitos de memoria respecto a los pesos originales en precisión completa.
+Su relevancia radica en que ofrece una alternativa sin censura de contenido para pipelines de generación de vídeo en ComfyUI, con pesos cuantizados orientados a ejecución local y a Apple Silicon mediante MLX. El modelo base es un "all-in-one" de Phr00t que combina las etapas de generación de la familia WAN 2.2, y esta versión concreta está pensada para flujos de trabajo de ComfyUI con cargadores compatibles con GGUF.MLX.
 
-La relevancia de esta ficha es acotada: se trata de una publicación de autor individual, sin descargas ni interacciones registradas en el momento de la consulta, sin model card técnica detallada y sin benchmarks publicados. La información disponible se limita a los metadatos del repositorio y a la referencia al modelo base y a la herramienta de conversión empleada.
+La información disponible es limitada: la model card no documenta arquitectura interna, datos de entrenamiento, benchmarks ni requisitos de hardware detallados, por lo que varios apartados de esta ficha se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Wan 2.2, familia de difusión para vídeo; detalles no publicados en la información disponible) |
-| Parametros totales | aproximadamente 16B (según el nombre del repositorio); el modelo base se etiqueta como 14B |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo de difusion para video de la familia WAN 2.2; detalles internos no documentados) |
+| Parametros totales | 16.394.878.784 (etiquetado como 17B por el autor) |
+| Parametros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no especificados en la información disponible) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF; el sufijo MLX sugiere compatibilidad con Apple MLX, aunque no se detalla en la información disponible |
+| Tipos de cuantizacion | GGUF y MLX (etiqueta de formato "GGUF.MLX"); niveles concretos no disponibles |
+| Idiomas soportados | en (ingles, segun metadatos del Hub) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información técnica sobre la arquitectura interna del modelo en la documentación proporcionada. El nombre y la referencia al modelo base indican que pertenece a la familia Wan 2.2, orientada a la generación de vídeo, y que esta publicación es una cuantización GGUF del checkpoint Phr00t/WAN2.2-14B-Rapid-AllInOne, que a su vez deriva de WAN2.2-14B-Rapid-AllInOne-GGUF-NSFW-v10.
+La model card no describe la arquitectura interna del modelo. Por la familia a la que pertenece (WAN 2.2) y por las tareas declaradas, se trata de un modelo generativo de vídeo por difusión que opera en dos modalidades: texto a vídeo e imagen a vídeo. El autor indica que esta build es una variante "TI2V 17B Uncensored V10" derivada de Phr00t/WAN2.2-14B-Rapid-AllInOne, un proyecto "Rapid All-in-One" que integra en un único conjunto de pesos las etapas necesarias para la generación de vídeo.
 
-El proceso de conversión se realizó con la herramienta ComfyUI-GGUF en su rama auto_convert, según indica la model card. No se especifican datos de entrenamiento, número de tokens, composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal.
+No hay información disponible sobre el número de tokens o frames de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de ajuste como RLHF, DPO o fine-tuning específico para eliminar restricciones de contenido. La model card menciona únicamente que el modelo está pensado para ejecutarse en ComfyUI con cargadores compatibles con GGUF.MLX, y ofrece ajustes de muestreo de referencia (sampler `euler_a`, scheduler `beta`, CFG 1.0 y 4 pasos), lo que sugiere un esquema de destilación o aceleración tipo "rapid" heredado del proyecto upstream. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (texto-a-vídeo) y a partir de imagen (imagen-a-vídeo), según la denominación TI2V del repositorio.
-- Variante "AllInOne", que sugiere la integración de varios modos de generación en un único checkpoint, aunque no se detalla su funcionamiento.
-- Orientación a contenido sin censura (uncensored), con la etiqueta not-for-all-anonymous audiences en el repositorio.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- Capacidades de visión o audio: no documentadas en la información disponible.
+- Generación de vídeo a partir de texto (text-to-video): produce clips a partir de una descripción escrita de sujeto, entorno, acción y movimiento de cámara.
+- Generación de vídeo a partir de una imagen (image-to-video): toma una imagen de entrada y genera movimiento o cambios descritos en el prompt.
+- Integración con ComfyUI mediante flujos de trabajo publicados para esta build.
+- Compatibilidad declarada (como guía a probar, no garantizada) con LoRAs de WAN 2.1 y LoRAs de bajo ruido de WAN 2.2; el autor desaconseja LoRAs de alto ruido de WAN 2.2 para esta fusión.
+- Variante "uncensored": el autor indica que se han eliminado restricciones de contenido, aunque no detalla el método.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general ni audio.
 
 ## Casos de uso
 
-- Generación de clips de vídeo a partir de descripciones textuales en flujos de trabajo con ComfyUI, aprovechando el formato GGUF para reducir el consumo de memoria en GPUs de gama alta de consumo.
-- Prototipado rápido de imagen-a-vídeo para animar ilustraciones o fotogramas clave en estudios pequeños, gracias a la variante "Rapid" del modelo base orientada a inferencia acelerada.
-- Investigación sobre modelos de difusión de vídeo sin restricciones de contenido, en entornos controlados y con revisión humana del material generado.
-- Pruebas de integración de checkpoints GGUF en pipelines de ComfyUI mediante el nodo ComfyUI-GGUF, para evaluar el equilibrio entre calidad y consumo de VRAM.
-- Experimentación con cuantizaciones de modelos de vídeo de gran tamaño en hardware con memoria limitada, comparando la fidelidad frente a los pesos originales.
-- Desarrollo de demos técnicas internas de generación de vídeo generativo, siempre que se respeten las obligaciones legales y éticas sobre contenido sintético.
+- Generación de clips publicitarios cortos: a partir de un prompt detallado se pueden producir planos de producto o escenas de marca en local, ajustando resolución, número de frames y pasos de muestreo en ComfyUI.
+- Animación de imágenes fijas para redes sociales: la ruta image-to-video permite dar movimiento a fotografías o ilustraciones existentes describiendo la acción deseada, útil para contenido editorial y promocional.
+- Previsualización de storyboards: convertir descripciones de escenas en vídeos de baja resolución para validar encuadres y movimientos de cámara antes de una producción real.
+- Creación de contenido sin restricciones temáticas: la naturaleza "uncensored" del modelo lo orienta a proyectos creativos o de investigación que requieren generar escenas que los modelos filtrados rechazan, siempre que el uso cumpla la legislación aplicable.
+- Prototipado de efectos visuales en pipelines de postproducción: integrado en ComfyUI, el modelo puede encadenarse con nodos de upscaling, interpolación de frames o corrección de color para generar planos de relleno.
+- Investigación sobre modelos de difusión de vídeo: al estar cuantizado en GGUF y MLX, sirve para experimentar con cuantización y ejecución local en Apple Silicon o GPUs de consumo, comparando calidad frente a los pesos completos.
+- Automatización de contenido para vídeo vertical: con prompts y ajustes adecuados se pueden generar clips cortos para formatos de redes sociales, aunque la calidad final depende del prompt y de la configuración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión. El repositorio ocupa 175,1 GB, lo que sugiere múltiples archivos GGUF con distintos niveles de cuantización; el nivel concreto determina la VRAM necesaria.
-- GPU recomendadas: no disponible. Por el tamaño del modelo base (14B-16B) y la naturaleza de difusión para vídeo, se requerirían GPUs con gran cantidad de memoria (A100, H100 o RTX 4090 en configuraciones con cuantización agresiva).
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; el sufijo MLX sugiere además soporte para Apple Silicon mediante MLX.
-- Opciones de despliegue: ComfyUI con el nodo ComfyUI-GGUF; otros entornos (vLLM, llama.cpp, Ollama, TGI) no están documentados para este modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita. Con 16,4 mil millones de parámetros, los pesos completos en FP16 rondarían los 32 GB, pero el repositorio incluye cuantizaciones GGUF y MLX cuyo tamaño exacto por archivo no se detalla en la información proporcionada.
+- GPU recomendadas: no disponibles. El formato GGUF.MLX sugiere soporte para Apple Silicon (MLX) y para GPUs compatibles con GGUF mediante cargadores de ComfyUI.
+- GPU de consumo: no se confirma qué tarjetas consumer pueden ejecutarlo; el tamaño del repositorio (221,1 GB) indica que se requiere espacio en disco considerable y probablemente GPUs con bastante VRAM o descarga por etapas.
+- Opciones de despliegue: ComfyUI con cargadores compatibles con GGUF.MLX; el autor advierte de que un cargador de checkpoints estándar de ComfyUI puede no soportar todos los archivos GGUF.MLX.
+- Latencia y throughput: no disponibles. Los ajustes de referencia (4 pasos, CFG 1.0) apuntan a generación acelerada, pero no se publican cifras de tiempo por clip.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones detalladas de modelos comparables de la misma categoría.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Wan 2.2 TI2V 17B Uncensored (esta ficha) | 16,4B | no disponible | no disponible | apache-2.0 | Hugging Face, GGUF/MLX |
+| Phr00t/WAN2.2-14B-Rapid-AllInOne (modelo base) | ~14B (segun nombre) | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| WAN 2.2 (familia original de Wan-AI) | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face / Wan-AI |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La publicación no incluye model card técnica detallada, benchmarks ni documentación de entrenamiento, lo que dificulta evaluar su calidad y reproducibilidad.
-- El repositorio está etiquetado como not-for-all-audiences y la variante base incluye NSFW, por lo que el contenido generado puede ser inapropiado; se requiere moderación y revisión humana.
-- Riesgo de alucinación y artefactos visuales inherente a los modelos de difusión de vídeo, especialmente en cuantizaciones agresivas.
-- Idioma limitado al inglés según los metadatos; el rendimiento en otros idiomas no está documentado.
-- Aunque la licencia es Apache 2.0, deben verificarse las condiciones del modelo base y de los datasets empleados en su entrenamiento antes de un uso comercial.
-- El repositorio no registra descargas ni interacciones, y el autor es individual; no hay garantías de mantenimiento ni soporte.
-- El tamaño del repositorio (175,1 GB) implica requisitos de almacenamiento y ancho de banda considerables para su descarga.
+- La model card no documenta sesgos conocidos, pero al ser una variante "uncensored" es esperable que genere contenido sensible o inapropiado sin filtros; el uso en producción exige moderación propia y cumplimiento legal.
+- Riesgo de alucinación visual: como todo modelo generativo de vídeo, puede producir artefactos, incoherencias temporales y detalles irreales; los resultados dependen del prompt, la imagen de entrada, la resolución, el número de frames y los ajustes de generación.
+- La compatibilidad con LoRAs no está garantizada entre variantes de WAN; el autor recomienda probar antes de usar en producción.
+- El modelo está etiquetado como "not-for-all-audiences", lo que implica contenido potencialmente no apto para todo público.
+- La licencia declarada es apache-2.0, pero el modelo deriva de un proyecto upstream cuyas condiciones no se detallan en la información disponible; conviene verificar la licencia del modelo base antes de un uso comercial.
+- El soporte de GGUF.MLX depende del cargador y del runtime; un cargador estándar de ComfyUI puede no funcionar con todos los archivos.
+- El idioma declarado es únicamente inglés; no hay información sobre calidad con prompts en castellano.
+- No hay datos de benchmarks, por lo que no se puede evaluar objetivamente la calidad frente a alternativas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/benANONYMOUS/WAN2.2-TI2V-16B-Uncensored-GGUF.MLX
-- Modelo base: https://huggingface.co/Phr00t/WAN2.2-14B-Rapid-AllInOne
-- Herramienta de conversión: https://github.com/city96/ComfyUI-GGUF/tree/auto_convert/tools
+- Repositorio en Hugging Face: https://huggingface.co/benANONYMOUS/WAN2.2-TI2V-16B-Uncensored-GGUF.MLX
+- Modelo base (Phr00t/WAN2.2-14B-Rapid-AllInOne): https://huggingface.co/Phr00t/WAN2.2-14B-Rapid-AllInOne
+- Archivos del modelo base: https://huggingface.co/Phr00t/WAN2.2-14B-Rapid-AllInOne/tree/main
+- ComfyUI (GitHub): https://github.com/comfyanonymous/ComfyUI
+- Documentación de ComfyUI: https://docs.comfy.org/
+- Discord de la comunidad (enlace de la model card): https://discord.gg/nW6XkHmd3W
+- YouTube del autor (enlace de la model card): https://www.youtube.com/@frozennorthproductions

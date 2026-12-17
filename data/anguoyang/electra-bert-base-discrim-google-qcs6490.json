@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Come utilizzare Google Drive",
-      "url": "https://support.google.com/drive/answer/2424384?hl=it&co=GENIE.Platform%3DAndroid",
-      "snippet": "Vuoi utilizzare le funzionalità avanzate di Google Workspace per la tua attività? Prova subito Google Workspace. Google Drive ti …"
-    },
-    {
-      "title": "Google Drive-bestanden offline gebruiken",
-      "url": "https://support.google.com/drive/answer/2375012?hl=nl&co=GENIE.Platform%3DDesktop",
-      "snippet": "Als je Google-documenten, -spreadsheets of -presentaties offline beschikbaar wilt maken, moet je bestanden offline gebruiken met …"
-    },
-    {
-      "title": "Google Drive登录时遇到问题，怎么解决？ - 知乎",
-      "url": "https://www.zhihu.com/question/62318694",
-      "snippet": "Google Drive登录时遇到问题，怎么解决？ Google Drive 在mac上无法使用，显示“登录时遇到问题，请稍后重试” 从表现来看，不是Q …"
-    },
-    {
-      "title": "在国内使用哪些云存储比较方便（可以替代google drive 和 DropBox）？",
-      "url": "https://www.zhihu.com/question/29741230",
-      "snippet": "在国内使用哪些云存储比较方便（可以替代google drive 和 DropBox）？ 我暑期要回国一个月，平日里是google drive 和DropBox的重 …"
-    },
-    {
-      "title": "自訂雲端硬碟電腦版設定 - Google 雲端硬碟說明",
-      "url": "https://support.google.com/drive/answer/13470231?hl=zh-Hant",
-      "snippet": "自 2026 年 8 月 10 日起，Google 雲端硬碟電腦版將停止支援 Google 相簿備份功能。 如要在上述日期前停止備份現有資料夾，請參 …"
-    }
-  ]
+  "sources": []
 }

@@ -2,123 +2,130 @@
 
 ## Resumen
 
-`cytonucs-baselines` es una colección de modelos de segmentación de instancias para imagen biomédica de microscopía, publicada por el usuario Podtyazhki1337 como material de comparación del artículo CytoNucs. No es un modelo de lenguaje: agrupa los pesos entrenados de cuatro familias de referencia (StarDist, HydraStarDist, Cellpose 3 e InstanSeg) más un modelo nnU-Net v2, todos reentrenados sobre los mismos splits que los modelos CytoNucs para permitir una comparación controlada.
+`Podtyazhki1337/cytonucs-baselines` es un repositorio de pesos de referencia (baselines) publicados como material suplementario del articulo CytoNucs. No es un modelo de lenguaje ni una red neuronal generativa: agrupa los modelos de segmentacion de instancias entrenados con los metodos de comparacion del articulo (StarDist, HydraStarDist, Cellpose 3, Cellpose-SAM, InstanSeg y nnU-Net v2) sobre los mismos splits de datos que los modelos CytoNucs, para que los resultados del articulo sean reproducibles.
 
-El objetivo es doble: segmentar núcleos (estructura interna) y células (estructura externa) en imágenes 2D y 3D, y servir como línea base reproducible frente a la propuesta CytoNucs. Cada carpeta contiene los pesos de un método concreto para un dataset concreto (TissueNet, HeLaCytoNuc limpio, BBBC020 y KiTS23), con dos niveles de predicción —núcleo y citoplasma— y una métrica de vinculación (linked JTPR) entre ambas máscaras.
+El repositorio cubre segmentacion de nucleo y citoplasma en imagenes de microscopia 2D (TissueNet, HeLaCytoNuc limpio, BBBC020) y 3D (KiTS23, esferoides HeLa-MRC-5), con un total de 24 carpetas de pesos y un tamano de repositorio de 9,6 GB. La relevancia practica es acotada: sirve como punto de partida congelado para reproducir cifras del paper y como linea base de segmentacion celular, pero no ofrece pesos del modelo propuesto (CytoNucs), que viven en un repositorio separado.
 
-El repositorio ocupa 1,8 GB y se distribuye con licencia de investigación. Su relevancia es metodológica: ofrece pesos y scripts de puntuación para reproducir una tabla comparativa de segmentación celular, algo poco habitual en el ecosistema de modelos biomédicos, donde los baselines rara vez se publican con los mismos presupuestos de entrenamiento que el método propuesto.
+La licencia es `other` con nombre `cytonucs-baselines`, sin terminos detallados en la model card; el autor no publica pipeline, idiomas ni parametros agregados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No es un único modelo: StarDist (polígonos en estrella), HydraStarDist, Cellpose 3 (flujo y difusión), InstanSeg (CNN de instancias) y nnU-Net v2 (3d_fullres) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, no de texto) |
-| Tipos de cuantización | No disponible; se distribuyen pesos en precisión de entrenamiento (`.pth`, TorchScript, checkpoints nnU-Net) |
-| Idiomas soportados | No aplica |
-| Licencia | `other` / `cytonucs-baselines`: pesos para investigación; los modelos entrenados sobre TissueNet y KiTS23 heredan sus términos no comerciales |
-| Formato de pesos | Pesos PyTorch (`.pth`), TorchScript (`instanseg.pt`), checkpoints nnU-Net v2, `training.json` con hiperparámetros por nivel |
-| Tamaño del repositorio | 1,8 GB |
-| Modalidad | Imagen de microscopía 2D y 3D (segmentación de instancias) |
-| Niveles de predicción | Núcleo (inner) y célula/citoplasma (outer), con vinculación entre ambos |
+| Arquitectura | Conjunto de modelos de segmentacion de instancias: StarDist (2D/3D, U-Net), HydraStarDist, Cellpose 3, Cellpose-SAM (Cellpose 4), InstanSeg, nnU-Net v2 (`3d_fullres`) |
+| Parametros totales | No disponible como cifra agregada. Datos parciales de la model card: StarDist 3D U-Net 4,3 M por nivel; StarDist 3D U-Net de ancho 64 16,8 M por nivel (33,7 M para nucleo y citoplasma) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es modelo linguistico) |
+| Licencia | `other`, `license_name: cytonucs-baselines` (terminos no detallados en la model card) |
+| Formato de pesos | Pesos nativos de cada framework (StarDist, Cellpose, InstanSeg, nnU-Net); formatos concretos no detallados |
 
 ## Arquitectura y entrenamiento
 
-El paquete reúne cinco linajes arquitectónicos distintos. StarDist predice polígonos en forma de estrella por instancia y se entrena con un modelo independiente por nivel (núcleo y citoplasma); HydraStarDist extiende ese enfoque con cabezas múltiples y, en la variante `hsd_wbr_helacytonuc_clean`, incorpora una versión diferenciable de watershed basado en marcadores (WBR). Cellpose 3 se afina por transferencia desde sus pesos preentrenados, con diámetro y umbrales de `cellprob`/flujo seleccionados sobre validación y guardados en `training.json`. InstanSeg se entrena desde cero, con una variante `instanseg_bbbc020_px4` sobre imágenes reducidas 4× (`--pixel-size 0.125`). nnU-Net v2 se ejecuta en configuración `3d_fullres`, fold 0, para riñón, tumor y quiste, convirtiendo la salida semántica en instancias con la regla de CytoNucs.
+El repositorio no define una arquitectura unica. Cada carpeta contiene los pesos de un metodo distinto, siempre con seed 0 y entrenados sobre los mismos splits que CytoNucs. En 2D, StarDist se entrena con un modelo por nivel (nucleo y citoplasma) y se compara la receta por defecto frente al presupuesto de recortes (crop budget) de CytoNucs; HydraStarDist anade una variante con WBR (watershed by regression) hecha diferenciable; Cellpose 3 y Cellpose-SAM se afinan por nivel; InstanSeg se entrena desde cero, incluida una variante sobre imagenes reducidas 4x (`--pixel-size 0.125`). En 3D se incluyen StarDist 3D con U-Net de ancho 4,3 M y 16,8 M, con y sin preentrenamiento sintetico mas 30 % de recortes sinteticos (receta `e_zaug` de CytoNucs), Cellpose 3 y Cellpose-SAM afinados en 3D con anisotropia 25,7, y nnU-Net v2 (`3d_fullres`, fold 0) sobre KiTS23 con instancias derivadas de la regla de CytoNucs.
 
-Todos los baselines se entrenaron con los mismos splits que CytoNucs, y en el caso de StarDist se comparan dos recetas: la receta por defecto y el presupuesto de recortes (crop budget) de CytoNucs (`sd_e7_*`). No se documentan en la información disponible el número de tokens, la composición detallada de los datasets ni si hubo aumento de datos más allá de lo implícito en cada receta. Las puntuaciones de test se calculan con `score_predictions.py` sobre el split de test de cada dataset.
+No hay informacion sobre volumen de datos de entrenamiento, composicion de datasets ni uso de tecnicas de ajuste por preferencias (no aplica en segmentacion). Como innovacion metodologica destaca la incorporacion de WBR diferenciable en HydraStarDist y el uso de preentrenamiento sintetico para los modelos 3D. La model card advierte de que las ejecuciones en GPU no son identicas bit a bit (cuDNN elige algoritmos de convolucion segun la forma de entrada), por lo que las puntuaciones recalculadas pueden diferir ligeramente de las tablas. Los dos modelos Cellpose 3D se reentrenaron el 2026-12-11 con la anisotropia real del voxel (paso Z 3,7 um, pixel XY 0,1437 um); los pesos de la primera version (anisotropia 5) permanecen en la revision `03561b7`.
 
 ## Capacidades
 
-- Segmentación de instancias de núcleos en imágenes 2D de microscopía (StarDist, Cellpose, InstanSeg).
-- Segmentación de células completas o citoplasma como segundo nivel, con vinculación núcleo-célula mediante linked JTPR.
-- Segmentación 3D de estructuras renales (riñón, tumor, quiste) con nnU-Net v2 y Cellpose 3D y StarDist 3D sobre KiTS23.
-- Predicción por parches con tamaño configurable (`--patch 256 256` en StarDist).
-- Exportación a TorchScript en el caso de InstanSeg (`instanseg.pt`), lo que permite inferencia sin el código de entrenamiento.
-- Puntuación integrada de predicciones (`--score`) y scripts de ejecución por método con opciones documentadas vía `--help`.
-- Soporte de canales de entrada configurables por dataset (por ejemplo, `--cell-channels 3 2 --nucleus-channel 2` en TissueNet para Cellpose).
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modo de pensamiento: es exclusivamente un conjunto de modelos de visión.
+- Segmentacion de instancias de nucleo y citoplasma en imagenes 2D de microscopia (TissueNet, HeLaCytoNuc limpio, BBBC020).
+- Segmentacion de instancias 3D en volumenes (KiTS23: rinon, tumor y quiste; esferoides HeLa-MRC-5).
+- Prediccion por niveles separados (un modelo para nucleo, otro para citoplasma) en StarDist, Cellpose 3 y Cellpose-SAM.
+- Segmentacion con enlace nucleo-citoplasma mediante la metrica linked JTPR.
+- Segmentacion con modelos de morfologia aprendida (StarDist, HydraStarDist) y modelos de flujo (Cellpose, Cellpose-SAM).
+- Segmentacion semantica convertida a instancias mediante reglas del articulo (nnU-Net v2).
+- Inferencia por parches con solapamiento (`--patch 256 256` en StarDist) y evaluacion integrada (`--score`).
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Comparación de métodos de segmentación en un artículo: los pesos permiten reproducir la tabla de baselines del paper CytoNucs con los mismos splits y el mismo script de puntuación, sin reentrenar.
-- Segmentación de núcleos en imágenes de tejido (TissueNet): usar `stardist/sd_e7_tissuenet_nucleus` o `instanseg/instanseg_tissuenet` para obtener máscaras de núcleo con AP en torno a 0,63 y evaluar el pipeline sobre datos propios.
-- Segmentación celular completa en cultivos HeLa: `cellpose/cp_helacytonuc_clean` ofrece un modelo afinado con diámetro y umbrales ya calibrados sobre validación, adecuado para lotes de imágenes de HeLaCytoNuc.
-- Segmentación 3D de riñón y tumor en TC: `nnunet/Dataset501_KiTSCytoNucs` con `nnUNetv2_predict -d 501 -c 3d_fullres -f 0` y conversión posterior a instancias con `to_instances.py`, útil para volumetría tumoral.
-- Detección de quistes renales: la misma salida semántica de nnU-Net, combinada con la regla de instancias de CytoNucs, permite separar quiste de parénquima y tumor en un mismo volumen.
-- Evaluación de robustez a resolución: `instanseg/instanseg_bbbc020_px4` entrena sobre imágenes reducidas 4× y sirve para medir la caída de rendimiento al bajar la resolución del microscopio.
-- Benchmark interno de nuevas arquitecturas: al estar todos los métodos reentrenados con el mismo presupuesto, cualquier modelo nuevo puede compararse contra esta tabla con un único comando de puntuación.
-- Docencia y validación de pipelines: los scripts por método (`run_hsd.py`, `run_cellpose.py`, `run_instanseg.py`) permiten montar un flujo completo de descarga, inferencia y puntuación en un entorno reproducible.
+- Reproduccion de resultados del articulo CytoNucs: descargar una carpeta concreta con `hf download` y ejecutar el script correspondiente con `--score` sobre el split de test para obtener las mismas metricas AP y linked JTPR que publica la model card.
+- Linea base para nuevos metodos de segmentacion celular: usar los pesos de StarDist, Cellpose o InstanSeg como referencia congelada (seed 0) al comparar una propuesta nueva sobre TissueNet, HeLaCytoNuc o BBBC020.
+- Segmentacion de nucleos y citoplasmas en cultivos 2D: los modelos de TissueNet (por ejemplo `hydrastardist/hsd_tissuenet`, 0,642 AP nucleo) sirven para contar y delimitar celulas en placas de microscopia de campo amplio.
+- Analisis de volumenes 3D de tejido renal: `nnunet/Dataset501_KiTSCytoNucs` (0,919 AP de celula, 0,247 AP de nucleo) permite separar rinon, tumor y quiste con instancias derivadas de la regla CytoNucs.
+- Segmentacion de esferoides 3D de baja resolucion XY: los modelos StarDist 3D con preentrenamiento sintetico (`sdx_unet64_*_synmix`, 0,229 AP nucleo) son la opcion mas robusta del repositorio para este dominio.
+- Evaluacion comparativa de frameworks: ejecutar los scripts de `baselines/` sobre un dataset propio preparado como en `dataset_prep/` para decidir que familia (StarDist, Cellpose, InstanSeg, nnU-Net) se adapta mejor a la modalidad de imagen.
+- Validacion de pipelines de microscopia en produccion: integrar los pesos afinados de Cellpose-SAM o InstanSeg en un flujo de cuantificacion celular y usar `score_predictions.py` como control de regresion.
 
 ## Benchmarks y rendimiento
 
-Resultados de test publicados en la model card (AP núcleo / AP célula / linked JTPR):
+Metricas de la model card: AP nucleo (interior) / AP celula (exterior) / linked JTPR en el split de test.
 
-| Carpeta | Método | Dataset | AP núcleo | AP célula | Linked JTPR |
-|---|---|---|---|---|---|
-| `stardist/sd_e7_tissuenet_*` | StarDist, crop budget CytoNucs | TissueNet | 0,629 | 0,512 | 0,837 |
-| `stardist/sd_tissuenet_*` | StarDist, receta por defecto | TissueNet | 0,584 | 0,464 | 0,816 |
-| `stardist/sd_e7_helacytonuc_clean_*` | StarDist, crop budget CytoNucs | HeLaCytoNuc limpio | 0,478 | 0,235 | 0,682 |
-| `stardist/sd_helacytonuc_clean_*` | StarDist, receta por defecto | HeLaCytoNuc limpio | 0,477 | 0,253 | 0,702 |
-| `stardist/sd_e7_bbbc020_*` | StarDist, crop budget CytoNucs | BBBC020 | 0,506 | 0,339 | 0,606 |
-| `stardist/sd_bbbc020_*` | StarDist, receta por defecto | BBBC020 | 0,549 | 0,325 | 0,712 |
-| `stardist/sd_kits_d4_*` | StarDist 3D | KiTS23 | 0,000 | 0,073 | 0,000 |
-| `hydrastardist/hsd_tissuenet` | HydraStarDist | TissueNet | 0,642 | 0,515 | 0,839 |
-| `hydrastardist/hsd_helacytonuc_clean` | HydraStarDist | HeLaCytoNuc limpio | 0,484 | 0,274 | 0,698 |
-| `hydrastardist/hsd_wbr_helacytonuc_clean` | HydraStarDist + WBR diferenciable | HeLaCytoNuc limpio | 0,475 | 0,273 | 0,718 |
-| `hydrastardist/hsd_bbbc020` | HydraStarDist | BBBC020 | 0,544 | 0,309 | 0,683 |
-| `cellpose/cp_tissuenet` | Cellpose 3 afinado | TissueNet | 0,608 | 0,501 | 0,836 |
-| `cellpose/cp_helacytonuc_clean` | Cellpose 3 afinado | HeLaCytoNuc limpio | 0,488 | 0,333 | 0,683 |
-| `cellpose/cp_bbbc020` | Cellpose 3 afinado | BBBC020 | 0,577 | 0,562 | 0,885 |
-| `cellpose/cp3d_kits` | Cellpose 3D afinado | KiTS23 | 0,014 | 0,151 | 0,144 |
-| `instanseg/instanseg_tissuenet` | InstanSeg desde cero | TissueNet | 0,637 | 0,504 | 0,859 |
-| `instanseg/instanseg_helacytonuc_clean` | InstanSeg desde cero | HeLaCytoNuc limpio | 0,496 | 0,282 | 0,708 |
-| `instanseg/instanseg_bbbc020_px4` | InstanSeg desde cero, 4× downscale | BBBC020 | 0,509 | 0,343 | 0,904 |
-| `nnunet/Dataset501_KiTSCytoNucs` | nnU-Net v2 3d_fullres, fold 0 | KiTS23 | 0,247 | 0,919 | 0,733 |
+| Carpeta | Metodo | Dataset | AP nucleo / AP celula / linked JTPR |
+|---|---|---|---|
+| `stardist/sd_e7_tissuenet_*` | StarDist, presupuesto de recortes CytoNucs | TissueNet | 0,629 / 0,512 / 0,837 |
+| `stardist/sd_tissuenet_*` | StarDist, receta por defecto | TissueNet | 0,584 / 0,464 / 0,816 |
+| `hydrastardist/hsd_tissuenet` | HydraStarDist | TissueNet | 0,642 / 0,515 / 0,839 |
+| `cellpose/cp_tissuenet` | Cellpose 3 afinado | TissueNet | 0,608 / 0,501 / 0,836 |
+| `cellpose/cpsam_tissuenet` | Cellpose-SAM afinado | TissueNet | 0,597 / 0,513 / 0,853 |
+| `instanseg/instanseg_tissuenet` | InstanSeg desde cero | TissueNet | 0,637 / 0,504 / 0,859 |
+| `stardist/sd_e7_helacytonuc_clean_*` | StarDist, presupuesto CytoNucs | HeLaCytoNuc limpio | 0,478 / 0,235 / 0,682 |
+| `hydrastardist/hsd_helacytonuc_clean` | HydraStarDist | HeLaCytoNuc limpio | 0,484 / 0,274 / 0,698 |
+| `hydrastardist/hsd_wbr_helacytonuc_clean` | HydraStarDist + WBR diferenciable | HeLaCytoNuc limpio | 0,475 / 0,273 / 0,718 |
+| `cellpose/cp_helacytonuc_clean` | Cellpose 3 afinado | HeLaCytoNuc limpio | 0,488 / 0,333 / 0,683 |
+| `cellpose/cpsam_helacytonuc_clean` | Cellpose-SAM afinado | HeLaCytoNuc limpio | 0,490 / 0,318 / 0,695 |
+| `instanseg/instanseg_helacytonuc_clean` | InstanSeg desde cero | HeLaCytoNuc limpio | 0,496 / 0,282 / 0,708 |
+| `stardist/sd_e7_bbbc020_*` | StarDist, presupuesto CytoNucs | BBBC020 | 0,506 / 0,339 / 0,606 |
+| `hydrastardist/hsd_bbbc020` | HydraStarDist | BBBC020 | 0,544 / 0,309 / 0,683 |
+| `cellpose/cp_bbbc020` | Cellpose 3 afinado | BBBC020 | 0,577 / 0,562 / 0,885 |
+| `cellpose/cpsam_bbbc020` | Cellpose-SAM afinado | BBBC020 | 0,609 / 0,513 / 0,827 |
+| `instanseg/instanseg_bbbc020_px4` | InstanSeg desde cero, imagenes 4x | BBBC020 | 0,509 / 0,343 / 0,904 |
+| `stardist/sd_kits_d4_*` | StarDist 3D | KiTS23 | 0,000 / 0,073 / 0,000 |
+| `cellpose/cp3d_kits` | Cellpose 3 afinado 3D | KiTS23 | 0,014 / 0,151 / 0,144 |
+| `cellpose/cpsam3d_kits` | Cellpose-SAM afinado 3D | KiTS23 | 0,012 / 0,262 / 0,099 |
+| `nnunet/Dataset501_KiTSCytoNucs` | nnU-Net v2, `3d_fullres`, fold 0 | KiTS23 | 0,247 / 0,919 / 0,733 |
 
-Las puntuaciones de HeLaCytoNuc corresponden al split de test dibujado a mano; los resultados del split de CellProfiler y las medias sobre tres semillas están en el artículo. No se han publicado resultados de benchmarks adicionales (por ejemplo, tiempos de inferencia o consumo de memoria) en la información disponible.
+Esferoides HeLa-MRC-5 (3D, media resolucion XY), dos bloques de test reservados:
+
+| Carpeta | Metodo | AP nucleo / AP celula / linked JTPR |
+|---|---|---|
+| `stardist/sdx_unet_*` | StarDist 3D U-Net 4,3 M, desde cero | 0,106 / 0,070 / 0,339 |
+| `stardist/sdx_unet_*_synmix` | StarDist 3D U-Net 4,3 M, preentrenamiento sintetico + 30 % recortes sinteticos | 0,177 / 0,123 / 0,500 |
+| `stardist/sdx_unet64_*` | StarDist 3D U-Net ancho 64 (16,8 M por nivel), desde cero | 0,129 / 0,083 / 0,375 |
+| `stardist/sdx_unet64_*_synmix` | StarDist 3D U-Net ancho 64, preentrenamiento sintetico + 30 % recortes sinteticos | 0,229 / 0,115 / 0,482 |
+| `cellpose/cp3d_hela` | Cellpose 3 afinado 3D (anisotropia 25,7) | 0,129 / 0,092 / 0,321 |
+| `cellpose/cpsam3d_hela` | Cellpose-SAM afinado 3D (anisotropia 25,7) | 0,125 / 0,071 / 0,179 |
+
+Notas: las puntuaciones de HeLaCytoNuc corresponden al split de test dibujado a mano; el split de test de CellProfiler y las medias sobre tres seeds estan en el articulo. Los resultados en GPU pueden variar ligeramente por la seleccion no determinista de algoritmos de cuDNN.
 
 ## Requisitos de hardware
 
-- No se documentan requisitos de VRAM ni GPU recomendadas en la información disponible.
-- El tamaño del repositorio (1,8 GB) corresponde a los pesos; el consumo en inferencia depende del método: StarDist e InstanSeg son redes 2D ligeras y caben con holgura en GPU de consumo, mientras que nnU-Net en `3d_fullres` y Cellpose 3D requieren más memoria por el volumen de entrada.
-- El parche de StarDist se configura explícitamente (`--patch 256 256`), lo que permite ajustar la memoria a la GPU disponible.
-- Opciones de despliegue: scripts propios del repositorio sobre PyTorch (`run_files.py`, `run_hsd.py`, `run_cellpose.py`, `run_instanseg.py`), `nnUNetv2_predict` para nnU-Net y TorchScript (`instanseg.pt`) para InstanSeg.
-- Entornos separados por método según la model card: entorno de CytoNucs para StarDist y HydraStarDist, `cellpose 3` para Cellpose e `instanseg-torch` para InstanSeg.
+- VRAM estimada: no disponible de forma explicita. El repositorio pesa 9,6 GB en total, pero cada carpeta de pesos es independiente; los modelos 2D de StarDist o InstanSeg son ligeros (millones de parametros, no miles de millones) y caben en GPU consumer de 8-12 GB, mientras que nnU-Net v2 en `3d_fullres` sobre volumenes 3D es el componente mas exigente en memoria.
+- GPU recomendadas: no disponibles en la documentacion. Por tamano de los modelos, cualquier GPU NVIDIA con CUDA y suficiente VRAM para el parche o volumen de entrada es adecuada; nnU-Net 3D se beneficia de GPU con 16-24 GB o mas.
+- Caben en GPU consumer: si, los modelos 2D (StarDist, HydraStarDist, Cellpose, InstanSeg) y los StarDist 3D de 4,3-16,8 M por nivel caben en tarjetas consumer; nnU-Net 3D y Cellpose 3D dependen del tamano del volumen.
+- Opciones de despliegue: scripts propios del autor en `baselines/` (StarDist, HydraStarDist, Cellpose, InstanSeg, nnU-Net) ejecutados con Python y PyTorch/TensorFlow segun el entorno indicado; descarga con `hf download`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de vision).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia | Datasets cubiertos | Mejor AP núcleo en TissueNet | Licencia de pesos | Disponibilidad |
-|---|---|---|---|---|---|
-| `cytonucs-baselines` (este repo) | StarDist, HydraStarDist, Cellpose 3, InstanSeg, nnU-Net | TissueNet, HeLaCytoNuc, BBBC020, KiTS23 | 0,642 (HydraStarDist) | Investigación, con herencia no comercial en TissueNet y KiTS23 | Hugging Face, 0 descargas |
-| `Podtyazhki1337/cytonucs` | CytoNucs (método propuesto) | Mismos splits | No disponible en esta ficha | No disponible | Hugging Face |
-| StarDist original | StarDist | Diversos | No comparable directamente (otra receta) | BSD-3-Clause | Repositorio original |
-| Cellpose 3 original | Cellpose | Diversos | No comparable directamente (afinado distinto) | BSD-3-Clause | Repositorio original |
-| InstanSeg original | InstanSeg | Diversos | No comparable directamente (entrenado desde cero aquí) | Apache 2.0 | Repositorio original |
+Comparativa interna entre las familias de metodos incluida en el propio repositorio, sobre TissueNet (AP nucleo / AP celula / linked JTPR):
 
-La comparación relevante es interna: dentro del mismo repo, HydraStarDist lidera en TissueNet (0,642/0,515/0,839), mientras que Cellpose 3 domina en BBBC020 (0,577/0,562/0,885) e InstanSeg logra el mejor linked JTPR en BBBC020 con downscale 4× (0,904). En KiTS23, nnU-Net obtiene el mejor AP de célula (0,919) pero un AP de núcleo bajo (0,247).
+| Modelo | Parametros | Contexto | Rendimiento TissueNet | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HydraStarDist (`hsd_tissuenet`) | no disponible | no aplica | 0,642 / 0,515 / 0,839 | cytonucs-baselines | Hugging Face |
+| InstanSeg (`instanseg_tissuenet`) | no disponible | no aplica | 0,637 / 0,504 / 0,859 | cytonucs-baselines | Hugging Face |
+| StarDist con presupuesto CytoNucs (`sd_e7_tissuenet_*`) | no disponible | no aplica | 0,629 / 0,512 / 0,837 | cytonucs-baselines | Hugging Face |
+| Cellpose 3 (`cp_tissuenet`) | no disponible | no aplica | 0,608 / 0,501 / 0,836 | cytonucs-baselines | Hugging Face |
+| Cellpose-SAM (`cpsam_tissuenet`) | no disponible | no aplica | 0,597 / 0,513 / 0,853 | cytonucs-baselines | Hugging Face |
+
+En 3D sobre KiTS23, nnU-Net v2 domina claramente en AP de celula (0,919 frente a 0,073-0,262 de los demas) mientras que los metodos de instancias directas obtienen puntuaciones muy bajas en nucleo (0,000-0,014). No se dispone de comparativa con modelos externos al articulo fuera de los pesos originales de StarDist, Cellpose, InstanSeg y nnU-Net.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni razonamiento; cualquier uso fuera de segmentación de imágenes es inadecuado.
-- Licencia de investigación: los pesos entrenados sobre TissueNet (Apache 2.0 modificada, no comercial) y KiTS23 (CC BY-NC-SA 4.0) heredan esas restricciones, por lo que no pueden usarse en productos comerciales sin revisión legal.
-- Los métodos subyacentes conservan sus propias licencias (BSD-3-Clause para StarDist, HydraStarDist y Cellpose; Apache 2.0 para InstanSeg y nnU-Net), que hay que respetar por separado.
-- StarDist 3D sobre KiTS23 falla de forma casi total (AP núcleo 0,000, linked JTPR 0,000): no es una opción viable para esa tarea.
-- Cellpose 3D en KiTS23 también rinde muy por debajo (0,014/0,151/0,144); solo nnU-Net es competitivo en 3D en esta comparativa.
-- Los resultados de HeLaCytoNuc corresponden al split dibujado a mano; el split de CellProfiler y las medias de tres semillas no están en la model card, así que las cifras publicadas aquí no deben tomarse como la estimación final del paper.
-- El repositorio tiene 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación externa.
-- No se documentan sesgos de dominio, comportamiento fuera de distribución ni límites de resolución más allá del experimento `px4`; la generalización a microscopios o tinciones distintas de las de los datasets de entrenamiento no está medida.
-- Riesgo de sobreajuste a los splits concretos: los modelos se entrenaron con los mismos splits que CytoNucs, lo que favorece la comparabilidad pero no garantiza buen rendimiento en datos nuevos.
+- El repositorio contiene baselines, no los modelos CytoNucs propuestos; no debe citarse como el modelo del articulo.
+- Rendimiento muy bajo en 3D con KiTS23 para los metodos de instancias: StarDist 3D obtiene 0,000 AP de nucleo y linked JTPR, Cellpose 3D 0,014 y Cellpose-SAM 3D 0,012; solo nnU-Net alcanza cifras utiles.
+- Las metricas de HeLaCytoNuc corresponden a un split de test dibujado a mano; los resultados pueden no generalizar al split de CellProfiler ni a otros dominios.
+- Ejecuciones en GPU no deterministas bit a bit (seleccion de algoritmos de cuDNN), con diferencias pequenas respecto a las tablas publicadas.
+- Los modelos Cellpose 3D de la primera version usaban anisotropia 5 en lugar de 25,7; quien use la revision `03561b7` obtiene pesos distintos a los actuales.
+- Licencia `other` con nombre `cytonucs-baselines` y sin terminos detallados en la model card: el uso comercial no esta claro y debe consultarse con el autor antes de produccion.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque no es un modelo linguistico.
+- El repositorio no declara pipeline, idiomas ni parametros agregados; la ausencia de descargas y likes no implica calidad, pero tampoco hay validacion externa publicada.
+- Los scripts requieren entornos especificos por metodo (entorno CytoNucs, entorno Cellpose 3, etc.) y datos preparados como en `dataset_prep/`; no hay demos ni API alojada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Podtyazhki1337/cytonucs-baselines
+- Repositorio en Hugging Face: https://huggingface.co/Podtyazhki1337/cytonucs-baselines
 - Modelos CytoNucs: https://huggingface.co/Podtyazhki1337/cytonucs
-- Código de entrenamiento, ejecución y puntuación: https://github.com/podtyazhki1337/Cyto-Nucs-Stardist-2D-3D
-- StarDist: no disponible en la información proporcionada
-- Cellpose: no disponible en la información proporcionada
-- InstanSeg: no disponible en la información proporcionada
-- nnU-Net: no disponible en la información proporcionada
+- Codigo de entrenamiento, ejecucion y evaluacion: https://github.com/podtyazhki1337/Cyto-Nucs-Stardist-2D-3D
+- Imagenes y anotaciones de HeLa-MRC-5: https://doi.org/10.6084/m9.figshare.24982227

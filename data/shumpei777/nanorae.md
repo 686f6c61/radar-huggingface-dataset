@@ -2,121 +2,112 @@
 
 ## Resumen
 
-nanoRAE es una reproducción a pequeña escala de los Diffusion Transformers con Representation Autoencoders (RAE), publicada por shumpei777 (autor del repositorio shumpei-takezaki/nanoRAE) bajo licencia MIT. El modelo implementa el pipeline descrito en el paper arXiv:2510.11690 sobre el conjunto de datos CIFAR-10, y su objetivo es servir como banco de pruebas reproducible para estudiar la combinación de autoencoders de representación (basados en DINOv2) con difusión latente mediante Diffusion Transformers (DiT).
+nanoRAE es un repositorio de pesos preentrenados que reproduce a pequeña escala los Diffusion Transformers con Representation Autoencoders (RAE) descritos en el artículo arXiv:2510.11690, entrenados sobre CIFAR-10 y CIFAR-100. Lo publica el autor shumpei777 (vinculado al repositorio GitHub shumpei-takezaki/nanoRAE) y su propósito es servir de referencia reproducible para investigar la combinación de autoencoders de representación basados en DINOv2 con modelos de difusión tipo DiT y LightningDiT.
 
-El repositorio contiene pesos preentrenados organizados en dos etapas: la etapa 1 incluye codificadores DINOv2 ViT-Tiny/4 y ViT-S/4 entrenados desde cero con nanoDINO, junto con decodificadores ViT-B, ViT-L y ViT-XL; la etapa 2 contiene modelos de difusión DiT y LightningDiT con distintos anchos de cabeza y variantes de muestreo (RJF, RFM, x-prediction, velocity prediction). El modelo de mejor calidad reportado alcanza un FID de 4,70 sobre 50.000 muestras sin classifier-free guidance.
+El paquete no es un modelo de lenguaje, sino un conjunto de componentes para generación de imágenes a baja resolución: codificadores DINOv2 ViT-Tiny/4 y ViT-S/4 entrenados desde cero con nanoDINO, decodificadores de etapa 1 (ViT-B, ViT-L y ViT-XL, con y sin discriminador GAN), estadísticas de normalización y de FID, y modelos de difusión de etapa 2 (DiT-DH, LightningDiT, variantes con RJF, RFM, x-prediction, AutoGuidance y REPA Guidance). El mejor resultado declarado es un FID de 4.05 sobre 50.000 muestras sin CFG con el modelo DiTDH-S-h512-xpred-IG-K11.
 
-No es un modelo de lenguaje ni un modelo multimodal de propósito general: es un modelo generativo de imágenes de 32x32 píxeles entrenado exclusivamente sobre CIFAR-10. Su relevancia es fundamentalmente investigadora y educativa, ya que permite reproducir y experimentar con técnicas de difusión latente sobre hardware modesto.
+Su relevancia es metodológica: demuestra que es posible entrenar de principio a fin, con recursos modestos y sobre CIFAR, un pipeline RAE completo (codificador congelado, decodificador y difusión latente), y publica los pesos y las estadísticas necesarias para reproducir las métricas. El repositorio ocupa 21,5 GB y se distribuye bajo licencia MIT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT / LightningDiT) con Representation Autoencoder (DINOv2 ViT como codificador) |
-| Parametros totales | No disponible de forma agregada; el modelo de difusión principal DiT-DH-S con cabeza de 512 tiene 0,2 GB de pesos; el codificador Tiny 22 MB y el decodificador ViT-XL 1,7 GB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imágenes, entrada 32x32 píxeles de CIFAR-10) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Autoencoder de representación (RAE): codificador DINOv2 ViT (Tiny/4 o S/4) + decodificador ViT (B/L/XL) + modelo de difusión latente DiT-DH o LightningDiT |
+| Parámetros totales | No disponible de forma agregada; por componente: DiT-DH-Ti 18,5 M; DiT-DH-S con cabeza de 512 y con cabeza de 2048; codificadores de 22 MB (Tiny) y 85 MB (S); decodificadores de 0,3 GB (ViT-B), 1,2 GB (ViT-L) y 1,7 GB (ViT-XL) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
+| Tipos de cuantización | No disponible; los pesos se publican en precisión de entrenamiento en formato PyTorch (.pt) |
 | Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | MIT (partes del código de entrenamiento tienen licencias propias, p. ej. RAEv2) |
-| Formato de pesos | PyTorch (.pt) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch (.pt); estadísticas FID en .npz |
 
 ## Arquitectura y entrenamiento
 
-nanoRAE sigue el esquema de dos etapas de los RAE. En la etapa 1 se entrena un autoencoder de representación: el codificador es un DINOv2 ViT-Tiny/4 (22 MB) o ViT-S/4 (85 MB) entrenado desde cero sobre CIFAR-10 con nanoDINO, y el decodificador es un transformer ViT-B, ViT-L o ViT-XL que reconstruye la imagen desde el espacio latente. Se incluyen estadísticas de normalización por canal y posición, así como referencias FID calculadas con Inception-v3 sobre los conjuntos de entrenamiento (50.000 imágenes) y test (10.000 imágenes) de CIFAR-10. Algunas variantes de decodificador incorporan un discriminador GAN basado en un backbone DINO v1 ViT-Tiny/4 congelado.
+El pipeline sigue el esquema RAE: un codificador DINOv2 ViT congelado (ViT-Tiny/4 o ViT-S/4, entrenado desde cero en cada dataset con nanoDINO) proyecta las imágenes de CIFAR a un espacio latente normalizado por canal y posición; un decodificador ViT (B, L o XL) reconstruye la imagen desde ese latente, opcionalmente con un discriminador GAN cuya columna vertebral es un DINO v1 ViT-Tiny/4 congelado. La etapa 2 entrena un modelo de difusión sobre el latente del codificador, con variantes DiT-DH (cabeza de 512 o 2048 dimensiones, con o sin time shift), LightningDiT-S/1 y LightningDiT-Ti/1, y con objetivos alternativos: predicción de velocidad, x-prediction, RJF (R = 18 por defecto, con radio de esfera configurable mediante `transport.params.sphere_radius`) y RFM.
 
-La etapa 2 entrena modelos de difusión sobre el espacio latente del codificador. Las variantes incluyen DiT-DH (con cabeza de 512 o 2048 dimensiones), LightningDiT-S/1 y LightningDiT-Ti/1, con 2.000 épocas de entrenamiento y pesos EMA. Se exploran innovaciones como RJF (Random Jacobian Flow) y RFM (Random Flow Matching) con radio esférico R=18 o R=13,66, predicción x-prediction frente a velocity prediction, y técnicas de guiado como AutoGuidance (guiado por un modelo débil entrenado 80 épocas) y REPA Guidance (cabeza REPA interna tras el bloque 4 del cuerpo que permite autoguiado). El mejor resultado reportado es FID 4,70 con DiT-DH-S-h512-xpred-IG (x-prediction + REPA head, w=3,0).
+Los modelos de etapa 2 se entrenaron 2000 épocas con EMA y se evalúan con FID sobre 50.000 muestras sin CFG. Se incluyen además guías débiles de 80 épocas para AutoGuidance (peso w entre 1,42 y 1,5) y variantes con REPA Guidance, donde el modelo incorpora una cabeza REPA tras el bloque 4 del cuerpo y se autoguía; las variantes K4 y K11 usan salidas de las capas 4 y 11 del codificador, con estadísticas de normalización específicas (`normalization_stats_k4.pt`, `normalization_stats_k11.pt`). La referencia FID se calcula con Inception-v3 compatible de torch-fidelity (2048 dimensiones) sobre las 50.000 imágenes de entrenamiento de CIFAR-10.
 
 ## Capacidades
 
-- Generación de imágenes sintéticas de 32x32 píxeles del dominio CIFAR-10 (10 clases: avión, automóvil, pájaro, gato, ciervo, perro, rana, caballo, barco, camión).
-- Codificación de imágenes a representaciones latentes mediante DINOv2 ViT-Tiny/4 o ViT-S/4 entrenados desde cero.
-- Decodificación de latentes a imágenes mediante decodificadores ViT-B, ViT-L o ViT-XL.
-- Muestreo con difusión en el espacio latente, con soporte para RJF, RFM, x-prediction, velocity prediction, AutoGuidance y REPA Guidance.
-- Evaluación de calidad generativa mediante FID con referencias Inception-v3 compatibles incluidas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto, visión general, audio ni capacidades multilingües.
+- Generación de imágenes de 32x32 sobre CIFAR-10 y CIFAR-100 mediante difusión latente en el espacio de representación DINOv2.
+- Codificación y reconstrucción de imágenes con autoencoders de representación (etapa 1), con métricas rFID publicadas por configuración.
+- Muestreo con distintos objetivos de transporte: predicción de velocidad, x-prediction, RJF y RFM.
+- Guiado de muestreo mediante AutoGuidance (modelo fuerte más guía débil) y REPA Guidance (autoguiado con cabeza REPA).
+- Evaluación reproducible de FID con estadísticas de referencia incluidas (entrenamiento y test de CIFAR-10).
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, soporte de agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Reproducción de investigación: replicar los resultados del paper arXiv:2510.11690 sobre CIFAR-10 usando los pesos publicados y las configuraciones del repositorio, útil para validar técnicas de difusión latente con autoencoders de representación.
-- Estudio de decodificadores: comparar el impacto del tamaño del decodificador (ViT-B, ViT-L, ViT-XL) y del uso de GAN en la calidad de reconstrucción, con métricas rFID reportadas (5,51 a 3,71).
-- Experimentación con técnicas de guiado: evaluar AutoGuidance y REPA Guidance sobre un mismo modelo base, comparando FID (6,48 frente a 4,70) y coste computacional.
-- Docencia y formación: usar el pipeline completo (codificador, decodificador, difusión) como ejemplo didáctico de arquitecturas generativas modernas sobre hardware asequible.
-- Benchmarking de muestreo: comparar variantes RJF, RFM y predicción estándar sobre el mismo espacio latente, con radios esféricos configurables.
-- Desarrollo de métodos de normalización latente: las estadísticas por canal y posición incluidas permiten estudiar el efecto de la normalización en la calidad de generación.
-- Pruebas de infraestructura de entrenamiento: el tamaño reducido (repo de 14,1 GB, modelos de 0,03 a 1,7 GB) permite validar pipelines de entrenamiento y evaluación antes de escalar a otros datasets.
+- Reproducción de investigación en RAE: el paquete permite reproducir los FID declarados (desde 13,59 hasta 4,05) cargando los pesos de etapa 1 y etapa 2 con las configuraciones indicadas, útil para validar implementaciones propias del artículo arXiv:2510.11690.
+- Estudio de objetivos de difusión en latente: comparar RJF, RFM, x-prediction y predicción de velocidad sobre el mismo codificador y decodificador, con FID de referencia ya calculado (por ejemplo, 6,81 con RJF frente a 7,94 del modelo base DiTDH-S-h512).
+- Experimentos de guiado sin clasificador: evaluar AutoGuidance (FID 6,07 con LightningDiT-S-RJF-AG) y REPA Guidance (FID 4,05 con DiTDH-S-h512-xpred-IG-K11) como alternativas a CFG en modelos pequeños.
+- Docencia y prototipado en generación de imágenes: el tamaño reducido de los modelos de etapa 2 (0,03 a 0,8 GB) y de los codificadores (22 a 85 MB) permite ejecutar el pipeline completo en una GPU de consumo para demostraciones de difusión latente.
+- Análisis de decodificadores: comparar ViT-B, ViT-L y ViT-XL en etapa 1 con rFID de 5,51, 5,15 y 5,25 (sin GAN) o 6,57, 5,80 y 5,71 (con GAN), y estudiar el efecto de la aumentación de ruido (4,22 sin ruido frente a 5,71 con ruido en ViT-XL con GAN).
+- Investigación sobre representaciones DINOv2 a poca profundidad: las variantes K4 y K11 permiten estudiar cómo afecta la profundidad de la salida del codificador al rendimiento (rFID 3,89 y 2,34 en etapa 1; FID 4,23 y 4,05 con REPA Guidance).
+- Base para extensiones a otros datasets: al incluir codificadores y estadísticas de normalización separados, el repositorio sirve como punto de partida para sustituir CIFAR por otros conjuntos de baja resolución.
 
 ## Benchmarks y rendimiento
 
-Los únicos benchmarks publicados son FID y rFID sobre CIFAR-10. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de lenguaje, ya que no es un modelo de lenguaje.
+Resultados declarados en la model card (FID sobre 50.000 muestras sin CFG para etapa 2; rFID para etapa 1):
 
-| Modelo (etapa 2) | Config | FID (50k, sin CFG) | Tamaño |
-|---|---|---:|---:|
-| DiT-DH-S-h512-xpred-IG | `DiTDH-S-h512-xpred-IG` | 4,70 | 0,2 GB |
-| DiT-DH-S-h512-vpred-IG | `DiTDH-S-h512-vpred-IG` | 5,45 | 0,2 GB |
-| LightningDiT-S-RJF-AG | `LightningDiT-S-RJF-AG` | 6,07 | 0,03 GB |
-| LightningDiT-S-RFM-AG | `LightningDiT-S-RFM-AG` | 6,11 | 0,03 GB |
-| DiT-DH-S-h512-RJF-AG | `DiTDH-S-h512-RJF-AG` | 6,31 | 0,07 GB |
-| DiT-DH-S-h512-AG | `DiTDH-S-h512-AG` | 6,48 | 0,07 GB |
-| DiT-DH-S-h512-RJF | `DiTDH-S-h512-RJF` | 6,81 | 0,2 GB |
-| LightningDiT-S-RJF | `LightningDiT-S-RJF` | 6,97 | 0,1 GB |
-| LightningDiT-S-RFM | `LightningDiT-S-RFM` | 7,09 | 0,1 GB |
-| DiT-DH-S-h512 | `DiTDH-S-h512` | 7,94 | 0,2 GB |
-| DiT-DH-S-h512-xpred | `DiTDH-S-h512-xpred` | 8,22 | 0,2 GB |
-| LightningDiT-S | `LightningDiT-S` | 8,70 | 0,1 GB |
-| DiT-DH-S-h512-noshift | `DiTDH-S-h512-noshift` | 9,01 | 0,2 GB |
-| LightningDiT-Ti-RFM | `LightningDiT-Ti-RFM` | 9,41 | 0,03 GB |
-| LightningDiT-Ti-RJF | `LightningDiT-Ti-RJF` | 9,22 | 0,03 GB |
-| DiT-DH-Ti | `DiTDH-Ti` | 9,64 | 0,1 GB |
-| DiT-DH-S-h512-nonoise | `DiTDH-S-h512-nonoise` | 10,45 | 0,2 GB |
-| DiT-DH-S (cabeza 2048) | `DiTDH-S` | 13,59 | 0,8 GB |
+| Componente | Configuración | Métrica | Valor |
+|---|---|---|---|
+| Etapa 1 | Tiny + ViT-B, sin GAN, con ruido | rFID | 5,51 |
+| Etapa 1 | Tiny + ViT-B, con GAN, con ruido | rFID | 6,57 |
+| Etapa 1 | Tiny + ViT-L, sin GAN, con ruido | rFID | 5,15 |
+| Etapa 1 | Tiny + ViT-XL, sin GAN, con ruido | rFID | 5,25 |
+| Etapa 1 | Tiny + ViT-XL, con GAN, sin ruido | rFID | 4,22 |
+| Etapa 1 | Tiny 4 capas + ViT-XL, con GAN | rFID | 3,89 |
+| Etapa 1 | Tiny 11 capas + ViT-XL, con GAN | rFID | 2,34 |
+| Etapa 1 | S + ViT-XL, con GAN | rFID | 3,71 |
+| Etapa 2 | DiTDH-S-h512 (por defecto) | FID | 7,94 |
+| Etapa 2 | LightningDiT-S | FID | 8,70 |
+| Etapa 2 | DiTDH-S-h512-noshift | FID | 9,01 |
+| Etapa 2 | DiTDH-Ti (18,5 M) | FID | 9,64 |
+| Etapa 2 | DiTDH-S (cabeza 2048) | FID | 13,59 |
+| Etapa 2 | DiTDH-S-h512-RJF (R = 18) | FID | 6,81 |
+| Etapa 2 | LightningDiT-S-RJF (R = 18) | FID | 6,97 |
+| Etapa 2 | LightningDiT-Ti-RJF (R = 18) | FID | 9,22 |
+| Etapa 2 | LightningDiT-S-RFM (R = 18) | FID | 7,09 |
+| Etapa 2 | LightningDiT-Ti-RFM (R = 18) | FID | 9,41 |
+| Etapa 2 | DiTDH-S-h512-xpred | FID | 8,22 |
+| AutoGuidance | DiTDH-S-h512-AG (w = 1,42) | FID | 6,48 |
+| AutoGuidance | DiTDH-S-h512-RJF-AG (w = 1,5) | FID | 6,31 |
+| AutoGuidance | LightningDiT-S-RJF-AG (w = 1,5) | FID | 6,07 |
+| AutoGuidance | LightningDiT-S-RFM-AG (w = 1,5) | FID | 6,11 |
+| REPA Guidance | DiTDH-S-h512-xpred-IG-K11 (w = 2,5) | FID | 4,05 |
+| REPA Guidance | DiTDH-S-h512-xpred-IG-K4 (w = 3,0) | FID | 4,23 |
+| REPA Guidance | DiTDH-S-h512-xpred-IG (w = 3,0) | FID | 4,70 |
+| REPA Guidance | DiTDH-S-h512-vpred-IG (w = 2,5) | FID | 5,45 |
 
-| Decodificador (etapa 1) | Encoder | GAN | rFID | Tamaño |
-|---|---|---|---:|---:|
-| decoder_vitb | Tiny | no | 5,51 | 0,3 GB |
-| decoder_vitb_gan | Tiny | sí | 6,57 | 0,3 GB |
-| decoder_vitl | Tiny | no | 5,15 | 1,2 GB |
-| decoder_vitl_gan | Tiny | sí | 5,80 | 1,2 GB |
-| decoder_vitxl | Tiny | no | 5,25 | 1,7 GB |
-| decoder_vitxl_gan | Tiny | sí | 5,71 | 1,7 GB |
-| decoder_vitxl_gan_nonoise | Tiny | sí | 4,22 | 1,7 GB |
-| decoder_vitxl_s4 | S | no | 3,97 | 1,7 GB |
-| decoder_vitxl_gan_s4 | S | sí | 3,71 | 1,7 GB |
+La model card indica además que la configuración `DiTDH-S-h512-nonoise` decodifica el modelo por defecto con `stage1/decoder_vitxl_gan_nonoise.pt` y obtiene FID 10,45.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. El modelo de difusión principal ocupa 0,2 GB, el codificador Tiny 22 MB y el decodificador ViT-XL 1,7 GB; el conjunto completo cabe holgadamente en GPUs de consumo con 4-8 GB de VRAM.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA suficiente para PyTorch, desde una RTX 3060 o RTX 4090 hasta A100/H100 para entrenamiento. Para inferencia no se requiere hardware de gama alta.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con al menos 4 GB de VRAM, dado el tamaño reducido de los pesos.
-- Opciones de despliegue: el repositorio oficial usa `uv` y scripts Python (`src/sample.py`) con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de imágenes).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita. Por tamaños de fichero, los modelos de etapa 2 ocupan entre 0,03 GB (LightningDiT-Ti) y 0,8 GB (DiTDH-S con cabeza 2048); los codificadores entre 22 y 85 MB; los decodificadores entre 0,3 y 1,7 GB. El conjunto completo del repositorio son 21,5 GB en disco.
+- GPU recomendadas: no disponibles. Dado el tamaño de los componentes, cualquier GPU con al menos unos pocos GB de VRAM debería poder cargar las configuraciones más pequeñas; no se especifican modelos concretos.
+- GPU de consumo: no se indica compatibilidad explícita, pero los tamaños de los modelos de etapa 2 (inferiores a 1 GB) son compatibles con GPU de consumo en principio.
+- Opciones de despliegue: no disponibles; el repositorio se distribuye como pesos PyTorch (.pt) para cargar con código propio del repositorio GitHub nanoRAE. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros / tamaño | Contexto / entrada | FID CIFAR-10 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| nanoRAE (DiT-DH-S-h512-xpred-IG) | Difusión latente con RAE | 0,2 GB (difusión) + 1,7 GB (decoder) | 32x32 píxeles | 4,70 | MIT | Hugging Face |
-| DiT original (paper) | Difusión latente | No disponible | 32x32 píxeles | No disponible en esta información | No disponible | No disponible |
-| LightningDiT (paper) | Difusión latente | No disponible | 32x32 píxeles | No disponible en esta información | No disponible | No disponible |
-| RAE (paper arXiv:2510.11690) | Difusión con Representation Autoencoder | No disponible | No disponible | No disponible en esta información | No disponible | No disponible |
-
-No se dispone de datos comparativos de FID de los modelos originales en la información proporcionada, por lo que la comparación cuantitativa con alternativas no está disponible.
+No se han publicado comparativas con modelos externos en la información disponible. Como referencia interna, el propio repositorio compara sus variantes entre sí (por ejemplo, DiTDH-S-h512 con FID 7,94 frente a LightningDiT-S con 8,70, o DiTDH-S-h512-xpred-IG-K11 con 4,05 frente a DiTDH-S-h512-RJF con 6,81). No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado exclusivamente sobre CIFAR-10 (32x32 píxeles, 10 clases); no generaliza a otras resoluciones, dominios ni tareas.
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling, agentes, visión general ni audio.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir imágenes plausibles pero incorrectas respecto a la distribución real; el FID de 4,70 indica una calidad limitada en comparación con modelos de difusión modernos sobre otros datasets.
-- Sesgos del dataset: hereda los sesgos y limitaciones de CIFAR-10, incluidas las clases y la resolución fijas.
-- Licencia: MIT para los pesos, pero partes del código de entrenamiento tienen licencias propias (por ejemplo, RAEv2), por lo que conviene revisar la compatibilidad antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni soporte documentado más allá de la model card y el repositorio GitHub.
-- Los pesos están en formato PyTorch (.pt); no se ofrecen versiones GGUF ni cuantizadas.
-- La calidad de generación depende de la combinación de codificador, decodificador y modelo de difusión; usar configuraciones no documentadas puede degradar el FID.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes; cualquier uso fuera de generación de imágenes de 32x32 es inadecuado.
+- Entrenado exclusivamente sobre CIFAR-10 y CIFAR-100; no se ha validado en otros datasets ni resoluciones.
+- Los resultados de FID se han medido sin CFG y con estadísticas Inception-v3 compatibles de torch-fidelity; no son directamente comparables con cifras publicadas con otros evaluadores.
+- Las guías de AutoGuidance son ejecuciones cortas de 80 épocas y requieren descargar además el modelo fuerte correspondiente.
+- El paquete incluye múltiples configuraciones y ficheros de estadísticas; usar la combinación incorrecta (por ejemplo, decodificador K4/K11 con estadísticas por defecto) produce resultados inconsistentes.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- Licencia MIT: permite uso comercial y modificación con atribución y sin garantía; no se indican restricciones adicionales.
+- No se documentan sesgos, tasas de alucinación ni comportamiento multilingüe porque no aplican a este tipo de modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shumpei777/nanoRAE
-- Repositorio GitHub: https://github.com/shumpei-takezaki/nanoRAE
-- Documentación del repositorio: https://github.com/shumpei-takezaki/nanoRAE/blob/main/docs/README.md
-- Paper de referencia: https://arxiv.org/abs/2510.11690
-- nanoDINO (entrenamiento de codificadores): https://github.com/shumpei-takezaki/nanoDINO
+- Repositorio GitHub nanoRAE: https://github.com/shumpei-takezaki/nanoRAE
+- Repositorio GitHub nanoDINO: https://github.com/shumpei-takezaki/nanoDINO
+- Artículo arXiv (Diffusion Transformers with Representation Autoencoders): https://arxiv.org/abs/2510.11690

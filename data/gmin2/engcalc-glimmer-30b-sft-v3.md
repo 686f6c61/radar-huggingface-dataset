@@ -1,128 +1,143 @@
 # Gmin2/engcalc-glimmer-30b-sft-v3
 
 ## Resumen
-engcalc-glimmer-30b-sft-v3 es un ajuste fino supervisado (SFT) mediante LoRA del modelo base meta-models/Muse-Glimmer-30B, un modelo multimodal de tipo image-text-to-text. Lo desarrolla el usuario Gmin2 en el contexto de la competicion White Circle Halo (pista ft-meta), utilizando la herramienta de entrenamiento Halo. Su proposito es resolver paquetes de calculo de ingenieria (estructural, civil, electrica y mecanica) contrastando los resultados contra una base de diseno declarada en el propio prompt, con el objetivo de obtener un trabajo mas cuidadoso a bajo esfuerzo de razonamiento.
 
-El modelo no busca ser un asistente general, sino un solucionador especializado de problemas de calculo con respuesta exacta verificable. Para ello se entreno sobre 12.462 filas generadas por generadores sembrados y filtradas por un checker automatico que solo conservaba respuestas con todas las partes correctas. El resultado es un modelo que mejora la precision del base en esfuerzo bajo (0,964 frente a 0,945 en el conjunto principal de 1.000 items), a costa de generar mas tokens.
+engcalc-glimmer-30b-sft-v3 es un ajuste fino mediante LoRA y SFT del modelo base meta-models/Muse-Glimmer-30B, desarrollado por el usuario Gmin2 para la competición White Circle Halo (track ft-meta). El modelo está especializado en paquetes de cálculo de ingeniería (estructural, civil, eléctrica y mecánica) evaluados contra una base de diseño declarada en el prompt, con el objetivo de mejorar la precisión en tareas de razonamiento de esfuerzo bajo.
 
-La relevancia actual radica en su enfoque: demuestra que un SFT selectivo y filtrado por verificador puede acercar el rendimiento en esfuerzo bajo al de esfuerzo alto del modelo base, aunque sin alcanzarlo plenamente (0,964 frente a 0,988). Se distribuye con licencia Apache 2.0 y pesos fusionados en bf16, ademas del adaptador LoRA original.
+El ajuste se realizó sobre 12.462 filas del dataset Gmin2/engcalc-sft-v3 durante una época, con un adaptador LoRA de rango 64 y alpha 128 aplicado a atención y MLP, posteriormente fusionado en bf16 en la raíz del repositorio. El modelo mantiene la arquitectura y el pipeline image-text-to-text del modelo base, con una ventana de contexto operativa de hasta 33.792 tokens según la configuración de servicio recomendada.
+
+Su relevancia radica en que demuestra una mejora medible y estadísticamente significativa sobre el modelo base en ítems de dificultad alta y experta (por ejemplo, 0,913 frente a 0,820 en el slice expert del eval principal), manteniendo el rendimiento en tareas generales como GSM8K o MMLU-Pro sin degradación apreciable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); modelo base Muse-Glimmer-30B |
-| Parametros totales | no disponible (el recuento del repo no esta verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 33.792 tokens en el servicio recomendado; entrenamiento con max_length 17.408 |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16 fusionado) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (heredada de Muse-Glimmer-30B; detalles internos no disponibles) |
+| Parametros totales | No disponible (el recuento del repo no está verificado; no se infiere del tamaño) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 33.792 tokens en la configuración de servicio recomendada (max-model-len); max_length de entrenamiento 17.408 |
+| Tipos de cuantizacion | No disponible (pesos publicados en bf16 fusionado) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16 fusionado en la raiz; adaptador LoRA en `adapter/`) |
+| Formato de pesos | safetensors (bf16 fusionado en la raíz; adaptador LoRA en `adapter/`) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Muse-Glimmer-30B, un transformer multimodal de entrada imagen-texto. Sobre el se aplico un ajuste LoRA con rango 64, alpha 128, aplicado a las capas de atencion y MLP, y posteriormente se fusionaron los pesos en bf16. El entrenamiento uso la herramienta Halo y se realizo en una sola epoca: 382 pasos de 32 filas, learning rate 1e-4 con decaimiento coseno, longitud maxima de 17.408 tokens y 9,8 horas en una unica GPU RTX PRO 6000 de 96 GB.
 
-Los datos de entrenamiento (Gmin2/engcalc-sft-v3, 12.462 filas) se generaron con generadores sembrados que producen problemas con respuesta exacta, y un checker automatico valido cada entregable. Solo se conservaron las respuestas del modelo base con todas las partes correctas. Para los paquetes dificiles y expertos se mantuvo una respuesta de alto esfuerzo cuando era correcta (3.811 filas, de hasta 12.000 tokens, salvo 230 filas de hasta 16.000 cuando no habia respuesta mas corta correcta). Todas las filas de ingenieria se etiquetaron como esfuerzo bajo. Se anadieron 600 filas de oasst2 y 198 de gsm8k para preservar chat general y matematicas.
+El modelo parte de meta-models/Muse-Glimmer-30B (commit 1297fd7dfeac4598948a5d15886968435c81c2b7) y aplica un adaptador LoRA de rango 64 y alpha 128 sobre las capas de atención y MLP, que después se fusiona en pesos bf16. El pipeline declarado es image-text-to-text y la librería es transformers, con plantilla de chat específica de razonamiento con nivel de esfuerzo (reasoning-effort).
+
+El entrenamiento consistió en una época de SFT con 382 pasos de 32 filas, learning rate 1e-4 con decaimiento coseno, max_length de 17.408 y 9,8 horas de cómputo en una única RTX PRO 6000 de 96 GB. Los datos provienen de generadores con semilla que producen problemas con respuestas exactas y un checker que califica cada entregable; solo se conservaron las respuestas del modelo base en las que todas las partes eran correctas. Los paquetes de dificultad alta y experta conservan una respuesta de esfuerzo alto cuando fue correcta (3.811 filas, hasta 12k tokens, con 230 filas adicionales de hasta 16k cuando no había respuesta más corta correcta). Todas las filas de ingeniería se etiquetan como esfuerzo bajo. Se añadieron 600 filas de oasst2 y 198 de gsm8k para mantener conversación general y matemáticas.
 
 ## Capacidades
-- Resolucion de paquetes de calculo de ingenieria estructural, civil, electrica y mecanica contra una base de diseno dada en el prompt.
-- Razonamiento con esfuerzo configurable (reasoning effort), optimizado para bajo esfuerzo.
-- Generacion de texto y capacidad multimodal de entrada imagen-texto heredada del modelo base.
-- Soporte de tool calling y function calling (parsers `muse_glimmer` en vLLM); BFCL no fue evaluado.
-- Capacidades de chat general y matematicas basicas preservadas mediante datos auxiliares (oasst2, gsm8k).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documentan modo thinking explicito mas alla del template de esfuerzo de razonamiento, ni audio.
+
+- Generación de texto y razonamiento técnico aplicado a cálculos de ingeniería estructural, civil, eléctrica y mecánica.
+- Verificación de cálculos contra una base de diseño (cláusulas de código, tablas) proporcionada en el prompt.
+- Modo de razonamiento con nivel de esfuerzo configurable (`reasoning_effort: low` recomendado en producción).
+- Soporte de tool calling y function calling mediante parsers específicos de Muse Glimmer en vLLM (`--enable-auto-tool-choice --tool-call-parser muse_glimmer`).
+- Capacidad multimodal de entrada image-text-to-text heredada del modelo base.
+- Conversación multi-turno con ventana de contexto amplia (hasta 33.792 tokens en servicio).
+- Capacidades generales de chat y matemáticas preservadas parcialmente mediante las filas de oasst2 y gsm8k del dataset de entrenamiento.
 
 ## Casos de uso
-- Verificacion de calculos estructurales: el modelo contrasta memorias de calculo (vigas, pilares, cimentaciones) contra las clausulas y tablas de la normativa incluidas en el prompt, senalando discrepancias parte por parte.
-- Revision de calculo de instalaciones electricas: comprobacion de dimensionado de conductores, caidas de tension y coordinacion de protecciones a partir de la base de diseno aportada.
-- Calculo mecanico de componentes: validacion de solicitaciones, tensiones admisibles y coeficientes de seguridad en paquetes de diseno mecanico.
-- Calculo hidraulico y de obra civil: verificacion de vertederos, drenajes y estructuras hidraulicas frente a la base normativa del proyecto.
-- Auditoria de entregables de ingenieria: uso como segunda revision automatica en flujos donde se dispone de respuesta exacta y se quiere detectar errores antes de la firma del ingeniero responsable.
-- Asistencia en formacion y docencia tecnica: resolucion guiada de problemas de calculo con justificacion del procedimiento, util para practicas donde se evalua el desarrollo y no solo el resultado.
-- Integracion en pipelines de validacion: mediante tool calling y despliegue en vLLM, puede insertarse en flujos automatizados que reciben paquetes de calculo y devuelven una comprobacion estructurada.
+
+- Verificación de paquetes de cálculo estructural: el modelo contrasta memorias de cálculo de vigas, pilares y forjados contra las cláusulas y tablas de la norma incluidas en el prompt, con una precisión del 0,899 en el conjunto estructural de 700 ítems (frente a 0,839 del modelo base en esfuerzo bajo).
+- Revisión de cálculos eléctricos y mecánicos: en paquetes de las cuatro disciplinas no vistas en entrenamiento (1.300 ítems), alcanza 0,924 de precisión global y 0,878 en dificultad alta y experta, lo que lo hace adecuado para comprobaciones previas a la firma de un ingeniero colegiado.
+- Asistente de diseño con base normativa: integrado en un flujo donde el usuario pega cláusulas de código y tablas de coeficientes, el modelo resuelve los cálculos paso a paso y señala discrepancias, aprovechando su ventana de 33.792 tokens para incluir documentación extensa.
+- Generación de memorias de cálculo borrador: produce entregables con todas las partes resueltas (precisión all-parts del 0,964 en el eval principal de 1.000 ítems) que un ingeniero revisa y valida antes de su uso oficial.
+- Evaluación automatizada de cálculos en pipelines internos: con el parser de tool calling de Muse Glimmer en vLLM, puede invocarse desde un servicio que reciba paquetes de cálculo y devuelva resultados estructurados para su comparación con hojas de cálculo de referencia.
+- Formación y auditoría técnica: al conservar capacidades generales (0,972 en GSM8K, 0,875 en IFEval strict), sirve como asistente conversacional para consultas de ingeniería acompañadas de documentación normativa en el mismo hilo.
+- Detección de errores en cálculos de cubiertas y cerramientos: el slice building hard+expert del eval principal muestra 0,937 de precisión frente a 0,867 del base, útil para revisiones de proyectos de edificación.
 
 ## Benchmarks y rendimiento
 
-Evaluacion principal, 1.000 items (12 tareas), precision de todas las partes, media ± desviacion estandar sobre semillas 0-2:
+Evaluación principal, 1.000 ítems (12 tareas), precisión all-parts, media ± desviación estándar sobre semillas 0-2, con media de tokens de salida:
 
-| Slice | n | base low | sft-v3 low | base high |
+| Slice | n | Base low | SFT-v3 low | Base high |
 |---|---|---|---|---|
 | all | 1000 | 0,945 ± 0,005 (1707 tok) | 0,964 ± 0,009 (2217 tok) | 0,988 (8131 tok) |
 | hard+expert | 400 | 0,901 ± 0,008 (2396 tok) | 0,944 ± 0,016 (3633 tok) | 0,980 (11195 tok) |
 | expert | 100 | 0,820 ± 0,020 (3155 tok) | 0,913 ± 0,025 (6853 tok) | 0,953 (14675 tok) |
 | building hard+expert | 200 | 0,867 ± 0,015 (2799 tok) | 0,937 ± 0,035 (5268 tok) | 0,970 (12684 tok) |
 
-Conjunto estructural, 700 items (7 tareas), semilla 0:
+Ítems nuevos, 995 ítems (mismas 12 tareas, semilla posterior al entrenamiento), esfuerzo bajo, semilla 0:
 
-| Slice | n | base low | sft-v3 low | base high |
+| Slice | n | Base low | SFT-v3 low |
+|---|---|---|---|
+| all | 995 | 0,950 (1787 tok) | 0,968 (2202 tok) |
+| easy | 300 | 0,990 | 0,980 |
+| medium | 298 | 0,960 | 0,956 |
+| hard | 297 | 0,936 | 0,980 |
+| expert | 100 | 0,840 | 0,930 |
+
+Conjunto estructural, 700 ítems (7 tareas), semilla 0:
+
+| Slice | n | Base low | SFT-v3 low | Base high |
 |---|---|---|---|---|
 | all | 700 | 0,839 (2344 tok) | 0,899 (3390 tok) | 0,940 (8425 tok) |
 | hard+expert | 350 | 0,734 (3290 tok) | 0,843 (5266 tok) | 0,923 (12681 tok) |
 
-Conjunto de cuatro disciplinas, 1.700 items (17 tareas), semilla 0 (base high sobre 680 items):
+Conjunto de cuatro disciplinas, 1.700 ítems (17 tareas), semilla 0:
 
-| Slice | n | base low | sft-v3 low | base high (680 items) |
+| Slice | n | Base low | SFT-v3 low | Base high (680 ítems) |
 |---|---|---|---|---|
 | all | 1700 | 0,831 (2207 tok) | 0,869 (3838 tok) | 0,919 (10686 tok) |
 | hard+expert | 850 | 0,776 (2818 tok) | 0,832 (5485 tok) | 0,891 (13748 tok) |
 
-Paquetes nunca vistos en entrenamiento, 1.300 items (13 tareas), semilla 0 (base high sobre 520 items):
+Paquetes no vistos en entrenamiento, 1.300 ítems (13 tareas), semilla 0:
 
-| Slice | n | base low | sft-v3 low | base high (520 items) |
+| Slice | n | Base low | SFT-v3 low | Base high (520 ítems) |
 |---|---|---|---|---|
 | all | 1300 | 0,885 (2105 tok) | 0,924 (5234 tok) | 0,965 (10552 tok) |
 | hard+expert | 650 | 0,800 (2933 tok) | 0,878 (7989 tok) | 0,946 (14640 tok) |
 
 Comprobaciones externas, esfuerzo bajo, semilla 0:
 
-| Conjunto | n | base | sft-v3 |
+| Conjunto | n | Base | SFT-v3 |
 |---|---|---|---|
-| EngiBench niveles 1-2 (respuesta numerica unica) | 711 | 0,796 | 0,792 |
-| GSM8K (primeros 250) | 250 | 0,984 | 0,972 |
-| MMLU-Pro (estratificado) | 300 | 0,810 | 0,800 |
-| IFEval (primeros 200, prompt estricto) | 200 | 0,860 | 0,875 |
+| EngiBench niveles 1-2, respuesta numérica | 711 | 0,796 | 0,792 |
+| GSM8K, primeros 250 | 250 | 0,984 | 0,972 |
+| MMLU-Pro, estratificado | 300 | 0,810 | 0,800 |
+| IFEval, primeros 200, strict prompt level | 200 | 0,860 | 0,875 |
 
-Ninguna de estas cuatro variaciones supera aproximadamente 1,5 errores estandar. Tool use (BFCL) no se evaluo. Todas las ejecuciones: temperatura 0,6, top-p 0,95, maximo 32.768 tokens, vLLM 0.32.0 y template de esfuerzo de razonamiento de Glimmer.
+En la comparación por ítems del eval fresh, sft-v3 acierta 43 ítems que el base falla y el base acierta 25 que sft-v3 falla (test de signos bilateral, p = 0,04). Todas las ejecuciones usaron temperatura 0,6, top-p 0,95, máximo 32.768 tokens, vLLM 0.32.0 y la plantilla de reasoning-effort de Glimmer. Tool use (BFCL) no se ejecutó.
 
 ## Requisitos de hardware
-- El repo ocupa 60,3 GB, coherente con pesos bf16 fusionados; el tamano exacto de parametros no esta verificado y no debe inferirse de ese dato.
-- GPU de referencia del autor: una RTX PRO 6000 de 96 GB para entrenamiento; el servicio recomendado usa `--gpu-memory-utilization 0.92` con `--max-model-len 33792`.
-- Despliegue recomendado: imagen `public.ecr.aws/whitecircle/halo:vllm-0.32.0` con vLLM 0.32.0 y el fork que aporta el template `muse-glimmer-reasoning-effort.jinja` y el parser `muse_glimmer`.
-- Opciones alternativas (llama.cpp, Ollama, TGI): no disponibles en la informacion proporcionada; no se publican pesos GGUF.
-- VRAM estimada para cuantizaciones inferiores: no disponible.
-- Latencia y throughput: no disponibles; el autor solo reporta volumen de tokens de salida (2217 frente a 1707 en el conjunto principal).
-- Ajuste en GPU de consumo: no confirmado; por el tamano del repo y el contexto de servicio, no es viable en GPUs de consumo habituales sin cuantizacion, que no se distribuye.
+
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 60,3 GB en bf16, lo que orienta a un despliegue en GPU de 80 GB o superior en precisión completa. El entrenamiento se realizó en una RTX PRO 6000 de 96 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o RTX PRO 6000 96 GB para servir en bf16 con la ventana completa de 33.792 tokens y `--gpu-memory-utilization 0.92`.
+- GPU de consumo: no hay datos publicados sobre cuantización GGUF ni despliegue en GPUs de consumo; no se puede confirmar que quepa en RTX 4090.
+- Opciones de despliegue: vLLM 0.32.0 con la imagen `public.ecr.aws/whitecircle/halo:vllm-0.32.0` y el fork con la plantilla `jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja`; parámetros recomendados `--max-model-len 33792 --enable-prefix-caching --reasoning-parser muse_glimmer --enable-auto-tool-choice --tool-call-parser muse_glimmer --max-num-seqs 128`.
+- Latencia y throughput: no disponibles de forma explícita; la evaluación reporta una media de 2.217 tokens de salida por ítem en el eval principal en esfuerzo bajo, y el entrenamiento de 382 pasos tardó 9,8 horas en una RTX PRO 6000.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (eval principal) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| engcalc-glimmer-30b-sft-v3 (este) | no disponible | hasta 33.792 tok en servicio | 0,964 en esfuerzo bajo | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-30B (base) | no disponible | no disponible | 0,945 en esfuerzo bajo; 0,988 en esfuerzo alto | no disponible | Hugging Face (meta-models) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| engcalc-glimmer-30b-sft-v3 | No disponible | 33.792 tokens en servicio | 0,964 all / 0,944 hard+expert (eval principal, low) | Apache 2.0 | Hugging Face (35 descargas) |
+| meta-models/Muse-Glimmer-30B (base) | No disponible | No disponible | 0,945 all / 0,901 hard+expert (low); 0,988 / 0,980 (high) | No disponible | Modelo base referenciado |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La unica comparacion documentada es contra el modelo base, que aparece en todas las tablas de evaluacion. No se han publicado comparaciones con otros modelos de la misma categoria en la informacion disponible.
+La única comparación con datos publicados es frente al modelo base Muse-Glimmer-30B, que en esfuerzo alto supera al ajuste en la evaluación principal (0,988 frente a 0,964) a costa de un consumo de tokens mucho mayor (8.131 frente a 2.217 de media).
 
 ## Limitaciones y advertencias
-- Modelo de proposito unico: comprueba calculos contra la base que se le entrega; no es una herramienta de cumplimiento normativo ni sustituye a un ingeniero titulado.
-- El esfuerzo bajo aun queda por debajo del base en esfuerzo alto: 0,964 frente a 0,988 en la evaluacion principal y 0,937 frente a 0,970 en building hard+expert, el umbral fijado por el autor.
-- Genera mas tokens que el base en esfuerzo bajo: 2217 frente a 1707 en la evaluacion principal y 3633 frente a 2396 en hard+expert, lo que incrementa el coste.
-- Algunas tareas empeoran respecto al base en esfuerzo bajo: shaft (0,991 a 0,969), manning (0,987 a 0,973) y column (0,973 a 0,964) sobre 3 semillas; footing (0,89 a 0,86), spillway (0,90 a 0,86), wind cladding (1,00 a 0,97), refrigeration (0,99 a 0,96) y ground grid (0,91 a 0,89) en una semilla.
-- El apuntalamiento con tablestacas no esta resuelto: 0,14 en el base y 0,17 tras el entrenamiento.
-- Dos reruns afectan a las cifras: 37 items de sft-v3 (31 de apuntalamiento) alcanzaron el limite de 110 minutos y se repitieron con limite mayor (contados como fallo dan 0,864); 25 items expertos de revestimiento de viento del base se repitieron con redaccion clara y pasaron de 9 a 25 aciertos, moviendo el base de 0,822 a 0,831.
-- La columna base high de los conjuntos de 1.700 y 1.300 items no cubre el mismo conjunto de items, por lo que no es estrictamente comparable.
-- Tool use (BFCL) no evaluado; el soporte de tool calling existe en el servicio pero carece de validacion publicada.
-- Idiomas soportados y sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion en clausulas o tablas normativas no incluidas en el prompt: el modelo depende de la base de diseno aportada, por lo que cualquier omision puede producir comprobaciones incorrectas.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones adicionales no detalladas en la informacion disponible.
+
+- Modelo de propósito único: verifica cálculos contra la base proporcionada en el prompt; no es una herramienta de cumplimiento normativo ni sustituye a un ingeniero colegiado.
+- El esfuerzo bajo todavía queda por detrás del modelo base en esfuerzo alto: 0,964 frente a 0,988 en el eval principal y 0,937 frente a 0,970 en building hard+expert.
+- La mejora se concentra en ítems de dificultad alta y experta; en ítems fáciles y medios hay ligeras caídas (0,980 frente a 0,990 en easy del eval fresh).
+- En comprobaciones externas generales hay pequeñas bajadas: GSM8K 0,972 frente a 0,984 y MMLU-Pro 0,800 frente a 0,810; EngiBench niveles 1-2 queda prácticamente igual (0,792 frente a 0,796).
+- Dos reruns afectan a las cifras: 37 ítems de sft-v3 alcanzaron el límite de 110 minutos de la primera ejecución (contados como incorrectos darían 0,864) y 25 ítems de expert wind cladding se repitieron con enunciado aclarado para el modelo base.
+- El uso de tool calling (BFCL) no se evaluó, por lo que su fiabilidad en producción no está verificada.
+- Riesgo de alucinación y sesgos: no hay datos publicados específicos; al ser un ajuste sobre un modelo base de propósito general, conviene validar cualquier salida numérica contra la base de diseño.
+- Idiomas soportados no disponibles; el entrenamiento se realizó con datos en inglés (oasst2, gsm8k y generadores propios), por lo que el rendimiento en castellano no está garantizado.
+- Restricciones de licencia: Apache 2.0 en el ajuste, pero las condiciones del modelo base Muse-Glimmer-30B no están disponibles en la información proporcionada y deben verificarse antes de uso comercial.
+- El despliegue requiere el fork de vLLM y la plantilla de chat específicos de Halo; no funciona correctamente con una instalación estándar de vLLM sin esos parches.
+- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño real a partir de él.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Gmin2/engcalc-glimmer-30b-sft-v3
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Dataset de entrenamiento: https://huggingface.co/datasets/Gmin2/engcalc-sft-v3
-- Dataset de evaluacion: https://huggingface.co/datasets/Gmin2/engcalc-eval
-- Codigo, generadores, checker y evaluacion: https://github.com/Gmin2/halo/tree/ft-meta/engcalc
-- Herramienta Halo: https://github.com/whitecircle/halo
+- Dataset de evaluación: https://huggingface.co/datasets/Gmin2/engcalc-eval
+- Código, generadores, checker y eval: https://github.com/Gmin2/halo/tree/ft-meta/engcalc
 - Writeup: https://huggingface.co/spaces/Gmin2/engcalc-writeup
+- Repositorio Halo: https://github.com/whitecircle/halo
+- Modelo base: meta-models/Muse-Glimmer-30B (referenciado en la model card; sin URL directa en la información disponible)

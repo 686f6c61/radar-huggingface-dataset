@@ -2,96 +2,87 @@
 
 ## Resumen
 
-NeuTTS-2E es un modelo compacto de síntesis de voz (text-to-speech) orientado a dispositivos, desarrollado por Neuphonic y empaquetado por Qualcomm para su despliegue en hardware con aceleradores NPU de Qualcomm. Combina un backbone de lenguaje causal Qwen3 de 236 millones de parametros con el codec neuronal de audio NeuCodec a 50 Hz, y genera voz natural a 24 kHz en ingles para cuatro hablantes fijos y siete emociones predefinidas. No dispone de clonacion de voz: los cuatro hablantes se incluyen como codigos de referencia pre-codificados, de modo que no se lee audio de referencia ni se invoca el codificador del codec.
+NeuTTS-2E es un modelo compacto de texto a voz (TTS) con control emocional, desarrollado por Neuphonic y empaquetado por Qualcomm para su despliegue en dispositivos con chips Snapdragon. Combina un backbone de lenguaje causal Qwen3 de 236 millones de parámetros con el códec neural de audio NeuCodec a 50 Hz, y genera voz en inglés a 24 kHz con cuatro hablantes fijos y siete emociones. El checkpoint completo en precisión float ocupa 671 MB.
 
-El modelo esta pensado especificamente para inferencia en el dispositivo (on-device), con el backbone exportado como dos grafos (prefill de 128 tokens y decode de token unico) enlazados en un unico binario de contexto con pesos compartidos. La logica de ensamblado del prompt, condicionamiento emocional, muestreo y decodificacion NeuCodec se ejecuta en CPU dentro de la aplicacion, mientras que el backbone corre en la NPU. Esta division permite latencias de decenas de milisegundos en chipsets moviles y de portatiles Snapdragon.
+La característica diferencial es que no realiza clonación de voz: los cuatro hablantes se distribuyen como códigos de referencia pre-codificados, de modo que nunca se lee audio de referencia ni se invoca el encoder del códec. El backbone se exporta como dos grafos (prefill de 128 tokens y decode de un solo token) unidos en un único binario de contexto con pesos compartidos; el ensamblado del prompt, el condicionamiento emocional, el muestreo y la decodificación con NeuCodec se ejecutan en CPU dentro de la aplicación.
 
-La relevancia actual del modelo radica en su enfoque de TTS emocional de baja latencia y bajo consumo, empaquetado como binario QNN listo para produccion en una amplia gama de plataformas Qualcomm (movil, automocion, IoT industrial y PC). Con licencia Apache 2.0 y un tamano de checkpoint de 671 MB en float, se posiciona como una alternativa ligera para interfaces de voz embebidas, asistentes locales y sistemas de accesibilidad que no pueden depender de servicios en la nube.
+Este repositorio de Hugging Face contiene ficheros pre-exportados en formato QNN_CONTEXT_BINARY para una lista amplia de chipsets Qualcomm (Snapdragon 8 Elite Gen 5, Snapdragon X Elite, Dragonwing IQ-8275, SA8295P, entre otros) con QAIRT 2.51. Es relevante porque permite TTS neuronal de baja latencia completamente en dispositivo, sin depender de la nube, en móviles, PC y plataformas embebidas de Qualcomm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer causal Qwen3 (LM) + codec neuronal NeuCodec a 50 Hz |
-| Parametros totales | 236M |
+| Arquitectura | Backbone LM causal Qwen3 (236M) + codec neural NeuCodec a 50 Hz |
+| Parametros totales | 236M (backbone LM) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (variante prompt_ar128_cl2048); prefill de 128 tokens |
-| Tipos de cuantizacion | Float (binario QNN_CONTEXT_BINARY en float); otras precisiones no disponibles |
+| Longitud de contexto | Prefill de 128 tokens; contexto de decodificacion de 2048 tokens (variante prompt_ar128_cl2048) |
+| Tipos de cuantizacion | Float (QNN_CONTEXT_BINARY); no se documentan otras precisiones en la informacion disponible |
 | Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | QNN_CONTEXT_BINARY (binarios compilados para Qualcomm AI Hub); checkpoint original neuphonic/neutts-2e |
+| Formato de pesos | QNN_CONTEXT_BINARY (pre-exportado para Qualcomm AI Hub); checkpoint base en PyTorch |
+| Tamano del checkpoint (float) | 671 MB |
+| Frecuencia de muestreo de audio | 24 kHz |
+| Pipeline | text-to-audio |
+| Libreria | pytorch |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un backbone de modelo de lenguaje causal de la familia Qwen3 con 236 millones de parametros y un codec neuronal de audio NeuCodec que opera a 50 Hz. El backbone se exporta en dos grafos —uno de prefill de 128 tokens y otro de decode de token unico— enlazados en un unico binario de contexto con pesos compartidos. La decodificacion de audio, el muestreo, el ensamblado del prompt y el condicionamiento emocional se ejecutan en CPU, mientras que el backbone se ejecuta en la NPU del chipset Qualcomm.
+El modelo acopla dos componentes: un backbone de lenguaje causal Qwen3 de 236M de parametros que modela la secuencia de tokens de audio condicionada por el texto y la emocion, y el codec neural NeuCodec que opera a 50 Hz y reconstruye la onda a 24 kHz. El backbone se exporta en dos grafos separados (prefill de 128 tokens y decode autoregresivo de un token) que comparten pesos dentro de un mismo binario de contexto. La logica auxiliar (ensamblado del prompt, condicionamiento emocional, muestreo y decodificacion con NeuCodec) permanece en CPU.
 
-El modelo produce voz a 24 kHz en ingles para cuatro hablantes fijos y siete emociones. Al no incluir clonacion de voz, los hablantes se distribuyen como codigos de referencia pre-codificados, lo que elimina la necesidad de leer audio de referencia y de invocar el codificador del codec en tiempo de inferencia. No se dispone en la informacion proporcionada de detalles sobre el volumen de datos de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica destacable es el diseno orientado a dispositivo: hablantes fijos pre-codificados que eliminan la necesidad de clonacion en tiempo de ejecucion, y una separacion prefill/decode optimizada para el runtime QNN de Qualcomm.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-audio) en ingles a 24 kHz con salida natural.
-- Cuatro hablantes fijos predefinidos, sin necesidad de audio de referencia.
-- Siete emociones predefinidas controlables mediante condicionamiento en el prompt.
-- Inferencia en dispositivo con backbone en NPU y logica auxiliar en CPU.
-- Baja latencia: tiempos de inferencia de decenas de milisegundos en chipsets Snapdragon (39,73 ms en Snapdragon 8 Elite Gen 5 for Galaxy).
-- Exportacion personalizable mediante la libreria Qualcomm AI Hub Models (pesos ajustados, formas de entrada, dispositivo y runtime).
-- No dispone de clonacion de voz, tool calling, capacidades de agente ni vision/audio de entrada.
+- Generacion de voz en ingles a 24 kHz con calidad natural.
+- Control emocional: siete emociones disponibles por hablante.
+- Cuatro hablantes fijos incluidos como codigos de referencia pre-codificados.
+- Sin clonacion de voz: no se procesa audio de referencia en inferencia.
+- Ejecucion en dispositivo con baja latencia (tag real_time) en chipsets Qualcomm.
+- Integracion con Android y plataformas embebidas Qualcomm via QNN.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
 
 ## Casos de uso
 
-- Asistentes de voz embebidos en moviles: el modelo genera respuestas habladas en ingles con latencia inferior a 50 ms en Snapdragon 8 Elite, lo que permite interacciones conversacionales fluidas sin enviar texto a la nube.
-- Lectura de notificaciones y accesibilidad: sintesis local de mensajes y contenido de UI para usuarios con discapacidad visual, con cuatro voces y modulacion emocional para dar contexto (por ejemplo, tono de alerta o calma).
-- Sistemas de infoentretenimiento en automocion: despliegue en Qualcomm SA8295P para respuestas habladas del asistente del vehiculo, con inferencia en NPU y bajo consumo energetico.
-- Dispositivos IoT y industriales: en plataformas Dragonwing IQ-8275, QCS8550 e IQ-9075, el modelo puede locutar estados, alarmas y confirmaciones en entornos con conectividad limitada o requisitos de privacidad.
-- PCs Snapdragon X Elite: sintesis de voz local para aplicaciones de escritorio, lectores de pantalla y herramientas de productividad, sin coste de API ni dependencia de red.
-- Prototipado y evaluacion de TTS emocional: uso de los binarios pre-exportados y de la libreria AI Hub Models para comparar latencia y consumo en distintos chipsets antes de integrar en producto.
-- Fine-tuning y exportacion a medida: partiendo del checkpoint neuphonic/neutts-2e, ajustar voces o emociones y recompilar con formas de entrada y runtime personalizados.
+- Asistentes de voz en movil sin conexion: el modelo se ejecuta sobre el NPU/CPU del Snapdragon con QNN_CONTEXT_BINARY, ofreciendo TTS en ingles con emociones sin enviar texto a la nube y con latencia de tiempo real.
+- Lectura de notificaciones y mensajes en Android: con 236M de parametros y 671 MB en float, cabe en el presupuesto de memoria de un telefono de gama alta y puede sintetizar avisos breves con entonacion emocional.
+- Sistemas de infoentretenimiento en automocion: el soporte para SA8295P y otros chipsets de la familia Dragonwing permite integrar respuestas de voz en el coche con hablantes fijos y emociones controladas.
+- Accesibilidad para personas con discapacidad visual: narracion de contenido en pantalla en dispositivos Snapdragon X Elite y moviles, con cuatro voces distintas para diferenciar roles o contextos.
+- Kioscos y terminales interactivas: respuestas de voz locales en dispositivos embebidos (IQ-8275, QCS8550, IQ-9075) sin dependencia de conectividad ni coste por peticion.
+- Prototipado de experiencias conversacionales con emociones: el condicionamiento emocional permite disenar dialogos donde el tono varia segun el estado de la conversacion, usando los siete estados disponibles.
+- Evaluacion y benchmarking de TTS en dispositivo: Qualcomm AI Hub permite perfilar latencia y memoria en chips concretos para decidir despliegues.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
-|---|---|---|---|---|---|---|
-| NeuTTS-2E (prompt_ar128_cl2048) | QNN_CONTEXT_BINARY | float | Snapdragon 8 Elite Gen 5 for Galaxy | 39,73 | 0 - 11 | NPU |
-| NeuTTS-2E (prompt_ar128_cl2048) | QNN_CONTEXT_BINARY | float | Snapdragon 8 Elite for Galaxy | 49,446 | 0 - 9 | NPU |
-| NeuTTS-2E (prompt_ar128_cl2048) | QNN_CONTEXT_BINARY | float | Snapdragon X Elite | 64,967 | no disponible | no disponible |
-
-No se han publicado en la informacion disponible resultados de benchmarks de calidad de audio (MOS, similitud de hablante, WER) ni comparaciones con otros modelos TTS.
+No se han publicado resultados de benchmarks de calidad (MOS, WER, etc.) en la informacion disponible. La model card incluye una tabla de rendimiento de inferencia por chipset (tiempo de inferencia en ms y rango de memoria pico en MB) para la variante prompt_ar128_cl2048, pero los valores concretos aparecen truncados en la informacion proporcionada y no se pueden reproducir aqui. Se recomienda consultar la pagina de Qualcomm AI Hub del modelo para las metricas completas por dispositivo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido tradicional; el modelo se ejecuta en NPU de Qualcomm con memoria pico de 9-11 MB en los chipsets medidos. Checkpoint float de 671 MB en almacenamiento.
-- GPU recomendadas: no aplica; el despliegue objetivo son NPU de Qualcomm (Hexagon) en Snapdragon 8 Elite, Snapdragon X Elite, Dragonwing IQ-8275, QCS8550, IQ-9075 y SA8295P.
-- Cabe en GPU consumer: no disponible; no se documenta despliegue en GPU NVIDIA o AMD.
-- Opciones de despliegue: binarios QNN_CONTEXT_BINARY via QAIRT 2.51; exportacion con Qualcomm AI Hub Models; no se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: 39,73 ms (Snapdragon 8 Elite Gen 5 for Galaxy), 49,446 ms (Snapdragon 8 Elite for Galaxy), 64,967 ms (Snapdragon X Elite) por invocacion de decode segun la tabla de rendimiento.
+- VRAM/RAM estimada: 671 MB para el checkpoint en float; el binario QNN_CONTEXT_BINARY ocupa un espacio similar en almacenamiento y se carga en memoria del dispositivo.
+- Chipsets soportados con assets pre-exportados: Snapdragon 8 Elite Gen 5 For Galaxy, Snapdragon 8 Elite For Galaxy, Snapdragon X Elite, Snapdragon X Plus 8-Core, Snapdragon 8 Gen 1, Dragonwing IQ-8275, Dragonwing QCS8550 (proxy), Dragonwing IQ-9075, SA8295P, Snapdragon 8 Elite Extreme Gen 6 y Snapdragon 8 Elite Gen 6.
+- GPU de escritorio: no se documenta soporte para A100, H100 ni RTX 4090; el despliegue esta orientado a QNN en hardware Qualcomm.
+- Opciones de despliegue: runtime QNN con QAIRT 2.51 sobre los binarios pre-exportados, o exportacion personalizada con la libreria Qualcomm AI Hub Models (v0.69.0) para pesos ajustados, formas de entrada personalizadas y configuraciones de dispositivo/runtime.
+- Latencia y throughput: la model card etiqueta el modelo como real_time y proporciona tiempos de inferencia por chipset en Qualcomm AI Hub, pero los valores numericos no estan disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| NeuTTS-2E | 236M | 2048 tokens | Ingles | Apache 2.0 | TTS emocional on-device con NPU Qualcomm |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la informacion proporcionada de datos sobre modelos TTS comparables (por ejemplo, otras variantes NeuTTS, Piper, Kokoro o sistemas comerciales) que permitan una comparacion rigurosa de parametros, contexto, rendimiento y licencia.
+No se dispone de datos suficientes en la informacion proporcionada para comparar NeuTTS-2E con alternativas concretas (parametros, contexto, rendimiento y licencia de otros modelos TTS). La comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo genera voz en ingles; no se documenta soporte multilingue.
-- Solo cuatro hablantes fijos y siete emociones; no hay clonacion de voz ni control fino de prosodia mas alla del condicionamiento emocional.
-- Contexto limitado a 2048 tokens y prefill de 128 tokens, lo que restringe la longitud de texto por invocacion.
-- El backbone se ejecuta en NPU Qualcomm; el despliegue fuera de hardware Qualcomm no esta documentado en esta ficha.
-- Riesgo de alucinacion y errores de pronunciacion en textos atipicos (nombres propios, siglas, terminos tecnicos) no evaluado en la informacion disponible.
-- Sesgos de habla y emocion no documentados; al ser voces fijas, la representacion demografica y de acentos es limitada por diseno.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del checkpoint original neuphonic/neutts-2e y de QAIRT antes de redistribuir binarios.
-- No se documentan limitaciones de seguridad, filtros de contenido ni moderacion de texto de entrada.
+- Solo soporta ingles; no se documentan otros idiomas.
+- Solo cuatro hablantes fijos y siete emociones; no hay clonacion de voz ni voces personalizadas.
+- La longitud de contexto del backbone es limitada (prefill de 128 tokens, contexto de decodificacion de 2048 tokens), lo que restringe la longitud de texto por sintesis.
+- Los assets pre-exportados estan atados a chipsets y versiones de SDK concretas (QAIRT 2.51); cambios de runtime pueden requerir re-exportacion.
+- No se documentan datos de entrenamiento ni evaluaciones de sesgo o robustez; el riesgo de alucinacion en TTS se traduce en posibles errores de pronunciacion o prosodia no medidos aqui.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del checkpoint base neuphonic/neutts-2e y del codec NeuCodec.
+- Al ejecutarse en dispositivo, el rendimiento depende fuertemente del chipset; no hay datos publicados en esta ficha para GPUs de escritorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qualcomm/NeuTTS-2E
-- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/neutts_2e
-- Repositorio AI Hub Models (NeuTTS-2E): https://github.com/qualcomm/ai-hub-models/blob/v0.67.0/src/qai_hub_models/models/neutts_2e
-- Implementacion original NeuTTS: https://github.com/neuphonic/neutts
-- Checkpoint original: https://huggingface.co/neuphonic/neutts-2e
-- Paper referenciado: https://arxiv.org/abs/2509.09550
-- Workbench AI Hub: https://workbench.aihub.qualcomm.com
-- Qualcomm (web corporativa): https://www.qualcomm.com/
+- Repositorio Hugging Face: https://huggingface.co/qualcomm/NeuTTS-2E
+- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/neutts_2e
+- Repositorio Qualcomm AI Hub Models (NeuTTS-2E): https://github.com/qualcomm/ai-hub-models/blob/v0.69.0/src/qai_hub_models/models/neutts_2e
+- Implementacion de referencia de NeuTTS-2E (Neuphonic): https://github.com/neuphonic/neutts
+- Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
+- Paper de referencia: https://arxiv.org/abs/2509.09550
+- Checkpoint base: neuphonic/neutts-2e (referenciado en la model card)

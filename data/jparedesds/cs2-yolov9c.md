@@ -2,48 +2,47 @@
 
 ## Resumen
 
-`jparedesDS/cs2-yolov9c` es un modelo de deteccion de objetos derivado por fine-tuning de `Vombit/yolov9c_cs2`, que a su vez se basa en la arquitectura YOLOv9c. El autor, jparedesDS, lo publica en Hugging Face con la etiqueta `object identification` y orientado especificamente al videojuego Counter-Strike 2 (CS2). No se trata de un modelo de lenguaje, sino de un detector de objetos por vision artificial, por lo que las secciones de esta ficha se adaptan a esa naturaleza.
+`jparedesDS/cs2-yolov9c` es un modelo de deteccion de objetos basado en YOLOv9c, afinado (finetune) por el usuario jparedesDS a partir del checkpoint `Vombit/yolov9c_cs2`. Su proposito es la identificacion de objetos en imagenes del videojuego Counter-Strike 2 (CS2), una tarea de vision por computador orientada a la deteccion en tiempo real de entidades del juego. El modelo se distribuye a traves de Hugging Face con acceso restringido (gated), lo que obliga a aceptar las condiciones del repositorio antes de la descarga.
 
-El modelo se distribuye bajo acceso restringido (gated): es necesario aceptar las condiciones en la pagina de Hugging Face antes de poder descargar los pesos. El repositorio ocupa aproximadamente 0,1 GB, un tamano coherente con un checkpoint YOLOv9c en precision completa. La fecha de creacion es septiembre de 2024 y la ultima actualizacion registrada es de noviembre de 2026.
+La relevancia de este modelo es acotada: se trata de un finetune comunitario, sin ficha tecnica publicada, sin licencia declarada y con cero descargas registradas en el momento de la consulta. El repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un checkpoint YOLOv9c (familia de detectores de una etapa, ligeros y orientados a inferencia en tiempo real). No se dispone de informacion sobre el dataset de entrenamiento, el numero de clases, las metricas de validacion ni la arquitectura exacta mas alla de la referencia a YOLOv9c.
 
-La relevancia de este modelo radica en su especializacion: detectar entidades propias de CS2 (jugadores, armas, elementos del HUD u otros objetos del juego) en lugar de las clases genericas de COCO. Es util para analisis de partidas, herramientas de entrenamiento, overlays o investigación en vision por computador aplicada a esports. No se dispone de informacion publica sobre el dataset de entrenamiento, los resultados de benchmarks ni la licencia exacta.
+Para un desarrollador o investigador, este modelo solo resulta util si necesita un detector especifico de entidades de CS2 y esta dispuesto a validar por su cuenta la calidad del checkpoint, ya que no hay benchmarks publicados ni documentacion tecnica que respalde su rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv9c (detector de objetos, CNN) |
+| Arquitectura | YOLOv9c (detector de objetos de una etapa, familia YOLOv9) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta del repositorio) |
+| Idiomas soportados | en (etiqueta declarada en el repositorio) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0,1 GB; presumiblemente PyTorch `.pt`, sin confirmar) |
+| Formato de pesos | no disponible (repo de ~0,1 GB; presumiblemente pesos PyTorch, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en YOLOv9c, la variante "compact" de la familia YOLOv9, una arquitectura de deteccion de objetos de una sola etapa basada en redes convolucionales. YOLOv9 introduce mecanismos como Programmable Gradient Information (PGI) y Generalized Efficient Layer Aggregation Network (GELAN) para mitigar la perdida de informacion en redes profundas, aunque no se ha confirmado que estas innovaciones esten presentes de forma intacta en este checkpoint concreto.
+El modelo se basa en YOLOv9c, un detector de objetos de una etapa de la familia YOLOv9. YOLOv9 introduce mecanismos como Programmable Gradient Information (PGI) y el modulo GELAN (Generalized Efficient Layer Aggregation Network) para mejorar el flujo de gradientes y la eficiencia de agregacion de caracteristicas, manteniendo el paradigma de deteccion en una sola pasada. La variante "c" corresponde a un tamano intermedio dentro de la familia (entre las variantes s, m, c, e).
 
-El entrenamiento parte del modelo `Vombit/yolov9c_cs2` como base y aplica un fine-tuning adicional sobre el dataset de CS2 del autor. No se dispone de informacion sobre el numero de imagenes, la composicion del dataset, las clases detectadas, las tecnicas de aumento de datos ni la funcion de perdida empleada. Tampoco hay datos sobre si se aplico entrenamiento multi-escala, mosaic augmentation u otras tecnicas habituales en la familia YOLO.
+El checkpoint deriva de `Vombit/yolov9c_cs2`, que a su vez parece ser un YOLOv9c adaptado al dominio de CS2; `jparedesDS` realiza un segundo afinamiento sobre el. No se dispone de informacion sobre el numero de imagenes de entrenamiento, la composicion del dataset, las clases detectadas, el numero de epocas, la funcion de perdida empleada ni si se aplicaron tecnicas de aumento de datos o regularizacion. Tampoco hay constancia de validacion cruzada ni de metricas mAP publicadas.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes del videojuego Counter-Strike 2.
-- Localizacion mediante bounding boxes de las clases aprendidas durante el fine-tuning (las clases concretas no estan documentadas publicamente).
-- Inferencia en tiempo real propia de la familia YOLOv9c, adecuada para procesar frames de video.
-- Especializacion en el dominio visual de CS2, lo que previsiblemente mejora frente a YOLOv9c generico en ese contexto.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto: es un modelo puramente de vision.
-- No dispone de modo thinking, vision multimodal ni audio.
+- Deteccion de objetos en imagenes del videojuego Counter-Strike 2 (entidades del juego, presumiblemente jugadores, armas u otros elementos, aunque las clases concretas no estan documentadas).
+- Inferencia de vision por computador en una sola etapa, adecuada para procesamiento de fotogramas en tiempo real.
+- Etiquetado como tarea de "object identification" en el repositorio.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (la etiqueta de idioma "en" es residual del formato de Hugging Face).
+- No se documentan modos especiales como thinking mode, vision multimodal generativa, audio o generacion de texto.
 
 ## Casos de uso
 
-- Analisis de demos y partidas: procesar frames extraidos de grabaciones de CS2 para detectar y rastrear posiciones de jugadores u objetos, alimentando estadisticas y heatmaps.
-- Herramientas de coaching y entrenamiento: generar overlays o informes automaticos sobre la colocacion de jugadores y elementos del mapa durante una partida.
-- Investigacion en vision por computador aplicada a esports: usar el modelo como baseline para experimentos de deteccion en dominios visuales especificos de videojuegos.
-- Automatizacion de anotacion: pre-etiquetar grandes volumenes de imagenes de CS2 para acelerar el etiquetado humano en pipelines de datos.
-- Deteccion de eventos en streams: integracion en sistemas que monitorizan retransmisiones en directo para identificar momentos relevantes a partir de la presencia de objetos.
-- Desarrollo de mods o herramientas de terceros: base para utilidades que requieran reconocimiento visual del estado del juego en capturas de pantalla.
+- Analisis de partidas de CS2: el modelo puede procesar fotogramas capturados de una partida para detectar y localizar entidades del juego, lo que permite construir estadisticas automaticas de posicionamiento o eventos.
+- Herramientas de analisis de demos y clips: integrado en un pipeline de extraccion de fotogramas (por ejemplo, con OpenCV o FFmpeg), el detector puede etiquetar objetos a lo largo del tiempo para generar timelines de eventos.
+- Sistemas de vision para streaming: al ser un detector YOLO de una etapa, puede ejecutarse sobre un flujo de video en directo para resaltar objetos detectados en overlays o herramientas de terceros.
+- Investigacion en vision aplicada a videojuegos: sirve como punto de partida para experimentos de deteccion en dominios sinteticos o con estetica de videojuego, donde los detectores genericos entrenados en COCO rinden peor.
+- Automatizacion de pruebas o bots de analisis: en entornos controlados, el detector puede alimentar logicas que reaccionen a la presencia de objetos en pantalla, siempre que se respeten los terminos de uso del videojuego.
+- Dataset bootstrapping: las detecciones del modelo pueden usarse para preetiquetar imagenes y acelerar la anotacion manual en un pipeline de reentrenamiento propio.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +50,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; para un YOLOv9c en FP32 se suele requerir del orden de 2-4 GB, y menos de 2 GB en FP16 o INT8, aunque estas cifras no estan confirmadas para este checkpoint.
-- GPU recomendadas: no disponible. Por la familia arquitectonica, es esperable que funcione en GPUs consumer modernas (RTX 3060, RTX 4060, RTX 4090) y en GPUs de datacenter (A100, H100) para lotes grandes.
-- Compatibilidad con GPU consumer: probable, dado el tamano reducido del repositorio (0,1 GB), aunque no confirmado.
-- Opciones de despliegue: no documentadas. Al ser un modelo YOLO, cabria esperar exportacion a ONNX, TensorRT o TorchScript, pero no hay informacion oficial al respecto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia general de la familia YOLOv9c (checkpoint de ~25-50 millones de parametros segun la variante), la inferencia en FP16 suele requerir del orden de 1-2 GB de VRAM, pero este dato no esta confirmado para este checkpoint concreto.
+- GPU recomendadas: no disponible. Por la naturaleza de YOLOv9c, cabria esperar buen rendimiento en GPU consumer (RTX 3060, RTX 4090) y en GPU de datacenter (A100, H100) para procesamiento por lotes.
+- Cabe en GPU consumer: presumiblemente si, dado el tamano del repositorio (0,1 GB), aunque no hay confirmacion oficial.
+- Opciones de despliegue: no disponible. Al ser un modelo YOLO, seria compatible con runtimes de inferencia como Ultralytics, ONNX Runtime o TensorRT tras la conversion correspondiente, pero no se documenta ningun formato exportado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dominio | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| jparedesDS/cs2-yolov9c | YOLOv9c fine-tuned | CS2 | no disponible | no aplica | no disponible | Gated en HF |
-| Vombit/yolov9c_cs2 | YOLOv9c fine-tuned | CS2 | no disponible | no aplica | no disponible | HF |
-| YOLOv9c (original) | YOLOv9c | COCO (generico) | no disponible en la informacion | no aplica | GPL-3.0 (habitual en YOLOv9, sin confirmar) | Amplia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| jparedesDS/cs2-yolov9c | no disponible | no aplica | sin benchmarks publicados | no disponible | gated en Hugging Face |
+| Vombit/yolov9c_cs2 (modelo base) | no disponible | no aplica | no disponible | no disponible | Hugging Face |
+| YOLOv9c original (WongKinYiu) | ~25 M (aprox., variante c) | no aplica | mAP COCO publicado por los autores | GPL-3.0 (segun repo oficial) | GitHub / pesos publicos |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La comparativa es limitada porque el modelo y su base carecen de ficha tecnica. Frente al YOLOv9c original, este checkpoint esta especializado en el dominio CS2, lo que puede mejorar la deteccion en ese dominio concreto a costa de generalizacion fuera de el. No se dispone de datos para comparar con otros detectores especializados en videojuegos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia no especificada: no se puede garantizar el uso comercial sin consultar al autor.
-- Sesgos y sobreajuste: al ser un fine-tuning especifico de CS2, el rendimiento fuera de ese dominio sera previsiblemente pobre.
-- Clases no documentadas: se desconoce que categorias detecta exactamente el modelo.
-- Sin datos de evaluacion: no hay metricas publicas (mAP, precision, recall) que permitan valorar su calidad objetivamente.
-- Riesgo de falsos positivos y negativos en condiciones visuales distintas a las del entrenamiento (resolucion, mapa, skins, iluminacion).
-- El modelo base `Vombit/yolov9c_cs2` condiciona sus capacidades; cualquier limitacion heredada de este aplica tambien aqui.
-- No apto para tareas de texto, razonamiento, codigo ni lenguaje natural.
+- Ausencia total de documentacion tecnica: no hay model card con clases, metricas, dataset ni instrucciones de uso.
+- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor o revisar el repositorio antes de cualquier despliegue en produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la integracion automatizada.
+- Riesgo de sobreajuste al dominio CS2: al ser un finetune especifico, es probable que falle en imagenes fuera de ese dominio.
+- Sin benchmarks: no hay evidencia publicada de precision (mAP), recall ni robustez ante cambios de resolucion, iluminacion o configuracion grafica.
+- Sesgos desconocidos: no se ha analizado el dataset de entrenamiento, por lo que pueden existir sesgos hacia mapas, personajes o condiciones visuales concretas.
+- Riesgo de alucinacion en deteccion: como todo detector, puede producir falsos positivos y falsos negativos, especialmente en escenas con oclusiones o efectos visuales.
+- Cero descargas registradas: no hay evidencia de uso comunitario ni de validacion por terceros.
+- Posible ambiguedad en la etiqueta de idioma "en": no implica capacidades linguisticas, es una convencion del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jparedesDS/cs2-yolov9c
 - Modelo base: https://huggingface.co/Vombit/yolov9c_cs2
+- Repositorio oficial de YOLOv9 (referencia de arquitectura): https://github.com/WongKinYiu/yolov9

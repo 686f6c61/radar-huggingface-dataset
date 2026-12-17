@@ -2,92 +2,101 @@
 
 ## Resumen
 
-KTS-Bilge-9B-Reasoning es un modelo de lenguaje de 9.031 millones de parametros desarrollado por el usuario independiente AlperKTS como un ajuste fino (finetune) del modelo base BILGEM-AI/Bilge-9B-base. Se trata de una version comunitaria experimental, no oficial, orientada al razonamiento en turco e ingles. El modelo anade cuatro modos de pensamiento configurables (off, low, medium y high) sobre una unica plantilla de chat, lo que permite al usuario ajustar el esfuerzo de razonamiento segun la tarea.
+KTS-Bilge-9B-Reasoning es un ajuste fino (finetune) experimental del modelo base BILGEM-AI/Bilge-9B-base, desarrollado por el usuario independiente AlperKTS sobre la arquitectura Qwen3. Con 9.031.693.312 parámetros y pesos en BF16 (repositorio de 36,1 GB), está especializado en razonamiento y conversación en turco e inglés, con soporte nativo de tool calling en la plantilla de chat.
 
-El modelo resuelve el problema de disponer de un modelo de razonamiento especificamente optimizado para turco, un idioma con menor representacion en los grandes modelos abiertos. Su relevancia radica en que combina una base de 9B con datasets de instruccion, CoT (cadena de pensamiento) y DPO especificamente turcos, incluyendo datos de examenes de acceso a la universidad, STEM y pares de preferencia.
+El modelo destaca por incorporar cuatro modos de razonamiento configurables (`off`, `low`, `medium`, `high`) controlables mediante el parámetro `reasoning_effort` o `enable_thinking`, lo que permite ajustar el coste de cómputo y la latencia según la tarea. Se entrenó sobre una mezcla extensa de datasets turcos e ingleses, incluyendo datos de cadena de pensamiento (CoT), matemáticas, instrucciones y pares DPO, además de datos de razonamiento y uso de herramientas.
 
-La arquitectura subyacente es de tipo transformer denso (etiquetado como qwen3 en los metadatos), distribuida en formato BF16 con safetensors. El modelo esta pensado para despliegue local mediante llama.cpp, Ollama, LM Studio, vLLM y Transformers, y dispone de versiones GGUF en un repositorio separado.
+Es relevante porque cubre un nicho poco poblado: modelos de razonamiento de ~9B con calidad en turco, una lengua con menor representación en el ecosistema open source. El autor lo etiqueta explícitamente como experimental y aclara que no es una publicación oficial de TÜBİTAK/BİLGEM ni cuenta con certificación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (etiquetado qwen3) |
-| Parametros totales | 9.031.693.312 (~9B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (los ejemplos de despliegue usan 8192 tokens) |
-| Tipos de cuantizacion | BF16 en el repo principal; GGUF (Q4_K_M, Q5_K_M mencionados) en el repo GGUF |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (license: other) |
-| Formato de pesos | safetensors (repo principal); GGUF (repo separado) |
+| Arquitectura | Transformer tipo Qwen3 (según etiquetas del Hub) |
+| Parametros totales | 9.031.693.312 |
+| Parametros activos | No aplica (modelo denso; no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (principal); GGUF, MLX 4-bit, MLX 8-bit, FP8 y NVFP4 disponibles en repositorios derivados |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | bilge-community-1.0 (categoría "other") |
+| Formato de pesos | safetensors (Transformers); GGUF y MLX en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BILGEM-AI/Bilge-9B-base y se ajusta como finetune para dotarlo de capacidades de razonamiento e instruccion. La arquitectura es un transformer denso de aproximadamente 9B parametros, coherente con la familia Qwen3 segun las etiquetas del repositorio. No se detalla en la informacion disponible el numero exacto de capas, dimensiones ocultas ni la longitud de contexto nativa del modelo base.
+El modelo parte de BILGEM-AI/Bilge-9B-base, un modelo de 9.031 millones de parámetros con arquitectura basada en Qwen3 (según las etiquetas del Hub). El ajuste se realizó como finetune supervisado sobre una mezcla de 22 datasets, mayoritariamente en turco e inglés, que incluye datos de instrucciones (Marul-SFT-TR, Turkish-SFT-Dataset-v1.0, turkish_instructions), conversación (turkish-chat-max-25k, Turkish-Chat_GPT-4O), razonamiento y CoT (ThinkingData-200K-Turkish, Turkish-CoT-Instruct-Dataset, turkish-reasoning-distilled-sft), matemáticas (turkish-math-rlvr, OpenR1-Math-220k), DPO (distilabel-intel-orca-dpo-pairs-tr, Turkish-STEM-DPO-Dataset, orca_dpo_pairs-tr, Turkish DPO Constraint Following), exámenes de acceso a la universidad en Turquía, TQuAD2 y datos de tool calling (hermes_reasoning_tool_use).
 
-El entrenamiento combina multiples datasets turcos de instruccion, conversacion, CoT y preferencias: Marul-SFT-TR, turkish-chat-max-25k, turkish-chat-sft-v3, Turkce-Atlas-Instruct, Turkish-SFT-Dataset-v1.0, Turkish-CoT-Instruct-Dataset, ThinkingData-200K-Turkish, preguntas de examenes de acceso a la universidad, tquad2 (QA extractivo), y varios conjuntos de DPO (constraint-following, intel-orca-dpo-pairs-tr, Turkish-STEM-DPO, orca_dpo_pairs-tr). La presencia de datasets DPO indica una fase de alineacion por preferencias. La innovacion principal es el control de esfuerzo de razonamiento mediante los parametros `reasoning_effort` (low, medium, high) y `enable_thinking` (off), integrados en la plantilla de chat Jinja.
+La rama principal (`main`) contiene pesos v4-GRPO/v2, mientras que la rama `v1` conserva una versión anterior. La innovación técnica principal es el control de esfuerzo de razonamiento en cuatro niveles y la integración de las etiquetas de tool calling en la plantilla de chat. El autor recomienda parámetros de muestreo distintos por modo (temperatura 0,55-0,65; top_p 0,90-0,95; top_k 20; min_p 0,05; `max_tokens` entre 1024 y 4096 según el modo). No se detalla el número exacto de tokens de entrenamiento ni la composición porcentual del dataset.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en turco e ingles.
-- Razonamiento con cuatro modos de pensamiento: off, low (general), medium (matematicas y codigo) y high (problemas complejos, experimental).
-- Razonamiento matematico y resolucion de problemas de varios pasos (entrenado con datos STEM y de examenes).
-- Generacion de codigo y algoritmia (modo medium recomendado).
-- Cadena de pensamiento (CoT) expuesta mediante etiquetas think, separada del contenido final en vLLM (`reasoning_content`).
-- Ajuste de esfuerzo de razonamiento por peticion mediante `reasoning_effort` y `enable_thinking`.
-- Soporte de plantilla de chat Jinja compatible con llama.cpp, Ollama, LM Studio, vLLM y Transformers.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto conversacional multi-turno en turco e inglés.
+- Razonamiento en cuatro modos (`off`, `low`, `medium`, `high`) con control de esfuerzo mediante `reasoning_effort` o `enable_thinking`.
+- Capacidad de cadena de pensamiento (CoT) para matemáticas y problemas de lógica, con `max_tokens` recomendado de hasta 4096 en modo `high`.
+- Soporte nativo de tool calling / function calling mediante las etiquetas de tool call y tool response en la plantilla de chat.
+- Resolución de problemas matemáticos y de ciencias (el dataset incluye preguntas de examen de acceso a la universidad turca y datos STEM).
+- Cumplimiento de restricciones de formato e instrucciones (dataset específico de constraint following).
+- Comprensión lectora en turco (entrenado con TQuAD2).
+- Capacidades multilingües limitadas a turco e inglés.
+- No dispone de capacidades de visión, audio ni modalidades adicionales.
 
 ## Casos de uso
 
-- Tutoria academica en turco: el modelo puede resolver y explicar problemas de matematicas y ciencias, aprovechando el entrenamiento con preguntas de examenes de acceso a la universidad y datasets STEM, con el modo medium para pasos detallados.
-- Asistencia tecnica y soporte en turco: conversaciones multi-turno con modo low para respuestas agiles en preguntas tecnicas cotidianas, reduciendo el coste de tokens de razonamiento.
-- Generacion y revision de codigo: en modo medium el modelo aborda algoritmos y logica de varios pasos, integrable en entornos de desarrollo mediante vLLM con API compatible con OpenAI.
-- Despliegue local en hardware de consumo: las versiones GGUF (Q4_K_M para ~8 GB de VRAM, Q5_K_M) permiten ejecucion en GPU consumer mediante llama.cpp, Ollama o LM Studio para prototipos y uso personal.
-- Investigacion en NLP turco: el modelo sirve como base para experimentar con control de esfuerzo de razonamiento y evaluar el impacto de los modos en tareas turcas.
-- Procesamiento de QA sobre textos: el entrenamiento con tquad2 permite usar el modelo para preguntas y respuestas extractivas en documentos en turco.
-- Generacion de contenido educativo: redaccion de explicaciones paso a paso para materiales didacticos en turco e ingles.
+- Atención al cliente automatizada en turco: el modelo gestiona conversaciones multi-turno con instrucciones de sistema personalizadas y puede operar en modo `off` para respuestas rápidas sin coste de razonamiento.
+- Asistente de matemáticas y ciencias para estudiantes turcos: el modo `high` con hasta 4096 tokens permite resolver problemas paso a paso, aprovechando el entrenamiento con preguntas de acceso a la universidad y datasets STEM.
+- Integración en pipelines de agentes con tool calling: las etiquetas de tool call y tool response permiten conectar el modelo a APIs externas, bases de datos o buscadores en flujos multi-paso.
+- Generación de código y resolución de problemas de programación en turco: el modo `low` (por defecto) está optimizado para matemáticas, código y llamadas a herramientas con menor latencia.
+- Traducción y conversación rápida turco-inglés: el modo `off` elimina la latencia de razonamiento y está indicado para tareas de traducción y chat cotidiano.
+- Procesamiento de exámenes y evaluación educativa: el modelo puede responder preguntas tipo test o explicar soluciones, útil en plataformas de estudio o corrección asistida.
+- Prototipado de asistentes de razonamiento en entornos con recursos limitados: las versiones GGUF, MLX 4-bit/8-bit, FP8 y NVFP4 permiten desplegar el modelo en GPUs de consumo o Apple Silicon.
+- Investigación sobre ajuste fino de modelos de razonamiento en lenguas de bajos recursos: el modelo y sus datasets asociados sirven como referencia para experimentos con CoT y DPO en turco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 18 GB solo para pesos (el tamano del repo es de 18,1 GB), mas memoria para el contexto y el estado de inferencia; se recomienda al menos 24 GB para comodidad.
-- Cuantizacion GGUF Q5_K_M: en torno a 6-7 GB de pesos, apta para GPU con 8-12 GB.
-- Cuantizacion GGUF Q4_K_M: recomendada por el autor para 8 GB de VRAM.
-- GPU recomendadas: A100 o H100 para BF16 a plena velocidad; RTX 4090 (24 GB) para BF16 ajustado o GGUF; RTX 3060/4060 Ti (8-16 GB) para GGUF Q4_K_M/Q5_K_M.
-- Cabe en GPU consumer mediante cuantizacion GGUF (Q4_K_M en 8 GB, Q5_K_M en 8-12 GB).
-- Opciones de despliegue: llama.cpp / llama-server, Ollama, LM Studio, vLLM (con `--reasoning-parser qwen3` y `--max-model-len 8192`) y Transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 18 GB solo para pesos, más overhead de activaciones y KV cache (en torno a 20-24 GB en la práctica).
+- VRAM estimada en cuantizaciones: GGUF Q4 alrededor de 5-6 GB; Q8 alrededor de 9-10 GB; MLX 4-bit y NVFP4 en torno a 5-6 GB; MLX 8-bit y FP8 en torno a 9-10 GB.
+- GPUs recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16; GPUs de 8-12 GB para cuantizaciones de 4-8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 (BF16 y cuantizado), RTX 3090/4080 (cuantizado) y GPUs de 8 GB o más en cuantización 4-bit.
+- Opciones de despliegue: Transformers, llama.cpp y Ollama vía GGUF, MLX en Apple Silicon, vLLM/TGI compatibles con arquitectura Qwen3 (el Hub indica `text-generation-inference` y `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El modo `off` reduce la latencia al eliminar tokens de razonamiento; el modo `high` la incrementa al generar hasta 4096 tokens de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KTS-Bilge-9B-Reasoning | ~9B | no disponible (ejemplos a 8192) | tr, en | bilge-community-1.0 | Finetune comunitario con 4 modos de razonamiento |
-| BILGEM-AI/Bilge-9B-base | ~9B | no disponible | tr (principalmente) | no disponible | Modelo base sobre el que se construye |
-| Qwen3 (familia, segun etiqueta) | variable (incluye ~8B) | no disponible | multilingue | Apache 2.0 (familia Qwen) | Referencia arquitectonica; el modelo hereda su plantilla de razonamiento |
+| KTS-Bilge-9B-Reasoning | 9,03 B | No disponible | tr, en | bilge-community-1.0 | Hugging Face (BF16, GGUF, MLX, FP8, NVFP4) |
+| BILGEM-AI/Bilge-9B-base | 9 B (aprox.) | No disponible | tr, en | bilge-community-1.0 (según modelo base) | Hugging Face |
+| Qwen3-8B | 8 B (aprox.) | No disponible en esta ficha | Multilingüe (amplio) | Apache 2.0 (según versión) | Hugging Face |
+| KTS-Bilge-9B-Sohbet | 9 B (aprox.) | No disponible | tr, en | bilge-community-1.0 (según modelo base) | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparativa se limita a la información disponible: los modelos derivados de Bilge comparten base y licencia, mientras que Qwen3-8B es el referente arquitectónico más cercano, aunque con cobertura multilingüe más amplia.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y version comunitaria independiente: no es una publicacion oficial de TUBITAK ni de TUBITAK BILGEM, y no cuenta con su aprobacion ni certificacion.
-- No debe usarse para decisiones criticas (medicas, legales o financieras), segun advierte el propio autor.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones que lo cuantifiquen.
-- Cobertura limitada a turco e ingles; el rendimiento en otros idiomas no esta garantizado.
-- La longitud de contexto nativa no se especifica; los ejemplos de despliegue usan 8192 tokens, por lo que contextos mayores no estan validados.
-- El modo high es experimental y requiere ajustes adicionales (`--dry-multiplier 0.8`).
-- Licencia bilge-community-1.0 (license: other): es necesario revisar los terminos del archivo LICENSE, NOTICE y TRADEMARK.md antes de un uso comercial; las restricciones concretas no se detallan en la informacion disponible.
-- Modelo con pocas descargas y likes (0 descargas, 2 likes en el momento de la consulta), lo que implica escasa validacion por parte de la comunidad.
-- No se documentan capacidades de tool calling ni de vision.
+- Modelo experimental: el propio autor lo etiqueta como "experimental" y no ofrece garantías de calidad en producción.
+- No es una publicación oficial de TÜBİTAK ni de TÜBİTAK BİLGEM; no cuenta con aprobación ni certificación oficial.
+- Licencia bilge-community-1.0 (categoría "other"): es necesario revisar el archivo LICENSE antes de cualquier uso comercial, ya que las condiciones no están detalladas en la información disponible.
+- Cobertura lingüística limitada a turco e inglés; el rendimiento en otros idiomas no está documentado.
+- Longitud de contexto no disponible: no se puede confirmar la ventana máxima soportada.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que midan exactitud factual ni tasas de alucinación.
+- Sesgos conocidos no documentados en la información proporcionada.
+- Los parámetros de muestreo recomendados varían por modo; usar los valores por defecto de otras herramientas puede degradar la calidad de salida.
+- El repositorio principal pesa 36,1 GB por incluir múltiples revisiones (v1 y v2); conviene descargar solo la rama deseada.
+- El modo `high` consume hasta 4096 tokens de salida, lo que incrementa coste y latencia en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning
-- Version GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF
+- Versión GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF
+- Versión MLX 4-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-4bit
+- Versión MLX 8-bit: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-MLX-8bit
+- Versión FP8: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-FP8
+- Versión NVFP4: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-NVFP4
+- Variante Sohbet: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
+- Variante Sohbet GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet-GGUF
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Licencia Bilge: https://bilge.gov.tr/license
+- Cuaderno Colab: https://colab.research.google.com/gist/alperktt/73b535507abbc667cf8b9df4f0523bbf/KTS_Bilge_9B_Reasoning_Colab.ipynb

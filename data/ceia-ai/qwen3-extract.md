@@ -2,89 +2,87 @@
 
 ## Resumen
 
-Qwen3-Extract es un modelo de generación de texto publicado en Hugging Face por el usuario CEIA-AI bajo el identificador `CEIA-AI/Qwen3-Extract`. Por el nombre y la etiqueta `qwen3` asociada al repositorio, se trata presumiblemente de un ajuste fino (fine-tune) sobre la familia Qwen3 de Alibaba, orientado a tareas de extracción de información, aunque esta orientación no está confirmada en ninguna documentación oficial: la model card del repositorio es la plantilla automática de Hugging Face y no contiene ni una sola sección cumplimentada.
+Qwen3-Extract es un ajuste fino derivado de Qwen3-4B publicado por el usuario CEIA-AI en Hugging Face. La model card, generada automáticamente a partir de la plantilla estándar de `transformers`, apenas aporta información: únicamente indica dos variantes de entrenamiento, una combinación de Qwen3-4B con aprendizaje por refuerzo (RL) que da lugar a "Qwen_RL-step-180", y otra con supervisión más refuerzo (SFT + RL) que produce "RL-step-163". No se documentan datos de entrenamiento, hiperparámetros, licencia ni evaluación.
 
-El repo ocupa 8,1 GB y contiene pesos en formato `safetensors` para la librería `transformers`, además de etiquetas que indican compatibilidad con text-generation-inference y endpoints. Ese tamaño es compatible con un modelo de aproximadamente 4 000 millones de parámetros almacenado en bf16/fp16, pero el dato de parámetros no está declarado por el autor y debe tratarse como una estimación indirecta, no como una especificación verificada.
+El modelo tiene 4.022.468.096 parámetros (aproximadamente 4,02 mil millones), lo que coincide con la familia Qwen3-4B, y un tamaño de repositorio de 32,2 GB, coherente con pesos en precisión alta (probablemente bf16/fp16 junto con archivos auxiliares). Está etiquetado para generación de texto y conversación, con soporte para `text-generation-inference` y endpoints compatibles.
 
-La relevancia de esta ficha es, por tanto, doble: por un lado documenta lo poco que se sabe del modelo; por otro, advierte de que se publicó sin licencia, sin idiomas declarados, sin datos de entrenamiento, sin evaluación y con cero descargas y cero likes en el momento de la consulta. Cualquier uso en producción exige una validación propia previa.
+Su relevancia es limitada y de carácter experimental: se trata de un checkpoint de investigación con muy pocas descargas (6) y sin documentación técnica. Resulta útil únicamente como referencia de experimentos de RL sobre Qwen3-4B, no como modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la etiqueta `qwen3` sugiere la arquitectura transformer de la familia Qwen3; no confirmado por el autor) |
-| Parametros totales | no disponible (el repo de 8,1 GB es compatible con ~4B parametros en bf16; estimacion no confirmada) |
-| Parametros activos | no disponible (no hay indicios de que sea un modelo MoE) |
-| Longitud de contexto | no disponible para este fine-tune (los modelos Qwen3 base declaran 32 768 tokens; no confirmado aqui) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos `safetensors`; no se han subido versiones GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponibles (no declarados en la model card) |
-| Licencia | no disponible (no se especifica licencia alguna en el repositorio) |
-| Formato de pesos | `safetensors` (libreria `transformers`) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B); detalles especificos no disponibles |
+| Parametros totales | 4.022.468.096 (~4,02 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card; el repo contiene safetensors en precision alta |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura concreta de este checkpoint. La etiqueta `qwen3` y el campo `library_name: transformers` apuntan a un transformer decoder-only de la familia Qwen3, y el tamaño del repositorio (8,1 GB) es coherente con un modelo de ~4B parámetros en precisión bf16, pero el autor no declara ni el número de parámetros, ni las capas, ni la dimensión oculta, ni el mecanismo de atención.
+La arquitectura subyacente es la de Qwen3-4B, un transformer decoder-only con mecanismos de atención estándar y modo de razonamiento (etiquetas think) en la familia Qwen3 original. Sin embargo, la model card de este checkpoint no describe la arquitectura de forma explícita ni confirma qué capacidades de Qwen3-4B se conservan tras el ajuste.
 
-Tampoco se documenta el entrenamiento: se desconoce el volumen de tokens, la composición del dataset, si hubo ajuste supervisado, RLHF o DPO, y qué hiperparámetros se emplearon. El nombre "Extract" sugiere un ajuste orientado a extracción de información estructurada, pero es una inferencia a partir del identificador, no un dato de la model card. La única referencia técnica presente en las etiquetas es el enlace `arxiv:1910.09700`, que corresponde al artículo de Lacoste et al. sobre estimación de emisiones de carbono y aparece en la plantilla estándar de Hugging Face; no es un paper del modelo.
+En cuanto al entrenamiento, la única información disponible son dos líneas de la model card: "qwen3-4B + RL = Qwen_RL-step-180" y "qwen3-4B + SFT + RL = RL-step-163". Esto sugiere dos pipelines experimentales: uno de aprendizaje por refuerzo directo sobre el modelo base y otro con una fase previa de ajuste supervisado (SFT) seguida de RL. No se especifican el algoritmo de RL (PPO, GRPO, DPO u otro), el número de tokens, la composición del dataset, la función de recompensa ni los hiperparámetros. Tampoco se documenta ninguna innovación técnica adicional.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es `text-generation` y la etiqueta `conversational` está presente, por lo que se espera un uso de chat multi-turno.
-- Extracción de información: el nombre del modelo sugiere esta función, aunque no hay documentación, ejemplos ni evaluación que lo respalden.
-- Compatibilidad con text-generation-inference y endpoints: las etiquetas `text-generation-inference` y `endpoints_compatible` indican que el repo puede desplegarse con el stack de Hugging Face.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Razonamiento multi-paso y uso como agente: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles; no se declara ningún idioma.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Generación de texto y conversación multi-turno, según la etiqueta `conversational` del Hub.
+- Razonamiento y modo de pensamiento: presumiblemente heredados de Qwen3-4B (etiquetas think), aunque no confirmados en la model card.
+- Generación de código y matemáticas: capacidad esperable de la base Qwen3-4B, no verificada para este checkpoint.
+- Soporte de tool calling / function calling: no disponible en la documentación.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (visión, audio): no disponibles; el pipeline es únicamente `text-generation`.
 
 ## Casos de uso
 
-Dado que no existe documentación funcional, los casos siguientes son escenarios plausibles derivados del pipeline declarado (`text-generation`) y del nombre del modelo, y requieren validación empírica antes de cualquier despliegue:
-
-- Extracción de campos estructurados de documentos: usar el modelo para convertir texto libre (contratos, informes, correos) en JSON con campos predefinidos, aprovechando la aparente especialización en extracción. Requiere construir un conjunto de evaluación propio, ya que no hay métricas publicadas.
-- Procesamiento de facturas y albaranes: extracción de importes, fechas y proveedores en un pipeline batch; el tamaño de ~4B parámetros permitiría ejecutarlo en una GPU de 24 GB con cuantización, reduciendo coste frente a modelos de 30B o más.
-- Preprocesamiento para RAG: normalizar y estructurar metadatos de documentos antes de indexarlos en una base vectorial, de modo que las consultas recuperen por campos y no solo por similitud semántica.
-- Enriquecimiento de bases de datos CRM: extraer entidades (empresa, cargo, sector) de hilos de correo y volcarlas a un esquema relacional, con revisión humana posterior.
-- Clasificación y etiquetado asistido: generación de etiquetas y resúmenes cortos sobre lotes de textos en un pipeline de anotación semiautomática.
-- Prototipado y experimentación en investigación: servir como checkpoint de partida para estudiar técnicas de extracción estructurada o para hacer fine-tuning adicional, dado su reducido tamaño y su licencia indefinida (lo que obliga a aclararla antes de publicar derivados).
-- Chat de soporte de bajo volumen: generación de respuestas multi-turno en un entorno controlado, siempre con evaluación previa, al no existir benchmarks ni declaración de idiomas.
+- Investigación en aprendizaje por refuerzo: el checkpoint sirve como referencia para reproducir o comparar experimentos de RL y SFT+RL sobre Qwen3-4B, dado que la model card expone los pasos de entrenamiento (step-180 y step-163).
+- Evaluación comparativa de checkpoints intermedios: útil para analizar cómo evoluciona el comportamiento de Qwen3-4B a lo largo del entrenamiento con RL, comparando las dos variantes publicadas.
+- Generación de texto experimental en entornos de laboratorio: puede desplegarse con `transformers` o `text-generation-inference` para pruebas internas de generación conversacional.
+- Base para nuevos ajustes finos: al estar en formato safetensors y ser compatible con `transformers`, puede servir como punto de partida para SFT adicional en dominios concretos.
+- Pruebas de pipelines de inferencia: útil para validar integraciones con TGI o endpoints compatibles antes de adoptar un modelo con documentación completa.
+- Análisis de degradación o regresión tras RL: permite estudiar si el ajuste por refuerzo introduce olvido catastrófico o cambios de estilo respecto al Qwen3-4B original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye ninguna sección de evaluación cumplimentada y el autor no declara métricas de MMLU, HumanEval, GSM8K ni de tareas de extracción (F1, exact match, precisión de campos).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: partiendo de un repo de 8,1 GB en bf16, se necesitan aproximadamente 9-10 GB de VRAM solo para pesos en bf16, más 1-3 GB de caché KV según longitud de contexto y lote. En cuantización de 8 bits, unos 5-6 GB; en 4 bits, unos 3-4 GB (estimaciones basadas en el tamaño del repo, no en especificaciones publicadas).
-- GPU profesionales: una A100 40/80 GB, H100 o L40S son holgadas para este tamaño; una A10G (24 GB) o L4 (24 GB) permiten servir el modelo en bf16 con contexto moderado.
-- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 3090 (24 GB) en bf16; en RTX 4080/4070 Ti (16 GB) en bf16 con contexto limitado o en 8 bits; en GPUs de 8-12 GB solo con cuantización de 4 bits (no hay GGUF publicado, habría que generarlo).
-- Opciones de despliegue: `transformers` de forma nativa; text-generation-inference (etiqueta presente); vLLM y SGLang son compatibles a nivel de arquitectura si el checkpoint es efectivamente Qwen3, pero no está verificado; llama.cpp/Ollama requerirían convertir los pesos a GGUF, tarea no realizada por el autor.
-- Latencia y throughput: no disponibles; no hay mediciones publicadas ni datos de hardware de entrenamiento.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 8-9 GB solo para pesos (4,02 B × 2 bytes), más KV cache y overhead; en la práctica, entre 10 y 12 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 5-6 GB; en 4 bits (si se genera GGUF/AWQ), aproximadamente 3-4 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o A10G para despliegue en servidor; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes en bf16.
+- GPU de consumo: cabe en RTX 4090, RTX 3090, RTX 4080 (16 GB) en bf16 con contexto moderado, y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: `transformers`, `text-generation-inference` (TGI), vLLM y llama.cpp/Ollama si se convierte a GGUF (no se distribuye GGUF en el repo).
+- Latencia y throughput estimados: no disponibles; no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
-|---|---|---|---|---|---|
-| CEIA-AI/Qwen3-Extract | no disponible (~4B estimados por tamano de repo) | no disponible | no disponible | Hugging Face, 0 descargas | Model card vacia, sin evaluacion |
-| Qwen3-4B (base de referencia) | 4B | 32 768 tokens (ampliable con YaRN) | Apache 2.0 | Hugging Face, ampliamente utilizado | Modelo oficial con model card completa y benchmarks publicados |
-| Qwen2.5-7B-Instruct | 7B | 32 768 tokens (hasta 131 072 con RoPE scaling) | Apache 2.0 (salvo variantes) | Hugging Face | Alternativa consolidada para extraccion y generacion |
-| Llama 3.1 8B Instruct | 8B | 131 072 tokens | Licencia comunitaria Llama 3.1 | Hugging Face, Meta | Mayor contexto nativo, requiere aceptar la licencia |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CEIA-AI/Qwen3-Extract | ~4,02 B | No disponible | No disponible | Hugging Face (6 descargas) |
+| Qwen/Qwen3-4B | ~4 B | 32.768 tokens (ampliable) | Apache 2.0 (familia Qwen3) | Hugging Face, ampliamente usado |
+| Qwen/Qwen3-4B-Instruct-2507 | ~4 B | 262.144 tokens (segun version) | Apache 2.0 | Hugging Face |
+| Llama 3.2 3B Instruct | ~3,2 B | 128.000 tokens | Llama 3.2 Community License | Hugging Face |
 
-La comparación con los modelos de referencia se basa en sus especificaciones públicas; para Qwen3-Extract no hay datos verificables de parámetros, contexto ni rendimiento, por lo que la comparación cuantitativa no es posible.
+La comparativa se basa en características conocidas de los modelos de referencia; para Qwen3-Extract no hay datos de rendimiento ni de contexto que permitan una comparación cuantitativa. Frente a Qwen3-4B original, este checkpoint carece de documentación sobre licencia, idiomas y evaluación, lo que lo hace menos adecuado para producción.
 
 ## Limitaciones y advertencias
 
-- Model card completamente vacía: no hay descripción, datos de entrenamiento, hiperparámetros, evaluación ni instrucciones de uso. La plantilla generada automáticamente sigue presente con todos los campos en "[More Information Needed]".
-- Licencia no especificada: sin licencia explícita no hay autorización clara de uso comercial, y en determinadas jurisdicciones la ausencia de licencia implica reserva de derechos. Es un bloqueante legal para producción.
-- Idiomas no declarados: no se puede asumir un buen rendimiento en castellano ni en ningún otro idioma sin pruebas.
-- Riesgo de alucinación: en tareas de extracción, un modelo sin evaluar puede inventar campos, importes o entidades ausentes; se recomienda validación por esquema (por ejemplo, JSON Schema) y revisión humana.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no es posible evaluar sesgos de género, nacionalidad, idioma o dominio.
-- Procedencia incierta: se desconoce qué checkpoint base de Qwen3 se usó, con qué datos se ajustó y si se respetaron las condiciones de la licencia original.
-- Sin versionado ni mantenimiento: el repo se creó y actualizó en un margen de 12 minutos, con cero descargas y cero likes, lo que sugiere un experimento aislado sin soporte.
-- Sin cuantizaciones publicadas: no hay GGUF, AWQ ni GPTQ, lo que obliga a convertirlas y validarlas por cuenta propia para despliegues en hardware limitado.
-- No hay garantía de que la arquitectura sea exactamente la de Qwen3: la etiqueta lo sugiere, pero no se confirma en la documentación.
+- Model card generada automáticamente y sin completar: faltan secciones de uso previsto, datos de entrenamiento, evaluación y riesgos.
+- Licencia no especificada: no se puede confirmar el uso comercial ni las obligaciones de atribución. Debe tratarse como no apto para producción hasta que el autor la aclare.
+- Riesgo de alucinación: no evaluado; se desconoce el impacto del ajuste por RL en la fidelidad de las respuestas.
+- Sesgos conocidos: no documentados; hereda los sesgos de Qwen3-4B y de los datos de RL no especificados.
+- Limitaciones de contexto e idioma: no disponibles; no se confirma la ventana de contexto ni los idiomas soportados.
+- Checkpoint experimental con muy baja adopción (6 descargas, 0 likes): sin evidencia de robustez en entornos reales.
+- Posible olvido catastrófico o regresión de capacidades tras RL/SFT+RL: no hay benchmarks que lo descarten.
+- Tamaño del repo de 32,2 GB para un modelo de 4 B parámetros sugiere archivos redundantes o pesos en precisión alta; conviene revisar el contenido antes de descargar.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/CEIA-AI/Qwen3-Extract
-- Paper, blog, demo o repositorio de código: no disponibles; la búsqueda web no ha devuelto resultados relevantes para este modelo.
+- Modelo en Hugging Face: https://huggingface.co/CEIA-AI/Qwen3-Extract
+- Referencia citada en la model card (Machine Learning Impact calculator, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Repositorio de Qwen3 (modelo base): https://huggingface.co/Qwen/Qwen3-4B

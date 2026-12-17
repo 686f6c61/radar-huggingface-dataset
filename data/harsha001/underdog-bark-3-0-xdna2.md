@@ -2,110 +2,104 @@
 
 ## Resumen
 
-Underdog-Bark-3.0-XDNA2 es una adaptación del modelo de reconocimiento automático del habla (ASR) ConwayResearch/Underdog-Bark-3.0, a su vez derivado de NVIDIA Parakeet TDT 0.6B v3 y de parakeet-ultra de Moondream, empaquetada por el usuario Harsha001 para ejecutar el codificador en la NPU XDNA2 de los procesadores AMD Ryzen AI 300 y Ryzen AI MAX (arquitecturas Strix Point y Strix Halo) bajo Windows ML. El modelo realiza transcripción de voz en inglés y su interés radica en que demuestra el despliegue de un encoder Conformer sobre una NPU de PC de consumo sin necesidad de SDK propietario ni PyTorch.
+Underdog-Bark-3.0-XDNA2 es una adaptación del modelo de reconocimiento automático del habla (ASR) Underdog-Bark-3.0 de Conway Research, empaquetada para ejecutar su codificador en la NPU XDNA2 de los procesadores AMD Ryzen AI 300 y Ryzen AI MAX (Strix Point y Strix Halo) mediante Windows ML. El modelo original deriva de NVIDIA Parakeet TDT 0.6B v3 y de parakeet-ultra de Moondream, y está especializado en transcripción de voz en inglés.
 
-La arquitectura sigue el esquema de Parakeet TDT: un encoder Conformer (submuestreo, 24 bloques y proyección) que se exporta como grafo ONNX estático por longitud de entrada (10, 20 y 36 segundos) y que el compilador de la NPU convierte a BF16, junto con un decodificador TDT ligero (dos capas LSTM y red conjunta) y búsqueda greedy que se ejecutan en CPU con NumPy. El repositorio pesa 0,2 GB porque incluye el archivo empaquetado `model.bark` de 163 MB, que en el primer arranque se descomprime en pesos de encoder de 2,44 GB.
+La aportación de este repositorio no es un nuevo entrenamiento, sino un pipeline de despliegue: el codificador (submuestreo, 24 bloques Conformer y proyección) se exporta como grafos ONNX de forma estática para ventanas de 10, 20 y 36 segundos, que el compilador de la NPU convierte a BF16. La extracción de características, el decodificador TDT (dos capas LSTM y red conjunta) y la búsqueda greedy se ejecutan en CPU con NumPy puro. El paquete descargado ocupa unos 170 MB y se descomprime en tiempo de ejecución en pesos de precisión completa (2,44 GB).
 
-La relevancia actual es doble: por un lado, ofrece una vía práctica de transcripción siempre activa y en segundo plano que libera CPU y GPU; por otro, publica mediciones honestas que muestran que, para un único flujo, la CPU de 16 núcleos es más rápida que la NPU (43x frente a 18-27x tiempo real), de modo que el valor de la NPU está en el consumo y en la descarga de trabajo, no en la latencia bruta.
+Su relevancia radica en que permite transcripción en tiempo real sin SDK de AMD ni PyTorch, liberando CPU y GPU para otras tareas, algo útil en dictado siempre activo y transcripción en segundo plano en portátiles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Conformer (submuestreo + 24 bloques + proyeccion) con decodificador TDT (2 LSTM + red conjunta) y busqueda greedy; encoder exportado a ONNX estatico |
-| Parametros totales | no disponible (el modelo base Parakeet TDT 0.6B v3 sugiere ~0,6 mil millones) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventanas de audio de 10 s, 20 s y 36 s; audio mas largo se trocea en fragmentos de hasta 36 s |
-| Tipos de cuantizacion | BF16 en la NPU (encoder); FP32 en CPU; pesos empaquetados en `model.bark` |
-| Idiomas soportados | ingles (en) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | ONNX (opset 18) para el encoder, `model.bark` empaquetado, `decoder_weights.npz`, `encoder.weights` |
-| Tamano del repositorio | 0,2 GB (descarga ~170 MB) |
-| Pesos del encoder descomprimidos | 2,44 GB |
-| Vocabulario | 8.192 piezas con 5 duraciones TDT |
-| Filtro mel | 128 bandas |
-| Runtime | onnxruntime + Windows ML (proveedor NPU descargado automaticamente) |
-| Plataforma | Windows 11, AMD Ryzen AI 300 / AI MAX, Python 3.12 |
+| Arquitectura | Codificador Conformer (submuestreo + 24 bloques Conformer + proyección) con decodificador TDT (2 capas LSTM + red conjunta) |
+| Parametros totales | No disponible de forma explícita; el modelo base es Parakeet TDT 0.6B v3 (aproximadamente 0,6 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de audio de 10 s, 20 s y 36 s (audio más largo se trocea en segmentos de hasta 36 s) |
+| Tipos de cuantizacion | BF16 en el codificador (compilado por la NPU); FP32 en la referencia de CPU; pesos empaquetados en `model.bark` |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | ONNX (opset 18) para el codificador; `model.bark` empaquetado; `decoder_weights.npz` generado en tiempo de ejecución |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una adaptación de inferencia, no un entrenamiento nuevo: reutiliza los pesos de ConwayResearch/Underdog-Bark-3.0 (revision `85db2ad`) sin modificar y los reorganiza para su ejecución en NPU. El encoder se divide en tres grafos ONNX de forma estática según la duración de entrada, y el compilador de la NPU los convierte a BF16. La extracción de características (banco de filtros mel de 128 bandas), el decodificador TDT de dos capas LSTM, la red conjunta y la búsqueda greedy se ejecutan en CPU con NumPy puro, sin PyTorch.
+El modelo hereda la arquitectura de Parakeet TDT: un codificador Conformer con submuestreo inicial, 24 bloques Conformer y una capa de proyección, seguido de un decodificador TDT (Token-and-Duration Transducer) compuesto por dos capas LSTM y una red conjunta que predice tokens y duraciones (5 duraciones TDT en el vocabulario de 8.192 piezas). En esta adaptación, el codificador se exporta como tres grafos ONNX de forma estática (T1000, T2000 y T3600) que leen los pesos desde `encoder.weights`, mientras que el decodificador y la búsqueda greedy corren en CPU con NumPy.
 
-El pipeline reproduce el comportamiento de los runtimes originales de Bark: inserta 0,25 s de silencio al inicio de cada grabación y corta el audio largo en fragmentos de hasta 36 s en el punto más silencioso cercano a cada corte. La integridad de los pesos se verifica mediante SHA-256 tras la descompresión. No se documentan en la información disponible los datos de entrenamiento originales, el número de tokens, la composición del corpus ni si hubo RLHF o DPO; esos detalles corresponden al modelo base de Conway Research y NVIDIA, no a esta adaptación.
+No se dispone de información sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO). El repositorio documenta únicamente el proceso de conversión y compilación: los pesos de `model.bark` (revisión `85db2ad`) se decodifican con `bark_loader.py` de Conway y se cargan en `ParakeetForTDT` de transformers; el compilador de la NPU convierte el codificador a BF16. Como innovación destacable, el runtime aplica 0,25 s de silencio al inicio de cada grabación y trocea audio largo en el momento más silencioso cercano a cada corte.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés (ASR) con salida de texto a partir de audio mono o estéreo a cualquier frecuencia de muestreo.
-- Ejecución del encoder en la NPU XDNA2 mediante Windows ML, sin cuenta de AMD, sin Ryzen AI SDK y sin PyTorch.
-- Procesamiento de audio largo mediante troceado automático en fragmentos de hasta 36 s con corte en el punto más silencioso.
-- Decodificación TDT con búsqueda greedy sobre un vocabulario de 8.192 piezas y 5 duraciones.
-- Fallback a CPU (`--device cpu`) para equipos sin NPU compatible.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio generativo ni otras modalidades distintas de la transcripción.
+- Reconocimiento automático del habla en inglés (transcripción de audio a texto).
+- Procesamiento de audio de cualquier frecuencia de muestreo, mono o estéreo.
+- Segmentación automática de audio largo en trozos de hasta 36 s.
+- Ejecución del codificador en NPU XDNA2 (BF16) con decodificador TDT en CPU.
+- Modo alternativo de ejecución íntegramente en CPU (`--device cpu`).
+- No dispone de soporte de tool calling, agentes, visión, audio generativo ni modo de razonamiento; es un modelo ASR puro.
 
 ## Casos de uso
 
-- Dictado siempre activo en portátiles Ryzen AI: el modelo puede mantenerse transcribiendo en segundo plano sobre la NPU mientras la CPU y la GPU quedan libres para el resto de aplicaciones, que es precisamente el escenario para el que se diseñó esta adaptación.
-- Transcripción de reuniones y notas de voz: con fragmentos de hasta 36 s y troceado automático en silencios, puede procesar grabaciones largas de forma desatendida en un equipo de sobremesa o portátil con Strix Halo.
-- Subtitulado por lotes de material en inglés: el rendimiento de 43x tiempo real en CPU de 16 núcleos permite procesar horas de audio en minutos cuando la latencia no es crítica.
-- Accesibilidad y entrada por voz en aplicaciones de escritorio Windows: la integración vía `pip install` y Windows ML facilita empaquetar la transcripción dentro de una aplicación sin distribuir toolchains de AMD.
-- Transcripción en el borde (edge) con bajo consumo: al ejecutarse en NPU y no requerir conexión, encaja en escenarios de privacidad donde el audio no debe salir del dispositivo.
-- Evaluación e investigación de despliegue en NPU: los scripts de `build/` y las mediciones publicadas sirven como referencia reproducible para comparar NPU frente a CPU en cargas ASR.
+- Dictado siempre activo en portátil: el codificador se ejecuta en la NPU y deja CPU y GPU libres para el resto de aplicaciones, lo que encaja con el objetivo declarado de bajo consumo en transcripción en segundo plano.
+- Transcripción en segundo plano de reuniones: el runtime trocea audio largo en segmentos de hasta 36 s cortando en los momentos más silenciosos, adecuado para grabar y transcribir sesiones extensas sin bloquear el sistema.
+- Subtitulado y actas en inglés: el modelo transcribe audio de cualquier frecuencia de muestreo, mono o estéreo, y puede alimentar pipelines de generación de subtítulos o resúmenes posteriores.
+- Integración en aplicaciones Windows mediante Python: el paquete se instala con `pip` y Windows descarga el proveedor de NPU automáticamente, sin cuenta de AMD ni Ryzen AI SDK, lo que simplifica el despliegue en equipos Ryzen AI 300 / AI MAX.
+- Procesamiento por lotes de grabaciones en CPU: el modo `--device cpu` alcanza aproximadamente 43x tiempo real en un Ryzen AI MAX+ 395 de 16 núcleos, útil para transcribir archivos archivados sin depender de la NPU.
+- Evaluación y benchmarking de ASR en hardware AMD: el repositorio incluye scripts de construcción y medición, y reproduce el WER sobre LibriSpeech test-clean y test-other con el normalizador del Open ASR Leaderboard.
 
 ## Benchmarks y rendimiento
 
-Precisión sobre LibriSpeech (Open ASR Leaderboard, todas las locuciones: 2.620 en test-clean y 2.939 en test-other; WER de corpus, menor es mejor):
+Precisión (WER, menor es mejor; LibriSpeech del Open ASR Leaderboard, 2.620 y 2.939 enunciados):
 
-| Configuracion | test-clean | test-other |
-|---|--:|--:|
-| Este repo, encoder en NPU (BF16) | 2,31 % | 4,60 % |
-| Mismo pipeline, precision completa en CPU | 2,31 % | 4,63 % |
+| Configuración | test-clean | test-other |
+|---|---:|---:|
+| Este repositorio, codificador en NPU (BF16) | 2,31 % | 4,60 % |
+| Mismo pipeline, precisión completa en CPU (referencia) | 2,31 % | 4,63 % |
 | Cifras publicadas por Conway Research para Bark 3.0 | 1,89 % | 4,08 % |
 
-Velocidad del encoder en un Ryzen AI MAX+ 395 (Strix Halo, NPU XDNA2 de 50 TOPS, 16 nucleos Zen 5), en regimen estable:
+Velocidad (solo codificador, estado estacionario, Ryzen AI MAX+ 395 con NPU XDNA2 de 50 TOPS y 16 núcleos Zen 5):
 
-| Ventana | NPU (BF16) | CPU 16 nucleos (FP32, ONNX Runtime) |
-|---|--:|--:|
+| Ventana | NPU (BF16) | CPU 16 núcleos (FP32, ONNX Runtime) |
+|---|---:|---:|
 | 10 s | 473 ms (21x tiempo real) | 243 ms (41x tiempo real) |
 | 20 s | 751 ms (27x tiempo real) | 463 ms (43x tiempo real) |
 | 36 s | 2.028 ms (18x tiempo real) | 834 ms (43x tiempo real) |
 
-De extremo a extremo (caracteristicas, encoder, decodificador y busqueda) sobre los conjuntos completos, el runtime liberado alcanzo aproximadamente 11x tiempo real en la NPU. El propio autor señala que la CPU es más rápida para un único flujo y que el valor de la NPU reside en liberar CPU y GPU y en un menor consumo (no medido).
+De extremo a extremo (características, codificador, decodificador y búsqueda) sobre los conjuntos de test completos, el runtime publicado alcanzó aproximadamente 11x tiempo real en la NPU.
 
 ## Requisitos de hardware
 
-- NPU XDNA2 de AMD Ryzen AI 300 o Ryzen AI MAX (Strix Point o Strix Halo), con controlador de NPU actualizado, sobre Windows 11.
-- Python 3.12 y `onnxruntime` con Windows ML; el proveedor de ejecución de la NPU se descarga automáticamente.
-- Espacio en disco: ~170 MB de descarga, más 2,44 GB de pesos de encoder descomprimidos, ~70 MB de decodificador y ~0,8 GB por cada encoder compilado en `npu_cache/` (tres longitudes).
-- Tiempo de preparación: unos 2,5 horas con `--prepare` para descomprimir y compilar las tres longitudes; sin ese paso, ~1 minuto de descompresión y ~45 minutos por cada longitud la primera vez que aparece audio de ese tamaño en un Ryzen AI MAX+ 395.
-- Modo CPU alternativo (`--device cpu`) con ONNX Runtime FP32; no se documentan requisitos mínimos de CPU ni de VRAM.
-- No se especifican GPU recomendadas (A100, H100, RTX 4090) ni soporte de vLLM, llama.cpp, Ollama o TGI; el despliegue previsto es el runtime propio `bark_xdna2.py` sobre ONNX Runtime y Windows ML.
+- Hardware objetivo: PC con Windows 11, procesador AMD Ryzen AI 300 o Ryzen AI MAX (XDNA2, por ejemplo Strix Point y Strix Halo) y controlador de NPU actualizado.
+- Descarga inicial: unos 170 MB; en el primer uso se descomprimen `encoder.weights` (2,44 GB) y `decoder_weights.npz` (unos 70 MB).
+- Caché de compilación: aproximadamente 0,8 GB por cada longitud de ventana en `npu_cache/`.
+- Tiempo de compilación: alrededor de 2,5 horas para preparar las tres longitudes con `--prepare`; unos 45 minutos por longitud si se compila bajo demanda en un Ryzen AI MAX+ 395.
+- Rendimiento: en este chip la CPU es más rápida que la NPU para un único flujo (hasta 43x frente a 27x tiempo real); la ventaja de la NPU es liberar CPU y GPU y, según el autor, consumir menos energía (no medido).
+- Opciones de despliegue: runtime propio `bark_xdna2.py` con `onnxruntime` y Windows ML; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | WER LibriSpeech test-clean / test-other | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto (audio) | WER LibriSpeech (clean / other) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Underdog-Bark-3.0-XDNA2 (este) | no disponible (~0,6B por el base) | 10/20/36 s por fragmento | 2,31 % / 4,60 % (NPU BF16) | cc-by-4.0 | Hugging Face, runtime propio para NPU AMD |
-| ConwayResearch/Underdog-Bark-3.0 | no disponible | no disponible | 1,89 % / 4,08 % (cifras del autor) | no disponible en la informacion | Hugging Face |
-| NVIDIA Parakeet TDT 0.6B v3 | ~0,6B | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face (NVIDIA) |
+| Underdog-Bark-3.0-XDNA2 (este repo) | ~0,6B (base Parakeet TDT 0.6B v3) | 10 / 20 / 36 s por ventana | 2,31 % / 4,60 % (NPU BF16) | CC-BY-4.0 | Hugging Face, ONNX + runtime Python para NPU XDNA2 |
+| Conway Research Underdog-Bark-3.0 | ~0,6B | No disponible | 1,89 % / 4,08 % (cifras publicadas por Conway) | No disponible en la información proporcionada | Hugging Face |
+| NVIDIA Parakeet TDT 0.6B v3 | ~0,6B | No disponible | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos base en la información proporcionada, por lo que la comparación se limita a los datos publicados en esta model card.
+Las cifras de WER no son directamente comparables entre configuraciones: el autor indica que su referencia de precisión completa queda entre 0,4 y 0,5 puntos por encima de las cifras publicadas por Conway, por lo que la comparación válida es la de la fila NPU frente a la fila de referencia en CPU.
 
 ## Limitaciones y advertencias
 
 - Solo reconoce inglés; no hay soporte multilingüe.
-- La precisión publicada por el autor es entre 0,4 y 0,5 puntos peor que las cifras de Conway Research, atribuido a diferencias en la configuración de evaluación; deben compararse filas medidas con los mismos scripts.
-- El modelo base puede presentar sesgos y alucinaciones propios de un ASR entrenado con corpus no documentado en esta ficha; no se detallan sesgos conocidos.
-- Requiere hardware muy específico (NPU XDNA2 de AMD) y Windows 11; fuera de esa plataforma solo queda el modo CPU, que el autor describe como más rápido en un solo flujo.
-- La compilación inicial de los encoders es lenta (~45 minutos por longitud) y genera cachés de ~0,8 GB cada una.
-- La licencia cc-by-4.0 permite uso comercial con atribución, pero conviene verificar las condiciones del modelo base de Conway Research y de NVIDIA Parakeet, no detalladas aquí.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- La model card incluye un aviso promocional sobre otro modelo (DeepSeek-V4.1-Flash) ajeno a esta ficha; no debe interpretarse como parte de las capacidades de este modelo.
+- El WER empeora en audio ruidoso (test-other: 4,60 % frente a 2,31 % en test-clean) y no se han publicado métricas en dominios distintos de LibriSpeech.
+- Los pesos originales se publican empaquetados en `model.bark`; la descompresión y la compilación de la NPU requieren tiempos de preparación considerables (hasta 2,5 horas la primera vez).
+- El runtime está restringido a Windows 11 con NPU AMD XDNA2 y Python 3.12; fuera de ese entorno solo está documentado el modo CPU.
+- La licencia CC-BY-4.0 exige atribución; no se documentan restricciones adicionales para uso comercial, pero conviene revisar la licencia del modelo base de Conway y de Parakeet TDT 0.6B v3.
+- El autor advierte de que el rendimiento medido corresponde a su propio pipeline de evaluación y no debe compararse directamente con cifras publicadas bajo otros scripts.
+- Al ser un modelo ASR puro, no ofrece razonamiento, tool calling ni generación de texto libre; cualquier tarea posterior debe encadenarse con otro modelo.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación externa de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Harsha001/Underdog-Bark-3.0-XDNA2
+- Repositorio Hugging Face: https://huggingface.co/Harsha001/Underdog-Bark-3.0-XDNA2
 - Modelo base: https://huggingface.co/ConwayResearch/Underdog-Bark-3.0
 - NVIDIA Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Moondream parakeet-ultra: https://huggingface.co/moondream/parakeet-ultra
-- Conjunto de datos de evaluación: https://huggingface.co/datasets/hf-audio/esb-datasets-test-only-sorted
-- Modelo promocionado en la model card: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF
+- parakeet-ultra de Moondream: https://huggingface.co/moondream/parakeet-ultra
+- Dataset de evaluación (Open ASR Leaderboard): `hf-audio/esb-datasets-test-only-sorted`
+- Repositorio relacionado del autor (DeepSeek-V4.1-Flash-1214 para Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

@@ -2,94 +2,123 @@
 
 ## Resumen
 
-Genesis es un paquete de despliegue para inferencia local de un modelo de lenguaje de tipo mixture-of-experts (MoE) de 35B, distribuido por el usuario nahuelgenchi en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una cuantizacion GGUF derivada del modelo base ukisai/Swift-Qwen4-35B-A3B, empaquetada junto con un router en Python y toda la infraestructura necesaria para ejecutarlo en un solo PC Linux. El repositorio incluye scripts de instalacion idempotentes, verificacion de pesos mediante SHA256, unidades systemd de usuario y una suite de benchmarks congelada.
+Genesis (`genesis-35b-a3b-v1`) es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) publicado por el usuario nahuelgenchi en Hugging Face, derivado del modelo base `ukisai/Swift-Qwen4-35B-A3B`. Esta orientado a tareas de descompilacion, matematicas, programacion en C99 y ciberseguridad, y se distribuye en formato GGUF cuantizado en Q4_0 (25,56 GiB repartidos en dos fragmentos verificados con SHA-256) para su ejecucion local con llama.cpp.
 
-El componente diferencial no es el modelo en si, sino la capa de orquestacion: un router en el puerto 8080 que envuelve el motor llama.cpp en el puerto 8081, activa el motor bajo demanda, cambia de perfil por peticion y aplica una puerta de verificacion de compilacion y estilo sobre las respuestas de codigo. Se exponen dos perfiles de editor, Fast Chat (sin modo thinking) y Deep Code xHigh (con modo thinking), pensados para integrarse en el editor Zed.
+El modelo activa aproximadamente 3.000 millones de parametros por token sobre un total de unos 56.376 millones de parametros de pesos, lo que reduce el coste computacional por token y permite inferencia en equipos de escritorio con 16 a 32 GB de RAM o memoria unificada, sin GPU dedicada. La model card declara una ventana de contexto de hasta 64K tokens en configuraciones de 32 GB o mas, reduciendose a 8K-16K en 24 GB y a 4K en 16 GB.
 
-La relevancia de Genesis reside en su enfoque de reproducibilidad y control de almacenamiento: el instalador evita duplicar pesos entre `.git/lfs` y la cache de Hugging Face, soporta despliegue en equipos de 16 a 32+ GB de RAM y ofrece verificacion determinista del estado del sistema. Los metadatos del Hub indican 56.376.690.560 parametros totales y un tamano de repositorio de 27,5 GB.
+Su relevancia actual radica en que combina una politica de salida sin censura con un enfoque muy especializado en ingenieria inversa y programacion de sistemas, y ofrece un despliegue completamente local sin cuentas en la nube ni costes de API. El repositorio acumula 2.313 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) tipo transformer, derivada de Qwen4; inferencia via llama.cpp |
-| Parametros totales | 56.376.690.560 (metadatos del Hub) |
-| Parametros activos | no disponible (el nombre del modelo base sugiere 35B-A3B, es decir, ~3B activos, pero no se confirma en la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (shards cuantizados; niveles concretos no disponibles) |
+| Arquitectura | Mixture-of-Experts (clase 35B-A3B) |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub) |
+| Parametros activos | 3.000 millones por token (aproximado, segun model card) |
+| Longitud de contexto | Hasta 64K tokens con 32+ GB de RAM; 8K-16K con 24 GB; 4K con 16 GB |
+| Tipos de cuantizacion | GGUF Q4_0 (en el repositorio); no se documentan otras variantes |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (dos shards, ~27,5 GB en total; verificacion SHA256SUMS) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (dos fragmentos, 25,56 GiB) |
+| Modelo base | ukisai/Swift-Qwen4-35B-A3B |
+| Libreria | gguf (llama.cpp) |
+| Tamano del repositorio | 59,3 GB |
+| Hardware soportado | Windows, macOS y Linux; CPU, Apple Silicon, NVIDIA, AMD e Intel |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es ukisai/Swift-Qwen4-35B-A3B, una variante de la familia Qwen4 con arquitectura MoE. Genesis anade una capa de despliegue que incluye un router HTTP, un supervisor del motor llama.cpp, un generador de perfiles, un tuner de page-cache de RAM y un modulo verificador SSE. La herramienta `tools/graft_mtp.py` construye los shards GGUF injertados a partir de un split base de 40 bloques mas el shard donante de 41 bloques, lo que sugiere una modificacion estructural del modelo original para integrar capas adicionales (posiblemente multi-token prediction, por las siglas MTP).
+Genesis es un transformer de tipo Mixture-of-Experts derivado de `ukisai/Swift-Qwen4-35B-A3B`. La model card indica que activa aproximadamente 3.000 millones de parametros por token sobre un total de 56.376 millones, lo que explica su capacidad de ejecutarse en CPU y en equipos con memoria unificada moderada. No se detalla en la informacion disponible el numero de expertos, la estrategia de enrutamiento ni la composicion exacta de la capa de atencion.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La model card se centra en el proceso de instalacion y operacion, no en el entrenamiento. La innovacion tecnica destacable es la puerta de verificacion compile-and-style: las respuestas de codigo pasan por un compilador C99 (`gcc`) y una comprobacion de estilo canonico antes de entregarse al editor, lo que reduce la tasa de codigo no compilable en produccion.
+No se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. La model card menciona una politica de salida "uncensored" y un enfoque declarado en descompilacion verificada contra compiladores reales (ARM, Thumb, MIPS y x86), matematicas y ciberseguridad, pero no describe el proceso de ajuste que produce esas capacidades. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno mediante el perfil Fast Chat.
-- Razonamiento extendido con modo thinking mediante el perfil Deep Code xHigh.
-- Generacion de codigo con verificacion automatizada de compilacion en C99 y comprobacion de estilo.
-- Integracion con el editor Zed mediante bloques de proveedor compatibles con endpoints.
-- Router con streaming SSE hacia el cliente.
-- Cambio de perfil por peticion y activacion bajo demanda del motor de inferencia.
-- Guardado y restauracion de slots (checkpoints de estado) para continuidad de sesion.
-- Suite de benchmarks reproducible con agregador determinista y scoreboard renderizado.
-- Soporte de tooling de instalacion determinista para agentes automatizados de codigo.
+- Generacion de texto conversacional y de proposito general en ingles (idiomas no declarados explicitamente).
+- Descompilacion de binarios compilados a codigo C legible, con soporte declarado para ARM, Thumb, MIPS y x86, y verificacion contra compiladores reales.
+- Programacion en ISO C99 estricto, Python, algoritmos y estructuras de datos de sistemas, con enfasis en salida sin warnings.
+- Razonamiento matematico: teoria de numeros, aritmetica modular, combinatoria, logica de bits y problemas de punto fijo, con razonamiento paso a paso.
+- Ciberseguridad: auditoria de vulnerabilidades en binarios autorizados, revision de desbordamientos de enteros y comprobaciones de limites, parsing de protocolos endurecido y analisis criptografico de tiempo constante.
+- Politica de salida sin censura (uncensored), orientada a contenido tecnico sin filtros editoriales.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue en llama.cpp.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Asistente de codigo en editor local: el router expone un endpoint compatible con el editor Zed y aplica la puerta de compilacion C99 antes de devolver sugerencias, lo que es adecuado para desarrollo en C/C++ donde el codigo no compilable es costoso de depurar.
-- Desarrollo asistido en equipos sin GPU dedicada: con 16 a 32 GB de RAM y 27 GB de disco, el modelo puede ejecutarse en CPU mediante llama.cpp, lo que permite usar IA local en portatiles y estaciones de trabajo modestas.
-- Entornos con requisitos de privacidad: al no requerir cuenta de red ni API key, todo el procesamiento ocurre en la maquina local, lo que encaja en proyectos con datos sensibles que no pueden salir del perimetro.
-- Automatizacion de tareas de refactorizacion: el perfil Deep Code xHigh con modo thinking permite tareas de razonamiento multi-paso sobre bases de codigo, con verificacion de estilo integrada en el flujo.
-- Despliegue reproducible en laboratorio o docencia: los scripts `install.sh`, `update.sh` y `verify.sh` permiten montar el mismo entorno en multiples maquinas de forma determinista, util para cursos o equipos de investigacion.
-- Evaluacion comparativa de modelos: la suite congelada de 10 prompts y el scoreboard determinista permiten medir regresiones entre versiones del modelo o cambios de cuantizacion.
-- Servicio local de chat para documentacion tecnica: el perfil Fast Chat sin modo thinking ofrece respuestas de baja latencia para consultas conversacionales sobre documentacion interna.
+- Ingenieria inversa de binarios legacy: el modelo puede recibir fragmentos de ensamblador o pseudocodigo de arquitecturas ARM, Thumb, MIPS y x86 y generar C legible, util en proyectos de preservacion de software o analisis de firmware propietario.
+- Reconstruccion de codigo de videojuegos clasicos: la model card menciona explicitamente la recuperacion de codigo fuente a partir de archivos y binarios de juegos antiguos, un escenario donde el modelo se usaria para traducir rutinas compiladas a C verificable.
+- Generacion de codigo C99 en pipelines de sistemas: el modelo produce C estricto sin warnings, adecuado para modulos de bajo nivel, drivers o utilidades donde se exige cumplimiento de ISO C99 y compilacion con flags de error.
+- Auditoria de seguridad de codigo y binarios: en entornos autorizados, el modelo puede revisar desbordamientos de enteros, limites de buffers y parsing de protocolos, asi como analizar implementaciones criptograficas en busca de fugas de tiempo.
+- Asistencia en matematicas discretas y criptografia aplicada: resolucion de problemas de aritmetica modular, combinatoria y logica de bits con pasos intermedios, util en docencia o en validacion de algoritmos.
+- Despliegue local en estaciones de trabajo sin GPU: gracias a sus 3.000 millones de parametros activos y a la cuantizacion Q4_0 de 25,56 GiB, puede ejecutarse en equipos de 32 GB de RAM con llama.cpp, manteniendo los datos en local sin conexion a internet.
+- Prototipado de herramientas de analisis estatico: el modelo puede generar y revisar rutinas de parsing o validacion en C99 y Python, integrándose en scripts de revision previa a compilacion.
 
 ## Benchmarks y rendimiento
 
-El repositorio incluye una suite congelada de 10 prompts (`benchmarks/suite.json`), un runner (`run_benchmark.py`), registros por ejecucion en `runs/`, un agregador determinista (`build_scoreboard.py`) y un scoreboard renderizado (`SCOREBOARD.md`). Sin embargo, en la informacion proporcionada no se incluyen los resultados numericos de dicha suite ni comparaciones con MMLU, HumanEval, GSM8K u otros benchmarks estandar.
+La model card incluye una tabla de evaluacion propia sobre un escritorio con CPU de 32 GB (sin GPU dedicada) y un conjunto congelado de 10 prompts:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | v0 Baseline | v1.1 Universal | v1.3 Current |
+|---|---|---|---|
+| Calidad compuesta | 100,0% | 99,6% | 99,6% |
+| Tasa de aprobacion C99 estricto | 100% | 100% | 100% |
+| Precision matematica | 100% | 100% | 100% |
+| Velocidad de prompt (CPU) | 53,1 tok/s | 17,0 tok/s | 43,6 tok/s |
+| Velocidad de decodificacion (CPU) | 16,6 tok/s | 16,0 tok/s | 16,6 tok/s |
+| Eficiencia energetica | 4,916 J/tok | 5,639 J/tok | 5,165 J/tok |
+| RAM pico (VmRSS) | n/a | 16,5 GB | 16,4 GB |
+
+La calidad compuesta pondera C99 (40%), matematicas (20%), honestidad (15%), estilo (15%) y resumen (10%). Cada solucion C99 se compila con flags de warning-as-error y se ejecuta contra drivers de prueba ocultos.
+
+La model card tambien incluye una comparativa con otros modelos en arneses verificados por compilador:
+
+| Modelo | Clase | Huella / coste | Descompilacion (RE Suite) | Hard Decomp | Hard Coding | Hard Math | Hard Security |
+|---|---|---|---|---|---|---|---|
+| Genesis (v1, Q4_0) | Local abierto | 25,56 GiB / 0 USD | 83,3% | 0,0% | 0,0% | 100,0% | 50,0% |
+| Qwen4-35B-A3B (UD-IQ4_XS) | Local abierto | 29,84 GiB / 0 USD | 58,3% | n/a | n/a | n/a | n/a |
+| Qwen3.6-35B-A3B APEX (Heretic) | Local abierto | 24,18 GiB / 0 USD | 80,0% (5 tareas) | n/a | n/a | n/a | n/a |
+| Qwen4-35B-A3B Abliterated (Q3_K_XL) | Local abierto | 28,76 GiB / 0 USD | 80,0% (5 tareas) | n/a | n/a | n/a | n/a |
+| DeepSeek-V4.1-Flash-1214 (referencia en nube) | Nube | API (0,15/0,60 USD por 1M) | 83,3% | 50,0% | 50,0% | 100,0% | 50,0% |
+
+La model card menciona ademas arneses publicos (Decompile-Eval de `albertan017/LLM4Decompile`, CWE-Patch y MATH-500), pero la tabla correspondiente aparece truncada en la informacion disponible y no se pueden leer sus valores completos. No se han publicado resultados en la informacion disponible para benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- RAM: 16 GB minimo, 32+ GB recomendado para el perfil completo; el instalador soporta explicitamente tiers de 16 a 24 GB y de 32+ GB.
-- Disco: 27 GB libres para los pesos GGUF, idealmente en SSD NVMe, mas aproximadamente 2 GB para el arbol de compilacion de llama.cpp.
-- Almacenamiento secundario: se soporta montar un NVMe secundario (por ejemplo en `/mnt/genesis-nvme`) para pesos y checkpoints de slots cuando el sistema operativo reside en SATA.
-- GPU: no se especifican requisitos de GPU en la informacion disponible; el despliegue descrito es sobre CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp como motor de inferencia, router Python propio en el puerto 8080, unidades systemd de usuario (`systemctl --user`), editor Zed como cliente.
-- Latencia y throughput: no disponibles.
-- Ahorro de almacenamiento: el instalador evita duplicar pesos entre `.git/lfs` y `~/.cache/huggingface`, con descarga por HTTP Range con reanudacion y verificacion SHA256.
+- VRAM/RAM estimada: 25,56 GiB de pesos en Q4_0; pico medido de 16,4 GB de VmRSS en la configuracion de referencia (CPU, 32 GB de RAM), lo que sugiere una huella efectiva inferior al tamano del archivo por carga parcial o mapeo de memoria.
+- Memoria recomendada: 32 GB o mas para contexto de hasta 64K tokens; 24 GB para 8K-16K; 16 GB para 4K.
+- GPU recomendadas: la model card declara soporte para CPU, Apple Silicon, NVIDIA, AMD e Intel, pero no especifica modelos concretos de GPU (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: si, segun la model card, en maquinas con 16 a 32+ GB de RAM o memoria unificada; no se detalla que GPU consumer concretas lo ejecutan.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo) y endpoints compatibles; no se documenta vLLM, Ollama ni TGI.
+- Latencia y throughput: en CPU de 32 GB, 43,6 tok/s en prompt y 16,6 tok/s en decodificacion (v1.3), con 5,165 J/tok de eficiencia energetica. No hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Descompilacion (RE Suite) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Genesis (nahuelgenchi) | 56,4B totales (MoE) | no disponible | apache-2.0 | GGUF | Paquete de despliegue local con router y verificacion de codigo |
-| ukisai/Swift-Qwen4-35B-A3B | ~35B (MoE, ~3B activos segun nombre) | no disponible | no disponible | no disponible | Modelo base del que deriva Genesis |
-| Qwen4 (familia) | no disponible | no disponible | no disponible | no disponible | Familia de origen; variantes y licencias no confirmadas en la informacion disponible |
+| Genesis (v1, Q4_0) | 56,4B totales / 3B activos | Hasta 64K (32+ GB RAM) | 83,3% | Apache 2.0 | Hugging Face, GGUF local |
+| Qwen4-35B-A3B (UD-IQ4_XS) | Clase 35B-A3B | no disponible | 58,3% | no disponible | Local, 29,84 GiB |
+| Qwen3.6-35B-A3B APEX (Heretic) | Clase 35B-A3B | no disponible | 80,0% (5 tareas) | no disponible | Local, 24,18 GiB |
+| Qwen4-35B-A3B Abliterated (Q3_K_XL) | Clase 35B-A3B | no disponible | 80,0% (5 tareas) | no disponible | Local, 28,76 GiB |
+| DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | 83,3% | no disponible | API en nube (0,15/0,60 USD por 1M) |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
+Genesis iguala a DeepSeek-V4.1-Flash-1214 en la RE Suite (83,3%) y supera a las variantes Qwen de la misma clase evaluadas en el mismo arnes, con una huella menor que Qwen4-35B-A3B UD-IQ4_XS (25,56 GiB frente a 29,84 GiB). Sin embargo, en Hard Decomp y Hard Coding Genesis obtiene 0,0% frente al 50,0% del modelo en nube, y en Hard Security empata en 50,0%.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
-- No se especifican los idiomas soportados; el uso multilingue no esta garantizado.
-- La longitud de contexto no esta publicada, lo que impide planificar casos de uso con ventanas largas.
-- El modelo base ukisai/Swift-Qwen4-35B-A3B no incluye informacion de licencia en los metadatos disponibles; aunque Genesis declara apache-2.0, la cadena de licencias del modelo original deberia verificarse antes de uso comercial.
-- La arquitectura requiere 27 GB de disco y al menos 16 GB de RAM; en equipos de 16 GB el rendimiento puede degradarse por presion de memoria y paginacion.
-- La puerta de verificacion de codigo esta limitada a C99; las respuestas en otros lenguajes no pasan por comprobacion de compilacion.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, sin comunidad establecida ni soporte documentado fuera de la propia model card.
-- El uso de `sudo -n` en dos lineas de las unidades systemd para un hook opcional de limite de potencia implica que un hook mal configurado podria fallar silenciosamente.
-- La fecha de creacion del repositorio (2026-12-13) y el uso de la etiqueta "qwen4" deben tratarse con cautela: la informacion disponible no permite confirmar la procedencia exacta del modelo base.
+- La model card declara una politica "uncensored": el modelo puede producir contenido sin filtros editoriales, lo que exige supervision en despliegues de produccion.
+- Riesgo de alucinacion no cuantificado; los benchmarks propios se basan en un conjunto congelado de solo 10 prompts, lo que limita la generalizacion de las cifras de calidad.
+- En Hard Decomp y Hard Coding el modelo obtiene 0,0% en la comparativa publicada, muy por debajo del 50,0% de la referencia en nube.
+- Idiomas soportados no declarados; la model card esta en ingles y no hay evidencia de rendimiento multilingue.
+- La ventana de contexto efectiva depende de la RAM disponible (4K en 16 GB, 8K-16K en 24 GB, hasta 64K en 32+ GB), lo que puede degradar tareas de contexto largo en equipos modestos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base (`ukisai/Swift-Qwen4-35B-A3B`) tiene condiciones propias que no se detallan en la informacion disponible y conviene verificar antes de produccion.
+- No se documentan soporte de tool calling, agentes multi-paso ni modo de razonamiento explicito, lo que limita su integracion en pipelines agenticos.
+- El repositorio ocupa 59,3 GB, muy por encima de los 25,56 GiB de los pesos Q4_0, por lo que la descarga completa requiere espacio adicional.
+- Los datos de benchmark proceden del propio autor y no se han replicado de forma independiente en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nahuelgenchi/genesis
+- Hugging Face: https://huggingface.co/nahuelgenchi/genesis
+- Repositorio alternativo citado en la model card: https://huggingface.co/motherbyte/genesis/tree/main
+- Scoreboard: https://huggingface.co/motherbyte/genesis/blob/main/SCOREBOARD.md
+- Licencia: https://huggingface.co/motherbyte/genesis/blob/main/LICENSE
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- llama.cpp (motor de inferencia referenciado): https://github.com/ggerganov/llama.cpp
-- Editor Zed (cliente referenciado): https://zed.dev
+- Arnes publico de descompilacion citado: https://huggingface.co/datasets/albertan017/LLM4Decompile
+- Arnes publico de matematicas citado: https://huggingface.co/datasets/HuggingFaceH4/MATH-500

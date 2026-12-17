@@ -2,104 +2,99 @@
 
 ## Resumen
 
-Duumvir Decider es un adaptador de bajo rango publicado por el usuario tardellirs que empaqueta dos modelos de decisión de 31B en un único conjunto de pesos servible. El modelo principal, MachinePulseAI/karpo-decision-31B, resuelve cada petición; el segundo, PelaAI/KnowLine-31B-Gen2, se consulta únicamente cuando karpo no alcanza un umbral de confianza del 0,9, la petición tiene como máximo 4 preguntas y no supera los 4.000 caracteres, o cuando karpo rechaza la entrada por superar su límite de 32k tokens. Ambos son fine-tunes de Gemma 4 31B, lo que permite servir el segundo modelo sobre los pesos del primero más un adaptador, sin duplicar la copia completa.
+Duumvir Decider es un modelo de decisión desarrollado por el usuario tardellirs que no genera texto: recibe un estado textual (conversación, documento o catálogo de herramientas) junto con una o varias preguntas tipadas y devuelve una distribución de probabilidad sobre un conjunto cerrado de respuestas. Soporta tres tipos de pregunta: `choice` (elegir entre 2 y 255 opciones), `noul` (probabilidad sí/no) y `score` (puntuación de un candidato). Está pensado para los pasos de decisión dentro de pipelines de modelos de lenguaje, donde la respuesta debe ser calibrada, rápida y verificable mediante umbrales de confianza.
 
-El resultado declarado es un modelo de 35,68B parámetros servidos (31,27B de karpo sin modificar más 4,41B de adaptador) que responde a decisiones tipadas en formato System One: elección entre opciones (`choice`), decisión binaria (`noul`) y puntuación (`score`). La innovación técnica es la descomposición de las diferencias de pesos entre ambos fine-tunes mediante SVD ponderada por activaciones, con rangos asignados por ganancia relativa de salida, lo que permite reconstruir KnowLine a partir de karpo leyendo sus tensores en sitio.
+El modelo es un ensemble en cascada de dos fine-tunes de Gemma 4 31B: `MachinePulseAI/karpo-decision-31B` (que responde a todas las peticiones) y `PelaAI/KnowLine-31B-Gen2` (que actúa como segunda opinión cuando karpo tiene baja confianza o rechaza la petición). La innovación principal es que ambos modelos comparten una única copia de los pesos: KnowLine se sirve sobre los pesos de karpo más un adaptador de bajo rango de 4,41B parámetros almacenado en este repositorio, lo que da un total de 35,68B parámetros servidos. No se realizó entrenamiento nuevo; el adaptador se extrae mediante SVD ponderada por activaciones.
 
-Es relevante ahora porque propone una vía para servir cascadas de modelos especializados sin multiplicar el coste de memoria: en lugar de cargar dos checkpoints de 31B, se carga uno y un adaptador de 4,41B. El autor declara una fidelidad del 99,77% de coincidencia en argmax respecto a la cascada original de dos modelos completos, con KL media de 0,00017 sobre 600 peticiones muestreadas. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
+Su relevancia radica en que ofrece una alternativa determinista y sin generación de texto para decisiones críticas en producción (enrutamiento de herramientas, clasificación de intenciones, verificación de alucinaciones) con calibración medida (ECE 0,039) y una puntuación de 74,31 en el Jev Decision Index privado, segundo puesto de 363 modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 4 31B) con adaptador de bajo rango sobre las 410 capas lineales del decoder |
-| Parametros totales | 35,68B servidos (31,27B de karpo + 4,41B de adaptador) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32k tokens (límite de karpo, citado en la model card) |
-| Tipos de cuantizacion | no disponible (la model card solo documenta ejecución en bf16) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer decoder-only (Gemma 4 31B) con adaptador de bajo rango para el segundo modelo del ensemble |
+| Parametros totales | 35,68B servidos (31,27B de karpo + 4,41B del adaptador) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.000 tokens (límite de entrada de karpo; por encima se delega en KnowLine) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 8,8 GB; requiere además el checkpoint de karpo y los ficheros no-peso de KnowLine) |
+| Formato de pesos | Safetensors (librería transformers; tamaño del repo 8,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Gemma 4 31B, un transformer decoder-only. Sobre ella, el adaptador almacena dos piezas de bajo rango por cada una de las 410 capas lineales del decoder: `B_corr · A_corr ≈ D_karpo`, extraída con SVD ponderada por activaciones (la covarianza de entrada de cada capa pondera el error) y con rangos asignados por ganancia relativa de salida, sumando 3,92B parámetros; y `B_kl · A_kl ≈ D_knowline`, de rango 64 por capa, extraída del mismo modo. El lado KnowLine computa `y = W_karpo·x − B_corr(A_corr·x) + B_kl(A_kl·x)`, leyendo los tensores de karpo en sitio. La norm final de KnowLine, que porta su temperatura, también se almacena en el adaptador. Todo lo que queda fuera de las 410 lineales es bit-idéntico entre ambos modelos y se comparte.
+La arquitectura subyacente es Gemma 4 31B, un transformer decoder-only. Sobre esa base, karpo-decision-31B y KnowLine-31B-Gen2 son dos fine-tunes independientes. El repositorio no almacena los pesos completos de ninguno de los dos, sino un adaptador que permite reconstruir KnowLine a partir de los pesos de karpo. Para cada una de las 410 capas lineales del decoder se almacenan dos piezas de bajo rango: `B_corr · A_corr ≈ D_karpo` (3,92B parámetros, extraída con SVD ponderada por la covarianza de entrada y asignación de rangos por ganancia relativa de salida) y `B_kl · A_kl ≈ D_knowline` (rango 64 por capa). La inferencia de KnowLine calcula `y = W_karpo·x − B_corr(A_corr·x) + B_kl(A_kl·x)`, leyendo los tensores de karpo in situ. La norma final de KnowLine, que transporta su temperatura, también se guarda en el adaptador. Todo lo que queda fuera de las 410 lineales es bit-idéntico entre ambos modelos y se comparte.
 
-No se documentan en la información disponible los datos de entrenamiento (número de tokens, composición del dataset) ni si hubo RLHF o DPO para los modelos base. La cascada aplica una media ponderada de probabilidades con pesos 0,6 karpo / 0,4 KnowLine cuando ambos responden; los umbrales (confianza mínima 0,9, máximo 4 preguntas, máximo 4.000 caracteres) se eligieron sobre muestras de desarrollo y la suite pública se ejecutó una sola vez para medición. La fidelidad declarada es del 99,77% de coincidencia en argmax y KL media de 0,00017 sobre 600 peticiones muestreadas de la suite pública.
+No se realizó entrenamiento nuevo para este modelo: el adaptador se extrae de los modelos existentes. La fidelidad del ensemble servido frente al ensemble original de dos modelos completos se midió sobre 600 peticiones de la suite pública: 99,77% de coincidencia en la respuesta argmax y KL media de 0,00017. La cascada funciona así: karpo responde siempre; KnowLine se consulta además cuando la confianza mínima de karpo sobre las preguntas de la petición es inferior a 0,9 y la petición tiene como máximo 4 preguntas y 4.000 caracteres (estado más preguntas en JSON), o cuando karpo rechaza la petición por superar su límite de 32k tokens. Cuando ambos responden, las probabilidades se promedian con pesos 0,6 karpo / 0,4 KnowLine.
 
 ## Capacidades
 
-- Clasificación de texto y decisión tipada: produce respuestas de tipo `choice` (selección entre opciones con criterios), `noul` (decisión binaria) y `score` (puntuación).
-- Razonamiento y conocimiento: la suite Decision Index 0.3 reporta 65,86 en conocimiento y razonamiento (72,03 bruto).
-- Comprensión del lenguaje: 76,96 en el índice (83,93 bruto).
-- Recuperación (retrieval): 76,88 en el índice (81,29 bruto).
-- Uso de herramientas: 88,60 en el índice (90,09 bruto), el área con mejor rendimiento declarado.
-- Artes: 69,09 en el índice (81,32 bruto).
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Sin soporte de imágenes: la entrada es únicamente texto.
-- Cascada de dos modelos con umbrales de confianza y fallback ante rechazo por longitud.
+- Clasificación de decisiones tipadas: `choice` (selección entre 2 y 255 opciones), `noul` (probabilidad sí/no) y `score` (puntuación de candidatos).
+- Salida como distribución de probabilidad sobre el conjunto cerrado de respuestas, sin generación de texto libre; nunca responde fuera del conjunto permitido.
+- Respuesta a múltiples preguntas sobre el mismo estado en una sola llamada.
+- Calibración explotable mediante umbrales de confianza: actuar solo por encima de un umbral o escalar a otro sistema.
+- Selección de herramientas (`tool calling`) mediante preguntas `choice` sobre un catálogo de herramientas.
+- Enrutamiento de peticiones entre agentes o rutas.
+- Clasificación de intenciones en conversaciones.
+- Juicio de afirmaciones (verificación de soporte de una afirmación en un pasaje, detección de alucinaciones, detección de phishing) mediante preguntas `noul`.
+- Evaluación de candidatos mediante preguntas `score`.
+- Capacidad multilingüe: no disponible (solo inglés).
+- Visión: no soportada (las imágenes no están soportadas).
+- Modo de razonamiento o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Clasificación de intenciones en atención al cliente: dado un mensaje y un conjunto de criterios tipados (`choice`), el modelo devuelve la intención más probable; el ejemplo de la model card cubre la detección de solicitudes de reembolso frente a consultas informativas, con contexto suficiente para conversaciones multi-turno dentro de los 32k tokens.
-- Enrutamiento de tickets y solicitudes: la salida `choice` permite despachar cada petición a un equipo o cola concreta, y el umbral de confianza de 0,9 activa la consulta a KnowLine en los casos ambiguos, lo que resulta adecuado para pipelines donde el coste de un error de clasificación es alto.
-- Moderación y decisión binaria: la salida `noul` sirve para aceptar o rechazar contenido o acciones con un criterio explícito, con la ventaja de que el modelo declara su confianza y la cascada puede derivar los casos dudosos al segundo modelo.
-- Puntuación de relevancia o calidad: la salida `score` permite ordenar candidatos (respuestas, documentos, propuestas) sin necesidad de generar texto libre, lo que encaja en sistemas de ranking y filtrado previo.
-- Selección de herramientas en agentes: con 88,60 en el área de herramientas, el modelo puede decidir qué función o API invocar a partir de una descripción tipada, integrándose como primer paso de un pipeline de agentes antes de la ejecución real.
-- Evaluación automatizada de decisiones: el kit Decision Index permite ejecutar la cascada sobre suites de peticiones y medir el índice, útil para comparar configuraciones de umbrales o versiones del adaptador antes de desplegar.
-- Despliegue con restricción de memoria: al requerir una sola copia de los pesos de 31B más 4,41B de adaptador en lugar de dos checkpoints completos, es adecuado para servir la cascada en una GPU de 80 GB sin duplicar el coste de memoria.
+- Enrutamiento de herramientas en agentes: el modelo recibe el catálogo de herramientas y la petición del usuario y devuelve la probabilidad de cada herramienta como pregunta `choice` de hasta 255 opciones. Es adecuado porque la salida es una distribución calibrada que permite activar umbrales de confianza y escalar a un humano o a otro agente cuando la confianza es baja.
+- Clasificación de intenciones en atención al cliente: con el historial de conversación como estado, se formula una pregunta `choice` sobre las intenciones posibles. La ventana de 32k tokens permite incluir conversaciones multi-turno largas, y la calibración (ECE 0,039) permite derivar a un operador las consultas ambiguas.
+- Verificación de alucinaciones en pipelines RAG: se formula una pregunta `noul` sobre si el pasaje recuperado respalda la afirmación generada. El modelo devuelve una probabilidad que puede compararse con un umbral antes de mostrar la respuesta al usuario.
+- Detección de phishing y spam: pregunta `noul` sobre si un mensaje es un intento de phishing, con la probabilidad como señal para un filtro previo. La latencia mediana de 156 ms en RTX PRO 6000 permite su uso en línea.
+- Selección de la mejor respuesta entre candidatos: dado un estado y varias respuestas candidatas, se formulan preguntas `score` o `choice` para ordenarlas. Es útil en pipelines de generación con múltiples muestras donde no se quiere invocar un modelo generador adicional.
+- Evaluación de calidad en CI/CD de prompts: el modelo puede actuar como juez determinista en pruebas automáticas, ya que la salida es una probabilidad reproducible y no texto libre, lo que facilita establecer aserciones numéricas.
+- Enrutamiento de peticiones entre modelos o agentes: pregunta `choice` sobre qué ruta debe tomar una petición según su contenido, con escalado automático cuando la confianza mínima cae por debajo de 0,9 (caso en que entra la segunda opinión de KnowLine).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (model-index y tabla de la sección Results), ejecutados con el kit oficial Decision Index 0.3 sobre una A100 80GB en bf16, una petición a la vez. La métrica `decision_index` figura como no verificada (`verified: false`).
+Datos declarados por el autor del modelo (no verificados):
 
-| Area | Indice | Bruto |
-|---|---:|---:|
-| Conocimiento y razonamiento | 65,86 | 72,03 |
-| Comprensión del lenguaje | 76,96 | 83,93 |
-| Recuperación | 76,88 | 81,29 |
-| Herramientas | 88,60 | 90,09 |
-| Artes | 69,09 | 81,32 |
-| **Indice global** | **75,42** | 81,19 |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| Decision Index 0.4, tests privados (mantenidos por el maintainer) | Full score (0,6 mismas habilidades + 0,4 dominios nuevos, mapeado) | 74,31 |
+| Decision Index 0.4, tests privados | Same-skill score privado | 71,25 |
+| Decision Index 0.4, tests privados | New-domain score privado | 62,01 |
+| Decision Index 0.3, suite pública (140.620 peticiones, todas respondidas) | Public index (ejecución propia del kit oficial, adoptada por los maintainers) | 75,42 |
 
-Datos adicionales declarados: 140.620 de 140.620 peticiones respondidas (sin rechazos ni errores); karpo-decision-31B en solitario obtiene 75,05 en el índice público; latencia en A100 80GB en bf16 con mediana de 235 ms, media de 616 ms y p80 de 680 ms. El autor advierte que el índice público no es la puntuación del leaderboard: la puntuación Full proviene de tests privados del mantenedor y se añadirá cuando se publique.
+Datos adicionales declarados en la model card: calibración ECE de 0,039 en la suite pública; latencia medida por los maintainers del leaderboard en RTX PRO 6000 (una petición a la vez): mediana 156 ms, media 341 ms, p95 964 ms. En el Jev Decision Index privado ocupa el segundo puesto de 363 modelos y el primer grupo de rango, con la puntuación same-skill más alta del tablero (71,25). Fidelidad del adaptador frente al ensemble original: 99,77% de coincidencia en argmax y KL media de 0,00017 sobre 600 peticiones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: una GPU con al menos 80 GB; pico de aproximadamente 78 GB en una A100 80GB en bf16 según la model card.
-- GPU recomendadas: A100 80GB (configuración medida por el autor) y, por capacidad, H100 80GB; no se documentan otras.
-- GPU de consumo: no cabe en GPU de consumo (RTX 4090 de 24 GB, entre otras) en la configuración documentada; no se proporcionan datos de cuantización para reducir el requisito.
-- Opciones de despliegue: el motor propio `duo_engine.py` junto con `merge.py`, sobre `torch`, `transformers` con soporte de Gemma 4 y `safetensors`, más el runtime propio de karpo. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Dependencias adicionales: checkpoint de MachinePulseAI/karpo-decision-31B (revisión fijada en `adapter_config.json`) y ficheros no-peso de PelaAI/KnowLine-31B-Gen2 (config, tokenizer, `temperatures.json`, `knowline_server.py`, `knowline_layout.py`); los pesos de KnowLine no se usan.
-- Latencia y throughput: mediana de 235 ms, media de 616 ms y p80 de 680 ms por petición en A100 80GB en bf16, una petición a la vez. No se declara throughput agregado.
+- VRAM estimada para inferencia: el modelo servido ocupa 35,68B parámetros; la model card indica que requiere una GPU con al menos 80 GB para servir los pesos sin cuantizar.
+- GPU recomendadas: A100 80GB, H100 80GB, RTX PRO 6000 (usada por los maintainers para medir latencia).
+- Cabe en GPU de consumo: no disponible con los datos proporcionados; con 35,68B parámetros en precisión completa no cabe en GPUs de consumo. No se documentan opciones de cuantización.
+- Opciones de despliegue: librería transformers (pipeline `text-classification`); endpoints compatibles según los tags del repositorio. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: latencia medida en RTX PRO 6000 con una petición a la vez: mediana 156 ms, media 341 ms, p95 964 ms. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros servidos | Contexto | Indice Decision Index 0.3 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Duumvir Decider | 35,68B (31,27B + 4,41B adaptador) | 32k | 75,42 | Apache 2.0 | Hugging Face (adaptador + motor propio) |
-| karpo-decision-31B (solo) | 31,27B | 32k | 75,05 | no disponible en la informacion proporcionada | Hugging Face |
-| KnowLine-31B-Gen2 (solo) | 31B | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face |
-| Cascada original karpo + KnowLine completo | ~62B en dos checkpoints | 32k | no disponible (99,77% de coincidencia en argmax con Duumvir Decider) | no disponible en la informacion proporcionada | requiere dos checkpoints completos |
-
-No se dispone de datos de benchmarks de modelos comparables de otras familias en la información proporcionada.
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia, el propio modelo se posiciona en el Jev Decision Index privado en el segundo puesto de 363 modelos, con una puntuación full de 74,31 y la mejor puntuación same-skill del tablero (71,25), pero no se dispone de las cifras de los modelos que lo rodean en ese ranking.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo está construido para decisiones tipadas en inglés; no se declara soporte de castellano ni de otros idiomas.
-- Entrada solo de texto: no admite imágenes.
-- Contexto limitado a 32k tokens en karpo; las entradas que lo superan provocan el rechazo de karpo y la consulta a KnowLine como fallback.
-- La métrica principal (75,42) figura como no verificada (`verified: false`) y procede de una ejecución propia del autor con el kit oficial; el índice público no equivale a la puntuación del leaderboard.
-- Los umbrales de la cascada se eligieron sobre muestras de desarrollo y la suite pública se ejecutó una sola vez para medición, sin validación cruzada declarada.
-- La fidelidad del 99,77% en argmax y la KL de 0,00017 se midieron sobre 600 peticiones muestreadas, no sobre el conjunto completo.
-- El despliegue requiere 80 GB de VRAM en bf16 y un motor propio (`duo_engine.py`), con dependencia del runtime de karpo; no hay soporte documentado para stacks de inferencia estándar.
-- La model card original está truncada en la información disponible, por lo que las limitaciones completas declaradas por el autor no pueden reproducirse aquí.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
-- Uso comercial: permitido por la licencia Apache 2.0 del adaptador, pero sujeto a las licencias de los modelos base (karpo-decision-31B y KnowLine-31B-Gen2), cuyas condiciones no se detallan en la información proporcionada.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- No soporta imágenes: las entradas deben ser texto.
+- La salida es una distribución sobre un conjunto cerrado de respuestas; no puede generar texto libre ni responder fuera de las opciones permitidas.
+- El límite de contexto de karpo es de 32k tokens; las peticiones que lo superan se delegan en KnowLine, cuya ventana efectiva no está documentada.
+- La segunda opinión de KnowLine solo se consulta en peticiones con confianza mínima de karpo inferior a 0,9, con como máximo 4 preguntas y 4.000 caracteres, o cuando karpo rechaza la petición. En el resto de casos, la decisión depende únicamente de karpo.
+- La aproximación de bajo rango introduce error únicamente en la segunda opinión (KnowLine); karpo se usa exactamente. La fidelidad medida es del 99,77% en argmax, pero existe un 0,23% de discrepancias frente al ensemble original.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
+- El modelo tiene 0 descargas y 3 likes en el momento de la consulta; es un modelo reciente (creado el 26 de noviembre de 2026) sin adopción documentada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los modelos base (`MachinePulseAI/karpo-decision-31B` y `PelaAI/KnowLine-31B-Gen2`) y de Gemma 4 31B, que pueden imponer condiciones adicionales.
+- Riesgo de alucinación: al no generar texto, el riesgo se traslada a la calibración de las probabilidades; la ECE de 0,039 es un dato agregado de la suite pública y puede degradarse en dominios nuevos (new-domain score de 62,01 frente a 71,25 en same-skill).
+- No se documentan sesgos conocidos ni opciones de cuantización.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tardellirs/duumvir-decider
-- Dataset con resultados completos del Decision Index: https://huggingface.co/datasets/tardellirs/duumvir-decider-decision-index
-- Modelo base principal (karpo-decision-31B): https://huggingface.co/MachinePulseAI/karpo-decision-31B
-- Modelo base secundario (KnowLine-31B-Gen2): https://huggingface.co/PelaAI/KnowLine-31B-Gen2
+- Modelo base karpo: https://huggingface.co/MachinePulseAI/karpo-decision-31B
+- Modelo base KnowLine: https://huggingface.co/PelaAI/KnowLine-31B-Gen2
+- Leaderboard Jev Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Dataset de la suite pública: https://huggingface.co/datasets/tardellirs/duumvir-decider-decision-index

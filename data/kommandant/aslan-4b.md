@@ -2,98 +2,99 @@
 
 ## Resumen
 
-ASLAN-4B es un modelo de lenguaje de 4.000 millones de parámetros orientado al turco, desarrollado por el usuario kommandant sobre el modelo base `empero-ai/Qwen3.8-4B-Distill`, que a su vez se apoya en la arquitectura híbrida Qwen3.5-4B. El modelo se ha construido mediante destilación de conocimiento desde un modelo de embeddings turco, `BILGEM-AI/Bilge-embedding-1B` (2048 dimensiones), desarrollado por TÜBİTAK BİLGEM, con el objetivo de transferir capacidad de representación semántica en turco a un modelo generativo causal.
+ASLAN-4B es un modelo de lenguaje de 4.205.751.296 parámetros (aproximadamente 4,2B) publicado por el usuario kommandant en Hugging Face, orientado al turco y con soporte de inglés. Se construye sobre el modelo base `empero-ai/Qwen3.8-4B-Distill`, que según la model card emplea la arquitectura híbrida de Qwen3.5-4B, y le transfiere la capacidad de representación semántica en turco del modelo de embeddings `BILGEM-AI/Bilge-embedding-1B` (2048 dimensiones) de TÜBİTAK BİLGEM mediante una técnica denominada Multi-Layer Representation Knowledge Distillation + CausalLM Anchor.
 
-La innovación principal es la técnica de destilación de representaciones multicapa (Multi-Layer Representation Knowledge Distillation) combinada con un anclaje CausalLM (CausalLM Anchor), que permite inyectar el conocimiento del modelo de embeddings sin destruir la capacidad generativa del modelo base. Todo el proceso de entrenamiento y cuantización se realizó sobre una GPU Intel Arc B580 con 12 GB de VRAM (XPU), y la conversión a GGUF empleó una matriz de importancia (`imatrix`) calculada con textos de calibración en turco.
+La propuesta es relevante porque aplica destilación de conocimiento desde un modelo de embeddings a un modelo causal de 4B para mejorar el razonamiento en turco manteniendo el rendimiento en inglés. Todo el entrenamiento y la cuantización se realizaron en una Intel Arc B580 (12 GB de VRAM, XPU), y la conversión a GGUF empleó una matriz de importancia (`imatrix`) calculada con textos de calibración en turco. El repositorio ocupa 2,7 GB e incluye dos ficheros GGUF: una versión Q4_K_M de 2,6 GB y una versión BF16 de 7,9 GB.
 
-El modelo se distribuye únicamente en formato GGUF, con versiones Q4_K_M (2,6 GB) y BF16 (7,9 GB), bajo licencia Apache 2.0. Su relevancia radica en ser un ejemplo de adaptación eficiente de un modelo pequeño a un idioma específico mediante destilación desde embeddings, con mejoras medibles en aritmética en turco (GSM8K-tr) manteniendo el rendimiento en inglés.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrida (base Qwen3.5-4B, según model card) |
-| Parámetros totales | 4B (aproximado, según nombre y base) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (ejemplo de ejecución con `-c 8192`) |
-| Tipos de cuantización | Q4_K_M, BF16 |
-| Idiomas soportados | Turco (tr), inglés (en) |
+| Arquitectura | Transformer causal híbrida (heredada de Qwen3.5-4B según la model card) |
+| Parametros totales | 4.205.751.296 (~4,2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el ejemplo de llama.cpp usa `-c 8192`) |
+| Tipos de cuantizacion | Q4_K_M (2,6 GB) y BF16 (7,9 GB), ambas en GGUF con `imatrix` en turco |
+| Idiomas soportados | Turco (tr) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (Q4_K_M y BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `empero-ai/Qwen3.8-4B-Distill`, descrito en la model card como basado en la arquitectura híbrida Qwen3.5-4B. Sobre esta base se aplicó una destilación de conocimiento desde el modelo de embeddings `BILGEM-AI/Bilge-embedding-1B` de 2048 dimensiones, mediante la técnica Multi-Layer Representation Knowledge Distillation, que alinea las representaciones intermedias del modelo estudiante con las del modelo profesor, complementada con un CausalLM Anchor que preserva la capacidad de generación autoregresiva.
+El modelo parte de `empero-ai/Qwen3.8-4B-Distill`, descrito en la model card como basado en la arquitectura híbrida de Qwen3.5-4B. Sobre ese modelo base se aplica una destilación de conocimiento en varias capas desde el modelo de embeddings `BILGEM-AI/Bilge-embedding-1B` (2048 dimensiones), combinada con un anclaje de CausalLM (CausalLM Anchor) para preservar la capacidad generativa mientras se transfiere la representación semántica en turco. El conjunto de datos citado es `BILGEM-AI/BILGE-Wiki-Tr-Plus`.
 
-El conjunto de datos empleado es `BILGEM-AI/BILGE-Wiki-Tr-Plus`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron fases de RLHF o DPO. La cuantización GGUF se realizó con `imatrix` calculada sobre textos de calibración en turco, lo que mejora la fidelidad de la cuantización para ese idioma. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal más allá de la arquitectura base.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset, ni si hubo fases de RLHF o DPO. La cuantización GGUF se realizó con `imatrix` calculada sobre textos de calibración en turco, lo que según la model card mejora la fidelidad de la cuantización de baja precisión para ese idioma. El entrenamiento y la cuantización se ejecutaron íntegramente en una Intel Arc B580 de 12 GB (XPU).
 
 ## Capacidades
 
-- Generación de texto en turco e inglés.
-- Razonamiento aritmético y resolución de problemas matemáticos (evaluado en GSM8K en turco e inglés).
-- Razonamiento de cadena de pensamiento (el benchmark en inglés usa `gsm8k_cot` con 8 ejemplos).
-- Representación semántica mejorada en turco gracias a la destilación desde un modelo de embeddings.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente.
-- Capacidades multilingües limitadas a turco e inglés.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto conversacional en turco e inglés.
+- Razonamiento matemático y de sentido común, con resultados medidos en GSM8K en turco y `gsm8k_cot` en inglés.
+- Capacidad de representación semántica en turco reforzada mediante destilación desde un modelo de embeddings de 2048 dimensiones.
+- Conversación multi-turno (etiqueta `conversational` en los metadatos del Hub).
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- No se documenta soporte explícito de tool calling, function calling, agentes, visión, audio ni modo de razonamiento con etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Asistencia en turco para atención al cliente: el modelo puede mantener conversaciones multi-turno en turco con contexto de hasta 8192 tokens (configuración recomendada), adecuado para soporte de primer nivel en empresas turcohablantes.
-- Resolución de problemas matemáticos en turco: su mejora en GSM8K-tr (53-60 % frente al 6,7 % del base Qwen3.5-4B) lo hace útil para herramientas educativas de tutoría matemática en turco.
-- Búsqueda semántica y recuperación aumentada (RAG) en turco: la destilación desde un modelo de embeddings de 2048 dimensiones mejora la representación semántica, lo que puede aprovecharse en pipelines de recuperación de documentos en turco.
-- Generación de contenido editorial en turco: redacción de textos, resúmenes y paráfrasis con calidad aceptable en un modelo de 4B ejecutable en hardware de consumo.
-- Despliegue en hardware modesto: la versión Q4_K_M de 2,6 GB permite ejecución en GPUs de consumo y en CPU mediante llama.cpp, útil para prototipos y aplicaciones de borde.
-- Traducción y adaptación turco-inglés: el modelo maneja ambos idiomas y puede emplearse en tareas de traducción asistida o localización de contenido.
-- Experimentación académica en destilación: sirve como caso de estudio reproducible de destilación de embeddings a un modelo causal en un idioma de recursos medios.
+- Atención al cliente en turco: el modelo puede gestionar conversaciones multi-turno en turco con una ventana de contexto configurable (el ejemplo de la model card usa 8192 tokens) y un tamaño de 2,6 GB en Q4_K_M que cabe en GPU de consumo.
+- Razonamiento matemático en turco: los resultados en `malhajar/gsm8k-tr` (53,3–60,0 % con Q4_K_M) lo hacen adecuado para asistencia educativa o resolución de problemas aritméticos en turco.
+- Generación de texto y resúmenes en turco: la destilación desde Bilge-embedding-1B mejora la representación semántica, útil para tareas de comprensión y paráfrasis en turco.
+- Asistente bilingüe turco-inglés: mantiene el rendimiento en inglés del modelo base (0,720 en `gsm8k_cot` flexible-extract) mientras mejora el turco, adecuado para usuarios que alternan ambos idiomas.
+- Despliegue en hardware limitado: la versión Q4_K_M de 2,6 GB permite ejecución local en GPUs de consumo o en CPU con llama.cpp, útil para prototipos y entornos sin GPU dedicada.
+- Investigación en destilación de conocimiento: el modelo sirve como caso de estudio de transferencia de un modelo de embeddings a un modelo causal de 4B, replicable en otros idiomas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modelo | Resultado | Métrica |
-|---|---|---|---|
-| GSM8K-tr (primeras 30 preguntas) | Qwen3.5-4B-Q4_K_M (base) | 2/30 (6,7 %) | Precisión, 7,34 s/pregunta |
-| GSM8K-tr (primeras 30 preguntas) | Qwen3.8-4B-Base-Q4_K_M | 12/30 (40,0 %) | Precisión, 5,57 s/pregunta |
-| GSM8K-tr (primeras 30 preguntas) | ASLAN-4B-Q4_K_M | 16-18/30 (53,3-60,0 %) | Precisión, 4,53-4,71 s/pregunta |
-| GSM8K (inglés, `gsm8k_cot`, lm-eval, --limit 50, 8-shot) | empero-ai/Qwen3.8-4B-Distill (base) | 0,720 | `flexible-extract` |
-| GSM8K (inglés, `gsm8k_cot`, lm-eval, --limit 50, 8-shot) | ASLAN-4B (BF16 merged) | 0,720 | `flexible-extract` |
-| GSM8K (inglés, `gsm8k_cot`, lm-eval, --limit 50, 8-shot) | ASLAN-4B (BF16 merged) | 0,700 | `strict-match` |
+### Turco GSM8K (`malhajar/gsm8k-tr`, primeras 30 preguntas)
 
-Nota: con `temperature=0.6` y muestreo múltiple, ASLAN-4B-Q4_K_M osciló entre 12 y 18 aciertos de 30 (40,0-60,0 %). No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la información disponible.
+| Modelo | Correctas | Acierto | Velocidad |
+|---|---:|---:|---:|
+| Qwen3.5-4B-Q4_K_M (base) | 2/30 | 6,7 % | 7,34 s/pregunta |
+| Qwen3.8-4B-Base-Q4_K_M | 12/30 | 40,0 % | 5,57 s/pregunta |
+| ASLAN-4B-Q4_K_M | 16–18/30 | 53,3–60,0 % | 4,53–4,71 s/pregunta |
+
+La model card indica que con muestreo múltiple a `temperature=0.6` el rango observado fue de 40,0–60,0 % (12–18/30).
+
+### Razonamiento en inglés (`gsm8k_cot`, lm-eval, `--limit 50`, 8-shot)
+
+| Modelo | flexible-extract | strict-match |
+|---|---:|---:|
+| empero-ai/Qwen3.8-4B-Distill (base) | 0,720 | 0,720 |
+| ASLAN-4B (BF16 Merged) | 0,720 | 0,700 |
+
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB para Q4_K_M (2,6 GB de pesos) y 8-9 GB para BF16 (7,9 GB de pesos).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M; 10-12 GB para BF16. El autor entrenó y cuantizó en una Intel Arc B580 (12 GB).
-- Compatibilidad con GPU de consumo: sí; cabe en RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4090 y similares. En GPUs de 8 GB, la versión Q4_K_M deja margen para contexto.
-- Opciones de despliegue: llama.cpp (recomendado por el autor), y por extensión cualquier frontend compatible con GGUF como Ollama o LM Studio. No se documenta soporte para vLLM o TGI.
-- Latencia y throughput: el autor reporta 4,53-4,71 s/pregunta en GSM8K-tr con Q4_K_M, frente a 7,34 s/pregunta del base Qwen3.5-4B, sobre Intel Arc B580.
+- VRAM estimada: aproximadamente 2,6 GB para Q4_K_M y 7,9 GB para BF16 (tamaños de fichero GGUF).
+- GPU recomendadas: la model card cita Intel Arc B580 (12 GB, XPU) como hardware de entrenamiento y cuantización; no se especifican GPU recomendadas para inferencia.
+- Cabe en GPU de consumo: sí, la versión Q4_K_M de 2,6 GB cabe en GPUs de 4–8 GB de VRAM.
+- Opciones de despliegue: llama.cpp (ejemplo de `llama-cli` en la model card con `--temp 0.6 --top-p 0.95 --top-k 20 --repeat-penalty 1.05 -c 8192 -ngl 99`); el formato GGUF es compatible con Ollama y otros runners basados en llama.cpp. No se documenta vLLM ni TGI.
+- Latencia y throughput: en `gsm8k-tr` con Q4_K_M se reportan 4,53–4,71 s/pregunta, frente a 5,57 s/pregunta del base Qwen3.8-4B y 7,34 s/pregunta de Qwen3.5-4B-Q4_K_M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GSM8K-tr | Licencia | Formato |
+| Modelo | Parámetros | Contexto | GSM8K-tr (30 preguntas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ASLAN-4B | 4B | no disponible | 53,3-60,0 % | Apache 2.0 | GGUF |
-| empero-ai/Qwen3.8-4B-Distill | 4B | no disponible | 40,0 % | Apache 2.0 | no disponible |
-| Qwen3.5-4B (base) | 4B | no disponible | 6,7 % | no disponible | no disponible |
+| ASLAN-4B-Q4_K_M | ~4,2B | no disponible | 53,3–60,0 % | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.8-4B-Base-Q4_K_M | ~4,2B (base) | no disponible | 40,0 % | Apache 2.0 (según base) | GGUF en Hugging Face |
+| Qwen3.5-4B-Q4_K_M | ~4B | no disponible | 6,7 % | no disponible | GGUF en Hugging Face |
 
-No se dispone de datos de otros modelos turcos comparables (por ejemplo, modelos de la familia Trendyol o Cosmos) en la información proporcionada, por lo que la comparativa se limita a los modelos evaluados por el autor.
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de otros modelos de 4B orientados al turco para comparar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado principalmente para turco e inglés; su rendimiento en otros idiomas no está documentado y probablemente sea limitado.
-- El conjunto de evaluación es reducido (30 preguntas en GSM8K-tr, 50 en GSM8K inglés), por lo que las cifras tienen alta varianza y no deben extrapolarse sin cautela.
-- Riesgo de alucinación inherente a modelos de 4B; no se documentan evaluaciones de fidelidad factual.
-- La model card no detalla sesgos conocidos ni evaluaciones de seguridad.
-- La licencia del modelo es Apache 2.0, pero el modelo profesor (`BILGEM-AI/Bilge-embedding-1B`) está bajo Bilge Community License 1.0 y el dataset bajo condiciones de BİLGEM; conviene revisar la compatibilidad para uso comercial, ya que la atribución "Built with Bilge" se exige explícitamente.
-- El modelo se distribuye únicamente en GGUF; no hay pesos en safetensors, lo que limita el ajuste fino directo.
-- No se especifica la longitud de contexto nativa; la configuración recomendada es 8192 tokens.
-- No hay soporte documentado de tool calling ni de modo de razonamiento explícito con etiquetas think.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado con datos principalmente en turco e inglés, el comportamiento en otros idiomas no está caracterizado.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad o tasas de alucinación; el rendimiento en GSM8K-tr varía entre 40,0 % y 60,0 % según el muestreo, lo que indica sensibilidad a los parámetros de decodificación.
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada; el ejemplo de llama.cpp usa 8192 tokens. Solo se declaran turco e inglés.
+- Restricciones de licencia: el modelo se publica bajo Apache 2.0, pero el modelo profesor `BILGEM-AI/Bilge-embedding-1B` está bajo Bilge Community License 1.0 y el dataset `BILGEM-AI/BILGE-Wiki-Tr-Plus` también tiene condiciones propias; conviene revisar ambas antes de uso comercial.
+- Caveats para producción: el modelo tiene 319 descargas y 1 like en el Hub, con fecha de creación 2026-12-13, por lo que la validación comunitaria es muy limitada. Los benchmarks se basan en muestras pequeñas (30 preguntas en turco, 50 en inglés), lo que reduce la fiabilidad estadística de los resultados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kommandant/ASLAN-4B
-- Modelo base: https://huggingface.co/empero-ai/Qwen3.8-4B-Distill
-- Modelo profesor (embeddings): https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
-- Dataset: https://huggingface.co/datasets/BILGEM-AI/BILGE-Wiki-Tr-Plus
+- Hugging Face: https://huggingface.co/kommandant/ASLAN-4B
+- Modelo base: `empero-ai/Qwen3.8-4B-Distill` (no se proporciona URL directa)
+- Modelo profesor: `BILGEM-AI/Bilge-embedding-1B` (no se proporciona URL directa)
+- Dataset: `BILGEM-AI/BILGE-Wiki-Tr-Plus` (no se proporciona URL directa)
 - Licencia Bilge: https://bilge.gov.tr/license
+- Dataset de evaluación: `malhajar/gsm8k-tr` (no se proporciona URL directa)

@@ -5,7 +5,7 @@
   "author": "Avifenesh",
   "url": "https://huggingface.co/Avifenesh/Qwen4-35B-A3B-EXL3-24GB",
   "created_at": "2026-12-15T08:53:00.000Z",
-  "updated_at": "2026-12-15T11:40:34.000Z",
+  "updated_at": "2026-12-16T11:53:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 10097473152,
   "parameters_human": "10.10B",

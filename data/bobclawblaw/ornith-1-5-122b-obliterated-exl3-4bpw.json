@@ -5,7 +5,7 @@
   "author": "BobClawblaw",
   "url": "https://huggingface.co/BobClawblaw/Ornith-1.5-122B-OBLITERATED-EXL3-4bpw",
   "created_at": "2026-12-09T14:01:02.000Z",
-  "updated_at": "2026-12-14T23:41:01.000Z",
+  "updated_at": "2026-12-17T03:05:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 59,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": 31899299568,
   "parameters_human": "31.90B",

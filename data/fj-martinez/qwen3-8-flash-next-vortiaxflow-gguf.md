@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Qwen3.8 Flash Next Vortiax Flow GGUF es una redistribución cuantizada del modelo Qwen3.8 Flash Next (~125B parámetros totales, ~6B activos) publicada por el usuario FJ-Martinez. El paquete combina dos cuantizaciones ya existentes —la GSQ-RCO Q2_0 de ISTA-DASLab para la mayoría de tensores y la UD-IQ1_S de Unsloth para las matrices gate y up de los expertos— y las reempaqueta para que funcionen con Vortiax Flow, un fork de llama.cpp que transmite los expertos MoE desde el SSD del dispositivo. El resultado es un modelo de ~125B que corre íntegramente en un iPhone 18 Pro Max (12 GB de RAM) a hasta 14,6 tokens por segundo, sin conexión a red.
+Qwen3.8-Flash-Next-VortiaxFlow-GGUF es una cuantización GGUF empaquetada por FJ-Martinez a partir de Qwen3.8-Flash-Next, un modelo de mezcla de expertos (MoE) de aproximadamente 125 000 millones de parámetros totales y unos 6000 millones activos por token. El paquete combina dos cuantizaciones ya publicadas: la GSQ-RCO Q2_0 de ISTA-DASLab para la mayor parte de los pesos y la UD-IQ1_S de Unsloth para las matrices gate y up de los expertos, con las matrices de hiperconexión requantizadas a Q5_0.
 
-La relevancia de esta ficha no está en el modelo base (Qwen3.8 Flash Next, de Qwen) sino en la ingeniería de despliegue: demuestra que un MoE de ~66 GB puede ejecutarse en hardware móvil mediante streaming de expertos desde almacenamiento, caché en memoria compartida con la GPU y predictores de expertos aprendidos que precargan los pesos antes de que el kernel los solicite. Es un caso práctico de interés para quien investigue inferencia en el borde, compresión extrema o arquitecturas híbridas.
+Su relevancia no está en el modelo base, sino en el formato de despliegue: está preparado para Vortiax Flow, un fork de llama.cpp que transmite los expertos MoE desde el SSD del dispositivo. Con ello, el autor reporta hasta 14,6 tokens por segundo en un iPhone 18 Pro Max de 12 GB, pese a que el modelo (66 GB en dos ficheros) no cabe en la memoria que iOS concede a una aplicación.
 
-El modelo conserva la arquitectura del original: 48 capas con 36 Gated DeltaNet y 12 de atención dispersa (QSA), 512 expertos con 10 activos más un experto compartido, y multiplicadores de hiperconexión. La licencia es qwen-community-1.0 (marcada como "other" en los metadatos), lo que condiciona el uso comercial.
+El repositorio incluye además un vocabulario de salida podado (147 561 de 248 320 tokens) y cinco predictores de expertos entrenados con trayzas de conversación, orientados a precargar expertos desde el SSD antes de que los solicite la GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida: 48 capas (36 Gated DeltaNet + 12 sparse attention QSA), 512 expertos con 10 activos + experto compartido, hiperconexiones x4 |
-| Parametros totales | ~125B (177.817.157.852 según metadatos del Hub) |
+| Arquitectura | MoE híbrida: 48 capas (36 Gated DeltaNet y 12 de atención dispersa QSA), 512 expertos con 10 activos más un experto compartido, ×4 hiperconexiones, tabla de embeddings n-grama de 28,8 GB leída desde SSD |
+| Parametros totales | ~125B (177 817 157 852 parámetros en metadatos del Hub) |
 | Parametros activos | ~6B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GSQ-RCO Q2_0 + UD-IQ1_S (IQ2_XXS / IQ2_S) en gate/up de expertos; hiperconexiones Q5_0; predictores en f16 (convertidos a q8_0 al cargar) |
-| Idiomas soportados | no disponibles (la cabeza podada limita la salida a latín, ASCII, símbolos, puntuación, emoji y tokens de byte) |
+| Longitud de contexto | No disponible (el autor menciona prompts de hasta 2814 tokens en sus mediciones, sin especificar el máximo) |
+| Tipos de cuantizacion | GSQ-RCO Q2_0 (mayoría de pesos), UD-IQ1_S con IQ2_XXS e IQ2_S (gate/up de expertos), Q5_0 (hiperconexiones) |
+| Idiomas soportados | No disponible en los metadatos; con el vocabulario podado, el modelo no puede escribir otros alfabetos distintos del latino (chino, japonés, cirílico) |
 | Licencia | qwen-community-1.0 (etiquetada como "other") |
-| Formato de pesos | GGUF (2 archivos: 36,97 GB + 28,80 GB) |
+| Formato de pesos | GGUF en dos ficheros: 36,97 GB (parte 1) y 28,80 GB (parte 2, tabla de embeddings n-grama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8 Flash Next es un transformer MoE con 48 capas que alterna 36 capas de Gated DeltaNet (atención lineal recurrente) y 12 capas de atención dispersa QSA. Cada capa contiene 512 expertos enrutados, de los cuales se activan 10 por token, más un experto compartido. Incorpora además cuatro multiplicadores de hiperconexión por capa y una tabla de embeddings n-gram de 28,8 GB que se lee desde el SSD. El paquete Vortiax Flow no reentrena el modelo: solo reordena tensores, recuantiza las matrices de hiperconexión de BF16 a Q5_0 (~0,7 GB menos en memoria) y añade una copia podada de la cabeza de salida y cinco predictores aprendidos.
+La arquitectura del modelo base combina 36 capas de Gated DeltaNet (atención lineal con estado recurrente) y 12 capas de atención dispersa QSA, con un MoE de 512 expertos del que se activan 10 por token más un experto compartido. Incluye cuatro hiperconexiones por bloque y una tabla de embeddings n-grama de 28,8 GB que se lee desde el SSD en lugar de residir en memoria. El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-Los predictores (`vx.pred.n1`, `n2`, `n3`, `l0`, `reuse`) se entrenaron sobre 100 conversaciones trazadas con el propio modelo, su plantilla de chat y su muestreo. El predictor de capa siguiente acierta el 81,7 % del top-10 de media, frente al 66,5 % de reutilizar el router. Se almacenan como bytes crudos en tensores I8 dentro del GGUF y solo Vortiax Flow los interpreta; también se publican por separado en `predictors/` en formato VPR1 (f16) y safetensors. No se documentan en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO.
+Las modificaciones respecto al GGUF original son tres. Primero, se reordenan los tensores: los residentes van al principio y los expertos enrutados al final, de modo que el motor mapea la parte residente y lee solo los expertos necesarios por token en una caché por capa en memoria compartida con la GPU. Segundo, se añade una copia podada de la cabeza de salida (`output.kept`) con 147 561 tokens (alfabeto latino, ASCII, símbolos, emoji, tokens de byte y especiales), que reduce memoria y tiempo por token; la cabeza completa sigue en el fichero y se activa con `LLAMA_VOCAB_FULL_HEAD=1`. Tercero, se incorporan cinco predictores de expertos en tensores `I8` (n1, n2, n3, l0 y reuse) entrenados con 100 conversaciones trazadas sobre el propio modelo; el predictor de capa siguiente acierta el 81,7 % del top 10 frente al 66,5 % de reutilizar el router.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con pipeline `text-generation`.
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Qwen3.8 Flash Next (no se detallan en la model card).
-- Generación de código: presumible por el modelo base, aunque no se documenta explícitamente.
-- Tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Multilingüismo limitado: la cabeza podada restringe la salida a escritura latina, ASCII, símbolos, puntuación, emoji y tokens de byte; no puede escribir chino, japonés ni cirílico salvo que se active `LLAMA_VOCAB_FULL_HEAD=1`.
-- Ejecución totalmente offline en dispositivo móvil (iOS/iPhone) mediante streaming de expertos.
-- Etiquetas think: la model card no las menciona explícitamente para este paquete.
+- Generación de texto conversacional en inglés y alfabetos latinos (el vocabulario podado limita otros alfabetos).
+- Razonamiento y matemáticas heredados del modelo base Qwen3.8-Flash-Next.
+- Generación de código, aunque no se documenta soporte explícito de tool calling en la información disponible.
+- Ejecución totalmente offline en dispositivo móvil con transmisión de expertos desde SSD.
+- Precarga aprendida de expertos mediante predictores internos (solo con Vortiax Flow).
+- Decodificación con muestreo o greedy; el autor reporta 12,2 y 10,2 tok/s en chat real con dos mensajes consecutivos.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente conversacional offline en iPhone: el modelo corre íntegramente en el dispositivo con ~2,2 GB de pesos residentes en GPU y ~4,2 GB de caché de expertos, lo que permite conversaciones privadas sin conexión ni servidor.
-- Demostración de inferencia en el borde para investigación: útil para estudiar el comportamiento de MoE con streaming desde SSD, medir prefill y generación en hardware móvil y validar predictores de expertos.
-- Evaluación de técnicas de compresión extrema: sirve para comparar la calidad de la combinación GSQ-RCO Q2_0 + UD-IQ1_S frente a otras cuantizaciones del mismo modelo base.
-- Prototipado de aplicaciones iOS con modelos grandes: integrable en apps que necesiten un LLM de ~125B sin depender de la nube, aceptando latencias de 10-15 tok/s.
-- Estudio de predictores de expertos: los archivos `predictors/` permiten reentrenar o reutilizar los predictores fuera del GGUF en proyectos propios de scheduling de MoE.
-- Pruebas de privacidad y cumplimiento: al no requerir red, encaja en escenarios donde los datos no pueden salir del dispositivo (sanidad, legal, entornos regulados).
-- Benchmarking de kernels y motores: útil para comparar Vortiax Flow con llama.cpp estándar, Ollama o vLLM en cuanto a throughput y tiempo hasta el primer token.
+- Asistente conversacional offline en iPhone: el modelo mantiene conversaciones multi-turno sin conexión gracias a la transmisión de expertos desde SSD, con 12,2 y 10,2 tok/s medidos en chat real con muestreo.
+- Privacidad en dispositivo para datos sensibles: al no requerir red, encaja en escenarios donde la información no puede salir del teléfono, como notas médicas o financieras personales.
+- Evaluación de cuantizaciones extremas (Q2_0 / IQ1_S): útil para investigadores que estudian la degradación de calidad de modelos MoE de 125B comprimidos a ~66 GB.
+- Investigación sobre predicción de enrutamiento MoE: los predictores publicados por separado en `predictors/` permiten estudiar, reutilizar o reentrenar la precarga de expertos sin parsear el GGUF.
+- Prototipado de motores de inferencia con streaming de pesos: sirve como banco de pruebas para forks de llama.cpp que leen pesos bajo demanda desde almacenamiento.
+- Demostraciones de inferencia en móvil: el rendimiento medido (14,6 tok/s en generación, 137 tok/s de prefill con prompts de 2814 tokens en v0.2) es un dato de referencia para presentaciones técnicas.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en iPhone 18 Pro Max (12 GB, A20 Pro) el 2026-12-13 con ajustes por defecto del motor, decodificación greedy, generación medida sobre los tokens 10-149:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento son mediciones de velocidad del autor en un iPhone 18 Pro Max (12 GB, A20 Pro), con decodificación greedy y generación medida entre los tokens 10 y 149:
 
 | Prompt | Prefill | Time to first token | Generacion |
 |---|---|---|---|
 | 48 tokens | 23 tok/s | 2,10 s | 14,6 tok/s |
 | 749 tokens | 56 tok/s | 13,45 s | 14,5 tok/s |
-| 2.357 tokens | 69 tok/s | 34,23 s | 14,2 tok/s |
+| 2814 tokens (v0.2) | 137 tok/s | ~20,5 s | 14,6 tok/s |
 
-En chat real (muestreo en lugar de greedy, dos mensajes seguidos): 12,2 y 10,2 tok/s. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+En chat real con muestreo y dos mensajes consecutivos: 12,2 y 10,2 tok/s. Con la versión v0.1 del motor, el prompt de 2357 tokens dio 69 tok/s de prefill.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~2,2 GB de pesos residentes en GPU más ~4,2 GB de caché de expertos (69 de 512 expertos por capa) en el caso medido; el resto (~66 GB) permanece en SSD y se lee bajo demanda.
-- GPU recomendadas: el caso documentado es iPhone 18 Pro Max con A20 Pro y 12 GB. No se documentan GPUs de escritorio en la información disponible.
-- Cabe en GPU de consumo: sí, en el escenario móvil documentado; para escritorio no hay datos.
-- Opciones de despliegue: Vortiax Flow (fork de llama.cpp con streaming de expertos desde SSD). No se garantiza compatibilidad con llama.cpp estándar, Ollama, vLLM ni TGI, ya que los tensores están reordenados y los predictores solo los lee Vortiax Flow.
-- Latencia y throughput: prefill de 23-69 tok/s según longitud de prompt; generación de 10,2-14,6 tok/s en el dispositivo medido.
+- VRAM: el autor reporta ~2,2 GB de pesos residentes en memoria de GPU y una caché de ~4,2 GB de expertos (69 de los 512 expertos por capa) en el iPhone de 12 GB; el resto permanece en SSD y se lee bajo demanda.
+- Almacenamiento: 66 GB para los dos ficheros GGUF (36,97 GB + 28,80 GB), más espacio para la caché.
+- GPU recomendadas: no hay datos para GPU de escritorio; el único dispositivo medido es un iPhone 18 Pro Max con A20 Pro.
+- Cabe en GPU de consumo: no disponible; el diseño está orientado a memoria unificada de móvil con streaming desde SSD, no a VRAM de escritorio.
+- Opciones de despliegue: Vortiax Flow (fork de llama.cpp con streaming de expertos desde SSD, obligatorio para los predictores y el layout reordenado); no se documenta compatibilidad con vLLM, Ollama, TGI u otras.
+- Latencia y throughput: prefill de 23 a 137 tok/s según longitud de prompt; time to first token de 2,10 s (48 tokens) a ~20,5 s (2814 tokens); generación de 14,5 a 14,6 tok/s en greedy.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8 Flash Next Vortiax Flow GGUF (este) | ~125B totales / ~6B activos | no disponible | 14,6 tok/s en iPhone 18 Pro Max | qwen-community-1.0 | GGUF, 2 archivos, Vortiax Flow |
-| Qwen/Qwen3.8-Flash-Next (base) | ~125B / ~6B activos | no disponible | no disponible | qwen-community-1.0 | safetensors y GGUF en Hub |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | ~125B / ~6B activos | no disponible | no disponible | no disponible | GGUF Q2_0 |
-| unsloth/Qwen3.8-Flash-Next-GGUF | ~125B / ~6B activos | no disponible | no disponible | no disponible | GGUF UD-IQ1_S |
+| Qwen3.8-Flash-Next-VortiaxFlow-GGUF (este) | ~125B totales / ~6B activos | No disponible | 14,6 tok/s en iPhone 18 Pro Max; sin benchmarks de calidad | qwen-community-1.0 | Hugging Face, requiere Vortiax Flow |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | ~125B / ~6B activos (base) | No disponible | No disponible | No disponible | Hugging Face |
+| unsloth/Qwen3.8-Flash-Next-GGUF | ~125B / ~6B activos (base) | No disponible | No disponible | No disponible | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next | ~125B / ~6B activos | No disponible | No disponible | qwen-community-1.0 | Hugging Face |
+
+Los tres modelos de comparación son las fuentes de las que se derivan los pesos de este paquete; no se dispone de datos de benchmarks ni de contexto para establecer diferencias de calidad entre ellos.
 
 ## Limitaciones y advertencias
 
-- La cabeza de salida podada impide generar chino, japonés, cirílico y otros alfabetos no latinos salvo que se active `LLAMA_VOCAB_FULL_HEAD=1`, con el coste de memoria y tiempo asociado.
-- Solo es compatible con Vortiax Flow; no funciona con llama.cpp estándar, Ollama, vLLM ni TGI sin adaptación.
-- La cuantización extrema (Q2_0 + IQ1_S/IQ2) degrada la calidad respecto al modelo base; no se han publicado métricas de calidad en la información disponible.
-- Los predictores de expertos se entrenaron sobre 100 conversaciones, por lo que su acierto puede degradarse en dominios distintos al chat.
-- El texto generado puede diferir del de otros dispositivos porque los kernels rápidos de GPU redondean de forma distinta.
-- La licencia qwen-community-1.0 impone restricciones que deben revisarse antes de uso comercial; el campo `license: other` en los metadatos añade ambigüedad.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero esperables en un modelo de ~125B cuantizado a 2 bits.
-- No se documentan la longitud de contexto, los idiomas soportados ni el rendimiento en tareas de razonamiento, código o matemáticas.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, lo que indica poca validación comunitaria.
+- Con la cabeza de salida podada, el modelo no puede escribir chino, japonés, cirílico ni otros alfabetos no latinos; hay que activar `LLAMA_VOCAB_FULL_HEAD=1` para recuperar el vocabulario completo.
+- Los predictores de expertos y el layout reordenado solo los lee Vortiax Flow; otros motores GGUF probablemente no funcionen correctamente con estos ficheros.
+- La cuantización es extremadamente agresiva (Q2_0 e IQ1_S), por lo que cabe esperar degradación de calidad frente al modelo original, aunque no se publican mediciones.
+- El rendimiento medido corresponde a un único dispositivo (iPhone 18 Pro Max, A20 Pro); no hay datos para otros teléfonos ni para GPU de escritorio.
+- Los kernels de GPU rápidos usados en ese teléfono redondean de forma distinta, por lo que el texto generado puede diferir del de otros dispositivos.
+- La licencia qwen-community-1.0 impone condiciones de uso comunitario que deben revisarse antes de un despliegue comercial.
+- No se documentan sesgos conocidos, riesgo de alucinación ni longitud máxima de contexto en la información disponible.
+- El repositorio tiene 0 likes y 1646 descargas; es un empaquetado de terceros, no una publicación oficial de Qwen.
 
 ## Enlaces
 
@@ -95,10 +95,4 @@ En chat real (muestreo en lugar de greedy, dos mensajes seguidos): 12,2 y 10,2 t
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - Cuantización GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
 - Cuantización Unsloth: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- README en español: README.es.md (en el repositorio del modelo)
-- README en chino: README.zh.md (en el repositorio del modelo)
-- README en francés: README.fr.md (en el repositorio del modelo)
-- README en alemán: README.de.md (en el repositorio del modelo)
-- README en portugués: README.pt.md (en el repositorio del modelo)
-- README en italiano: README.it.md (en el repositorio del modelo)
-- Predictores: carpeta `predictors/` del repositorio del modelo
+- Motor Vortiax Flow: https://github.com/FJ-Martinez/vortiax-flow

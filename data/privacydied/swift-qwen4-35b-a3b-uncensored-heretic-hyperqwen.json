@@ -54,5 +54,31 @@
   "renamed_to": "felledsequoia/Swift-Qwen4-35B-A3B-Uncensored-Heretic-HyperQwen",
   "renamed_at": "2026-12-14T17:39:07.696Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Swift Qwen4 35B A3B Uncensored Heretic · HyperQwen",
+      "url": "https://huggingface.co/privacydied/Swift-Qwen4-35B-A3B-Uncensored-Heretic-HyperQwen",
+      "snippet": "Image-Text-to-Text model with 57B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Basalt",
+      "url": "https://www.abliteratedmodels.org/swift-qwen4-35b-a3b-heretic-cyber-multilingual-fix-basalt/",
+      "snippet": "3 days ago · Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Basalt will attempt offensive-security prompts that a hosted …"
+    },
+    {
+      "title": "privacydied/Swift-Qwen4-35B-A3B-Uncensored-Heretic-HyperQwen",
+      "url": "https://recentmodel.com/models/privacydied/Swift-Qwen4-35B-A3B-Uncensored-Heretic-HyperQwen/",
+      "snippet": "OS-Software's uncensored Swift Heretic, converted to the checkpoint format of HyperQwen, so it serves on one 24 GB RTX 3090 …"
+    },
+    {
+      "title": "yanauto/Qwen4-35B-A3B-Heretic · Hugging Face",
+      "url": "https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic",
+      "snippet": "Dec 5, 2026 · Image-Text-to-Text model with 57B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Qwen4-35B uncensored AI boom hits millions of downloads | Cybernews",
+      "url": "https://cybernews.com/security/qwen4-35b-sparks-uncensored-ai-boom-millions-downloads/",
+      "snippet": "Dec 8, 2026 · Chinese AI lab Qwen dropped a new free AI model last week that punches well above its weight class – and it became …"
+    }
+  ]
 }

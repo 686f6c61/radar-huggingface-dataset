@@ -2,87 +2,75 @@
 
 ## Resumen
 
-Acore-WM (`acore-wm-v1`) es un modelo de mundo neuronal (world model) de 27,58 millones de parámetros desarrollado de forma independiente por Arda Göktaş (`ardagoktas-ai`). No es un modelo de lenguaje: está entrenado desde cero para aprender la dinámica de entornos físicos 2D, las señales de recompensa y las condiciones de terminación directamente a partir de trayectorias de interacción, con el objetivo de habilitar planificación por rollout mediante control predictivo por modelo (MPC) en entornos no vistos durante el entrenamiento.
+`acore-wm-v1` es un modelo publicado por el usuario `ardagoktas-ai` en Hugging Face, etiquetado para tareas de razonamiento y planificacion en entornos de tipo grid-world y clasificado bajo el pipeline de reinforcement-learning. El repositorio ocupa aproximadamente 0,4 GB y esta implementado en PyTorch. Por su tamano y su etiquetado, se trata de un modelo especializado en planificacion y control dentro de entornos simulados, no de un modelo de lenguaje generalista.
 
-El modelo se publica bajo licencia Apache 2.0 y se distribuye como un único checkpoint de PyTorch de 316 MB (`acore_wm_step54050.pt`), junto con los registros de entrenamiento y los resultados de un benchmark de rendimiento ejecutado sobre una NVIDIA H100 PCIe. La model card reporta 54.050 pasos de entrenamiento, una pérdida final de predicción de fotogramas de 0,0783 (partiendo de 5,8043) y una pérdida de evaluación de 0,4611 sobre entornos no vistos.
+La relevancia de este tipo de modelos radica en su uso como componente de agentes que deben razonar sobre estados discretos y secuencias de acciones, un area donde los LLM generalistas rinden peor que modelos entrenados especificamente con refuerzo. Sin embargo, la informacion publica disponible es muy limitada: el repositorio tiene 0 descargas y 0 likes, no declara idiomas soportados y el acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos.
 
-Su relevancia es acotada pero concreta: se trata de una implementación compacta y reproducible de un world model orientado a planificación, una categoría con pocos artefactos públicos de pequeño tamaño y licencia permisiva. Resulta útil como referencia para experimentos de reinforcement learning basado en modelo, simulación física 2D y evaluación de planificadores MPC, no como sustituto de un modelo generativo de propósito general.
+La licencia declarada es `all-rights-reserved` (etiqueta `license:other` en los tags), lo que implica que no se conceden derechos de uso comercial ni de redistribucion sin autorizacion expresa del autor. Cualquier evaluacion seria del modelo requiere solicitar acceso al repositorio y revisar la model card completa una vez concedido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | World model neuronal para dinámica física 2D (detalles internos no disponibles) |
-| Parametros totales | 27.581.846 (~27,6 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 584 tokens de secuencia (horizonte de rollout T=64) |
-| Tipos de cuantizacion | No disponible (checkpoint en PyTorch, sin variantes GGUF/AWQ/GPTQ publicadas) |
-| Idiomas soportados | No aplica / no disponible (modelo no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`, 316 MB) |
+| Arquitectura | no disponible (etiquetado como pytorch; orientado a reasoning/planning en grid-world) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | all-rights-reserved (`license:other`) |
+| Formato de pesos | no disponible (repositorio PyTorch de ~0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe Acore-WM como un world model construido desde cero, entrenado para predecir la evolución de entornos físicos 2D, las recompensas y las señales de terminación a partir de trayectorias de interacción. No se especifica en la información disponible el tipo concreto de bloque (transformer, SSM, híbrido u otra variante), ni la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO; estos extremos deben considerarse no disponibles.
+No se ha publicado informacion detallada sobre la arquitectura en los metadatos disponibles. Los tags indican `pytorch`, `reasoning`, `planning` y `grid-world`, y el pipeline asignado es `reinforcement-learning`, lo que sugiere un modelo entrenado mediante tecnicas de aprendizaje por refuerzo para resolver tareas de planificacion sobre entornos discretos tipo rejilla. El tamano del repositorio (0,4 GB) es compatible con una red de tamano pequeno o mediano, muy por debajo de los modelos de lenguaje habituales.
 
-Los datos de entrenamiento publicados son: 54.050 pasos, una secuencia de 584 tokens con horizonte de rollout de 64 pasos, y una pérdida de predicción de fotogramas que desciende de 5,8043 a 0,0783. La evaluación sobre entornos no vistos arroja una pérdida de 0,4611, lo que indica una brecha de generalización considerable respecto al rendimiento en entrenamiento. El repositorio incluye además un benchmark de throughput y precisión numérica en FP32/BF16 sobre H100 PCIe, con 2.623,113 GFLOP/s verificados en un kernel propio.
+No hay datos publicos sobre el numero de tokens o episodios de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, attention lineal, etc.). Toda esta informacion deberia consultarse en la model card del repositorio una vez aceptado el acceso restringido.
 
 ## Capacidades
 
-- Predicción de dinámica física en entornos 2D: modela transiciones de estado a partir de acciones.
-- Predicción de recompensa y de señal de terminación dentro del mismo modelo.
-- Rollouts multi-paso con horizonte de 64 pasos para planificación tipo MPC.
-- Generalización a entornos no vistos, medida mediante pérdida de evaluación held-out.
-- Soporte de planificación basada en modelo (model-predictive rollout planning).
-- No dispone de generación de texto, código, matemáticas, visión natural, tool calling ni capacidades multilingües.
-- No se documentan modos de razonamiento explícito ni soporte de agentes conversacionales.
+- Razonamiento y planificacion en entornos de tipo grid-world, segun los tags del repositorio.
+- Aprendizaje por refuerzo como pipeline principal (`reinforcement-learning`).
+- No hay evidencia publica de soporte de generacion de texto libre, codigo, matematicas o vision.
+- No hay informacion sobre tool calling, function calling ni soporte de agentes multi-paso fuera del entorno de planificacion.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Planificación MPC en entornos 2D: el modelo permite simular rollouts de 64 pasos y seleccionar acciones minimizando coste, adecuado por su bajo coste computacional (27,6 M de parámetros).
-- Investigación en reinforcement learning basado en modelo: sirve como banco de pruebas reproducible para comparar planificadores y estrategias de rollout con un checkpoint público y ligero.
-- Simulación física aproximada para prototipado: útil para generar predicciones rápidas de transiciones en entornos de juguete antes de invertir en simuladores de alta fidelidad.
-- Evaluación de robustez y generalización: la brecha entre pérdida de entrenamiento (0,0783) y held-out (0,4611) lo convierte en un caso de estudio útil para medir sobreajuste en world models.
-- Docencia y experimentación académica: su tamaño (316 MB) y licencia Apache 2.0 permiten desplegarlo en estaciones de trabajo sin GPU de datacenter.
-- Integración en pipelines de RL con entorno simulado: puede actuar como modelo predictivo auxiliar para generar experiencias sintéticas o para estimar el valor de estados en entornos 2D.
-- Referencia para benchmarks de kernels: los datos de H100 (FP32/BF16) permiten reproducir comparativas de rendimiento en hardware concreto.
+- Planificacion de trayectorias en entornos simulados: el modelo puede utilizarse como politica o planificador en entornos grid-world para generar secuencias de acciones que alcancen un objetivo, aprovechando su entrenamiento especifico con refuerzo.
+- Investigacion en aprendizaje por refuerzo: sirve como baseline o punto de partida para experimentos de planificacion y razonamiento en entornos discretos, dado su tamano reducido (~0,4 GB) y su enfoque especializado.
+- Agentes en juegos de rejilla y puzzles: puede integrarse en prototipos de agentes que resuelven laberintos, sokoban o tareas similares donde el estado es discreto y las acciones son finitas.
+- Evaluacion de tecnicas de planificacion: util como componente para comparar algoritmos de busqueda o politicas aprendidas en entornos controlados.
+- Educacion y demos: por su tamano manejable, puede desplegarse en entornos docentes para ilustrar como un modelo de refuerzo resuelve tareas de planificacion.
+- Prototipado de sistemas de control discreto: en escenarios donde el espacio de estados es pequeno y se requiere una politica rapida de ejecutar, el modelo puede servir como controlador ligero.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Perdida final de prediccion de fotogramas (entrenamiento) | 0,0783 (desde 5,8043) |
-| Perdida de evaluacion en entornos no vistos (held-out) | 0,4611 |
-| Pasos de entrenamiento | 54.050 |
-| Throughput verificado (H100 PCIe, kernel propio) | 2.623,113 GFLOP/s |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con otros world models.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el checkpoint de 27,6 M de parámetros; el archivo ocupa 316 MB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el entrenamiento reportado se realizó en NVIDIA H100 PCIe.
-- Cabe holgadamente en GPU de consumo: RTX 4090, RTX 3090, RTX 3060, e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: PyTorch nativo (el repositorio solo distribuye `.pt`); no se publican artefactos para vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles más allá de la cifra de GFLOP/s del kernel propio en H100.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa ~0,4 GB, por lo que es plausible que quepa en GPU consumer, pero no hay confirmacion oficial.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: no confirmada; por el tamano del repositorio es probable que si, pero debe verificarse tras obtener acceso.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un modelo de RL en PyTorch, lo habitual seria cargarlo directamente con PyTorch).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye referencias a otros world models comparables ni datos que permitan una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (razonamiento y planificacion en grid-world con RL) con datos publicos suficientes para establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Brecha de generalización notable: la pérdida held-out (0,4611) es aproximadamente seis veces la de entrenamiento (0,0783), lo que sugiere sobreajuste a los entornos vistos.
-- Ámbito restringido a entornos físicos 2D; no debe esperarse transferencia a dominios 3D, texto, imagen natural o tareas de lenguaje.
-- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni razonamiento simbólico.
-- La arquitectura interna no está documentada en la model card, lo que dificulta auditar el modelo o reproducir el entrenamiento.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin validación comunitaria independiente.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas por tratarse de un modelo no lingüístico.
-- Licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantías de idoneidad para producción; el autor no publica métricas de robustez fuera de los entornos de evaluación.
-- Ausencia de variantes cuantizadas o formatos alternativos de pesos limita su integración en stacks de despliegue estandarizados.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia `all-rights-reserved`: no se conceden derechos de uso comercial ni de redistribucion sin autorizacion expresa; revisar la model card antes de cualquier uso en produccion.
+- Informacion publica muy escasa: 0 descargas, 0 likes, sin idiomas declarados ni benchmarks publicados; la evaluacion independiente es practicamente inexistente.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no aplica de forma directa si el modelo no genera texto libre, pero no hay informacion que lo confirme.
+- Limitaciones de contexto o idioma: no disponible.
+- Caveat para produccion: al tratarse de un modelo especializado en grid-world y sin datos de rendimiento publicos, no es recomendable su uso en produccion sin una evaluacion previa en el entorno objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ardagoktas-ai/acore-wm-v1
-- Perfil del autor: https://huggingface.co/ardagoktas-ai
-- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- Hugging Face: https://huggingface.co/ardagoktas-ai/acore-wm-v1

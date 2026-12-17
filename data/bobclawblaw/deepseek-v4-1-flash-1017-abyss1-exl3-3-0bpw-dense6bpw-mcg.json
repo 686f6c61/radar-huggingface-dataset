@@ -5,7 +5,7 @@
   "author": "BobClawblaw",
   "url": "https://huggingface.co/BobClawblaw/DeepSeek-V4.1-Flash-1017-Abyss1-EXL3-3.0bpw-dense6bpw-mcg",
   "created_at": "2026-12-14T09:43:50.000Z",
-  "updated_at": "2026-12-14T23:39:45.000Z",
+  "updated_at": "2026-12-17T03:02:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 77,
+  "downloads_30d": 91,
   "trending_score": 0,
   "parameters": 114530145234,
   "parameters_human": "114.53B",

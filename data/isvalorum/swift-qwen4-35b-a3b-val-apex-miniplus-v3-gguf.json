@@ -5,7 +5,7 @@
   "author": "IsValorum",
   "url": "https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF",
   "created_at": "2026-12-11T19:05:04.000Z",
-  "updated_at": "2026-12-12T19:46:46.000Z",
+  "updated_at": "2026-12-16T19:18:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,9 +31,7 @@
     "base_model:ukisai/Swift-Qwen4-35B-A3B",
     "base_model:quantized:ukisai/Swift-Qwen4-35B-A3B",
     "license:apache-2.0",
-    "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 7,
   "downloads_30d": 4735,
@@ -47,7 +45,7 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
   "disabled": false,
   "removed": false,

@@ -56,16 +56,5 @@
   "renamed_to": "OpenRAL/rskill-openvla_oft-widowx-simpler_env",
   "renamed_at": "2026-12-04T04:33:30.821Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "openral/rskills/openvla-oft-simpler-widowx-nf4 at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/tree/master/rskills/openvla-oft-simpler-widowx-nf4/",
-      "snippet": "rskill-openvla_oft-widowx-simpler_env-nf4 OpenVLA-OFT bridge policy (RLinf, PPO-tuned on ManiSkill3 PutOnPlateInScene25), packaged for OpenRAL and locally verified on SimplerEnv WidowX carrot-on-plate."
-    },
-    {
-      "title": "GitHub - OpenRAL/openral: Open-source Robot Agentic Layer",
-      "url": "https://github.com/OpenRAL/openral",
-      "snippet": "The OpenVLA-OFT policy (openvla-oft-simpler-widowx-nf4, MIT) is an in-process transformers custom-code NF4 model validated on the SimplerEnv WidowX carrot-on-plate task."
-    }
-  ]
+  "sources": []
 }
