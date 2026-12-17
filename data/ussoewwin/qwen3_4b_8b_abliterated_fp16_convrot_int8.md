@@ -2,54 +2,49 @@
 
 ## Resumen
 
-Este repositorio, publicado por el usuario ussoewwin, no contiene un modelo entrenado desde cero, sino una coleccion de releases consolidados en un unico archivo `.safetensors` a partir de tres checkpoints Qwen3 previamente sometidos a abliteration (eliminacion de vectores de rechazo) por huihui-ai. Concretamente, agrupa las variantes Qwen3-4B-abliterated, Qwen3-8B-abliterated y Huihui-Qwen3-VL-4B-Thinking-abliterated, cada una en dos formatos: FP16 consolidado y una cuantizacion INT8 propietaria denominada HSWQ ConvRot (Hybrid-Sensitivity-Weighted-Quantization).
+Repositorio de lanzamiento unificado creado por el usuario `ussoewwin` que reúne en un solo lugar seis archivos `.safetensors` de un solo fichero con variantes "abliterated" (vectores de seguridad eliminados) de la familia Qwen3: modelos de texto puro Qwen3 4B y 8B, y modelos multimodales visión-lenguaje Qwen3-VL 4B en versiones Thinking e Instruct. Todos derivan de las versiones abliterated publicadas por `huihui-ai`, que a su vez parten de las arquitecturas base de Qwen Team bajo licencia Apache 2.0.
 
-El valor diferencial no esta en la arquitectura —heredada integramente de Qwen3, un transformer decoder-only denso— sino en el empaquetado: ficheros unicos sin shards, conversion determinista a IEEE FP16 y una cuantizacion selectiva por capas que preserva en mayor precision las proyecciones de atencion y vision mientras comprime las capas lineales mas tolerantes. Esto facilita el despliegue en pipelines de transformers, ComfyUI y entornos con restricciones de memoria, aunque el repo completo ocupa 99,5 GB.
+El interés técnico principal es que el repositorio distribuye los pesos en dos formatos: FP16 de un solo archivo y una cuantización INT8 propietaria denominada HSWQ ConvRot (Hybrid-Sensitivity-Weighted-Quantization), que reduce aproximadamente a la mitad el tamaño de los checkpoints (por ejemplo, de ~8,04 GB a ~4,37 GB en Qwen3 4B). El repositorio completo ocupa 99,5 GB y está pensado para su uso en transformers y en ComfyUI mediante un nodo cargador específico.
 
-Es relevante ahora porque combina tres tendencias: la demanda de modelos sin censura para investigacion, la popularizacion de variantes "thinking" con razonamiento explicito y la necesidad de formatos de un solo fichero para herramientas de inferencia local. La licencia Apache 2.0 y la ausencia de datos de benchmark publicados obligan a evaluar su comportamiento de forma empirica antes de cualquier uso en produccion.
+Se trata de un proyecto comunitario de terceros, no oficial de Qwen ni de huihui-ai, orientado a flujos de generación sin filtros de contenido y a la integración de encoders de texto cuantizados en pipelines de imagen y vídeo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen3); variante VL con torre de vision |
-| Parametros totales | 4B (Qwen3-4B), 8B (Qwen3-8B), 4B (Qwen3-VL-4B-Thinking) |
+| Arquitectura | Transformer decoder-only (Qwen3 y Qwen3-VL, con torre de visión en las variantes VL) |
+| Parametros totales | 4B (variantes Qwen3 4B y Qwen3-VL 4B) y 8B (variante Qwen3 8B) |
 | Parametros activos | No aplica (modelos densos, no MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | FP16 (IEEE `torch.float16`) y HSWQ ConvRot INT8 (cuantizacion por capas con preservacion selectiva en FP16/BF16) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.safetensors` de fichero unico (FP16 e INT8); compatible con `transformers` y ComfyUI |
+| Tipos de cuantizacion | FP16 (single-file safetensors) y HSWQ ConvRot INT8 (cuantizacion INT8 tensorwise) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (pesos); las herramientas de cuantizacion HSWQ son AGPL-3.0 |
+| Formato de pesos | Safetensors de un solo archivo (.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-Los pesos derivan de la familia Qwen3 de Alibaba, con arquitectura transformer decoder-only densa. La variante VL-4B-Thinking incorpora una torre de vision para entrada multimodal y un modo de razonamiento explicito ("thinking") heredado de su checkpoint base. El autor del repositorio no ha entrenado ni fine-tuneado los modelos: su aportacion consiste en consolidar multiples shards en un unico `.safetensors`, convertir todos los parametros flotantes a FP16 estandar y aplicar la cuantizacion HSWQ ConvRot INT8.
+Los modelos base son la familia Qwen3 de Qwen Team en configuraciones densas de 4B y 8B, junto con Qwen3-VL 4B (arquitectura de vision-lenguaje con torre visual) en variantes Thinking e Instruct. Sobre esas arquitecturas, `huihui-ai` aplicó la técnica de "abliteration", que elimina o proyecta fuera los vectores de dirección asociados al rechazo de contenido, produciendo modelos sin los filtros de seguridad habituales del modelo original.
 
-HSWQ (Hybrid-Sensitivity-Weighted-Quantization) realiza un perfilado de sensibilidad e impacto de trayectoria capa por capa para identificar capas con outliers o alta importancia. Las proyecciones criticas de atencion y de vision se mantienen en FP16/BF16, mientras que las capas lineales mas robustas se empaquetan en INT8 con rotacion convolucional (ConvRot). El objetivo declarado es reducir memoria y acelerar inferencia sin degradar el razonamiento ni provocar bifurcaciones catastroficas de trayectoria. No se especifican en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos detalles corresponden a los checkpoints originales de Qwen3 y a la abliteration de huihui-ai.
+El repositorio no entrena modelos nuevos: empaqueta los pesos en ficheros únicos y genera versiones cuantizadas con HSWQ ConvRot, un esquema de cuantización INT8 ponderado por sensibilidad híbrida que asigna precisión según la sensibilidad de cada tensor. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, ya que dependen íntegramente de los modelos upstream de Qwen3 y huihui-ai.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en los tres checkpoints.
-- Razonamiento explicito en la variante VL-4B-Thinking (modo thinking).
-- Procesamiento de imagen y texto en la variante vision-language (Qwen3-VL-4B).
-- Generacion de codigo y matematicas, heredada de las capacidades de Qwen3.
-- Formato de chat mediante `apply_chat_template` con roles `user`/`assistant`.
-- Respuestas sin rechazo por abliteration: el modelo no aplica los vectores de negativa del checkpoint alineado original.
-- Compatibilidad con `trust_remote_code=True` en `transformers`.
-- Integracion con ComfyUI mediante el nodo HSWQ Loader para ejecucion tensorwise en INT8.
-- Tool calling y function calling: no confirmado en la informacion proporcionada.
-- Capacidades de agente multi-paso: no confirmadas en la informacion proporcionada.
-- Soporte de audio: no disponible.
+- Generación de texto conversacional en castellano y otros idiomas (idiomas exactos no disponibles).
+- Razonamiento y matemáticas en los modelos Qwen3 base.
+- Generación de código y soporte de tool calling / function calling (heredado de Qwen3).
+- Capacidades multimodales de visión-lenguaje en las variantes Qwen3-VL 4B (comprensión de imágenes).
+- Modo de razonamiento extendido en la variante VL-4B-Thinking (con etiquetas think en la plantilla de chat).
+- Comportamiento sin filtros de seguridad ("uncensored") al haberse aplicado abliteration.
+- Ejecución cuantizada INT8 compatible con el nodo cargador de ComfyUI para encoders de texto y modelos VL.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la eliminacion de vectores de rechazo afecta a la distribucion de respuestas en tareas sensibles, comparando directamente contra los checkpoints Qwen3 originales.
-- Evaluacion de tecnicas de cuantizacion: la pareja FP16/INT8 del mismo checkpoint facilita medir la degradacion introducida por HSWQ ConvRot en tareas de razonamiento y generacion, con un baseline exacto.
-- Prototipado de asistentes conversacionales sin filtros: util en entornos de laboratorio donde se necesita explorar respuestas sin condicionamiento de seguridad, con la advertencia de que requiere revision humana.
-- Procesamiento de documentos con imagenes: la variante VL-4B-Thinking puede extraer y razonar sobre contenido visual (capturas, diagramas, formularios) en flujos de investigacion.
-- Integracion en ComfyUI para generacion de texto asistida: el loader HSWQ permite usar el modelo INT8 como text encoder o generador dentro de grafos de ComfyUI, con menor huella de VRAM.
-- Despliegue en hardware limitado: la version INT8 del 4B (4,37 GB) y del VL-4B (6,25 GB) caben en GPUs de consumo con 8-12 GB de VRAM para inferencia en FP16/INT8.
-- Fine-tuning posterior sobre dominio propio: al estar en FP16 y safetensors estandar, los checkpoints 4B y 8B sirven como punto de partida para LoRA o QLoRA en tareas especializadas.
+- Generación de texto en local sin censura: los modelos Qwen3 4B/8B abliterated permiten ejecutar conversaciones y redacción creativa en hardware de consumo, evitando rechazos en contenidos sensibles o de ficción.
+- Investigación sobre seguridad y alineamiento: servirían como referencia para estudiar el efecto de la abliteration y comparar el comportamiento del modelo con y sin vectores de rechazo.
+- Encoders de texto cuantizados en ComfyUI: los checkpoints HSWQ ConvRot INT8 de Qwen3-VL 4B pueden cargarse con el nodo HSWQ Loader para prompt engineering y comprensión de imágenes en flujos de generación visual.
+- Análisis de imágenes en pipelines de visión-lenguaje: la variante VL-4B-Instruct puede describir, etiquetar o responder preguntas sobre imágenes en aplicaciones de moderación o catalogación.
+- Asistentes con razonamiento paso a paso: la variante VL-4B-Thinking permite resolver problemas multimodales o de razonamiento complejo con trazas de pensamiento.
+- Despliegue en entornos con VRAM limitada: las versiones INT8 (~4,37 GB para 4B, ~5,15-5,31 GB para VL) caben en GPUs de 8-12 GB, facilitando la inferencia local en estaciones de trabajo.
 
 ## Benchmarks y rendimiento
 
@@ -57,38 +52,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para FP16: aproximadamente 8 GB para el 4B, 16 GB para el 8B y 9 GB para el VL-4B (los tamanos de fichero son 8,04 GB, 16,38 GB y 8,88 GB respectivamente, mas overhead de activaciones y KV cache).
-- VRAM estimada para INT8: aproximadamente 4,4 GB para el 4B y 6,3 GB para el VL-4B (tamanos de fichero 4,37 GB y 6,25 GB).
-- GPUs recomendadas: A100 40/80 GB o H100 para el 8B en FP16 con contexto largo; RTX 4090 (24 GB) para el 8B FP16 y todos los INT8; RTX 3090, 4080 o 4070 Ti para el 4B FP16 e INT8.
-- Cabe en GPU de consumo: si. El 4B INT8 en GPUs de 8 GB; el VL-4B INT8 en 8-12 GB; el 8B FP16 en 24 GB.
-- Opciones de despliegue: `transformers` con `device_map="auto"`; ComfyUI mediante HSWQ Loader para INT8; vLLM, llama.cpp, Ollama y TGI no estan confirmados para el formato HSWQ ConvRot INT8 (requieren conversion previa a GGUF o soporte del kernel).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (FP16): ~8 GB para Qwen3 4B, ~16 GB para Qwen3 8B, ~9 GB para Qwen3-VL 4B.
+- VRAM estimada para inferencia (HSWQ ConvRot INT8): ~4,4 GB para Qwen3 4B, ~5,2-5,3 GB para Qwen3-VL 4B.
+- GPU recomendadas: A100, H100 o L40S para FP16 de 8B; RTX 4090 (24 GB) para cualquier variante en FP16; RTX 3060/4060 Ti (8-12 GB) para las versiones INT8.
+- Cabe en GPU de consumo: sí, las variantes INT8 de 4B y VL-4B caben en GPUs de 8 GB; las FP16 de 4B requieren al menos 10-12 GB.
+- Opciones de despliegue: transformers (con `trust_remote_code=True`), ComfyUI mediante el nodo HSWQ Loader; vLLM, llama.cpp, Ollama y TGI no están mencionados en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ussoewwin/qwen3_4b_8b_abliterated_fp16_convrot_int8 (esta ficha) | 4B / 8B / 4B-VL | No disponible | Apache 2.0 | safetensors FP16 e INT8 | Coleccion consolidada, sin benchmarks publicados |
-| huihui-ai/Qwen3-8B-abliterated | 8B | No disponible | Apache 2.0 | safetensors multi-shard | Checkpoint upstream, sin cuantizacion propietaria |
-| huihui-ai/Huihui-Qwen3-VL-4B-Thinking-abliterated | 4B VL | No disponible | Apache 2.0 | safetensors | Upstream multimodal con thinking |
-| Qwen/Qwen3-8B (original alineado) | 8B | No disponible | Apache 2.0 | safetensors, GGUF | Con vectores de rechazo intactos; benchmarks publicados por Alibaba |
+| Este repositorio (Qwen3 abliterated FP16/INT8) | 4B / 8B | No disponible | Safetensors single-file | Apache 2.0 (pesos) | Hugging Face |
+| huihui-ai/Qwen3-4B-abliterated (upstream) | 4B | No disponible | Safetensors estándar | Apache 2.0 | Hugging Face |
+| huihui-ai/Qwen3-8B-abliterated (upstream) | 8B | No disponible | Safetensors estándar | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B (base oficial) | 4B | No disponible | Safetensors | Apache 2.0 | Hugging Face |
+
+La diferencia principal frente a los upstream es el empaquetado en un solo archivo y la cuantización INT8 propietaria; frente al Qwen3 oficial, la ausencia de filtros de seguridad.
 
 ## Limitaciones y advertencias
 
-- Abliteration: los tres checkpoints han eliminado los vectores de rechazo, por lo que pueden producir contenido inapropiado, danino o ilegal. El autor restringe su uso a investigacion, pruebas y evaluacion autorizada.
-- Sin benchmarks: no hay datos publicados de MMLU, HumanEval, GSM8K ni de calidad de cuantizacion, lo que impide comparar objetivamente con los originales.
-- Integridad de ficheros: el autor documenta que una copia anterior del 8B FP16 contenia 206 tensores a cero y fue retirada. Un fichero cacheado cuyo sha256 empiece por `aaa6490eddd0` corresponde a esa copia danada y debe sustituirse por el auditado (`e1c1b814...`). Los releases 4B y VL-4B no tienen entrada de auditoria en la informacion disponible.
-- Cuantizacion propietaria: HSWQ ConvRot INT8 no es un formato estandar; requiere el loader especifico y no es compatible directamente con vLLM, llama.cpp u Ollama.
-- Riesgo de alucinacion: inherente a los modelos de 4B y 8B, agravado por la ausencia de evaluacion publicada.
-- Idiomas y contexto: no se especifican en la informacion disponible; conviene verificar empiricamente antes de desplegar en produccion multilingue o con contextos largos.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal sobre el contenido generado recae en el usuario.
-- Repositorio de 99,5 GB: descargar solo los ficheros necesarios para evitar consumo excesivo de disco y ancho de banda.
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ilegal o sesgado sin advertencia; no es adecuado para producción orientada al público general sin moderación adicional.
+- Riesgo de alucinación propio de modelos de 4B-8B, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- No se dispone de información sobre idiomas soportados ni longitud de contexto; no se debe asumir el contexto completo de Qwen3 sin verificar.
+- La cuantización HSWQ ConvRot INT8 es una técnica propietaria del autor; su calidad frente a FP16 no está documentada con benchmarks.
+- Las herramientas de cuantización HSWQ están bajo AGPL-3.0, lo que puede afectar a la distribución de código derivado.
+- El repositorio es de terceros (ussoewwin) y no oficial; la integridad de los pesos depende de la auditoría de backdoors referenciada por el autor, no verificada de forma independiente.
+- El tamaño del repositorio (99,5 GB) y los ficheros de un solo archivo pueden complicar la descarga y el uso en entornos con poca memoria.
+- No se han publicado benchmarks ni evaluaciones de rendimiento en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ussoewwin/qwen3_4b_8b_abliterated_fp16_convrot_int8
 - Framework HSWQ: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization
 - Loader ComfyUI: https://github.com/ussoewwin/ComfyUI-HSWQ-Loader-and-Tools
-- Modelo base 4B: https://huggingface.co/huihui-ai/Qwen3-4B-abliterated
-- Modelo base 8B: https://huggingface.co/huihui-ai/Qwen3-8B-abliterated
-- Modelo base VL-4B-Thinking: https://huggingface.co/huihui-ai/Huihui-Qwen3-VL-4B-Thinking-abliterated
+- Auditoría de backdoors: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/md/backdoor/Backdoor_Audit_Verdicts.md
+- Upstream Qwen3 4B abliterated: https://huggingface.co/huihui-ai/Qwen3-4B-abliterated
+- Upstream Qwen3 8B abliterated: https://huggingface.co/huihui-ai/Qwen3-8B-abliterated
+- Upstream Qwen3-VL 4B Thinking abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3-VL-4B-Thinking-abliterated
+- Upstream Qwen3-VL 4B Instruct abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3-VL-4B-Instruct-abliterated

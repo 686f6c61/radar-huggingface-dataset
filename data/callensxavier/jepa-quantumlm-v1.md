@@ -2,100 +2,113 @@
 
 ## Resumen
 
-JEPA-QuantumLM v1 es un adaptador de especialización de dominio construido sobre el modelo base Qwen2.5-Coder-7B-Instruct, desarrollado por el autor independiente callensxavier dentro del proyecto HiveMind. Su objetivo es especializar el modelo base en computación cuántica (Qiskit, Stim, QuTiP) sin degradar las capacidades generales de prosa del modelo original, un problema habitual en el fine-tuning de dominio conocido como olvido catastrófico. El modelo se publica bajo licencia AGPL-3.0.
+JEPA-QuantumLM v1 es un adaptador de dominio cuántico (etiquetado `quantum_p0`) construido sobre el modelo base Qwen2.5-Coder-7B-Instruct mediante LoRA proyectado en el subespacio nulo ortogonal `ker(V_0)`. Lo desarrolla el autor independiente callensxavier dentro del proyecto HiveMind (repositorio GitHub público), con el objetivo de especializar un modelo de código en programación cuántica (Qiskit, Stim, QuTiP) sin degradar las capacidades originales del modelo base, un problema conocido como olvido catastrófico. La técnica central es la proyección `P_0 = I - V_0^T V_0`, de modo que las actualizaciones `Delta W = B A P_0` quedan confinadas al subespacio ortogonal a las direcciones de referencia, con verificación formal en Lean 4 (teoremas T1-T24, sin `sorry`).
 
-La propuesta técnica central es un ajuste LoRA proyectado sobre el espacio nulo ortogonal de las direcciones de referencia del modelo base. Los pesos se actualizan como Delta W = B·A·P_0, donde P_0 = I − V_0ᵀ·V_0 es el proyector ortogonal al subespacio V_0 de direcciones de prosa. De este modo, las actualizaciones de dominio quedan algebraicamente confinadas a ker(V_0) y no alteran las direcciones que gobiernan el comportamiento general. El autor reporta una intrusión máxima de 2,03e-07 en esas direcciones y una deriva mínima en pruebas de prosa (WikiTest +0,00013, LAMBADA +0,00027).
+El repositorio publicado contiene artefactos GGUF cuantizados (el paquete `jepa-quantumlm-v2-ker-v0-1.5b-q8_0.gguf` ocupa 1,53 GiB y el repo completo 1,7 GB), un adaptador PyTorch de 3,58 MiB, un Modelfile de Ollama y recibos de verificación. Los metadatos del Hub indican 1.543.714.304 parámetros de pesos completos, coherente con un adaptador sobre un modelo de ~1,5B o con pesos parciales empaquetados; el modelo base declarado es de 7B, por lo que la discrepancia entre ambos datos debe tenerse en cuenta al desplegarlo.
 
-El modelo se distribuye como adaptador (repo de 0,1 GB) más un artefacto GGUF y un informe técnico en LaTeX/PDF. El entrenamiento se realizó en una NVIDIA Tesla T4 local con un mínimo de 4.300 MiB de VRAM libre, e incluye verificación formal en Lean 4 de las propiedades del proyector. La relevancia actual reside en su enfoque de composición de especialistas sin interferencia mutua, aunque el rendimiento medido en la tarea de dominio no supera al del modelo base.
+La relevancia actual es de nicho: es un experimento de investigación reproducible (licencia AGPL-3.0, entrenado en una Tesla T4 con un mínimo de 4.300 MiB de VRAM libre) que documenta resultados honestos, incluidos fallos, y publica un DOI de Zenodo para la versión v2.1.0. No es un modelo de propósito general, sino una pieza de un pipeline de especialización con garantías algebraicas de no interferencia entre dominios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B-Instruct) con adaptador LoRA proyectado en espacio nulo (Delta W = B·A·P_0) |
-| Parametros totales | 7B (modelo base); tamano del adaptador no disponible en detalle |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no confirmada en la model card) |
-| Tipos de cuantizacion | GGUF (artefacto de release incluido); otros tipos no disponibles |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA proyectado en el subespacio nulo ortogonal `ker(V_0)` (`ThinProjectedLoRALinear`, `Delta W = B A P_0`) |
+| Parametros totales | 1.543.714.304 según metadatos del Hub (modelo base declarado: 7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF `Q8_0` (artefacto `jepa-quantumlm-v2-ker-v0-1.5b-q8_0.gguf`); adaptador en `NF4` (`jepa_quantumlm_7b_nf4_p0.pt`) |
+| Idiomas soportados | No disponibles (heredados del modelo base Qwen2.5-Coder-7B-Instruct) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | Adaptador LoRA proyectado + GGUF; safetensors no confirmado |
+| Formato de pesos | GGUF, PyTorch (`.pt`), Modelfile de Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.000 millones de parámetros, y le superpone un adaptador LoRA de rango bajo cuya actualización de pesos se proyecta sobre el espacio nulo ortogonal de un conjunto de direcciones de referencia V_0 extraídas del modelo base. La implementación se denomina ThinProjectedLoRALinear y garantiza que Delta W = B·A·P_0 satisface ||B·A·V_0ᵀ||_F < 1e-5, es decir, que las direcciones de prosa permanecen invariantes. El autor acompaña esta construcción con 24 teoremas verificados en Lean 4 (archivo lean4/JepaLeanMMLeCunSpec.lean, sin sorry), incluido un teorema de composición lineal de especialistas de dominio mediante HiveMind Swarm Federated Fusion.
+El modelo parte de Qwen2.5-Coder-7B-Instruct y aplica un adaptador LoRA cuya actualización se proyecta sobre el complemento ortogonal de un conjunto de direcciones de referencia `V_0`: `Delta W = B A P_0` con `P_0 = I - V_0^T V_0`. La propiedad clave es que `||B A V_0^T||_F < 1e-5`, es decir, las direcciones de prosa de referencia permanecen algebraicamente invariantes, lo que permite componer especialistas de dominio de forma lineal (fusión federada HiveMind, teorema T23). La construcción está verificada formalmente en Lean 4 (`lean4/JepaLeanMMLeCunSpec.lean`, teoremas T1-T24, `0 sorry`). La versión v2.1.0 añade un adaptador split-graph `ker(V_0)` para Tesla T4 en NF4 con `||BAV_0^T||_F` máximo de `1.02e-08` en las capas 16 a 27 (`q_proj`, `v_proj`).
 
-El entrenamiento combina tres componentes: GradCache con tamaño de batch 16 y una pérdida de uniformidad hiperesférica (que el autor reporta con RankMe=81,4 y recall@5 de verbos y simetría del 84,4 %), un esquema de aprendizaje por refuerzo denominado P_0-Oracle-GRPO con recompensas verificadas por oráculos reales (Qiskit 2.6.2 con Operator.equiv < 1e-6, Stim 1.16.0 para corrección de errores cuánticos y QuTiP 5.3.1 para mapas CPTP y Hamiltonianos), y un objetivo JEPA basado en vistas simétricas. Los datos de entrenamiento provienen de los conjuntos Qiskit/qiskit_humaneval, Qiskit/qiskit_humaneval_hard, SocrateAI-Scientific-QuantumComputing y triangular-universal-optimality-lean. El número total de tokens de entrenamiento no está disponible en la información proporcionada.
+El entrenamiento combina datasets de programación cuántica (`Qiskit/qiskit_humaneval`, `Qiskit/qiskit_humaneval_hard`, `SocrateAI-Scientific-QuantumComputing`) con GRPO (optimización de política con recompensas verificables) y un corpus local minado de 133 pares (QuantumComputing, optimalidad triangular, qf-pgpe). Se entrenó en una NVIDIA Tesla T4 local con un mínimo de 4.300 MiB de VRAM libre, y también en GPUs voluntarias de HiveMind. El bucle Wave 1 v2 mejoró el Pass@8 de reparación en Turn-2 del 25,0 % al 62,5 % (5/8), pero el Turn-1 cayó al 0,0 % y la puntuación compuesta quedó en 51,41/100 frente al objetivo de 85,0; el ratchet de promoción estricto decidió `promoted_v2=false` y conservó el artefacto v1. La versión v2.1.0 reporta un AUROC ciego OOD de 0,9531 (IC 95 % [0,8438, 1,0000]) frente a 0,7500 en v1, con control aleatorizado de 0,4963.
 
 ## Capacidades
 
-- Generación de código de computación cuántica: circuitos en Qiskit, simulaciones en QuTiP y código de corrección de errores en Stim.
-- Razonamiento sobre verificación formal: el adaptador se entrenó con datos de optimalidad triangular en Lean 4 y el autor reporta archivos Lean presentes en pruebas sobre proyectos reales.
-- Aprendizaje por refuerzo con verificación por oráculo: el esquema Oracle-GRPO usa ejecutores reales de Qiskit, Stim y QuTiP como recompensa, lo que condiciona la generación hacia código ejecutable y equivalente.
-- Preservación de capacidades generales: el diseño de proyección en espacio nulo busca mantener intacta la generación de prosa y las capacidades del modelo base, con deriva medida mínima en WikiTest y LAMBADA.
-- Composición de especialistas: soporta fusión federada de múltiples adaptadores de dominio mediante el mecanismo HiveMind Swarm (teorema T23), lo que permite combinar especialistas sin interferencia algebraica.
-- Capacidades del modelo base heredadas (no verificadas en esta ficha): tool calling, generación de código general y razonamiento multi-paso de Qwen2.5-Coder-7B-Instruct.
-- Capacidades multimodales, de audio o de visión: no disponibles.
+- Generación de código de programación cuántica: Qiskit, Stim, QuTiP, circuitos, síndromes y corrección de errores cuánticos (QEC).
+- Razonamiento multi-paso con verificación por oráculos (Pass@8 en tareas retenidas de Qiskit/Stim/QuTiP).
+- Tool calling y function calling heredados del modelo base Qwen2.5-Coder-7B-Instruct (etiqueta `conversational`, `endpoints_compatible`).
+- Capacidad de agente en bucles autónomos: el autor reporta ejecución de comandos de verificación, apertura de pull requests en GitHub y ejecución de kernels Lean y `rustc` desde el bucle.
+- Capacidades multilingües: no disponibles como dato explícito; se asumen las del modelo base.
+- Capacidad especial de dominio: verificación física cuántica reportada (fidelidad de even-cat 0,99999987, reducción de LER en Astrolabe-QEC de 7,5x, de 0,1079 a 0,0144).
+- Compatibilidad con embedder CPU de cero VRAM (`:8096`).
+- Modo de pensamiento (thinking): no disponible.
 
 ## Casos de uso
 
-- Generación de circuitos Qiskit verificables: el adaptador produce código de circuitos cuánticos que puede validarse automáticamente con Operator.equiv de Qiskit; es adecuado porque el entrenamiento con Oracle-GRPO recompensa exactamente la equivalencia de operadores.
-- Asistencia en corrección de errores cuánticos: generación de circuitos y decodificadores en Stim para experimentos de QEC, aprovechando el entrenamiento con la versión 1.16.0 de Stim y los conjuntos de datos de Qiskit HumanEval.
-- Simulación de sistemas cuánticos abiertos: generación de código QuTiP para mapas CPTP, evolución de Hamiltonianos y dinámica de sistemas abiertos, alineado con el oráculo QuTiP 5.3.1 usado en entrenamiento.
-- Especialización incremental sin regresión: incorporar un experto de dominio a un modelo en producción sin degradar la calidad de prosa general, gracias a la garantía de proyección en espacio nulo y a la deriva medida de +0,00013 en WikiTest.
-- Construcción de enjambres de especialistas: combinar este adaptador cuántico con otros adaptadores de dominio mediante HiveMind Swarm Federated Fusion para desplegar un único modelo multi-dominio, respaldado por el teorema de composición lineal T23.
-- Investigación en olvido catastrófico: usar el adaptador y su informe técnico como referencia reproducible para estudiar técnicas de proyección ortogonal en fine-tuning, dado que el repo incluye paper, manifiesto con SHA-256 y recibos de verificación JSON.
-- Entornos con hardware limitado: el autor documenta entrenamiento en una Tesla T4 con 4.300 MiB de VRAM libre y un embedder compatible con CPU sin VRAM, lo que permite reproducir el pipeline en estaciones de trabajo modestas.
+- Generación asistida de circuitos Qiskit: el modelo puede producir código de circuitos, puertas y mediciones a partir de una descripción en lenguaje natural, aprovechando su especialización en `qiskit_humaneval` y `qiskit_humaneval_hard`.
+- Corrección de errores cuánticos (QEC): generación y depuración de rutinas de síndrome y decodificación con Stim, con una reducción reportada de 7,5x en el LER de Astrolabe-QEC.
+- Simulación física con QuTiP: construcción de Hamiltonianos, estados de Bell y cálculos de tripletes/singletes, un dominio presente en las tareas de evaluación del autor.
+- Agente de verificación en pipelines de investigación: el modelo puede ejecutar comandos de oráculo, abrir pull requests y registrar recibos JSON de verificación, como se documenta en las contribuciones a repositorios Lean, Rust y de física.
+- Especialización multi-dominio sin olvido: al confinar las actualizaciones a `ker(V_0)`, se pueden fusionar adaptadores de distintos dominios (física, Rust, seguridad, Lean 4) sin interferencia algebraica, lo que lo hace adecuado para plataformas de modelos compuestos.
+- Despliegue en hardware modesto: con el GGUF `Q8_0` de 1,53 GiB y un Modelfile de Ollama, puede ejecutarse en una Tesla T4 o en GPUs de consumo con poca VRAM para tareas de código cuántico.
+- Evaluación reproducible de investigación: el paquete incluye paper en LaTeX/PDF, manifiesto SHA-256 y recibos sellados, útil para replicar experimentos de adaptación proyectada.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor medido |
 |---|---|
-| Heldout Oracle Pass@8 | 25,0 % (base: 25,0 %) |
-| Heldout SelfJEPA1 vs Rand1 | 25,0 % vs 6,2 % |
-| RankMe / Verb R@5 / Sym R@5 | 81,4 / 84,4 % / 84,4 % |
-| Deriva WikiTest / LAMBADA | +0,00013 / +0,00027 |
-| Intrusion maxima en P_0 | 2,03e-07 |
+| `v2_Loop_Turn2_Repair_Pass8` | 62,5 % (5/8), frente a 25,0 % en v1 |
+| `v2_Loop_Turn1_and_Composite` | 12,5 % / 51,41/100 (objetivo 85,0) |
+| `v2_Loop_Peak_RankMe_and_Sym_R5` | 87,52 (iter2) / 85,16 % (iter1) |
+| `Ratchet_Decision` | `promoted_v2=false` (se conserva v1 `jepa_quantumlm_7b_nf4_p0.pt`) |
+| `Mined_Local_Corpus_Pairs` | 133 |
+| `Target_Goal_85pct_Status` | No alcanzado (51,41/100; 3 tareas sin resolver) |
+| AUROC ciego OOD `OOD_W5 test_ext` (v2.1.0) | 0,9531 (IC 95 % [0,8438, 1,0000]); v1: 0,7500; control aleatorizado: 0,4963 |
+| `Max ||BAV_0^T||_F` (capas 16-27) | 1,02e-08 (umbral < 1e-5) |
+| Fidelidad even-cat (cat-qubit) | 0,99999987 |
+| Reducción de LER Astrolabe-QEC | 7,5x (0,1079 -> 0,0144) |
+| Reproducción `Alice-Bob-SW/felis/samples` | 9/9 |
+| Verificación Lean v4.34.1 (`PotentialSuperposition.lean`) | PASS, 0 `sorryAx` |
+| `physics_conservation_invariants.rs` | 4/4 PASS |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El dato más relevante es que el Pass@8 en el conjunto de evaluación retenido iguala al del modelo base (25,0 %), por lo que la especialización no mejora el rendimiento medido en esa tarea, aunque sí preserva las capacidades generales.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el adaptador se distribuye como LoRA y GGUF; el modelo base de 7B requiere aproximadamente 14-16 GB en FP16, 8-10 GB en cuantización de 8 bits y 4-5 GB en GGUF de 4 bits (estimaciones estándar para 7B, no publicadas por el autor).
-- GPU recomendadas: NVIDIA Tesla T4 (documentada por el autor para entrenamiento con 4.300 MiB libres), A100, H100 o RTX 4090 para inferencia del modelo completo.
-- Cabe en GPU de consumo: sí, un 7B en GGUF de 4 bits cabe en GPUs con 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 2060).
-- Opciones de despliegue: llama.cpp y Ollama para el artefacto GGUF; vLLM o TGI para el modelo base con el adaptador LoRA; el autor menciona un embedder compatible con CPU sin VRAM en el puerto 8096.
+- VRAM estimada: el adaptador NF4 se entrenó y verificó en una Tesla T4 con un pico de `<= 4,286 GiB` y un mínimo de 4.300 MiB de VRAM libre preservado; el GGUF `Q8_0` de 1,53 GiB permite inferencia en GPUs con 4-6 GB de VRAM.
+- GPU recomendadas: NVIDIA Tesla T4 (entorno de referencia del autor), GPUs HiveMind voluntarias; no se documentan requisitos para A100, H100 ni RTX 4090.
+- GPU de consumo: cabe en GPUs de consumo con al menos ~4,3 GB libres, según la política de gobernanza del autor; no se especifican modelos concretos.
+- Opciones de despliegue: Ollama (se incluye `modelfiles/Modelfile.jepa-quantumlm-v2-ker-v0-1.5b`), llama.cpp mediante el GGUF `Q8_0`, y endpoints compatibles con la API de Hugging Face (`endpoints_compatible`). No se mencionan vLLM ni TGI.
+- Embedder en CPU de cero VRAM compatible (`:8096`).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JEPA-QuantumLM v1 | 7B (base) | no disponible | Especialización cuántica con LoRA proyectado en espacio nulo | AGPL-3.0 | Hugging Face (adaptador + GGUF) |
-| Qwen2.5-Coder-7B-Instruct | 7B | 32.768 tokens (dato del modelo base, no confirmado en esta ficha) | Modelo general de código | Apache 2.0 | Hugging Face, ampliamente adoptado |
-| CodeLlama-7B-Instruct | 7B | 16.384 tokens | Modelo general de código | Llama 2 Community License | Hugging Face |
-| DeepSeek-Coder-6.7B-Instruct | 6,7B | 16.384 tokens | Modelo general de código | DeepSeek License | Hugging Face |
+| JEPA-QuantumLM v1 / v2.1.0 | 1.543.714.304 (metadatos Hub) | No disponible | Código cuántico (Qiskit, Stim, QuTiP) con adaptador proyectado `ker(V_0)` | AGPL-3.0 | Hugging Face + GitHub HiveMind |
+| Qwen2.5-Coder-7B-Instruct (base) | 7B | No disponible en esta ficha | Código generalista | No disponible en esta ficha | Hugging Face |
+| Modelos de código cuántico especializados alternativos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa es limitada: JEPA-QuantumLM v1 no es un modelo autónomo sino un adaptador de especialización, y sus benchmarks de dominio no superan al modelo base. Su ventaja diferencial es la garantía algebraica de no interferencia con las capacidades generales, algo que los fine-tunes convencionales no ofrecen. Los datos de contexto de los modelos comparados no están confirmados en la información proporcionada y deben verificarse en sus respectivas model cards.
+La comparación directa con otros modelos especializados en programación cuántica no está disponible en la información proporcionada; el único punto de referencia documentado es el modelo base Qwen2.5-Coder-7B-Instruct y las versiones anteriores del propio adaptador (v1 frente a v2 y v2.1.0).
 
 ## Limitaciones y advertencias
 
-- Rendimiento de dominio sin mejora: el Pass@8 retenido es idéntico al del modelo base (25,0 %), por lo que el adaptador no demuestra superioridad en la tarea cuántica medida; el valor principal es la preservación de capacidades, no la mejora.
-- Métricas autoinformadas: todos los resultados provienen de la model card del autor, sin revisión por pares ni replicación independiente; el repo tiene 0 descargas y 0 likes en el momento de la ficha.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte; el uso comercial en servicios de red puede requerir liberar el código fuente derivado, lo que limita su adopción en productos propietarios. El modelo base Qwen2.5-Coder-7B-Instruct tiene licencia Apache 2.0, pero el adaptador se distribuye bajo AGPL-3.0.
-- Idiomas no declarados: la model card no especifica idiomas soportados; se heredan del modelo base pero no están verificados.
-- Riesgo de alucinación: no evaluado en la información disponible; la generación de código cuántico puede producir circuitos sintácticamente válidos pero semánticamente incorrectos si no se valida con un oráculo.
-- Sesgos: no documentados por el autor.
-- Dependencia de oráculos específicos: el entrenamiento y la verificación dependen de versiones concretas (Qiskit 2.6.2, Stim 1.16.0, QuTiP 5.3.1); cambios de versión pueden alterar el comportamiento esperado.
-- Madurez: modelo recién publicado (creado el 2026-12-03), sin comunidad, sin pipeline declarado y con documentación limitada a la model card y el informe técnico.
+- El objetivo de calidad del autor (85,0/100) no se alcanzó en el bucle Wave 1 v2: la puntuación compuesta quedó en 51,41/100 y el Turn-1 Pass@8 regresó a 0,0 %, con 3 tareas sin resolver.
+- El ratchet de promoción marcó `promoted_v2=false`, por lo que el artefacto recomendado por el autor es la versión v1 (`jepa_quantumlm_7b_nf4_p0.pt`), no la v2.
+- Discrepancia entre los parámetros reportados por el Hub (1.543.714.304) y el tamaño del modelo base declarado (7B): debe verificarse qué pesos contiene realmente cada artefacto antes de usarlo en producción.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre obras derivadas y sobre el uso en red; puede ser incompatible con despliegues comerciales propietarios.
+- Riesgo de alucinación en código cuántico no verificado por oráculo: los propios resultados del autor muestran regresiones en tareas retenidas, por lo que se recomienda validación automática (tests, kernels Lean, oráculos).
+- Idiomas soportados no documentados explícitamente.
+- Longitud de contexto no documentada; no se debe asumir la del modelo base sin comprobarla.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de usuarios muy limitado y poca validación externa.
+- Los resultados de benchmarks son internos del autor (bucle propio, corpus minado de 133 pares) y no están contrastados con evaluaciones independientes.
+- El entrenamiento se realizó con restricciones estrictas de VRAM (mínimo 4.300 MiB libres), lo que puede limitar el tamaño de lote y la calidad del ajuste.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/callensxavier/jepa-quantumlm-v1
 - Repositorio GitHub HiveMind: https://github.com/xaviercallens/HiveMind
-- Dataset de benchmark: https://huggingface.co/datasets/callensxavier/jepa-quantumlm-benchmark-v1
+- DOI Zenodo v2.1.0: https://doi.org/10.5281/zenodo.25317082
+- PR #5 en `triangular-universal-optimality-lean`: https://github.com/xaviercallens/triangular-universal-optimality-lean/pull/5
+- PR #1149 en HiveMind: https://github.com/xaviercallens/HiveMind/pull/1149
+- PR #94 en `rusty-SUNDIALS`: https://github.com/xaviercallens/rusty-SUNDIALS/pull/94
+- PR #106 en `SocrateAI-Scientific-Agora-K3-DarkMatter`: https://github.com/xaviercallens/SocrateAI-Scientific-Agora-K3-DarkMatter/pull/106
+- PR #4 en `SocrateAI-Scientific-Genetic`: https://github.com/xaviercallens/SocrateAI-Scientific-Genetic/pull/4
+- Dataset de benchmarks: `callensxavier/jepa-quantumlm-benchmark-v1` (Hugging Face)
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Dataset Qiskit HumanEval: https://huggingface.co/datasets/Qiskit/qiskit_humaneval
-- Dataset Qiskit HumanEval Hard: https://huggingface.co/datasets/Qiskit/qiskit_humaneval_hard
-- Dataset SocrateAI Scientific Quantum Computing: https://huggingface.co/datasets/SocrateAI-Scientific-QuantumComputing
-- Dataset triangular-universal-optimality-lean: https://huggingface.co/datasets/triangular-universal-optimality-lean

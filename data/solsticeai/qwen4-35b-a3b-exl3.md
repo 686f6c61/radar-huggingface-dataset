@@ -2,91 +2,120 @@
 
 ## Resumen
 
-SolsticeAI/Qwen4-35B-A3B-EXL3 es una cuantización EXL3 del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario SolsticeAI. Se trata de un artefacto derivado, no de un modelo entrenado desde cero: el repositorio contiene pesos cuantizados en formato EXL3 generados con exllamav3 v1.7.0, pensados para su uso con el motor de inferencia ExLlamaV3. El pipeline declarado es image-text-to-text, lo que indica que el modelo base es multimodal, aunque la model card no aporta detalles sobre arquitectura, número de parámetros ni contexto.
+SolsticeAI/Qwen4-35B-A3B-EXL3 es un repositorio de cuantizaciones EXL3 (formato de exllamav3) del modelo Qwen/Qwen4-35B-A3B, un modelo multimodal de tipo imagen-texto-a-texto con arquitectura Mixture of Experts (35B parametros totales, 3B activos). El autor, SolsticeAI, publica distintas anchuras de bits (2.5, 3.0, 3.5, 4.0, 5.0 y 6.0 bpw) generadas con exllamav3 v1.7.0, cada una verificada en completitud y evaluada con perplejidad sobre WikiText-2 antes de subirse.
 
-El repositorio se encuentra en estado de trabajo en curso (etiqueta wip): en el momento de la publicación solo la carpeta de 4.0 bits por peso (4.0bpw) figura como añadida, mientras que el resto de bitrates planificados (2.5, 3.0, 3.5, 5.0 y 6.0 bpw) están en cola o en construcción. El tamaño total del repositorio es de 41.4 GB. La licencia declarada es Apache 2.0, heredada del modelo base.
+El interes practico de este repositorio es que ofrece versiones cuantizadas de un modelo MoE multimodal de 35B que pueden ejecutarse en GPU de consumo o en configuraciones de servidor con menos VRAM que el modelo original en BF16. Ademas, el autor publica un barrido de anchuras de bits de la tabla de embeddings n-gram (de 8 a 2 bits) que permite reducir el peso del repositorio de 20,80 GB a 5,44 GB con un impacto medido en perplejidad y divergencia KL frente a BF16.
 
-La relevancia de esta ficha es limitada y fundamentalmente práctica: sirve para quien necesite desplegar el modelo Qwen4-35B-A3B en hardware con memoria restringida mediante cuantización EXL3. No obstante, la ausencia de documentación técnica en la model card y el estado incompleto de las builds obligan a tratar cualquier dato de rendimiento como no verificado.
+El repositorio esta marcado como work in progress (etiqueta `wip`) y su tamano total es de 197,1 GB, ya que agrupa todas las anchuras de bits y las tablas n-gram alternativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; detalles no publicados en la model card) |
-| Parametros totales | no disponible (el nombre sugiere 35B totales, sin confirmacion oficial) |
-| Parametros activos | no disponible (el sufijo A3B sugiere arquitectura MoE con ~3B activos, sin confirmacion oficial) |
+| Arquitectura | Mixture of Experts (MoE) sobre transformer, multimodal imagen-texto-a-texto (segun pipeline_tag y nombre del modelo base) |
+| Parametros totales | 35B (segun nombre del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (segun nombre del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 2.5, 3.0, 3.5, 4.0, 5.0 y 6.0 bpw (solo 4.0bpw publicado; el resto en construccion o en cola) |
+| Tipos de cuantizacion | EXL3 (exllamav3) a 2.5, 3.0, 3.5, 4.0, 5.0 y 6.0 bpw; tabla n-gram en 8, 6, 5, 4, 3 y 2 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato EXL3 (exllamav3) |
+| Formato de pesos | safetensors (EXL3, compatible con exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-No hay información en la model card sobre la arquitectura del modelo base Qwen/Qwen4-35B-A3B: no se detallan el tipo de transformer, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO. El pipeline image-text-to-text sugiere un modelo multimodal con entrada de imagen y texto, pero no se especifica el codificador visual ni el mecanismo de fusión.
+El modelo base Qwen/Qwen4-35B-A3B es un modelo Mixture of Experts con 35B parametros totales y 3B activos por token, con capacidad multimodal de entrada imagen-texto y salida texto (pipeline `image-text-to-text`). La model card del repositorio cuantizado no detalla la arquitectura interna del modelo base, los datos de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion corresponde a la model card del modelo original, no incluida en la informacion proporcionada.
 
-Lo único documentado es el proceso de cuantización: los pesos se convierten con exllamav3 v1.7.0 usando la opción `-hq`, se someten a una comprobación de completitud y a una prueba de perplejidad antes de la subida. Los scripts de reproducción están en la carpeta `reproduce/` del repositorio y el progreso en vivo en `reproduce/live/PROGRESS.md`. La build de 4.0bpw se generó el 2026-12-05, pero su comprobación de completitud y la repetición de la prueba de perplejidad estaban pendientes en el momento de la publicación.
+La innovacion tecnica de este repositorio es la cuantizacion EXL3 con exllamav3 v1.7.0, que incluye una tabla de embeddings n-gram hasheada (bigramas y trigramas leidos en la capa 2). El autor realiza un barrido de anchuras de bits de esa tabla (K8 a K2) manteniendo el resto de pesos sin cambios. Los resultados muestran que K >= 4 anade como maximo +0,0024 de divergencia KL frente a BF16 respecto a la tabla K8 original, mientras que K3 (+0,0052) y K2 (+0,0184) degradan mas de lo que compensa el ahorro. La perplejidad en WikiText-2 se mantiene dentro del error para K >= 4.
 
 ## Capacidades
 
-- Generación de texto y, presumiblemente, comprensión de imágenes al tratarse de un modelo image-text-to-text, aunque la model card no detalla las capacidades concretas.
-- Razonamiento, código y matemáticas: no confirmado en la documentación disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (los idiomas no figuran en los metadatos).
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto y razonamiento multimodal: el pipeline declarado es `image-text-to-text`, por lo que el modelo acepta imagenes y texto como entrada y genera texto.
+- Procesamiento de imagenes: al derivar de un modelo con pipeline imagen-texto-a-texto, se espera soporte de comprension visual, aunque la model card no detalla tareas concretas.
+- Razonamiento y generacion de codigo: no verificable con los datos disponibles; no se han publicado benchmarks de codigo ni de razonamiento en este repositorio.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el campo de idiomas no esta informado.
+- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
+- Ejecucion eficiente en GPU de consumo: gracias a la cuantizacion EXL3 a partir de 2,5 bpw, el modelo puede cargarse en GPUs con menos VRAM que el BF16 original.
 
 ## Casos de uso
 
-- Despliegue en hardware con memoria limitada: la cuantización EXL3 a 4.0bpw permite cargar un modelo de gran tamaño en GPUs con menos VRAM que la versión en precisión completa, usando ExLlamaV3 como motor de inferencia.
-- Inferencia de baja latencia en una sola GPU: ExLlamaV3 está optimizado para decodificación rápida en GPUs consumer de gama alta, lo que encaja con escenarios de generación interactiva.
-- Evaluación comparativa de bitrates: las distintas carpetas planificadas (2.5 a 6.0 bpw) permiten medir el compromiso entre calidad y memoria para un mismo modelo base.
-- Prototipado de aplicaciones multimodales: el pipeline image-text-to-text sugiere uso en tareas que combinan imagen y texto, aunque la falta de documentación obliga a validar el comportamiento empíricamente.
-- Reproducción de builds: los scripts en `reproduce/` permiten regenerar las cuantizaciones con la misma versión de exllamav3, útil para auditar la calidad del artefacto.
-- Investigación sobre cuantización: sirve como caso de estudio de cuantización EXL3 con `-hq` y verificación de perplejidad sobre un modelo multimodal de gran tamaño.
+- Asistente multimodal local en estacion de trabajo: con la cuantizacion de 2,5 bpw (34,95 GB) o 3,0 bpw (37,14 GB), el modelo puede ejecutarse en una GPU de 48 GB o en dos GPUs de 24 GB, permitiendo consultas sobre imagenes y texto sin depender de la nube.
+- Analisis de documentos con imagenes: el pipeline imagen-texto-a-texto permite extraer informacion de capturas, diagramas o documentos escaneados combinados con preguntas en texto, usando la cuantizacion de 4,0 bpw (41,43 GB con tabla K8, 31,19 GB con tabla K4) para mayor fidelidad.
+- Servicio de inferencia con exllamav3: el formato EXL3 esta disenado para el motor exllamav3, por lo que el modelo puede desplegarse como servidor de inferencia con batching y atencion optimizada en GPUs Ampere o superiores.
+- Reduccion de huella en disco y VRAM con tabla n-gram de baja precision: para entornos con almacenamiento limitado, sustituir la tabla K8 (20,80 GB) por K4 (10,56 GB) reduce el peso total del 4,0 bpw de 41,43 GB a 31,19 GB con un aumento de KLD de solo +0,0024 frente a BF16.
+- Evaluacion comparativa de cuantizaciones: investigadores interesados en el impacto de la cuantizacion EXL3 sobre modelos MoE pueden usar las distintas anchuras publicadas (2,5 a 6,0 bpw) y las tablas K2 a K8 para estudiar la relacion entre bits y perplejidad.
+- Prototipado de aplicaciones de vision-lenguaje: desarrolladores que necesiten probar pipelines de imagen-texto con un modelo de 35B MoE pueden usar la version de 3,0 bpw con tabla K5 (29,55 GB) como compromiso entre calidad y requisitos de memoria.
+- Investigacion sobre tablas n-gram hasheadas: el barrido publicado permite reproducir el efecto de la precision de la tabla n-gram en la perplejidad de WikiText-2 y en la divergencia KL frente a BF16, con scripts en `reproduce/`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos publicados en la informacion disponible son de perplejidad en WikiText-2 y divergencia KL frente a BF16 para las distintas anchuras de bits y tablas n-gram. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+
+Perplejidad por anchura de bits (tabla n-gram K8 por defecto):
+
+| Anchura | Perplejidad WikiText-2 | Tamano (GB) |
+|---|---|---|
+| 2.5 bpw | 7,6051 ± 0,0535 | 34,95 |
+| 3.0 bpw | 7,5280 ± 0,0530 | 37,14 |
+| 3.5 bpw | 7,5310 ± 0,0530 | 39,16 |
+| 4.0 bpw | 7,5126 ± 0,0528 | no disponible en la tabla de anchuras |
+| 5.0 bpw | 7,5097 ± 0,0528 | 45,55 |
+| 6.0 bpw | 7,5039 ± 0,0528 | 49,76 |
+
+Barrido de la tabla n-gram (KLD y top-1 frente a BF16):
+
+| Pesos | Tabla | Total GB | PPL ± err | KLD vs BF16 | Top-1 vs BF16 |
+|---|---|---|---|---|---|
+| 4.0bpw | K8 (stock) | 41,43 | 7,5126 ± 0,05282 | 0,0399 | 0,9195 |
+| 4.0bpw | K4 | 31,19 | 7,5103 ± 0,05275 | 0,0423 | 0,9174 |
+| 3.0bpw | K8 (stock) | 37,23 | 7,5280 ± 0,05303 | 0,0860 | 0,8838 |
+| 3.0bpw | K6 | 32,11 | 7,5292 ± 0,05306 | 0,0863 | 0,8835 |
+| 3.0bpw | K5 | 29,55 | 7,5330 ± 0,05311 | 0,0863 | 0,8831 |
+| 3.0bpw | K4 | 26,99 | 7,5300 ± 0,05304 | 0,0872 | 0,8832 |
+| 3.0bpw | K3 | 24,43 | 7,5443 ± 0,05320 | 0,0912 | 0,8806 |
+| 3.0bpw | K2 | 21,87 | 7,5713 ± 0,05336 | 0,1044 | 0,8752 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, el repositorio completo ocupa 41.4 GB y la build de 4.0bpw es la única publicada; el requisito real de VRAM depende del bitrate elegido y del contexto, y no está documentado.
-- GPU recomendadas: no disponible. ExLlamaV3 está orientado a GPUs NVIDIA, pero la model card no especifica modelos concretos.
-- ¿Cabe en GPU consumer?: no confirmado. El tamaño del repositorio sugiere que la build de 4.0bpw podría requerir GPUs de gama alta con 24 GB o más, pero es una estimación no verificada.
-- Opciones de despliegue: ExLlamaV3 (exllamav3 v1.7.0) es el motor previsto por el formato EXL3. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero de pesos mas overhead de contexto y cache KV. Para 2,5 bpw (34,95 GB) se necesitan al menos 36-40 GB de VRAM; para 3,0 bpw (37,14 GB) al menos 38-42 GB; para 4,0 bpw (41,43 GB con K8, 31,19 GB con K4) al menos 33-45 GB segun la tabla elegida; para 6,0 bpw (49,76 GB) al menos 52 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB, RTX 6000 Ada (48 GB) para las anchuras bajas con tabla reducida; configuraciones multi-GPU de 2x24 GB para 2,5-3,0 bpw.
+- Cabe en GPU de consumo: si, en GPUs de 24 GB solo con tensor parallelism o descarga parcial; en GPUs de 48 GB (RTX 6000 Ada, A6000) caben las anchuras de 2,5 a 4,0 bpw con tabla K4.
+- Opciones de despliegue: exllamav3 (formato nativo EXL3). No se mencionan otros motores compatibles (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SolsticeAI/Qwen4-35B-A3B-EXL3 | no disponible (nombre sugiere 35B) | no disponible | Apache 2.0 | EXL3 (safetensors) | WIP, solo 4.0bpw |
-| Qwen/Qwen4-35B-A3B (base) | no disponible (nombre sugiere 35B) | no disponible | Apache 2.0 | safetensors | Modelo original |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | Apache 2.0 | no disponible | no disponible |
+| Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | Referencia BF16 del cuantizado | Apache 2.0 | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| SolsticeAI/Qwen4-35B-A3B-EXL3 (este) | 35B totales / 3B activos | no disponible | PPL WikiText-2 7,50-7,61 segun anchura | Apache 2.0 | Hugging Face, WIP |
+| Otras cuantizaciones de Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 (heredada) | no disponible en la informacion |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada.
+No se dispone de datos de benchmarks de modelos alternativos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado de trabajo en curso: solo la build de 4.0bpw está publicada, y su comprobación de completitud y la repetición de la prueba de perplejidad estaban pendientes. No debe usarse en producción sin validación previa.
-- Ausencia de documentación técnica: la model card no detalla arquitectura, contexto, idiomas ni capacidades, lo que impide evaluar su idoneidad para tareas concretas.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no cuantificado para este artefacto.
-- Sesgos: no documentados. Al ser una cuantización, hereda los sesgos del modelo base, que tampoco se describen.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen/Qwen4-35B-A3B, ya que el artefacto derivado no puede otorgar más permisos que el original.
-- Dependencia de herramienta: el formato EXL3 requiere ExLlamaV3 v1.7.0 o compatible; no es portable a otros motores sin reconversión.
-- Idiomas: no disponibles, por lo que no se puede garantizar soporte del castellano ni de otras lenguas.
-- Trazabilidad limitada: el autor es un usuario individual (SolsticeAI) sin historial de descargas ni likes en este repositorio, lo que reduce la señal de calidad.
+- El repositorio esta marcado como work in progress (`wip`); el autor indica que las builds siguen ejecutandose y que los pesos llegan por subcarpetas, aunque en la model card todas las anchuras listadas aparecen como "ready".
+- Los benchmarks publicados se limitan a perplejidad en WikiText-2 y divergencia KL frente a BF16; no se han evaluado calidad de codigo ni de razonamiento.
+- Las tablas n-gram K6, K5, K3 y K2 solo se midieron sobre los pesos de 3,0 bpw, y K4 sobre 3,0 y 4,0 bpw; no se han probado en 2,5, 3,5, 5,0 ni 6,0 bpw.
+- Las tablas K3 y K2 degradan la divergencia KL de forma notable (+0,0052 y +0,0184 respectivamente) y el autor no las recomienda.
+- La tabla n-gram usa un formato con un solo K por tabla, por lo que no se soportan bits mixtos por orden (por ejemplo, bigrama a 4 bits y trigrama a 3 bits).
+- `util/convert_ngram.py` no es utilizable para Qwen4 porque asume filas de 160 elementos y Qwen4 usa filas de 128.
+- El campo de idiomas no esta informado, por lo que no se puede garantizar cobertura multilingue.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; son caracteristicas del modelo base, no documentadas aqui.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- El tamano total del repositorio (197,1 GB) incluye todas las anchuras y tablas; descargar el repositorio completo no es necesario si solo se quiere una anchura concreta, para lo que existen repositorios independientes por anchura.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3
+- Repositorio principal: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3
+- Repositorios por anchura:
+  - https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3-2.5bpw
+  - https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3-3.0bpw
+  - https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3-3.5bpw
+  - https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3-4.0bpw
+  - https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3-5.0bpw
+  - https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3-6.0bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Carpeta 4.0bpw: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3/tree/main/4.0bpw
-- Scripts de reproducción: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3/tree/main/reproduce
-- Progreso en vivo: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-EXL3/blob/main/reproduce/live/PROGRESS.md
-- exllamav3 (GitHub): https://github.com/turboderp-org/exllamav3
-- X: https://x.com/TheSolsticeAI
-- Discord: https://discord.gg/rhE9zdKyE4
-- GitHub del autor: https://github.com/Solstice-Labs
-- Web del autor: https://solsticeai.ml
+- Herramienta de cuantizacion exllamav3: https://github.com/turboderp-org/exllamav3

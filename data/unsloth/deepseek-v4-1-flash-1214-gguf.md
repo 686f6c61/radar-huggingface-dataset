@@ -2,55 +2,55 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214 es la tercera iteración de la familia Flash de DeepSeek, un modelo multimodal de tipo image-text-to-text publicado por DeepSeek-AI en diciembre de 2026. Se presenta como una revisión de DeepSeek-V4.1-Flash-1017 que corrige limitaciones de las versiones anteriores, con mejoras sustanciales en tareas de agente de código y razonamiento matemático de nivel investigador. El repositorio analizado es una conversión a GGUF realizada por Unsloth, pensada para ejecución local y entrenamiento con su toolkit.
+DeepSeek-V4.1-Flash-1214 es un modelo multimodal (image-text-to-text) desarrollado por DeepSeek AI y distribuido en formato GGUF por Unsloth. Se trata de una actualización del modelo DeepSeek-V4.1-Flash-1017 que corrige limitaciones de versiones anteriores y mejora de forma notable el rendimiento en tareas de agentes de código y razonamiento de largo horizonte. Según la model card, alcanza un rendimiento global comparable al de modelos open source varias veces más grandes, aunque sigue por detrás de los principales modelos propietarios.
 
-La model card declara un contexto de 1M tokens y una ventana de generación recomendada de al menos 256K tokens, lo que sitúa al modelo en la categoría de contexto ultralargo. La cita bibliográfica asociada al modelo ("Pushing the Limits of KV Cache Compression") sugiere que la innovación central reside en técnicas agresivas de compresión de la caché KV, coherente con la gestión de un millón de tokens de contexto. El modelo se distribuye bajo licencia MIT.
+El modelo cuenta con 748.494.643.824 parámetros en los pesos completos (aproximadamente 748.500 millones), lo que lo sitúa en la categoría de modelos de gran escala. El repositorio GGUF ocupa 4957,2 GB, lo que refleja la magnitud del modelo y la cantidad de cuantizaciones incluidas. La licencia es MIT, lo que facilita su uso comercial y su integración en productos.
 
-La relevancia de esta ficha radica en dos factores: por un lado, el rendimiento declarado en benchmarks de agente de código (Terminal-Bench 4.1, SWE-sweep, OSWorld) frente a modelos propietarios como GPT 6.2 Sol o Claude Opus 5.5; por otro, la disponibilidad inmediata de cuantizaciones GGUF de Unsloth, que facilitan el despliegue en hardware de consumo. No obstante, el repositorio está marcado explícitamente como "work in progress" en el momento de su publicación.
+La relevancia actual del modelo radica en su enfoque en agentes de código y tareas de largo horizonte, con mejoras específicas en el uso de tool calling paralelo para reducir el número de rondas de llamadas a herramientas y el tiempo de finalización de tareas. Además, incorpora capacidades multimodales (procesamiento de imágenes intercaladas) y un modo de razonamiento con etiquetas think y esfuerzo numérico configurable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; la model card menciona componentes MoE y engram) |
+| Parametros totales | 748.494.643.824 (aproximadamente 748,5 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (context_window recomendado) |
-| Tipos de cuantizacion | GGUF; UD-Q4_K_XL (Q8_0 lossless) y UD-Q8_K_XL (lossless) anunciadas como primeras subidas |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con cuantizaciones dinámicas de Unsloth (Dynamic 3.0); se mencionan 1-bit, 3-bit, Q8_0 y UD-Q8_K_XL (MXFP8) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repositorio Unsloth); pesos originales en el repo base deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo base está en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna en la documentación proporcionada. La model card no especifica si se trata de un transformer denso, un MoE o una arquitectura híbrida, ni el número de parámetros totales o activos. El pipeline declarado es image-text-to-text, lo que confirma capacidades multimodales de entrada (imagen y texto). La cita del modelo, "Pushing the Limits of KV Cache Compression", apunta a que el trabajo técnico principal se centra en la compresión de la caché KV para sostener ventanas de 1M tokens con coste de memoria y latencia controlados.
+La información disponible no detalla la arquitectura completa del modelo. La model card menciona explícitamente componentes de tipo MoE (Mixture of Experts) y "engram", y Unsloth ofrece "automatic MoE and engram offloading" en su aplicación de escritorio, lo que confirma que el modelo emplea una arquitectura MoE con algún componente denominado engram. No se especifican el número de expertos, los parámetros activos por token, la longitud de contexto ni los detalles del dataset de entrenamiento (número de tokens, composición, uso de RLHF o DPO).
 
-En cuanto al entrenamiento, la model card no detalla el volumen de tokens, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Sí se menciona que la versión 1214 corrige limitaciones de 1017 y que mantiene una longitud de salida total comparable mientras usa llamada paralela a herramientas (parallel tool calling) para reducir rondas de ida y vuelta, lo que acorta el tiempo de finalización de tareas de extremo a extremo. Se incluye una implementación de referencia en Python para la codificación de prompts (encoding.py) que cubre conversaciones multi-turno, tool calling, modo thinking, esfuerzo de razonamiento numérico, mensajes de sistema en mitad de la conversación e imágenes intercaladas, además de una librería en Rust con bindings de Python (deepseek-recipe).
+Sí se documentan innovaciones relevantes en el plano de la inferencia y el uso agéntico: el modelo incorpora tool calling paralelo para reducir las rondas de llamadas a herramientas y el tiempo de espera, y la model card destaca una mejora sustancial en la frontera de Pareto entre rendimiento y tiempo real (wall-clock time) en tareas de código (DeepSWE v1.1) y de largo horizonte (Terminal-Bench 4.1). También se incluye una carpeta `encoding` con una implementación de referencia en Python y un chat template en formato Jinja que cubre conversaciones multi-turno, tool calling, modo de razonamiento (thinking mode), esfuerzo de razonamiento numérico, mensajes de sistema intercalados en mitad de la conversación y contenido de imagen intercalado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: acepta entradas de imagen y texto (pipeline image-text-to-text).
-- Razonamiento matemático de nivel investigador: evaluado en THU-ResearchMath, un benchmark privado de la Universidad de Tsinghua con 65 problemas de nivel de investigación.
-- Agente de código: evaluado con el harness de Claude Code en Terminal-Bench 4.1, SWE-sweep y Terminal-Bench Science 0.1.
-- Uso de ordenador y automatización de escritorio: evaluado en OSWorld V2.1.
-- Tool calling y llamada paralela a herramientas: la model card destaca el parallel tool calling como mecanismo para reducir rondas de llamada y latencia total.
-- Modo thinking con esfuerzo de razonamiento numérico configurable, según la implementación de referencia del codificador de prompts.
-- Soporte de mensajes de sistema en mitad de la conversación e imágenes intercaladas en el historial.
+- Generación de texto y razonamiento avanzado, con modo de razonamiento (etiquetas think) y esfuerzo de razonamiento numérico configurable.
+- Capacidades multimodales: procesamiento de imagen y texto (pipeline image-text-to-text), con soporte de contenido de imagen intercalado en las conversaciones.
+- Generación de código y tareas de agentes de código, evaluado con el harness de Claude Code en benchmarks como Terminal-Bench 4.1 y SWE-sweep.
+- Soporte de tool calling y function calling, incluyendo tool calling paralelo para reducir rondas de llamadas.
+- Soporte de agentes y razonamiento multi-paso de largo horizonte (evaluado en Terminal-Bench 4.1 y OSWorld V2.1).
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de mensajes de sistema intercalados en mitad de la conversación.
+- Compatible con endpoints (tag `endpoints_compatible`) y con el ecosistema transformers.
 
 ## Casos de uso
 
-- Agente de código autónomo en CI/CD: el modelo puede ejecutar tareas de reparación de bugs y modificación de repositorios (evaluado en SWE-sweep y Terminal-Bench 4.1) integrándose en pipelines que invocan herramientas de shell y edición de ficheros; el parallel tool calling reduce el número de rondas y el tiempo de pared por tarea.
-- Automatización de escritorio y RPA: con un rendimiento declarado de 83,3 en OSWorld V2.1, es adecuado para agentes que operan interfaces gráficas, rellenan formularios o navegan aplicaciones de escritorio.
-- Asistencia a investigación matemática: los 65 problemas de THU-ResearchMath y su puntuación de 65,7 lo sitúan como herramienta de apoyo en derivaciones y comprobación de razonamientos de nivel avanzado, con modo thinking para cadenas largas.
-- Análisis de documentos largos con imágenes: la ventana de 1M tokens y la entrada multimodal permiten procesar informes extensos con figuras intercaladas en una sola pasada, sin trocear el contexto.
-- Agente de terminal de horizonte largo: Terminal-Bench 4.1 (61,1) y Terminal-Bench Science 0.1 (46,5) reflejan capacidad para tareas de múltiples pasos con ejecución de comandos y corrección de errores.
-- Despliegue local con privacidad de datos: las cuantizaciones GGUF de Unsloth (UD-Q4_K_XL y UD-Q8_K_XL) permiten ejecutar el modelo en infraestructura propia sin enviar datos a terceros, relevante para entornos con requisitos de confidencialidad.
-- Codificación de prompts en producción: la librería deepseek-recipe (Rust con bindings de Python) convierte peticiones de las APIs Chat Completions y Responses al formato Conversation del modelo, útil para construir gateways compatibles con OpenAI.
+- Agentes de código autónomos: el modelo puede ejecutar tareas de programación de largo horizonte (resolución de incidencias, refactorizaciones, pruebas) integrándose en harnesses como Claude Code; su tool calling paralelo reduce el número de rondas de herramientas y el tiempo total de finalización de la tarea.
+- Automatización de terminal y operaciones: con resultados de 61,1 en Terminal-Bench 4.1, es adecuado para agentes que operan en entornos de línea de comandos, scripts de despliegue y tareas de administración de sistemas.
+- Investigación matemática asistida: con 65,7 en THU-ResearchMath (benchmark de 65 problemas de matemáticas de nivel investigación), puede emplearse como asistente en razonamiento matemático avanzado y verificación de demostraciones.
+- Automatización de escritorio y flujos GUI: con 83,3 en OSWorld V2.1, puede usarse en agentes que interactúan con interfaces gráficas para automatizar tareas de escritorio.
+- Análisis de documentos con imágenes: al ser un modelo image-text-to-text con soporte de imagen intercalada, puede procesar capturas, diagramas o documentos escaneados dentro de conversaciones multi-turno.
+- Asistentes conversacionales con herramientas: su soporte de tool calling, mensajes de sistema intercalados y chat template Jinja lo hace adecuado para asistentes que consultan APIs o bases de datos durante la conversación.
+- Despliegue local en hardware de gama alta: las cuantizaciones GGUF de Unsloth permiten ejecutar el modelo en equipos con 64 GB o más de RAM (versiones de 1 bit) o 128 GB (3 bit), lo que facilita prototipado y uso en estaciones de trabajo potentes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card (evaluación de agente de código con el harness de Claude Code):
+La model card publica los siguientes resultados comparativos:
 
 | Benchmark | DS-V4.1-Flash-1214 | DS-V4.1-Flash-1017 | Minimax M4 | Kimi K3.1 Pro | GPT 6.2 Sol | Claude Opus 5.5 |
 |---|---|---|---|---|---|---|
@@ -60,55 +60,52 @@ Resultados declarados en la model card (evaluación de agente de código con el 
 | OSWorld V2.1 | 83,3 | 74,9 | 80,0 | 79,6 | 75,5 | 87,2 |
 | THU-ResearchMath | 65,7 | 42,7 | 44,3 | 53,9 | 86,2 | 81,3 |
 
-La model card indica que el modelo alcanza un rendimiento global a la par de modelos open source varias veces más grandes, aunque por detrás de los principales modelos propietarios. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+Notas de la model card: los benchmarks de agentes de código se evalúan con el harness de Claude Code; THU-ResearchMath es un benchmark privado de la Universidad de Tsinghua con 65 problemas de matemáticas de nivel investigación. La model card indica que el modelo mantiene una longitud de salida comparable a la versión 1017 mientras reduce sustancialmente las rondas de llamadas a herramientas y el tiempo de finalización de tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; depende del número de parámetros, que la model card no declara. Las cuantizaciones anunciadas son UD-Q4_K_XL (con pérdida Q8_0) y UD-Q8_K_XL (lossless), lo que sugiere que existirán variantes de 4 y 8 bits.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Viabilidad en GPU de consumo: no confirmada; la existencia de GGUF de Unsloth apunta a que se podrá ejecutar en hardware de consumo, pero sin el recuento de parámetros no puede estimarse el tamaño en VRAM.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; el repositorio base usa transformers y la model card remite a la carpeta `inference` para conversión de pesos e inferencia local. No se mencionan vLLM ni TGI.
-- Latencia y throughput: no disponibles. La model card destaca una mejora sustancial en la frontera de Pareto rendimiento-tiempo de pared en DeepSWE v1.1 y Terminal-Bench 4.1 respecto a 1017, pero sin cifras absolutas.
-- Parámetros de muestreo recomendados: temperature 1.0, top_p 1.0, max_tokens ≥ 256K.
+- VRAM/RAM estimada: según la model card, se necesita un dispositivo con 64 GB o más de RAM para la cuantización más pequeña de 1 bit; 128 GB para la de 3 bit; y 192 GB para precisión completa.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible. Dado el tamaño del modelo (aproximadamente 748,5 mil millones de parámetros), se requiere hardware de gama alta o el uso de offloading de MoE y engram.
+- ¿Cabe en GPU de consumo? No en su totalidad; las cuantizaciones pequeñas dependen de RAM del sistema y de offloading, no de VRAM de una GPU de consumo.
+- Opciones de despliegue: llama.cpp (Q8_0 carga en llama.cpp mainline), Unsloth (UD-Q8_K_XL usa MXFP8 y solo carga en Unsloth), Unsloth Desktop (con offloading automático de MoE y engram y hasta 3x más velocidad de inferencia frente a otros repos de ngram/CPU/VRAM), y endpoints compatibles.
+- Latencia y throughput: no se proporcionan cifras concretas; la model card menciona mejoras en la frontera de Pareto rendimiento-tiempo real y hasta 3x más velocidad de inferencia con Unsloth frente a otros repositorios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Contexto | Licencia | Terminal-Bench 4.1 | OSWorld V2.1 | THU-ResearchMath | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 | 1M tokens | MIT | 61,1 | 83,3 | 65,7 | Pesos abiertos (HF) y GGUF de Unsloth |
-| Minimax M4 | no disponible | no disponible | 56,6 | 80,0 | 44,3 | no disponible |
-| Kimi K3.1 Pro | no disponible | no disponible | 68,2 | 79,6 | 53,9 | no disponible |
-| GPT 6.2 Sol | no disponible | propietaria | 61,5 | 75,5 | 86,2 | solo API |
-| Claude Opus 5.5 | no disponible | propietaria | 66,4 | 87,2 | 81,3 | solo API |
+| Modelo | Parámetros | Contexto | Rendimiento (Terminal-Bench 4.1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214 | 748,5 mil millones (pesos completos) | no disponible | 61,1 | MIT | GGUF en Hugging Face (unsloth) |
+| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | 39,2 | no disponible | Hugging Face (deepseek-ai) |
+| Minimax M4 | no disponible | no disponible | 56,6 | no disponible | no disponible |
+| Kimi K3.1 Pro | no disponible | no disponible | 68,2 | no disponible | no disponible |
+| GPT 6.2 Sol | no disponible | no disponible | 61,5 | propietaria | no disponible |
+| Claude Opus 5.5 | no disponible | no disponible | 66,4 | propietaria | no disponible |
 
-Los datos de contexto y licencia de los modelos comparados no aparecen en la información proporcionada. En parámetros totales no es posible comparar al no declararse el tamaño de DeepSeek-V4.1-Flash-1214.
+Los datos de parámetros, contexto y licencia de los modelos comparables no están disponibles en la información proporcionada; la comparativa se limita a los resultados de benchmarks publicados en la model card.
 
 ## Limitaciones y advertencias
 
-- Repositorio en estado "work in progress": en el momento de la publicación solo se anuncian las cuantizaciones UD-Q4_K_XL y UD-Q8_K_XL; el resto está pendiente de subida.
-- Sin datos de parámetros ni arquitectura: imposible estimar requisitos de VRAM, throughput o coste de despliegue a partir de la documentación disponible.
-- Idiomas soportados no declarados: no puede confirmarse el rendimiento en castellano ni en otras lenguas distintas del inglés.
-- Alucinación: no se documentan tasas ni mitigaciones específicas; como en cualquier modelo generativo, debe validarse la salida en producción.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la información proporcionada.
-- Contexto de 1M tokens: aunque se declara soportado, la model card no detalla la degradación de rendimiento en longitudes cercanas al máximo ni el coste de memoria de la caché KV comprimida.
-- Benchmarks de agente de código medidos con el harness de Claude Code: los resultados pueden no ser directamente comparables con evaluaciones realizadas con otros harness.
-- THU-ResearchMath es un benchmark privado de la Universidad de Tsinghua: la reproducibilidad externa de esa métrica es limitada.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar las condiciones del repositorio base de DeepSeek y de los pesos originales, ya que la ficha solo confirma la licencia del repositorio Unsloth y de la model card.
-- El modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214; esta conversión GGUF puede introducir diferencias de calidad respecto a los pesos originales, especialmente en la variante UD-Q4_K_XL con pérdida.
+- La model card reconoce que el modelo sigue por detrás de los principales modelos propietarios en rendimiento global.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se documenta de forma específica; como todo modelo de lenguaje de gran escala, existe riesgo en tareas abiertas.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles en la información proporcionada.
+- Restricciones de licencia: la licencia es MIT, lo que permite uso comercial; no obstante, el modelo base y los componentes de terceros podrían tener condiciones adicionales no detalladas.
+- Caveats para producción: el modelo requiere hardware de gran capacidad (64 GB de RAM mínimo para 1 bit, 192 GB para precisión completa); la cuantización UD-Q8_K_XL usa MXFP8 y solo carga en Unsloth, no en llama.cpp mainline; el despliegue en producción puede requerir offloading de MoE y engram.
+- El repositorio GGUF ocupa 4957,2 GB, lo que implica requisitos de almacenamiento considerables para descargar todas las cuantizaciones.
 
 ## Enlaces
 
-- Repositorio GGUF de Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
+- Repositorio Hugging Face: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Versión anterior del modelo: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Repositorio GGUF de la versión anterior: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
-- DeepSeek (web oficial): https://www.deepseek.com/
+- Versión anterior: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Versión original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Guía de Unsloth para ejecutar el modelo: https://unsloth.ai/docs/models/deepseek-v4.1-flash
+- Benchmarks de cuantización dinámica Unsloth 3.0: https://unsloth.ai/docs/basics/unsloth-dynamic-v3.0-gguf
+- Unsloth Desktop: https://unsloth.ai/docs/desktop
+- Repositorio GitHub de Unsloth: https://github.com/unslothai/unsloth/
+- Discord de Unsloth: https://discord.gg/unsloth
+- Página principal de Unsloth: https://unsloth.ai/
+- Organización DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
 - Chat de DeepSeek: https://chat.deepseek.com/
-- Organización DeepSeek en Hugging Face: https://huggingface.co/deepseek-ai
-- Twitter/X de DeepSeek: https://twitter.com/deepseek_ai
-- Librería deepseek-recipe: https://github.com/deepseek-ai/deepseek-recipe
-- Unsloth (web): https://unsloth.ai/
-- Unsloth (GitHub): https://github.com/unslothai/unsloth
-- Unsloth (PyPI): https://pypi.org/project/unsloth/
-- Documentación de Unsloth Desktop: https://unsloth.ai/docs/desktop
-- Releases de Unsloth: https://github.com/unslothai/unsloth/releases
+- Web de DeepSeek: https://www.deepseek.com/
+- Twitter de DeepSeek: https://twitter.com/deepseek_ai

@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Megazeka-Dikte v1.4 es un modelo de lenguaje especializado en el post-procesamiento de dictados en turco. Su función concreta es limpiar el texto que herramientas de reconocimiento automático del habla (ASR) como Whisper transcriben: elimina muletillas y repeticiones, resuelve autocorrecciones del hablante (conservando la última versión), y aplica puntuación y ortografía correctas sin alterar el significado, el tono ni la información del original. Está desarrollado por el usuario pandakingpunc y se distribuye en formato GGUF cuantizado para su uso con llama.cpp.
+Megazeka-Dikte v1.6 es un modelo de generacion de texto afinado para una tarea muy concreta: limpiar y normalizar transcripciones de dictado en turco producidas por sistemas de reconocimiento automatico del habla (ASR). El modelo parte de `unsloth/Qwen3.5-4B` y se ha adaptado mediante un LoRA de 1.500 pasos (`v16-q35-4b-best`), fusionado y cuantizado en un unico archivo GGUF de 2,82 GB en formato Q4_K_M. Lo publica el usuario `pandakingpunc` bajo licencia CC BY-NC-SA 4.0.
 
-El modelo parte de la base Qwen3.5-4B (en su variante de Unsloth) y se ha afinado mediante LoRA (versión v1.4), cuyos pesos se han fusionado con la base para producir un único archivo `megazeka-dikte-v1.4-q4_k_m.gguf` de aproximadamente 2,8 GB. Con 4.326.350.848 parámetros totales, es un modelo compacto pensado para ejecutarse localmente, incluso en equipos de consumo, como parte de una aplicación de escritorio para Windows que combina Whisper para la transcripción y este modelo para la limpieza del texto.
+El problema que resuelve es el de la post-edicion de ASR: eliminar muletillas y repeticiones, aplicar autocorrecciones del hablante ("lo que he dicho antes, mejor X"), restaurar puntuacion y ortografia, y respetar notas del usuario (por ejemplo, corregir nombres propios mal transcritos) sin anadir ni alterar informacion. Es relevante porque permite encadenar Whisper u otro ASR con un modelo local pequeno que devuelve texto limpio en espanol de consumo, sin depender de APIs en la nube.
 
-Su relevancia radica en su especialización vertical: no es un modelo de propósito general, sino un limpiador de dictados con instrucciones de sistema muy definidas, temperatura 0 y modo de pensamiento desactivable mediante `enable_thinking`. Está publicado bajo licencia MIT (la base Qwen3.5-4B conserva Apache-2.0), lo que permite uso comercial y modificación.
+El modelo esta orientado a inferencia local en llama.cpp mediante servidor compatible con la API de OpenAI, e incluye una aplicacion de escritorio para Windows (Megazeka-Dikte App) que integra Whisper y este GGUF en un flujo de dictado completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B, no se detalla la variante exacta en la informacion disponible) |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado: `megazeka-dikte-v1.4-q4_k_m.gguf`) |
+| Arquitectura | Transformer (derivado de Qwen3.5-4B, con LoRA fusionado) |
+| Parametros totales | No disponible (el recuento del repo no es verificable; el modelo base es de 4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (archivo principal); se conserva tambien v1.4 en Q4_K_M |
 | Idiomas soportados | Turco (tr) |
-| Licencia | MIT (la base Qwen3.5-4B conserva Apache-2.0) |
+| Licencia | CC BY-NC-SA 4.0 (el modelo base Qwen3.5-4B mantiene Apache-2.0) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino mediante LoRA (v1.4) sobre la base Qwen3.5-4B de Unsloth. Los pesos del adaptador LoRA se han fusionado con el modelo base para generar un único archivo GGUF cuantizado en Q4_K_M. No se especifica en la informacion disponible la arquitectura interna exacta de la base (tipo de atención, número de capas, dimensión oculta) ni la longitud de contexto nativa.
+El modelo es un ajuste fino por LoRA sobre `unsloth/Qwen3.5-4B`, un transformer denso de 4.000 millones de parametros de la familia Qwen3.5. El adaptador `v16-q35-4b-best` se entreno durante 1.500 pasos y posteriormente se fusiono con el modelo base para producir el archivo GGUF `megazeka-dikte-v1.6-q4_k_m.gguf` (2.815.884.800 bytes, SHA-256 `c9449525778f59c44f86c27d5e577e88c2f70fdc0c9ad6904a028d1094006823`).
 
-El entrenamiento se realizó sobre el dataset `pandakingpunc/megazeka-dikte-tr-pairs`, un conjunto de pares de dictados (texto crudo transcrito y texto limpio) en turco. No se detalla el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación destacable no es arquitectónica sino funcional: el modelo está condicionado por un prompt de sistema muy específico que define la tarea de limpieza (eliminar rellenos, resolver autocorrecciones, corregir puntuación y ortografía) y admite la inclusión de notas del usuario para desambiguar términos técnicos o nombres propios. Además, soporta el parámetro `enable_thinking` del template de chat para activar o desactivar el modo de razonamiento.
+El conjunto de entrenamiento es el dataset `pandakingpunc/megazeka-dikte-tr-pairs`, compuesto por pares de transcripcion ASR cruda y texto limpio en turco. No se detalla el numero de tokens, la composicion exacta del dataset ni si se aplico RLHF o DPO. La model card menciona que el modelo admite un modo de pensamiento controlable mediante `enable_thinking` en `chat_template_kwargs`, que se desactiva para la tarea de limpieza de dictado. El prompt de sistema define explicitamente las reglas de edicion (quitar muletillas, conservar la ultima correccion del hablante, corregir puntuacion y ortografia, no anadir informacion) y admite notas del usuario al final del mensaje de sistema.
 
 ## Capacidades
 
-- Generación de texto especializada en limpieza de dictados en turco.
-- Eliminación de muletillas, rellenos y repeticiones en transcripciones ASR.
-- Resolución de autocorrecciones del hablante (conserva la última versión expresada).
-- Corrección de puntuación y ortografía sin alterar el significado ni el tono.
-- Incorporación de notas del usuario (por ejemplo, "Klod Kod" → "Claude Code") para desambiguar términos.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo está diseñado para una tarea de un solo paso.
-- Capacidades multilingües: limitadas al turco según la etiqueta de idioma.
-- Modo de pensamiento (`enable_thinking`) activable o desactivable mediante `chat_template_kwargs`.
-- Compatible con endpoints OpenAI (`/v1/chat/completions`).
+- Limpieza de transcripciones ASR en turco: eliminacion de muletillas, repeticiones y falsos arranques.
+- Resolucion de autocorrecciones del hablante (conservar la ultima version de lo dicho).
+- Restauracion de puntuacion, mayusculas y ortografia en turco.
+- Aplicacion de notas del usuario para corregir terminos especificos (por ejemplo, nombres propios o marcas mal transcritos).
+- Generacion de texto conversacional en formato chat (pipeline `text-generation`, tag `conversational`).
+- Compatible con endpoints de la API de OpenAI via llama.cpp (`/v1/chat/completions`).
+- Modo de pensamiento desactivable mediante `enable_thinking` en `chat_template_kwargs`.
+- No dispone de vision, audio ni tool calling documentados.
 
 ## Casos de uso
 
-- Post-procesamiento de dictados con Whisper: la aplicación Megazeka-Dikte App transcribe audio con Whisper y pasa el texto crudo a este modelo para obtener una versión limpia y con puntuación, adecuada para documentos o correos.
-- Integración en flujos de trabajo de oficina: usuarios que dictan notas, correos o informes por micrófono y necesitan un texto publicable sin editar manualmente.
-- Limpieza de transcripciones de reuniones: el modelo elimina repeticiones y muletillas típicas del habla espontánea, manteniendo la información y el tono original.
-- Desambiguación de términos técnicos mediante notas del sistema: se pueden añadir pares de corrección (por ejemplo, nombres de herramientas o marcas) para que el modelo normalice la transcripción.
-- Automatización de la corrección ortográfica y de puntuación en turco: útil en pipelines que reciben texto ASR y necesitan una capa de normalización antes de almacenarlo o analizarlo.
-- Despliegue local en Windows: gracias a su tamaño (2,8 GB en Q4_K_M) y a llama.cpp, puede ejecutarse en equipos de consumo sin depender de servicios en la nube, lo que resulta adecuado para aplicaciones de privacidad sensible.
-- Prototipado de asistentes de voz en turco: sirve como componente de limpieza en cadenas ASR → LLM → TTS para asistentes conversacionales.
+- Dictado en escritorio para Windows: la Megazeka-Dikte App transcribe la voz con Whisper y pasa el texto por este GGUF para devolver texto limpio y puntuado, todo en local.
+- Post-procesado de reuniones transcritas: encadenar un ASR con el modelo para eliminar muletillas y repetir frases, obteniendo actas legibles sin edicion manual.
+- Normalizacion de notas de voz: convertir transcripciones crudas de mensajes de voz en texto publicable en correo o chat.
+- Correccion de nombres propios y jerga: inyectar notas en el mensaje de sistema (por ejemplo, "si digo Klod Kod, escribe Claude Code") para fijar terminologia en dominios tecnicos.
+- Integracion en pipelines de accesibilidad: subtitulado o transcripcion de audio con limpieza automatica antes de mostrarlo al usuario.
+- Prototipado de asistentes de voz locales: usar el modelo como capa de saneamiento entre el ASR y un LLM posterior, reduciendo ruido y errores de transcripcion en la entrada.
+- Evaluacion de calidad de ASR: comparar transcripciones crudas con la salida limpia para detectar patrones de error sistematicos del motor de reconocimiento.
 
 ## Benchmarks y rendimiento
 
@@ -56,42 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 2,8 GB; se recomienda al menos 4 GB de VRAM o memoria unificada para cargar el modelo con margen para el contexto.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamaño, cualquier GPU con 4-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060) debería poder ejecutarlo.
-- Cabe en GPU de consumo: sí, el archivo Q4_K_M de 2,8 GB es apto para GPUs de consumo con suficiente VRAM; también puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp (`llama-server`), con compatibilidad con la API OpenAI en `/v1/chat/completions`. No se mencionan vLLM, TGI u Ollama en la informacion disponible.
+- VRAM estimada para inferencia: alrededor de 3-4 GB con la cuantizacion Q4_K_M (archivo de 2,82 GB mas overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; funciona en RTX 3060, RTX 4060, RTX 4090, A100, H100, entre otras.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU via llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-server --jinja -m megazeka-dikte-v1.6-q4_k_m.gguf --alias megazeka-dikte-v1.6`), y en general cualquier runtime compatible con GGUF (Ollama, LM Studio, entre otros).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la informacion proporcionada. Se trata de un ajuste fino especializado en una tarea concreta (limpieza de dictados en turco) sobre Qwen3.5-4B, por lo que su comparación natural sería con el modelo base sin ajustar o con otros limpiadores de ASR, pero no se aportan datos de rendimiento ni de alternativas.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Especializacion |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Megazeka-Dikte v1.4 | 4.326.350.848 | no disponible | MIT (base Apache-2.0) | GGUF | Limpieza de dictados en turco |
-| Qwen3.5-4B (base) | ~4B | no disponible | Apache-2.0 | safetensors / GGUF | Propósito general |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Megazeka-Dikte v1.6 (GGUF) | Base 4B (LoRA fusionado) | No disponible | Limpieza de dictado ASR en turco | CC BY-NC-SA 4.0 | Hugging Face, llama.cpp |
+| Qwen3.5-4B (base) | 4B | No disponible | Generacion de texto general | Apache-2.0 | Hugging Face |
+| Megazeka-Dikte v1.4 (GGUF) | Base 4B (LoRA fusionado) | No disponible | Limpieza de dictado ASR en turco | MIT | Hugging Face (retenido por compatibilidad) |
+
+No se dispone de datos de benchmarks para comparar el rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en turco; no se garantiza un comportamiento correcto en otros idiomas.
-- Diseñado para una tarea concreta (limpieza de dictados); su uso como modelo de propósito general no está validado y probablemente dé resultados pobres.
-- Riesgo de alucinación: aunque el prompt de sistema pide no añadir información nueva, no se han publicado evaluaciones que cuantifiquen la fidelidad al texto original.
-- No se dispone de información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento.
-- La longitud de contexto no está documentada; dictados muy largos podrían truncarse o degradar la calidad.
-- La licencia MIT permite uso comercial, pero la base Qwen3.5-4B conserva Apache-2.0, cuyos términos deben respetarse.
-- Solo se publica una cuantización (Q4_K_M); no hay variantes de mayor o menor precisión.
-- El modelo depende de un prompt de sistema específico para funcionar correctamente; usarlo sin ese contexto puede producir resultados inconsistentes.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de su calidad frente a alternativas.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial sin autorizacion; ademas obliga a compartir bajo la misma licencia las obras derivadas.
+- El modelo esta especializado exclusivamente en turco; no se garantiza calidad en otros idiomas.
+- El modelo base Qwen3.5-4B mantiene Apache-2.0, pero el ajuste fino y los pesos derivados quedan bajo CC BY-NC-SA 4.0.
+- Riesgo de alucinacion: aunque el prompt de sistema prohibe anadir informacion, el modelo puede introducir cambios no solicitados en el texto.
+- El modo de pensamiento debe desactivarse explicitamente (`enable_thinking: false`) para la tarea de limpieza; en caso contrario, la salida puede incluir razonamiento no deseado.
+- No se documentan limites de contexto ni comportamiento con entradas muy largas.
+- La cuantizacion Q4_K_M introduce perdida de precision frente al modelo sin cuantizar; no se han publicado evaluaciones comparativas.
+- Los recuentos de parametros del repo no son verificables; no se debe inferir tamano de pesos ni VRAM a partir de ellos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pandakingpunc/megazeka-dikte-tr-GGUF
-- Modelo LoRA: https://huggingface.co/pandakingpunc/megazeka-dikte-tr
-- Dataset: https://huggingface.co/datasets/pandakingpunc/megazeka-dikte-tr-pairs
-- Repositorio GitHub: https://github.com/pandakingpunc/megazeka-dikte
-- Aplicación Windows: https://github.com/pandakingpunc/megazeka-dikte-app
-- Código de mensajes comunes: https://github.com/pandakingpunc/megazeka-dikte/blob/main/src/ortak.py
-- Licencia MIT: https://github.com/pandakingpunc/megazeka-dikte/blob/main/LICENSE
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- Documentación del servidor llama.cpp: https://github.com/ggml-org/llama.cpp/tree/master/tools/server
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- LoRA (modelo intermedio): https://huggingface.co/pandakingpunc/megazeka-dikte-tr
+- Dataset de entrenamiento: https://huggingface.co/datasets/pandakingpunc/megazeka-dikte-tr-pairs
+- Repositorio GitHub del proyecto: https://github.com/pandakingpunc/megazeka-dikte
+- Aplicacion de escritorio para Windows: https://github.com/pandakingpunc/megazeka-dikte-app
+- Documentacion del servidor llama.cpp: https://github.com/ggml-org/llama.cpp/tree/master/tools/server
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

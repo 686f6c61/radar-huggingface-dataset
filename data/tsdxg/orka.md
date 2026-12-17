@@ -2,87 +2,110 @@
 
 ## Resumen
 
-Orka es un sistema de aumento de inferencia externo construido sobre el modelo base DeepSeek-V2-Lite, publicado por el usuario TSDXG en Hugging Face. No se trata de un modelo de lenguaje completo en el sentido convencional, sino de un conjunto de pesos adapter (Input y Output Adapter para alineación de características) y un núcleo lógico congelado denominado UT (Universal Transformer), que se acopla al modelo base mediante hooks en C++ sobre una versión modificada de llama.cpp. El repositorio contiene únicamente los checkpoints del adapter en formato `.pt` y los pesos del UT; los ficheros GGUF de gran tamano y el código C++ se distribuyen, segun la model card, en un repositorio de GitHub aparte.
+Orka es un componente de investigación experimental publicado por TSDXG que implementa un Universal Transformer (UT) orientado a una tarea sintética de seguimiento de estado algorítmico: sustitución secuencial de símbolos. No es un modelo de lenguaje conversacional, sino un paquete de núcleos UT de 128 y 256 dimensiones, un codificador simbólico, un codebook aleatorio fijo y un adaptador experimental, distribuidos como tensores safetensors en ModelScope. El repositorio de Hugging Face actúa únicamente como puente de descarga, verificación (SHA256) y documentación; no contiene pesos.
 
-La propuesta técnica del autor se articula en tres componentes: un Context Manager (CM) basado en recuperación de bloques dispersos con particionado dinámico de `k`, que promete un pool circular con consumo de VRAM O(1) y un pool en disco frío con coste O(n); un Universal Transformer con 8 iteraciones de pesos compartidos orientado a seguimiento de estado discreto (no a generación de lenguaje natural); y un mecanismo de anclaje entre capas (B+) que inyecta residuos en capas profundas para evitar la deriva del manifold. El sistema se entrenó y validó en hardware muy limitado: CPU Intel Xeon E5-2696 v3, GPU GTX 1050 de 4 GB y 64 GB de DDR3.
+El modelo base declarado es deepseek-ai/DeepSeek-V2-Lite-Chat, pero el paquete no incluye ese底座 ni pesos del mismo: el adaptador de estados ocultos, que sí depende de DeepSeek, es experimental y no superó su evaluación independiente. La relevancia del proyecto es metodológica: documenta resultados negativos y positivos bajo protocolos controlados (200 estructuras independientes, múltiples semillas de parada), lo que lo convierte en un caso de estudio sobre evaluación rigurosa de mecanismos de razonamiento en arquitecturas recurrentes.
 
-La relevancia de esta ficha es limitada y debe enmarcarse con cautela: el repositorio no presenta pipeline declarado, no tiene descargas ni likes, no especifica idiomas soportados y la propia model card reconoce que la alineación de características del adapter solo se ha validado de forma preliminar en una tarea de sustitución de cadenas en un paso. Es, por tanto, un artefacto experimental de investigación más que un modelo listo para producción.
+El proyecto se distribuye bajo una licencia específica por componente ("orka-component-specific"), con código, paper y componentes sintéticos en Apache-2.0 y el adaptador de estados ocultos sujeto a las condiciones de licencia de DeepSeek.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema externo sobre DeepSeek-V2-Lite: adapter de características + Universal Transformer (8 iteraciones de pesos compartidos) + Context Manager con recuperación dispersa; hooks en C++ sobre llama.cpp modificado |
-| Parametros totales | no disponible (el repositorio solo contiene pesos adapter `.pt` y pesos UT; no se declara el recuento) |
-| Parametros activos | no disponible (el modelo base DeepSeek-V2-Lite es MoE, pero el repositorio no detalla la configuración efectiva) |
-| Longitud de contexto | no disponible (el CM describe pool circular O(1) y pool en disco O(n), sin cifra de tokens) |
-| Tipos de cuantizacion | no disponible (los GGUF se distribuyen fuera de Hugging Face, segun la model card) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.pt` (adapter checkpoints y ut_weights); GGUF disponible solo en el repositorio GitHub externo |
+| Arquitectura | Universal Transformer (UT) con núcleos de 128 y 256 dimensiones; adaptador experimental sobre estados ocultos de DeepSeek-V2-Lite-Chat |
+| Parametros totales | no disponible (el paper describe "aproximadamente el mismo número de parámetros" frente a DRN original, sin cifra concreta en la información proporcionada) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (tarea de sustitución secuencial sobre cadenas de símbolos; no se especifica ventana) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (según metadatos de la model card) |
+| Licencia | orka-component-specific; código, paper y componentes sintéticos Apache-2.0; adaptador de estados ocultos bajo licencia de DeepSeek |
+| Formato de pesos | safetensors (alojados en ModelScope, no en Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no modifica el manifold nativo del modelo base. En su lugar, opera como una capa externa: un Input Adapter y un Output Adapter realizan la alineación de características con el modelo base, mientras que el núcleo UT (Universal Transformer) ejecuta 8 rondas de iteración con pesos compartidos y congelados, orientadas a seguimiento de estado puramente discreto en lugar de generación de lenguaje natural. El Context Manager gestiona la memoria de largo contexto mediante recuperación de bloques dispersos y un particionado dinámico de `k`, combinando un pool circular en memoria con consumo O(1) y un pool de respaldo en disco con coste O(n). El mecanismo B+ (Anchor) calcula residuos en capas profundas y los inyecta para amortiguar la deriva del manifold.
+Orka se basa en un Universal Transformer, una variante de transformer con pesos compartidos entre capas y número variable de pasos de recurrencia, aplicada aquí a una tarea sintética de sustitución global de símbolos (por ejemplo, aplicar reglas A→B, B→C, C→D, D→E sobre una cadena de entrada). El paquete incluye núcleos UT de 128 y 256 dimensiones, un codificador simbólico, un codebook aleatorio fijo y un adaptador experimental que intenta conectar los estados ocultos de DeepSeek-V2-Lite-Chat con el mecanismo UT. Los detalles de datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que el entrenamiento y la inferencia se realizaron en un entorno de cómputo extremadamente bajo (Xeon E5-2696 v3, GTX 1050 de 4 GB, 64 GB de DDR3 a 16,2 GB/s), con llama.cpp en modo CPU puro a 4,51 tokens por segundo. La validación del adapter se limita, segun el propio autor, a una tarea preliminar de sustitución de cadenas en un solo paso.
+La innovación técnica destacable no es arquitectónica sino metodológica: el proyecto publica un protocolo de evaluación con 200 estructuras independientes, tres semillas de política de parada común y un único inicialización de entrenamiento, y documenta explícitamente resultados negativos (el adaptador independiente obtuvo 33/120 caracteres y 0/20 cadenas completas, sin superar el umbral predefinido). También se reportan diagnósticos de interfaz como el relleno de resultados en texto plano (20/20 cadenas completas) y un sesgo de probabilidad UT congelado (15/20 cadenas completas), que el propio paper distingue de una transferencia real de razonamiento. El informe técnico es empírico y no ha pasado revisión por pares ni se ha enviado a arXiv.
 
 ## Capacidades
 
-- Generación de texto: heredada del modelo base DeepSeek-V2-Lite, no evaluada de forma independiente en este repositorio.
-- Razonamiento y seguimiento de estado discreto: el núcleo UT está diseñado explícitamente para tracking de estado discreto, no para generación de lenguaje natural.
-- Memoria de largo contexto: el Context Manager implementa recuperación de bloques dispersos con pool circular en VRAM y respaldo en disco.
-- Alineación de características: los adapters Input/Output permiten acoplar el sistema al modelo base sin modificar sus pesos.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma declarada; el UT de 8 iteraciones es el único componente multi-paso descrito.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Resolución de la tarea sintética de sustitución secuencial de símbolos sobre cadenas de entrada, con reglas de reemplazo globales.
+- Seguimiento de estado algorítmico mediante recurrencia compartida del Universal Transformer.
+- Evaluación controlada con métricas exact-match sobre conjuntos de 200 estructuras independientes.
+- Codificación simbólica mediante codebook aleatorio fijo incluido en el paquete.
+- Adaptador experimental para estados ocultos de DeepSeek-V2-Lite-Chat (no apto para producción; no superó la evaluación independiente).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso general ni generación de texto libre.
+- No es un modelo de chat: no debe cargarse con `AutoModelForCausalLM.from_pretrained` para conversación general.
+- Capacidades multilingües limitadas a los metadatos en/zh del repositorio; no hay evidencia de uso lingüístico real.
 
 ## Casos de uso
 
-- Investigación en arquitecturas de aumento externo: el sistema sirve como banco de pruebas para estudiar cómo acoplar adapters y un núcleo lógico congelado a un modelo base sin reentrenarlo, útil en laboratorios que exploran memorias externas.
-- Experimentos de memoria de largo contexto en hardware modesto: el Context Manager con pool circular O(1) y respaldo en disco O(n) permite probar recuperación de bloques dispersos en equipos con poca VRAM, como la GTX 1050 usada por el autor.
-- Seguimiento de estado discreto en pipelines de sustitución: dado que la validación reportada es una tarea de sustitución de cadenas en un paso, encaja en prototipos de transformación controlada de texto donde el estado discreto importa más que la fluidez generativa.
-- Estudio de mecanismos de anclaje entre capas: el componente B+ permite investigar cómo la inyección de residuos en capas profundas afecta a la estabilidad del manifold en modelos MoE.
-- Despliegue en CPU puro con llama.cpp: para escenarios sin GPU, el autor reporta 4,51 tokens por segundo en CPU, lo que permite pruebas de concepto de bajo coste.
-- Reproducción de experimentos de bajo cómputo: útil para grupos con recursos limitados que quieran replicar la metodología de entrenamiento e inferencia descrita.
+- Investigación en arquitecturas recurrentes: el paquete permite reproducir el experimento de sustitución secuencial y comparar UT frente a DRN original bajo el mismo protocolo de parada, útil para estudiar cómo la recurrencia compartida afecta al seguimiento de estado.
+- Estudio de evaluación rigurosa: los resultados negativos documentados (adaptador 33/120 caracteres, 0/20 cadenas) sirven como referencia para diseñar protocolos de blind test en proyectos de razonamiento algorítmico.
+- Análisis de transferencia de representaciones: el adaptador experimental sobre estados ocultos de DeepSeek-V2-Lite-Chat permite investigar si las representaciones de un LLM pueden alinearse con un mecanismo UT, aunque los resultados reportados son negativos.
+- Diagnóstico de interfaces de evaluación: los experimentos de relleno de texto plano (20/20) y sesgo de probabilidad congelado (15/20) ilustran cómo distinguir una ganancia real de una fuga de información por la interfaz.
+- Docencia y formación: el código de descarga, verificación SHA256 y carga (`download_orka.py`, `orka_components.OrkaBundle`) es un ejemplo práctico de empaquetado reproducible de componentes de investigación.
+- Benchmarking de mecanismos de parada: las tres semillas de política de parada común permiten estudiar la sensibilidad de los resultados a la política de terminación en tareas de estado algorítmico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una métrica operativa: 4,51 tokens por segundo en inferencia CPU pura con llama.cpp sobre el hardware descrito.
+| Experimento | Resultado | Condiciones / límites |
+|---|---|---|
+| UT aprox. mismo nº de parámetros vs DRN original | 74,67 % / 12,83 % exact | 200 estructuras independientes, tres semillas de parada, una sola inicialización de entrenamiento |
+| Cuello de botella de ruido sintético | k128: 197/200; k256: 200/200 | No son estados ocultos reales de DeepSeek; el mismo conjunto de monitorización se usó en los pasos 500 y 1000 |
+| Adaptador independiente en blind test | 33/120 caracteres, 0/20 cadenas completas (nativo: 27/120) | No superó el umbral predefinido; intervalo pareado cruza 0 |
+| Relleno de resultados en texto plano | 20/20 cadenas completas | Diagnóstico de interfaz; la respuesta conocida la aporta un UT externo |
+| Diferencia de profesor en la misma posición | 0/20 cadenas, 30/120 caracteres | Sin beneficio conductual en esta ronda |
+| Sesgo de probabilidad UT congelado | 15/20 cadenas, 115/120 caracteres | Distribución de respuestas externa auxiliar; no implica que el modelo principal aprenda a razonar |
+
+Las 20 preguntas más recientes estuvieron en el conjunto de entrenamiento del adaptador antiguo; el paper distingue explícitamente este diagnóstico de interfaz del blind test independiente. H2 no se ejecutó por incompatibilidad de dimensiones y no se registra como 0. El histórico completo de resultados negativos, protocolos y limitaciones está en el informe técnico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el autor trabajó con una GTX 1050 de 4 GB, pero no se especifica el consumo real del sistema completo.
-- GPU recomendadas: no disponible; el entorno de referencia del autor es una GTX 1050 de 4 GB.
-- Cabe en GPU consumer: sí, segun el entorno declarado por el autor (GTX 1050 de 4 GB), aunque el rendimiento está limitado por el ancho de banda de DDR3 (16,2 GB/s).
-- Opciones de despliegue: llama.cpp modificado (compilación propia con hooks en C++) más un orquestador en Python; no es compatible con `transformers` de forma directa.
-- Latencia y throughput estimados: 4,51 tokens por segundo en CPU pura con llama.cpp; el autor advierte que la inferencia de largo contexto con alta concurrencia está limitada por el ancho de banda de DDR3.
+- VRAM estimada: no disponible. Los núcleos UT de 128 y 256 dimensiones son componentes pequeños, pero la información proporcionada no incluye cifras de memoria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el paquete no publica requisitos de inferencia.
+- Opciones de despliegue: descarga y carga mediante `download_orka.py` y `orka_components.OrkaBundle` desde ModelScope; no hay soporte nativo de GGUF, vLLM, llama.cpp, Ollama ni TGI, ni servicio de inferencia gestionado.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Orka (TSDXG) | no disponible (adapter + UT sobre DeepSeek-V2-Lite) | no disponible | apache-2.0 | Hugging Face (solo `.pt`), GGUF en GitHub externo | Sistema experimental de aumento externo; validación preliminar en una tarea de sustitución de cadenas |
-| DeepSeek-V2-Lite | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Modelo base sobre el que se construye Orka; MoE segun los tags del repositorio |
-| Alternativas de aumento de contexto (p. ej. adapters de memoria externa) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Orka (TSDXG) | no disponible | no disponible | 74,67 % exact en sustitución secuencial (UT vs DRN 12,83 %) | orka-component-specific | Pesos en ModelScope; repo HF solo como puente |
+| DeepSeek-V2-Lite-Chat (modelo base declarado) | no disponible en la información proporcionada | no disponible | no disponible | licencia DeepSeek | Hugging Face |
+| DRN original (referencia del paper) | aprox. igual a UT | no disponible | 12,83 % exact en la misma tarea | no disponible | no disponible |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con modelos de la misma categoría.
+No se dispone de datos suficientes para comparar Orka con alternativas de la misma categoría (Universal Transformers aplicados a tareas algorítmicas) más allá de la referencia interna al DRN original.
 
 ## Limitaciones y advertencias
 
-- Validación muy limitada: la propia model card reconoce que la alineación de características del adapter solo se ha verificado de forma preliminar en una tarea de sustitución de cadenas en un paso.
-- Sin benchmarks publicados: no hay resultados de MMLU, HumanEval, GSM8K ni métricas equivalentes que permitan evaluar su calidad.
-- Dependencia de un llama.cpp modificado: no se puede cargar con `transformers`; requiere compilar una versión personalizada con hooks en C++ y un orquestador en Python, lo que complica la reproducibilidad.
-- Ficheros GGUF y código fuera de Hugging Face: la model card remite a un repositorio GitHub cuyo enlace aparece como marcador de posición (`[填入你的 GitHub 链接]`), por lo que la distribución completa no está garantizada.
-- Rendimiento limitado por hardware: el autor advierte que la inferencia de largo contexto con alta concurrencia está restringida por el ancho de banda de DDR3.
-- Idiomas no declarados: no se especifica qué lenguas soporta el sistema.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
-- Licencia apache-2.0: permite uso comercial, pero al tratarse de un artefacto experimental sin validación, no se recomienda su uso en producción sin una evaluación propia exhaustiva.
-- Actividad del repositorio nula: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación por parte de la comunidad.
+- No es un modelo de chat ni un LLM de propósito general: no debe usarse con `AutoModelForCausalLM.from_pretrained` para conversación.
+- El adaptador experimental no superó su evaluación independiente (33/120 caracteres, 0/20 cadenas) y su intervalo pareado cruza 0; no es apto para producción.
+- Los resultados de relleno de texto plano y sesgo de probabilidad congelado no demuestran transferencia de razonamiento: son diagnósticos de interfaz con respuestas ya calculadas.
+- Las 20 preguntas más recientes estuvieron en el conjunto de entrenamiento del adaptador antiguo; existe riesgo de sobreestimación si se usan como benchmark.
+- El cuello de botella de ruido sintético no corresponde a estados ocultos reales de DeepSeek y el mismo conjunto de monitorización se reutilizó en los pasos 500 y 1000.
+- H2 no se ejecutó por incompatibilidad de dimensiones y no debe interpretarse como resultado nulo.
+- El informe técnico es empírico, no revisado por pares ni publicado en arXiv.
+- Licencia por componente: el código, paper y componentes sintéticos son Apache-2.0, pero el adaptador de estados ocultos queda sujeto a la licencia de DeepSeek; no se puede relicenciar todo el paquete como Apache-2.0.
+- El底座 DeepSeek-V2-Lite-Chat no se distribuye con el paquete y debe obtenerse por separado de su repositorio upstream.
+- Sesgos conocidos y riesgo de alucinación: no aplicables en el sentido habitual de un LLM, pero no hay evaluación de sesgos en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TSDXG/Orka
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite
-- Repositorio GitHub: no disponible (la model card contiene un marcador de posición sin URL real)
+- Repositorio Hugging Face: https://huggingface.co/TSDXG/Orka
+- Pesos en ModelScope: https://www.modelscope.cn/models/bilitsdxg/Orka
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V2-Lite-Chat
+- Licencia del proyecto: https://huggingface.co/TSDXG/Orka/blob/main/LICENSE
+- Aviso y licencias por componente: https://huggingface.co/TSDXG/Orka/blob/main/NOTICE.md
+- Licencia DeepSeek para el adaptador: https://huggingface.co/TSDXG/Orka/blob/main/licenses/DeepSeek-LICENSE.txt
+- Informe técnico (PDF): https://huggingface.co/TSDXG/Orka/blob/main/paper/Orka_Technical_Report.pdf
+- Informe técnico (Markdown): https://huggingface.co/TSDXG/Orka/blob/main/paper/Orka_Technical_Report.md
+- Catálogo de historia y evidencias: https://huggingface.co/TSDXG/Orka/blob/main/HISTORY_CATALOG.md
+- Resultados experimentales: https://huggingface.co/TSDXG/Orka/blob/main/evidence/results.json
+- Manifiesto de pesos SHA256: https://huggingface.co/TSDXG/Orka/blob/main/weights_manifest.json
+- Metadatos de ModelScope: https://huggingface.co/TSDXG/Orka/blob/main/modelscope.json
+- Documentación de arquitectura (histórica): https://huggingface.co/TSDXG/Orka/blob/main/ARCHITECTURE.md
+- Registro de experimentos (histórico): https://huggingface.co/TSDXG/Orka/blob/main/EXPERIMENTS.md
+- Métricas Core RL20: https://huggingface.co/TSDXG/Orka/blob/main/core-rl20-metrics.json
+- Métricas de un solo carácter: https://huggingface.co/TSDXG/Orka/blob/main/singlechar-rl20-metrics.json

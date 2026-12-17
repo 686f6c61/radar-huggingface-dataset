@@ -2,79 +2,91 @@
 
 ## Resumen
 
-Shayar-GPT es un modelo de lenguaje generativo de escala muy reducida entrenado desde cero para componer poesía en urdu. Lo desarrolla el autor independiente huzaifh02 siguiendo el tutorial *Let's build GPT* de Andrej Karpathy, y se distribuye con licencia MIT. El modelo se entrena sobre 38.154 coplas (pareados) en urdu de 42 poetas clásicos y contemporáneos, entre ellos Ghalib, Iqbal, Faiz, Meer y Jaun Elia.
+Shayar-GPT es un modelo de lenguaje generativo a nivel de caracter entrenado desde cero para la generacion de poesia en urdu. Lo desarrolla huzaifh02 como proyecto educativo siguiendo el tutorial *Let's build GPT* de Andrej Karpathy, y se ha entrenado sobre 103.511 pareados (couplets) de ghazal de 62 poetas clasicos y contemporaneos, entre ellos Ghalib, Iqbal, Faiz, Meer y Jaun Elia.
 
-Se trata de un GPT a nivel de carácter, no de subpalabra: su vocabulario es de solo 56 caracteres, lo que le permite modelar la escritura urdu sin depender de un tokenizador BPE. Con 3,22 millones de parámetros (4 capas, 4 cabezas de atención, 256 canales y una ventana de contexto de 128 caracteres), el modelo es ante todo una pieza educativa y experimental, no una herramienta de producción.
+El modelo tiene 10,89 millones de parametros y una arquitectura transformer decoder-only de 6 capas, 6 cabezas de atencion y 384 canales, con una ventana de contexto de 512 tokens. Su vocabulario es de solo 64 caracteres, lo que lo convierte en un modelo de caracteres en lugar de subpalabras, adecuado para capturar la ortografia y la metrica del urdu con un coste computacional muy bajo.
 
-Su relevancia actual es acotada: sirve como ejemplo reproducible de entrenamiento desde cero en un idioma de bajos recursos y como demostración de cómo condicionar la generación por estilo de autor mediante etiquetas de poeta. Los pesos se ofrecen en formato PyTorch y ONNX, y hay una demo pública en Hugging Face Spaces.
+Su relevancia es principalmente practica y educativa: demuestra que un transformer pequeno entrenado desde cero puede generar ghazales estilisticamente coherentes en un idioma de bajos recursos como el urdu, y se distribuye en formato PyTorch y ONNX para facilitar su despliegue en entornos ligeros.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT), a nivel de carácter |
-| Parámetros totales | 3,22 M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 caracteres |
-| Tipos de cuantización | no disponible (no se documentan) |
+| Arquitectura | Transformer decoder-only (GPT), 6 capas, 6 cabezas, 384 canales |
+| Parametros totales | 10,89 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | urdu (ur) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`) y ONNX (`model.onnx` + `meta.json`) |
+| Formato de pesos | PyTorch (.pt) y ONNX (.onnx) con metadatos en meta.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo GPT con 4 capas, 4 cabezas de atención, dimensión de modelo de 256 y una ventana de contexto de 128 caracteres. Trabaja a nivel de carácter sobre un vocabulario de 56 símbolos, lo que simplifica el preprocesamiento pero limita la coherencia a escalas muy cortas: 128 caracteres cubren apenas uno o dos versos de una copla.
+Shayar-GPT es un transformer decoder-only de tipo GPT entrenado desde cero con tokenizacion a nivel de caracter (vocabulario de 64 caracteres). La configuracion es de 6 capas, 6 cabezas de atencion y 384 canales de embedding, con una longitud de contexto de 512 posiciones. El entrenamiento sigue la metodologia de Karpathy (*Let's build GPT*) y se realizo sobre 103.511 pareados de ghazal recopilados de 62 poetas de la tradicion urdu.
 
-El entrenamiento se realizó desde cero sobre 38.154 coplas en urdu recopiladas de 42 poetas, con datos obtenidos de la Rekhta Foundation. No se documentan detalles sobre número total de tokens, composición exacta del dataset, ni fases de RLHF o DPO; el autor describe el proyecto como educativo y no comercial. La pérdida de validación reportada es de 1,6259 de entropía cruzada por carácter. La innovación técnica destacable es el condicionamiento por estilo: se antepone al texto una etiqueta con el nombre del poeta (por ejemplo, una etiqueta con el nombre de Ghalib) seguida de un salto de línea, y el modelo continúa imitando ese registro.
+El corpus proviene de la Rekhta Foundation y el proyecto se presenta como educativo y no comercial. La perdida de validacion reportada es de 1,1219 de entropia cruzada por caracter. El modelo se exporta tambien a ONNX Runtime, devolviendo logits del siguiente caracter y los pesos de atencion de la ultima posicion. No se documenta el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto poético en urdu a nivel de carácter, orientada a coplas y ghazales.
-- Condicionamiento por estilo de autor mediante etiquetas de poeta al inicio del texto.
-- Continuación de texto corto dentro de una ventana de 128 caracteres.
-- Exportación a ONNX Runtime, que devuelve logits del siguiente carácter y pesos de atención de la última posición.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
-- No soporta visión, audio ni modo de razonamiento explícito.
-- Multilingüismo limitado al urdu; no cubre otros idiomas.
+- Generacion de texto a nivel de caracter en urdu, orientada a la composicion de ghazales y pareados.
+- Condicionamiento de estilo por poeta mediante una etiqueta al inicio del texto (por ejemplo, etiqueta del poeta seguida de un salto de linea), de modo que el modelo continua en el estilo del autor indicado.
+- Generacion de poesia con estructura y metrica aproximadas, aprendidas de manera implicita del corpus de ghazal.
+- Exportacion a ONNX Runtime con devolucion de logits y atencion de la ultima posicion, pensada para inspeccion y despliegue ligero.
+- No dispone de soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al urdu (codigo de idioma `ur`).
 
 ## Casos de uso
 
-- Demostración educativa de entrenamiento de un GPT desde cero: sirve para ilustrar el ciclo completo (tokenización a nivel de carácter, entrenamiento, muestreo y exportación a ONNX) en cursos y talleres.
-- Generación de borradores poéticos en urdu: dado un inicio de verso, el modelo continúa en el estilo del poeta indicado, útil como fuente de inspiración o ejercicio creativo.
-- Estudio de modelado de idiomas de bajos recursos: permite analizar cómo se comporta un modelo a nivel de carácter con un vocabulario mínimo en un sistema de escritura complejo como el urdu.
-- Prototipado de interfaces de poesía generativa: la demo en Spaces y la exportación ONNX facilitan integrar el modelo en aplicaciones web ligeras sin infraestructura GPU.
-- Investigación sobre condicionamiento por autor: el esquema de etiquetas de poeta permite experimentar con control de estilo en modelos pequeños.
-- Enseñanza de métricas de lenguaje: la pérdida de validación por carácter (1,6259) sirve como ejemplo práctico para explicar entropía cruzada y perplejidad en clase.
+- Generacion de ghazales por estilo de autor: el modelo acepta una etiqueta de poeta al inicio del prompt y continua el texto imitando su estilo, lo que permite explorar variaciones estilisticas de forma controlada.
+- Prototipado educativo de transformers: al estar entrenado desde cero y con 10,89 M de parametros, sirve para ensenar tokenizacion a nivel de caracter, atencion y entrenamiento de GPT en un caso real y reproducible.
+- Investigacion en idiomas de bajos recursos: el urdu tiene menos recursos que el ingles, y este modelo ofrece una linea base ligera para experimentos de generacion de texto y poesia en ese idioma.
+- Aplicaciones creativas de escritura asistida: puede usarse como generador de borradores o continuaciones poeticas en herramientas de escritura para usuarios de urdu.
+- Despliegue en entornos con recursos muy limitados: su tamano (repo de 0,2 GB) y la exportacion ONNX permiten ejecutarlo en CPU o en dispositivos de borde sin GPU dedicada.
+- Analisis de atencion: el modelo ONNX expone los pesos de atencion de la ultima posicion, lo que permite estudiar que caracteres influyen en cada prediccion, util en investigacion interpretativa.
+- Generacion de datos sinteticos de poesia urdu para tareas auxiliares como clasificacion de estilo o aumentacion de datasets, siempre que se respete el caracter educativo del proyecto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado es la pérdida de validación de 1,6259 (entropía cruzada por carácter).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado es la perdida de validacion de 1,1219 de entropia cruzada por caracter.
+
+| Metrica | Valor |
+|---|---|
+| Perdida de validacion (entropia cruzada por caracter) | 1,1219 |
+| Parametros | 10,89 M |
+| Contexto | 512 tokens |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 3,22 M de parámetros, los pesos ocupan unos pocos megabytes en fp32.
-- GPU recomendadas: cualquiera, incluida una GPU integrada; no requiere aceleradores dedicados.
-- Cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: PyTorch nativo mediante `sample.load_model` del repositorio de GitHub, y ONNX Runtime con `model.onnx` y `meta.json`.
-- Latencia y throughput: no disponibles; por el tamaño del modelo se espera una latencia muy baja en CPU, pero no se han publicado cifras.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (unos 44 MB para los pesos en fp32, mas el estado de atencion y el vocabulario). Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier tarjeta consumer (GTX 1060, RTX 3060, RTX 4090) es mas que suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo, e incluso en Raspberry Pi o dispositivos de borde.
+- Opciones de despliegue: ONNX Runtime (archivo `model.onnx` con `meta.json`), PyTorch (archivo `shayar-gpt.pt` cargado con `sample.load_model` del repositorio de GitHub) y el Space de Hugging Face del autor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de generación poética en urdu a nivel de carácter con los que establecer una comparación rigurosa.
+No se dispone de datos suficientes en la informacion proporcionada para comparar Shayar-GPT con modelos comparables de generacion de poesia en urdu. Como referencia de categoria, se trata de un modelo de caracter de ~11 M de parametros, muy por debajo de los modelos multilingues de proposito general. No se han encontrado alternativas directas documentadas en la informacion disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Shayar-GPT | 10,89 M | 512 | MIT | Hugging Face (PyTorch + ONNX) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto de solo 128 caracteres, insuficiente para mantener coherencia más allá de uno o dos versos.
-- Modelado a nivel de carácter con 3,22 M de parámetros: alta probabilidad de texto incoherente, repeticiones y errores ortográficos.
-- Entrenado únicamente con coplas de 42 poetas, por lo que puede reproducir fragmentos del corpus de entrenamiento y presenta sesgos propios de esa selección.
-- Riesgo elevado de alucinación y de generar palabras inexistentes en urdu.
-- Solo soporta urdu; no es utilizable para otros idiomas.
-- Licencia MIT, pero el autor describe el proyecto como educativo y no comercial y los datos provienen de la Rekhta Foundation; conviene revisar los términos de uso de esa fuente antes de cualquier explotación.
-- No apto para producción: carece de soporte para tool calling, agentes o razonamiento multi-paso.
+- Modelo de caracter: no comprende palabras ni morfologia de forma explicita, por lo que puede producir palabras mal formadas o incoherentes.
+- Riesgo de alucinacion y de repeticiones: al ser un modelo pequeno entrenado en poesia, puede generar versos sin sentido o bucles de texto, especialmente fuera del dominio del corpus.
+- Contexto corto (512 caracteres), insuficiente para poemas largos o conversaciones multi-turno.
+- Entrenado exclusivamente en urdu; no soporta otros idiomas ni traduccion.
+- Sesgos: el corpus refleja 62 poetas y una seleccion concreta de la tradicion poetica urdu, por lo que el estilo generado esta sesgado hacia esa coleccion.
+- Restricciones de licencia: la licencia del modelo es MIT, pero la model card indica que el proyecto es educativo y no comercial y que los datos provienen de la Rekhta Foundation; conviene revisar los terminos de uso de esos datos antes de un uso comercial.
+- No apto para produccion como asistente general: carece de tool calling, agentes, razonamiento multi-paso y seguridad alineada.
+- El modelo se publica con 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/huzaifh02/shayar-gpt
-- Repositorio de código, pipeline de datos y notebook de entrenamiento: https://github.com/huzaifh02/shayar-gpt
+- Hugging Face: https://huggingface.co/huzaifh02/shayar-gpt
+- Repositorio GitHub (codigo, pipeline de datos y notebook de entrenamiento): https://github.com/huzaifh02/shayar-gpt
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/huzaifh02/shayar-gpt
-- Fuente de los datos poéticos (Rekhta Foundation): https://www.rekhta.org
+- Fuente de los datos de poesia (Rekhta Foundation): https://www.rekhta.org

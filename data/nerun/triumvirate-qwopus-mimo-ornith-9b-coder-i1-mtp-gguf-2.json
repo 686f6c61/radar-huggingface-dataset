@@ -5,7 +5,7 @@
   "author": "nerun",
   "url": "https://huggingface.co/nerun/Triumvirate-Qwopus-MiMo-Ornith-9B-Coder-i1-MTP-GGUF",
   "created_at": "2026-11-14T13:12:13.000Z",
-  "updated_at": "2026-11-17T14:12:44.000Z",
+  "updated_at": "2026-12-17T02:22:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 17805,
+  "downloads_30d": 11936,
   "trending_score": 0,
   "parameters": 456010480,
   "parameters_human": "456.0M",

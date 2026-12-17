@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Inkling-2-Mini MLX es una compilación cuantizada del modelo thinkingmachines/Inkling-2-Mini, publicada por Xylolabs para su ejecución sobre MLX, el framework de Apple Silicon. Se trata de una conversión de pesos orientada a inferencia local en hardware de Apple, en la que se conserva la arquitectura original (denominada `inkling2_loop`, de tipo mezcla de expertos) pero se sustituye el drafter MTP del modelo base por una configuración sin decodificación especulativa.
+Inkling-2-Mini-MLX es una conversión cuantizada al formato MLX del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por Xylolabs. Se trata de una arquitectura denominada `inkling2_loop` con mezcla de expertos (MoE) y capacidades multimodales (incluye pesos de visión), distribuida en dos variantes de precisión mixta: `native` (19,59 GB) y `q8` (18,12 GB). El objetivo de esta conversión es permitir la ejecución eficiente del modelo en hardware Apple Silicon mediante el framework MLX.
 
-El modelo base, desarrollado por Thinking Machines Lab, es un MoE de propósito general para generación de texto. La versión MLX se distribuye en dos carpetas con estrategias de cuantización distintas: `native`, con capas NVFP4 y MXFP8 y el resto en bf16 (19,59 GB), y `q8`, que además cuantiza atención, embeddings y cabeza LM a 8 bits afín con grupo 64 (18,12 GB). Ambas incluyen la torre de visión en bf16.
+La relevancia de esta ficha radica en que ofrece una alternativa cuantizada con precisión mixta NVFP4/MXFP8 para capas de expertos y cuantización afín de 8 bits para atención, embeddings y LM head, manteniendo una divergencia KL muy baja respecto a los pesos F32 (0,0022–0,0208 según el conjunto de evaluación). El repositorio no incluye el drafter MTP del modelo original.
 
-La relevancia de esta ficha es doble: por un lado, documenta una ruta de despliegue concreta para MLX que requiere una rama no fusionada de mlx-lm; por otro, sirve de referencia sobre la precisión de la cuantización, con divergencia KL frente a los pesos F32 por debajo de 0,021 en todos los conjuntos evaluados. La licencia es Apache 2.0, con la salvedad de la política de uso aceptable del modelo base.
+El modelo está orientado a generación de texto en inglés (`en`), se distribuye bajo licencia Apache 2.0 y requiere una rama no fusionada de `mlx-lm` para su ejecución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `inkling2_loop` (mezcla de expertos, MoE); sin drafter MTP en esta build |
+| Arquitectura | `inkling2_loop` (MoE, con capas de visión) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (capas 0-19), MXFP8 (capas 20-23), bf16 para el resto en `native`; en `q8` ademas 8-bit affine group 64 en atencion, embeddings y cabeza LM; vision en bf16 |
+| Tipos de cuantizacion | NVFP4 (capas 0-19), MXFP8 (capas 20-23), bf16, 8-bit affine (group 64) en variante `q8` |
 | Idiomas soportados | en |
-| Licencia | Apache 2.0 (sujeta ademas a la Acceptable Use Policy de Thinking Machines Lab) |
-| Formato de pesos | safetensors (libreria mlx) |
+| Licencia | Apache 2.0 (sujeta además a Thinking Machines Lab Model Acceptable Use Policy) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La build reproduce la arquitectura `inkling2_loop` del modelo base `thinkingmachines/Inkling-2-Mini`, una red de mezcla de expertos con atención y capas densas. La conversión de Xylolabs aplica cuantizacion por bloques de distinta precision segun la profundidad: las capas 0-19 usan NVFP4 y las capas 20-23 usan MXFP8, mientras que el resto de tensores permanece en bf16 en la variante `native`. La variante `q8` anade cuantizacion 8-bit affine con tamano de grupo 64 sobre atención, embeddings y cabeza LM, y mantiene la torre de vision en bf16.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) identificada como `inkling2_loop`, con 24 capas en las que las capas 0-19 usan cuantización NVFP4 y las capas 20-23 usan MXFP8 para los expertos. En la variante `q8`, la atención, los embeddings y el LM head se cuantizan a 8 bits afín con grupo 64, mientras que los pesos de visión se mantienen en bf16. El modelo base incluye un drafter MTP (multi-token prediction) que esta conversión no incorpora.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO, ya que la model card de esta conversion no los detalla. La innovacion tecnica destacable de esta build es la eliminacion del drafter MTP del modelo base, lo que simplifica el grafo de inferencia a costa de renunciar a la decodificacion especulativa. La evaluacion de precision reportada mide divergencia KL media y acuerdo top-1 frente a los pesos F32 sobre MLX, en fragmentos de 512 tokens de WikiText-2 (80 fragmentos), chat (40) y texto reservado (40).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La innovación técnica destacable de esta publicación es la estrategia de cuantización mixta por capas, que reduce el tamaño del repositorio a 37,7 GB totales (19,59 GB en `native`, 18,12 GB en `q8`) manteniendo una fidelidad alta respecto a los pesos F32.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles.
-- Procesamiento de vision: la build incluye torre de vision en bf16, por lo que conserva la capacidad multimodal del modelo base.
-- Razonamiento multi-paso y conversacion multi-turno, heredados de la arquitectura MoE del modelo base.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto en inglés.
+- Razonamiento y conversación multi-turno (evaluado sobre conjuntos de chat).
+- Capacidades multimodales: el repositorio incluye pesos de visión en bf16, aunque no se detallan las tareas concretas soportadas.
+- Ejecución en Apple Silicon mediante MLX.
+- No se indica soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
+- No se documenta un modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: la build esta pensada para ejecutarse con `mlx_lm.generate` sobre chips Apple, lo que permite desplegar un MoE multimodal en un equipo de sobremesa o portatil de gama alta sin GPU dedicada.
-- Prototipado de asistentes conversacionales en ingles: la variante `q8` ocupa 18,12 GB y mantiene un acuerdo top-1 del 96,94 % en chat respecto a F32, suficiente para iterar en local antes de pasar a produccion.
-- Evaluacion de tecnicas de cuantizacion: los datos de divergencia KL y acuerdo top-1 por conjunto permiten comparar el impacto de NVFP4/MXFP8 frente a F32 en una arquitectura MoE real.
-- Procesamiento de documentos con componente visual: al conservar la torre de vision en bf16, puede emplearse para tareas de comprension de imagen y texto en entornos locales.
-- Investigacion sobre decodificacion sin drafter: al eliminar el MTP, sirve para medir el coste en latencia y throughput de prescindir de decodificacion especulativa en MLX.
-- Despliegue en pipelines de generacion de texto en ingles con requisitos de licencia permisiva: Apache 2.0 facilita la integracion en productos comerciales, con la salvedad de la politica de uso aceptable del modelo base.
+- Inferencia local en Mac con Apple Silicon: el modelo puede ejecutarse con `mlx_lm.generate` en equipos con memoria unificada suficiente para alojar los 18,12–19,59 GB de pesos, lo que permite prototipado y desarrollo sin GPU dedicada.
+- Evaluación de cuantización: investigadores pueden comparar las variantes `native` y `q8` frente a los pesos F32 usando las métricas de divergencia KL y acuerdo top-1 publicadas, para decidir el compromiso entre tamaño y fidelidad.
+- Chat conversacional en inglés: el modelo ha sido evaluado sobre un conjunto de chat (40 chunks de 512 tokens) con acuerdo top-1 del 96,94–97,34 %, lo que lo hace adecuado para asistentes conversacionales en inglés en entornos locales.
+- Generación de texto general: con una divergencia KL de 0,0022–0,0028 en WikiText-2 y texto retenido, es apto para tareas de continuación y generación de texto con calidad cercana a la del modelo en F32.
+- Integración en pipelines de investigación con MLX: al estar empaquetado como librería `mlx`, puede incorporarse a flujos de experimentación en Python sobre macOS.
+- Aplicaciones multimodales experimentales: la presencia de pesos de visión en bf16 permite explorar tareas de visión-lenguaje, aunque la model card no detalla las capacidades concretas.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de cuantizacion frente a los pesos F32, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+Métricas de fidelidad frente a los pesos F32 en MLX (divergencia KL media y acuerdo top-1, chunks de 512 tokens):
 
 | Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `native` | 19,59 GB | 0,0025 | 97,86 % | 0,0190 | 97,34 % | 0,0022 | 98,08 % |
-| `q8` | 18,12 GB | 0,0028 | 97,69 % | 0,0208 | 96,94 % | 0,0027 | 98,05 % |
+| Xylolabs native (`native`) | 19,59 GB | 0,0025 | 97,86 % | 0,0190 | 97,34 % | 0,0022 | 98,08 % |
+| Xylolabs Q8 (`q8`) | 18,12 GB | 0,0028 | 97,69 % | 0,0208 | 96,94 % | 0,0027 | 98,05 % |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: al menos 20 GB libres para cargar la variante `native` (19,59 GB de pesos) y al menos 19 GB para `q8` (18,12 GB), mas el espacio de activaciones y cache KV.
-- Hardware objetivo: equipos Apple Silicon con memoria unificada suficiente; no se distribuye en formatos para GPU NVIDIA o AMD.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicable, la build es exclusiva de MLX.
-- Cabe en consumer: si, en Mac con 24 GB o 32 GB de memoria unificada como minimo; en configuraciones de 16 GB no es viable.
-- Despliegue: mlx-lm instalado desde la rama `inkling2-mini` del repositorio de jundot, ya que la arquitectura `inkling2_loop` aun no esta fusionada (PR 2086 de mlx-lm).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: al menos 18,12 GB para la variante `q8` y 19,59 GB para `native`, más el overhead de ejecución de MLX.
+- Hardware recomendado: equipos Apple Silicon con memoria unificada de 24 GB o superior (por ejemplo, Mac con M2/M3/M4 Pro o Max de 24–32 GB o más).
+- No está pensado para GPU NVIDIA/AMD: el formato es MLX y requiere el framework de Apple.
+- Despliegue: `mlx-lm` instalado desde la rama `inkling2-mini` del PR 2086 (no fusionado), más `hf download` para obtener los pesos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini MLX (`native`) | no disponible | no disponible | safetensors MLX (NVFP4/MXFP8/bf16) | Apache 2.0 + AUP | Hugging Face, 19,59 GB |
-| Inkling-2-Mini MLX (`q8`) | no disponible | no disponible | safetensors MLX (8-bit affine) | Apache 2.0 + AUP | Hugging Face, 18,12 GB |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (modelo base, incluye drafter MTP) |
+| Inkling-2-Mini-MLX (`native`/`q8`) | no disponible (MoE) | no disponible | MLX safetensors | Apache 2.0 | Cuantización mixta NVFP4/MXFP8; sin drafter MTP |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | safetensors | Apache 2.0 | Modelo original, incluye drafter MTP |
+| Otros modelos MoE comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para comparar |
 
-No se dispone de datos de rendimiento en tareas para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- Requiere instalar mlx-lm desde una rama no fusionada (PR 2086), lo que implica riesgo de cambios incompatibles y falta de soporte estable.
-- La build elimina el drafter MTP del modelo base, por lo que no se beneficia de decodificacion especulativa; el impacto en latencia no se ha cuantificado.
-- Riesgo de alucinacion inherente a los modelos generativos; no se han publicado evaluaciones de factualidad.
-- Sesgos: no se documentan en la model card; deben asumirse los del modelo base y sus datos de entrenamiento.
-- La licencia Apache 2.0 se complementa con la Acceptable Use Policy de Thinking Machines Lab, que puede restringir determinados usos comerciales; conviene revisarla antes de produccion.
-- La cuantizacion introduce divergencia respecto a F32, mayor en el conjunto de chat (KL 0,019-0,021) que en texto generico (KL 0,002-0,003).
-- No hay informacion sobre contexto maximo, parametros totales ni activos, lo que dificulta el dimensionamiento de despliegues a gran escala.
+- Solo soporta inglés (`en`); no se documenta multilingüismo.
+- La arquitectura `inkling2_loop` requiere una rama no fusionada de `mlx-lm` (PR 2086), lo que implica riesgo de cambios de API y menor estabilidad en producción.
+- El repositorio no incluye el drafter MTP del modelo base, por lo que no se puede aprovechar la decodificación especulativa original.
+- La licencia Apache 2.0 se complementa con la Thinking Machines Lab Model Acceptable Use Policy, que restringe ciertos usos derivados; es necesario revisarla antes de un despliegue comercial.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Sesgos conocidos no documentados.
+- La cuantización introduce una divergencia no nula respecto a F32 (KL hasta 0,0208 en chat para `q8`), relevante en tareas sensibles a la precisión.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no debe asumirse su soporte en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Inkling-2-Mini-MLX
+- Hugging Face: https://huggingface.co/Xylolabs/Inkling-2-Mini-MLX
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Pull request de mlx-lm con la arquitectura `inkling2_loop`: https://github.com/ml-explore/mlx-lm/pull/2086
-- Rama de instalacion: https://github.com/jundot/mlx-lm/tree/inkling2-mini
-- Politica de uso aceptable del modelo base: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- PR de mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2086
+- Rama de instalación: https://github.com/jundot/mlx-lm/tree/inkling2-mini
+- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Política de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/

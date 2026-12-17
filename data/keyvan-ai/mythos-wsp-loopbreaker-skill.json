@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "keyvan-ai (Keyvan Ai) - Hugging Face",
-      "url": "https://huggingface.co/keyvan-ai",
-      "snippet": "Org profile for Keyvan Ai on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

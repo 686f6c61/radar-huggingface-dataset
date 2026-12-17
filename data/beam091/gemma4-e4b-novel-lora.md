@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Beam091/gemma4-e4b-novel-lora es un adaptador LoRA de ajuste fino publicado por el usuario Beam091 sobre el modelo base OBLITERATUS/gemma-4-E4B-it-OBLITERATED, una variante comunitaria de la familia Gemma 4 en su tamano E4B. El nombre del repositorio sugiere un ajuste orientado a generacion de narrativa o novela ("novel"), aunque la model card no documenta el dataset, el objetivo de entrenamiento ni los hiperparametros utilizados. El repositorio pesa 0,2 GB, lo que es coherente con pesos de adaptador LoRA y no con un modelo completo.
+Beam091/gemma4-e4b-novel-lora es un adaptador LoRA de ajuste fino supervisado (SFT) sobre el modelo base OBLITERATUS/gemma-4-E4B-it-OBLITERATED, una variante del modelo Gemma 4 de Google en su version E4B (orientada a eficiencia). Lo desarrolla el usuario Beam091 y se publica en Hugging Face con licencia Apache 2.0. El modelo esta pensado para generacion de texto en ingles, presumiblemente orientado a tareas narrativas o de escritura de novela, a juzgar por el nombre del repositorio.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: se trata de un artefacto de investigacion personal sin descargas ni interacciones en el momento de la consulta, sin pipeline declarado y sin resultados de evaluacion publicados. Su interes tecnico reside en dos aspectos: por un lado, demuestra el flujo habitual de ajuste fino con Unsloth y TRL sobre un modelo Gemma 4; por otro, el modelo base elegido (una variante "OBLITERATED") apunta a un proceso previo de modificacion de pesos cuyo alcance exacto no se documenta en la informacion disponible.
+El entrenamiento se realizo con las librerias TRL (version 1.15.0), Transformers (5.17.0), PyTorch (2.14.1+cu130), Datasets (4.8.5) y Tokenizers (0.23.3), empleando la tecnica de ajuste fino supervisado con Unsloth. El repositorio ocupa 2,6 GB en formato safetensors y no registra descargas ni likes en el momento de la consulta, lo que indica que es un experimento reciente y de baja difusion.
 
-No se dispone de datos verificados sobre arquitectura interna, numero de parametros, longitud de contexto ni composicion del dataset de entrenamiento mas alla de lo que declara la model card y las etiquetas del repositorio. Todo dato no confirmado se marca explicitamente como "no disponible" a lo largo de la ficha.
+Su relevancia es limitada pero ilustrativa: muestra el flujo habitual de adaptacion de un modelo Gemma mediante LoRA y SFT, y sirve como ejemplo de como se construyen variantes especializadas sobre modelos base ya modificados (en este caso, una version "OBLITERATED" del modelo original).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4, segun etiquetas del repositorio); detalles internos no disponibles |
-| Parametros totales | No disponible (el sufijo E4B del modelo base sugiere un tamano efectivo de 4B, sin confirmacion oficial) |
-| Parametros activos | No disponible (no se confirma que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en el repositorio; al ser un adaptador LoRA, la cuantizacion depende del modelo base y del runtime |
-| Idiomas soportados | Ingles (declarado en la model card) |
+| Arquitectura | Transformer (familia Gemma 4, variante E4B); no se detalla la configuracion interna |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion posterior) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador LoRA); compatible con transformers y text-generation-inference segun etiquetas |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, no un modelo completo: los pesos publicados (0,2 GB) se aplican sobre el modelo base OBLITERATUS/gemma-4-E4B-it-OBLITERATED. La model card indica que el entrenamiento se realizo con Unsloth, lo que implica un pipeline de ajuste fino supervisado (SFT) con TRL sobre transformers, habitualmente con cuantizacion de 4 bits y optimizaciones de kernels para reducir el uso de memoria. No se especifican rango del LoRA, alpha, tasa de aprendizaje, numero de pasos, tamano de lote ni numero de tokens de entrenamiento.
+El modelo es un ajuste fino mediante LoRA sobre OBLITERATUS/gemma-4-E4B-it-OBLITERATED, que a su vez deriva de la familia Gemma 4 de Google en su variante E4B. No se proporcionan detalles sobre el numero de capas, dimensiones ocultas, mecanismos de atencion ni sobre el dataset de entrenamiento utilizado. La model card solo indica que se empleo SFT (supervised fine-tuning) con TRL y Unsloth, sin especificar numero de tokens, composicion del dataset ni si hubo fases adicionales de RLHF o DPO.
 
-Tampoco se documenta la composicion del dataset ni si hubo etapas de RLHF o DPO. El nombre "novel" sugiere un corpus de narrativa o ficcion, pero es una inferencia a partir del identificador y no un dato confirmado. Respecto al modelo base, la denominacion "OBLITERATED" indica una modificacion previa de pesos de origen comunitario cuyo metodo (abliteracion de direcciones de rechazo, merging u otra tecnica) no se detalla en la informacion disponible. No se declaran innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Las innovaciones tecnicas destacables son las propias del pipeline de entrenamiento: uso de LoRA para reducir el coste computacional del ajuste fino y de Unsloth para optimizar la memoria y la velocidad del entrenamiento. No se documentan tecnicas especificas de decodificacion especulativa, atencion lineal ni arquitecturas hibridas.
 
 ## Capacidades
 
-- Generacion de texto en ingles, heredada del modelo base Gemma 4 E4B.
-- Ajuste orientado a prosa narrativa o ficcion, segun el identificador del repositorio (no verificado con ejemplos).
-- Compatibilidad declarada con text-generation-inference y transformers, lo que facilita su despliegue en stacks estandar.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso y uso como agente: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generacion de texto en ingles, con foco probable en narrativa y escritura creativa segun el nombre del repositorio.
+- Razonamiento y conversacion multi-turno (heredados del modelo base instruct).
+- No se documenta soporte explicito de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles segun la metadata.
+- No se documenta vision, audio ni modo de pensamiento (thinking).
 
 ## Casos de uso
 
-- Prototipado de escritura creativa: el adaptador puede cargarse sobre el modelo base para experimentar con estilos narrativos concretos, dado su presunto ajuste sobre corpus de novela; requiere validacion manual de calidad porque no hay ejemplos publicados.
-- Investigacion sobre ajuste fino eficiente: sirve como ejemplo reproducible del flujo Unsloth + TRL + LoRA sobre Gemma 4, util para equipos que quieran replicar la receta con sus propios datos.
-- Pruebas de concepto de despliegue con TGI: al estar etiquetado como compatible con text-generation-inference, puede integrarse en un endpoint de inferencia para validar latencia y calidad antes de invertir en un ajuste propio.
-- Generacion de borradores y variantes de texto: en un pipeline editorial, el modelo puede producir borradores alternativos de parrafos o escenas que un editor humano revise y seleccione.
-- Evaluacion comparativa de variantes "abliterated": permite estudiar como se comporta un adaptador de dominio sobre un modelo base con pesos modificados, comparando respuestas frente al base original.
-- Base para un segundo ajuste: al ser un LoRA ligero, puede combinarse o continuarse con otro adaptador para tareas mas especificas sin reentrenar el modelo completo.
+- Escritura creativa y generacion de ficcion: el ajuste SFT sobre un modelo instruct permite generar fragmentos narrativos coherentes en ingles, util para prototipos de asistencia a la escritura.
+- Generacion de dialogos para guiones o videojuegos: el modelo puede producir conversaciones multi-turno en ingles, aprovechando su naturaleza instruct.
+- Experimentacion academica con LoRA y SFT: sirve como referencia reproducible del flujo TRL + Unsloth para investigadores que quieran adaptar modelos Gemma.
+- Prototipado de asistentes conversacionales en ingles: con el pipeline de transformers mostrado en la model card se puede desplegar rapidamente una demo local.
+- Generacion de contenido de dominios narrativos especificos: si el ajuste se realizo sobre un corpus de novela, puede emplearse para continuar textos o proponer tramas.
+- Base para nuevos ajustes: al ser un adaptador LoRA ligero, puede servir como punto de partida para fine-tunings posteriores sin partir del modelo original.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un adaptador LoRA sobre un modelo de clase 4B suele requerir entre 8 y 12 GB de VRAM en cuantizacion de 4 bits, y en torno a 10-16 GB en fp16, pero estas cifras no estan confirmadas para este artefacto.
-- GPU recomendadas: no disponibles. Por tamano del adaptador, una RTX 4090 o una A100 resultarian holgadas para inferencia, pero no hay mediciones publicadas.
-- Compatibilidad con GPU de consumo: probable en tarjetas con 12 GB o mas si se cuantiza el modelo base, sin confirmacion del autor.
-- Opciones de despliegue: text-generation-inference y transformers (segun etiquetas); llama.cpp u Ollama requeririan convertir el adaptador y el modelo base a GGUF, paso no documentado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 2,6 GB en safetensors, por lo que la inferencia en precision completa o en cuantizacion de 8/4 bits deberia caber en GPUs consumer de gama media-alta, aunque no se confirma.
+- GPU recomendadas: no disponible. Por tamano del repo, es plausible su ejecucion en RTX 3090, RTX 4090 o GPUs con 16 GB o mas, pero no hay datos oficiales.
+- Cabe en GPU consumer: probablemente si, segun el tamano del repositorio, aunque no se especifica.
+- Opciones de despliegue: transformers (pipeline de text-generation, segun la model card). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Beam091/gemma4-e4b-novel-lora | No disponible (adaptador LoRA) | No disponible | Apache 2.0 | Hugging Face, 0 descargas | Ajuste comunitario sin evaluacion publicada |
-| OBLITERATUS/gemma-4-E4B-it-OBLITERATED (modelo base) | No disponible | No disponible | No disponible | Hugging Face | Base del adaptador; pesos modificados |
-| Gemma 4 E4B instruct (familia original) | No disponible en esta busqueda | No disponible | No disponible | Hugging Face / Google | Referencia de la familia; datos no verificados aqui |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Beam091/gemma4-e4b-novel-lora | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| OBLITERATUS/gemma-4-E4B-it-OBLITERATED (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Gemma 4 E4B (familia original de Google) | no disponible | no disponible | no disponible | Hugging Face |
 
 No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: cero descargas, cero likes y ningun benchmark publicado; no hay evidencia de calidad mas alla de la existencia del adaptador.
-- Documentacion minima: la model card no describe dataset, hiperparametros ni objetivo, lo que impide reproducir el entrenamiento.
-- Modelo base opaco: el prefijo "OBLITERATED" indica pesos modificados sin metodologia documentada, con riesgo de comportamientos alterados respecto al Gemma 4 original.
-- Idioma: solo se declara ingles; el rendimiento en castellano es desconocido y probablemente degradado.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano y agravado por la falta de evaluacion.
-- Sesgos: no documentados, pero el ajuste sobre narrativa sin curacion declarada puede amplificar sesgos del corpus.
-- Licencia: Apache 2.0 declarada por el autor del adaptador, pero conviene verificar la licencia del modelo base antes de uso comercial, ya que la cadena de licencias no esta confirmada en la informacion disponible.
-- Produccion: no recomendado sin una evaluacion propia previa, dado que no hay garantias de estabilidad, calidad ni soporte.
+- Sesgos conocidos: no documentados, pero heredados del modelo base y del dataset de ajuste, que no se especifica.
+- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
+- Limitaciones de contexto e idioma: solo se declara soporte de ingles; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base OBLITERATUS/gemma-4-E4B-it-OBLITERATED, que no se detalla en la informacion disponible.
+- Caveats para produccion: el modelo tiene 0 descargas y 0 likes, no cuenta con benchmarks publicados y la model card carece de detalles sobre el dataset de entrenamiento, por lo que no se recomienda su uso en produccion sin evaluacion previa.
+- Al ser un adaptador LoRA, su uso requiere cargar el modelo base correspondiente; no es un modelo autonomo completo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Beam091/gemma4-e4b-novel-lora
+- Hugging Face: https://huggingface.co/Beam091/gemma4-e4b-novel-lora
 - Modelo base: https://huggingface.co/OBLITERATUS/gemma-4-E4B-it-OBLITERATED
-- Unsloth (herramienta de entrenamiento citada): https://github.com/unslothai/unsloth
+- Repositorio TRL: https://github.com/huggingface/trl

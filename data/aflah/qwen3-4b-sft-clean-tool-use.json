@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "aflah/Qwen3-4B-SFT-Clean-Tool-Use",
+  "slug": "aflah-qwen3-4b-sft-clean-tool-use",
+  "author": "aflah",
+  "url": "https://huggingface.co/aflah/Qwen3-4B-SFT-Clean-Tool-Use",
+  "created_at": "2026-12-17T18:44:16.000Z",
+  "updated_at": "2026-12-17T20:05:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "tool-calling",
+    "supervised-fine-tuning",
+    "tool-deference",
+    "full-finetuning",
+    "bf16",
+    "conversational",
+    "dataset:aflah/dolci-tool-use-10k-clean",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:finetune:Qwen/Qwen3-4B",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056410507,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Getting started - Meta for Developers",
+      "url": "https://developers.facebook.com/documentation/meta-content-library/content-library-api/getting-started/",
+      "snippet": "Nov 16, 2026 · If you are accessing the Content Library API through a third-party cleanroom environment such as the one provided …Read more"
+    },
+    {
+      "title": "Meta Ad Library tools | Transparency Center",
+      "url": "https://transparency.meta.com/researchtools/ad-library-tools",
+      "snippet": "Aug 24, 2023 · Meta offers more information for ads that deliver an impression in Brazil, the EU or the UK. These ads are displayed …Read more"
+    },
+    {
+      "title": "Overview - Meta for Developers",
+      "url": "https://developers.secure.facebook.com/documentation/meta-content-library/content-library-api/overview",
+      "snippet": "Dec 1, 2026 · Meta Content Library ⁠ is a web-based tool that allows researchers to explore and understand data across Facebook …Read more"
+    }
+  ]
+}

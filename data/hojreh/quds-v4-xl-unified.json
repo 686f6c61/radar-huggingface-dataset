@@ -53,6 +53,25 @@
   "removal_pattern": null,
   "renamed_to": "hojreh/Quds-v4-pro",
   "renamed_at": "2026-12-06T08:15:42.062Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "hojreh/hawza-asr-eval-v2",
+      "metric": "Test WER",
+      "value": 0.12
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "hojreh/hawza-asr-eval-v2",
+      "metric": "Test SW-WER",
+      "value": 0.095
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "hojreh/hawza-asr-eval-v2",
+      "metric": "Test CER",
+      "value": 0.063
+    }
+  ],
   "sources": []
 }

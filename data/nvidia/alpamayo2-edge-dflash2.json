@@ -5,7 +5,7 @@
   "author": "nvidia",
   "url": "https://huggingface.co/nvidia/Alpamayo2-Edge-DFlash2",
   "created_at": "2026-11-20T00:09:38.000Z",
-  "updated_at": "2026-12-15T00:44:19.000Z",
+  "updated_at": "2026-12-16T22:32:49.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 8,
-  "downloads_30d": 391,
+  "downloads_30d": 501,
   "trending_score": 0,
   "parameters": 447325440,
   "parameters_human": "447.3M",

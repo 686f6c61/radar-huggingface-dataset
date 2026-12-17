@@ -2,97 +2,110 @@
 
 ## Resumen
 
-Este repositorio contiene una coleccion de adaptadores LoRA (PEFT) entrenados sobre el modelo base `google/gemma-4-26B-A4B-it`, un transformer Mixture-of-Experts de Google con 26 mil millones de parametros totales y aproximadamente 4 mil millones activos por token. Los adaptadores estan especializados en planificacion de emplazamientos de estaciones base de telefonia movil (mast planning) y se desarrollaron para la competicion White Circle Halo, pista `ft-gemma`, bajo la direccion del equipo de @RaulMalik.
+`zerocopyeng/gemma-4-26b-a4b-mast-planning-stages` es un repositorio de adaptadores LoRA (PEFT) construidos sobre el modelo base `google/gemma-4-26B-A4B-it`, orientados a la planificación de mástiles de telecomunicaciones. Lo publica el usuario `zerocopyeng` (equipo liderado por @RaulMalik) como parte de la competición White Circle Halo, en la pista `ft-gemma`, y reúne el adaptador guardado por cada ejecución de entrenamiento para permitir reproducir cada fila de resultados.
 
-El modelo resuelve un problema de optimizacion combinatoria con restricciones: dado un escenario de red (terreno, demanda, normas del cliente), producir un plan de desplazamiento de antenas que maximice una funcion de puntuacion normalizada. Los adaptadores se entrenaron combinando supervisado sobre datos generados por un profesor (16.000 y 40.000 filas) con refinamiento por GRPO (Group Relative Policy Optimization) en pasos cortos, y se evaluan con una metrica propia donde 0 corresponde a un plan aleatorio y 1 a la busqueda de referencia del autor.
+El repositorio no contiene un modelo completo, sino un conjunto de adaptadores de rango 64 aplicados sobre las proyecciones de atención del modelo de lenguaje, entrenados con Halo 1.3.0 y con el modo de razonamiento desactivado. La combinación de ajuste supervisado (SFT) con datos de profesor y optimización por política con recompensa (GRPO) eleva la puntuación normalizada de planificación desde 0,582 del modelo base hasta 0,831 en el mejor adaptador fusionado, lo que lo hace relevante como ejemplo reproducible de ajuste fino con RL para tareas de tool use en un dominio vertical.
 
-La relevancia de esta ficha es doble: por un lado documenta una receta reproducible de ajuste fino con LoRA y GRPO para un dominio vertical de telecomunicaciones; por otro, sirve como referencia de como estructurar experimentos ablativos (rutas de entrenamiento, numero de pasos, presencia o ausencia de verificacion de restricciones) sobre un modelo base MoE de gran tamano. El repositorio pesa 0,7 GB y no contiene los pesos fusionados, solo los adaptadores.
+El tamaño del repositorio es de 0,9 GB y la licencia declarada es Apache 2.0, con enlace a la licencia de Gemma 4 para el modelo base. El modelo base tiene 26B parámetros totales y 4B activos (arquitectura MoE), aunque el repositorio en sí solo almacena los pesos de los adaptadores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (modelo base Gemma 4 26B-A4B); adaptadores LoRA sobre proyecciones de atencion |
-| Parametros totales | 26B (modelo base); adaptadores LoRA de rango 64 (tamano no disponible en detalle) |
-| Parametros activos | ~4B (modelo base, segun nomenclatura A4B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los adaptadores se distribuyen en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (con license_link a la licencia de Gemma 4 de Google) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE; rango 64 en las proyecciones de atencion del modelo de lenguaje |
+| Parametros totales | No disponible para el adaptador; el modelo base `google/gemma-4-26B-A4B-it` tiene 26B |
+| Parametros activos | 4B en el modelo base (MoE); no disponible para el adaptador |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 para el modelo base) |
 | Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Libreria | peft |
+| Tamano del repositorio | 0,9 GB |
+| Modelo base | `google/gemma-4-26B-A4B-it` (revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`) |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-12-04 |
+| Ultima actualizacion | 2026-12-09 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Gemma 4 con 26B parametros totales y ~4B activos. Sobre el se aplican adaptadores LoRA de rango 64 unicamente en las proyecciones de atencion del modelo de lenguaje, entrenados con la herramienta Halo 1.3.0 en modo "reasoning off". El entrenamiento sigue dos rutas: `route1` parte de 16.000 filas de profesor y 733 pasos de SFT, seguida de dos fases de GRPO (24 y 36 pasos); `route2` parte de 40.000 filas y 1.292 pasos de SFT, seguida de 36 pasos de GRPO. Existe ademas una rama `restrictions` que compara GRPO con y sin verificacion de las reglas del cliente, y un experimento `from-base/grpo-200` que aplica 200 pasos de GRPO directamente sobre el modelo base sin SFT previo.
+El repositorio contiene adaptadores LoRA de rango 64 aplicados sobre las proyecciones de atención del modelo de lenguaje de `google/gemma-4-26B-A4B-it`. Cada adaptador se entrenó con Halo 1.3.0 con el razonamiento desactivado y se guardó por separado para que cada ejecución pueda reconstruirse. El proceso de entrenamiento combina dos fases: primero un ajuste supervisado (SFT) con filas generadas por un profesor (16.000 filas y 733 pasos en `route1`, 40.000 filas y 1.292 pasos en `route2`), y después pasos de GRPO (24, 36 o 200 pasos según la variante) sobre el modelo base con los adaptadores previos fusionados.
 
-La innovacion metodologica es la combinacion de SFT con datos de profesor y GRPO de pocos pasos para tareas de planificacion con recompensa verificable, ademas de la fusion secuencial de adaptadores (`merge_peft_adapters.py --streaming`) o su combinacion en un unico adaptador (`ranplan.combine_adapters`). La evaluacion usa 600 episodios (200 escenarios x 3), temperatura 1.0, seis ejecuciones de simulador y restricciones aplicadas.
+El repositorio documenta también un experimento de restricciones: `restrictions/whitecircle-24` aplica GRPO con las comprobaciones de reglas del cliente activas, mientras que `restrictions/unchecked-24` y `restrictions/unchecked-24-then-24` las desactivan. La evaluación usa 600 episodios por partición (200 escenarios, 3 episodios cada uno, temperatura 1,0, seis ejecuciones de simulador y restricciones aplicadas) y reporta una puntuación normalizada de plan donde 0 es un plan aleatorio y 1 es la búsqueda de referencia del autor. El modelo base obtiene 0,582 y 0,576 en las dos particiones.
 
 ## Capacidades
 
-- Planificacion de emplazamientos de estaciones base de telefonia movil con restricciones del cliente.
-- Razonamiento multi-paso orientado a optimizacion combinatoria (el plan se construye por etapas).
-- Tool use / function calling, segun la etiqueta `tool-use` del repositorio.
-- Ajuste fino eficiente en parametros: los adaptadores son pequenos y se pueden fusionar o combinar.
-- Reproducibilidad de experimentos: cada carpeta corresponde a una ejecucion concreta con su puntuacion.
-- No se documentan capacidades de vision, audio ni modo thinking en la informacion disponible.
+- Planificación de mástiles de telecomunicaciones en un entorno simulado con restricciones del cliente.
+- Tool use y function calling en el dominio de la competición (etiquetas `tool-use` y `telecommunications`).
+- Razonamiento multi-paso mediante GRPO, entrenado con razonamiento desactivado en la generación.
+- Ajuste fino reproducible por etapas: cada adaptador documenta la ejecución, los datos y el modelo sobre el que se aplicó.
+- Combinación de adaptadores mediante `ranplan.combine_adapters` para obtener un único adaptador fusionado.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión, audio u otras modalidades: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Planificacion de redes moviles: dado un escenario con terreno y demanda, generar un plan de emplazamiento de antenas que maximice cobertura y cumplimiento normativo; el adaptador `route1/3-grpo-36` alcanza 0,831 en held-out.
-- Evaluacion de politicas de cumplimiento: usar la rama `restrictions` para comparar el efecto de verificar las reglas del cliente durante el entrenamiento (0,803 con verificacion frente a 0,793 sin ella).
-- Generacion de datos sinteticos de planificacion: el adaptador SFT (`route1/1-sft`) sirve como profesor para generar planes candidatos en nuevos escenarios.
-- Investigacion en RLHF/GRPO: el repositorio documenta pasos, filas y puntuaciones, lo que permite reproducir y extender la receta sobre otros dominios verticales.
-- Integracion en pipelines de simulacion: los adaptadores se pueden cargar con PEFT sobre el modelo base y consultar mediante tool calling dentro de un bucle de optimizacion.
-- Benchmarking interno de modelos MoE: comparar el rendimiento de Gemma 4 26B-A4B con y sin ajuste en una tarea de planificacion con recompensa verificable.
+- Planificación de despliegues de mástiles en redes móviles: el adaptador se aplica sobre Gemma 4 26B-A4B para generar planes de emplazamiento que cumplen las restricciones del cliente, evaluados con la métrica normalizada de la competición (0,831 en el mejor adaptador frente a 0,582 del base).
+- Automatización de propuestas técnicas para operadores: el modelo puede recibir un escenario con restricciones (cobertura, interferencias, normativa local) y producir un plan estructurado, integrándose en un flujo de tool use con las herramientas del simulador.
+- Reproducción de experimentos de RL: los adaptadores por etapa (`1-sft`, `2-grpo-24`, `3-grpo-36`) permiten reconstruir cada fila de la tabla de resultados y comparar el efecto de cada fase de entrenamiento.
+- Estudio de restricciones en agentes: las variantes `restrictions/whitecircle-24` y `restrictions/unchecked-24` permiten medir cuánto cambia la calidad del plan cuando un verificador externo comprueba las reglas del cliente (0,803 frente a 0,793 en held-out).
+- Evaluación de robustez con semillas: `route1/2-grpo-24-seed1` repite el entrenamiento con semilla 1 para medir la varianza del proceso (0,797 frente a 0,813 en held-out).
+- Integración en pipelines de planificación asistida: al ser un adaptador PEFT sobre un modelo MoE de 26B con 4B activos, puede servirse con vLLM o TGI cargando el base y aplicando el adaptador fusionado, siempre que el entorno de despliegue soporte el modelo base.
+- Investigación en ajuste fino eficiente: el repositorio sirve como referencia de un flujo SFT + GRPO con LoRA de rango 64 en un dominio vertical de telecomunicaciones.
 
 ## Benchmarks y rendimiento
 
-Puntuacion normalizada de plan (0 = plan aleatorio, 1 = busqueda de referencia), evaluada en 600 episodios:
+Puntuación normalizada de plan (0 = plan aleatorio, 1 = búsqueda de referencia), 600 episodios por partición, temperatura 1,0, restricciones aplicadas.
 
-| Carpeta | Ejecucion | Held-out | Sitios nuevos |
-|---|---|---|---|
-| `route1/1-sft` | SFT, 16.000 filas, 733 pasos | 0,755 | 0,743 |
-| `route1/2-grpo-24` | GRPO, 24 pasos | 0,813 | 0,792 |
-| `route1/3-grpo-36` | GRPO, 36 pasos | 0,831 | 0,819 |
-| `route2/1-sft` | SFT, 40.000 filas, 1.292 pasos | 0,806 | 0,777 |
-| `route2/2-grpo-36` | GRPO, 36 pasos | 0,831 | 0,810 |
-| `restrictions/whitecircle-24` | GRPO con verificacion | 0,803 | 0,784 |
-| `restrictions/unchecked-24` | GRPO sin verificacion | 0,793 | 0,788 |
-| `from-base/grpo-200` | GRPO, 200 pasos desde base | 0,700 | 0,717 |
-| Modelo base (referencia) | sin ajuste | 0,582 | 0,576 |
+| Adaptador | Ejecución | Entrenado sobre | Held-out | Sitios nuevos |
+|---|---|---|---|---|
+| Modelo base | — | — | 0,582 | 0,576 |
+| `route1/1-sft` | SFT, 16.000 filas, 733 pasos | base | 0,755 | 0,743 |
+| `route1/2-grpo-24` | GRPO, 24 pasos | base + `route1/1-sft` | 0,813 | 0,792 |
+| `route1/3-grpo-36` | GRPO, 36 pasos | base + `route1/1-sft` + `route1/2-grpo-24` | 0,831 | 0,819 |
+| `route1/2-grpo-24-seed1` | GRPO, 24 pasos, semilla 1 | base + `route1/1-sft` | 0,797 | 0,781 |
+| `route2/1-sft` | SFT, 40.000 filas, 1.292 pasos | base | 0,806 | 0,777 |
+| `route2/2-grpo-36` | GRPO, 36 pasos | base + `route2/1-sft` | 0,831 | 0,810 |
+| `restrictions/whitecircle-24` | GRPO, 24 pasos, con verificación | base + `route1/1-sft` | 0,803 | 0,784 |
+| `restrictions/unchecked-24` | GRPO, 24 pasos, sin verificación | base + `route1/1-sft` | 0,793 | 0,788 |
+| `restrictions/unchecked-24-then-24` | GRPO, 24 pasos adicionales | base + `route1/1-sft` + `unchecked-24` | 0,805 | no ejecutado |
+| `from-base/grpo-200` | GRPO, 200 pasos | base | 0,700 | 0,717 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del modelo base Gemma 4 26B-A4B y de su cuantizacion.
-- GPU recomendadas: no disponible; por el tamano del modelo base se requeririan GPUs de datacenter (A100, H100) o configuraciones multi-GPU.
-- Cabe en consumer GPU: no disponible; el modelo base de 26B probablemente no cabe en una unica GPU de consumo sin cuantizacion agresiva.
-- Opciones de despliegue: PEFT para cargar adaptadores; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no se documentan en la informacion disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Al tratarse de un adaptador sobre un modelo base de 26B parámetros totales y 4B activos, el requisito real lo determina el modelo base, no el adaptador.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPU de consumo: no disponible; depende del modelo base y de la cuantización elegida.
+- Opciones de despliegue: no se especifican en la model card. El repositorio usa la librería `peft` y el flujo de fusión de Halo (`scripts/after_training/merge_peft_adapters.py --streaming` y `python -m ranplan.combine_adapters`). Para servir el modelo fusionado habría que consultar la documentación de `google/gemma-4-26B-A4B-it`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 26B-A4B + adaptadores (este repo) | 26B totales / ~4B activos | no disponible | 0,831 held-out (mejor adaptador) | apache-2.0 | Hugging Face |
-| Gemma 4 26B-A4B base | 26B totales / ~4B activos | no disponible | 0,582 held-out | licencia Gemma 4 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `zerocopyeng/gemma-4-26b-a4b-mast-planning-stages` (mejor adaptador) | Adaptador LoRA sobre base 26B (4B activos) | No disponible | 0,831 held-out / 0,819 sitios nuevos | Apache 2.0 | Hugging Face (0 descargas) |
+| `google/gemma-4-26B-A4B-it` (base) | 26B totales, 4B activos | No disponible | 0,582 / 0,576 | Licencia Gemma 4 | Hugging Face |
+| `zerocopyeng/gemma-4-26b-a4b-mast-planning` (modelo reportado) | Adaptador fusionado sobre base 26B | No disponible | No disponible en la información | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks publicos comparables con otros modelos en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores estan especializados en un unico dominio (planificacion de emplazamientos de telefonia movil) y no se ha evaluado su comportamiento fuera de el.
-- Un adaptador entrenado sobre un modelo fusionado solo se aplica a ese modelo fusionado, no al base; hay que respetar el orden de fusion documentado.
-- El repositorio no contiene los pesos fusionados ni el modelo base, solo los adaptadores LoRA; el uso requiere descargar Gemma 4 26B-A4B-it por separado.
-- La licencia apache-2.0 del adaptador convive con la licencia de Gemma 4 enlazada; conviene revisar las condiciones de uso comercial del modelo base.
-- No se documentan sesgos, riesgo de alucinacion ni limitaciones de idioma en la informacion disponible.
-- Las puntuaciones dependen de un simulador y de una metrica propios del autor; no son directamente comparables con benchmarks publicos como MMLU o HumanEval.
-- No se han publicado resultados de benchmarks estandar en la informacion disponible.
+- El repositorio contiene adaptadores LoRA, no un modelo completo: no puede usarse de forma autónoma sin cargar `google/gemma-4-26B-A4B-it` en la revisión indicada.
+- Un adaptador entrenado sobre un modelo fusionado se aplica a ese modelo fusionado y no al base por separado; hay que respetar el orden de fusión documentado en la tabla.
+- El dominio es muy específico (planificación de mástiles de telecomunicaciones); el rendimiento fuera de ese dominio no está evaluado.
+- Las puntuaciones reportadas provienen de una evaluación propia del autor (600 episodios por partición, simulador y métrica de referencia propios), no de benchmarks estándar, por lo que no son directamente comparables con otros modelos.
+- El modo de razonamiento está desactivado durante el entrenamiento; el comportamiento con razonamiento activado no está documentado.
+- La licencia Apache 2.0 del adaptador convive con la licencia del modelo base Gemma 4, que debe respetarse en uso comercial.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia de uso en producción ni validación externa.
+- Riesgo de alucinación, sesgos conocidos y limitaciones de idioma: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio de adaptadores: https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-stages
+- Repositorio del adaptador: https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-stages
 - Modelo reportado: https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Repositorio de codigo: https://github.com/RaulMalik/halo
+- Repositorio de código de la competición: https://github.com/RaulMalik/halo
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

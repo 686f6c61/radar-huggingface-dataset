@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Guida di Google Translate",
-      "url": "https://support.google.com/translate/?hl=it",
-      "snippet": "Centro assistenza ufficiale di Google Translate in cui puoi trovare suggerimenti e tutorial sull'utilizzo del prodotto, oltre ad altre …Read more"
-    }
-  ]
+  "sources": []
 }

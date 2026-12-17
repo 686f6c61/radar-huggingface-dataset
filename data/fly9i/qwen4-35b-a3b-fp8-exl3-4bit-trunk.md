@@ -2,99 +2,117 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-EXL3-4bit-trunk es un overlay de cuantizacion publicado por el usuario fly9i sobre el modelo oficial Qwen/Qwen4-35B-A3B-FP8. No es un modelo autonomo: contiene unicamente los tensores re-cuantizados a 4 bits en formato EXL3 (trellis, K=4) que sustituyen a los tensores BF16 del tronco del modelo base, mientras que los expertos enrutados y la tabla PLE se mantienen en los tensores FP8 oficiales. El repositorio pesa 1,06 GiB y requiere combinar sus ficheros con los del repositorio FP8 original para poder cargarse.
+Este repositorio contiene un overlay de cuantizacion EXL3 (trellis de 4 bits) para el modelo base Qwen/Qwen4-35B-A3B-FP8, publicado por el usuario fly9i. No es un modelo independiente: almacena unicamente los tensores cuantizados del tronco (trunk) que reemplazan a los tensores BF16 originales, mientras que los expertos enrutados y la tabla PLE permanecen en el formato FP8 oficial. El paquete completo ocupa 1,2 GB.
 
-El objetivo es reducir el coste de memoria y acelerar la decodificacion manteniendo la precision del modelo original. Segun las mediciones del autor, la diferencia agregada de precision frente a los pesos FP8 oficiales es de -0,11 puntos porcentuales en 14.218 items, sin ninguna tarea con perdida estadisticamente significativa, mientras que el paso de decodificacion sin especulacion baja de 27,7 ms a 16,4 ms en un DGX Spark (GB10) y el throughput servido aumenta entre un 19% y un 58%.
+El modelo subyacente es un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos por token, disenado para razonamiento, generacion de codigo, matematicas y tool calling, con ventana de contexto de hasta 128K (validado con la prueba needle a 64K y 128K). La cuantizacion EXL3 K=4 reduce el tronco a 4 bits mediante codigos trellis calibrados con Hessian, lo que permite ejecutar el modelo con menos memoria y mayor velocidad de decodificacion en hardware modesto como una DGX Spark.
 
-La relevancia de esta publicacion es doble: por un lado, demuestra que la cuantizacion trellis de 4 bits sobre el tronco de un modelo MoE de 35B con expertos en FP8 es viable con perdida marginal de calidad; por otro, expone las limitaciones practicas del formato mixto resultante, que no es cargable por exllamav3 ni por transformers sin un motor de inferencia personalizado.
+La relevancia de este repositorio radica en que documenta una receta de cuantizacion mixta (E4AH-X6: tronco a 4 bits + expertos enrutados a 6 bits) que acelera la inferencia entre un 42% y un 68% respecto al FP8 oficial, con una perdida de precision medida y acotada en tareas de generacion. Requiere un motor de inferencia personalizado (spark-engine posterior a v0.3.16) y no es cargable directamente por transformers ni exllamav3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B); overlay con tensores EXL3 trellis K=4 y expertos FP8 |
-| Parametros totales | 35B (heredados del modelo base) |
-| Parametros activos | A3B, aproximadamente 3B activos (heredado del modelo base) |
-| Longitud de contexto | no disponible (el autor evalua retrieval hasta 128K) |
-| Tipos de cuantizacion | 4 bits EXL3 trellis (K=4) en el tronco; FP8 en expertos enrutados y tabla PLE; BF16 en router, proyecciones PLE, filas inject HC, tensores pequenos y MTP |
-| Idiomas soportados | no disponible (el modelo base no declara idiomas en la informacion proporcionada) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tensores `.trellis` que sombrean a los BF16 del mismo nombre) |
+| Arquitectura | Transformer MoE con atencion GDN y QSA, capa MTP y tabla PLE |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | Hasta 128K (validado con needle 64K/128K) |
+| Tipos de cuantizacion | EXL3 trellis 4 bits (K=4) en tronco; FP8 en expertos enrutados; BF16 en router, PLE y MTP |
+| Idiomas soportados | No disponible (evaluado en ingles y chino con CMMLU) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tensores .trellis y FP8) |
 
 ## Arquitectura y entrenamiento
 
-El overlay re-cuantiza a 4 bits EXL3 trellis (K=4) 423 capas lineales distribuidas en 81 sitios: GDN qkv/z/out, QSA q/k/v/o/indexer, shared expert, lm_head y HC down/up. La cuantizacion se realizo con `quantize_exl3` de exllamav3 a partir de los pesos BF16 originales, con calibracion Hessiana. Los expertos enrutados y la tabla PLE permanecen en los tensores FP8 oficiales, y el router, las proyecciones PLE, las filas inject HC, los tensores pequenos y el modulo MTP se mantienen en BF16. El resultado es un formato mixto (FP8 + EXL3 + BF16) que solo carga un motor de inferencia personalizado.
+El modelo base Qwen4-35B-A3B-FP8 emplea una arquitectura MoE con atencion GDN (gated delta network) y QSA (query-sparse attention), junto con una capa MTP (multi-token prediction) y una tabla PLE (parameter-light embedding). El repositorio overlay no entrena el modelo: re-cuantiza los pesos BF16 del tronco a codigos trellis EXL3 de 4 bits mediante el comando `quantize_exl3` de exllamav3 con K=4 y calibracion Hessian. Los 423 tensores lineales del tronco (GDN qkv/z/out, QSA q/k/v/o/indexer, experto compartido, lm_head y HC down/up en los 81 sitios) pasan a 4 bits, mientras que el router, las proyecciones PLE, las filas HC inject y la capa MTP se mantienen en BF16. Los expertos enrutados conservan los tensores FP8 oficiales.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF o DPO en la informacion proporcionada. La innovacion tecnica del overlay es la combinacion de cuantizacion trellis de 4 bits en el tronco con expertos FP8, que reduce el coste de decodificacion sin tocar los tensores de los expertos, presumiblemente los mas sensibles a la cuantizacion agresiva.
+La receta recomendada E4AH-X6 combina el overlay de tronco a 4 bits con expertos enrutados a 6 bits (del repositorio hermano `fly9i/Qwen4-35B-A3B-FP8-EXL3-6bit-trunk`), reduciendo la memoria residente de expertos de 32,2 GB a 24,3 GB. El montaje se realiza con el script `assemble_recipe.py`, que enlaza los ficheros oficiales, anade el overlay y sustituye `config.json` e `index.json` por los de la receta. La carga requiere un build de spark-engine con soporte EXL3 para expertos enrutados de Qwen4 (posterior a v0.3.16).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredados del modelo base Qwen4-35B-A3B.
-- Razonamiento matematico: 96,74% en GSM8K en modo greedy y 98,33% con thinking activado.
-- Generacion de codigo: 93,90% en HumanEval y 79,00% en MBPP.
-- Tool calling y salida estructurada: 99,47% en la evaluacion interna del autor sobre 189 items.
-- Recuperacion en contexto largo: 100% en needle retrieval a 64K y 128K.
-- Capacidades multilingues: CMMLU al 82,14%, lo que indica competencia en chino; el resto de idiomas no esta documentado.
-- Modo thinking: el autor reporta resultados separados con thinking activado en GSM8K.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explicitamente en la informacion proporcionada.
+- Generacion de texto en prosa, texto estructurado y codigo.
+- Razonamiento matematico con modo thinking activable (GSM8K: 96,3% sin thinking, 98,3% con thinking en la receta E4AH-X6).
+- Generacion de codigo (HumanEval: 91,5% sin thinking, 96,3% con thinking; MBPP: 77,8%).
+- Tool calling / function calling (99,47% de acierto en un conjunto interno de 189 casos).
+- Razonamiento multi-paso y agentes mediante modo thinking.
+- Capacidades multilingues: evaluado en chino con CMMLU (82,76% en la receta E4AH-X6).
+- Vision: la configuracion de referencia menciona "vision on" en el pool de KV, lo que indica soporte multimodal en el modelo base.
+- Contexto largo: recuperacion perfecta (40/40) en needle a 64K y 128K con 4 y 64 claves.
+- Prediccion multi-token (capa MTP) para decodificacion especulativa.
 
 ## Casos de uso
 
-- Despliegue de inferencia en hardware con memoria limitada: el overlay reduce el peso del tronco a 1,06 GiB de tensores EXL3, lo que permite servir el modelo en nodos donde los pesos BF16 no caben, manteniendo los expertos en FP8.
-- Servicio de chat multi-turno con throughput alto: el autor mide un aumento de throughput servido del 19-58% en un DGX Spark (GB10), adecuado para cargas conversacionales sostenidas.
-- Generacion de codigo en pipelines de CI/CD: con 93,90% en HumanEval y 79,00% en MBPP, el modelo es viable para autocompletado y revision de codigo, siempre que se integre con el motor de inferencia personalizado que carga el formato mixto.
-- Razonamiento matematico asistido: 96,74% en GSM8K en modo greedy y 98,33% con thinking, util para tutoria o verificacion de calculos en produccion.
-- Agentes con tool calling: 99,47% en la evaluacion interna de llamadas a herramientas y salida estructurada, apropiado para orquestacion de APIs y flujos automatizados.
-- Analisis de documentos largos: el retrieval al 100% a 64K y 128K permite resumir y consultar contratos, informes o bases de conocimiento extensas.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye mediciones de KL y precisión por tarea, lo que lo convierte en una referencia para investigadores que comparan EXL3 con FP8 y otras cuantizaciones.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 128K tokens de contexto, manteniendo el historial completo sin truncar y con tool calling para consultar sistemas internos (99,47% de acierto en tool calling).
+- Generacion de codigo en produccion: con HumanEval del 96,3% en modo thinking y soporte de tool calling, puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y correccion automatica de errores.
+- Asistentes de razonamiento matematico: el modo thinking eleva GSM8K al 98,3%, adecuado para tutoria educativa y resolucion de problemas paso a paso.
+- Despliegue en hardware de borde o estaciones de trabajo: la receta E4AH-X6 reduce la memoria residente a 73,9 GiB (con pool KV de 1M tokens y vision activada) y acelera la decodificacion un 42-68%, permitiendo servir el modelo en una unica DGX Spark (GB10).
+- Procesamiento de documentos largos: la ventana de 128K con recuperacion perfecta en needle permite analisis de contratos, informes o codebases completos en una sola pasada.
+- Agentes autonomos multi-paso: la combinacion de thinking mode, tool calling y contexto largo habilita agentes que planifican, ejecutan herramientas y verifican resultados en cadenas de varios pasos.
+- Servicio de inferencia de alto rendimiento: con 91-107 tok/s por stream en un solo flujo y 178-257 tok/s en cuatro flujos (receta E4AH-X6), es viable para aplicaciones interactivas con multiples usuarios concurrentes.
 
 ## Benchmarks y rendimiento
 
-| Tarea | n | FP8 oficial | E4AH (este repo) | Diferencia (pp) |
-|---|---:|---:|---:|---:|
-| CMMLU | 11.582 | 82,19% | 82,14% | -0,05 [-0,20, +0,09] |
-| GSM8K | 1.319 | 97,04% | 96,74% | -0,30 [-1,00, +0,39] |
-| GSM8K, thinking on | 300 | 97,67% | 98,33% | +0,67 [-0,25, +1,59] |
-| HumanEval | 164 | 94,51% | 93,90% | -0,61 [-2,68, +1,46] |
-| MBPP | 500 | 79,80% | 79,00% | -0,80 [-3,51, +1,91] |
-| Tool calls / salida estructurada (interno) | 189 | 100% | 99,47% | -0,53 [-1,56, +0,51] |
-| Needle retrieval, 64K / 128K | 40 | 100% | 100% | 0 |
-| Agregado | 14.218 | no disponible | no disponible | -0,11 [-0,28, +0,07] |
+Rendimiento de la receta E4AH-X6 frente al FP8 oficial (misma DGX Spark GB10, mismo binario):
 
-Divergencia KL frente a los pesos BF16 originales: 0,0547 para E4AH, frente a 0,0277 del FP8 oficial y 0,0295 del tronco de 6 bits. Frente al FP8 oficial, la KL de E4AH es 0,0500. En latencia, un paso de decodificacion sin especulacion tarda 27,7 ms con FP8 oficial y 16,4 ms con E4AH en un DGX Spark (GB10).
+| Metrica | FP8 oficial | E4AH-X6 | Diferencia |
+|---|---:|---:|---:|
+| Decode step, sin especulacion (1 fila / 4 filas) | 27,8 / 35,9 ms | 15,1 / 21,3 ms | -46% / -41% |
+| Tokens/s servidos, 1 stream (prosa / estructurado / codigo / greedy) | 54,8 / 68,4 / 61,3 / 58,9 | 91,3 / 106,8 / 97,6 / 99,1 | +56-68% |
+| Tokens/s servidos, 4 streams (prosa / estructurado / codigo / greedy) | 124,8 / 181,0 / 128,8 / 127,4 | 178,1 / 256,9 / 183,1 / 186,8 | +42-47% |
+| Prefill tok/s a 4K / 16K / 64K | 2534 / 2551 / 2464 | 2864 / 2812 / 2631 | +3-13% |
+| Memoria residente (pool KV 1M, vision on) | 84,2 GiB | 73,9 GiB | -10,3 GiB |
+| Perplejidad wikitext-2 (BF16 original: 6,5667) | 6,5655 | 6,6077 | +0,62% vs BF16 |
+| Perplejidad Wikipedia china (BF16 original: 12,9297) | 12,968 | 13,077 | +1,14% vs BF16 |
+| KL held-out vs BF16 original / exp(KL)-1 | 0,0277 / 2,8% | 0,0526 / 5,4% | — |
+| Acuerdo top-1 vs BF16 / vs FP8 | 95,46% / 98,58% | 93,27% / 93,05% | — |
+
+Precision en tareas (greedy, emparejado con FP8 oficial):
+
+| Tarea | FP8 oficial | E4AH-X6 |
+|---|---:|---:|
+| CMMLU (11.582) | 82,19 | 82,76 |
+| GSM8K, thinking off (1.319) | 97,04 | 96,29 |
+| GSM8K, thinking on (primeros 300) | 97,67 | 98,33 |
+| HumanEval, thinking off / on | 94,51 / 95,12 | 91,46 / 96,34 |
+| MBPP (500) | 79,80 | 77,80 |
+| Tool calling (189, interno) | 100 | 99,47 |
+| Needle 64K/128K (4 y 64 claves, 40 cada uno) | 40/40, 40/40 | 40/40, 40/40 |
+
+Diferencia agrupada sin CMMLU (2.636 items, IC 95%): -0,83 pp [-1,55, -0,11]. Con CMMLU (14.218 items): +0,31 pp [-0,04, +0,66]. El overlay solo de tronco E4AH (expertos FP8 oficiales) midio -0,34 pp en las mismas tareas de generacion.
 
 ## Requisitos de hardware
 
-- El repositorio overlay ocupa 1,06 GiB, pero el modelo completo requiere ademas los pesos del repositorio FP8 oficial de Qwen4-35B-A3B-FP8; el consumo total de VRAM no esta desglosado en la informacion proporcionada.
-- GPU recomendadas: el autor solo documenta mediciones en un DGX Spark (GB10); no se proporcionan datos para A100, H100 ni RTX 4090.
-- Viabilidad en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: exclusivamente un motor de inferencia personalizado. El autor indica explicitamente que el formato mixto no es cargable por exllamav3 ni por transformers tal cual.
-- Latencia: 16,4 ms por paso de decodificacion sin especulacion en DGX Spark (GB10); throughput servido entre un 19% y un 58% superior al FP8 oficial.
-- No se dispone de datos de throughput absoluto (tokens por segundo) ni de latencia en otras GPU.
+- VRAM estimada: la receta E4AH-X6 ocupa 73,9 GiB de memoria residente con pool KV de 1M tokens y vision activada; el FP8 oficial ocupa 84,2 GiB. El overlay solo (E4AH) pesa 1,06 GiB.
+- GPU recomendadas: DGX Spark (GB10) es la plataforma de referencia medida. No se han publicado mediciones en A100, H100 ni RTX 4090.
+- GPU de consumo: no disponible; el modelo base de 35B en FP8/EXL3 mixto no cabe en GPUs de consumo tipicas (24 GB o menos) sin cuantizacion adicional no documentada.
+- Opciones de despliegue: requiere spark-engine con soporte EXL3 para expertos enrutados de Qwen4 (posterior a v0.3.16). No es cargable por exllamav3 ni transformers tal cual. El montaje se realiza con `assemble_recipe.py`.
+- Latencia y throughput: 15,1 ms por paso de decodificacion (1 fila) y 21,3 ms (4 filas); 91,3-106,8 tok/s por stream en un flujo y 178,1-256,9 tok/s en cuatro flujos; prefill de 2631-2864 tok/s a 4K-64K. Arranque en frio/caliente: 11,0/9,5 s (aproximadamente 1 s mas lento que el FP8 oficial).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-FP8 (base oficial) | 35B (3B activos) | no disponible | FP8 | Apache-2.0 | Hugging Face |
-| Este overlay (E4AH) | 35B (3B activos) | no disponible | Mixta FP8 + EXL3 4-bit + BF16 | Apache-2.0 | Hugging Face (no autonomo) |
-| Tronco 6-bit EXL3 (misma familia) | 35B (3B activos) | no disponible | EXL3 K=6 | Apache-2.0 | Mencionado en la model card, sin enlace |
+| Qwen4-35B-A3B-FP8 (oficial) | 35B totales / 3B activos | 128K | FP8 | Apache 2.0 | Hugging Face |
+| Este overlay (E4AH, tronco 4 bits) | 35B / 3B | 128K | EXL3 4 bits + FP8 expertos | Apache 2.0 | Hugging Face (requiere montaje) |
+| Receta E4AH-X6 (tronco 4 bits + expertos 6 bits) | 35B / 3B | 128K | EXL3 4/6 bits + FP8 MTP | Apache 2.0 | Hugging Face (requiere montaje) |
+| Overlay tronco 6 bits (repo hermano) | 35B / 3B | 128K | EXL3 6 bits + FP8 expertos | Apache 2.0 | Hugging Face |
 
-El tronco de 6 bits presenta una KL de 0,0295 frente al BF16 original y de 0,0212 frente al FP8, mejor que E4AH (0,0547 y 0,0500 respectivamente), a costa de un mayor peso. No se dispone de datos de benchmarks de tareas para el tronco de 6 bits ni para modelos comparables de otros fabricantes en la informacion proporcionada.
+No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es autonomo: hay que copiar o enlazar todos los ficheros del repositorio FP8 oficial en un directorio y anadir los de `E4AH/`; los tensores `.trellis` sombrean a los BF16 del mismo nombre.
-- El formato mixto no carga en exllamav3 ni en transformers sin un motor de inferencia personalizado, lo que limita su adopcion en produccion.
-- La KL frente al modelo BF16 original es aproximadamente el doble que la del FP8 oficial (0,0547 frente a 0,0277), lo que indica mayor divergencia de distribucion aunque las tareas medidas no muestren perdida significativa.
-- El autor no midio tareas mas dificiles, escritura de texto largo ni contextos superiores a 128K.
-- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion proporcionada.
-- No se declaran idiomas soportados; solo hay evidencia de competencia en chino (CMMLU) e ingles (benchmarks de codigo y matematicas).
-- La licencia Apache-2.0 permite uso comercial, pero al ser un overlay sobre el modelo base, se heredan las condiciones del mismo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 6 de diciembre de 2026; no hay validacion independiente de las mediciones del autor.
+- El repositorio no es autonomo: solo contiene los tensores del overlay; es imprescindible descargar el modelo base oficial Qwen/Qwen4-35B-A3B-FP8 y montar la receta con `assemble_recipe.py`.
+- No es cargable por transformers ni exllamav3 sin modificaciones; requiere un build especifico de spark-engine (posterior a v0.3.16).
+- Perdida de precision en generacion con thinking desactivado: aproximadamente 0,8 pp agrupados, estadisticamente significativa (HumanEval thinking off: -3,05 pp [-5,68, -0,42]). Con thinking activado las diferencias quedan dentro de +-1,3 pp.
+- La KL respecto al BF16 original es aproximadamente el doble que la del checkpoint FP8 oficial (0,0526 frente a 0,0277 en E4AH-X6).
+- Arranque en frio aproximadamente 1 s mas lento que el directorio FP8 oficial, causa no identificada.
+- Riesgo de alucinacion inherente al modelo base; no se han publicado evaluaciones especificas de sesgo o alucinacion para esta cuantizacion.
+- Idiomas soportados no documentados en la model card; las evaluaciones se limitan a ingles y chino.
+- Licencia Apache 2.0 permite uso comercial, pero la redistribucion debe mantener los avisos de licencia y atribucion.
+- Las mediciones de rendimiento provienen de una unica plataforma (DGX Spark GB10) y un unico binario; no hay datos en otras GPU.
 
 ## Enlaces
 
-- Repositorio del overlay: https://huggingface.co/fly9i/Qwen4-35B-A3B-FP8-EXL3-4bit-trunk
+- Repositorio Hugging Face: https://huggingface.co/fly9i/Qwen4-35B-A3B-FP8-EXL3-4bit-trunk
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Repositorio hermano (expertos 6 bits): https://huggingface.co/fly9i/Qwen4-35B-A3B-FP8-EXL3-6bit-trunk
+- Carpeta X6 del repositorio hermano: https://huggingface.co/fly9i/Qwen4-35B-A3B-FP8-EXL3-6bit-trunk/tree/main/X6

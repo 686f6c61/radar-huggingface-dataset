@@ -5,7 +5,7 @@
   "author": "wengkd",
   "url": "https://huggingface.co/wengkd/D2R-Net",
   "created_at": "2026-12-16T16:55:34.000Z",
-  "updated_at": "2026-12-16T17:03:18.000Z",
+  "updated_at": "2026-12-17T12:57:32.000Z",
   "license": "d2r-research-notice",
   "license_family": "unknown",
   "pipeline_tag": "depth-estimation",
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "pytorch",
-    "onnx",
     "safetensors",
     "computer-vision",
     "object-detection",
@@ -25,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": 26566068,
   "parameters_human": "26.6M",
@@ -34,11 +33,10 @@
   "context_length": null,
   "base_model": null,
   "formats": [
-    "onnx",
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "EnerTEF/Sustainable-Supply-Chain-Optimizer",
+  "slug": "enertef-sustainable-supply-chain-optimizer",
+  "author": "EnerTEF",
+  "url": "https://huggingface.co/EnerTEF/Sustainable-Supply-Chain-Optimizer",
+  "created_at": "2026-10-02T15:19:32.000Z",
+  "updated_at": "2026-12-17T16:17:38.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "optimization",
+    "supply-chain",
+    "supply-chain-optimization",
+    "sustainability",
+    "energy-efficiency",
+    "production-planning",
+    "scheduling",
+    "mixed-integer-programming",
+    "heuristic",
+    "operations-research",
+    "decision-support",
+    "prescriptive-analytics",
+    "manufacturing",
+    "enertef",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "10 Best Aggregators for Bridging Cross-Chain Membership Tokens",
+      "url": "https://wootfi.com/best-aggregators-for-bridging-cross-chain-membership-tokens/",
+      "snippet": "Sep 21, 2025 · 10 Best Aggregators for Bridging Cross-Chain Membership Tokens 1. LI.FI LI.FI is a leading bridge aggregator that …Read more"
+    },
+    {
+      "title": "blockchain-ecosystem · GitHub",
+      "url": "https://gist.github.com/rsrini7/eb6a352cfc84f43c438c29a1306be8a9",
+      "snippet": "Dec 17, 2025 · Maintain sufficient reserves to cover all issued tokens Provide detailed whitepapers (Article 6) Meet capital …Read more"
+    },
+    {
+      "title": "Best Decentralized Exchanges 2026: Top 30 DEXs Compared",
+      "url": "https://flexe.io/blog/decentralized-exchanges-list/",
+      "snippet": "5 days ago · Best decentralized exchanges checked 2 December 2026: top 30 spot and cross-chain DEXs compared by volume, …Read more"
+    }
+  ]
+}

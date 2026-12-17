@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "wesjos/vggface2-tinyvit-21m-31attr-224 · Hugging Face",
-      "url": "https://huggingface.co/wesjos/vggface2-tinyvit-21m-31attr-224",
-      "snippet": "Backbone: TinyViT-21M (tiny_vit_21m_224, 20.94 M parameters), initialised from ImageNet-22K distilled weights and fine-tuned end-to-end on the full VGGFace2 (3,057,398 face images / 8,414 identities). This is not a transformers model."
-    },
-    {
-      "title": "wesjos/vggface2-tinyvit-21m-31attr-224 at main - Hugging Face",
-      "url": "https://huggingface.co/wesjos/vggface2-tinyvit-21m-31attr-224/tree/main",
-      "snippet": "Model card FilesFiles and versions xet Community Copy to bucket main vggface2-tinyvit-21m-31attr-224 168 MB Ctrl+K Ctrl+K 1 contributor History:3 commits wesjos Clarify checkpoint EMA keys in card 7aeb9e7 verifiedabout 13 hours ago .gitattributes Safe 1.52 kBinitial commitabout 14 hours ago README.md 5.32 kBClarify checkpoint EMA keys in ..."
-    }
-  ]
+  "sources": []
 }

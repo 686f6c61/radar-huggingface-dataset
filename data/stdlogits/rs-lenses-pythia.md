@@ -2,103 +2,97 @@
 
 ## Resumen
 
-`stdlogits/rs-lenses-pythia` no es un modelo de lenguaje generativo, sino un conjunto de lentes lineales (linear lenses) de interpretabilidad para la familia Pythia de EleutherAI. Concretamente, contiene dos tipos de transformaciones lineales: la R-lens, que proyecta un vector del residual stream en la capa L hacia la salida de la penúltima capa (lo que el modelo "diría" tras las capas posteriores), y la S-lens, que proyecta los embeddings de tokens hacia la entrada del MLP o la salida de una capa concreta (qué entradas producen ese vector).
+`stdlogits/rs-lenses-pythia` es un conjunto de lentes lineales (R-lens y S-lens) ajustadas para los ocho modelos de la suite Pythia de EleutherAI (de 14M a 6.9B parametros), todos ellos modelos GPT-NeoX entrenados con un unico orden de datos. Una lente lineal es una transformacion que convierte un vector interno del modelo (del residual stream o de la entrada de un MLP) en un ranking sobre el vocabulario, permitiendo interpretar que "dice" el modelo en una capa concreta.
 
-El repositorio cubre siete tamanos de Pythia (14m, 70m, 160m, 410m, 1b, 1.4b y 2.8b), todos modelos GPT-NeoX entrenados sobre el mismo orden de datos, lo que los hace especialmente utiles para estudios de interpretabilidad comparativa entre escalas. Las lentes se ajustaron con un unico estimador sobre los mismos 1.000 documentos web, en fp16, y permiten leer cada neurona MLP y cada cabeza de atencion de estos modelos.
+El paquete incluye dos lentes complementarias: la **R-lens**, que lee que hace el modelo con un vector residual de la capa `L` despues de que actuen las capas posteriores (usando la normalizacion final y la matriz de unembedding `W_U`), y la **S-lens**, que lee que entradas producen un vector en la capa `L` (usando los embeddings `W_E`). Ambas se ajustaron con un mismo estimador sobre 1.000 documentos web, y los ficheros incluyen matrices `[d, d]` en fp32 por capa junto con la escala del residual.
 
-La relevancia es metodologica: facilita el analisis mecanicista de redes transformer sin reentrenar lentes por modelo, y estandariza el formato de ficheros (compatible con el layout de `camilablank/workspace-lenses`). El tamano del repo es de 6,6 GB, dominado por las matrices `[d, d]` en fp32 por capa.
+Es relevante para investigacion en interpretabilidad mecanicista: permite inspeccionar cada neurona MLP y cada cabeza de atencion de la suite Pythia de forma sistematica y comparable entre tamanos, algo poco habitual porque todos los modelos comparten datos y arquitectura. El repositorio ocupa 15,2 GB y se distribuye bajo licencia CC-BY-4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lentes lineales (R-lens y S-lens) sobre modelos GPT-NeoX (Pythia) |
-| Parametros totales | No aplica (artefactos de interpretabilidad); modelos base de 14M a 2,8B |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible (heredada de Pythia, no especificada en la model card) |
-| Tipos de cuantizacion | No disponible (matrices en fp32; ajuste en fp16) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Lentes lineales (R-lens y S-lens) ajustadas sobre modelos GPT-NeoX (Pythia) |
+| Parametros totales | No aplica a las lentes; modelos base de 14M a 6.9B |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Pythia) |
+| Tipos de cuantizacion | No disponible; matrices almacenadas en fp32 |
+| Idiomas soportados | No disponibles |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | `.pt` (dicts de matrices fp32 por capa) |
+| Formato de pesos | Ficheros `.pt` (PyTorch) con diccionarios de matrices fp32 por capa |
+| Modelos base cubiertos | pythia-14m, 70m, 160m, 410m, 1b, 1.4b, 2.8b, 6.9b |
+| Tamano del repositorio | 15,2 GB |
+| Capas y dimension por modelo | 14m: 6/128; 70m: 6/512; 160m: 12/768; 410m: 24/1024; 1b: 16/2048; 1.4b: 24/2048; 2.8b: 32/2560; 6.9b: 32/4096 |
 
 ## Arquitectura y entrenamiento
 
-Las lentes son transformaciones lineales de dimension `[d, d]` por capa, donde `d` es la anchura del modelo base. La R-lens (`J[L]`) mapea la salida de la capa L al output de la penúltima capa (el residual que entra en el ultimo bloque), y se aplica con la norm final y el unembedding `W_U` del modelo. La S-lens (`K[L]`) mapea los embeddings de tokens `W_E` hacia la entrada del MLP o la salida de la capa L. Los ficheros `r-lens/lens.pt`, `r-lens/mid.pt`, `s-lens/mid.pt` y `s-lens/out.pt` siguen el layout de `camilablank/workspace-lenses`, con campos `J`/`K`, `n_prompts`, `source_layers`, `d_model` y `provenance`.
+Las lentes se ajustan sobre los modelos Pythia, que son transformers decoder-only de la familia GPT-NeoX. El bloque de Pythia se caracteriza por atencion y MLP en paralelo sobre la entrada de la capa (`h + attn(ln1(h)) + mlp(ln2(h))`), LayerNorm (no RMSNorm) y un MLP sin compuerta (`W_out GELU(W_in x + b_in) + b_out`). La R-lens mapea la salida de la capa `L` (o la entrada de su MLP) a la salida de la penultima capa, es decir, el residual que entra en el ultimo bloque; la S-lens mapea los embeddings de tokens a la entrada del MLP o a la salida de la capa `L`.
 
-El ajuste se realizo con un unico estimador sobre 1.000 documentos web, en fp16 (el dtype de entrenamiento de Pythia). La model card detalla reglas especificas para Pythia: el rsqrt de LayerNorm se trata como en RMSNorm manteniendo el centrado (hay que centrar la fila o escritura antes de leerla, y centrar `J_L h` antes de la norm final); el MLP es ungated (`W_out GELU(W_in x + b_in) + b_out`), con un polo por neurona leido a traves de su fila de entrada. El fichero `scale.pt` guarda la desviacion tipica por coordenada en la entrada de cada norm.
+El ajuste se realizo con un unico estimador sobre los mismos 1.000 documentos web para todos los modelos, en fp16 (el dtype de entrenamiento de Pythia). Los ficheros `lens.pt` siguen el formato de `camilablank/workspace-lenses` (`J`, `n_prompts`, `source_layers`, `d_model`, `provenance`), mientras que los ficheros de S-lens contienen `K` y `layers`. El campo `provenance` registra el corpus, las reglas y la diferencia entre mitades (split-half) por capa, que sirve como medida de fiabilidad. Para LayerNorm, las reglas mantienen el `rsqrt` como en RMSNorm pero conservan el centrado: hay que centrar la fila de lectura o la escritura (restar su media) antes de leer, y centrar `J_L h` antes de la normalizacion final.
 
 ## Capacidades
 
-- Lectura de vectores del residual stream: la R-lens convierte un vector de la capa L en un ranking de tokens que refleja lo que el modelo produciria tras las capas posteriores.
-- Lectura inversa de entradas: la S-lens identifica que tokens de embedding producen un vector dado en la entrada del MLP o en la salida de una capa.
-- Analisis de neuronas MLP: cada neurona se puede leer a traves de su fila de entrada y su escritura.
-- Analisis de cabezas de atencion: la escritura de una cabeza se lee con `r-lens/lens.pt` y `s-lens/out.pt`.
-- Comparacion entre escalas: siete tamanos de Pythia entrenados sobre el mismo orden de datos permiten estudios controlados de scaling de interpretabilidad.
-- Metrica de fiabilidad: diferencias split-half por capa incluidas en `provenance` (p. ej., 0,01-0,48 para R-lens en pythia-2.8b).
-- No es un modelo generativo: no soporta tool calling, agentes ni generacion de texto por si mismo.
+- Lectura de vectores residuales de cualquier capa de los ocho modelos Pythia mediante la R-lens (salida de capa o entrada de MLP).
+- Lectura inversa de que entradas producen un vector en una capa dada mediante la S-lens (a entrada de MLP o a salida de capa).
+- Inspeccion de cada neurona MLP y cada cabeza de atencion a traves de las lentes, con el dataset asociado `stdlogits/neuron-lens-pythia`.
+- Escalas del residual por coordenada (`in`, `mid`) para normalizar lecturas en cada punto de normalizacion.
+- No es un modelo generativo: no realiza generacion de texto, codigo, tool calling ni razonamiento por si mismo; su funcion es interpretar modelos Pythia existentes.
+- No dispone de capacidades multilingues propias ni de modo thinking.
 
 ## Casos de uso
 
-- Analisis mecanicista de neuronas MLP: leer la direccion de entrada y la escritura de cada neurona en cualquier capa de Pythia para identificar que conceptos codifica, usando `r-lens/mid.pt` y `s-lens/out.pt`.
-- Estudio de circuitos de atencion: descomponer la escritura de cada cabeza de atencion en la salida de su capa y proyectarla con la R-lens para ver que tokens favorece.
-- Investigacion de scaling en interpretabilidad: comparar como cambia la fiabilidad de las lentes (diferencias split-half) entre 14M y 2,8B parametros sobre el mismo corpus de 1.000 documentos.
-- Validacion de hipotesis sobre el residual stream: comprobar si un vector intermedio "contiene" un token concreto proyectandolo con la R-lens y el unembedding del modelo.
-- Docencia y divulgacion: ilustrar el funcionamiento del logit lens, el J-lens y sus variantes R/S sobre modelos publicos y bien documentados como Pythia.
-- Reproducibilidad de estudios: reutilizar el formato estandar (`workspace-lenses`) para comparar hallazgos con las lentes de Qwen3, Gemma 4 u OLMo 3 publicadas por el mismo autor.
-- Auditoria de sesgos internos: inspeccionar que tokens se activan en capas intermedias ante prompts sensibles, sin necesidad de generar texto.
+- Analisis de neuronas MLP: leer la fila de entrada de cada neurona con la R-lens para identificar que tokens promueve o suprime, permitiendo estudiar circuitos y features en modelos Pythia de distintos tamanos.
+- Estudio de cabezas de atencion: usar `r-lens/lens.pt` y `s-lens/out.pt` para leer la escritura de una cabeza sobre la salida de la capa y determinar su efecto sobre el ranking de tokens.
+- Comparativa entre escalas de modelo: al compartir datos y arquitectura, las lentes permiten comparar como evoluciona la representacion interna desde pythia-14m hasta pythia-6.9b con el mismo estimador.
+- Validacion de fiabilidad de interpretaciones: el campo `provenance` con la diferencia split-half por capa permite filtrar lecturas poco estables antes de extraer conclusiones.
+- Investigacion de representaciones intermedias: la S-lens permite mapear embeddings de tokens a estados intermedios y estudiar que entradas activan un vector concreto.
+- Reproduccion de experimentos de interpretabilidad: el codigo y los metodos estan en el repositorio GitHub `stdlogits/neuron-lens`, lo que facilita replicar los hallazgos citados como §N.
+- Auditoria de sesgos y comportamiento: leer que tokens favorece el modelo en capas intermedias ayuda a diagnosticar sesgos latentes antes de que se manifiesten en la salida final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta diferencias split-half por capa como medida de fiabilidad de las lentes:
-
-| Modelo | Capas, d | R-lens (salidas, entradas MLP) | S-lens (a entradas MLP, a salidas) |
-|---|---|---|---|
-| pythia-14m | 6, 128 | 0,01-0,01 / 0,01-0,04 | 0,00-0,04 / 0,01-0,04 |
-| pythia-70m | 6, 512 | 0,01-0,02 / 0,01-0,02 | 0,00-0,02 / 0,01-0,02 |
-| pythia-160m | 12, 768 | 0,01-0,03 / 0,01-0,03 | 0,00-0,03 / 0,00-0,04 |
-| pythia-410m | 24, 1.024 | 0,01-0,05 / 0,01-0,05 | 0,00-0,05 / 0,00-0,05 |
-| pythia-1b | 16, 2.048 | 0,01-0,08 / 0,01-0,09 | 0,00-0,09 / 0,00-0,09 |
-| pythia-1.4b | 24, 2.048 | 0,01-0,22 / 0,01-0,25 | 0,00-0,25 / 0,00-0,25 |
-| pythia-2.8b | 32, 2.560 | 0,01-0,48 / 0,01-0,53 | 0,00-0,53 / 0,00-0,53 |
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de rendimiento son las diferencias split-half por capa (fiabilidad de la lente), que en los modelos grandes alcanzan valores de hasta 0,53 en pythia-2.8b y 0,44 en pythia-6.9b, y de 0,01 a 0,25 en modelos pequenos.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: las lentes son matrices fp32 de `[d, d]` por capa; para pythia-2.8b son 26 MB por capa y 0,8 GB por fichero, por lo que caben en cualquier GPU consumer con 4 GB o mas.
-- GPU recomendadas: no se requiere hardware especializado; una RTX 3060 o superior es suficiente para cargar las lentes. Para ejecutar el modelo base Pythia asociado se necesita VRAM segun su tamano (pythia-2.8b en fp16 requiere aproximadamente 5,6 GB).
-- Cabe en GPU consumer: si, todas las lentes y los modelos base hasta 2.8b.
-- Opciones de despliegue: los ficheros `.pt` se cargan con PyTorch; el codigo de metodos esta en el repositorio GitHub `stdlogits/neuron-lens`. No hay soporte declarado para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo generativo.
+- VRAM para inferencia: no aplica a un modelo generativo; el uso requiere cargar el modelo Pythia base correspondiente y las matrices de la lente. Para pythia-6.9b, cada fichero de lente ocupa 2,1 GB (67 MB por capa en fp32) y el modelo base en fp16 ronda los 14 GB.
+- GPU recomendadas: para pythia-6.9b, A100 40GB/80GB o H100; para pythia-2.8b, RTX 4090 (24 GB) es suficiente en fp16; para modelos de 1.4b o menores, cualquier GPU consumer con 8-16 GB.
+- Cabe en GPU consumer: si, para los modelos hasta 2.8b; pythia-6.9b requiere cuantizacion o GPU de datacenter.
+- Opciones de despliegue: no es un modelo servible con vLLM, llama.cpp, Ollama ni TGI; se usa como libreria PyTorch junto con el modelo base y el codigo de `stdlogits/neuron-lens`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Modelos base | Licencia | Formato | Disponibilidad |
+| Modelo | Tipo | Modelos cubiertos | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stdlogits/rs-lenses-pythia | Pythia 14m-2.8b (7 tamanos) | CC-BY-4.0 | `.pt` (fp32) | Hugging Face |
-| stdlogits/rs-lenses-qwen3 | Qwen3 | CC-BY-4.0 (segun repo) | `.pt` | Hugging Face |
-| stdlogits/rs-lenses-gemma-4 | Gemma 4 12B | CC-BY-4.0 (segun repo) | `.pt` | Hugging Face |
-| stdlogits/rs-lenses-olmo-3 | OLMo 3 7B | CC-BY-4.0 (segun repo) | `.pt` | Hugging Face |
-| camilablank/workspace-lenses | Distintos | No disponible | `.pt` (layout compatible) | Hugging Face |
+| stdlogits/rs-lenses-pythia | R-lens + S-lens | Pythia 14m-6.9b | CC-BY-4.0 | Hugging Face |
+| camilablank/workspace-lenses | Lentes de workspace (formato de referencia) | No disponible | No disponible | Hugging Face |
+| stdlogits/rs-lenses-qwen3 | R-lens + S-lens | Qwen3 | No disponible | Hugging Face |
+| stdlogits/rs-lenses-gemma-4 | R-lens + S-lens | Gemma 4 12B | No disponible | Hugging Face |
+| stdlogits/rs-lenses-olmo-3 | R-lens + S-lens | OLMo 3 7B | No disponible | Hugging Face |
+
+La ventaja diferencial de esta ficha frente a las lentes de otras familias es que cubre ocho tamanos de una misma suite entrenada con un unico orden de datos, lo que permite comparaciones controladas entre escalas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a prompts; es un artefacto de analisis.
-- Las lentes se ajustaron sobre 1.000 documentos web, por lo que pueden no generalizar a dominios muy alejados (codigo, matematicas, lenguas no inglesas).
-- La fiabilidad decae con el tamano: en pythia-2.8b las diferencias split-half llegan a 0,48-0,53, lo que indica ruido considerable en capas concretas.
-- Las reglas de LayerNorm requieren centrado manual de filas y escrituras; un uso incorrecto produce lecturas sesgadas.
-- El repositorio esta en construccion: pythia-6.9b aun no esta disponible y el contenido puede cambiar.
-- Licencia CC-BY-4.0 permite uso comercial con atribucion, pero no se especifican restricciones adicionales sobre los modelos base Pythia (que tienen su propia licencia Apache 2.0).
-- No hay garantias de sesgo ni de alucinacion en sentido generativo, pero las lecturas pueden reflejar sesgos presentes en el corpus de ajuste.
-- No se declaran idiomas soportados; la utilidad depende del modelo base y del corpus de ajuste.
+- No es un modelo de lenguaje: no genera texto ni responde prompts; usarlo fuera de contexto de interpretabilidad no tiene sentido.
+- Las lentes son aproximaciones lineales: la fiabilidad split-half varia por capa y puede ser baja en capas concretas (hasta 0,53 de diferencia en pythia-2.8b), por lo que las lecturas deben interpretarse con cautela.
+- El ajuste se realizo sobre 1.000 documentos web; el dominio de aplicacion condiciona la calidad de la lente fuera de ese corpus.
+- Requiere conocer los detalles de LayerNorm de Pythia (centrado antes de leer) para obtener resultados correctos; aplicar las reglas de RMSNorm directamente produce lecturas sesgadas.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero el modelo base Pythia tiene su propia licencia que debe respetarse por separado.
+- El repositorio no incluye pesos del modelo base; hay que descargar cada Pythia por separado, lo que anade varios GB de almacenamiento.
+- No hay informacion sobre idiomas soportados ni sobre sesgos especificos de las lentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stdlogits/rs-lenses-pythia
-- Dataset de neuronas: https://huggingface.co/datasets/stdlogits/neuron-lens-pythia
+- Dataset asociado: https://huggingface.co/datasets/stdlogits/neuron-lens-pythia
 - Codigo y metodos: https://github.com/stdlogits/neuron-lens
 - Lentes Qwen3: https://huggingface.co/stdlogits/rs-lenses-qwen3
 - Lentes Qwen3.5: https://huggingface.co/stdlogits/rs-lenses-qwen3.5
 - Lentes Gemma 4 12B: https://huggingface.co/stdlogits/rs-lenses-gemma-4
 - Lentes OLMo 3 7B: https://huggingface.co/stdlogits/rs-lenses-olmo-3
-- Layout de referencia: https://huggingface.co/camilablank/workspace-lenses
-- Paper citado (arXiv:2508.21258): https://arxiv.org/abs/2508.21258
-- Pythia 6.9b: https://huggingface.co/EleutherAI/pythia-6.9b
+- Lentes Olmo Hybrid 7B: https://huggingface.co/stdlogits/rs-lenses-olmo-hybrid
+- Lentes Olmicro: https://huggingface.co/stdlogits/rs-lenses-olmicro
+- Formato de referencia: https://huggingface.co/camilablank/workspace-lenses
+- Paper citado: arXiv:2508.21258

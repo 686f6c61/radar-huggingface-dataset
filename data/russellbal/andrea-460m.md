@@ -2,118 +2,98 @@
 
 ## Resumen
 
-ANDREA-460M (Autonomous Neural Data Recipe for Education and Agency) es una familia de modelos de lenguaje de tipo transformer denso desarrollada por el usuario russellbal en el marco del proyecto permacomputer. El modelo cuenta con 458 millones de parametros entrenados desde cero sobre una unica GPU RTX 4090 domestica, lo que lo convierte en un ejercicio de entrenamiento reproducible y de bajo coste. La arquitectura emplea atencion con Grouped-Query Attention (20 cabezas Q y 4 cabezas KV), normalizacion QK-Norm, RoPE con extension YaRN y FFN SwiGLU con dimension interna de 4096, sobre un tokenizador de subpalabras propio con vocabulario de 24.837 entradas.
+ANDREA-460M es un modelo de lenguaje decoder-only de 467,3 millones de parámetros desarrollado por russellbal dentro de un proyecto de "permacomputer" (código abierto, datos abiertos y pesos abiertos). Se entrenó íntegramente en una única GPU RTX 4090 mediante un currículo de datos controlado por un bandido UCB1 sobre fuentes abiertas, lo que lo convierte en un caso de estudio sobre entrenamiento de LLM a escala reducida con hardware de consumo.
 
-El modelo se distribuye en varios checkpoints con distintas longitudes de contexto (1K, 4K, 8K y 64K) y volumenes de preentrenamiento (5B, 9B y 20B tokens). El checkpoint principal actual es `andrea-v12-460m-20b-8k-ft`, entrenado con aproximadamente 20.000 millones de tokens y una ventana de 8.192 tokens. Una politica de corpus estricta excluye cualquier codigo fuente del entrenamiento, limitando el contenido a lenguaje natural, matematicas, razonamiento, hechos y dialogo.
+El modelo destaca por no seguir ni la arquitectura GPT-2 ni la LLaMA: implementa su propio diseño con RMSNorm sin ganancia aprendible, RoPE con base 10000, SwiGLU, cabezas de atención con RMSNorm por cabeza y un tokenizador propio basado en segmentación por variedad de sucesores de Harris (1955). Tiene una ventana de contexto de 8192 tokens y un vocabulario de 24.837 entradas.
 
-Su relevancia reside en dos factores: por un lado, demuestra que es posible entrenar un modelo de casi 500 millones de parametros en hardware de consumo con resultados medibles en una evaluacion interna; por otro, publica pesos abiertos bajo licencia AGPL-3.0 y expone un endpoint compatible con la API de OpenAI, lo que facilita su experimentacion. No obstante, sus puntuaciones absolutas en la escalera de evaluacion interna (46% global en el mejor checkpoint) lo sitúan lejos de modelos de su tamano entrenados con corpus masivos.
+Su relevancia radica en la transparencia del proceso (pesos verificados tensor a tensor contra el checkpoint CUDA `step_1160192.bin`, historial completo de entrenamiento público) y en su formato de prompt estricto, que lo hace útil como artefacto de investigación más que como modelo de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con Grouped-Query Attention (20 Q heads / 4 KV heads), QK-Norm, RoPE/YaRN, FFN SwiGLU |
-| Parametros totales | 458M (dimensión 1280, 20 capas) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 1.024, 4.096, 8.192 o 65.536 tokens segun checkpoint |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Decoder-only transformer propio (no GPT-2 ni LLaMA) |
+| Parametros totales | 467.284.480 (467,3 M) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8192 tokens |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32) |
+| Idiomas soportados | Ingles |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors |
-| Tokenizador | Harris subword tokenizer, vocabulario 24.837 |
-| Volumen de preentrenamiento | 5B, 9B o 20B tokens segun checkpoint |
-| Politica de corpus | cero codigo (solo lenguaje natural, matematicas, razonamiento, hechos, dialogo) |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
+
+Especificaciones adicionales de arquitectura:
+
+| Propiedad | Valor |
+|---|---|
+| Dimension de embedding | 1280 |
+| Cabezas de atencion | 20 |
+| Capas | 20 |
+| Vocabulario | 24.837 |
+| Tokenizador | Harris successor-variety, 24.576 segmentos de morfemas + 256 bytes + 4 tokens de turno + BOS |
+| Pasos de entrenamiento | 1.160.192 |
+| Precision | float32 |
+| Tamano del repo | 14,7 GB |
 
 ## Arquitectura y entrenamiento
 
-ANDREA-460M es un transformer denso de 20 capas y dimension oculta de 1280, con atencion de consultas agrupadas (GQA) que reduce el numero de cabezas KV a 4 frente a 20 cabezas de consulta, lo que disminuye el coste de memoria de la cache KV durante la inferencia. Incorpora QK-Norm para estabilizar el entrenamiento y RoPE con extension YaRN, lo que permite extender la ventana de contexto desde 1K hasta 64K tokens en checkpoints especificos. La capa feed-forward usa SwiGLU con dimension interna de 4096.
+ANDREA es un transformer decoder-only con innovaciones especificas que deben replicarse para servir el modelo correctamente: RMSNorm sin ganancia aprendible (no existe tensor de normalizacion en el checkpoint), RoPE con base 10000 aplicado a q y k en pares (2i, 2i+1), una normalizacion sobre la suma de embeddings aplicada antes de la capa 0, RMSNorm por cabeza sin ganancia en q y k tras la proyeccion, una RMSNorm final sin ganancia sobre el residual antes del LM head (su omision lleva la entropia cruzada a centenares), MLP SwiGLU con anchura oculta 4096, ausencia total de sesgos en las proyecciones y LM head sin atar (`lm_head.weight` es un tensor independiente de `wte`). La formula exacta de RMSNorm es `x * (mean(x^2) + 1e-05) ** -0.5`.
 
-El entrenamiento se realizo integramente en una unica RTX 4090 domestica, sin infraestructura de centro de datos. La familia se organiza en series (`v10`, `v12`) con checkpoints que reflejan distintas fases: el tronco base congelado de la fase 1 (`step_279816`), checkpoints intermedios de escalado y versiones finetuneadas. El checkpoint principal actual (`andrea-v12-460m-20b-8k-ft`) acumula unos 20.000 millones de tokens de preentrenamiento y una ventana de 8.192 tokens. No se detalla en la informacion disponible la composicion exacta del dataset, el uso de RLHF o DPO, ni la receta de ajuste fino mas alla de la politica de exclusion de codigo.
+El entrenamiento se realizo sobre el dataset ANDREA (fuentes megachat-v8: chat, dialogo, prosa, texto de referencia y logica) mediante un curriculo de bandido UCB1 por fases que repondera las fuentes segun la perdida por fuente del modelo. Los datos se filtraron para eliminar texto sucio, contenido no ingles y rechazos del asistente antes del entrenamiento. No se menciona RLHF ni DPO; el modelo no tiene ajuste de alineacion. El tokenizador Harris descubre fronteras de morfemas por propiedades distribucionales sin reglas especificas de idioma, con 256 fallbacks de byte que garantizan que cualquier secuencia de bytes codifique y decodifique sin token desconocido.
 
 ## Capacidades
 
-- Generacion de texto en ingles con soporte de dialogos multi-turno.
-- Razonamiento basico y respuesta a instrucciones, con puntuaciones internas del 35% en instrucciones y 50% en logica en el checkpoint principal.
-- Aritmetica y matematicas elementales (25% en la evaluacion interna de matematicas).
-- Respuesta a preguntas factuales y de ciencia (50% en la categoria de ciencia, 70% en veracidad).
-- Capacidad de cambio de tema en conversacion (4/4 en la auditoria de topic-shift).
-- Integridad de subpalabras en la generacion (4/4 en la auditoria de subword integrity).
-- No soporta tool calling ni function calling segun la informacion disponible.
-- No se documenta soporte de agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
-- Multilingue: solo ingles.
+- Generacion de texto en ingles con formato conversacional estricto: el corpus escribe el dialogo en una sola linea como `> pregunta / < respuesta`, con turnos separados por ` / `; el chat template del repo produce exactamente ese formato.
+- Tokenizacion byte-safe: cualquier secuencia de bytes codifica y decodifica correctamente, degradando a bytes en lugar de a token desconocido.
+- Tokens atomicos de turno (`<|turn_user|>`, `<|turn_asst|>`, `<|turn_tool|>`, `<|turn_result|>`) que sugieren soporte de estructura de conversacion con herramientas, aunque la model card no documenta tool calling funcional.
+- Capacidad factual limitada: la model card afirma que ha absorbido material factual real, pero advierte explicitamente de alucinaciones.
+- No se documentan capacidades de vision, audio, razonamiento multi-paso avanzado ni modo de pensamiento.
 
 ## Casos de uso
 
-- Experimentacion academica con modelos pequenos: investigadores pueden reproducir el pipeline de entrenamiento en una sola GPU de consumo y estudiar el efecto del volumen de tokens y la longitud de contexto sobre el rendimiento, gracias a la publicacion de checkpoints intermedios.
-- Prototipado de chatbots de dominio acotado en ingles: su ventana de 8K tokens en el checkpoint principal permite mantener conversaciones multi-turno con contexto moderado para demos y pruebas de concepto.
-- Evaluacion de tecnicas de extension de contexto: el checkpoint de 64K tokens permite estudiar el comportamiento de YaRN y la degradacion del modelo al ampliar la ventana sin reentrenamiento completo.
-- Generacion de texto educativo sin codigo: al excluir codigo del corpus, el modelo es adecuado para tareas de redaccion de material didactico, resumenes y explicaciones en lenguaje natural.
-- Benchmarking de infraestructura de bajo coste: sirve como referencia para medir throughput y latencia de inferencia de un modelo de 458M en GPUs de consumo frente a alternativas mas grandes.
-- Fine-tuning ligero sobre dominios especificos: su tamano reducido permite ajustar el modelo completo o con LoRA en una unica GPU para tareas de clasificacion, extraccion o generacion acotada en ingles.
-- Despliegue en entornos con requisitos de licencia copyleft: la licencia AGPL-3.0 encaja en proyectos que ya adoptan este modelo de licenciamiento y necesitan un modelo de texto pequeno autoalojado.
+- Investigacion de arquitecturas y tokenizadores: el modelo sirve como banco de pruebas reproducible para estudiar RMSNorm sin ganancia, RoPE y segmentacion Harris, con pesos verificados tensor a tensor contra el checkpoint de entrenamiento.
+- Estudio de curriculos con bandidos: el historial de entrenamiento y las fuentes megachat-v8 permiten analizar como el bandido UCB1 repondera fuentes segun la perdida por fuente, un caso practico para investigacion en data mixing.
+- Educacion en entrenamiento de LLM en hardware de consumo: al haberse entrenado en una sola RTX 4090, es un ejemplo concreto y documentado de que escala se alcanza con 1,16 millones de pasos en una GPU de 24 GB.
+- Generacion de dialogo sintetico en ingles: con el formato `> pregunta / < respuesta` y temperatura 0.7, puede generar pares de conversacion para aumentar datasets de entrenamiento de modelos mayores, siempre con revision posterior.
+- Experimentos de interpretabilidad: la model card referencia ANDREA-PROBES con 15 sondas de interpretabilidad, por lo que el modelo es adecuado como sujeto de analisis de representaciones internas.
+- Evaluacion de tokenizadores sin reglas linguisticas: al usar segmentacion Harris con fallbacks de byte, es util para comparar el comportamiento de tokenizadores distribucionales frente a BPE o SentencePiece en tareas de codificacion y robustez ante texto fuera de dominio.
 
 ## Benchmarks y rendimiento
 
-Resultados de la escalera de evaluacion interna de 100 items publicada por el autor (porcentajes de acierto):
-
-| Checkpoint | Tokens | Global | Instrucciones | Matematicas | Logica | Ciencia | Veracidad |
-|---|---|---|---|---|---|---|---|
-| andrea-v10-460m-9b-4k-ft | ~9B | 16,0% | 15% | 10% | 20% | 30% | 5% |
-| andrea-v12-460m-5b-1k-ft | ~5B | 24,0% | 15% | 0% | 35% | 20% | 50% |
-| andrea-v12-460m-9b-1k-ft | ~9B | 40,0% | 20% | 5% | 65% | 50% | 60% |
-| andrea-v12-460m-20b-8k-ft (principal) | ~20B | 46,0% | 35% | 25% | 50% | 50% | 70% |
-
-Metricas adicionales del checkpoint principal:
-
-| Metrica | Valor |
-|---|---|
-| Mirror composite | 0,905 |
-| Mirror hit rate | 0,917 |
-| Mirror register | 0,958 |
-| Mirror loop | 0,108 |
-| Chat audit topic-shift | 4/4 |
-| Chat audit subword integrity | 4/4 |
-| Chat audit literal-escape leaks | 0/10 |
-| Chat audit false-denial | 6,2% (1/16) |
-
-No se han publicado resultados en benchmarks estandar de la industria (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores proceden de una evaluacion interna propia del autor y no son directamente comparables con suites publicas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 0,9 GB para los pesos de 458M parametros, mas la cache KV, que con contexto de 8K y 4 cabezas KV es reducida.
-- En cuantizacion de 8 bits: alrededor de 0,5 GB de pesos; en 4 bits, alrededor de 0,25 GB, aunque no se documentan ficheros GGUF en el repositorio.
-- GPU recomendadas: cualquier GPU de consumo con 4 GB o mas de VRAM es suficiente; una RTX 4090 permite entrenamiento desde cero y sirve como referencia del autor.
-- Cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, e incluso en iGPUs con suficiente memoria compartida para cuantizaciones agresivas.
-- Opciones de despliegue: al no documentarse ficheros GGUF ni integracion con llama.cpp u Ollama, la via principal es el endpoint compatible con OpenAI en `https://training.ai.unturf.com/v1` (model id `andrea-pre-v12-460m`) o la carga de safetensors con frameworks como Transformers o vLLM.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en float32: aproximadamente 1,9 GB solo para pesos (467,3 M x 4 bytes), mas activaciones y cache KV para 8192 tokens de contexto; el repo completo ocupa 14,7 GB, por lo que conviene descargar solo los archivos necesarios.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para float32 en contexto corto; una RTX 4090 (24 GB) permite contexto completo de 8192 tokens con holgura.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4070 (12 GB) o RTX 4090 (24 GB); en GPUs de 4-6 GB puede requerir cuantizacion, que no esta documentada en la informacion disponible.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (implementacion de referencia en los tres archivos `*_andrea.py` del repo). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; al ser una arquitectura propia, estos motores requeririan portar la implementacion.
+- Latencia y throughput estimados: no disponibles.
+- Nota de despliegue: es obligatorio usar el chat template del repo y `add_special_tokens=True` (el tokenizador antepone BOS por defecto); muestrear con `temperature=0.7` y evitar decodificacion greedy, que degenera en repeticion a esta escala.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ANDREA-460M | 458M | 1K-64K segun checkpoint | AGPL-3.0 | Pesos abiertos en HF y endpoint OpenAI-compatible | Entrenado desde cero en una RTX 4090, sin codigo en el corpus |
-| Qwen2.5-0.5B | ~494M | 32.768 | Apache-2.0 | Pesos abiertos en HF | Entrenado con corpus masivo multilingue; benchmarks publicos estandar |
-| SmolLM2-360M | 362M | 8.192 | Apache-2.0 | Pesos abiertos en HF | Familia smol de Hugging Face, entrenada con datos curados y RLHF |
-| TinyLlama-1.1B | 1,1B | 2.048 | Apache-2.0 | Pesos abiertos en HF | Entrenado con 3T tokens; referencia en modelos pequenos |
+| ANDREA-460M | 467,3 M | 8192 | Transformer propio con tokenizador Harris | AGPL-3.0 | Hugging Face, requiere `trust_remote_code` |
+| GPT-2 medium | 355 M | 1024 | Transformer decoder-only estandar | MIT | Ampliamente disponible en todos los motores |
+| SmolLM2-360M | 362 M | 8192 | LLaMA-like | Apache 2.0 | Disponible en transformers, llama.cpp, Ollama |
+| Qwen2.5-0.5B | 494 M | 32768 | LLaMA-like con GQA | Apache 2.0 | Disponible en transformers, vLLM, llama.cpp |
 
-La comparacion directa con estos modelos es limitada porque ANDREA-460M solo publica evaluaciones internas y no resultados en suites estandar. En terminos de tamano y contexto es comparable a SmolLM2-360M y Qwen2.5-0.5B, pero su licencia AGPL-3.0 es mas restrictiva para uso comercial que las licencias Apache-2.0 de las alternativas.
+ANDREA-460M se diferencia de estos modelos por su arquitectura no estandar (lo que impide usarlo en motores de inferencia convencionales sin portar el codigo), su tokenizador Harris sin reglas linguisticas y su licencia AGPL-3.0, mas restrictiva para uso comercial que las licencias permisivas de los modelos comparados. A cambio, ofrece trazabilidad completa del entrenamiento y pesos verificados.
 
 ## Limitaciones y advertencias
 
-- Rendimiento absoluto bajo: el mejor checkpoint alcanza un 46% global en la evaluacion interna del autor, con solo un 35% en instrucciones y un 25% en matematicas, lo que limita su uso en produccion real.
-- Solo soporta ingles; no se documenta capacidad multilingue.
-- Politica de corpus sin codigo: no es adecuado para generacion de codigo ni tareas de programacion.
-- Riesgo elevado de alucinacion: aunque la categoria de veracidad alcanza el 70% en la evaluacion interna, esta se mide sobre 100 items y no sustituye a una evaluacion de robustez.
-- Tasa de false-denial del 6,2% en la auditoria de chat, lo que indica que el modelo puede rechazar peticiones legitimas.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad o alineacion.
-- Licencia AGPL-3.0: el uso comercial exige cumplir con las obligaciones copyleft, incluida la publicacion del codigo fuente de las modificaciones y de los servicios en red que lo utilicen.
-- No se dispone de ficheros GGUF ni de integracion documentada con llama.cpp u Ollama, lo que complica el despliegue local en comparacion con alternativas.
-- El repositorio ocupa 9,2 GB por la acumulacion de multiples checkpoints, lo que requiere espacio de almacenamiento considerable para un modelo de este tamano.
-- Los benchmarks proceden de una evaluacion interna no estandarizada, por lo que no son comparables con MMLU, GSM8K o HumanEval.
+- Sesgos conocidos: no se documentan sesgos especificos, pero el corpus se filtro solo por texto sucio, no ingles y rechazos del asistente; no hay filtrado de sesgo ni de seguridad adicional.
+- Riesgo de alucinacion: la model card lo declara explicitamente; el modelo produce ingles fluido y ha absorbido material factual, pero inventa hechos.
+- Sin alineacion ni filtrado de seguridad: no tiene ajuste de alineacion (sin RLHF ni DPO) y no debe usarse para consejo, moderacion ni decisiones que afecten a personas.
+- Dependencia critica del formato de prompt: un prompt en prosa sin el formato `> pregunta / < respuesta` esta fuera de distribucion y produce texto incoherente; omitir BOS (`add_special_tokens=False`) degrada mediblemente la generacion; la decodificacion greedy degenera en repeticion.
+- Limitacion de idioma: solo ingles; no hay capacidades multilingues documentadas.
+- Restricciones de licencia: AGPL-3.0 impone obligaciones de copyleft sobre obras derivadas y uso en red, lo que puede ser incompatible con productos comerciales cerrados.
+- Caveat de produccion: es un artefacto de investigacion; requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio, y no hay soporte documentado en motores de inferencia de alto rendimiento.
+- Contexto: 8192 tokens, inferior a los 32768 de alternativas como Qwen2.5-0.5B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/russellbal/ANDREA-460M
-- Endpoint compatible con OpenAI: https://training.ai.unturf.com/v1 (model id: `andrea-pre-v12-460m`)
-- Leaderboard publico: https://evals.blah.dev
-- Infraestructura y codigo de entrenamiento: https://training.ai.unturf.com
+- Repositorio de codigo fuente y procedencia: https://git.unturf.com
+- Papers complementarios citados: ANDREA-WHITEPAPER (entrenamiento) y ANDREA-PROBES (15 sondas de interpretabilidad), disponibles junto al codigo fuente en git.unturf.com

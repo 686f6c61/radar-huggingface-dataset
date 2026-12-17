@@ -2,102 +2,108 @@
 
 ## Resumen
 
-Decima es un adaptador LoRA de tipo evaluador y modelo de recompensa construido sobre Qwen/Qwen3.5-2B, desarrollado por el autor independiente into-the-night. No es un modelo generativo: recibe un contexto de evidencia (texto, documento largo o imagenes), una tarea de decision y dos o mas opciones candidatas, y devuelve una probabilidad calibrada para cada opcion segun el grado en que la evidencia la respalda. Esta orientado a tareas de decision fundamentada en evidencia y a la evaluacion de respuestas, no a la conversacion libre.
+Decima es un modelo de decisión fundamentada en evidencia (evidence-grounded decision model) de 2.000 millones de parámetros desarrollado por el usuario into-the-night. No es un modelo generativo: recibe un contexto (texto, documento largo o imágenes), una tarea de decisión y una lista de opciones candidatas, y devuelve una probabilidad para cada opción indicando cuál respalda la evidencia.
 
-Tecnicamente es un adaptador PEFT de rango 128 (unos 125 millones de parametros) sobre el modelo base cargado en 4 bits NF4 con computo en FP16, mas una cabeza de lectura combinada que mezcla dos lecturas por opcion mediante una compuerta aprendida. El contexto maximo es de 8192 tokens y admite hasta cuatro imagenes por peticion de 448x448 pixeles como maximo. La version actual es la v5.4, descrita por el autor como un juez de respuestas mas robusto y menos sesgado por longitud que la v5.1, que sigue disponible en la revision `v5.1`.
+Técnicamente es un adaptador LoRA (rango 128, unos 125 millones de parámetros) más una pequeña cabeza de lectura combinada (combined readout head) sobre el modelo base Qwen/Qwen3.5-2B, cargado en cuantización 4-bit NF4 con cómputo en FP16. Soporta hasta 8.192 tokens de contexto y hasta 448×448 píxeles por imagen (máximo 4 imágenes por petición).
 
-Su relevancia actual reside en el nicho que ocupa: modelos pequenos (2B) especializados en puntuar opciones y evaluar respuestas, utiles como reward model o como componente de seleccion en pipelines de agentes, donde un modelo generativo grande resultaria caro o innecesario. El entrenamiento se realizo en el nivel gratuito de Kaggle con dos GPU T4, lo que da una idea de sus requisitos de recursos.
+Su relevancia radica en cubrir una tarea poco habitual: evaluar y puntuar opciones en lugar de generar texto libre, con un diseño de doble lectura (línea de la opción y etiqueta en la línea final de respuesta) que reduce el sesgo por longitud y padding. La versión actual es v5.4; la v5.1 sigue disponible en la revisión `v5.1`. Se entrenó en la capa gratuita de Kaggle con 2× T4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 128) sobre transformer Qwen3.5-2B con cabeza de lectura de punteros doble y compuerta |
-| Parametros totales | 2B (modelo base) + ~125M (adaptador LoRA) |
+| Arquitectura | Transformer (base Qwen/Qwen3.5-2B) con adaptador LoRA rango 128 y cabeza de lectura combinada |
+| Parametros totales | 2B (modelo base) + ~125M en el adaptador LoRA |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | Base cargado en 4-bit NF4 con computo FP16; pesos del adaptador y cabeza en safetensors |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | Base cargada en 4-bit NF4 con cómputo FP16; adaptador y cabeza en safetensors |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT y `pointer_head.safetensors`) |
+| Formato de pesos | safetensors (PEFT LoRA en `adapter/`, `pointer_head.safetensors`), más `decima_config.json` y `decima.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B (commit `15852e8c16360a2fea060d615a32b45270f8a8fc`) y anade un adaptador LoRA de rango 128 junto con una cabeza de lectura combinada. La entrada se renderiza con un prompt fijo que coloca las imagenes antes del texto, dentro de la plantilla de chat y con el modo de razonamiento desactivado. Una unica pasada forward produce los estados ocultos, y cada opcion se lee dos veces: en el ultimo token de su propia linea y en su etiqueta dentro de la linea final de respuesta. Dos cabezas de punteros puntuan esas lecturas contra el estado del ultimo token y una compuerta las mezcla con un peso por peticion.
+Decima se construye sobre Qwen/Qwen3.5-2B (commit `15852e8c16360a2fea060d615a32b45270f8a8fc`) mediante un adaptador LoRA de rango 128 y una cabeza de lectura combinada. La entrada se renderiza con un prompt fijo en el que las imágenes preceden al texto dentro de la plantilla de chat, con el modo de razonamiento desactivado. Una sola pasada forward produce los estados ocultos.
 
-Cada cabeza `f` consiste en LayerNorm, una capa Linear de 2d a 256, GELU y una Linear de 256 a 1. La compuerta `g` proviene de una pequena red sobre la concatenacion del estado final, la media de los estados de linea y la media de los estados de etiqueta. La lectura por etiqueta ve todas las opciones antes de puntuar, lo que reduce la sensibilidad al padding y a la longitud. En tareas de evidencia la compuerta promedia 0,88, es decir, prioriza la lectura por linea. Las opciones se etiquetan de A a P hasta 16 opciones y, para listas mayores, de A a Z y despues AA, AB, etcetera.
+Cada opción candidata *i* se lee dos veces: en el último token de su propia línea ($h_i$) y en su etiqueta dentro de la línea final de respuesta ($t_i$). Dos cabezas pointer puntúan esas lecturas contra el estado del token final ($h_{last}$), y una compuerta (gate) las mezcla con un peso por petición: $s_i = g \cdot f_{line}([h_i; h_{last}]) + (1-g) \cdot f_{label}([t_i; h_{last}])$, con $p = \mathrm{softmax}(s)$. Cada función $f$ es LayerNorm → Linear(2d, 256) → GELU → Linear(256, 1), y $g$ proviene de una pequeña red sobre $[h_{last}; \overline{h}; \overline{t}]$. La lectura por etiqueta ve todas las opciones antes de puntuar, lo que reduce la sensibilidad al padding y a la longitud. En tareas de evidencia la compuerta promedia 0,88. Las opciones se etiquetan de A a P hasta 16 opciones; listas más largas usan A–Z y luego AA, AB, etc.
 
-Los datos de entrenamiento citados en la model card son los conjuntos tasksource/tasksource-jev-typed-decisions y allenai/wildguardmix. No se detalla el numero total de tokens, la composicion exacta del dataset ni si hubo RLHF o DPO; esa informacion no esta disponible.
+Los datasets citados en la model card son `tasksource/tasksource-jev-typed-decisions` y `allenai/wildguardmix`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Puntuacion de opciones multiples: devuelve una probabilidad por candidato en lugar de texto generado.
-- Decision fundamentada en evidencia: selecciona la opcion que el contexto respalda, con soporte para documentos largos de hasta 8192 tokens.
-- Evaluacion de respuestas y modelado de recompensa: puntua pares de respuestas para juzgar calidad.
-- Vision-lenguaje: procesa hasta cuatro imagenes por peticion, cada una redimensionada a un maximo de 448x448 pixeles.
-- Soporte de hasta 16 opciones con etiquetas A-P y listas mayores con etiquetas extendidas.
-- Capacidad de inspeccion de la compuerta interna mediante el atributo `d.last_gate` tras cada llamada.
-- No soporta generacion de texto, tool calling ni razonamiento multi-paso explicito; su funcion es exclusivamente de puntuacion.
+- Puntuación de opciones candidatas: devuelve una probabilidad por opción, no texto generado.
+- Decisión fundamentada en evidencia sobre texto, documentos largos e imágenes.
+- Evaluación de respuestas (answer judging) con menor sesgo por longitud y padding gracias a la lectura por etiqueta.
+- Modelado de recompensa (reward modeling) para comparar pares de respuestas.
+- Preguntas de opción múltiple sobre imágenes (hasta 4 imágenes por petición, 448×448 píxeles cada una).
+- Soporte de hasta 16 opciones con etiquetas A–P (y A–Z, AA, AB para listas mayores).
+- Capacidad multilingüe: no disponible (solo inglés).
+- Tool calling / function calling: no disponible.
+- Modo thinking: desactivado en el prompt de entrenamiento.
+- Agentes multi-paso: no disponible.
 
 ## Casos de uso
 
-- Revision de contratos y clausulas: dado el texto de una clausula como evidencia y una pregunta juridica, el modelo puntua opciones como "Si", "No" o "El contrato no lo dice". Su rendimiento en ContractNLI (86,7) lo hace adecuado para triaje documental.
-- Evaluacion de respuestas en pipelines de RLHF o RLAIF: como reward model que puntua pares de respuestas generadas por otros modelos, con resultados declarados de 75,3 en RewardBench.
-- Seleccion de respuestas en sistemas de agentes: dado un contexto de herramientas y observaciones, elegir entre acciones candidatas la que la evidencia respalda, sin necesidad de generar texto.
-- Preguntas sobre imagenes: responder cuestiones de opcion multiple sobre escenas visuales, por ejemplo identificar el objeto mas cercano a la camara, con hasta cuatro imagenes por peticion.
-- Verificacion de afirmaciones en documentacion tecnica: comprobar si un pasaje largo respalda una afirmacion concreta comparando opciones de veracidad.
-- Moderacion y clasificacion de seguridad: el uso del dataset wildguardmix en el entrenamiento sugiere aplicacion en la clasificacion de contenido, puntuando categorias de riesgo como opciones.
-- Triaje de soporte al cliente: clasificar una incidencia descrita en texto largo en una de varias categorias predefinidas, aprovechando la ventana de 8192 tokens.
+- Revisión de contratos y cláusulas: dado el texto de una cláusula y una pregunta (por ejemplo, si se permite compartir información con un subcontratista), Decima puntúa opciones como "Sí", "No" o "El contrato no lo dice". Su contexto de 8.192 tokens permite incluir cláusulas extensas y su lectura por etiqueta evita sesgos por la longitud de las opciones.
+- Evaluación automática de respuestas de otros modelos: como juez de respuestas candidatas, puntúa cuál está mejor respaldada por la evidencia; la compuerta promedia 0,88 en tareas de evidencia y la lectura por etiqueta reduce el sesgo de longitud.
+- Modelado de recompensa en pipelines de RLHF: con 75,3 de accuracy en RewardBench y 67,4 en RM-Bench, puede usarse como reward model para comparar pares de respuestas en ambos órdenes.
+- Preguntas de opción múltiple sobre imágenes: con hasta 4 imágenes de 448×448 píxeles por petición, sirve para tareas de selección visual (por ejemplo, identificar qué objeto está más cerca de la cámara) con 63,2 de accuracy en MMStar.
+- Clasificación de decisiones tipadas en datasets estructurados: el dataset `tasksource/tasksource-jev-typed-decisions` sugiere su uso en decisiones con tipos definidos; con 70,4 de accuracy en tasksource (500 ítems) es adecuado para flujos de clasificación con evidencia.
+- Filtrado de contenido y moderación: el dataset `allenai/wildguardmix` apunta a su uso en evaluación de seguridad; como evaluador de opciones puede puntuar si una respuesta cumple o no una política.
+- Documentos largos con preguntas condicionales: con 67,3 en documentos largos (150 ítems) y 73,3 en ConditionalQA (120 ítems), es utilizable para preguntas que dependen de condiciones dentro de documentos extensos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor, en una unica ejecucion con semilla 43 y los mismos items para todos los modelos. Los items que exceden 8192 tokens cuentan como incorrectos.
+Resultados declarados por el autor (una sola ejecución, semilla 43, mismos ítems para todos los modelos, límite de 8.192 tokens; los ítems que exceden el límite cuentan como incorrectos). Los modelos genéricos de visión-lenguaje se puntúan por probabilidad de la letra de opción; d1, decider-2b y Open-Jev-2B usan sus propias llamadas de decisión. Datos no verificados (`verified: false`).
 
-| Modelo | Parametros | JevBench (231) | ContractNLI (300) | ConditionalQA (120) | tasksource (500) | Long docs (150) | Vision (564) | Vision official (106) | RewardBench (2985 pares) |
+| Modelo | Params | JevBench (231) | ContractNLI (300) | ConditionalQA (120) | tasksource (500) | Long docs (150) | Vision (564) | Vision official (106) | RewardBench (2.985 pares) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Decima (v5.4) | 2B | 73,6 | 86,7 | 73,3 | 70,4 | 67,3 | 75,0 | 83,0 | 75,3 |
 | d1-2B | 1,92B | 77,1 | 83,0 | 82,5 | 68,8 | 60,0 | 69,9 | 77,4 | 78,7 |
-| d1-Omni-2B | 2,17B | 75,3 | 84,7 | 81,7 | 70,2 | 60,7 | 64,2 | 74,5 | no disponible |
-| InternVL3.5-2B | 2B | 65,4 | 49,7 | 68,3 | 59,0 | 54,0 | 58,9 | 72,6 | no disponible |
+| d1-Omni-2B | 2,17B | 75,3 | 84,7 | 81,7 | 70,2 | 60,7 | no disponible | no disponible | no disponible |
 
-Resultados adicionales del model-index: MMStar (1500 items, imagenes de hasta 448x448) con 63,2 de accuracy; RM-Bench (1327 prompts, estilos 3x3) con 67,4 de accuracy; DecisionBench (23 900 filas, filas de entidad en rondas de 32) con 73,8 de accuracy. Ninguno de estos resultados esta verificado de forma independiente.
+Otros resultados declarados en el model-index: MMStar (1.500 ítems, imágenes de hasta 448×448) con 63,2 de accuracy; DecisionBench (23.900 filas, filas de entidad en rondas de 32) con 73,8 de accuracy; RM-Bench (1.327 prompts, estilos 3×3) con 67,4 de accuracy. La tabla head-to-head completa de ocho modelos de 2B no está íntegramente disponible en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base en 4-bit NF4 ocupa aproximadamente 1-1,5 GB, mas el adaptador LoRA (~125M parametros, unos 250 MB en FP16) y la cabeza de lectura. En la practica, entre 3 y 5 GB de VRAM son suficientes para inferencia.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM; el autor entreno en dos T4 del nivel gratuito de Kaggle.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores.
-- Opciones de despliegue: el repositorio incluye `decima.py` como codigo de inferencia autocontenido, con dependencias de transformers (>=5.19), peft, accelerate, bitsandbytes, flash-linear-attention, safetensors y pillow. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el modelo base se carga en 4-bit NF4 con cómputo FP16; con 2B de parámetros en 4 bits más el adaptador y la cabeza (unos 125M parámetros), la huella ronda los 2–3 GB de VRAM, aunque no se publica una cifra oficial.
+- GPU recomendadas: el autor entrenó con 2× T4 (capa gratuita de Kaggle); para inferencia cabe en GPUs consumer con al menos 4 GB de VRAM.
+- Cabe en GPU consumer: sí, por el tamaño en 4-bit; no se especifican modelos concretos más allá de las T4 usadas en entrenamiento.
+- Opciones de despliegue: el repositorio incluye `decima.py`, código de inferencia autocontenido que reproduce el prompt de entrenamiento y las posiciones de las opciones. Dependencias: `transformers>=5.19`, `peft`, `accelerate`, `bitsandbytes`, `flash-linear-attention`, `safetensors`, `pillow`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | JevBench | ContractNLI | RewardBench | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---:|---|---|
-| Decima (v5.4) | 2B + 125M LoRA | 8192 | 73,6 | 86,7 | 75,3 | Apache 2.0 | Hugging Face |
-| d1-2B | 1,92B | no disponible | 77,1 | 83,0 | 78,7 | no disponible | no disponible |
-| d1-Omni-2B | 2,17B | no disponible | 75,3 | 84,7 | no disponible | no disponible | no disponible |
-| InternVL3.5-2B | 2B | no disponible | 65,4 | 49,7 | no disponible | no disponible | no disponible |
+| Modelo | Params | Contexto | JevBench | ContractNLI | ConditionalQA | tasksource | Long docs | Vision | RewardBench | Licencia |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Decima (v5.4) | 2B | 8.192 | 73,6 | 86,7 | 73,3 | 70,4 | 67,3 | 75,0 | 75,3 | Apache 2.0 |
+| d1-2B | 1,92B | no disponible | 77,1 | 83,0 | 82,5 | 68,8 | 60,0 | 69,9 | 78,7 | no disponible |
+| d1-Omni-2B | 2,17B | no disponible | 75,3 | 84,7 | 81,7 | 70,2 | 60,7 | no disponible | no disponible | no disponible |
 
-Decima destaca en ContractNLI, tareasource y documentos largos frente a d1-2B, mientras que d1-2B obtiene mejores resultados en JevBench, ConditionalQA y RewardBench. InternVL3.5-2B queda por debajo en todas las tareas de decision, aunque es un modelo generativo de proposito general.
+Decima destaca en ContractNLI (86,7 frente a 83,0 y 84,7), tasksource (70,4), documentos largos (67,3) y visión (75,0), mientras que d1-2B obtiene mejores resultados en JevBench (77,1), ConditionalQA (82,5) y RewardBench (78,7). No se dispone de datos de licencia ni de contexto de los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara soporte multilingue.
-- No genera texto: no puede usarse para conversacion, redaccion ni tool calling.
-- La ventana de contexto esta limitada a 8192 tokens; las entradas que la exceden lanzan un error, y en la evaluacion esos items se contabilizan como incorrectos.
-- Maximo de cuatro imagenes por peticion, cada una redimensionada a 448x448 pixeles, lo que limita la resolucion efectiva en tareas visuales detalladas.
-- Todos los resultados de benchmarks son declarados por el autor, con una sola ejecucion y sin verificacion independiente; deben interpretarse con cautela.
-- El modelo se entreno en hardware modesto (dos T4), lo que puede limitar la cobertura de dominios frente a modelos entrenados a mayor escala.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero existe riesgo de calibracion deficiente en opciones fuera de distribucion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0, que permite uso comercial, pero al derivar de Qwen3.5-2B conviene verificar las condiciones del modelo base.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- No genera texto: únicamente puntúa opciones candidatas, por lo que no sirve para tareas generativas.
+- Contexto máximo de 8.192 tokens: las entradas que lo superan lanzan un error, y en evaluación los ítems demasiado largos cuentan como incorrectos.
+- Máximo de 4 imágenes por petición, cada una redimensionada a 448×448 píxeles como máximo.
+- Modo de razonamiento (thinking) desactivado en el prompt de entrenamiento; no se ha evaluado con etiquetas think activas.
+- Todos los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); provienen de una única ejecución con semilla 43.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero las probabilidades pueden estar mal calibradas; no se publican métricas de calibración.
+- Sesgos conocidos: no disponible.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen/Qwen3.5-2B y sus términos deben verificarse por separado.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un modelo reciente (creado el 20 de noviembre de 2026) con poca validación externa.
+- Entrenado en hardware limitado (2× T4, capa gratuita de Kaggle); no se documenta la composición completa del dataset ni el número de tokens de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/into-the-night/decima
+- Hugging Face: https://huggingface.co/into-the-night/decima
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset de entrenamiento: https://huggingface.co/datasets/tasksource/tasksource-jev-typed-decisions
-- Dataset de entrenamiento: https://huggingface.co/datasets/allenai/wildguardmix
-- Revision v5.1: https://huggingface.co/into-the-night/decima/tree/v5.1
+- Dataset tasksource: https://huggingface.co/datasets/tasksource/tasksource-jev-typed-decisions
+- Dataset WildGuardMix: https://huggingface.co/datasets/allenai/wildguardmix
+- Revisión v5.1: https://huggingface.co/into-the-night/decima/tree/v5.1
+- Write-up y notebooks: enlazados en la model card cuando se publique el blog post (no disponible)
+- Paper: no disponible
+- Repositorio de código: no disponible (el código de inferencia `decima.py` está en el propio repositorio de Hugging Face)
+- Demo: no disponible

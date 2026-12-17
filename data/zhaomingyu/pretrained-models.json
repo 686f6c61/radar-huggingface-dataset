@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "zhaomingyu/pretrained-models",
+  "slug": "zhaomingyu-pretrained-models",
+  "author": "zhaomingyu",
+  "url": "https://huggingface.co/zhaomingyu/pretrained-models",
+  "created_at": "2026-12-17T17:31:29.000Z",
+  "updated_at": "2026-12-17T17:39:03.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "moshi",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "moshi",
+    "diffusers",
+    "safetensors",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7687729152,
+  "parameters_human": "7.69B",
+  "storage_bytes": 37091722919,
+  "storage_human": "37.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

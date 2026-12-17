@@ -2,93 +2,85 @@
 
 ## Resumen
 
-sherpa-onnx-qwen3-asr-0.6B-int8 es una exportacion a ONNX del modelo de reconocimiento automatico del habla Qwen3-ASR-0.6B, publicado por el desarrollador chinayin y empaquetado especificamente para el runtime sherpa-onnx (proyecto k2-fsa). No se trata de un modelo entrenado desde cero, sino de una conversion de los pesos originales de Qwen (commit 5eb1441, licencia Apache-2.0) a un grafo ONNX en tres etapas (frontend convolucional, encoder y decoder) con cuantizacion int8 dinamica. El objetivo es permitir la inferencia de ASR en CPU sin dependencias de PyTorch, algo relevante para despliegues en produccion, dispositivos embebidos y pipelines de transcripcion de bajo coste.
+`chinayin/sherpa-onnx-qwen3-asr-0.6B-int8` es una exportación a ONNX del modelo de reconocimiento automático de voz `Qwen/Qwen3-ASR-0.6B`, empaquetada específicamente para su uso con la librería `k2-fsa/sherpa-onnx` mediante la clase `OfflineQwen3ASRModel`. El modelo base pertenece a la familia Qwen3-ASR de Alibaba (Qwen), con 0,6 mil millones de parámetros, y esta versión ha sido cuantizada dinámicamente a int8 para reducir el peso y facilitar la inferencia en CPU.
 
-El modelo base Qwen3-ASR-0.6B pertenece a la familia Qwen3 y esta orientado exclusivamente a transcripcion de voz a texto. Con aproximadamente 0,6 mil millones de parametros, se situa en el rango de los modelos ASR ligeros, lo que permite ejecutarlo en hardware modesto. La exportacion int8 reduce el peso del repositorio a 1,0 GB, con el decoder como componente dominante (721 MiB), seguido del encoder (174 MiB) y el frontend convolucional (42 MiB).
+El paquete se organiza en tres grafos ONNX (`conv_frontend.onnx`, `encoder.int8.onnx` y `decoder.int8.onnx`) más el tokenizador, con un tamaño total de repositorio de 1,2 GB. Su relevancia radica en que permite desplegar un sistema ASR moderno en entornos sin GPU, integrado en aplicaciones nativas mediante sherpa-onnx, con licencia Apache-2.0.
 
-La relevancia de esta ficha radica en que es una pieza de infraestructura mas que un modelo de investigacion: su valor esta en la receta de exportacion reproducible (con build log en GitHub Actions, checksums SHA256 y versionado v26.12.5) y en la integracion directa con la API OfflineRecognizer de sherpa-onnx. Para desarrolladores que necesitan ASR local, determinista y sin GPU, este paquete es un punto de partida concreto.
+La exportación fue generada de forma reproducible mediante un flujo de CI en el repositorio `chinayin/sherpa-onnx-models`, con versión de release `v26.12.5`, `opset=17` y `max_total_len=1024`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR, exportado como grafo ONNX en tres etapas (conv_frontend, encoder, decoder) |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-ASR-0.6B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | max_total_len=1024 (limite configurado en la exportacion) |
-| Tipos de cuantizacion | int8_dynamic (encoder y decoder en int8; frontend convolucional sin cuantizar) |
+| Arquitectura | Encoder-decoder con frontend convolucional (grafo ONNX en tres etapas: `conv_frontend`, `encoder`, `decoder`) |
+| Parámetros totales | 0,6B (modelo base `Qwen/Qwen3-ASR-0.6B`) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | `max_total_len=1024` (configurado en la exportación) |
+| Tipos de cuantización | `int8_dynamic` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (conv_frontend.onnx, encoder.int8.onnx, decoder.int8.onnx) + tokenizer en formato BPE (vocab.json, merges.txt) |
+| Formato de pesos | ONNX (`conv_frontend.onnx`, `encoder.int8.onnx`, `decoder.int8.onnx`) + tokenizador BPE (`vocab.json`, `merges.txt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-ASR-0.6B, un sistema de reconocimiento del habla de tipo encoder-decoder. La exportacion separa el pipeline en tres grafos ONNX: un frontend convolucional que transforma la senal de audio en caracteristicas acusticas, un encoder que procesa esas caracteristicas y un decoder autorregresivo que genera la secuencia de tokens de texto. La cuantizacion aplicada es int8 dinamica, con opset 17 y sin datos externos (external_data=False), lo que mantiene los pesos embebidos en los ficheros .onnx. El limite max_total_len=1024 acota la longitud total de la secuencia procesada.
+El modelo sigue una arquitectura encoder-decoder típica de los sistemas ASR basados en transformers, precedida por un frontend convolucional que procesa la señal de audio. La exportación a ONNX divide el modelo en tres grafos: `conv_frontend.onnx` (42,1 MiB), `encoder.int8.onnx` (174,1 MiB) y `decoder.int8.onnx` (721,0 MiB). La cuantización aplicada es `int8_dynamic`, con `opset=17`, `max_total_len=1024` y sin datos externos (`external_data=False`).
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base (numero de horas de audio, composicion linguistica, uso de RLHF o fine-tuning supervisado) en la documentacion proporcionada. La innovacion tecnica destacable de esta publicacion no esta en el entrenamiento, sino en el proceso de exportacion reproducible: el repositorio incluye meta.json con metadatos de build, checksums.sha256 para verificacion de integridad y un build log publico en GitHub Actions (run 47497543375), lo que permite auditar la conversion. La receta de exportacion vive en el repositorio chinayin/sherpa-onnx-models (commit 0711450).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La exportación se realizó de forma reproducible desde el commit `5eb144179a02acc5e5ba31e748d22b0cf3e303b0` del modelo original, con receta en `chinayin/sherpa-onnx-models` (commit `d8efbe1e379e62829c330b696f1dc4a6c832cf4e`) y registro de build en GitHub Actions.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (speech-to-text) offline: transcribe audio a texto sin conexion ni servicios externos.
-- Inferencia en CPU: el runtime sherpa-onnx con provider="cpu" esta soportado de forma nativa, sin requerir CUDA.
-- Procesamiento por lotes offline: la clase OfflineRecognizer esta disenada para transcripcion no streaming (fichero completo, no tiempo real).
-- Integracion con el ecosistema sherpa-onnx: API Python (sherpa_onnx.OfflineRecognizer.from_qwen3_asr) y, por extension del runtime, bindings en C++, C, Java, Kotlin, Go y otros lenguajes que ofrece el proyecto.
-- Verificacion de integridad: checksums SHA256 publicados para cada fichero.
-- Capacidades multilingues: no disponible (la model card no especifica idiomas).
-- Tool calling, agentes, vision, audio generation o modo thinking: no disponibles; es un modelo exclusivamente ASR.
+- Reconocimiento automático de voz (ASR) offline mediante `OfflineRecognizer.from_qwen3_asr`.
+- Inferencia en CPU (`provider="cpu"`) y, presumiblemente, en otros proveedores soportados por sherpa-onnx (no detallado en la información disponible).
+- Procesamiento de audio con ventana configurable (`max_total_len=1024`).
+- Integración nativa con el ecosistema sherpa-onnx para aplicaciones de escritorio y móviles.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas: el modelo procesa ficheros de audio completos en modo offline y devuelve texto, adecuado para generar actas automaticas en entornos donde no se permite enviar audio a la nube por motivos de privacidad.
-- Subtitulado de video en local: integrado en un pipeline de extraccion de audio (ffmpeg) y posterior llamada a OfflineRecognizer, permite generar subtitulos sin depender de APIs de terceros; el limite de 1024 tokens obliga a segmentar audios largos en fragmentos.
-- Asistentes de voz en dispositivos embebidos: al ejecutarse en CPU con pesos int8 y un repositorio de 1,0 GB, es viable en mini-PC, Raspberry Pi de gama alta o portatiles sin GPU, para dictado o comandos de voz.
-- Cumplimiento y analisis de llamadas: transcripcion de grabaciones de atencion al cliente en servidores on-premise, con trazabilidad gracias a los checksums y al build log publico que permiten auditar la cadena de suministro del modelo.
-- Investigacion en ASR: base reproducible para experimentar con cuantizacion int8, comparar latencia CPU frente al modelo original en PyTorch o evaluar el impacto de max_total_len en la calidad de transcripcion.
-- Pipelines de accesibilidad: conversion de contenido hablado (podcasts, clases grabadas) a texto indexable, ejecutada en lotes nocturnos en un servidor CPU para reducir costes frente a GPU.
-- Prototipado rapido de aplicaciones de voz: la API de una sola llamada de sherpa-onnx reduce el tiempo de integracion; util para validar una idea de producto de transcripcion antes de invertir en infraestructura GPU.
+- Subtitulado offline en aplicaciones de escritorio: el modelo puede transcribir audio pregrabado en local sin conexión a Internet, aprovechando el backend CPU de sherpa-onnx y el tamaño reducido de los grafos int8.
+- Transcripción en dispositivos con recursos limitados: al estar cuantizado a int8 y exportado a ONNX, es adecuado para Raspberry Pi, mini-PC o portátiles sin GPU, donde el decoder de 721 MiB cabe en memoria RAM convencional.
+- Integración en pipelines de procesamiento por lotes: la API `OfflineRecognizer` permite procesar ficheros de audio en serie desde scripts Python, útil para transcripción masiva de reuniones o podcasts.
+- Aplicaciones móviles y embebidas: sherpa-onnx ofrece bindings para Android, iOS y otras plataformas, lo que permite incrustar el ASR en apps nativas sin depender de servicios en la nube.
+- Sistemas de dictado y accesibilidad: transcripción en tiempo casi real (según latencia del hardware) para herramientas de escritura por voz o sistemas de accesibilidad para personas con discapacidad motriz.
+- Verificación reproducible en producción: el paquete incluye `checksums.sha256` y `meta.json`, lo que facilita la validación de integridad en despliegues automatizados y auditorías de cadena de suministro.
+- Prototipado de investigación en ASR: al ser una exportación directa del modelo Qwen3-ASR-0.6B con licencia Apache-2.0, sirve como base para experimentos de ajuste fino o comparación de cuantizaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de WER (word error rate) ni comparaciones con otros sistemas ASR.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo esta pensado para inferencia en CPU (provider="cpu" en el ejemplo oficial).
-- RAM estimada: el conjunto de pesos int8 ocupa aproximadamente 937 MiB (42,1 + 721,0 + 174,1 MiB); se recomienda al menos 2-4 GB de RAM libre para el runtime, el tokenizer y los buffers de audio.
-- GPU recomendadas: no aplica para el flujo documentado; el runtime sherpa-onnx soporta otros providers, pero esta exportacion se valida con CPU.
-- Cabe en hardware consumer: si, en cualquier portatil o mini-PC moderno; tambien en dispositivos ARM de gama alta.
-- Opciones de despliegue: sherpa-onnx (Python, C++, C, Java, Kotlin, Go y otros bindings del proyecto k2-fsa). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje generativo.
-- Latencia y throughput: no disponibles; dependen del hardware y de la duracion del audio. El modo offline implica que la latencia crece con la longitud del fichero, acotada por max_total_len=1024.
+- VRAM estimada para inferencia: no aplica en modo CPU; en GPU, el paquete int8 ocupa aproximadamente 1 GB de pesos (42,1 MiB + 174,1 MiB + 721,0 MiB), por lo que cabría en GPUs con 2 GB o más de VRAM.
+- GPU recomendadas: no disponible en la información proporcionada; el ejemplo oficial usa `provider="cpu"`.
+- Cabe en GPU consumer: sí, cualquier GPU con al menos 2 GB de VRAM podría alojar los pesos int8, aunque no se documenta el soporte CUDA en esta exportación concreta.
+- Opciones de despliegue: `sherpa-onnx` (Python, C++, Android, iOS y otras plataformas), mediante `OfflineRecognizer.from_qwen3_asr`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato ONNX ASR.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| sherpa-onnx-qwen3-asr-0.6B-int8 (este) | 0,6 B | max_total_len=1024 | ONNX int8 | Apache-2.0 | Exportacion para sherpa-onnx, inferencia en CPU |
-| Qwen/Qwen3-ASR-0.6B (base) | 0,6 B | no disponible | safetensors (PyTorch) | Apache-2.0 | Modelo original; requiere PyTorch y posiblemente GPU |
-| Whisper large-v3 (referencia de categoria) | ~1,55 B | 30 s de audio por ventana | safetensors, GGUF, ONNX | MIT | ASR multilingue ampliamente adoptado; datos de esta ficha no verificados en la fuente proporcionada |
-| Whisper small (referencia de tamano) | ~244 M | 30 s de audio por ventana | safetensors, GGUF, ONNX | MIT | Alternativa ligera; datos no verificados en la fuente proporcionada |
+| `chinayin/sherpa-onnx-qwen3-asr-0.6B-int8` | 0,6B | `max_total_len=1024` | Apache-2.0 | ONNX int8 | Hugging Face |
+| `Qwen/Qwen3-ASR-0.6B` (modelo base) | 0,6B | no disponible | Apache-2.0 | safetensors (presumible) | Hugging Face |
+| Whisper small (referencia de la categoría) | ~244M | 30 s de audio | MIT | múltiples (incl. ONNX) | Hugging Face / OpenAI |
+| Whisper medium (referencia de la categoría) | ~769M | 30 s de audio | MIT | múltiples (incl. ONNX) | Hugging Face / OpenAI |
 
-La comparacion con Whisper se ofrece solo como referencia de categoria; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada. La comparativa se limita a parámetros, licencia y formato; los datos de contexto y benchmarks de los modelos alternativos no están disponibles en este material.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente ASR: no genera texto libre, no razona, no soporta tool calling ni agentes. No debe evaluarse como un LLM.
-- Idiomas no documentados: la model card no especifica que lenguas soporta; es imprescindible validar el idioma objetivo antes de produccion.
-- Limite de longitud: max_total_len=1024 acota la secuencia total; audios largos deben segmentarse, con el riesgo de cortes en palabras y perdida de contexto entre fragmentos.
-- Cuantizacion int8: puede degradar el WER frente al modelo original en dominios ruidosos o con acentos marcados; se recomienda medir el impacto en el corpus propio.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (WER) en la informacion disponible; cualquier afirmacion de rendimiento seria especulativa.
-- Riesgo de alucinacion en ASR: como todo sistema encoder-decoder, puede generar texto plausible en segmentos de silencio o ruido; conviene aplicar deteccion de actividad de voz (VAD) previa.
-- Sesgos: no documentados; dependen del corpus de entrenamiento del modelo base, desconocido en esta ficha.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero exige conservar el aviso de licencia y el aviso de cambios; al ser una obra derivada, deben mantenerse las atribuciones a Qwen y a chinayin.
-- Cadena de suministro: aunque se publican checksums y build log, conviene verificar los SHA256 antes de desplegar y fijar la revision v26.12.5 en produccion para evitar cambios inesperados.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- Sesgos conocidos: no disponibles en la información proporcionada; al heredar del modelo base Qwen3-ASR-0.6B, los sesgos del modelo original se trasladan a esta exportación.
+- Riesgo de alucinación: no cuantificado en la información disponible; los sistemas ASR pueden producir transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados en el entrenamiento.
+- Limitaciones de contexto o idioma: la lista de idiomas soportados no está disponible; la ventana está limitada a `max_total_len=1024`, lo que restringe la duración máxima de audio procesable por invocación.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución; es necesario conservar el aviso de licencia y el archivo NOTICE si el modelo base lo incluye.
+- Caveats para producción: la cuantización `int8_dynamic` puede degradar ligeramente la precisión respecto al modelo en punto flotante; no se han publicado métricas de WER comparativas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria. La exportación está ligada a una versión específica de sherpa-onnx (`OfflineQwen3ASRModel`), y cambios en la API podrían requerir reconstruir el paquete.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/chinayin/sherpa-onnx-qwen3-asr-0.6B-int8
+- Repositorio Hugging Face: https://huggingface.co/chinayin/sherpa-onnx-qwen3-asr-0.6B-int8
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Revision concreta del modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B/tree/5eb144179a02acc5e5ba31e748d22b0cf3e303b0
-- Repositorio de exportacion: https://github.com/chinayin/sherpa-onnx-models
-- Build log (GitHub Actions): https://github.com/chinayin/sherpa-onnx-models/actions/runs/47497543375
-- Runtime sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Commit del modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B/tree/5eb144179a02acc5e5ba31e748d22b0cf3e303b0
+- Receta de exportación: https://github.com/chinayin/sherpa-onnx-models
+- Librería sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Build log: https://github.com/chinayin/sherpa-onnx-models/actions/runs/47500501286

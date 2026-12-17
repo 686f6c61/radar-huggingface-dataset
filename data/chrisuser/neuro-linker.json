@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NeuroLinker – Decentralized AI Interface Platform",
-      "url": "http://go/v1/AVYOXqf5nwlmaxR95AGANrk5aRWqKz0NQsoHBgg6gQxlOOzYJ2P6oIftSDCT9QZ0qyc6GS5waigAxdqtIl_KnTgRXWkyJKL76tcBHcyyZKqFG6urQFpqoIlDWRftMls7KsoWVr4Gp1Dk79eCAQZt2uKLqxehNV8diKKg8FyFTx0syPh1fTZ1CPWmDQ",
-      "snippet": "NeuroLinker connects AI models across multiple blockchains, enabling secure, trustless, and verifiable execution of complex tasks for Web3 applications."
-    }
-  ]
+  "sources": []
 }

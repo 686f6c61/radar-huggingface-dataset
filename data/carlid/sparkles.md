@@ -2,110 +2,104 @@
 
 ## Resumen
 
-Sparkles es un conjunto de checkpoints cuantizados del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario carlid en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una distribución de pesos pre-cuantizados en formato propietario `Q4GB10` (v1), diseñada específicamente para el motor de inferencia Blackwell CUDA 13.5 y servidor OpenAI `devteapot/Sparkles`, orientado a ejecutarse en hardware NVIDIA DGX Spark (GB10, arquitectura sm_121a, 128 GB de memoria unificada LPDDR5X). El modelo base es un transformer MoE de Qwen con 35B parámetros totales y 3B activos.
+Sparkles es un repositorio de checkpoints cuantizados de `Qwen/Qwen4-35B-A3B`, un modelo MoE de 35.000 millones de parametros totales con unos 3.000 millones activos por token, publicado por el usuario `carlid`. El objetivo no es crear un modelo nuevo, sino ofrecer pesos pre-cuantizados en formato `Q4GB10` (mezcla de NVFP4 y FP8) optimizados para el motor de inferencia propio `devteapot/Sparkles`, escrito en CUDA 13.5 para la arquitectura Blackwell y, en concreto, para el NVIDIA DGX Spark (GB10, `sm_121a`, 128 GB de LPDDR5X unificada).
 
-La relevancia de esta ficha radica en que Sparkles propone una receta de cuantización mixta (NVFP4 + FP8_ROW + BF16) que reduce el tráfico de DRAM por token a 2,41 GB, frente a los 5,27–5,71 GB de otros checkpoints externos que solo cuantizan los expertos MoE enrutados. Incluye tres recetas (B+, B y C) con distintos equilibrios entre calidad, velocidad y consumo de memoria, y una tabla PLE (n-gram) de 20,48B parámetros que se carga de forma externa.
+La relevancia de este repositorio es de ingenieria: frente a cuantizaciones externas que solo comprimen los expertos MoE enrutados y dejan las capas densas en BF16, Sparkles cuantiza tambien las proyecciones densas de GDN, QSA, expertos compartidos, Hyper-Connections y `lm_head`, manteniendo tres rutas criticas en FP8 por filas. Segun la model card, esto reduce el trafico activo de DRAM por token de entre 5,27 y 5,71 GB a 2,41 GB, es decir, unas 2,2 veces menos, con un pico de asignacion de GPU de unos 44 GB en el checkpoint de referencia.
 
-El modelo está pensado para despliegues de un solo nodo con contexto muy largo (hasta 1M tokens verificados), decodificación especulativa con MTP y DFlash2, y serving concurrente (c1 a c32). La licencia es Apache 2.0 y el repositorio ocupa 42,5 GB.
+El repositorio ocupa 64,3 GB e incluye cinco variantes (`Recipe B+ v2 (H2)`, `Recipe B+ v3 (H3)`, `Recipe B+ v1`, `Recipe B` y `Recipe C`), todas de 20 a 21 GB por fichero, mas una tabla PLE externa de 20,48B parametros que se carga aparte. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4) con GDN, QSA, Hyper-Connections y capa MTP integrada |
-| Parametros totales | 35B (modelo base); 20,48B adicionales en tabla PLE externa |
-| Parametros activos | 3B (modelo base, segun nombre A3B); 1,01B en expertos enrutados |
-| Longitud de contexto | Hasta 1M tokens (verificado con needle real); serving paginado a 1,44M |
-| Tipos de cuantizacion | NVFP4, FP8_ROW, BF16, F32; formato propietario Q4GB10 |
+| Arquitectura | Transformer MoE derivada de Qwen4-35B-A3B, con capas GDN (recurrentes contractivas), QSA (atencion con indexer), Hyper-Connections de 4 flujos y capa MTP integrada para decodificacion especulativa |
+| Parametros totales | 35B en el modelo base (32,21B en expertos enrutados, 125,8M en expertos compartidos, 503,3M en GDN, 251,7M en QSA, 339,7M en Hyper-Connections, 508,6M en `lm_head`, 858,6M en MTP, mas 20,48B en la tabla PLE externa) |
+| Parametros activos | Aproximadamente 3B en el modelo base (1,01B activos en expertos enrutados) |
+| Longitud de contexto | Hasta 1M tokens verificados en la model card (pruebas reales de 1M y 1,44M con servidor paginado); `--max-ctx 32768` como configuracion reducida |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, proyecciones seleccionadas), FP8_ROW (rutas criticas), BF16/F32 (controles, embeddings, routers, normas) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Q4GB10 (single-file); pesos base en safetensors; PLE en binario FP8 opcional |
+| Formato de pesos | Ficheros propietarios `.q4gb10` de un solo archivo; tabla PLE en safetensors del modelo base o en `qwen4_ple_fp8.bin` pre-generado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y 3B activos. La arquitectura incorpora GDN (probablemente Gated Delta Network o similar) con estado recurrente de 30 capas, módulos QSA (atención con proyecciones q/k/v/o), Hyper-Connections con enrutamiento residual de 4 flujos, expertos compartidos siempre activos y una capa MTP (Multi-Token Prediction) integrada de 858,6M parámetros para decodificación especulativa. Los pesos originales están en safetensors; Sparkles los reempaqueta en un único archivo Q4GB10.
+Sparkles no entrena un modelo desde cero: es una cuantizacion post-entrenamiento de `Qwen/Qwen4-35B-A3B`. La arquitectura subyacente combina capas MoE con expertos enrutados y compartidos, capas GDN (recurrentes con estado contractivo de 30 capas), capas QSA con proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` mas un indexer, Hyper-Connections de 4 flujos residuales y una capa MTP integrada para drafting especulativo. El modelo base incluye ademas una tabla PLE de n-gramas de 20,48B parametros que Sparkles mantiene externa mediante el flag `Q4GB10_HFLAG_PLE_EXTERNAL`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo base, ya que la model card de Sparkles no lo detalla. La innovación técnica principal de esta distribución es la receta de cuantización mixta: los expertos enrutados (32,21B) se cuantizan en NVFP4 con escalas UE4M3 por bloques de 16; las proyecciones críticas para la calidad (GDN in_proj_qkv, QSA k_proj/v_proj, expertos compartidos, Hyper-Connections y lm_head) se mantienen en FP8_ROW; y los controles, routers, normas y embeddings de tokens permanecen en BF16/F32. Además, el motor incorpora decodificación especulativa DFlash2 con latencia de draft de 1,56 ms, indexer FP8 en línea y KV cache en NVFP4 o FP8.
+La innovacion tecnica esta en la receta de cuantizacion. `Recipe B+ v2 (H2)` usa GPTQ denso NVFP4 con escalas block-16 UE4M3 en orden de barrido `128x4` para cuBLASLt, Hessian de activaciones y Cholesky inverso por bloques de 16; la model card reporta KL de 0,1367 (pm1) y 0,0966 (pm2), 95,54% top-1 y 100,0% top-5. `Recipe B+ v3 (H3)` anade Hessian equilibrado a 131K, descenso por coordenadas en bloques de 16 y GPTQ MoE con reduccion EB en `L00..L07`, con KL de 0,1513 en 3.072 tokens de seis dominios. La tabla PLE se puede pre-cocer en FP8 (`--save-ple-fp8`) y cargar en caliente en unos 2,8 s, ahorrando 20 GiB de RAM unificada con paridad `0.000e+00`. No se documenta en la informacion disponible si el modelo base recibio RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto de hasta 1M tokens.
-- Razonamiento matemático y generación de código (verificado en benchmarks internos con prompts de math y code).
-- Decodificación especulativa mediante capa MTP integrada (mtp=0 / mtp=1) y DFlash2.
-- Serving concurrente por lotes (c1 hasta c32) con paridad verificada 12/12 en serving.
-- Soporte de KV cache en NVFP4 (`--kv-nvfp4`) y FP8 (`--kv-fp8`), con reducción de KL del 21,1% frente a FP8.
-- Carga externa de tabla PLE n-gram de 20,48B parámetros vía `--ple-dir` o `--ple-fp8-file` (carga en caliente de ~2,8 s).
-- Compatibilidad con servidor OpenAI (`devteapot/Sparkles`), lo que habilita integración con clientes compatibles con la API de OpenAI.
-- No se documentan capacidades de visión, audio ni tool calling explícito en la información disponible.
+- Generacion de texto autoregresiva con ventana de contexto verificada de hasta 1M tokens.
+- Razonamiento multi-paso y modo de pensamiento del modelo base (etiquetas think), no documentado de forma explicita en esta model card.
+- Generacion de codigo: la model card reporta pruebas de servidor OpenCode con 45/45 casos en cuatro niveles y decodificacion de 164,7 tok/s en `c1` y 444,2 tok/s en `c4` con 400 tokens de codigo.
+- Generacion de JSON estructurado: 784,3 tok/s en `c4` con el checkpoint `Recipe B+ v2`.
+- Decodificacion especulativa mediante la capa MTP integrada (`--mtp 1`), con grafo unico en `c1` y modo paginado por lotes en `c2..c16`.
+- Soporte de tool calling y function calling: no disponible de forma explicita en la model card.
+- Capacidades de agente: la model card menciona pruebas de servidor OpenCode con 45/45 casos, lo que sugiere uso agentico, aunque no se detalla el protocolo.
+- Capacidades multilingues: no disponibles.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Serving de contexto largo en un solo nodo DGX Spark: el modelo permite atender peticiones con hasta 1M tokens reales verificados, adecuado para análisis de documentos extensos, auditoría de código o resumen de corpus completos sin fragmentación.
-- Inferencia concurrente en producción: con soporte de c1 a c32 y un pico de 56,23 GB en serving paginado a 1,44M, se puede desplegar un endpoint OpenAI-compatible para múltiples usuarios simultáneos en hardware GB10.
-- Generación de código asistida: los benchmarks internos reportan 142,6 tok/s en prompts de código con DFlash2, lo que lo hace viable para autocompletado y revisión de código en entornos de desarrollo.
-- Razonamiento matemático interactivo: con 163,3 tok/s en prompts de math y decodificación especulativa, puede emplearse en tutores o asistentes de resolución de problemas paso a paso.
-- Prototipado de agentes con contexto masivo: la ventana de 1M tokens y el serving paginado permiten mantener historiales de agente largos y memorias de trabajo extensas sin truncamiento.
-- Evaluación de recetas de cuantización: las tres recetas (B+, B, C) con métricas de KL y ΔNLL permiten a investigadores comparar el impacto de distintas estrategias de cuantización mixta sobre la calidad del modelo base.
-- Despliegue en entornos con memoria unificada limitada: la carga de PLE en FP8 ahorra 20 GiB de RAM unificada con paridad 0.000e+00, útil en nodos GB10 con cargas concurrentes.
+- Servicio de codigo asistido en local sobre DGX Spark: el checkpoint `Recipe B+ v2` sirve peticiones OpenCode con 45/45 casos en cuatro niveles y decodificacion de 164,7 tok/s en `c1`, lo que permite ejecutar un asistente de programacion autonomo en una sola maquina sin GPU de datacenter.
+- Generacion de JSON estructurado a alto rendimiento: con 784,3 tok/s en `c4` y 400 tokens de salida, es adecuado para pipelines de extraccion de datos o rellenado de formularios donde la latencia importa.
+- Analisis de repositorios o documentos largos: la ventana verificada de 1M tokens permite pasar un repositorio completo o un corpus documental extenso en una sola peticion, con picos de memoria de 54,6 GB en CLI `c8192` y 60,56 GB en servidor `c32`.
+- Razonamiento por lotes en un solo servidor: el modo paginado `c2..c16` con MTP permite atender varias conversaciones concurrentes con decodificacion especulativa, util para un backend interno de chat o de resumen.
+- Despliegue en entornos con memoria unificada: al reducir el trafico activo por token a 2,41 GB, el modelo cabe en los 128 GB de LPDDR5X del GB10 con margen para el servidor y el sistema operativo, algo inviable con pesos BF16 completos.
+- Evaluacion comparativa de recetas de cuantizacion: el repositorio incluye cinco recetas con metricas KL, top-1 y throughput documentadas, lo que sirve como banco de pruebas para investigar el impacto de NVFP4 frente a FP8 en modelos MoE.
+- Prototipado de agentes con decodificacion especulativa: la capa MTP integrada y los modos `c1` y `c4` permiten medir el beneficio del drafting en flujos agenticos antes de llevarlos a produccion.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones internas del autor en DGX Spark (GB10, CUDA 13.5), no benchmarks estándar de la comunidad. Se presentan a continuación.
+La model card incluye metricas de calidad de cuantizacion y de rendimiento del motor, no benchmarks academicos estandar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks academicos en la informacion disponible.
 
-| Metrica | Recipe B+ | Recipe B | Recipe C |
-|---|---:|---:|---:|
-| Decode c1 mtp=0 (tok/s) | 78,4 | 86,7 | 70,0 |
-| Decode c1 NVFP4+BF16 (tok/s) | 79,4 | — | — |
-| Decode c1 mtp=1 DFlash2 (tok/s) | 97,3 | 108,8 | 97,2 |
-| Decode c1 DFlash2 media (tok/s) | 147,9–150,0 | — | — |
-| Decode JSON (tok/s) | 291,8 | — | — |
-| Decode c32 (tok/s) | 585,1 | 585,1 | — |
-| Prefill 32K (tok/s) | 6.771 | — | — |
-| Prefill 1M (tok/s) | 5.850 | — | — |
-| Pico GPU c1 (GB) | 43,6 | 43,3 | 66,4 |
-| Pico GPU 1M CLI (GB) | 52,1 | — | — |
-| Pico GPU 1,44M paged (GB) | 56,23 | — | — |
-| Pico GPU c32 (GB) | 48,45 | 47,24 | — |
-| KL divergencia | no disponible | no disponible | 0,121 |
-| ΔNLL | no disponible | no disponible | +0,0088 |
-
-Verificaciones reportadas: 11/11 paridad de motor, 12/12 paridad de serving, 14/14 paridad de tokenizer, 14/14 E2E en servidor en vivo, needles exactos 7/7 + 128K + 256K + 512K + 1M real, 0/6 diffs SWITCH vs eager, y 100% PASS en gate de estrés opencode v2.4.5 (burst c32, 128K c8, 256K c4, 1M c1). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | `Recipe B+ v2 (H2)` | `Recipe B+ v3 (H3)` | `Recipe B+ v1` | `Recipe B` | `Recipe C` |
+|---|---|---|---|---|---|
+| Tamano del fichero | 21 GB | 21 GB | 21 GB | 20 GB | 21 GB |
+| KL (pm1 / pm2) | 0,1367 / 0,0966 | 0,1513 (3.072 tok, 6 dominios) | 0,2568 | No disponible | 0,121 |
+| Top-1 / top-5 | 95,54% / 100,0% | No disponible | 88,39% / no disponible | No disponible | No disponible |
+| Decodificacion `c1` | 81,6 tok/s | 81,1 tok/s | 79,3 tok/s | 86,7 tok/s | 70,0 tok/s |
+| Decodificacion `mtp=1` | No aplica / 154,6 CLI 6p | No aplica / 152,0 CLI 6p | 97,3 tok/s | 108,8 tok/s | 97,2 tok/s |
+| Decodificacion `c4` (400t code) | 444,2 tok/s | 346,8 tok/s | 453,4 tok/s NVFP4 | No disponible | No disponible |
+| Prefill 1M | 7,74K tok/s | No disponible | No disponible | No disponible | No disponible |
+| Pico de asignacion de GPU | 44,3 GB (54,6 GB a 1M CLI, 60,56 GB a 1M/c32) | 44,3 GB | 43,6 GB (52,1 GB a 1M CLI, 57,40 GB a 1,44M paged) | 43,3 GB (47,24 GB a c32) | 66,4 GB con PLE BF16 |
+| Checks de integridad | 1046/1046 CRC32, 7/7 + 32K DF2 + 1M `M9X4V7KP`, 7,74K 1M prefill, 10,13K ragged `c4x2K`, 45/45 OpenCode | 1046/1046 CRC32, 7/7 + 3/3 needles | 7/7 + 1M needle, 191,9 s 1M OpenCode `seed=42` | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 43,3–43,6 GB en c1 para recetas B y B+; 66,4 GB para receta C (PLE en BF16). En serving paginado a 1,44M se alcanzan 56,23 GB.
-- GPU recomendada: NVIDIA DGX Spark (GB10, sm_121a, 128 GB memoria unificada LPDDR5X). El motor requiere CUDA 13.5 y arquitectura Blackwell.
-- No cabe en GPU de consumo convencional (RTX 4090 con 24 GB) por el tamaño del checkpoint y el pico de memoria; requiere hardware Blackwell con memoria unificada.
-- Opciones de despliegue: motor propietario `devteapot/Sparkles` con servidor OpenAI-compatible; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 6.771 tok/s a 32K y 5.850 tok/s a 1M; decode de 78,4–150 tok/s en c1 según configuración; 585,1 tok/s en c32; draft DFlash2 de 1,56 ms.
-- Carga de PLE en FP8: ~2,8 s en caliente, ahorro de 20 GiB de RAM unificada.
+- VRAM o memoria unificada estimada: 43,3 a 44,3 GB de pico de asignacion de GPU para los checkpoints `Recipe B+` y `Recipe B` con `--ple-fp8-file --indexer-fp8`; 66,4 GB en `Recipe C` si la tabla PLE se mantiene en BF16. En contexto de 1M el pico sube a 54,6 GB en CLI y 60,56 GB en servidor con `c32`.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, `sm_121a`, 128 GB LPDDR5X) es el objetivo declarado y el unico entorno validado en la model card. La arquitectura Blackwell y CUDA 13.5 son requisitos del motor.
+- Compatibilidad con GPU de consumo: no disponible. El motor esta escrito para Blackwell y no se documenta soporte para RTX 4090, RTX 5090 u otras GPU consumer.
+- Opciones de despliegue: el motor propietario `devteapot/Sparkles` (repositorio GitHub) con servidor OpenAI-compatible; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificacion de 81,6 tok/s en `c1` y 444,2 tok/s en `c4` con 400 tokens de codigo para `Recipe B+ v2`; 86,7 tok/s en `Recipe B`; prefill de 7,74K tok/s en 1M tokens; carga en caliente de la tabla PLE FP8 en unos 2,8 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sparkles (Recipe B+) | 35B (3B activos) + 20,48B PLE | 1M | NVFP4 + FP8_ROW + BF16 | Apache 2.0 | Hugging Face (carlid/Sparkles) |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B (3B activos) | no disponible | Solo expertos MoE en NVFP4, resto BF16 | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B-FP8 | 35B (3B activos) | no disponible | FP8 | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | no disponible | BF16 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `carlid/Sparkles` (`Q4GB10` sobre Qwen4-35B-A3B) | 35B totales / ~3B activos | Hasta 1M verificado | NVFP4 + FP8_ROW + BF16/F32 | 81,6 tok/s `c1`, 444,2 tok/s `c4`, KL 0,1367 | Apache 2.0 | Hugging Face, motor Sparkles |
+| `RadixArk/Qwen4-35B-A3B-NVFP4` | 35B totales / ~3B activos | No disponible | Solo expertos MoE en NVFP4, densas en BF16 | No disponible | No disponible | Hugging Face |
+| `Qwen/Qwen4-35B-A3B-FP8` | 35B totales / ~3B activos | No disponible | Solo expertos MoE en FP8, densas en BF16 | No disponible | No disponible | Hugging Face |
+| `Qwen/Qwen4-35B-A3B` (base) | 35B totales / ~3B activos | No disponible | BF16 | No disponible | No disponible | Hugging Face |
 
-La ventaja declarada de Sparkles frente a RadixArk y Qwen FP8 es la reducción del tráfico de DRAM por token (2,41 GB frente a 5,27–5,71 GB) gracias a la cuantización de todas las proyecciones intensivas en ancho de banda, manteniendo FP8_ROW en las tres rutas críticas para la calidad. No se dispone de comparativas de benchmarks estándar entre estos modelos.
+La diferencia clave frente a las alternativas externas es que Sparkles cuantiza tambien las capas densas (GDN, QSA, expertos compartidos, Hyper-Connections y `lm_head`), lo que reduce el trafico activo por token de 5,27-5,71 GB a 2,41 GB. No se dispone de datos de rendimiento de las alternativas para comparar throughput.
 
 ## Limitaciones y advertencias
 
-- El modelo está atado a hardware específico (NVIDIA DGX Spark GB10, sm_121a) y a un motor propietario (`devteapot/Sparkles`); no es portable a otras GPU o runtimes sin reempaquetado.
-- El formato Q4GB10 es propietario y no estándar; no es compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible.
-- No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que la calidad relativa frente al modelo base no está validada de forma independiente.
-- La receta C reporta KL=0,121 y ΔNLL=+0,0088, lo que indica una degradación medible aunque pequeña; las recetas B y B+ no reportan métricas de divergencia.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay validación de la comunidad ni informes independientes.
-- No se documentan sesgos conocidos, riesgos de alucinación específicos ni limitaciones idiomáticas del modelo base en la información proporcionada.
-- La tabla PLE externa de 20,48B parámetros debe gestionarse por separado (`--ple-dir` o `--ple-fp8-file`); una configuración incorrecta puede consumir 20 GiB adicionales de RAM unificada.
-- Aunque la licencia es Apache 2.0, el uso comercial está sujeto a las condiciones del modelo base Qwen4-35B-A3B, cuya licencia específica no se detalla en la información disponible.
+- Sesgos conocidos: no disponibles en la model card; al derivar de Qwen4-35B-A3B hereda los sesgos del modelo base, no documentados aqui.
+- Riesgo de alucinacion: no evaluado en la model card; las metricas reportadas son de calidad de cuantizacion (KL, top-1, top-5) y de pruebas de servidor, no de veracidad.
+- Limitaciones de contexto o idioma: el contexto maximo verificado es de 1M tokens, pero el pico de memoria sube a 60,56 GB en servidor `c32`; los idiomas soportados no estan documentados.
+- Restricciones de licencia: Apache 2.0, uso comercial permitido con atribucion; las licencias del modelo base y de los componentes derivados deben verificarse por separado.
+- Dependencia de hardware: el motor requiere arquitectura Blackwell (`sm_121a`) y CUDA 13.5; no hay soporte documentado para GPU consumer ni para otros backends.
+- Dependencia de software: los checkpoints solo son legibles por el motor `devteapot/Sparkles`; no son compatibles con vLLM, llama.cpp ni transformers sin conversion.
+- Complejidad operativa: la tabla PLE externa de 20,48B parametros debe cargarse desde los safetensors del modelo base o pre-cocerse en FP8; omitirla incrementa el uso de memoria en unos 20 GiB.
+- Madurez: el repositorio tiene 0 descargas y 1 like en el momento de la consulta, y las pruebas reportadas son de un unico entorno (`spark-2b4e`) con `compute-sanitizer` v1.3.0; no hay evidencia de despliegue en produccion a escala.
+- Riesgo de cuantizacion: `Recipe B+ v1` reporta KL 0,2568 y 88,39% top-1, frente a 0,1367 y 95,54% de `Recipe B+ v2`; elegir una receta incorrecta degrada la calidad de forma medible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/carlid/Sparkles
+- Repositorio en Hugging Face: https://huggingface.co/carlid/Sparkles
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del motor: https://github.com/devteapot/Sparkles
-- Checkpoint alternativo NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Checkpoint alternativo FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Motor de inferencia `devteapot/Sparkles`: https://github.com/devteapot/Sparkles
+- Checkpoint NVFP4 externo de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Checkpoint FP8 externo de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8

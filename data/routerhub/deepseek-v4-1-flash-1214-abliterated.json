@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 212,
+  "downloads_30d": 240,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,26 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Infrastructure for AI Agents — AI Gateway and Agent Sandbox | RouterHub",
-      "url": "https://www.routerhub.ai/",
-      "snippet": "RouterHub gives AI agents the world's leading models through one gateway, an isolated cloud sandbox to run the code they write …"
-    },
-    {
-      "title": "RouterHub.si: Abliterated Models and Low Cost AI APIs",
-      "url": "https://routerhub.si/",
-      "snippet": "Which APIs does RouterHub support? GPT and Codex models use the Responses API, Claude models use the Anthropic Messages …"
-    },
-    {
-      "title": "Connect Your Coding Agent or AI Assistant | RouterHub",
-      "url": "https://routerhub.si/agents",
-      "snippet": "Give your coding agent RouterHub's exact model IDs, API paths, local tool configuration and a read-only MCP endpoint. Works with …"
-    },
-    {
-      "title": "Models — Find the Right AI Model for Your Workload | RouterHub",
-      "url": "https://www.routerhub.ai/models",
-      "snippet": "Browse RouterHub's curated catalog of text, image, and video AI models. Compare pricing and API quick-start examples."
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,141 @@
+{
+  "schema": 2,
+  "id": "strangelab/KittenTTS-2-Nano-French-ONNX",
+  "slug": "strangelab-kittentts-2-nano-french-onnx",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/KittenTTS-2-Nano-French-ONNX",
+  "created_at": "2026-12-17T15:25:42.000Z",
+  "updated_at": "2026-12-17T15:27:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "onnx",
+    "kittentts",
+    "kitten-tts",
+    "french",
+    "text-to-speech",
+    "int8",
+    "int4",
+    "cpu",
+    "audiobook",
+    "offline",
+    "fr",
+    "base_model:KittenML/kitten-tts-2-nano",
+    "base_model:quantized:KittenML/kitten-tts-2-nano",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 27765868,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": "KittenML/kitten-tts-2-nano",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int8 graph size in bytes",
+      "value": 17365131
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int8 source median predicted start in ms",
+      "value": 900
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int8 source active frames before speech across 18 recordings",
+      "value": 346
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int8 source first words matching the script out of 18",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int8 limited median predicted start in ms",
+      "value": 250
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int8 limited active frames before speech across 18 recordings",
+      "value": 44
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int8 limited first words matching the script out of 18",
+      "value": 10
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int4 graph size in bytes",
+      "value": 8833255
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int4 source median predicted start in ms",
+      "value": 912.5
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int4 source active frames before speech across 18 recordings",
+      "value": 340
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int4 source first words matching the script out of 18",
+      "value": 9
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int4 limited median predicted start in ms",
+      "value": 250
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int4 limited active frames before speech across 18 recordings",
+      "value": 43
+    },
+    {
+      "task": null,
+      "dataset": "Six short French prompts and three Nano voices, 18 clips per graph. CPU. Original vs 250 ms cap. Early energy and Whisper Small first words, no human ratings.",
+      "metric": "int4 limited first words matching the script out of 18",
+      "value": 11
+    }
+  ],
+  "sources": []
+}

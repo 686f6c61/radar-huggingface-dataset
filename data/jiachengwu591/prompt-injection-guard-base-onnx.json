@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "JiachengWu591/prompt-injection-guard-base-onnx",
+  "slug": "jiachengwu591-prompt-injection-guard-base-onnx",
+  "author": "JiachengWu591",
+  "url": "https://huggingface.co/JiachengWu591/prompt-injection-guard-base-onnx",
+  "created_at": "2026-12-17T07:37:36.000Z",
+  "updated_at": "2026-12-17T07:38:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "prompt-injection",
+    "llm-security",
+    "guardrails",
+    "int8",
+    "text-classification",
+    "en",
+    "zh",
+    "base_model:Horizon-Labs/prompt-injection-guard-base",
+    "base_model:quantized:Horizon-Labs/prompt-injection-guard-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1610130226,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "Horizon-Labs/prompt-injection-guard-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

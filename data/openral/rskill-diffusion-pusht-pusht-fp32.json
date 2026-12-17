@@ -51,16 +51,5 @@
   "renamed_to": "OpenRAL/rskill-diffusion-pusht-pusht",
   "renamed_at": "2026-12-07T04:39:15.418Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-diffusion-pusht · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-diffusion-pusht",
-      "snippet": "OpenRAL rSkill — Diffusion Policy (Chi et al., 2023) trained on the PushT 2-D pushing benchmark, packaged for OpenRAL ..."
-    },
-    {
-      "title": "openral/rskills/diffusion-pusht/README.md at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/blob/master/rskills/diffusion-pusht/README.md",
-      "snippet": "rskill-diffusion-pusht-pusht-fp32 OpenRAL rSkill — Diffusion Policy (Chi et al., 2023) trained on the PushT 2-D pushing benchmark, packaged for OpenRAL. This package wraps lerobot/diffusion_pusht with a rskill.yaml manifest. It does not copy model weights."
-    }
-  ]
+  "sources": []
 }

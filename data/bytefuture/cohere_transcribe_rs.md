@@ -2,50 +2,51 @@
 
 ## Resumen
 
-`bytefuture/cohere_transcribe_rs` es un repositorio publicado en Hugging Face por el usuario `bytefuture` bajo licencia Apache 2.0. El nombre sugiere una relacion con la transcripcion de audio (posiblemente una adaptacion o port del modelo de transcripcion de Cohere a Rust), aunque la model card publicada no contiene ninguna descripcion funcional: unicamente incluye la linea de metadatos de licencia. No se dispone de informacion sobre arquitectura, tamano, contexto ni datos de entrenamiento.
+`bytefuture/cohere_transcribe_rs` no es un modelo de pesos, sino un espejo en Hugging Face de un proyecto de Rust que implementa la inferencia de los modelos de reconocimiento automático del habla (ASR) Cohere Transcribe 2.0 (`cohere_asr_v2`), publicados por CohereLabs en dos variantes: una de 2B parámetros y otra "nano" de 0,5B. El repositorio fuente vive en GitHub (`second-state/cohere_transcribe_rs`) y el espejo en Hugging Face ocupa 0,0 GB, lo que confirma que no contiene pesos, solo la model card.
 
-El repositorio no presenta descargas ni interacciones (0 descargas, 0 likes) y fue creado y actualizado en la misma fecha (5 de diciembre de 2026), lo que apunta a una publicacion reciente sin validacion por parte de la comunidad. No consta pipeline declarado en la plataforma, por lo que la tarea concreta del modelo no esta confirmada oficialmente.
+El proyecto ofrece un binario CLI autocontenido (`transcribe`) y un servidor con API compatible con OpenAI (`transcribe-server`), sin necesidad de Python ni PyTorch en tiempo de ejecución. Soporta dos backends seleccionables en compilación: MLX sobre GPU Metal en Apple Silicon (macOS 14+) y libtorch sobre CPU en Linux x86_64, Linux aarch64 con SVE y macOS Apple Silicon.
 
-Dada la ausencia de documentacion tecnica, esta ficha se limita a reflejar los datos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos parametros que el autor no ha hecho publicos. Se recomienda precaucion antes de evaluar o desplegar este modelo en entornos de produccion.
+Su relevancia radica en que permite desplegar transcripción de voz multilingüe (14 idiomas, con detección automática de idioma y marcas de tiempo por palabra) en entornos donde no se quiere arrastrar el stack de Python/PyTorch, con paquetes precompilados para macOS y Linux.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (el proyecto es un runtime de inferencia; la arquitectura del modelo Cohere Transcribe 2.0 no se detalla en la informacion proporcionada) |
+| Parametros totales | 2B (variante `cohere-transcribe-2.0`) y 0,5B (variante `cohere-transcribe-2.0-nano`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se leen como `model.safetensors`; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino (14 idiomas), con deteccion automatica opcional |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (`model.safetensors`), acompanado de `config.json`, `processor_config.json` y `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre del repositorio (`cohere_transcribe_rs`) sugiere una relacion con transcripcion automatica del habla y con el lenguaje Rust (posiblemente una implementacion o envoltorio), pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor.
+La informacion disponible describe el runtime de inferencia, no la arquitectura interna del modelo Cohere Transcribe 2.0. El proyecto Rust carga los pesos en formato safetensors junto con la configuracion del procesador y el tokenizador, y reproduce las transcripciones de la implementacion de referencia en Python. Se ofrecen dos backends de computo: MLX (compilado con `--no-default-features --features mlx`, usa la GPU Metal de Apple Silicon y compila shaders Metal en tiempo de compilacion) y libtorch (backend por defecto, ejecucion en CPU, con libtorch 2.7.0 para x86_64 y 2.7.1 para aarch64 con SVE).
 
-Tampoco se dispone de informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. No consta ninguna innovacion tecnica documentada (atencion lineal, decodificacion especulativa, arquitecturas hibridas, etc.).
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo tecnicas de alineamiento como RLHF o DPO. Tampoco se documentan innovaciones tecnicas del modelo mas alla de las capacidades funcionales descritas (deteccion automatica de idioma y marcas de tiempo por palabra).
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad funcional en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre capacidades de vision, audio o modo de razonamiento explicito.
+- Transcripcion de voz a texto (speech-to-text) en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
+- Deteccion automatica de idioma opcional.
+- Marcas de tiempo por palabra (word timestamps) opcionales.
+- Ejecucion como CLI autocontenido (`transcribe`) sobre ficheros de audio WAV (los ejemplos usan `sample2.wav`).
+- Servidor con API compatible con OpenAI (`transcribe-server`), con opcion de puerto (`--port 8080`).
+- Uso como biblioteca (crate) de Rust.
+- Dos backends de computo: MLX sobre GPU Metal (Apple Silicon) y libtorch sobre CPU (Linux x86_64, Linux aarch64 con SVE, macOS Apple Silicon).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes, ya que el modelo es exclusivamente de reconocimiento del habla.
 
 ## Casos de uso
 
-No es posible detallar casos de uso concretos y realistas sin informacion sobre la funcionalidad, el tamano y las capacidades del modelo. Los siguientes escenarios son hipoteticos y deberian validarse antes de cualquier adopcion:
-
-- Transcripcion de audio a texto: si el modelo implementa realmente una funcion de transcripcion (como sugiere el nombre), podria emplearse para convertir reuniones o notas de voz en texto, previa verificacion de su calidad con muestras reales.
-- Integracion en pipelines escritos en Rust: el sufijo `_rs` sugiere un componente orientado a entornos Rust, lo que podria facilitar su inclusion en servicios de backend de alto rendimiento, siempre que se documente la API.
-- Prototipado interno: al estar bajo Apache 2.0, podria utilizarse en experimentos internos sin restricciones de licencia, aunque sin garantias de soporte.
-- Evaluacion comparativa: podria servir como punto de partida para comparar con otros modelos de transcripcion, una vez se conozcan sus especificaciones.
-- Investigacion academica: utilizable como referencia si se publican detalles tecnicos en el futuro.
-- Despliegue en produccion: no recomendable en su estado actual por la ausencia total de documentacion y de historial de uso.
+- Transcripcion por lotes en servidores Linux sin Python: el binario `transcribe` con backend libtorch en CPU permite procesar ficheros de audio en x86_64 o aarch64 con SVE (por ejemplo, AWS Graviton3) sin instalar PyTorch ni Python, leyendo directamente los cuatro ficheros del directorio del modelo.
+- Servicio de transcripcion con API compatible con OpenAI: `transcribe-server` expone un endpoint compatible con el esquema de OpenAI, lo que facilita sustituir un servicio de ASR existente en aplicaciones que ya hablan ese protocolo, sin reescribir el cliente.
+- Aplicaciones de escritorio en macOS Apple Silicon: el backend MLX usa la GPU Metal y permite transcribir audio localmente en portatiles con macOS 14+, sin depender de servicios en la nube.
+- Subtitulado y alineacion temporal: las marcas de tiempo por palabra opcionales permiten generar subtitulos sincronizados o indexar transcripciones por instante, util en herramientas de edicion de video y busqueda sobre audio.
+- Contenido multilingüe: la deteccion automatica de idioma y el soporte de 14 idiomas permiten transcribir grabaciones de reuniones o llamadas en las que los hablantes cambian de idioma, sin configurar el idioma de origen manualmente.
+- Integracion en pipelines de Rust: el proyecto puede usarse como crate, lo que permite incrustar la transcripcion en servicios o herramientas ya escritas en Rust sin introducir un runtime de Python.
+- Despliegue en hardware modesto con la variante nano: el modelo de 0,5B requiere unos 4 GB de RAM en ejecucion, lo que lo hace viable en maquinas sin GPU dedicada; la variante de 2B requiere unos 13 GB.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +54,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- RAM en ejecucion: aproximadamente 4 GB para `cohere-transcribe-2.0-nano` (0,5B, descarga de 0,9 GB) y aproximadamente 13 GB para `cohere-transcribe-2.0` (2B, descarga de 4,3 GB).
+- GPU: el backend MLX requiere Apple Silicon con GPU Metal y macOS 14+; el backend libtorch se ejecuta en CPU y no se documenta soporte de GPU para el.
+- CPU: Linux x86_64 y Linux aarch64 con SVE (Graviton3+, Ampere Altra). En Linux se recomienda fijar `OMP_NUM_THREADS` al numero de nucleos fisicos si la maquina tiene nucleos de eficiencia o hyper-threading.
+- Paquetes precompilados: `transcribe-macos-aarch64.zip` (MLX, GPU), `transcribe-linux-x86_64.zip` (libtorch, CPU) y `transcribe-linux-aarch64.zip` (libtorch, CPU con SVE).
+- Compilacion desde fuente: requiere Rust estable, CMake y Xcode completo con Metal Toolchain para MLX; libtorch 2.7.0 (x86_64) o 2.7.1 (aarch64) para el backend por defecto.
+- Opciones de despliegue: CLI `transcribe`, servidor `transcribe-server` compatible con OpenAI y uso como crate de Rust.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la categoria, el tamano y la tarea del modelo. A continuacion se indican alternativas conocidas en el ambito de transcripcion, unicamente como referencia y sin datos de comparacion directa:
+| Proyecto | Tipo | Parametros | Idiomas | Licencia | Backend |
+|---|---|---|---|---|---|
+| `cohere_transcribe_rs` (este proyecto) | Runtime de inferencia en Rust para Cohere Transcribe 2.0 | 0,5B y 2B (del modelo subyacente) | 14 | Apache 2.0 | MLX (GPU Apple) y libtorch (CPU) |
+| `CohereLabs/cohere-transcribe-2.0` | Modelo ASR de referencia | 2B | 14 (segun el runtime) | no disponible en la informacion proporcionada | Python/PyTorch (implementacion de referencia) |
+| `CohereLabs/cohere-transcribe-2.0-nano` | Modelo ASR de referencia | 0,5B | 14 (segun el runtime) | no disponible en la informacion proporcionada | Python/PyTorch (implementacion de referencia) |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| bytefuture/cohere_transcribe_rs | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Whisper large-v3 (OpenAI) | ~1.550 M | 30 s por ventana | MIT | Hugging Face, GitHub |
-| Whisper large-v3-turbo (OpenAI) | ~809 M | 30 s por ventana | MIT | Hugging Face, GitHub |
-| Parakeet TDT 0.6B (NVIDIA) | ~600 M | audio variable | CC-BY-4.0 | Hugging Face |
-
-La comparacion de rendimiento con estos modelos no esta disponible.
+No se dispone de datos de benchmarks ni de otros modelos ASR comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card funcional: no se describe la tarea, la arquitectura ni los datos de entrenamiento.
-- Cero descargas y cero interacciones: no existe validacion por parte de la comunidad.
-- Riesgo de que el repositorio no contenga pesos utilizables o que estos no esten en un formato estandar.
-- No se puede evaluar el riesgo de sesgo ni de alucinacion sin informacion sobre el entrenamiento.
-- No se conocen limitaciones de contexto ni de idioma.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de documentacion impide verificar el origen de los datos y posibles restricciones adicionales.
-- No apto para produccion sin una evaluacion tecnica previa y sin confirmacion de que los pesos y el codigo asociado funcionan segun lo esperado.
+- Este repositorio de Hugging Face es un espejo: el codigo fuente, las incidencias y las pull requests se gestionan en GitHub (`second-state/cohere_transcribe_rs`), no en Hugging Face.
+- El repositorio tiene 0,0 GB y no contiene los pesos; es necesario descargar por separado `CohereLabs/cohere-transcribe-2.0` o `CohereLabs/cohere-transcribe-2.0-nano`.
+- La model card no documenta sesgos, tasas de alucinacion ni limitaciones de contexto del modelo subyacente.
+- El backend libtorch solo se ejecuta en CPU; no se documenta aceleracion por GPU en Linux.
+- En Linux aarch64 sin SVE, o en macOS con libtorch, es necesario compilar desde fuente.
+- Los binarios precompilados para macOS requieren macOS 14+ y Apple Silicon; no hay paquete para macOS Intel.
+- La licencia del runtime es Apache 2.0; la licencia de los modelos Cohere Transcribe 2.0 subyacentes no se indica en la informacion proporcionada, por lo que debe verificarse antes de un uso comercial.
+- El proyecto fue creado el 2026-12-05 y actualizado el 2026-12-07, con 0 descargas y 1 like en Hugging Face: es un proyecto muy reciente y con poca validacion de la comunidad en esa plataforma.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/bytefuture/cohere_transcribe_rs
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Codigo fuente en GitHub: https://github.com/second-state/cohere_transcribe_rs
+- Pagina de releases (binarios precompilados): https://github.com/second-state/cohere_transcribe_rs/releases
+- Modelo Cohere Transcribe 2.0 (2B): https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- Modelo Cohere Transcribe 2.0 nano (0,5B): https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Fichero de audio de ejemplo: https://github.com/second-state/cohere_transcribe_rs/raw/main/tests/fixtures/sample2.wav
+- libtorch CPU para macOS arm64: https://download.pytorch.org/libtorch/cpu/libtorch-macos-arm64-2.7.0.zip
+- libtorch CPU para Linux x86_64: https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.7.0%2Bcpu.zip
+- libtorch para aarch64 con SVE: https://github.com/second-state/libtorch-releases/releases/download/v2.7.1/libtorch-cxx11-abi-aarch64-2.7.1.tar.gz

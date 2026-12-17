@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "InkCommons/inkcommons-recognition-preview",
+  "slug": "inkcommons-inkcommons-recognition-preview",
+  "author": "InkCommons",
+  "url": "https://huggingface.co/InkCommons/inkcommons-recognition-preview",
+  "created_at": "2026-12-17T15:59:09.000Z",
+  "updated_at": "2026-12-17T15:59:18.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "fr"
+  ],
+  "tags": [
+    "safetensors",
+    "handwriting-recognition",
+    "digital-ink",
+    "inkml",
+    "ctc",
+    "rust",
+    "wasm",
+    "research-preview",
+    "en",
+    "fr",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 248702,
+  "parameters_human": "248702",
+  "storage_bytes": 996776,
+  "storage_human": "996776 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

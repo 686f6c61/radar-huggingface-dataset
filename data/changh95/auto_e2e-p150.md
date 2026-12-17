@@ -2,100 +2,87 @@
 
 ## Resumen
 
-AutoE2E-p150 es un paquete de despliegue del modelo AutoE2E (Autoware Foundation), un modelo de conduccion end-to-end de 79,9 millones de parametros que predice aceleracion y curvatura a partir de seis camaras. El modelo original se entrena sobre KITScenes Multimodal y produce una trayectoria de 64 pasos a 10 Hz (6,4 s). Este repositorio concreto, publicado por changh95, no contiene pesos propios: empaqueta el checkpoint upstream `kitscenes-epoch-5` (commit `4dfe81e9`) para ejecutarlo sobre una unica tarjeta Tenstorrent Blackhole p150.
+AutoE2E-p150 es un paquete de despliegue del modelo AutoE2E de la Autoware Foundation, un modelo de conducción extremo a extremo (end-to-end) de 79,9 millones de parámetros, empaquetado para ejecutarse sobre una única tarjeta Tenstorrent Blackhole p150. No es un modelo de lenguaje: es un planificador de trayectorias para vehículos autónomos que consume 6 cámaras, mapas semánticos y el historial de movimiento del vehículo, y produce una trayectoria de 64 pasos a 10 Hz (6,4 s).
 
-La relevancia del paquete es de infraestructura mas que de modelado: lleva un modelo de planificacion basado en camaras a un acelerador no convencional (Tenstorrent), con estado persistente por stream (las caracteristicas de imagen de los ultimos 7 pasos permanecen en el dispositivo) y un servidor HTTP propio con contrato distinto al de una API de chat. Esta pensado para investigacion y demostracion, no para produccion comercial.
+El paquete lo publica el usuario changh95 y se apoya en los pesos sin modificar del checkpoint `kitscenes-epoch-5` de `AutowareFoundation/auto_e2e`, entrenado con el conjunto multimodal KITScenes. La relevancia radica en que demuestra la ejecución de un modelo de robótica con estado (stateful) sobre hardware Tenstorrent, con una latencia de 490 ms por paso (2,04 Hz) y manteniendo en el dispositivo las características de imagen de los 7 pasos anteriores.
 
-Arquitectonicamente combina un backbone ResNet-50 con FPN sobre 6 camaras a 512 px y la camara frontal a 1024 px, un encoder estilo BEVFormer de 6 capas (BEV de 300 x 200 celdas de 0,6 m) sobre el fotograma actual y los 7 anteriores en una rejilla de 500 ms, fusion temporal T8, encoders de mapa Lanelet2 y ruta con fusion deformable mapa-BEV, y un planificador GRU que emite 64 pasos de aceleracion y curvatura.
+El repositorio ocupa 12,7 GB pero no contiene los pesos: el checkpoint real (0,9 GB) se descarga del repositorio upstream en un commit fijado. El uso previsto es investigación y demostración no comercial, según la licencia de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-50 + FPN, encoder BEVFormer de 6 capas, fusion temporal T8, fusion deformable mapa-BEV, planificador GRU |
+| Arquitectura | ResNet-50 + FPN para visión, encoder BEVFormer de 6 capas, fusión temporal T8, encoders de navegación (Lanelet2 y ruta) con fusión deformable map-BEV, planificador GRU |
 | Parametros totales | 79,9 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8 fotogramas (actual + 7 previos en rejilla de 500 ms); historial de egomocion de 256 valores (64 pasos a 10 Hz) |
-| Tipos de cuantizacion | no disponible (ejecucion en p150; precision efectiva no detallada) |
-| Idiomas soportados | no disponible (modelo de conduccion, sin capacidades linguisticas) |
-| Licencia | Apache-2.0 (codigo) / CC BY-NC-SA 4.0 (pesos) |
-| Formato de pesos | checkpoint upstream de 0,9 GB descargado desde `AutowareFoundation/auto_e2e` en el commit `881e6a8367746da1eaae044a68077d0e7ce6fc1b`; no incluido en este repo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de robótica); ventana temporal de 8 frames (actual + 7 previos en rejilla de 500 ms) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | Apache-2.0 (código) / CC BY-NC-SA 4.0 (pesos) |
+| Formato de pesos | no disponible explícitamente; el checkpoint upstream se descarga en 0,9 GB, empaquetado con tt-model-manager 0.1.0 (manifest schema 5.1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo procesa seis camaras (front, front_left, front_right, rear_left, rear, rear_right) con calibracion al marco ego (x adelante, y izquierda, z arriba, origen 2,1 m sobre la carretera). La camara frontal se redimensiona a 1024 x 1024 y de ahi se toma su vista a 512; el resto a 512 x 512, siguiendo el cargador KITScenes upstream. El encoder BEV construye una rejilla de 300 x 200 celdas de 0,6 m sobre el fotograma actual y los 7 anteriores, con fusion temporal T8. Los encoders de navegacion (mapa Lanelet2 y ruta, rasters de 0,4 m/px con forma [14, 450, 300] y [2, 450, 300]) se fusionan mediante atencion deformable mapa-BEV. El planificador GRU emite 64 pasos de aceleracion y curvatura que se despliegan en trayectoria.
+AutoE2E combina un backbone ResNet-50 con FPN aplicado a 6 cámaras a 512 px y a la cámara frontal a 1024 px. Las características se proyectan a una representación BEV (bird's-eye view) de 300 x 200 con celdas de 0,6 m mediante un encoder estilo BEVFormer de 6 capas, que se ejecuta sobre el frame actual y los 7 frames anteriores en una rejilla temporal de 500 ms. La fusión temporal T8 agrega la información a lo largo del tiempo, y un módulo de fusión deformable integra los rasters de navegación (mapa Lanelet2 de 14 canales y máscara de ruta de 2 canales, a 0,4 m/px). Finalmente, un planificador GRU emite 64 pasos de aceleración y curvatura (6,4 s a 10 Hz) que se despliegan como trayectoria.
 
-El checkpoint es `kitscenes-epoch-5` (variante Reactive v1.0), entrenado sobre KITScenes Multimodal. No se detalla en la informacion disponible el numero de tokens ni la composicion exacta del dataset, ni si hubo etapas de RLHF o DPO (poco probable en un modelo de conduccion). La innovacion tecnica destacable del paquete es el estado por stream en el dispositivo: las caracteristicas de imagen de los ultimos 7 pasos permanecen en la p150, de modo que cada llamada solo aporta el fotograma nuevo y las poses recientes.
+El checkpoint base es `kitscenes-epoch-5`, entrenado sobre KITScenes Multimodal. No se dispone de información sobre el número de tokens, la composición exacta del dataset ni sobre si se aplicó RLHF o DPO. La innovación destacable del paquete es la ejecución stateful en la p150: las características de imagen de los últimos 7 pasos permanecen en el dispositivo, lo que evita recomputar el historial en cada inferencia.
 
 ## Capacidades
 
-- Prediccion de trayectoria de conduccion: 64 pasos a 10 Hz (6,4 s) con columnas x, y, yaw, velocidad, aceleracion y curvatura en marco ego.
-- Entrada multimodal de camaras: 6 vistas RGB con calibracion intrinseca y extrinsenca por camara.
-- Fusion temporal con historial de 8 fotogramas en rejilla de 500 ms.
-- Integracion de mapa y ruta: rasters de Lanelet2 y mascara de ruta opcionales.
-- Historial de egomocion: 64 muestras de [velocidad, aceleracion, yaw rate, curvatura] a 10 Hz.
-- Servidor HTTP propio con endpoints `POST /predict`, `GET /health` y `GET /info`; no expone API compatible con OpenAI.
-- Estado persistente por stream con reinicio explicito (`reset`) e informacion de pasos reales usados en `meta.history_steps`.
-- Sin capacidades de generacion de texto, codigo, matematicas, vision general, tool calling ni agentes multi-paso.
+- Planificación de trayectorias extremo a extremo a partir de 6 cámaras surround (frontal, front_left, front_right, rear_left, rear, rear_right).
+- Consumo de calibración por cámara (intrínsecos K y transformación `T_ref_from_camera` al frame ego) o de un preset `synthetic_rig`.
+- Fusión de mapas semánticos HD (Lanelet2, 14 canales) y corredores de ruta (2 canales) como entradas opcionales.
+- Historial de egomoción de 256 valores (64 pasos de velocidad, aceleración, velocidad de guiñada y curvatura a 10 Hz).
+- Salida de trayectoria de 64 x 6 (x, y, yaw, velocidad, aceleración, curvatura) en frame ego a 10 Hz.
+- Gestión de estado por stream mediante `stream.id` y `stream.reset`, con poses `T_world_from_ego` para construir las proyecciones históricas.
+- Servidor HTTP propio en el puerto 20000 con endpoints `POST /predict`, `GET /health` y `GET /info`; no expone una API compatible con OpenAI.
+- No dispone de capacidades de generación de texto, código, matemáticas, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Replay offline de grabaciones de conduccion: se envian secuencias de 6 camaras tipo KITScenes al endpoint `/predict` para reproducir la planificacion paso a paso y comparar contra la trayectoria registrada.
-- Evaluacion comparativa de precision: medir el desvio del paquete p150 frente a la referencia fp32 en CUDA usando las mismas escenas y el mismo evaluador stateful.
-- Demostracion lado a lado con Autoware: ejecutar el planificador end-to-end junto a la pila clasica de Autoware para ilustrar diferencias de comportamiento en el mismo escenario.
-- Validacion de hardware Tenstorrent: usar el paquete como banco de pruebas de un modelo de vision temporal sobre Blackhole p150, midiendo tiempos de compilacion, arranque y latencia por paso.
-- Investigacion en planificacion end-to-end: experimentar con el efecto del historial de egomocion, la mascara de ruta o la calibracion sobre la trayectoria generada.
-- Pruebas de integracion de servidores no OpenAI: validar pipelines que consumen el contrato HTTP propio del modelo (JSON con imagenes en base64 y npz para rasters).
+- Reproducción offline de grabaciones de conducción: el modelo procesa secuencias de 6 cámaras con calibración conocida y genera trayectorias paso a paso, útil para evaluar el comportamiento del planificador sobre escenas KITScenes sin necesidad de vehículo real.
+- Demostración comparativa junto a Autoware: el paquete permite ejecutar AutoE2E en paralelo con la pila clásica de Autoware para contrastar las trayectorias planificadas en las mismas condiciones de entrada.
+- Validación de hardware Tenstorrent: sirve como referencia de despliegue de un modelo de robótica stateful sobre una p150, con métricas de latencia (490 ms por paso) y de compilación de kernels.
+- Investigación en planificación basada en BEV: los 64 pasos de aceleración y curvatura permiten analizar la suavidad y coherencia temporal de las trayectorias generadas frente a cambios en el mapa o la ruta.
+- Pruebas de integración de pipelines de percepción: el contrato HTTP con `/predict` permite alimentar el modelo con imágenes sintéticas (como el rig sintético incluido) para verificar la cadena completa de calibración y respuesta.
+- Evaluación de fusión temporal: al exponer `meta.history_steps`, se puede medir el impacto del historial real frente al comportamiento sin historial (primer paso copiado) en escenas con giros e intersecciones.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre KITScenes Multimodal val (KIT-MRT), 12 escenas fuera del split de entrenamiento, 626 pasos, comparando el paquete p150 con la autocast bf16 upstream en CUDA (referencia fp32 en RTX 5090):
-
-| Metrica | Paquete p150 | Upstream bf16 (CUDA) |
-|---|---|---|
-| Controles (aceleracion, curvatura), L2 relativo a fp32, mediana / p95 | 0,93 % / 4,32 % | 1,40 % / 5,08 % |
-| Distancia de trayectoria a fp32 a 1 / 3 / 5 s, mediana (m) | 0,001 / 0,011 / 0,034 | 0,004 / 0,036 / 0,103 |
-| Distancia de trayectoria a fp32 a 1 / 3 / 5 s, p95 (m) | 0,006 / 0,034 / 0,108 | 0,013 / 0,097 / 0,272 |
-
-| ADE contra la trayectoria registrada a 1 / 3 / 5 s (m) | Valor |
-|---|---|
-| Paquete p150 | 0,136 / 0,708 / 1 (valor a 5 s truncado en la informacion disponible) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una métrica de ejecución: 2,04 Hz (490 ms por paso) sobre una p150 con el runner stateful trazado, procesando las 6 cámaras, el mapa Lanelet2 de 14 canales, la ruta de 2 canales y el historial de egomoción de 6,4 s.
 
 ## Requisitos de hardware
 
-- Acelerador: una Tenstorrent Blackhole p150 (mesh `P150`); no se contempla ejecucion en GPU convencional dentro de este paquete.
-- Memoria: no se detalla el consumo de VRAM/HBM del dispositivo; el checkpoint upstream ocupa 0,9 GB.
-- GPU de referencia para comparacion: RTX 5090 en fp32 (TF32 off) y en autocast bf16, segun la evaluacion upstream.
-- Despliegue: `tt serve changh95/auto_e2e-p150` (Tenstorrent CLI, `uv tool install tenstorrent`) o `tt-model serve changh95/auto_e2e-p150`; requiere Docker y descarga la imagen y los pesos al cache de Hugging Face.
-- Arranque: la primera ejecucion descarga el checkpoint y compila kernels (varios minutos, el smoke test espera hasta 900 s); arranques posteriores estan listos en aproximadamente un minuto.
-- Servidor en el puerto 20000 (o el siguiente libre); endpoint de salud en `/health`.
-- Latencia y throughput por paso: no disponibles en la informacion proporcionada.
+- Hardware obligatorio: una tarjeta Tenstorrent Blackhole p150 (mesh `P150`). No se contempla ejecución en GPU convencional.
+- VRAM: no disponible; el modelo reside en la memoria de la p150 y el checkpoint ocupa 0,9 GB.
+- GPU recomendadas: no aplica; el paquete está compilado para p150.
+- Cabe en consumer GPU: no disponible (no hay soporte documentado para GPU de consumo).
+- Despliegue: `tt serve changh95/auto_e2e-p150` (requiere Tenstorrent CLI, instalable con `uv tool install tenstorrent`) o `tt-model serve changh95/auto_e2e-p150`; también requiere Docker.
+- Primer arranque: descarga el checkpoint de 0,9 GB y compila los kernels (varios minutos); los arranques posteriores están listos en aproximadamente un minuto.
+- Latencia y throughput: 490 ms por paso (2,04 Hz) en una p150.
+- El servidor escucha en el puerto 20000 (o el siguiente libre) y expone `/predict`, `/health` e `/info`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto temporal | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| auto_e2e-p150 (este paquete) | 79,9 M | 8 fotogramas (500 ms) | Tenstorrent p150 | Apache-2.0 (codigo) / CC BY-NC-SA 4.0 (pesos) | Hugging Face (paquete de despliegue) |
-| AutowareFoundation/auto_e2e (upstream) | 79,9 M | 8 fotogramas (500 ms) | GPU CUDA (RTX 5090 en evaluacion) | Apache-2.0 (codigo) / CC BY-NC-SA 4.0 (pesos) | Hugging Face y GitHub |
-| Otros modelos de conduccion end-to-end | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base `AutowareFoundation/auto_e2e` es el único punto de referencia directo: este paquete no modifica los pesos, solo los empaqueta para la p150 con un runner stateful y un servidor HTTP propio.
 
 ## Limitaciones y advertencias
 
-- Licencia de pesos CC BY-NC-SA 4.0: prohibido el uso comercial sin autorizacion; el codigo es Apache-2.0.
-- Modelo de investigacion y demostracion: no apto para conduccion real ni para produccion sin validacion adicional.
-- Dependencia de hardware especifico: solo funciona en Tenstorrent Blackhole p150; no hay ruta de despliegue en GPU dentro de este paquete.
-- Requiere calibracion precisa por camara (intrinseca y `T_ref_from_camera`) y poses `T_world_from_ego` correctas; errores de calibracion degradan la trayectoria.
-- El contrato HTTP es propio del modelo, no compatible con OpenAI; los clientes deben adaptarse al esquema JSON con imagenes en base64 y rasters npz.
-- El estado por stream exige gestionar `reset` y `stream.id`; un stream nuevo copia el paso actual en el historial, comportandose como upstream sin historial.
-- Sesgos y alucinaciones: no aplica el concepto linguistico, pero el modelo puede generar trayectorias fisicamente invalidas fuera de la distribucion de KITScenes.
-- Idiomas: sin capacidades linguisticas; no disponible cualquier evaluacion multilingue.
-- No se detallan sesgos demograficos, geograficos ni de condiciones meteorologicas del dataset de entrenamiento.
+- Licencia de pesos CC BY-NC-SA 4.0: prohíbe el uso comercial; el código es Apache-2.0.
+- El paquete no contiene los pesos; requiere descargar `AutowareFoundation/auto_e2e` en el commit `881e6a8367746da1eaae044a68077d0e7ce6fc1b` desde Hugging Face.
+- Dependencia estricta de hardware Tenstorrent p150; no hay alternativa documentada en GPU.
+- La API no es compatible con OpenAI: los clientes deben adaptarse al esquema propio de `/predict`.
+- Requiere una configuración de cámara concreta (6 cámaras con calibración al frame ego, origen 2,1 m sobre la carretera) y una frecuencia de llamada de 500 ms por paso.
+- El primer arranque implica compilación de kernels de varios minutos; no es apto para despliegues efímeros sin caché.
+- Uso previsto limitado a investigación y demostración; no se documenta validación para producción ni para conducción real.
+- No se dispone de información sobre sesgos, tasas de alucinación (no aplica a un modelo de planificación) ni sobre el rendimiento en condiciones fuera de KITScenes.
 
 ## Enlaces
 
 - Repositorio del paquete: https://huggingface.co/changh95/auto_e2e-p150
-- Modelo base upstream: https://huggingface.co/AutowareFoundation/auto_e2e
-- Codigo upstream: https://github.com/autowarefoundation/auto_e2e (commit `4dfe81e9`)
-- Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
-- Tenstorrent tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Contrato de servicio del paquete: `code/tt_autoe2e/SERVING.md` dentro del repositorio
+- Modelo base: https://huggingface.co/AutowareFoundation/auto_e2e
+- Código upstream: https://github.com/autowarefoundation/auto_e2e
+- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
+- Prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- KITScenes Multimodal: https://kitscenes.com
+- Vídeo de demostración: https://huggingface.co/changh95/auto_e2e-p150/resolve/main/media/auto_e2e_p150_kitscenes_demo.mp4

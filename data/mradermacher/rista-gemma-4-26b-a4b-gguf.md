@@ -2,48 +2,52 @@
 
 ## Resumen
 
-RISTA-Gemma-4-26B-A4B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo RISTA-Gemma-4-26B-A4B, publicado por el usuario mradermacher en Hugging Face. El modelo base lo desarrolla RISys-Lab y, por su nomenclatura, se trata de una variante afinada de la familia Gemma con una arquitectura de mezcla de expertos (MoE), dado el sufijo "A4B" que indica aproximadamente 4 mil millones de parametros activos sobre un total nominal de 26 mil millones. Esta publicacion no aporta pesos originales ni documentacion tecnica propia: es un repositorio de conversiones listas para su uso en motores de inferencia que consumen GGUF.
+RISTA-Gemma-4-26B-A4B-GGUF es la version cuantizada en formato GGUF del modelo RISTA-Gemma-4-26B-A4B, desarrollado por RISys-Lab sobre la base de Gemma 4 y especializado en ciberseguridad y ciberinteligencia de amenazas (cyber-threat-intelligence). La cuantizacion ha sido realizada por mradermacher, un conocido publicador de versiones GGUF de modelos open source, y esta pensada para facilitar el despliegue en entornos locales con llama.cpp y herramientas compatibles.
 
-La relevancia de este repositorio reside en que facilita el despliegue del modelo base en herramientas como llama.cpp, Ollama o LM Studio sin necesidad de realizar la conversion desde safetensors. Incluye un conjunto amplio de niveles de cuantizacion (desde Q2_K hasta F16, pasando por IQ4_XS o Q8_0), lo que permite ajustar el equilibrio entre calidad y consumo de memoria en funcion del hardware disponible.
+El modelo cuenta con aproximadamente 25.230 millones de parametros totales (segun los metadatos del Hub) y una nomenclatura "A4B" que sugiere una arquitectura Mixture of Experts con unos 4.000 millones de parametros activos por token, aunque este dato no esta confirmado en la informacion disponible. La ventana de contexto, los idiomas soportados y los detalles de entrenamiento no estan documentados en la model card proporcionada.
 
-No obstante, la informacion publica disponible es muy limitada: no se declaran licencia, idiomas, pipeline ni resultados de evaluacion, y el recuento de parametros del identificador no esta verificado. Cualquier dato sobre arquitectura interna, datos de entrenamiento o rendimiento del modelo base debe contrastarse en el repositorio original de RISys-Lab.
+Su relevancia actual radica en que ofrece una alternativa especializada en tareas de analisis de amenazas y razonamiento sobre seguridad, con licencia Apache 2.0 declarada en el Hub y pesos disponibles en multiples niveles de cuantizacion (desde Q2_K de 10,7 GB hasta Q8_0 de 27,0 GB), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base se denomina Gemma-4-26B-A4B, presumiblemente transformer con mezcla de expertos; no confirmado en la informacion) |
-| Parametros totales | 26B segun el identificador del modelo (no verificado) |
-| Parametros activos | aproximadamente 4B segun el sufijo A4B del identificador (no verificado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con quantize_version 2, convert_type hf) |
+| Arquitectura | No disponible (la nomenclatura A4B sugiere MoE, sin confirmar) |
+| Parametros totales | 25.233.142.046 (~25,2 B) |
+| Parametros activos | No disponible (posiblemente ~4 B por el sufijo A4B, sin confirmar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4) |
+| Formato de pesos | GGUF (derivado de safetensors via transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base en la documentacion proporcionada. El identificador RISTA-Gemma-4-26B-A4B sugiere una variante de la familia Gemma con mezcla de expertos, con un total nominal de 26 mil millones de parametros y aproximadamente 4 mil millones activos por token, pero estos datos no estan verificados y no deben tomarse como confirmados.
+La model card del repositorio cuantizado no documenta la arquitectura interna del modelo base. El sufijo "A4B" en el nombre sugiere una arquitectura Mixture of Experts con aproximadamente 4.000 millones de parametros activos, pero no se proporciona confirmacion explicita ni el numero de expertos, el mecanismo de enrutamiento ni la estructura de capas.
 
-Respecto al proceso de entrenamiento, datos utilizados, tecnicas de alineacion (RLHF, DPO) o innovaciones tecnicas, la informacion disponible no incluye ningun detalle. La model card del repositorio GGUF unicamente documenta los metadatos de la conversion (version de cuantizacion, tipo de conversion desde Hugging Face y lista de cuantizaciones generadas), sin describir el modelo subyacente.
+Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Los unicos datos disponibles son que el modelo base es RISys-Lab/RISTA-Gemma-4-26B-A4B, que se entreno sobre el dataset RISys-Lab/RISTA-Datasets y que la model card incluye las etiquetas "cybersecurity", "cyber-threat-intelligence", "gemma4", "halo" y "reasoning", lo que indica especializacion en ciberseguridad y capacidades de razonamiento. La mencion a "halo" podria referirse a una tecnica o modulo especifico, pero no se aporta informacion al respecto.
 
 ## Capacidades
 
-- Generacion de texto: capacidad presumible por tratarse de un modelo de lenguaje, aunque no se documenta explicitamente.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en ingles con enfasis en dominios de ciberseguridad y ciberinteligencia de amenazas.
+- Razonamiento (etiqueta "reasoning" en la model card), probablemente con modo de pensamiento o cadenas de razonamiento extendidas, aunque no se documenta el mecanismo.
+- Analisis de amenazas y datos de ciberseguridad, segun los tags del repositorio.
+- Capacidades multimodales: el repositorio incluye ficheros mmproj (mmproj-Q8_0 y mmproj-f16), lo que indica soporte de entrada multimodal (probablemente vision), aunque la model card no lo detalla.
+- Soporte conversacional (tag "conversational").
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (aunque el tag "reasoning" sugiere capacidad de razonamiento).
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar el modelo en equipos con GPU de consumo mediante llama.cpp u Ollama, siempre que el tamano real de los pesos lo permita (no confirmado).
-- Prototipado rapido de aplicaciones de lenguaje: al estar en GGUF, se puede integrar en entornos de desarrollo sin infraestructura dedicada, aunque la calidad final depende del modelo base y de la cuantizacion elegida.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye doce niveles distintos, lo que facilita medir la degradacion de calidad entre Q2_K y F16 en una misma tarea.
-- Servicio de inferencia en CPU: las variantes Q3_K_S o Q2_K reducen el consumo de memoria y permiten probar el modelo en servidores sin GPU, con la perdida de calidad asociada.
-- Integracion en pipelines con LM Studio o llama.cpp: el formato GGUF es compatible de forma nativa con estas herramientas, lo que simplifica la experimentacion.
-- Investigacion sobre modelos MoE: si se confirma la arquitectura de mezcla de expertos, el modelo podria servir para estudiar el comportamiento de modelos con pocos parametros activos, aunque la falta de documentacion limita su uso academico riguroso.
+- Analisis de informes de amenazas: el modelo puede procesar descripciones de incidentes, indicadores de compromiso (IoC) y tacticas MITRE ATT&CK para generar resumenes estructurados y recomendaciones de mitigacion, aprovechando su especializacion en cyber-threat-intelligence.
+- Triaje de alertas de seguridad: integrado en un SOC, el modelo puede clasificar alertas de SIEM/SOAR, priorizar incidentes y redactar notas de analisis para el analista humano, reduciendo el tiempo de triaje.
+- Generacion de reglas de deteccion: el modelo puede redactar reglas Sigma, YARA o consultas KQL/Splunk a partir de descripciones en lenguaje natural de comportamiento malicioso.
+- Asistente de respuesta a incidentes: con capacidad conversacional y de razonamiento, puede guiar a un analista paso a paso en la contencion y erradicacion de un incidente, manteniendo contexto multi-turno.
+- Analisis de codigo malicioso asistido: el modelo puede resumir el comportamiento de muestras de malware descritas en texto o extraidas de informes, generando hipotesis sobre su funcionalidad.
+- Despliegue local en entornos air-gapped: al estar disponible en GGUF, puede ejecutarse en infraestructura aislada sin conexion a internet, requisito habitual en equipos de seguridad que manejan informacion sensible.
+- Generacion de documentacion de threat intelligence: el modelo puede producir fichas de actores de amenaza, campanas y TTPs a partir de datos estructurados, acelerando la produccion de informes.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (2,0 GB) no es representativo del conjunto completo de cuantizaciones y no debe usarse para estimar el consumo de memoria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamano real de los pesos, que no esta verificado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier motor compatible con GGUF. vLLM y TGI no consumen GGUF de forma nativa en su configuracion habitual.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 10,7 GB (Q2_K) y 27,0 GB (Q8_0) solo para los pesos; hay que anadir el overhead de contexto KV cache, que depende de la longitud de contexto (no disponible).
+- Cuantizaciones recomendadas por el autor: Q4_K_S (15,6 GB) y Q4_K_M (16,9 GB), marcadas como "fast, recommended"; Q8_0 (27,0 GB) como "fast, best quality".
+- GPU recomendadas: no disponible de forma explicita. Por tamano de pesos, Q4_K_M cabe en GPUs de 24 GB (RTX 4090, RTX 3090, A5000) con margen limitado para contexto; Q8_0 requiere GPUs de 32 GB o superiores (A100 40 GB, H100, RTX 6000 Ada) o descarga parcial a CPU.
+- Cabe en consumer GPU: si, en cuantizaciones Q2_K a Q4_K_S en GPUs de 12-16 GB con contexto reducido; Q4_K_M y superiores requieren 24 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; los ficheros mmproj permiten despliegue multimodal en llama.cpp.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones verificadas del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento del modelo ni de informacion suficiente sobre alternativas especializadas en ciberseguridad del mismo tamano para realizar una comparativa rigurosa. La tabla siguiente recoge solo los datos verificables del modelo frente a su modelo base:
+
+| Modelo | Parametros | Formato | Licencia | Contexto | Notas |
+|---|---|---|---|---|---|
+| RISTA-Gemma-4-26B-A4B-GGUF | ~25,2 B | GGUF (multiples cuantizaciones) | Apache 2.0 | No disponible | Version cuantizada por mradermacher |
+| RISTA-Gemma-4-26B-A4B | ~25,2 B | Safetensors (transformers) | Apache 2.0 | No disponible | Modelo base de RISys-Lab |
+| Gemma 4 (base) | No disponible | No disponible | Licencia Gemma 4 | No disponible | Modelo fundacional sobre el que se construye RISTA |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio, por lo que no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base en RISys-Lab/RISTA-Gemma-4-26B-A4B antes de cualquier despliegue en produccion.
-- El recuento de parametros del identificador (26B totales, 4B activos) no esta verificado y no debe usarse para dimensionar infraestructura.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar de forma notable la calidad en tareas de razonamiento o codigo.
-- El repositorio no incluye pipeline, demo ni documentacion tecnica del modelo original, lo que dificulta evaluar su idoneidad sin acudir a la fuente primaria.
-- Al ser una conversion de terceros, pueden existir diferencias entre el comportamiento del modelo en GGUF y el de los pesos originales en safetensors.
+- Sesgos conocidos: no documentados en la model card; al estar entrenado principalmente en ingles y en dominio de ciberseguridad, es probable que tenga sesgos hacia ese dominio y un rendimiento inferior en otros temas.
+- Riesgo de alucinacion: no cuantificado; en tareas de ciberseguridad, la generacion de IoCs, reglas de deteccion o atribuciones incorrectas puede tener consecuencias operativas graves, por lo que requiere validacion humana.
+- Limitaciones de contexto o idioma: solo ingles segun la model card; la longitud de contexto no esta documentada, lo que impide planificar tareas de contexto largo.
+- Restricciones de licencia: el Hub declara Apache 2.0, pero la model card enlaza a la licencia de Gemma 4 (https://ai.google.dev/gemma/docs/gemma_4_license), lo que introduce ambiguedad sobre los terminos reales de uso comercial; conviene revisar la licencia del modelo base antes de produccion.
+- Los ficheros mmproj indican capacidad multimodal, pero no se documenta que modalidades soporta ni con que calidad.
+- La model card no documenta la arquitectura, el entrenamiento ni el contexto, lo que dificulta evaluar su idoneidad para casos concretos.
+- No hay resultados de benchmarks publicados, por lo que no es posible verificar el rendimiento declarado en tareas de ciberseguridad.
+- El repositorio ocupa 184,9 GB en total por incluir todas las cuantizaciones; descargar solo el fichero GGUF necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/RISTA-Gemma-4-26B-A4B-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/RISTA-Gemma-4-26B-A4B-GGUF
 - Modelo base: https://huggingface.co/RISys-Lab/RISTA-Gemma-4-26B-A4B
+- Dataset: https://huggingface.co/datasets/RISys-Lab/RISTA-Datasets
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#RISTA-Gemma-4-26B-A4B-GGUF
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

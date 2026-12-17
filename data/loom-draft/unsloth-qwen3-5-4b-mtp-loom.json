@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/unsloth-Qwen3.5-4B-MTP-loom",
   "created_at": "2026-12-15T04:54:45.000Z",
-  "updated_at": "2026-12-16T06:34:14.000Z",
+  "updated_at": "2026-12-17T05:39:00.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

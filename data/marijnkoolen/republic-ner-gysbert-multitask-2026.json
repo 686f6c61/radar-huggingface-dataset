@@ -5,7 +5,7 @@
   "author": "marijnkoolen",
   "url": "https://huggingface.co/marijnkoolen/republic-ner-gysbert-multitask-2026",
   "created_at": "2026-12-14T23:17:23.000Z",
-  "updated_at": "2026-12-14T23:18:17.000Z",
+  "updated_at": "2026-12-16T17:54:35.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

@@ -1,102 +1,99 @@
 # callensxavier/jepa-rustlm-verus-v1
 
 ## Resumen
+JEPA-RustLM / Verus v1 es un ajuste fino (LoRA proyectado) del modelo Qwen2.5-Coder-7B-Instruct orientado a la generacion y verificacion formal de codigo Rust con Verus, un lenguaje de especificacion y verificacion que compila a SMT (Z3). Lo desarrolla el autor independiente callensxavier dentro de su proyecto HiveMind, y su propuesta tecnica central es restringir las actualizaciones LoRA al subespacio ortogonal nulo de las direcciones de prosa originales del modelo base, de modo que se especialice en un dominio (Rust/Verus) sin degradar las capacidades generales de lenguaje.
 
-JEPA-RustLM / Verus v1 es un adaptador LoRA (no un modelo completo) construido sobre Qwen/Qwen2.5-Coder-7B-Instruct y especializado en generación de código Rust formalmente verificado con Verus y el solver SMT Z3. Lo publica el usuario callensxavier como parte del proyecto HiveMind, y su tesis técnica es que el adaptador se entrena exclusivamente dentro del subespacio ortogonal nulo (ker(V_0)) de las representaciones del modelo base, de modo que las capacidades originales de prosa y código no se degradan (lo que el autor denomina "zero-forgetting").
+El modelo se entrenó con GRPO sobre datasets de Verus y MultiPL-E y se evalua con un arnes propio de verificacion (Verus v0.2026 + Z3 4.16) y con HumanEval-rs de MultiPL-E. El autor reporta 100% (8/8) de Pass@8 en tareas Verus+SMT y 95,83% (23/24) en HumanEval-rs, ademas de pruebas sobre repositorios Rust reales. El artefacto publicado ocupa 0,1 GB, lo que sugiere que se trata de un adaptador y no de un checkpoint completo de 7B.
 
-El modelo resuelve un problema concreto: obtener un especialista en verificación formal de Rust sin sacrificar el rendimiento general del modelo base. Según la model card, el adaptador alcanza un Pass@8 del 100,0 % en tareas Verus SMT retenidas (frente al 50,0 % del base) manteniendo una deriva mínima en WikiText y LAMBADA (deltas de -0,00004 y -0,00020). La relevancia actual está en el creciente interés por pipelines de código asistido con garantías formales, aunque conviene tratar las cifras como declaraciones del autor pendientes de replicación independiente.
-
-El repositorio es pequeño (0,1 GB), tiene cero descargas y cero likes en el momento de la consulta, y se distribuye bajo AGPL-3.0. La información disponible proviene íntegramente de la model card del autor; no hay pipeline declarado ni idiomas especificados.
+Es relevante como ejemplo de especializacion de dominio con "olvido cero" verificado formalmente en Lean 4 y como caso practico de codigo Rust con obligaciones de verificacion asistidas por LLM. La adopcion real es muy baja (0 descargas, 0 likes) y la informacion disponible proviene casi exclusivamente de la model card del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA proyectado (ThinProjectedLoRALinear, Delta W = B A P_0) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-7B-Instruct) con adaptadores LoRA proyectados en subespacio nulo (`ThinProjectedLoRALinear`, `Delta W = B A P_0`) |
 | Parametros totales | 7B en el modelo base; tamano del adaptador no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen2.5-Coder-7B-Instruct, no confirmada en la informacion) |
-| Tipos de cuantizacion | no disponible (se menciona un artefacto GGUF en model/, sin detallar variantes) |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base; el autor no la especifica) |
+| Tipos de cuantizacion | No disponible (se menciona un artefacto GGUF en la seccion de releases, sin detallar niveles) |
+| Idiomas soportados | No disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | Adaptador LoRA y artefacto GGUF (release_manifest.json con SHA-256); safetensors no confirmado |
+| Formato de pesos | Adaptador LoRA proyectado y artefacto GGUF (segun la model card); safetensors no confirmado |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen2.5-Coder-7B-Instruct y aplica adaptadores LoRA cuya actualizacion se proyecta sobre el subespacio ortogonal nulo de un conjunto de direcciones de referencia (`P_0 = I - V_0^T V_0`), de forma que `||B A V_0^T||_F < 1e-5` y las direcciones de prosa del modelo base permanecen invariantes. El autor denomina a este esquema "zero-forgetting" y lo respalda con una formalizacion en Lean 4 (`JepaLeanMMLeCunSpec.lean`, teoremas T1-T24 sin `sorry`), incluida una tesis de composicion lineal de especialistas de dominio (teorema T23).
 
-El modelo base es Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7B parámetros. Sobre él se aplica un adaptador LoRA cuya actualización se restringe algebraicamente al espacio nulo ortogonal de una matriz de referencia V_0: Delta W = B A P_0, con P_0 = I - V_0^T V_0. El autor afirma que esta construcción se verificó formalmente en Lean 4 (fichero lean4/JepaLeanMMLeCunSpec.lean, teoremas T1–T24, cero "sorry"), garantizando que las direcciones de prosa de referencia permanecen invariantes (norma de B A V_0^T inferior a 1e-5) y que múltiples especialistas de dominio pueden componerse linealmente mediante HiveMind Swarm Federated Fusion (teorema T23).
-
-El entrenamiento combina el dataset verus-lang/verus con GRPO (Group Relative Policy Optimization) y verificación real mediante Verus v0.2026.11.29 y Z3 4.16.0 como oráculo. Se mencionan además evaluaciones con MultiPL-E humaneval-rs ejecutadas con rustc. El autor declara entrenamiento en una NVIDIA Tesla T4 local con al menos 4.300 MiB de VRAM libre, y un embedder de CPU compatible con cero VRAM en el puerto :8096. No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases adicionales de RLHF o DPO más allá del GRPO citado.
+El entrenamiento usa GRPO (Group Relative Policy Optimization) sobre el dataset `verus-lang/verus` y `nuprl/MultiPL-E`, con un corpus local minado de 161 pares (rusty-SUNDIALS, fenris-cmrr y ejemplos parametricos de Verus/Rust). Se ejecuto en una NVIDIA Tesla T4 local con un minimo de 4.300 MiB de VRAM libre, y el autor menciona tambien GPUs voluntarias de HiveMind. No se detallan hiperparametros, numero de pasos, composicion exacta del dataset ni proceso de RLHF/DPO adicional.
 
 ## Capacidades
-
-- Generación de código Rust con anotaciones de especificación Verus y descargas de obligaciones de verificación a Z3.
-- Razonamiento sobre verificación formal: el adaptador produce código orientado a pasar comprobaciones SMT, no solo a compilar.
-- Ejecución de tareas de verificación tipo oracle (16 tareas Verus SMT reportadas como 16/16 verificadas).
-- Generación de código Rust estándar evaluada con MultiPL-E humaneval-rs (Pass@8 del 95,8 % según el autor).
-- Composición con otros especialistas del ecosistema HiveMind mediante fusión federada (declarado, no verificado de forma independiente).
-- Conservación de las capacidades del modelo base (prosa y código general) gracias a la restricción al espacio nulo, según métricas de deriva del autor.
-- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking explícito: no documentado.
+- Generacion de codigo Rust, incluyendo codigo anotado con especificaciones Verus y aserciones verificables por Z3.
+- Razonamiento sobre obligaciones de verificacion SMT: el autor reporta Pass@8 del 100% en un conjunto de 8 tareas Verus v0.2026 + Z3 4.16.
+- Resolucion de problemas de programacion en Rust estilo HumanEval (MultiPL-E humaneval-rs), con 23/24 Pass@8 reportado.
+- Edicion y parcheo de proyectos Rust reales: la model card cita PRs sobre `rusty-SUNDIALS` (4/4 tests de conservacion y 113 tests core) y `fenris-cmrr` (6/6 tests).
+- Capacidades heredadas del modelo base Qwen2.5-Coder-7B-Instruct (generacion de texto, codigo general, tool calling), aunque el autor no las evalua ni las documenta explicitamente.
+- Composicion federada con otros especialistas del ecosistema HiveMind (phys, bio, lean4, security, quantum) mediante fusion en subespacios nulos disjuntos.
+- Soporte de modo "thinking" o etiquetas think: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
-
-- Generación de código Rust con contratos formales: el adaptador produce funciones Rust anotadas con precondiciones, postcondiciones e invariantes de Verus, adecuadas para módulos críticos donde se exige verificación estática más allá del compilador.
-- Integración en pipelines de CI con oráculo Z3: dado que el autor reporta verificación end-to-end con Verus y Z3, el modelo puede emplearse para proponer parches que un paso posterior de CI valide automáticamente antes de fusionar.
-- Asistencia en proyectos Rust existentes: la model card cita pruebas reales sobre repositorios como rusty-SUNDIALS (113 tests superados en 20,02 s) y rusty-Fenris-CMRR (6 tests en 9,72 s), lo que sugiere uso para tareas de mantenimiento y corrección en bases de código reales.
-- Formación y revisión de especificaciones: útil para que ingenieros aprendan a traducir invariantes informales a anotaciones Verus, con el solver como comprobador inmediato.
-- Investigación en olvido catastrófico: el adaptador sirve como banco de pruebas reproducible para estudiar técnicas de proyección ortogonal y composición de especialistas, dado que se publican teoremas en Lean 4 y artefactos de release.
-- Despliegue en hardware modesto: al ser un adaptador LoRA sobre un base de 7B y declararse compatible con una T4 y con un embedder de CPU sin VRAM, encaja en entornos de laboratorio con GPUs de gama media para prototipado de verificación formal.
+- Generacion de codigo Rust con especificaciones Verus: el modelo produce funciones Rust acompanadas de precondiciones, postcondiciones e invariantes de bucle en Verus, que luego se validan con Z3. Es adecuado porque fue entrenado con GRPO sobre el dataset oficial de Verus y evaluado contra el verificador real.
+- Integracion en pipelines de CI para Rust: el modelo puede proponer parches que se validan automaticamente con `cargo test` y `cargo clippy`; la model card documenta PRs reales con tests de conservacion fisica que pasaron 4/4.
+- Asistencia a pruebas formales en proyectos cientificos: el autor lo usa junto a otros especialistas para generar invariantes de conservacion en simuladores (rusty-SUNDIALS) y comprobar propiedades fisicas.
+- Revision de codigo Rust con foco en seguridad de memoria y contratos: al estar especializado en verus/SMT, puede senalar puntos donde faltan invariantes o donde una asercion no es demostrable por Z3.
+- Composicion multi-dominio en HiveMind: al mantener invariantes las direcciones de prosa del modelo base, se puede fusionar con especialistas de Lean 4, biologia o fisica sin reentrenar, segun el teorema T23 del autor.
+- Educacion y prototipado de verificacion formal: util para generar ejemplos de anotaciones Verus sobre funciones Rust pequenas y comprobar su verificabilidad con Z3 en un entorno de laboratorio.
+- Evaluacion comparativa de tecnicas de olvido cero: el modelo y su paper sirven como referencia reproducible para investigadores que estudian proyeccion en subespacios nulos y composicion de LoRAs.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no replicados de forma independiente):
+| Metrica | Valor medido (segun el autor) |
+|---|---|
+| Heldout Verus SMT Pass@8 | 100,0% (8/8) |
+| MultiPL-E HumanEval-rs Pass@8 | 95,83% (23/24) |
+| RankMe / Sym R@5 | 98,3 / 94,5% |
+| WikiDelta (olvido de prosa) | -0,00004 |
+| Pares de corpus local minados | 161 |
+| Test en T4 GPU (`rustc_test_passed`) | True |
+| Objetivo 98% | Parcial: Verus 100%, HumanEval-rs 95,83% (objetivo 98,0%) |
+| rusty-SUNDIALS PR #94 | 4/4 tests de conservacion + 113 tests core PASS |
+| fenris-cmrr `cargo test --release` | 6/6 PASS |
 
-| Metrica | Valor medido | Base |
-|---|---|---|
-| Heldout Verus SMT Pass@8 | 100,0 % | 50,0 % |
-| Heldout Verus SelfJEPA1 vs Rand1 | 50,0 % vs 67,2 % | no disponible |
-| MultiPL-E HumanEval-rs Pass@8 | 95,8 % | 100,0 % |
-| RankMe / Verb R@5 / Sym R@5 | 98,3 / 96,1 % / 94,5 % | no disponible |
-| Deriva WikiText / LAMBADA | -0,00004 / -0,00020 | no disponible |
-| Max P_0 Intrusion | 3,13e-07 | no disponible |
-
-No se han publicado resultados de benchmarks estándar (MMLU, GSM8K, HumanEval en Python) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, HumanEval completo) en la informacion disponible. Las cifras de Pass@8 corresponden a conjuntos pequenos (8 y 24 tareas) y deben interpretarse con cautela.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el autor declara entrenamiento en una Tesla T4 con al menos 4.300 MiB libres; para inferencia del base de 7B en FP16 se necesitan aproximadamente 14-16 GB, y en cuantización de 4 bits alrededor de 4-6 GB (estimación estándar para un modelo de 7B, no confirmada en la información).
-- GPU recomendadas: T4 (citada por el autor), RTX 4090, A100 o H100 para despliegues con mayor throughput; no hay datos de latencia ni throughput publicados.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070/4080 y RTX 4090 con cuantización de 4-8 bits; no confirmado por el autor.
-- Opciones de despliegue: se menciona un artefacto GGUF, lo que sugiere compatibilidad con llama.cpp y potencialmente Ollama; para el adaptador LoRA sobre el base se requeriría vLLM, TGI o transformers con PEFT. No se documentan configuraciones concretas.
+- VRAM estimada para inferencia: el autor documenta ejecucion en una NVIDIA Tesla T4 con un minimo de 4.300 MiB de VRAM libre y verificaciones multi-dominio con al menos 6.675 MiB libres. No se especifica la cuantizacion usada en esas pruebas.
+- GPU recomendadas: NVIDIA Tesla T4 (validada por el autor); para el modelo base de 7B en precision completa se requeririan GPUs de 16-24 GB (A100, H100, RTX 4090), aunque no hay datos publicados por el autor.
+- Cabe en GPU de consumo: si, en principio en GPUs de 8-12 GB con cuantizacion de 4-8 bits del modelo base, aunque el autor no publica mediciones en RTX 3060/4060/4090.
+- Opciones de despliegue: la model card menciona un artefacto GGUF y un embedder CPU sin VRAM en el puerto `:8096`; no se documenta compatibilidad explicita con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JEPA-RustLM / Verus v1 | 7B (base) + LoRA | no disponible | Rust + Verus + Z3 | AGPL-3.0 | Hugging Face (0 descargas) |
-| Qwen2.5-Coder-7B-Instruct | 7B | 128K (según su model card oficial) | Código general | Apache-2.0 | Ampliamente disponible |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B MoE (2,4B activos) | 128K | Código general | DeepSeek License | Hugging Face |
-| CodeLlama-7B-Instruct | 7B | 16K | Código general | Llama 2 Community | Hugging Face |
+| JEPA-RustLM / Verus v1 | 7B (base) + adaptador | No disponible | Verus+SMT 100% (8/8), HumanEval-rs 95,83% (23/24) | AGPL-3.0 | Hugging Face (0 descargas) |
+| Qwen2.5-Coder-7B-Instruct (base) | 7B | 32K (segun documentacion publica de Qwen) | No comparable directamente; el autor no reporta baseline | Apache-2.0 (segun Qwen) | Hugging Face, ampliamente usado |
+| Qwen2.5-Coder-14B-Instruct | 14B | 32K (segun documentacion publica de Qwen) | No disponible en esta ficha | Apache-2.0 (segun Qwen) | Hugging Face |
+| Otros especialistas HiveMind (jepa-leanlm-v3, jepa-physlm-sundials-v1) | 7B (base) | No disponible | 98% CVE DPO / 0,919 LeanTrap (lean4); 90,55/100 composite (phys) | AGPL-3.0 | Hugging Face |
 
-La comparación directa con especialistas en verificación formal es limitada porque no se conocen adaptadores públicos equivalentes de Rust/Verus con proyección ortogonal; en esa dimensión la información es no disponible.
+La comparativa con modelos de codigo Rust con verificacion formal (por ejemplo, variantes de Qwen2.5-Coder ajustadas a Verus) no esta disponible en la informacion proporcionada. El dato mas relevante es que el modelo base es Apache-2.0 y el ajuste se publica como AGPL-3.0, lo que cambia las condiciones de uso comercial.
 
 ## Limitaciones y advertencias
-
-- Todas las métricas proceden de la model card del autor; no hay replicación independiente ni revisión por pares, y el repositorio registra cero descargas y cero likes, lo que impide validación comunitaria.
-- El modelo es un adaptador LoRA, no un modelo autónomo: requiere cargar Qwen2.5-Coder-7B-Instruct y aplicar la proyección P_0, lo que añade complejidad de despliegue y posibles errores de configuración.
-- La licencia AGPL-3.0 impone obligaciones copyleft fuertes; el uso comercial en servicios de red exige liberar el código fuente correspondiente, lo que puede ser incompatible con productos propietarios.
-- El rendimiento en HumanEval-rs es inferior al base (95,8 % frente a 100,0 %), lo que indica una degradación medible en código Rust general a cambio de la especialización formal.
-- El resultado SelfJEPA1 vs Rand1 (50,0 % vs 67,2 %) es peor que la línea aleatoria según los propios datos del autor, un indicio que conviene interpretar con cautela.
-- No se documentan sesgos, idiomas soportados ni comportamiento ante entradas fuera del dominio Verus/Z3; el riesgo de alucinación en especificaciones formales es relevante porque una anotación incorrecta puede pasar desapercibida si el oráculo no se ejecuta.
-- La ventana de contexto efectiva no está confirmada en la información disponible; no debe asumirse la del modelo base sin verificación.
-- El ecosistema HiveMind y los teoremas en Lean 4 citados no cuentan con validación externa en la información proporcionada.
+- Sesgos conocidos: no disponibles; el autor no documenta evaluaciones de sesgo ni de seguridad.
+- Riesgo de alucinacion: alto en un dominio formal; las metricas de Pass@8 se calculan sobre conjuntos muy pequenos (8 y 24 tareas) y no garantizan correccion en codigo Verus arbitrario. Las aserciones generadas deben validarse siempre con Z3 y `cargo test`.
+- Limitaciones de contexto o idioma: la longitud de contexto no se especifica y los idiomas soportados figuran como no disponibles; no hay evaluacion multilingue.
+- Restricciones de licencia: AGPL-3.0 es una licencia copyleft fuerte; el uso comercial en productos propietarios o como servicio en red puede obligar a liberar el codigo derivado. El modelo base Qwen2.5-Coder-7B-Instruct tiene licencia Apache-2.0, pero el adaptador publicado cambia a AGPL-3.0.
+- Caveats para produccion: 0 descargas y 0 likes en Hugging Face; el autor es independiente y las metricas no han sido replicadas por terceros; el repo ocupa 0,1 GB, por lo que es un adaptador y requiere cargar el modelo base; el pipeline no esta declarado; la fecha de creacion (2026-12-03) y el contenido de la model card (referencias a Verus v0.2026, Z3 4.16, Lean v4.34.1) no son verificables desde esta ficha.
+- Dependencia de herramientas externas: el flujo de verificacion requiere Verus, Z3 y un toolchain Rust concretos; los resultados pueden variar con versiones distintas.
+- El objetivo declarado del autor (98% en HumanEval-rs) no se alcanzo (95,83%), segun su propia tabla de estado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/callensxavier/jepa-rustlm-verus-v1
-- Repositorio GitHub del proyecto: https://github.com/xaviercallens/HiveMind
-- Dataset de benchmark: https://huggingface.co/datasets/callensxavier/jepa-rustlm-verus-benchmark-v1
+- Modelo en Hugging Face: https://huggingface.co/callensxavier/jepa-rustlm-verus-v1
+- Repositorio GitHub HiveMind: https://github.com/xaviercallens/HiveMind
+- PR #1149 en HiveMind: https://github.com/xaviercallens/HiveMind/pull/1149
+- PR #94 en rusty-SUNDIALS: https://github.com/xaviercallens/rusty-SUNDIALS/pull/94
+- PR #5 en triangular-universal-optimality-lean: https://github.com/xaviercallens/triangular-universal-optimality-lean/pull/5
+- PR #106 en SocrateAI-Scientific-Agora-K3-DarkMatter: https://github.com/xaviercallens/SocrateAI-Scientific-Agora-K3-DarkMatter/pull/106
+- PR #4 en SocrateAI-Scientific-Genetic: https://github.com/xaviercallens/SocrateAI-Scientific-Genetic/pull/4
+- Dataset asociado (referenciado en la model card): `callensxavier/jepa-rustlm-verus-benchmark-v1`
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Dataset Verus: https://huggingface.co/datasets/verus-lang/verus

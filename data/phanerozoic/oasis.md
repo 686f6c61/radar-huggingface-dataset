@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Oasis es un modelo de visión y OCR de muy pequeño tamaño desarrollado por el usuario phanerozoic como un fine-tuning del modelo Mirage de Cactus-Compute. Con solo 51 millones de parámetros y un archivo de pesos de 21,6 MB (mayoritariamente cuantizado a 2 bits), es capaz de procesar una imagen y devolver un registro JSON estructurado que incluye campos de escena, objetos nombrados con cajas y máscaras, el texto presente en la imagen, relaciones entre objetos y una breve traza de razonamiento. El modelo está pensado para ejecutarse en CPU, lo que lo hace adecuado para entornos con recursos muy limitados.
+Oasis es un modelo multimodal de visión y texto desarrollado por Phanerozoic, derivado mediante fine-tuning del modelo Mirage de Cactus Compute. Convierte una fotografía en un registro JSON estructurado que contiene la descripción de la escena, los objetos detectados con cajas delimitadoras y máscaras de instancia, el texto legible (OCR), las relaciones entre objetos y una breve traza de razonamiento. También es capaz de rellenar formularios a partir de una imagen, extrayendo opciones, conteos, texto y coordenadas.
 
-La innovación principal de Oasis no está en el modelo en sí, sino en el motor de inferencia que lo acompaña: una biblioteca en C++17 con API en C, herramienta de línea de comandos y binding de Python, construida con CMake y que aprovecha OpenMP y kernels AVX2/AVX-VNNI para las operaciones con pesos de 2 bits y activaciones int8. Según las mediciones del autor, este motor reduce el tiempo de descripción completa de 841 ms a 262 ms respecto a Mirage, elimina los fallos de parseo JSON (0 de 24 frente a 7 de 24) y mejora ligeramente la precisión OCR en ICDAR2013 (81,0% frente a 80,9%) y IIIT5K (78,7% frente a 77,6%).
-
-El modelo es relevante ahora porque demuestra que es posible obtener capacidades de visión estructurada (detección, segmentación, OCR y relaciones) en un archivo de 21,6 MB que cabe en CPU, con licencia Apache-2.0 y soporte para siete idiomas europeos. Está disponible en Hugging Face con 0 descargas y 0 likes en el momento de redactar esta ficha.
+Su relevancia radica en la extrema compresión: el modelo completo en siete idiomas ocupa 14,1 MB en disco (frente a los 21,6 MB de Mirage), con un conjunto de trabajo de decodificación de 10,4 MiB que cabe íntegramente en la caché L3 de una CPU. El motor de inferencia es un único archivo C++17 que se compila con GCC, Clang o MSVC y se ejecuta en CPU, sin necesidad de GPU. Incorpora cuantización agresiva (1, 2 y 3 bits) mediante entrenamiento con conciencia de cuantización, y garantiza salida JSON válida en todos los casos evaluados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de visión y texto (hereda la de Mirage; detalles no disponibles) |
-| Parametros totales | 51 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (hasta 512 tokens decodificados por descripción completa) |
-| Tipos de cuantizacion | 2 bits (pesos mayoritarios), activaciones int8; checkpoint float32 latente disponible |
+| Arquitectura | No disponible (modelo base Mirage; motor C++17 con atención cruzada, atención propia por grupos y bandas HConvGLU) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 1-bit, 2-bit, 3-bit (tablas de engrama a 1-bit, embeddings a 3-bit, bandas HConvGLU a 6-bit, matrices de enrutamiento a 4-bit) |
 | Idiomas soportados | en, de, fr, es, it, nl, pl |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.oasis` (motor propio), `.safetensors` (float32 latente) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `oasis.oasis` (motor, 14,1 MB), `oasis.safetensors` (float32 para entrenamiento) |
 
 ## Arquitectura y entrenamiento
 
-Oasis hereda la arquitectura de Mirage (Cactus-Compute), un transformer multimodal de 51 millones de parámetros especializado en visión y texto. El cambio principal respecto al modelo base es el reentrenamiento del lector de texto: Mirage contaba con 306 caracteres en su lector, pero 67 de ellos (incluyendo Ÿ, Ź, Ĳ, ¡ y la raya de los siete idiomas, así como letras de checo, húngaro, letón, galés, islandés y esperanto) nunca se entrenaron y tenían pesos de salida a cero. Oasis reentrena el lector sobre recortes de palabras de TextOCR, con destilación hacia el lector de Mirage, junto con líneas sintéticas que contienen esos caracteres. El resultado es que los 306 caracteres tienen pesos entrenados y los 67 previamente no entrenados pasan de 0% a 51,7% de acierto en líneas sintéticas.
+Oasis parte de Cactus-Compute/mirage y se reentrena de extremo a extremo con entrenamiento con conciencia de cuantización. El encoder dispone de 84 bandas HConvGLU cuantizadas a enteros de 6 bits por canal (2,1 MB frente a 4,3 MB a 12 bits) mediante destilación de características sobre COCO train2017. El cuello y la cabeza de detección de objetos se refinan sobre COCO train2017 con regresión de cajas GIoU y calibración de picos, preservando propuestas de vocabulario abierto. Las ramas de prototipos de máscara y coeficientes combinan destilación de fronteras del profesor con supervisión soft-Dice sobre polígonos.
 
-El entrenamiento del lector se realiza a través del mismo cuantizador de 2 bits y activaciones int8 que ejecuta el motor, y se exporta con la misma aritmética. El resto de tensores son de Mirage y las matrices cuantizadas fuera del lector se copian byte a byte desde `mirage.cact`. El motor calcula directamente el forward pass publicado: activaciones int8 contra pesos de libro de códigos de 2 bits mediante kernels AVX2 y AVX-VNNI con fallback portable, un redimensionado que coincide con el filtro bilineal de Pillow, coeficientes de máscara a partir de un parche de características de 5 × 5 por objeto y un decodificador cuyos hilos trabajan durante toda la decodificación. El escritor JSON emite `null` para cualquier número no finito. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+El decodificador comprime ambas tablas de engrama a códigos de signo y escala Walsh-Hadamard de 1 bit y la tabla de embeddings de tokens a 3 bits (14,10 MB totales en disco), entrenado con destilación KL de vocabulario completo sobre descripciones en siete idiomas y formularios calibrados sobre cajas detectadas por el estudiante. El lector de texto de 2 bits se entrena con TextOCR, ICDAR2013 train, IIIT5K train y líneas sintéticas ajustadas en los siete idiomas, activando las 306 clases del conjunto de caracteres. El motor mantiene el bucle de decodificación por token dentro de una caché L3 de 12 MiB (10,38 MiB de conjunto de trabajo activo, 144 MiB de RSS pico), con cachés KV en float de 16 bits sobre AVX2/F16C y Arm de 64 bits, y kernels AVX2 de 4 celdas para las bandas HConvGLU.
 
 ## Capacidades
 
-- Generación de descripciones estructuradas de imágenes en formato JSON, con campos de escena, objetos, texto, relaciones y traza de razonamiento.
-- Detección de objetos con cajas delimitadoras en escala 0–1000 por eje de imagen.
-- Segmentación de objetos con máscaras en formato `largest`, `polygons` o `none`.
-- OCR multilingüe en siete idiomas (en, de, fr, es, it, nl, pl) con lectura de palabras y líneas de texto.
-- Salida estructurada con razonamiento breve (campo `reasoning` configurable).
-- Soporte de peticiones solo de texto (`sections=["text"]`) que omiten el decodificador y reducen la latencia.
-- Control de umbrales de confianza (`conf`, `text_conf`), número máximo de objetos y líneas de texto, y tokens máximos.
-- No soporta tool calling ni function calling según la información disponible.
-- No soporta agentes multi-paso ni razonamiento de múltiples turnos.
-- No soporta visión más allá de la descripción de una imagen estática; no hay soporte de audio ni vídeo.
-- Capacidades multilingües limitadas a los siete idiomas listados, con especial atención a caracteres previamente no entrenados.
+- Descripción de escenas en JSON estructurado con objetos, cajas y máscaras.
+- Detección de objetos con cajas delimitadoras en escala 0–1000 por eje.
+- Segmentación de instancias con formatos de máscara: `largest`, `polygons`, `merged` y `bitmap`.
+- OCR multilingüe en siete idiomas (en, de, fr, es, it, nl, pl) con soporte de caracteres acentuados.
+- Extracción de formularios: relleno de campos con tipos enum, integer, texto y referencias a cajas.
+- Traza de razonamiento opcional (`reasoning`).
+- Control de descripción mediante palabras clave (`keywords`).
+- Salida JSON siempre válida (0 registros inválidos de 300 fotos COCO, frente a 58 en Mirage).
+- Ejecución en CPU sin GPU, con motor C++17 compilable en GCC, Clang y MSVC.
+- Soporte de peticiones solo de texto que omiten el decodificador.
 
 ## Casos de uso
 
-- Digitalización de documentos y facturas: el modelo puede extraer texto de imágenes de documentos y devolverlo en JSON estructurado, lo que facilita su integración en pipelines de contabilidad o gestión documental. Es adecuado por su OCR multilingüe y su capacidad de ejecutarse en CPU sin GPU.
-- Accesibilidad para personas con discapacidad visual: descripción de escenas con objetos, texto y relaciones entre elementos en tiempo real sobre CPU, lo que permite desplegarlo en dispositivos de bajo consumo o en servidores sin acelerador.
-- Moderación de contenido visual: detección de objetos y texto en imágenes subidas por usuarios para identificar contenido no deseado, con salida JSON que se puede validar automáticamente.
-- Automatización de inventario y logística: reconocimiento de objetos y texto en fotos de almacén o paquetes, con cajas y máscaras para localizar etiquetas y productos, ejecutándose en el propio dispositivo de captura.
-- Extracción de información de imágenes médicas o industriales simples: identificación de regiones y texto en capturas, con máscaras poligonales para delimitar áreas de interés, siempre que la tarea no requiera precisión clínica.
-- Procesamiento por lotes en entornos sin GPU: al ocupar 21,6 MB y ejecutarse en CPU con OpenMP, permite procesar grandes volúmenes de imágenes en servidores convencionales con latencias de 68 ms para solo texto y 262 ms para descripción completa.
-- Integración en aplicaciones de escritorio o móviles: el binding de Python y la herramienta de línea de comandos facilitan su inclusión en aplicaciones locales que necesiten describir imágenes sin conexión a la nube.
+- Digitalización de formularios en oficina: el modelo rellena campos con tipos enum, enteros y referencias a cajas directamente desde una foto, devolviendo JSON válido que se puede insertar en un sistema de gestión documental sin postprocesado.
+- Lectura de matrículas y señalética en movilidad: el OCR multilingüe con caracteres acentuados y la detección de objetos permiten extraer texto de señales y vehículos en dispositivos sin GPU, con latencias de 39 ms por lectura de texto en x86.
+- Inventario automático en comercio: la detección de objetos con máscaras de instancia y el conteo estructurado permiten generar registros de estanterías o almacenes en formato JSON consumible por un ERP.
+- Accesibilidad para personas con discapacidad visual: la descripción de escena con relaciones entre objetos y traza de razonamiento se puede integrar en aplicaciones móviles que narran el entorno, ejecutándose en CPU de teléfono o portátil.
+- Moderación y análisis de imágenes en edge: al ocupar 14,1 MB y ejecutarse en CPU con 144 MiB de RSS pico, es viable desplegarlo en dispositivos con recursos limitados para clasificar y describir contenido sin enviar imágenes a la nube.
+- Extracción de datos de documentos escaneados: el lector de texto de 2 bits entrenado con TextOCR, ICDAR2013 e IIIT5K permite procesar lotes de documentos en servidores sin GPU, con CER de 0,124 en ICDAR2013.
+- Automatización de auditorías de obra o campo: la combinación de detección, segmentación y formularios permite que un operario fotografíe una instalación y obtenga un registro estructurado con conteos y ubicaciones de elementos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la comparación del autor entre Mirage y Oasis, medida en un Intel Core i9-12900H con las mismas imágenes y opciones. No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+Datos comparativos publicados en la model card (medianas sobre 24 fotos en x86; objetos evaluados sobre 100 imágenes de COCO val2017 a IoU 0,5):
 
 | Metrica | Mirage | Oasis |
 |---|---:|---:|
-| Descripción completa, mediana de 24 imágenes | 841 ms | 262 ms |
-| Petición solo de texto | 793 ms | 68 ms |
-| Salidas que no parsean como JSON | 7 de 24 | 0 de 24 |
-| Palabras ICDAR2013 leídas correctamente | 80,9% | 81,0% |
-| Palabras IIIT5K leídas correctamente | 77,6% | 78,7% |
-| Caracteres del lector con pesos entrenados | 239 de 306 | 306 de 306 |
-| Otros 67 caracteres leídos en líneas sintéticas | 0% | 51,7% |
-| Pesos | 21,6 MB | 21,6 MB |
-
-Adicionalmente, una descripción completa en un solo hilo tarda 607 ms en Oasis, aún por debajo del tiempo multihilo de Mirage. Los pesos de Mirage sobre el motor de Oasis tardan 255 ms y leen 81,2% y 77,9%, lo que indica que la mejora de velocidad y la salida limpia corresponden al motor.
+| Tamano del archivo de pesos | 21,6 MB | 14,1 MB |
+| Describir una foto, x86 | 912 ms | 204 ms |
+| Leer texto en una foto, x86 | 848 ms | 39 ms |
+| Rellenar formulario de cuatro campos, x86 | 650 ms | 85 ms |
+| Registros no JSON validos (de 300 fotos COCO) | 58 | 0 |
+| Registros vacios a conf 0,5 (de 300 fotos COCO) | 2 | 0 |
+| Palabras ICDAR2013 leidas (CER) | 80,9% (0,145) | 81,9% (0,124) |
+| Palabras IIIT5K leidas (CER) | 77,6% (0,520) | 79,1% (0,504) |
+| Palabras con acentos en recorte ajustado (CER) | 35,4% (0,425) | 57,8% (0,250) |
+| Letras acentuadas recuperadas | 0,7% | 28,9% |
+| Objetos COCO encontrados, F1 (P / R) | 0,273 (0,249 / 0,302) | 0,342 (0,382 / 0,309) |
+| IoU de mascara bitmap COCO | 0,670 | 0,685 |
+| IoU de contorno relleno COCO | 0,673 | 0,681 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica, el modelo está diseñado para CPU; el archivo de pesos ocupa 21,6 MB.
-- GPU recomendadas: no se requieren GPU; el motor usa kernels AVX2 y AVX-VNNI con fallback portable.
-- Cabe en cualquier CPU moderna con soporte AVX2; no se especifican requisitos mínimos de memoria RAM, pero al ser un modelo de 51 millones de parámetros y 21,6 MB de pesos, el consumo es muy bajo.
-- Opciones de despliegue: motor propio en C++17 con API en C, herramienta de línea de comandos `oasis_cli` y binding de Python `oasis_engine`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 68 ms para peticiones solo de texto y 262 ms para descripción completa (mediana de 24 imágenes) en un Intel Core i9-12900H; 607 ms en un solo hilo para descripción completa.
+- VRAM: no requiere GPU; el motor es CPU-only. El conjunto de trabajo de decodificación es de 10,38 MiB y el RSS pico de 144 MiB.
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU x86 con AVX2/F16C y Arm de 64 bits.
+- Cabe en cualquier CPU moderna con caché L3 de al menos 12 MiB; usa todos los procesadores menos uno en máquinas de cuatro o menos núcleos.
+- Opciones de despliegue: motor C++17 propio incluido en el repositorio (`python oasis.py build` compila con GCC, Clang o MSVC; variable `CXX` para elegir compilador); `OASIS_EXACT=1` selecciona el fallback en float32 puro; `OMP_NUM_THREADS` controla el número de hilos.
+- Latencia estimada (x86): 204 ms para describir una foto, 39 ms para leer texto, 85 ms para rellenar un formulario de cuatro campos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | OCR ICDAR2013 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Oasis | 51 M | no disponible (512 tokens decodificados) | 81,0% | Apache-2.0 | Hugging Face |
-| Mirage (Cactus-Compute) | 51 M | no disponible | 80,9% | Apache-2.0 | Hugging Face |
-| Otros modelos de OCR/visión de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada. La comparación más directa es con Mirage, su modelo base, del que Oasis mejora la latencia, la limpieza de salida JSON y la cobertura de caracteres del lector.
+| Oasis | No disponible (14,1 MB en disco) | No disponible | F1 COCO 0,342; CER ICDAR2013 0,124; 0 JSON invalidos de 300 | Apache 2.0 | Hugging Face |
+| Mirage (Cactus-Compute) | No disponible (21,6 MB en disco) | No disponible | F1 COCO 0,273; CER ICDAR2013 0,145; 58 JSON invalidos de 300 | No disponible | Hugging Face |
+| Otros modelos de visión y OCR en CPU | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al entrenarse sobre TextOCR y datos de Mirage, puede heredar sesgos de esos conjuntos.
-- Riesgo de alucinación: no se cuantifica; el modelo genera descripciones y trazas de razonamiento que podrían contener información no presente en la imagen, aunque el autor destaca que todas las salidas parsean como JSON.
-- Limitaciones de contexto: la longitud de contexto no está documentada; las descripciones completas decodifican hasta 512 tokens, lo que limita la cantidad de objetos y texto que se pueden describir en una sola pasada.
-- Limitaciones de idioma: solo soporta en, de, fr, es, it, nl y pl; no se garantiza un rendimiento equivalente en otros idiomas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el archivo `NOTICE` registra qué proviene de Mirage y de TextOCR, por lo que se deben respetar las atribuciones correspondientes.
-- Caveats para producción: el modelo no incluye el rellenado de formularios (`extract`) ni las máscaras de mapa de bits del motor de Mirage; el motor es propio y requiere compilación con CMake; no se han publicado benchmarks estándar de razonamiento o código; el repositorio tiene 0 descargas y 0 likes, lo que indica poca validación externa.
+- El modelo está orientado a ejecución en CPU con cuantización extrema; el rendimiento en tareas de razonamiento general no está documentado y no debe asumirse equiparable a modelos de visión de mayor tamaño.
+- El F1 de detección de objetos en COCO es de 0,342, moderado; no es adecuado para aplicaciones que requieran detección de alta precisión.
+- El CER en palabras con acentos es de 0,250, todavía lejos de un OCR dedicado; el soporte de caracteres acentuados es parcial (28,9% de letras acentuadas recuperadas).
+- Solo soporta siete idiomas (en, de, fr, es, it, nl, pl); las etiquetas de idioma no soportadas devuelven error.
+- La longitud de contexto y el número de parámetros no están publicados, lo que dificulta planificar despliegues con requisitos de contexto largo.
+- El modelo base Mirage y el motor propietario de Cactus Compute pueden imponer restricciones adicionales no detalladas en la model card.
+- Riesgo de alucinación en descripciones y trazas de razonamiento no cuantificado en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Mirage antes de producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/phanerozoic/oasis
-- Modelo base Mirage: https://huggingface.co/Cactus-Compute/mirage
-- Dataset TextOCR_OCR: https://huggingface.co/datasets/MiXaiLL76/TextOCR_OCR
-- Artículo sobre OASIS (omics AI scientist, no relacionado): https://www.sciencedirect.com/science/article/pii/S1674205226003059
-- Proyecto Oasis (modelo de vídeo interactivo, no relacionado): https://oasis-model.github.io/
+- Modelo base: https://huggingface.co/Cactus-Compute/mirage
+- Dataset TextOCR: https://huggingface.co/datasets/MiXaiLL76/TextOCR_OCR
+- Dataset COCO: https://huggingface.co/datasets/detection-datasets/coco

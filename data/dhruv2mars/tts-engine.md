@@ -2,51 +2,50 @@
 
 ## Resumen
 
-`Dhruv2mars/tts-engine` no es un modelo de IA propiamente dicho, sino un repositorio que aloja los binarios precompilados de una herramienta de línea de comandos llamada tts-engine, en su versión v0.1.0. La herramienta implementa síntesis de voz (text-to-speech) sobre CPU y está diseñada para funcionar con el modelo Edge0/Audio8-TTS-Realistic-Air, que no se incluye en este repositorio: el propio CLI lo descarga con el comando `tts-engine fetch` desde su repositorio de origen.
+`Dhruv2mars/tts-engine` no es un modelo de pesos en sentido estricto, sino un repositorio que aloja los binarios precompilados (version v0.3.3) de una herramienta de linea de comandos (CLI) para sintesis de voz en CPU. La herramienta actua como cliente de inferencia para el modelo `Edge0/Audio8-TTS-Realistic-Air`, que no se incluye en este repositorio: el comando `tts-engine fetch` lo descarga desde su propio espacio de Hugging Face. El propietario del repositorio es el usuario Dhruv2mars y se distribuye bajo licencia Apache 2.0.
 
-El repositorio lo publica el usuario Dhruv2mars bajo licencia Apache 2.0 y está etiquetado con `text-to-speech` y `cli`, con pipeline declarado text-to-speech. El tamaño del repositorio es de 0,0 GB, lo que confirma que solo contiene los binarios y el instalador, no pesos de modelo. No se declaran idiomas soportados ni se proporcionan especificaciones de arquitectura, parámetros o contexto.
+El interes de este repositorio es de tipo practico para despliegue: permite instalar un motor TTS ejecutable en CPU mediante un script `install.sh` y un binario, sin necesidad de compilar dependencias ni de disponer de GPU. El tamano total del repositorio es de aproximadamente 0,1 GB, coherente con binarios y scripts de instalacion, no con pesos de red neuronal.
 
-Su relevancia es limitada como objeto de evaluación de modelos: resulta útil para quien quiera desplegar el CLI de TTS en CPU sin compilar desde el código fuente, pero no aporta información técnica sobre el modelo subyacente de síntesis de voz. Cualquier evaluación de calidad, latencia o cobertura lingüística debe hacerse sobre el modelo referenciado (Audio8-TTS-Realistic-Air), no sobre este repositorio.
+Al no contener pesos ni model card tecnica del modelo subyacente, la mayor parte de los parametros de arquitectura, entrenamiento y rendimiento no estan disponibles en la informacion proporcionada y deben consultarse en el repositorio del modelo referenciado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene binarios de un CLI, no pesos de modelo) |
+| Arquitectura | no disponible (el repositorio contiene binarios de una CLI, no pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio aloja binarios ejecutables; los pesos se descargan aparte mediante `tts-engine fetch`) |
+| Formato de pesos | no aplica (binarios ejecutables y script de instalacion; los pesos se descargan desde `Edge0/Audio8-TTS-Realistic-Air`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo de síntesis de voz subyacente (Edge0/Audio8-TTS-Realistic-Air). El repositorio `Dhruv2mars/tts-engine` únicamente distribuye binarios precompilados de una herramienta de línea de comandos para ejecutar TTS en CPU, copiados desde la release v0.1.0 del repositorio de GitHub del autor.
+El repositorio no documenta arquitectura de red neuronal ni proceso de entrenamiento, ya que su contenido son binarios precompilados de la herramienta `tts-engine` v0.3.3, copiados desde la release de GitHub del proyecto. La CLI funciona como envoltorio de inferencia en CPU para el modelo `Edge0/Audio8-TTS-Realistic-Air`, que se descarga aparte mediante el subcomando `tts-engine fetch`.
 
-No se han publicado datos sobre el corpus de entrenamiento, el número de tokens o horas de audio, ni sobre posibles fases de ajuste (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal. Toda esta información, si existe, correspondería a la model card del modelo Audio8-TTS-Realistic-Air, que no forma parte de la información proporcionada.
+No se dispone de informacion sobre el tipo de arquitectura del modelo TTS subyacente (por ejemplo, si es un modelo basado en difusion, autoregresivo, VITS o similar), ni sobre el numero de tokens o horas de audio empleados en su entrenamiento, ni sobre si se aplicaron tecnicas de ajuste fino o preferencia. Toda esa informacion deberia consultarse en la model card del repositorio `Edge0/Audio8-TTS-Realistic-Air`.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a través de una interfaz de línea de comandos, según la etiqueta `text-to-speech` y el pipeline declarado.
-- Ejecución en CPU, según la descripción de la model card ("CPU text-to-speech CLI").
-- Instalación mediante script (`install.sh`) y descarga del modelo con el subcomando `tts-engine fetch`.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas o visión.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- No se documentan capacidades especiales como modo thinking, audio de entrada o clonación de voz.
+- Sintesis de voz (text-to-speech) a partir de texto de entrada, mediante el modelo referenciado `Edge0/Audio8-TTS-Realistic-Air`.
+- Ejecucion en CPU sin requerir GPU, segun la descripcion de la CLI.
+- Interfaz de linea de comandos con subcomandos, incluido `tts-engine fetch` para descargar el modelo.
+- Instalacion mediante script remoto (`install.sh`) y binarios precompilados.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no aplica (herramienta TTS).
+- Capacidades multilingues: no disponible (el campo de idiomas figura como no disponible).
+- Capacidades especiales (modo thinking, vision, audio de entrada): no disponible.
 
 ## Casos de uso
 
-- Lectura de artículos o documentación en local: el CLI permite convertir texto a audio en CPU sin GPU, útil en entornos de escritorio o servidores sin acelerador.
-- Accesibilidad: generación de audio para personas con discapacidad visual a partir de texto plano, ejecutando el binario en la propia máquina del usuario.
-- Integración en scripts de shell: al ser un CLI, puede encadenarse en pipelines de Unix para narrar logs, resúmenes o notificaciones de sistema.
-- Pruebas de integración de TTS en CI: dado que corre en CPU y se instala con un script, puede incorporarse a flujos de test que verifiquen la generación de audio sin depender de servicios en la nube.
-- Prototipado rápido de interfaces de voz: permite validar la experiencia de usuario con audio sintetizado antes de invertir en infraestructura GPU o en servicios comerciales.
-- Despliegue en entornos con restricciones de red o privacidad: al descargar el modelo una sola vez con `fetch`, el procesamiento posterior puede realizarse de forma local, sin enviar texto a terceros.
-- Generación de audiolibros o podcasts de baja escala: para volúmenes pequeños, la ejecución en CPU evita el coste de GPU, aunque el throughput no está documentado.
+- Sintesis de voz local en entornos sin GPU: la CLI esta disenada para inferencia en CPU, por lo que resulta adecuada para servidores modestos, portatiles o entornos de desarrollo donde no se dispone de acelerador grafico.
+- Generacion de audiolibros o narraciones por lotes: al ejecutarse desde linea de comandos, puede integrarse en scripts que recorran ficheros de texto y generen audio de forma automatizada.
+- Prototipado rapido de asistentes de voz: permite obtener audio sintetizado en local para pruebas de UX o demos sin depender de APIs en la nube.
+- Accesibilidad: conversion de texto a voz para lectura de contenidos en aplicaciones o documentos, ejecutandose en la propia maquina del usuario.
+- Integracion en pipelines de CI o entornos aislados: al ser un binario con licencia Apache 2.0 y sin dependencia de servicios externos tras la descarga del modelo, puede incluirse en contenedores o entornos reproducibles.
+- Evaluacion comparativa de motores TTS: la CLI facilita generar muestras de audio con un modelo concreto (`Edge0/Audio8-TTS-Realistic-Air`) para comparar calidad subjetiva frente a otras alternativas.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; la herramienta está descrita como CLI para CPU, por lo que no requiere GPU.
-- GPU recomendadas: no aplica según la documentación; no se menciona aceleración por GPU.
-- ¿Cabe en GPU de consumo? No aplica: el diseño declarado es de ejecución en CPU.
-- Opciones de despliegue: binarios precompilados distribuidos mediante `install.sh` y descarga del modelo con `tts-engine fetch`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no aplica para la CLI, que segun la model card se ejecuta en CPU. La VRAM o RAM necesaria para el modelo subyacente `Edge0/Audio8-TTS-Realistic-Air` no esta disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible; la herramienta esta orientada a CPU.
+- Compatibilidad con GPU de consumo: no aplica segun la descripcion (inferencia en CPU).
+- Opciones de despliegue: instalacion mediante `install.sh` y ejecucion del binario `tts-engine`; descarga del modelo con `tts-engine fetch`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un motor TTS).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Ejecución | Licencia | Disponibilidad |
+| Herramienta / modelo | Tipo | Ejecucion | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Dhruv2mars/tts-engine | CLI de TTS (binarios) | CPU | Apache 2.0 | Hugging Face y GitHub |
-| Edge0/Audio8-TTS-Realistic-Air | Modelo TTS subyacente | no disponible | no disponible | Hugging Face |
-| Alternativas de TTS open source (p. ej. Piper, Coqui TTS) | no disponible en la información proporcionada | no disponible | no disponible | no disponible |
+| `Dhruv2mars/tts-engine` (CLI) | Herramienta CLI para TTS | CPU | Apache 2.0 | Hugging Face y GitHub releases |
+| `Edge0/Audio8-TTS-Realistic-Air` | Modelo TTS subyacente | no disponible | no disponible | Hugging Face |
+| Otras CLI TTS (p. ej. Piper, Coqui TTS) | Herramientas TTS | CPU/GPU | variables | Repositorios publicos |
 
-No se dispone de datos de parámetros, contexto ni rendimiento para establecer una comparación cuantitativa con alternativas. La comparación con Piper o Coqui TTS se incluye solo como referencia de categoría y no debe interpretarse como una evaluación basada en datos verificados en esta ficha.
+No se dispone de datos suficientes para una comparativa cuantitativa de parametros, contexto o rendimiento frente a alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene el modelo: quien lo descargue obtiene binarios, no pesos; el modelo se obtiene por separado con `tts-engine fetch`.
-- No se declaran idiomas soportados, por lo que no puede asumirse cobertura multilingüe.
-- No hay información sobre sesgos, calidad de la voz, naturalidad o prosodia del modelo subyacente.
-- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto, pero no se documenta la fidelidad de la pronunciación ni el manejo de texto ambiguo.
-- La licencia Apache 2.0 del repositorio cubre los binarios; la licencia del modelo Audio8-TTS-Realistic-Air no se especifica en la información disponible y debe verificarse antes de un uso comercial.
-- El proyecto está en versión v0.1.0, con 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una madurez y un mantenimiento inciertos.
-- El script de instalación se ejecuta mediante `curl | sh`, práctica que conviene revisar antes de usar en producción.
-- No se documentan garantías de latencia ni de throughput, lo que dificulta planificar despliegues con requisitos de tiempo real.
+- El repositorio no contiene el modelo: sin ejecutar `tts-engine fetch` no hay pesos disponibles, por lo que no puede usarse como modelo autonomo en plataformas que esperen pesos en formato safetensors o GGUF.
+- No se documentan los idiomas soportados por el modelo subyacente; el campo de idiomas figura como no disponible.
+- No hay informacion sobre sesgos, calidad de la voz, latencia ni riesgo de artefactos en la sintesis.
+- La licencia Apache 2.0 del repositorio cubre los binarios y scripts; las condiciones del modelo descargado (`Edge0/Audio8-TTS-Realistic-Air`) deben verificarse por separado antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia (2026-12-06), lo que sugiere un proyecto muy reciente y sin validacion comunitaria.
+- La instalacion via `curl | sh` implica ejecutar codigo remoto; conviene revisar el script antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Dhruv2mars/tts-engine
-- Modelo referenciado: https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air
-- Release en GitHub: https://github.com/Dhruv2mars/tts-engine/releases/tag/v0.1.0
-- Página del proyecto citada en la model card: https://entire.com/et/dhruv2mars/tts-engine
+- Modelo subyacente: https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air
+- Release de GitHub v0.3.3: https://github.com/Dhruv2mars/tts-engine/releases/tag/v0.3.3
+- Enlace citado en la model card (proyecto): https://entire.com/et/dhruv2mars/tts-engine

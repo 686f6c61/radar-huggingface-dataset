@@ -2,90 +2,90 @@
 
 ## Resumen
 
-CJK Live Translator es un repositorio publicado en Hugging Face por el usuario SakuraAngelbap que no contiene un modelo de lenguaje en el sentido habitual, sino el paquete de distribucion de una aplicacion de traduccion en tiempo real para chino (tradicional y simplificado), japones y coreano. El proyecto se materializa en dos artefactos: una APK para Android 10 o superior (arquitectura arm64-v8a, sin necesidad de root) y un ejecutable unico autocontenido para Windows 10/11 x64, ademas de una variante ligera que requiere .NET 8 instalado en el sistema.
+`SakuraAngelbap/cjk-live-translator` es un repositorio de Hugging Face que distribuye una aplicación de traducción en tiempo real de audio, vídeo e imagen para las combinaciones de chino (tradicional y simplificado), japonés y coreano. El autor, SakuraAngelbap, publica el proyecto en version 3.0.0 con dos artefactos principales: un APK de Android (Android 10 a 16, API 29 a 36, arquitectura arm64-v8a) y un ejecutable único para Windows 10/11 x64, además de una variante comprimida que requiere .NET 8 de escritorio.
 
-La aplicacion resuelve tres problemas concretos de traduccion multimedia: generar subtitulos en tiempo real a partir del audio reproducido por otros programas (captura de audio del sistema mediante AudioPlaybackCapture en Android y WASAPI Loopback en Windows), extraer y traducir subtitulos incrustados en la imagen mediante OCR (ML Kit en Android, PP-OCRv5 en Windows) y traducir imagenes o capturas de pantalla con superposicion del resultado. El reconocimiento de voz se delega en SenseVoice con deteccion de actividad de voz Silero VAD, mientras que la traduccion combina ML Kit offline, OpenCC para la conversion entre chino simplificado y tradicional con vocabulario especifico de Taiwan, y Gemini como motor opcional de apoyo.
+El repositorio no contiene un modelo de pesos propio, sino un paquete de distribución que integra varios modelos de terceros y motores de inferencia locales. En concreto, el README describe el uso de `llama.cpp` como motor de inferencia offline y permite descargar distintos modelos de traducción: `Hy-MT3-1.8B` (1,28 GB, licencia Apache 2.0), `HY-MT1.5-1.8B` (1,08 GB) y `Qwen2.5-0.5B-Instruct` (468 MB). El objetivo declarado es ofrecer traducción 100 % local sin claves de API, sin VPN y sin dependencia de servicios en la nube restringidos por región.
 
-El repositorio ocupa aproximadamente 0,1 GB y no declara pipeline, licencia ni idiomas en sus metadatos de Hugging Face. Se trata, por tanto, de una publicacion de binarios y no de pesos de red neuronal: el valor tecnico esta en la orquestacion de componentes de terceros (SenseVoice, Silero VAD, PP-OCRv5, ML Kit, OpenCC) dentro de una herramienta de escritorio y movil lista para usar.
+La relevancia del proyecto reside en su enfoque de despliegue en el dispositivo (on-device) para dispositivos móviles y equipos de sobremesa con recursos limitados, combinando reconocimiento automático de voz (ASR), reconocimiento óptico de caracteres (OCR), traducción neuronal y conversión de variantes regionales del chino (OpenCC) en una única aplicación. El tamaño del repositorio es de 0,6 GB y no consta información sobre licencia, idiomas ni pipeline en los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal unico; aplicacion que integra SenseVoice (reconocimiento de voz), Silero VAD, ML Kit OCR y traduccion (Android) o PP-OCRv5 (Windows), OpenCC y motores de traduccion externos |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | No disponible (el repositorio distribuye artefactos de aplicación, no un modelo propio; integra modelos de terceros ejecutados con llama.cpp) |
+| Parametros totales | No disponible para el repositorio en si; los modelos integrados van de 0,5 B a 1,8 B de parametros |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el README menciona una memoria de contexto de 3 frases para la traduccion) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Chino tradicional (con terminologia de Taiwan), chino simplificado, japones y coreano, con deteccion automatica |
-| Licencia | No disponible |
-| Formato de pesos | No disponible; el repositorio distribuye APK (Android arm64-v8a), EXE autocontenido (Windows x64) y ZIP ligero para .NET 8 |
+| Idiomas soportados | Chino tradicional (incluido uso de Taiwan), chino simplificado, japones, coreano; OCR multilingue con PP-OCRv6 Small que anade ingles |
+| Licencia | No disponible en los metadatos del repositorio; el modelo integrado Hy-MT3-1.8B se declara Apache 2.0 |
+| Formato de pesos | No disponible (los modelos se descargan como archivos de 468 MB a 1,28 GB compatibles con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni publica pesos propios. Su arquitectura es la de una aplicacion cliente que encadena varios componentes especializados. En la captura de audio, Android emplea `AudioPlaybackCapture` (disponible desde Android 10) para interceptar el audio de reproduccion sin grabar microfono, con filtrado por UID de aplicacion mediante `addMatchingUid`; Windows utiliza WASAPI Loopback sobre las sesiones de audio del sistema. Sobre esa senal se aplica Silero VAD para segmentar el habla y SenseVoice para el reconocimiento automatico, con un modelo descargable de aproximadamente 239 MB que admite reanudacion de descargas.
+El repositorio no publica arquitectura ni proceso de entrenamiento propios. La arquitectura efectiva es la de una aplicación cliente que orquesta varios componentes: un motor de inferencia `llama.cpp` para los modelos de traducción, un motor de ASR basado en `sherpa-onnx v2.0.4` con el modelo `Fun-ASR-Nano-2512` (aproximadamente 251 MB, con una precisión declarada del 93 % en entornos de campo lejano y ruidoso) y un detector de actividad de voz `TEN-VAD` (332 KB). Para OCR, la versión móvil usa Google ML Kit offline (chino tradicional y simplificado, japonés y coreano) y la versión de escritorio usa `PP-OCRv6 Small` (aproximadamente 31 MB), un modelo unificado multilingüe.
 
-Para el texto en pantalla, Android usa ML Kit OCR offline con modelos de chino, japones y coreano embebidos en la APK, mientras que Windows emplea PP-OCRv5 con un modelo de unos 24 MB. La traduccion se resuelve con ML Kit Translate offline en Android y con un motor gratuito en linea en Windows, complementados por OpenCC (biblioteca `s2twp`/`tw2sp` en Android y `OpenccNetLib` en Windows) para la conversion entre variantes del chino con lexico de Taiwan. Gemini actua como motor opcional de traduccion asistida, con retroceso automatico ante errores 429. No se documentan datos de entrenamiento, ajuste fino ni tecnicas de alineacion, porque el proyecto no entrena modelos.
+La innovación técnica destacada en el README es la combinación de dos etapas de traducción: durante el habla, ML Kit offline (aproximadamente 30 MB) genera texto de forma inmediata; al completarse la frase o al traducir una imagen, el modelo local `Hy-MT3-1.8B` realiza la traducción refinada incorporando una memoria de contexto de tres frases. También se integra OpenCC para la conversión instantánea entre chino simplificado y chino tradicional de Taiwan (por ejemplo, `视频` a `影片`, `软件` a `軟體`, `网络` a `網路`). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en los modelos subyacentes.
 
 ## Capacidades
 
-- Generacion de subtitulos en tiempo real a partir del audio del sistema, sin usar el microfono, en Android 10+ y Windows 10/11.
-- Captura restringida a una aplicacion concreta mediante seleccion por nombre o busqueda en una lista de programas.
-- Reconocimiento de voz offline con SenseVoice y segmentacion por Silero VAD.
-- OCR de subtitulos incrustados en video, con seleccion de region rectangular y soporte de texto vertical y horizontal.
-- Traduccion de imagenes, capturas de pantalla y contenido compartido desde otras aplicaciones.
-- Conversion entre chino simplificado y tradicional con terminologia de Taiwan (por ejemplo, 视频 a 影片, 软件 a 軟體).
-- Subtitulos bilingues con tres tipografias, control de tamano, color de fondo y modo de clic a traves (click-through).
-- Exportacion de transcripciones a TXT y SRT, en version bilingue o solo traduccion.
-- Atajos globales en Windows: `Ctrl+Alt+Z` para activar o desactivar subtitulos y `Ctrl+Alt+X` para seleccionar una region y traducirla.
-- Modos de sincronizacion de subtitulos: estable, maxima velocidad y final.
-- Historial de las ultimas 30 entradas en la version movil, con posibilidad de compartir directamente.
+- Traducción en tiempo real de audio y vídeo entre chino (tradicional y simplificado), japonés y coreano.
+- Traducción de imágenes mediante OCR offline.
+- Reconocimiento automático de voz (ASR) offline con `sherpa-onnx` y `Fun-ASR-Nano-2512`, orientado a entornos ruidosos y con música de fondo.
+- Detección de actividad de voz (VAD) con `TEN-VAD` para segmentación precisa en entornos ruidosos.
+- Conversión instantánea entre chino simplificado y chino tradicional de Taiwan mediante OpenCC.
+- Traducción refinada con memoria de contexto de tres frases usando `Hy-MT3-1.8B`.
+- Modo de traducción rápida con ML Kit durante el habla y refinado posterior con el modelo local.
+- Funcionamiento 100 % offline sin claves de API ni VPN.
+- Soporte de Android 10 a 16 (API 29 a 36, arm64-v8a con compatibilidad de páginas de 16 KB) y Windows 10/11 x64.
+- No se documentan capacidades de tool calling, function calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Visionado de contenido en streaming en chino, japones o coreano: la captura de audio del sistema permite generar subtitulos superpuestos mientras se reproduce el video en otra aplicacion, sin depender de pistas de subtitulos oficiales.
-- Traduccion de videojuegos con texto en pantalla: el OCR por region seleccionada y la superposicion del resultado permiten leer dialogos o menus en tiempo real, util en titulos sin localizacion al castellano.
-- Lectura de manga y comics digitales: la funcion de seleccion de region en Windows (`Ctrl+Alt+X`) traduce bocadillos directamente sobre la imagen y permite guardar el resultado como PNG.
-- Atencion en entornos multilingues: la exportacion a SRT y TXT facilita generar transcripciones bilingues de reuniones o material audiovisual para su revision posterior.
-- Accesibilidad para personas sordas o con dificultades auditivas: los subtitulos en directo sobre cualquier aplicacion amplian el acceso a contenido que carece de subtitulacion.
-- Estudio de idiomas: el modo bilingue y la conservacion del texto original junto a la traduccion permiten comparar estructuras en chino, japones o coreano.
-- Documentacion de soporte tecnico: la captura de pantalla traducida agiliza la interpretacion de interfaces o mensajes de error en sistemas configurados en idiomas CJK.
+- Subtitulado en directo de vídeo en japonés, coreano o chino: la aplicación captura el audio, lo transcribe con `Fun-ASR-Nano-2512` y lo traduce con `Hy-MT3-1.8B`, lo que permite ver subtítulos en tiempo real sin conexión a internet durante viajes o en entornos con restricciones de red.
+- Traducción de conversaciones presenciales en viajes: el modo de dos etapas (ML Kit para respuesta inmediata y el modelo local para el refinado) reduce la latencia percibida en diálogos cara a cara entre hablantes de chino, japonés y coreano.
+- Traducción de menús, carteles y documentos impresos: el OCR offline (ML Kit en móvil, PP-OCRv6 Small en escritorio) extrae el texto y el modelo de traducción lo convierte, con tolerancia declarada a errores de OCR en imágenes.
+- Accesibilidad para personas con discapacidad auditiva: la transcripción y traducción de audio a texto en tiempo real permite seguir contenido audiovisual en otro idioma sin depender de servicios en la nube.
+- Uso en entornos con requisitos de privacidad o redes aisladas: al no requerir claves de API ni conexión, es adecuado para instituciones que no pueden enviar audio o imágenes a servicios externos.
+- Integración en flujos de trabajo de escritorio en Windows: el ejecutable único con `llama.cpp` CPU permite desplegar traducción local en equipos sin GPU dedicada, por ejemplo en puestos de atención al público o en estaciones de trabajo ofimáticas.
+- Procesamiento de vídeo grabado: la misma tubería de ASR más traducción puede aplicarse a grabaciones para generar subtítulos traducidos sin subir el material a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de calidad de traduccion, tasas de error de reconocimiento de voz ni metricas de latencia.
+No se han publicado resultados de benchmarks en la informacion disponible. El README menciona que `Hy-MT3-1.8B` supera a varias API comerciales en pruebas propias y que `Fun-ASR-Nano-2512` alcanza una precisión del 93 % en entornos de campo lejano y ruidoso, pero no se aportan cifras de benchmarks estandarizados (MMLU, HumanEval, GSM8K, BLEU, COMET u otros).
 
 ## Requisitos de hardware
 
-- Android: version 10 o superior, arquitectura arm64-v8a. La APK es una compilacion reducida; se requiere espacio adicional para el modelo de voz de unos 239 MB.
-- Windows: Windows 10 u 11 en x64. La version completa es un ejecutable autocontenido; la version ligera (ZIP de 14 MB) requiere .NET 8 Desktop Runtime instalado.
-- Almacenamiento: aproximadamente 0,1 GB para el repositorio; en Windows, los modelos descargados (unos 239 MB de voz y 24 MB de OCR) se guardan en la carpeta `models/` junto al ejecutable.
-- GPU: no se especifica requisito de GPU; el procesamiento descrito es de CPU, con OCR y reconocimiento de voz ejecutados localmente.
-- Despliegue: no aplica servidor de inferencia (vLLM, TGI, llama.cpp); la distribucion es mediante APK y EXE.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Los modelos integrados ocupan entre 468 MB (`Qwen2.5-0.5B-Instruct`), 1,08 GB (`HY-MT1.5-1.8B`) y 1,28 GB (`Hy-MT3-1.8B`) en disco; el README indica que la versión de Windows usa el motor CPU de `llama.cpp`.
+- GPU recomendadas: no disponibles. El despliegue documentado es en CPU (Windows) y en dispositivo móvil Android (arm64-v8a).
+- Cabe en GPU de consumo: no se documenta; el enfoque declarado es la ejecución en CPU y en móvil.
+- Opciones de despliegue: aplicación Android (APK) y ejecutable Windows x64; el motor de inferencia subyacente es `llama.cpp`. No se documentan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. El README describe una estrategia de dos etapas (ML Kit inmediato y refinado posterior con el modelo local) para reducir la latencia percibida, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Herramienta | Tipo | Idiomas | Modo offline | Licencia | Distribucion |
-|---|---|---|---|---|---|
-| CJK Live Translator | Aplicacion de escritorio y movil con captura de audio, OCR y traduccion | Chino tradicional y simplificado, japones, coreano | Parcial (voz y OCR offline; traduccion segun motor) | No disponible | APK y EXE |
-| Herramientas de subtitulado en tiempo real basadas en Whisper | Aplicacion o biblioteca con ASR | Multiples, incluidos CJK | Si, con modelos locales | Variable segun implementacion | Scripts, paquetes o apps |
-| Traductores de pantalla con OCR (por ejemplo, utilidades de traduccion de manga) | Aplicacion de escritorio | Segun motor de traduccion | Depende del motor | Variable | Ejecutables o plugins |
+No disponible. El repositorio no es un modelo comparable a otros modelos de traducción, sino un paquete de aplicación que integra modelos de terceros. Como referencia de los modelos incluidos:
 
-La comparacion directa con modelos de lenguaje no resulta aplicable, ya que el repositorio no publica pesos. Frente a soluciones basadas en Whisper, este proyecto apuesta por SenseVoice para el reconocimiento y por la captura de audio del sistema en lugar del microfono, lo que reduce la friccion en el caso de contenido reproducido. La ausencia de licencia declarada impide evaluar su idoneidad frente a alternativas con licencias permisivas.
+| Modelo integrado | Parametros | Tamano en disco | Licencia | Contexto |
+|---|---|---|---|---|
+| Hy-MT3-1.8B | 1,8 B | 1,28 GB | Apache 2.0 | No disponible |
+| HY-MT1.5-1.8B | 1,8 B | 1,08 GB | No disponible | No disponible |
+| Qwen2.5-0.5B-Instruct | 0,5 B | 468 MB | No disponible | No disponible |
+
+No se dispone de datos comparativos de rendimiento frente a alternativas como NLLB, M2M-100 o los modelos de traducción de la familia Qwen.
 
 ## Limitaciones y advertencias
 
-- El repositorio no declara licencia, lo que impide determinar si el uso comercial, la redistribucion o la modificacion estan permitidos.
-- No se publican pesos de modelos ni codigo fuente completo en la model card; el repositorio contiene binarios y el contenido de la model card se limita a instrucciones de uso y compilacion.
-- La captura de audio depende de APIs del sistema (AudioPlaybackCapture en Android 10+ y WASAPI Loopback en Windows); aplicaciones que bloqueen la captura o protejan el contenido pueden no ser compatibles.
-- La calidad de la traduccion depende del motor subyacente: ML Kit offline en Android y un servicio en linea en Windows, con Gemini como opcion sujeta a cuotas y a errores 429.
-- El OCR y el reconocimiento de voz pueden fallar con tipografias decorativas, texto muy pequeno, ruido de fondo o audio con musica intensa.
-- El soporte linguistico se limita a chino, japones y coreano; no se documentan otros idiomas de origen o destino.
-- Al tratarse de una aplicacion que captura pantalla y audio del sistema, conviene revisar los permisos concedidos y las implicaciones de privacidad antes de usarla en entornos corporativos.
-- No hay datos publicados sobre sesgos, tasas de alucinacion o robustez en dominios especializados.
+- El repositorio no declara licencia en los metadatos de Hugging Face; antes de un uso comercial es necesario verificar la licencia de la aplicación y de cada modelo integrado (el README solo indica Apache 2.0 para `Hy-MT3-1.8B`).
+- No se documentan sesgos conocidos ni evaluación de calidad de traducción con métricas estandarizadas; las afirmaciones de superioridad frente a API comerciales son declaraciones del autor sin datos verificables.
+- El alcance lingüístico se limita a chino (tradicional y simplificado), japonés y coreano, con inglés solo en el OCR de escritorio; no hay soporte documentado para otras lenguas.
+- La memoria de contexto se limita a tres frases, lo que puede degradar la coherencia en discursos largos o con referencias lejanas.
+- El reconocimiento de voz y el OCR dependen de modelos auxiliares (Fun-ASR-Nano-2512, TEN-VAD, ML Kit, PP-OCRv6 Small) cuyas licencias y condiciones de uso no se detallan en la información disponible.
+- La ejecución en CPU con `llama.cpp` implica latencias mayores que en GPU; no se aportan cifras de rendimiento para validar la experiencia en tiempo real.
+- El proyecto se distribuye como binarios (APK y EXE) sin código fuente visible en la información proporcionada, lo que dificulta la auditoría de seguridad y privacidad.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de mantenimiento ni comunidad que permita evaluar su fiabilidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SakuraAngelbap/cjk-live-translator
-- No se han encontrado en la busqueda web enlaces adicionales a papers, blogs, repositorios o demos asociados a este proyecto.
+- Hugging Face: https://huggingface.co/SakuraAngelbap/cjk-live-translator
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

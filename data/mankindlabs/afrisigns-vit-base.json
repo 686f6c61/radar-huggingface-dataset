@@ -5,7 +5,7 @@
   "author": "mankindlabs",
   "url": "https://huggingface.co/mankindlabs/AfriSigns-ViT-Base",
   "created_at": "2026-12-13T15:20:27.000Z",
-  "updated_at": "2026-12-13T15:27:51.000Z",
+  "updated_at": "2026-12-16T14:02:00.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": 85882477,
   "parameters_human": "85.9M",

@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Sim XR · FLUX 3 Action DROID para picking y placing simulado es una política de robot aprendida (fine-tune) del modelo base black-forest-labs/flux-3-action-droid, desarrollada por simxrtech como entrada para la competición RC10 de Sim XR. El modelo resuelve el problema de generar acciones de robot a partir de una instrucción en lenguaje natural, dos vistas de cámara externas, una vista de muñeca y el estado del robot, en el entorno simulado MolmoSpaces.
+`simxrtech/flux-3-action-droid-molmospaces-pick-place-200` es un checkpoint de política robótica (visión-lenguaje-acción) publicado por Sim XR, obtenido al afinar durante 20.000 pasos de entrenamiento la política DROID de Black Forest Labs (`black-forest-labs/flux-3-action-droid`) sobre 200 demostraciones exitosas generadas por un planificador en el simulador MolmoSpaces (142 recogidas y 58 secuencias de recoger y colocar). El modelo consume una instrucción en lenguaje natural, vistas de cámara de muñeca y dos cámaras externas, y el estado del robot, y produce objetivos de acción de 8 dimensiones a 15 Hz.
 
-Se entrenó durante 20.000 pasos sobre 200 demostraciones exitosas del planificador, compuestas por 142 picks y 58 secuencias pick-and-place. La exportación utiliza un único paso de denoising, cuantización FP8R y 32 objetivos de acción de 8 dimensiones a 15 Hz, lo que reduce el coste de inferencia y permite ejecutar prefijos más cortos antes de volver a observar la escena.
+Es relevante porque forma parte de la entrada de Sim XR en la competición Physical AI 2026 (tablero `competition.sim_stage_2_v5`) y porque demuestra un flujo completo de ajuste fino de una política de acción basada en un modelo generativo de vídeo (FLUX 3 Action) en un simulador, con exportación cuantizada en FP8R y un único paso de denoising. El repositorio ocupa 7,1 GB y se distribuye en formato safetensors bajo la licencia comunitaria de FLUX (FLUX Kommunity License v1.0), no bajo una licencia permisiva de código abierto.
 
-Su relevancia radica en que es un ejemplo reciente de política robótica basada en un modelo generativo de gran tamaño (repo de 7,1 GB) aplicada a manipulación pick-and-place en simulación, con licencia FLUX Kommunity v1.0 y resultados publicados en un tablero de competición.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Política de robot basada en FLUX 3 Action (modelo generativo de difusión/flow con encoder de vídeo y texto); detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8R (en la exportación); otros no disponibles |
-| Idiomas soportados | no disponible (las instrucciones se aportan en lenguaje natural, pero no se especifican idiomas) |
-| Licencia | flux-kommunity-license (FLUX Kommunity License v1.0) |
-| Formato de pesos | safetensors (repo de 7,1 GB, con manifest.json y configuración) |
+| Arquitectura | Política de acción derivada de FLUX 3 Action (modelo generativo de vídeo/acción); detalles internos de bloques no disponibles |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (no aplica en el sentido de ventana de texto; la política recibe instrucción, vistas de cámara y estado del robot) |
+| Tipos de cuantización | FP8R (cuantización usada en la configuración exportada) |
+| Idiomas soportados | No disponible (la instrucción es en lenguaje natural, pero no se declaran idiomas soportados) |
+| Licencia | FLUX Kommunity License v1.0 (`license: other`, `license_name: flux-kommunity-license`) |
+| Formato de pesos | safetensors (repo de 7,1 GB) |
+| Pasos de denoising | 1 |
+| Objetivos de acción | 32 objetivos de 8 dimensiones a 15 Hz |
+| Modelo base | `black-forest-labs/flux-3-action-droid` |
+| Pipeline | `robotics` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del DROID policy de Black Forest Labs (black-forest-labs/flux-3-action-droid), que a su vez se apoya en la familia FLUX 3 Action. La política consume una instrucción en lenguaje natural, dos vistas de cámara externas, una vista de cámara de muñeca y el estado del robot, y produce acciones de robot. La exportación emplea un único paso de denoising y 32 objetivos de acción de 8 dimensiones a 15 Hz, con cuantización FP8R; el controlador puede ejecutar un prefijo más corto de la acción antes de volver a observar la escena.
+El modelo es un ajuste fino de la política DROID de Black Forest Labs, que a su vez se apoya en la familia FLUX 3 Action. La política toma como entrada una instrucción en lenguaje, tres vistas de cámara (muñeca y dos externas) y el estado del robot, y genera una secuencia de 32 objetivos de acción de 8 dimensiones a 15 Hz mediante un único paso de denoising, lo que reduce el coste de inferencia frente a políticas de difusión con múltiples pasos. La configuración exportada aplica cuantización FP8R y el controlador puede ejecutar solo un prefijo más corto de la secuencia antes de volver a observar la escena.
 
-El entrenamiento consistió en 20.000 pasos sobre 200 demostraciones exitosas del planificador en MolmoSpaces (142 picks y 58 secuencias pick-and-place). No se especifican en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Existe un experimento separado de fine-tuning con una taza roja que usó demostraciones adicionales, pero esos pesos experimentales no forman parte de esta exportación. El código de carga requiere el código de FLUX Action y las dependencias del encoder, además del VAE de vídeo y el encoder de texto de FLUX 3 Action Base, que deben adquirirse por separado para inferencia offline.
+El entrenamiento consistió en 20.000 pasos sobre 200 demostraciones exitosas de un planificador en MolmoSpaces: 142 recogidas y 58 secuencias de recoger y colocar. No se detalla el número de tokens, la composición completa del dataset ni si hubo RLHF o DPO. El autor indica explícitamente que no se validó el checkpoint en hardware real y que el experimento separado de ajuste fino con una taza roja usó demostraciones adicionales cuyos pesos no forman parte de esta exportación. El repositorio contiene únicamente pesos y configuración; el estado del optimizador, las demostraciones y la capa de enrutado en Python se distribuyen por separado.
 
 ## Capacidades
 
-- Generación de acciones de robot para manipulación pick-and-place a partir de instrucciones en lenguaje natural.
-- Condicionamiento multimodal: instrucción textual, dos vistas de cámara externas, vista de cámara de muñeca y estado del robot.
-- Ejecución de trayectorias de acción a 15 Hz con 32 objetivos de 8 dimensiones.
-- Control con reobservación: el controlador puede ejecutar un prefijo más corto antes de volver a observar la escena.
-- Inferencia con un único paso de denoising y cuantización FP8R.
-- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo de razonamiento (thinking).
+- Generación de secuencias de acción robótica a partir de instrucciones en lenguaje natural, vistas de cámara y estado del robot.
+- Control de manipulación del tipo recoger y colocar en el simulador MolmoSpaces.
+- Ejecución de prefijos de acción más cortos que la secuencia completa, con reobservación de la escena entre ejecuciones.
+- Inferencia en un solo paso de denoising con cuantización FP8R.
+- Integración con el código de FLUX Action y sus dependencias de encoder (VAE de vídeo y encoder de texto de FLUX 3 Action Base).
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni multilingüismo más allá del uso de instrucciones en lenguaje natural.
 
 ## Casos de uso
 
-- Manipulación pick-and-place en simulación: el modelo genera acciones de agarre y colocación a partir de instrucciones y observaciones de cámara en MolmoSpaces, adecuado para evaluar políticas antes de transferir a hardware.
-- Investigación en robot learning: sirve como punto de partida para fine-tuning con demostraciones propias, dado que el autor documenta el proceso de entrenamiento sobre 200 demostraciones y 20.000 pasos.
-- Benchmarking de políticas robóticas: permite reproducir la evaluación en el tablero público de simulación de la competición RC10 de Sim XR y comparar con otras entradas.
-- Generación de datos sintéticos de manipulación: al ejecutarse en simulación a 15 Hz con reobservación, puede usarse para rodar episodios y recopilar trayectorias.
-- Prototipado de controladores híbridos: el autor combinó esta política con controladores Python basados en cámara en un sistema híbrido, lo que sirve de referencia para diseñar arquitecturas de enrutamiento por tarea.
-- Evaluación de cuantización FP8R en políticas generativas: el checkpoint exportado con un paso de denoising y FP8R permite estudiar el impacto de la compresión en el rendimiento de la política.
-- Docencia y divulgación en IA física: el repositorio incluye código de controlador y un vídeo del experimento, útil para explicar el flujo completo de entrenamiento y despliegue en simulación.
+- Investigación en aprendizaje robótico en simulación: usar el checkpoint como política base para reproducir el flujo de ajuste fino sobre demostraciones de un planificador en MolmoSpaces y comparar variantes de cuantización o pasos de denoising.
+- Evaluación en tableros de competición: desplegar la política en el entorno `competition.sim_stage_2_v5` para medir su puntuación en tareas de recogida y colocación con crédito parcial.
+- Generación de datos sintéticos de manipulación: ejecutar la política en el simulador para producir trayectorias etiquetadas que alimenten otros entrenamientos o validaciones.
+- Prototipado de controladores híbridos: combinar esta política con controladores en Python basados en cámara para tareas concretas, como hizo el sistema híbrido completo que alcanzó el 86,79 % en el tablero público.
+- Estudio de cuantización FP8R en políticas de acción: comparar la degradación de rendimiento frente a pesos en mayor precisión en un caso de manipulación concreto.
+- Benchmarking de políticas visión-lenguaje-acción: emplear el checkpoint como referencia de un ajuste fino con 200 demostraciones y 20.000 pasos para comparar con otras políticas DROID ajustadas.
 
 ## Benchmarks y rendimiento
 
-| Modelo / sistema | Puntuación en el tablero público de simulación | Notas |
+| Sistema | Puntuación en el tablero público de simulación | Notas |
 |---|---|---|
-| Mejor ejecución FLUX independiente | 58,27 % | Ejecución standalone de FLUX en competition.sim_stage_2_v5 |
-| Sistema híbrido completo | 86,79 % | Incluye enrutamiento de algunas tareas a controladores Python basados en cámara |
-| Este checkpoint (fine-tune Sim XR) | no disponible | No se publica puntuación propia en la información disponible |
+| Mejor ejecución autónoma de FLUX | 58,27 % | Política FLUX ejecutada de forma independiente |
+| Sistema híbrido completo | 86,79 % | Enruta algunas tareas a controladores en Python basados en cámara; no es solo este checkpoint |
+| Validación en hardware | No realizada | El autor indica que no se validó el checkpoint en hardware |
 
-Las puntuaciones incluyen crédito parcial. El checkpoint no se validó en hardware. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Las puntuaciones incluyen crédito parcial. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de robótica y no de un modelo de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo pesa 7,1 GB en safetensors con cuantización FP8R, por lo que el peso de los pesos ronda esa cifra y la VRAM total depende de los encoders de vídeo y texto de FLUX 3 Action Base, que deben cargarse aparte.
-- GPU recomendadas: no disponible; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: no disponible; no se confirma ni descarta.
-- Opciones de despliegue: código de FLUX Action (github.com/black-forest-labs/flux-action) con dependencias de encoder; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; se conoce la frecuencia de acción de 15 Hz y el uso de un único paso de denoising, pero no se publican medidas de latencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 7,1 GB en safetensors con cuantización FP8R, por lo que el peso de los parámetros ronda esa cifra y la VRAM total dependerá además del VAE de vídeo y del encoder de texto de FLUX 3 Action Base, que se adquieren por separado.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio y la necesidad de cargar VAE de vídeo y encoder de texto sugieren que no cabe en GPU de gama baja, pero no hay datos oficiales.
+- Opciones de despliegue: código de FLUX Action (`github.com/black-forest-labs/flux-action`, commit `aea7863fbbbda1e282fa7bde2054e290bf09b3f8`) con sus dependencias de encoder; inferencia offline tras descargar localmente el repositorio y los componentes de FLUX 3 Action Base. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la configuración usa un único paso de denoising y objetivos a 15 Hz, lo que fija la frecuencia de control nominal, pero no se publican cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| simxrtech/flux-3-action-droid-molmospaces-pick-place-200 | Fine-tune de política robótica | no disponible | no disponible | no disponible (sistema híbrido: 86,79 %; FLUX standalone: 58,27 %) | flux-kommunity-license | Hugging Face |
-| black-forest-labs/flux-3-action-droid | Política robótica base | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| black-forest-labs/flux-3-action-base | Modelo base con VAE de vídeo y encoder de texto | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `simxrtech/flux-3-action-droid-molmospaces-pick-place-200` | No disponible | No aplica (política de acción) | 58,27 % autónomo; 86,79 % híbrido en el tablero público | FLUX Kommunity License v1.0 | Hugging Face, 26 descargas |
+| `black-forest-labs/flux-3-action-droid` (modelo base) | No disponible | No aplica | No disponible | FLUX Kommunity License v1.0 | Hugging Face |
+| `black-forest-labs/flux-3-action-base` (componentes VAE y encoder) | No disponible | No aplica | No disponible | FLUX Kommunity License v1.0 | Hugging Face |
 
-No se dispone de datos suficientes para comparar con alternativas de la misma categoría (por ejemplo, otras políticas robóticas de manipulación); se indica "no disponible".
+No se dispone de datos de otros modelos comparables de la misma categoría (políticas DROID ajustadas en MolmoSpaces) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No validado en hardware: el autor indica explícitamente que el checkpoint no se ha probado en robots físicos.
-- Entrenado en simulación (MolmoSpaces) con solo 200 demostraciones; la generalización fuera de esa distribución no está demostrada.
-- La puntuación de 86,79 % corresponde al sistema híbrido completo con controladores Python basados en cámara, no a esta política por sí sola; la mejor ejecución FLUX independiente obtuvo 58,27 %.
-- Las puntuaciones incluyen crédito parcial, lo que dificulta la comparación directa con métricas de éxito binarias.
-- Los pesos del experimento de fine-tuning con taza roja no forman parte de esta exportación.
-- Requiere descargar por separado el VAE de vídeo y el encoder de texto de FLUX 3 Action Base para inferencia offline.
-- Licencia FLUX Kommunity v1.0: es necesario revisar LICENSE.md y NOTICE para conocer las restricciones de uso comercial y las obligaciones de atribución y modificación.
-- Black Forest Labs Inc. no ha respaldado ni validado este fine-tune; los derechos del modelo se conceden directamente bajo la licencia FLUX Kommunity.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma o contexto.
-- El estado de entrenamiento del optimizador, las demostraciones y la capa de enrutamiento Python no están incluidos en el repositorio; solo se exportan pesos y configuración.
+- El checkpoint no se ha validado en hardware real; su rendimiento solo está medido en simulación.
+- La puntuación de 86,79 % corresponde al sistema híbrido completo con controladores en Python basados en cámara, no a esta política por sí sola; la mejor ejecución autónoma de FLUX obtuvo 58,27 %.
+- Las puntuaciones del tablero incluyen crédito parcial, por lo que no son directamente comparables con métricas de éxito estricto.
+- El entrenamiento se hizo con solo 200 demostraciones de un planificador en MolmoSpaces; el riesgo de sobreajuste al simulador y a las condiciones de esas demostraciones es alto.
+- No se declaran idiomas soportados ni sesgos conocidos; al ser una política robótica, el riesgo de alucinación se manifiesta como acciones incorrectas o inseguras más que como texto inventado.
+- La licencia FLUX Kommunity License v1.0 no es una licencia de código abierto permisiva; es necesario revisar `LICENSE.md` y `NOTICE` antes de cualquier uso comercial.
+- Black Forest Labs no ha respaldado ni validado este ajuste fino; los derechos sobre el modelo se conceden bajo la licencia comunitaria de FLUX.
+- El repositorio no incluye el estado del optimizador, las demostraciones ni la capa de enrutado en Python, por lo que no es posible reproducir el sistema híbrido completo solo con este export.
+- Es necesario descargar por separado el VAE de vídeo y el encoder de texto de FLUX 3 Action Base para la inferencia offline, y verificar los archivos contra `manifest.json`.
+- Los pesos del experimento de ajuste fino con la taza roja no forman parte de esta exportación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/simxrtech/flux-3-action-droid-molmospaces-pick-place-200
+- Página interactiva del proyecto: https://simxrtech-physical-ai-competition-2026.static.hf.space/index.html
+- Space de la competición: https://huggingface.co/spaces/simxrtech/physical-ai-competition-2026
+- Entrada en la competición (replay): https://competition.phail.ai/replay?board=competition.sim_stage_2_v5&submission=676bbeae44b93346
+- Mejor ejecución autónoma de FLUX (replay): https://competition.phail.ai/replay?board=competition.sim_stage_2_v5&submission=3678d33678561
 - Modelo base DROID: https://huggingface.co/black-forest-labs/flux-3-action-droid
 - FLUX 3 Action Base (VAE de vídeo y encoder de texto): https://huggingface.co/black-forest-labs/flux-3-action-base/tree/62878e2925e59b7a89ec14463ce89932624c490d
 - Código de FLUX Action: https://github.com/black-forest-labs/flux-action/tree/aea7863fbbbda1e282fa7bde2054e290bf09b3f8
-- Código del controlador y write-up: https://github.com/filmxr/simxr-physical-ai-competition-2026
+- Código del controlador y memoria del proyecto: https://github.com/filmxr/simxr-physical-ai-competition-2026
 - Vídeo del experimento: https://youtu.be/qfldn28fgSk
-- Entrada en la competición RC10: https://competition.phail.ai/replay?board=competition.sim_stage_2_v5&submission=676bbeae44b93346
-- Mejor ejecución FLUX independiente: https://competition.phail.ai/replay?board=competition.sim_stage_2_v5&submission=3678d33678561

@@ -2,97 +2,92 @@
 
 ## Resumen
 
-Thai Receipt OCR es un sistema de reconocimiento óptico de caracteres (OCR) especializado en tickets y facturas fiscales tailandesas e inglesas, publicado por el usuario satjawat en Hugging Face. A diferencia de un modelo de lenguaje generativo, se distribuye como un SDK de Python que orquesta varios componentes de visión por computador (OpenThai OCR, un clasificador MiniLM y, opcionalmente, AksonOCR o PaddleOCR) sobre ONNX Runtime, y devuelve datos estructurados en JSON con campos de documento, comercio, líneas de detalle e importes.
+Thai Receipt OCR es un modelo especializado de reconocimiento óptico de caracteres (OCR) y extracción estructurada de datos para recibos y facturas tributarias en tailandés e inglés, desarrollado por el usuario satjawat. A diferencia de un OCR genérico, el modelo no devuelve texto plano, sino un JSON estructurado con totales (`subtotal`, `discount`, `tax`, `total`) y líneas de detalle (`description`, `quantity`, `unit_price`, `amount`), lo que lo convierte en una herramienta de document understanding orientada directamente a la contabilidad.
 
-El paquete resuelve un problema muy concreto: extraer información contable fiable de documentos de compra en tailandés, un idioma con escritura sin espacios y con requisitos fiscales específicos (número de libro, identificación tributaria del comercio). Al ejecutarse en CPU con ONNX Runtime, no requiere GPU ni servicios en la nube, lo que facilita su integración en flujos de digitalización de gastos y contabilidad.
+Técnicamente se distribuye como un paquete ONNX de aproximadamente 0,1 GB que se ejecuta localmente en CPU mediante ONNX Runtime a través de un SDK de Python (`thai_receipt_ocr`). La extracción combina el reconocimiento de texto de OpenThai con un clasificador neuronal (`classifier.onnx`) que puntúa totales y líneas de artículo, y un modelo de ítems que predice los límites de la descripción e infiere cantidades. Es relevante ahora porque cubre un nicho poco servido —recibos tailandeses con facturación fiscal— y permite procesar documentos sensibles sin enviar imágenes a servicios en la nube.
 
-El repositorio ocupa aproximadamente 0,1 GB y la licencia es de tipo "component-specific": el SDK y OpenThai OCR usan Apache-2.0, el clasificador MiniLM usa MIT, y el resto de activos se rigen por el aviso del proyecto. La información pública no detalla arquitectura de red ni parámetros del modelo, por lo que muchos datos técnicos quedan como no disponibles.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR multi-componente sobre ONNX Runtime (OpenThai OCR para deteccion y reconocimiento de texto, clasificador MiniLM multilingue, recuperacion opcional con AksonOCR o PaddleOCR) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (procesa una imagen por inferencia) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | tailandes (th) e ingles (en) |
-| Licencia | component-specific: SDK y OpenThai OCR Apache-2.0; clasificador MiniLM MIT; otros activos segun NOTICE-project |
-| Formato de pesos | ONNX, empaquetado junto con el SDK de Python y una demo WebAssembly |
-| Tamano del repositorio | 0,1 GB |
-| Entrada | imagen de ticket o factura (ruta de archivo o imagen Pillow) |
-| Salida | JSON estructurado (document, merchant, items, totals, ocr_confidence, elapsed_ms) |
-| Requisitos de entorno | Python 3.10 o superior; Node.js 22 LTS (22.13+) solo para la demo web |
+| Arquitectura | No disponible (pipeline OCR: reconocimiento OpenThai + clasificador neuronal `classifier.onnx` + modelo de ítems) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (entrada multimodal imagen, no texto) |
+| Tipos de cuantización | No disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Tailandés (th) e inglés (en) |
+| Licencia | Otra: `component-specific` (ver NOTICE-project, NOTICE y LICENSE del SDK) |
+| Formato de pesos | ONNX |
+| Tamaño del repositorio | 0,1 GB |
+| Pipeline | image-to-text |
+| Librería | ocr-thai-receipt |
+| Entrada | Imagen de recibo (ruta de archivo o imagen Pillow) |
+| Salida | JSON con `totals` e `items` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre el entrenamiento del sistema: la model card no documenta el conjunto de datos, el número de tokens o imágenes utilizadas, ni si hubo ajuste fino supervisado o técnicas de alineación. Lo que sí se describe es la arquitectura de inferencia: OpenThai OCR realiza la detección y el reconocimiento primario de texto; un clasificador MiniLM multilingüe interviene durante el parseo del ticket; y el SDK puede invocar AksonOCR o PaddleOCR como mecanismos de recuperación para importes y líneas de detalle. Todo el pipeline se ejecuta localmente sobre ONNX Runtime en CPU.
+El modelo es un pipeline de document understanding compuesto por varias etapas: un motor de reconocimiento de texto (OpenThai) que extrae el texto de la imagen, un clasificador neuronal en formato ONNX (`classifier.onnx`) que puntúa de forma conjunta los totales y las líneas de artículo, y un modelo de ítems que predice los límites de las descripciones e infiere una cantidad de uno cuando no aparece explícitamente. Ambas ramas (totales e ítems) pueden seleccionar valores numéricos o devolver `null`, lo que permite manejar campos ausentes sin forzar una extracción errónea. Todo el pipeline se ejecuta en CPU con ONNX Runtime.
 
-La innovación destacable no está en el modelo lingüístico sino en la orquestación: el sistema valida si la imagen es realmente un ticket (con `predict_debug` y el campo `debug["is_receipt"]`), devuelve `null` en los campos ausentes y expone `ocr_confidence` y `elapsed_ms` para monitorizar la calidad de la extracción. La demo web compila el pipeline a WebAssembly para ejecutarse en el navegador.
+No se dispone de datos sobre el número de tokens, la composición del dataset ni el uso de técnicas de alineación como RLHF o DPO. La documentación indica que la evaluación se realizó sobre recibos sintéticos y remite a `training/README.md` y `training/results.json` del repositorio para los detalles de entrenamiento y resultados. La versión 0.3 eliminó funcionalidades presentes en 0.2 (rechazo de recibos, campos de comercio y documento, confianza, tiempos, postprocesadores personalizados y modos de depuración), por lo que la arquitectura actual es más reducida y centrada exclusivamente en la extracción numérica.
 
 ## Capacidades
 
-- Extracción de texto en tailandés e inglés de tickets y facturas fiscales.
-- Detección del tipo de documento, número de documento, número de libro y fecha de emisión.
-- Identificación del comercio: nombre e identificación tributaria (tax ID).
-- Extracción de líneas de detalle con descripción, cantidad, precio unitario e importe de línea.
-- Cálculo y extracción de totales: subtotal, descuento, importe tras descuento, impuesto y total.
-- Validación de que la imagen es un ticket; las imágenes rechazadas devuelven `items` vacío y campos `null`.
-- Salida estructurada en JSON lista para consumo programático, con valores de confianza OCR cuando están disponibles.
-- Ejecución local en CPU sin dependencia de servicios externos.
-- Demo interactiva en navegador mediante WebAssembly.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto libre: es un extractor de documentos, no un LLM.
+- Reconocimiento de texto en tailandés e inglés sobre imágenes de recibos y facturas tributarias.
+- Extracción estructurada de totales: `subtotal`, `discount`, `tax` y `total`.
+- Extracción de líneas de detalle: `description`, `quantity`, `unit_price` y `amount`.
+- Predicción de límites de descripción de cada artículo e inferencia de cantidad igual a uno cuando no se detecta.
+- Manejo de campos ausentes devolviendo `null` en lugar de valores forzados.
+- Ejecución 100 % local en CPU con ONNX Runtime, sin dependencia de API externa.
+- SDK de Python (`AutoReceiptModel`, `ReceiptOCR`, `NeuralReceiptModel`) con carga desde directorio local.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modos de pensamiento; no es un modelo generativo de texto.
 
 ## Casos de uso
 
-- Digitalización de gastos corporativos: el SDK procesa fotografías de tickets tailandeses y devuelve importes e identificaciones tributarias en JSON, que se pueden volcar directamente a un ERP o a una hoja de cálculo de gastos.
-- Contabilidad y cumplimiento fiscal: la extracción del número de libro, número de documento y tax ID del comercio permite archivar facturas fiscales tailandesas con los campos exigidos por la administración.
-- Automatización de notas de gastos de viaje: un script por lotes sobre una carpeta de imágenes genera un CSV con subtotal, impuesto y total por ticket, reduciendo la introducción manual.
-- Verificación de importes en comercio electrónico: comparar el total extraído con el importe registrado en el pedido para detectar discrepancias antes de conciliar el pago.
-- Procesamiento en entornos sin conectividad o con restricciones de privacidad: al ejecutarse en CPU con ONNX Runtime, los tickets no salen del equipo, lo que encaja en auditorías internas o despliegues en sucursal.
-- Integración en aplicaciones web internas: la demo WebAssembly sirve como base para un formulario de subida de tickets en el navegador sin backend de inferencia.
-- Extracción asistida de líneas de detalle para análisis de compras: descripciones, cantidades y precios unitarios permiten clasificar productos y analizar el gasto por categoría.
+- Digitalización de gastos corporativos: el modelo convierte fotografías de recibos tailandeses en JSON con totales e ítems listos para volcar a un ERP o a una hoja de cálculo, evitando transcripción manual.
+- Automatización contable de facturas tributarias: al extraer `subtotal`, `tax` y `total` de forma separada, permite conciliar el IVA tailandés (VAT) con los registros fiscales de la empresa.
+- Procesamiento local con requisitos de privacidad: al ejecutarse en CPU sin llamadas a la nube, es adecuado para entornos donde las imágenes de recibos contienen datos financieros sensibles y no pueden salir del perímetro.
+- Integración en pipelines de tickets de gasto: el SDK de Python permite invocar `model(ruta_imagen)` dentro de un flujo batch que procesa carpetas de recibos y genera un JSON agregado por empleado o viaje.
+- Validación de líneas de pedido: la extracción de `description`, `quantity`, `unit_price` y `amount` por artículo sirve para comprobar que la suma de líneas coincide con el total declarado en el recibo.
+- Aplicaciones móviles o de escritorio offline: al pesar 0,1 GB y correr en CPU, puede empaquetarse en una herramienta de captura de gastos que funcione sin conexión en dispositivos modestos.
+- Digitalización de documentación histórica en tailandés: el soporte simultáneo de tailandés e inglés permite procesar recibos bilingües de comercios y cadenas internacionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que la evaluación utiliza recibos sintéticos y remite a `training/results.json`, pero no se incluyen métricas concretas (precisión de campos, F1, exactitud de totales) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el pipeline se ejecuta en CPU con ONNX Runtime.
-- VRAM estimada: 0 GB; el consumo es de RAM del sistema, no cuantificado en la documentación.
-- GPU recomendadas: no aplica; no se documenta soporte GPU.
-- Cabe en cualquier equipo de consumo con Python 3.10 o superior; el repositorio completo ocupa 0,1 GB.
-- Opciones de despliegue: SDK de Python (`thai_receipt_ocr`, con compatibilidad de importación desde `ocr_thai_receipt`), ONNX Runtime y demo web con Node.js 22 LTS y Vite.
-- Latencia y throughput: no disponibles; el resultado incluye `elapsed_ms` por ticket aceptado, lo que permite medir el rendimiento en el propio despliegue.
+- VRAM estimada: no aplica; el modelo está diseñado para ejecutarse en CPU con ONNX Runtime.
+- GPU recomendadas: no se requieren; no se documenta aceleración por GPU.
+- Compatibilidad con GPU de consumo: irrelevante, al ser un pipeline de inferencia en CPU.
+- Tamaño en disco: aproximadamente 0,1 GB para los archivos ONNX y el SDK.
+- Opciones de despliegue: SDK de Python `thai_receipt_ocr` con ONNX Runtime; descarga mediante `huggingface_hub` o el CLI `hf`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje generativo.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Requisitos de entorno: Python 3.10 o superior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| satjawat/thai-receipt-ocr | Pipeline OCR especializado en tickets | th, en | component-specific | Python/ONNX en CPU, WebAssembly | Salida estructurada específica de facturas |
-| PaddleOCR | Suite OCR general | Multilingüe | Apache-2.0 | Python, CPU/GPU | OCR de texto general, sin parseo contable de tickets |
-| Tesseract OCR | Motor OCR general | Multilingüe | Apache-2.0 | CLI, librerías, CPU | Requiere post-procesado propio para estructurar tickets |
-| AksonOCR | OCR tailandés | th | no disponible en la información | no disponible | Usado opcionalmente por este SDK como recuperador |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. A modo orientativo, este modelo se diferencia de OCR genéricos (como Tesseract o PaddleOCR) en que devuelve campos estructurados de recibo en lugar de texto plano, y de soluciones comerciales de extracción de recibos en que se ejecuta localmente en CPU y se distribuye como ONNX.
 
-La comparación cuantitativa de precisión no está disponible porque el autor no publica benchmarks. Frente a PaddleOCR o Tesseract, la ventaja de este paquete es la salida ya estructurada (comercio, líneas, totales) y la validación de que la imagen es un ticket; la desventaja es su especialización exclusiva en tickets y facturas.
+| Modelo | Tipo | Idiomas | Salida | Ejecución | Licencia |
+|---|---|---|---|---|---|
+| satjawat/thai-receipt-ocr | OCR especializado en recibos | th, en | JSON estructurado | Local, CPU (ONNX) | component-specific |
+| OCR genérico (Tesseract, PaddleOCR) | OCR de texto | múltiples | Texto plano | Local | según componente |
+| Servicios comerciales de receipt parsing | API de document understanding | múltiples | JSON estructurado | Nube | propietaria |
 
 ## Limitaciones y advertencias
 
-- Tickets recortados, borrosos o con impresión tenue pueden producir campos ausentes, importes incorrectos o el rechazo completo de la imagen.
-- El autor recomienda verificar importes e identificaciones tributarias contra el documento original antes de usarlos en contabilidad.
-- Las imágenes rechazadas devuelven `items` vacío y campos `null`; es necesario usar `predict_debug` para distinguir un rechazo de un ticket con campos incompletos.
-- Solo cubre tailandés e inglés; no se documenta soporte para otros idiomas.
-- La licencia es "component-specific" y depende de varios activos con licencias distintas (Apache-2.0, MIT y otras recogidas en NOTICE-project); es imprescindible revisar ese aviso antes de un uso comercial.
-- No es un modelo generativo: no admite preguntas abiertas, tool calling ni razonamiento; su ámbito es la extracción de campos predefinidos.
-- No se publican benchmarks ni métricas de precisión, por lo que la calidad debe evaluarse empíricamente con el propio corpus de tickets.
-- El repositorio tiene un uso muy bajo (149 descargas, 0 likes) y no hay evidencia pública de validación a gran escala.
+- El modelo asume que la entrada es un recibo; no incluye rechazo de imágenes que no sean recibos (funcionalidad retirada en la versión 0.3).
+- Los valores numéricos pueden ser erróneos en recibos recortados o borrosos; la propia documentación recomienda verificar las cantidades contra la imagen.
+- La evaluación se realizó con recibos sintéticos, por lo que el rendimiento en recibos reales con ruido, arrugas o iluminación variable no está cuantificado.
+- La versión 0.3 eliminó campos de comercio y documento, puntuaciones de confianza, tiempos de ejecución y modos de depuración; quien necesite ese esquema completo debe usar el checkout 0.2.
+- La licencia es `component-specific` y depende de varios componentes (SDK, OpenThai, assets); es obligatorio revisar `LICENSE`, `NOTICE` y `NOTICE-project` antes de cualquier uso comercial.
+- Soporte limitado a tailandés e inglés; no se documentan otros idiomas.
+- No es un modelo generativo: no admite preguntas abiertas sobre la imagen ni razonamiento multi-paso.
+- El repositorio tiene un número muy bajo de descargas (181) y cero likes, lo que indica una adopción limitada y poca validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/satjawat/thai-receipt-ocr
-- Demo alojada: https://huggingface.co/spaces/satjawat/thai-receipt-ocr-demo
-- Aviso de licencia del proyecto: https://huggingface.co/satjawat/thai-receipt-ocr/blob/main/NOTICE-project
-- Aviso de OpenThai OCR: incluido en el repositorio como NOTICE
-- Model card de MiniLM: incluida en el repositorio como notices/minilm-original-model-card.md
+- Aviso de licencia de assets: https://huggingface.co/satjawat/thai-receipt-ocr/blob/main/NOTICE-project
+- Checkout de la versión 0.2: https://huggingface.co/satjawat/thai-receipt-ocr/tree/2f6d047c07d7a36f62f85a5f77d7ba1c5e4b1ac7

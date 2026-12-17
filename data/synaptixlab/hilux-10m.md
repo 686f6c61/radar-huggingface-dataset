@@ -2,81 +2,96 @@
 
 ## Resumen
 
-Hilux-10M es un modelo publicado en Hugging Face por el autor SynaptixLab bajo licencia Apache 2.0. El identificador del repositorio indica un tamano aproximado de 10 millones de parametros, aunque esta cifra no viene confirmada por ninguna especificacion tecnica en la model card disponible. La unica informacion verificable en el repositorio es la licencia y la region de publicacion (US); no se documentan arquitectura, datos de entrenamiento, capacidades ni idiomas soportados.
+Hilux-10M es un modelo de lenguaje causal de 9,85 millones de parametros desarrollado por SynaptixLab, construido sobre una arquitectura decoder de estilo Llama propia denominada `MicroLlama`. Se ha entrenado desde cero con 2,2 mil millones de tokens sobre una mezcla de TinyStories, fineweb-edu y smollm-corpus, y esta pensado para inferencia local ultraligera, experimentacion arquitectonica y despliegue en dispositivos con recursos muy limitados.
 
-El modelo se creo el 14 de diciembre de 2026 y no registra descargas ni likes en el momento de redactar esta ficha. La model card se limita a un bloque de metadatos YAML con la licencia, sin texto descriptivo, sin ejemplos de uso y sin enlaces a papers, blogs o demos. Esto implica que cualquier evaluacion de su comportamiento real requeriria descargar los pesos y ejecutar pruebas propias.
+A pesar de su escala reducida, incorpora componentes propios de los transformers modernos: Grouped-Query Attention con 8 cabezas de consulta y 2 de clave/valor, QK-Norm por cabeza, RoPE con theta 100.000, SwiGLU y embeddings atados. El modelo ocupa unos 19,7 MB en `float16` y tiene una ventana de contexto de 512 tokens, lo que lo situa en la categoria de tiny-LM para tareas acotadas y experimentacion, no para uso general de produccion.
 
-Por su nombre y tamano aparente, Hilux-10M encajaria en la categoria de modelos pequenos orientados a experimentacion, prototipado rapido o tareas muy acotadas en entornos con recursos limitados. No obstante, al no existir documentacion tecnica, esta caracterizacion es una inferencia a partir del identificador y no un dato confirmado. Se recomienda tratar la ficha como un punto de partida y validar el modelo empiricamente antes de cualquier uso en produccion.
+Su relevancia actual radica en que permite reproducir y estudiar tecnicas de entrenamiento modernas (WSD, Z-loss, enmascaramiento causal a nivel de documento) en un presupuesto de computo minimo, ejecutable incluso en una GPU NVIDIA Tesla T4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 10 millones (inferido del identificador, no confirmado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder causal (`micro_llama`, `MicroLlamaForCausalLM`) con GQA, SwiGLU, RoPE y QK-Norm |
+| Parametros totales | 9.853.376 (~9,85 M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 tokens (`max_position_embeddings`) |
+| Tipos de cuantizacion | No disponible (pesos publicados en `float16`) |
+| Idiomas soportados | Ingles (segun la model card); no se detallan otros |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `safetensors` (`float16`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card. Se desconoce si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo basado en SSM. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+Hilux-10M emplea un decoder causal de 11 capas con `hidden_size` de 256 y `intermediate_size` de 704 en las capas FFN SwiGLU. La atencion usa 8 cabezas de consulta de dimension 32 y 2 cabezas KV (ratio GQA 4:1), con normalizacion RMSNorm por cabeza sobre query y key (epsilon 1e-6). Las embeddings de entrada y la cabeza de salida estan atadas, y el vocabulario es de 8.192 tokens con un tokenizador BPE propio. El entrenamiento aplica enmascaramiento causal a nivel de documento en los limites de `<|endoftext|>` para evitar fugas de contexto entre secuencias empaquetadas.
 
-La model card se reduce a un bloque de metadatos con la licencia Apache 2.0 y la region de publicacion. No se incluyen hiperparametros, recetas de entrenamiento, tokenizador ni referencias a trabajos previos. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa.
+El preentrenamiento cubre 2,20 mil millones de tokens en 33.569 pasos de optimizacion, con un tamano de lote efectivo de 65.536 tokens por paso (micro-lote 16, acumulacion de gradiente 8, longitud de secuencia 512). Se uso AdamW fusionado (beta1 0,9, beta2 0,95, epsilon 1e-8, weight decay 0,1) con un esquema Warmup-Stable-Decay: 3 % de warmup lineal, LR pico constante de 1,0e-3 y decaimiento coseno del 15 % hasta 1,0e-5. Como estabilizadores se aplicaron clipping de gradiente a 1,0, regularizacion Z-loss de 1e-4 y proyecciones residuales escaladas por profundidad. Todo el entrenamiento se realizo en una NVIDIA Tesla T4 en precision mixta FP16.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay evidencia publicada de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se mencionan modos especiales como thinking mode, vision o audio.
+- Generacion de texto autoregresiva en ingles con prompts cortos.
+- Razonamiento basico y continuacion de historias simples, favorecido por el entrenamiento con TinyStories.
+- Generacion de codigo muy limitada, sin garantias de correccion sintactica.
+- Matematicas elementales de baja complejidad; sin capacidades avanzadas demostradas.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes ni razonamiento multi-paso.
+- Capacidades multilingues no documentadas; la model card solo declara ingles.
+- Sin modo de vision, audio ni etiquetas think.
 
 ## Casos de uso
 
-Dado que no hay documentacion sobre el comportamiento del modelo, los siguientes casos son escenarios plausibles para un modelo de aproximadamente 10 millones de parametros, no aplicaciones validadas:
-
-- Prototipado de pipelines de NLP: usar el modelo como componente ligero para pruebas de integracion en pipelines de procesamiento de texto antes de sustituirlo por un modelo mayor.
-- Clasificacion de texto simple: si el modelo resultase ser un encoder o un modelo causal afinado, podria emplearse en tareas de etiquetado de baja complejidad, siempre tras validacion empirica.
-- Experimentacion academica: servir como baseline de bajo coste en estudios comparativos sobre eficiencia de modelos pequenos.
-- Despliegue en entornos con recursos minimos: un modelo de este tamano podria ejecutarse en CPU o en GPUs de gama baja, aunque se desconoce su calidad real.
-- Generacion de texto acotada: posible uso en tareas de completado muy restringidas, condicionado a que las pruebas demuestren coherencia suficiente.
-- Educacion y divulgacion: util como ejemplo practico para explicar el ciclo de vida de un modelo en Hugging Face, desde la publicacion hasta la evaluacion.
-
-En todos los casos, la ausencia de benchmarks y de model card descriptiva obliga a realizar una evaluacion propia antes de considerar el modelo para cualquier tarea real.
+- Experimentacion arquitectonica: sirve como banco de pruebas para validar cambios en GQA, QK-Norm o esquemas de LR con un coste de entrenamiento minimo en una T4.
+- Educacion e investigacion: permite estudiar el ciclo completo de preentrenamiento de un LM (tokenizacion BPE, empaquetado con enmascaramiento por documento, WSD, Z-loss) en un solo fichero de 19,7 MB.
+- Generacion de historias cortas: el entrenamiento con TinyStories lo hace adecuado para completar prompts narrativos simples en aplicaciones de demostracion o prototipos infantiles.
+- Pruebas de pipelines de inferencia: util para validar integraciones con `transformers` con `trust_remote_code=True` antes de desplegar modelos mayores en el mismo stack.
+- Despliegue en dispositivos edge: su huella de ~19,7 MB en FP16 permite ejecutarlo en entornos con memoria muy restringida donde otros modelos no caben, para tareas de completado muy acotadas.
+- Filtrado o scoring ligero: puede emplearse como modelo de perplejidad para puntuar frases cortas en ingles y detectar texto anomalo en pipelines de datos, siempre que las secuencias no superen 512 tokens.
+- Prototipado de tokenizadores: su vocabulario BPE de 8.192 tokens y su tokenizador propio permiten probar flujos de tokenizacion personalizados sin cargar modelos grandes.
 
 ## Benchmarks y rendimiento
+
+La model card solo publica la progresion de perdida de validacion y perplejidad durante el entrenamiento. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
+
+| Paso | Tokens vistos | Learning rate | Validation CE loss | Validation perplexity |
+|---|---|---|---|---|
+| 18.000 | 1,180 B | 1,00e-03 | 2,6493 | 14,14 |
+| 19.000 | 1,245 B | 1,00e-03 | 2,6356 | 13,95 |
+| 29.000 | 1,901 B | 9,79e-04 | 2,5864 | 13,28 |
+| 33.000 | 2,163 B | 3,95e-05 | 2,5009 | 12,19 |
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; para un modelo de aproximadamente 10 millones de parametros, la huella seria muy reducida (del orden de decenas de MB en fp32), pero esta estimacion no esta confirmada por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probablemente si para cualquier GPU moderna, dado el tamano aparente, aunque no hay confirmacion.
-- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 20 MB para los pesos en `float16`, mas overhead de activaciones y del runtime de PyTorch (tipicamente menos de 1 GB en total).
+- GPU recomendadas: cualquier GPU con soporte FP16; el propio autor entreno en una NVIDIA Tesla T4. Tambien es viable en A100, H100, RTX 4090 o RTX 3090, aunque resultan sobredimensionadas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1650, RTX 3060, RTX 4090) y tambien en CPU.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via oficial. Al no haber pesos GGUF publicados, llama.cpp y Ollama requeririan conversion previa. vLLM y TGI no estan documentados para esta arquitectura personalizada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria, y la falta de especificaciones impide establecer una comparacion rigurosa con alternativas de tamano similar.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Hilux-10M | 9,85 M | 512 | Apache 2.0 | Hugging Face (`SynaptixLab/Hilux-10M`) |
+| TinyLlama-1.1B | 1.100 M | 2.048 | Apache 2.0 | Hugging Face |
+| SmolLM-135M | 135 M | 2.048 | Apache 2.0 | Hugging Face |
+| GPT-2 small | 124 M | 1.024 | MIT | Hugging Face |
+
+Hilux-10M es entre uno y dos ordenes de magnitud menor que las alternativas listadas, por lo que su comparativa directa en rendimiento no es significativa. Su ventaja es la huella (19,7 MB) y la simplicidad de entrenamiento reproducible; sus desventajas son la ventana de contexto de 512 tokens, el vocabulario reducido de 8.192 tokens y la ausencia de benchmarks publicados. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion.
-- Riesgo elevado de comportamiento impredecible: sin benchmarks ni ejemplos, no es posible anticipar la calidad de las salidas.
-- Posibles sesgos desconocidos: al no documentarse la composicion del dataset, no se pueden evaluar sesgos de genero, raza, idioma o dominio.
-- Riesgo de alucinacion no cuantificado: no hay estudios que midan la tasa de alucinacion del modelo.
-- Idiomas no especificados: se desconoce si el modelo soporta castellano u otros idiomas.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
-- Sin soporte comunitario: cero descargas y cero likes indican ausencia de validacion por parte de la comunidad.
-- No apto para produccion sin evaluacion previa: la falta de documentacion hace imprescindible una bateria de pruebas propia antes de cualquier despliegue.
+- Sesgos conocidos: no documentados por el autor; al entrenarse con fineweb-edu y smollm-corpus es esperable que herede sesgos de esos corpus, pero no hay analisis publicado.
+- Riesgo de alucinacion: alto en relacion con su escala; con 9,85 M de parametros la fidelidad factual es muy limitada.
+- Limitaciones de contexto e idioma: ventana de 512 tokens y soporte declarado solo en ingles; el vocabulario de 8.192 tokens penaliza el rendimiento fuera de dominio.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio del autor; conviene auditar `modeling_microllama.py` antes de desplegarlo en produccion.
+- Caveat de produccion: no hay benchmarks estandar ni pesos cuantizados publicados; no se recomienda para tareas de generacion abierta en produccion ni para aplicaciones que requieran razonamiento, codigo o conocimiento factual.
+- El repositorio tiene un tamano reportado de 0,0 GB y muy pocas descargas (1), lo que sugiere un proyecto reciente o experimental sin validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SynaptixLab/Hilux-10M
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/SynaptixLab/Hilux-10M
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Dataset smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus

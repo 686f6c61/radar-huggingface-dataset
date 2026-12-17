@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Onur4440/berturk-squad-tr-qa",
+  "slug": "onur4440-berturk-squad-tr-qa",
+  "author": "Onur4440",
+  "url": "https://huggingface.co/Onur4440/berturk-squad-tr-qa",
+  "created_at": "2026-12-17T16:44:10.000Z",
+  "updated_at": "2026-12-17T16:45:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "question-answering",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "turkish",
+    "question-answering",
+    "extractive-qa",
+    "tr",
+    "base_model:dbmdz/bert-base-turkish-cased",
+    "base_model:finetune:dbmdz/bert-base-turkish-cased",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110028290,
+  "parameters_human": "110.0M",
+  "storage_bytes": 440136504,
+  "storage_human": "440 MB",
+  "context_length": null,
+  "base_model": "dbmdz/bert-base-turkish-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

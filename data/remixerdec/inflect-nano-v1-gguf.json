@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "remixerdec/Inflect-Nano-v1-GGUF",
+  "slug": "remixerdec-inflect-nano-v1-gguf",
+  "author": "remixerdec",
+  "url": "https://huggingface.co/remixerdec/Inflect-Nano-v1-GGUF",
+  "created_at": "2026-06-19T23:22:45.000Z",
+  "updated_at": "2026-12-17T19:15:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "ggml",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "ggml",
+    "gguf",
+    "text-to-speech",
+    "quantized",
+    "inflect-nano",
+    "english",
+    "en",
+    "base_model:owensong/Inflect-Nano-v1",
+    "base_model:quantized:owensong/Inflect-Nano-v1",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 7,
+  "downloads_30d": 355,
+  "trending_score": 0,
+  "parameters": 3465125,
+  "parameters_human": "3.5M",
+  "storage_bytes": 46679246,
+  "storage_human": "47 MB",
+  "context_length": null,
+  "base_model": "owensong/Inflect-Nano-v1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

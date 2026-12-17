@@ -43,6 +43,151 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "Classic5 (JPEG QF 10)",
+      "metric": "PSNR (dB)",
+      "value": 29.81
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "Classic5 (JPEG QF 10)",
+      "metric": "SSIM",
+      "value": 0.812
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "Classic5 (JPEG QF 20)",
+      "metric": "PSNR (dB)",
+      "value": 32.02
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "Classic5 (JPEG QF 20)",
+      "metric": "SSIM",
+      "value": 0.866
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "Classic5 (JPEG QF 30)",
+      "metric": "PSNR (dB)",
+      "value": 33.31
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "Classic5 (JPEG QF 30)",
+      "metric": "SSIM",
+      "value": 0.891
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "Classic5 (JPEG QF 40)",
+      "metric": "PSNR (dB)",
+      "value": 34.18
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "Classic5 (JPEG QF 40)",
+      "metric": "SSIM",
+      "value": 0.905
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "LIVE1 (grayscale) (JPEG QF 10)",
+      "metric": "PSNR (dB)",
+      "value": 29.49
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "LIVE1 (grayscale) (JPEG QF 10)",
+      "metric": "SSIM",
+      "value": 0.819
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "LIVE1 (grayscale) (JPEG QF 20)",
+      "metric": "PSNR (dB)",
+      "value": 31.88
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "LIVE1 (grayscale) (JPEG QF 20)",
+      "metric": "SSIM",
+      "value": 0.884
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "LIVE1 (grayscale) (JPEG QF 30)",
+      "metric": "PSNR (dB)",
+      "value": 33.31
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "LIVE1 (grayscale) (JPEG QF 30)",
+      "metric": "SSIM",
+      "value": 0.913
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "LIVE1 (grayscale) (JPEG QF 40)",
+      "metric": "PSNR (dB)",
+      "value": 34.32
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "LIVE1 (grayscale) (JPEG QF 40)",
+      "metric": "SSIM",
+      "value": 0.928
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "BSD100 (grayscale) (JPEG QF 10)",
+      "metric": "PSNR (dB)",
+      "value": 28.23
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "BSD100 (grayscale) (JPEG QF 10)",
+      "metric": "SSIM",
+      "value": 0.786
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "BSD100 (grayscale) (JPEG QF 20)",
+      "metric": "PSNR (dB)",
+      "value": 30.44
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "BSD100 (grayscale) (JPEG QF 20)",
+      "metric": "SSIM",
+      "value": 0.86
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "BSD100 (grayscale) (JPEG QF 30)",
+      "metric": "PSNR (dB)",
+      "value": 31.77
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "BSD100 (grayscale) (JPEG QF 30)",
+      "metric": "SSIM",
+      "value": 0.893
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "BSD100 (grayscale) (JPEG QF 40)",
+      "metric": "PSNR (dB)",
+      "value": 32.72
+    },
+    {
+      "task": "JPEG Artifact Removal",
+      "dataset": "BSD100 (grayscale) (JPEG QF 40)",
+      "metric": "SSIM",
+      "value": 0.912
+    }
+  ],
   "sources": []
 }

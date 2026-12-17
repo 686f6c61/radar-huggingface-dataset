@@ -41,6 +41,55 @@
   "removal_pattern": null,
   "renamed_to": "ragjunior/maintenance-sensor-anomaly-predictor",
   "renamed_at": "2026-12-07T04:54:45.050Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tabular anomaly detection",
+      "dataset": "Predictive maintenance dataset (anomaly-detection, validation)",
+      "metric": "Validation accuracy",
+      "value": 1
+    },
+    {
+      "task": "Tabular anomaly detection",
+      "dataset": "Predictive maintenance dataset (anomaly-detection, validation)",
+      "metric": "Macro precision",
+      "value": 1
+    },
+    {
+      "task": "Tabular anomaly detection",
+      "dataset": "Predictive maintenance dataset (anomaly-detection, validation)",
+      "metric": "Macro recall",
+      "value": 1
+    },
+    {
+      "task": "Tabular anomaly detection",
+      "dataset": "Predictive maintenance dataset (anomaly-detection, validation)",
+      "metric": "Macro F1",
+      "value": 1
+    },
+    {
+      "task": "Tabular anomaly detection",
+      "dataset": "Predictive maintenance dataset (anomaly-detection, test)",
+      "metric": "Test accuracy",
+      "value": 1
+    },
+    {
+      "task": "Tabular anomaly detection",
+      "dataset": "Predictive maintenance dataset (anomaly-detection, test)",
+      "metric": "Macro precision",
+      "value": 1
+    },
+    {
+      "task": "Tabular anomaly detection",
+      "dataset": "Predictive maintenance dataset (anomaly-detection, test)",
+      "metric": "Macro recall",
+      "value": 1
+    },
+    {
+      "task": "Tabular anomaly detection",
+      "dataset": "Predictive maintenance dataset (anomaly-detection, test)",
+      "metric": "Macro F1",
+      "value": 1
+    }
+  ],
   "sources": []
 }

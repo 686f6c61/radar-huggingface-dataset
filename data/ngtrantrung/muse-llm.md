@@ -2,93 +2,75 @@
 
 ## Resumen
 
-Muse Llm es un proyecto publicado en Hugging Face por el usuario ngtrantrung que, mas que un modelo de lenguaje en si, consiste en una aplicacion Android minima disenada para ejecutar un LLM de forma local en una tableta Lenovo Legion Y700. El repositorio no contiene pesos propios: el modelo que ejecuta la app es una cuantizacion GGUF Q4_K_M (5,76 GB) del modelo DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic, procedente del repositorio del usuario mradermacher. La app emplea llama.cpp (rama master) mediante JNI sobre CPU con extensiones NEON.
+`ngtrantrung/muse-llm` es un repositorio de Hugging Face cuyo contenido real no es un modelo de lenguaje en el sentido habitual, sino el proyecto de una aplicación Android minima lista para ejecutar LLM locales sobre un dispositivo Lenovo Y700 (y, según la model card, también sobre un Turbo 3 con SoC SM8635). El autor publica en el README las notas de versión de la app (versión 1.4.13, versionCode 27), centradas en la integración de llama.cpp con el backend Hexagon NPU de Qualcomm, la gestión de memoria IOVA y la codificación de imágenes mediante el codificador ViT de `mtmd`.
 
-La propuesta es deliberadamente austera: una sola pantalla de chat, contexto por defecto de 4096 tokens, temperatura 0,7, generacion en streaming token a token e historial almacenado localmente. No hay componentes en la nube ni telemetria; la unica conexion de red sirve para descargar el modelo desde el repositorio de Hugging Face de mradermacher. El proyecto se encuentra en su version 1.0.0 (vc 1), descrita por el autor como la primera version de prueba.
+El repositorio ocupa 0,8 GB, lo que sugiere que contiene artefactos binarios o pesos empaquetados para la app, pero la model card no describe ningún modelo concreto: no indica arquitectura, número de parámetros, longitud de contexto, idiomas ni formato de pesos. Las menciones técnicas del README (modelos "4B" y "9B", "modelo lai GDN", "mmproj", cuantizaciones Q4_K y Q6_K) corresponden a los modelos de terceros que la aplicación carga en tiempo de ejecución, no a un modelo propio del autor.
 
-Por su naturaleza, la ficha se centra en el paquete de inferencia y en el modelo GGUF subyacente tal como lo describe la model card, ya que el repositorio no aporta informacion tecnica adicional sobre el modelo de origen. El tamano del repositorio es de 0,0 GB, lo que confirma que los pesos no estan alojados en el.
+Por tanto, esta ficha documenta el repositorio tal como aparece en la información disponible y marca explícitamente como "no disponible" todos los datos que la model card no proporciona. No debe interpretarse como una ficha de un modelo de propósito general listo para usar en servidores o pipelines.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el modelo subyacente es DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic, del que no se detalla arquitectura) |
-| Parametros totales | No disponible (el nombre del modelo sugiere 9B, dato no confirmado en la informacion) |
+| Arquitectura | No disponible (el README menciona modelos de terceros con arquitectura híbrida GDN/SSM ejecutados por la app, sin especificar el modelo del repo) |
+| Parametros totales | No disponible (el README cita modelos de 4B y 9B cargados por la app, no parámetros del repo) |
 | Parametros activos | No disponible |
-| Longitud de contexto | 4096 tokens por defecto en la app; 512 tokens en la prueba con llama-cli |
-| Tipos de cuantizacion | GGUF Q4_K_M (5,76 GB) |
+| Longitud de contexto | No disponible (el README menciona prompts de 2514 tokens en pruebas de la app) |
+| Tipos de cuantizacion | No disponible como spec del repo; el README menciona Q4_K y Q6_K para los modelos que carga la app |
 | Idiomas soportados | No disponible |
-| Licencia | other (sin terminos concretos especificados) |
-| Formato de pesos | GGUF |
-| Runtime | llama.cpp (master) via JNI, CPU NEON, sin offload GPU |
-| Plataforma | Android (app nativa, probada en Lenovo Legion Y700) |
-| Almacenamiento del modelo | Download/Nightmare/models/llm/ (requiere permiso All files access) |
+| Licencia | other |
+| Formato de pesos | No disponible (el README menciona ficheros `mmproj` y pesos GGUF consumidos por llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura ni el proceso de entrenamiento del modelo subyacente (DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic). El nombre sugiere una fusion o derivado de la familia DeepSeek y Qwen, con una variante "uncensored"/"heretic", pero no se aportan detalles sobre numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
+No se han publicado datos de arquitectura ni de entrenamiento en la información disponible. La model card no describe un modelo entrenado por el autor: describe una aplicación Android que ejecuta modelos GGUF de terceros mediante llama.cpp con backend Hexagon (Qualcomm HTP) y un codificador multimodal `mtmd` (mmproj) para entrada de imágenes.
 
-En cuanto a la infraestructura de ejecucion, la app integra llama.cpp mediante JNI y ejecuta la inferencia en CPU con instrucciones NEON, sin aceleracion por GPU (el autor menciona Vulkan como posible incorporacion futura). La generacion es en streaming token a token, con un boton de parada y persistencia local del historial de chat. No se emplean servicios en la nube ni analitica.
+Las notas de versión documentan trabajo de ingeniería de inferencia, no de entrenamiento: configuración de kernels Hexagon por arquitectura (v68, v73, v75), selección de rutas HVX frente a HMX, gestión de sesiones HTP y del espacio IOVA de 3200 MiB, y mantenimiento del contexto `mtmd` en memoria entre turnos de imagen (mmproj resident). Se mencionan métricas de rendimiento en dispositivo (por ejemplo, decode de 9,4 tok/s en NPU v73, prefill de 664 tok/s en texto, encode ViT de 10.810 ms en HTP0:2), pero no hay información sobre datasets, número de tokens de entrenamiento ni técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en una unica pantalla de chat, con historial local.
-- Razonamiento aritmetico basico: en la prueba del autor con llama-cli (contexto 512, 2 hilos) el modelo respondio correctamente a 17+25=42.
-- Generacion en streaming token a token con control de parada manual.
-- Ejecucion completamente offline tras la descarga inicial del modelo.
-- Descarga del modelo GGUF desde el repositorio de Hugging Face de mradermacher como unica funcion de red.
-- Capacidades adicionales del modelo subyacente (tool calling, agentes, vision, multilingueismo, modo thinking): no disponibles en la informacion proporcionada.
+- Ejecución local de LLM en Android sobre NPU Hexagon (Qualcomm) y CPU, según la arquitectura del SoC.
+- Entrada multimodal de imagen mediante el codificador ViT de `mtmd` (fichero mmproj), con límite de tokens de imagen configurable (512 en arquitecturas anteriores a v75, 768 en v75).
+- Chat de texto multi-turno con contexto persistente en la app.
+- Selección automática de backend: NPU en arquitecturas v75 o superiores; CPU en arquitecturas anteriores a v75 por problemas de precisión con FP16/HMX.
+- Perfilado de operadores del backend Hexagon mediante la variable de entorno `GGML_HEXAGON_PROFILE`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, matemáticas, código ni multilingüismo del modelo en sí.
 
 ## Casos de uso
 
-- Chat local en tableta Android: la app ofrece una interfaz de una sola pantalla para conversar con el modelo sin conexion, adecuada para entornos sin red o con requisitos de privacidad, ya que el historial se guarda en el dispositivo.
-- Pruebas de inferencia en dispositivo movil: util para desarrolladores que quieran medir el rendimiento real de un GGUF Q4_K_M de 5,76 GB en hardware ARM con 16 GB de RAM como la Y700.
-- Escenarios de privacidad estricta: al no haber analitica ni nube, las conversaciones no salen del dispositivo, lo que encaja en uso personal con datos sensibles.
-- Evaluacion de llama.cpp via JNI en Android: sirve como referencia tecnica para integrar llama.cpp en apps nativas con CPU NEON y gestion de permisos de almacenamiento.
-- Experimentacion con modelos "uncensored": permite probar en local variantes sin filtros de alineacion para investigacion sobre comportamiento y sesgos, asumiendo los riesgos asociados.
-- Despliegue de referencia para prototipos: el patron de descarga de GGUF a una carpeta comun y carga local puede reutilizarse en otras apps Android que necesiten un LLM embebido.
+- Ejecución de LLM local en un Lenovo Y700: la app carga modelos GGUF de 4B o 9B y ofrece una única pantalla de chat, pensada para uso personal sin conexión.
+- Experimentación con el backend Hexagon de llama.cpp: el repositorio documenta configuraciones de variables de entorno (`OPLOWER`, `FA_SELECT`, `GDN/SSM_SELECT`, `MM_SELECT`, `MM_FWHT`) útiles para quien quiera reproducir la puesta a punto de kernels en SoCs Qualcomm.
+- Diagnóstico de memoria IOVA en NPU: las notas describen guardas de headroom (3200 MiB menos 256 MiB) y el cálculo de buffers por sesión, aplicable a quien depure fallos SIGABRT por saturación de sesiones HTP.
+- Inferencia multimodal en dispositivo: el manejo de mmproj resident reduce la latencia por turno de imagen (unos 6,7 s de carga evitados a partir del segundo turno), relevante para aplicaciones de descripción de imágenes offline.
+- Referencia para portar llama.cpp a Android: las notas de versión detallan parches al scheduler `mtmd` y la exclusión de backends duplicados, útiles como base para integraciones propias.
+- Evaluación de cuantizaciones Q4_K y Q6_K en hardware móvil: el README reporta tok/s por configuración, lo que sirve para comparar compromisos de calidad y velocidad en NPU frente a CPU.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de rendimiento publicados corresponden a la prueba del autor en un dispositivo "Muse" (no la Y700), con llama-cli, contexto 512 y 2 hilos:
-
-| Metrica | Valor (dispositivo Muse, 6 GB RAM, 1,5 CPU compartida) |
-|---|---|
-| Procesamiento de prompt | 3,9 tok/s |
-| Generacion | 2,5 tok/s |
-| Prueba aritmetica (17+25) | Correcta (42) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor indica que la velocidad real en la Y700 (16 GB de RAM) esta pendiente de medicion.
+No se han publicado resultados de benchmarks en la información disponible. El README incluye métricas de inferencia en dispositivo (tok/s de decode y prefill, milisegundos de encode ViT) obtenidas en pruebas concretas, pero no tablas comparativas de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en la configuracion actual, ya que la inferencia es en CPU; el modelo GGUF Q4_K_M ocupa 5,76 GB en almacenamiento y debe caber en RAM junto con el contexto.
-- RAM: el dispositivo de prueba tenia 6 GB y funciono con contexto 512; la Y700 objetivo dispone de 16 GB, lo que permite contextos mayores (4096 por defecto en la app).
-- GPU: no se usa aceleracion GPU; el autor deja Vulkan para versiones posteriores. No hay datos de compatibilidad con A100, H100 o RTX 4090 porque el proyecto es exclusivamente Android/CPU.
-- GPU de consumo: irrelevante en el diseno actual; no se contempla ejecucion en GPU de escritorio.
-- Opciones de despliegue: app Android propia con llama.cpp (master) via JNI; el GGUF puede ejecutarse tambien con llama.cpp estandar (llama-cli) en otras plataformas, como demuestra la prueba del autor.
-- Almacenamiento: requiere permiso All files access para escribir en Download/Nightmare/models/llm/.
-- Latencia y throughput: 3,9 tok/s de prompt y 2,5 tok/s de generacion en el dispositivo Muse de prueba; sin datos para la Y700.
+- VRAM/RAM: no disponible como requisito del repo. El README menciona modelos de 4B y 9B cargados por la app y un límite de sesión HTP de 3200 MiB de IOVA.
+- GPU/NPU recomendadas: NPU Hexagon de Qualcomm en arquitecturas v75 o superiores (por ejemplo, el Lenovo Y700); en arquitecturas v73 (Turbo 3, SM8635) la app fuerza CPU por problemas de precisión.
+- Compatibilidad con GPU de consumo: no aplica; el proyecto está orientado a SoCs móviles Android.
+- Opciones de despliegue: aplicación Android propia basada en llama.cpp con backend Hexagon; no se documenta soporte para vLLM, TGI, Ollama ni llama.cpp de escritorio.
+- Latencia y throughput: el README reporta valores medidos en dispositivo, como decode de 9,4 tok/s en NPU v73, decode de 5,8 tok/s en Y700 con modelo de 9B, prefill de texto de 664 tok/s y encode ViT de 10.810 ms en HTP0:2. Estas cifras dependen del modelo cargado y de la configuración, no del repositorio en sí.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos tecnicos del modelo subyacente (DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic) ni de alternativas comparables, por lo que no es posible establecer una comparativa rigurosa de parametros, contexto, rendimiento o licencia.
+No disponible. El repositorio no publica un modelo propio comparable con otros LLM; su contenido es una aplicación de inferencia local. No se dispone de información suficiente para establecer comparativas de parámetros, contexto, rendimiento o licencia frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es una app Android que descarga el modelo desde el repositorio de mradermacher, por lo que la disponibilidad del proyecto depende de terceros.
-- La licencia es "other" sin terminos explicitos; no se aclaran las condiciones de uso comercial ni la redistribucion, lo que supone un riesgo legal para produccion.
-- El modelo subyacente se etiqueta como "uncensored"/"heretic": cabe esperar menor filtrado de contenido y mayor probabilidad de respuestas inapropiadas, sesgadas o daninas; no se han documentado sesgos concretos.
-- Riesgo de alucinacion inherente a los LLM, agravado por la falta de datos de evaluacion publicados.
-- Contexto limitado a 4096 tokens por defecto (512 en la prueba), insuficiente para tareas de documento largo.
-- Idiomas soportados no disponibles; el autor escribe en vietnamita, pero no se confirma el soporte multilingue del modelo.
-- Rendimiento muy bajo en el dispositivo de prueba (2,5 tok/s de generacion), lo que limita su uso interactivo; el rendimiento en la Y700 esta sin medir.
-- Sin aceleracion GPU, sin soporte de tool calling documentado y sin modo thinking confirmado.
-- Version 1.0.0 (vc 1) descrita como primera prueba: se trata de software inmaduro, no apto para entornos de produccion.
-- Requiere permisos amplios de almacenamiento (All files access), lo que incrementa la superficie de riesgo en el dispositivo.
+- La model card está redactada en vietnamita y describe una app Android, no un modelo; cualquier uso del repositorio como modelo de Hugging Face requiere verificar antes qué artefactos contiene.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto del modelo.
+- La licencia es "other" sin texto de licencia en la información disponible; deben consultarse los términos del repositorio antes de cualquier uso comercial.
+- El README indica explícitamente que varias versiones no han sido probadas en dispositivo real ("Chưa test trên máy thật"), por lo que el comportamiento descrito puede no estar verificado.
+- En arquitecturas Hexagon anteriores a v75 la app fuerza CPU por salidas incorrectas en NPU, con una penalización de rendimiento severa (el README cita aproximadamente 17 s por token en CPU en un caso).
+- El proyecto depende de hardware Qualcomm concreto y de parches propios a llama.cpp; la portabilidad a otras plataformas no está documentada.
 
 ## Enlaces
 
-- Repositorio del proyecto: https://huggingface.co/ngtrantrung/muse-llm
-- Repositorio del modelo GGUF de origen (mradermacher): no disponible como URL concreta en la informacion proporcionada; la model card lo menciona como origen de la descarga.
-- Paper, blog o demo adicionales: no disponibles.
+- Repositorio en Hugging Face: https://huggingface.co/ngtrantrung/muse-llm
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

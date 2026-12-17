@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Uncensored-MLX es una versión cuantizada a 4 bits en formato MLX del modelo Qwen3.8-Flash-Next, publicada por orcarouter. Se trata de un modelo de lenguaje y visión de tipo Mixture-of-Experts con 177.392.830.611 parámetros totales, derivado del modelo base Qwen/Qwen3.8-Flash-Next mediante un proceso de "abliteration" (eliminación de las capas de rechazo alineadas) que da lugar a una variante sin censura orientada a red-teaming y evaluación de seguridad.
+Qwen3.8-Flash-Next-Uncensored-MLX es una variante "abliterated" (sin las capas de rechazo habituales) del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario orcarouter dentro del ecosistema OrcaRouter. Se trata de un modelo multimodal de tipo imagen-texto-a-texto con arquitectura MoE (mixture of experts), orientado a tareas de razonamiento, function calling y red-teaming, y distribuido en formato MLX cuantizado a 4 bits para Apple Silicon. Los idiomas declarados son ingles y chino.
 
-La ficha del repositorio lo etiqueta como image-text-to-text, es decir, acepta entradas de imagen y texto y genera texto, con soporte declarado de function calling, razonamiento y multi-token prediction (MTP). La cuantización MLX y la orientación a Apple Silicon lo hacen relevante para desarrolladores que quieren ejecutar localmente en hardware de Apple un modelo de gran tamaño que de otro modo requeriría infraestructura de servidor.
+La relevancia de esta ficha radica en que combina tres elementos poco frecuentes a la vez: una variante sin censura de un modelo Qwen de generacion reciente (etiquetado como qwen4_exp y qwen3.8), soporte de vision y function calling, y un empaquetado especifico para MLX en 4 bits, lo que permite ejecutarlo en equipos con Apple Silicon. El acceso al repositorio esta restringido (gated) y la licencia es qwen-community-1.0, lo que condiciona su uso comercial.
 
-El acceso está restringido en Hugging Face: es necesario aceptar condiciones antes de descargar los pesos. La licencia declarada es Apache 2.0, aunque la naturaleza "uncensored" del modelo implica consideraciones adicionales de uso responsable que se detallan en la sección de limitaciones.
+No se dispone de informacion publica sobre el numero de parametros, la longitud de contexto ni los datos de entrenamiento en la informacion proporcionada; estos datos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con capacidades de visión; etiquetado qwen4_exp en el repo |
-| Parametros totales | 177.392.830.611 (~177,4 mil millones) |
+| Arquitectura | MoE (mixture of experts) con soporte multimodal imagen-texto-a-texto; etiquetada como qwen4_exp |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base se sirve con 262K contexto según la página de Ollama de orcarouter, pero no se confirma para esta variante) |
-| Tipos de cuantizacion | 4 bits en formato MLX (etiqueta 4-bit); no se detallan otras variantes en la información disponible |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers), cuantización MLX |
-| Modelo base | Qwen/Qwen3.8-Flash-Next (variante cuantizada del mismo) |
-| Tamaño del repositorio | 621,7 GB |
-| Acceso | restringido (gated) |
-| Descargas / likes | 365 / 90 |
-| Fecha de creación | 2026-08-26 |
-| Última actualización | 2026-12-02 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits (MLX); el modelo base esta etiquetado como quantized |
+| Idiomas soportados | en, zh |
+| Licencia | qwen-community-1.0 (etiqueta license:other) |
+| Formato de pesos | safetensors (libreria transformers) y MLX |
+| Modelo base | Qwen/Qwen3.8-Flash-Next |
+| Tamano del repositorio | 621.7 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Pipeline | image-text-to-text |
+| Descargas / likes | 314 descargas, 90 likes |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo es un Mixture-of-Experts con capacidades de visión (pipeline image-text-to-text) y que incorpora multi-token prediction (MTP), una técnica de decodificación especulativa que permite predecir varios tokens por paso para acelerar la inferencia. El tag qwen4_exp sugiere una arquitectura experimental de la familia Qwen 4, aunque no se dispone de detalles sobre el número de expertos, el ratio de activación ni la composición del dataset de entrenamiento.
+El modelo se presenta como una variante abliterated del modelo base Qwen/Qwen3.8-Flash-Next, con arquitectura MoE y capacidades de vision-lenguaje. Las etiquetas del repositorio indican rasgos tecnicos como MTP (multi-token prediction), reasoning y function-calling, lo que sugiere un diseno orientado a generacion autoregresiva con prediccion multi-token y modos de razonamiento. La etiqueta qwen4_exp apunta a una generacion experimental de la familia Qwen.
 
-No se han publicado en la información proporcionada datos sobre el número de tokens de entrenamiento, la composición del corpus, ni si hubo fases de RLHF o DPO. La variante "Uncensored" se ha obtenido presumiblemente mediante abliteration sobre el modelo base Qwen3.8-Flash-Next, un proceso que modifica los pesos para eliminar la dirección de rechazo aprendida durante el alineamiento; no se detalla la metodología exacta ni el impacto en las capacidades originales. La cuantización a 4 bits en MLX es una conversión posterior para ejecución en Apple Silicon.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se detalla el procedimiento de abliteration empleado para eliminar las capas de rechazo. Todo ello debe considerarse no disponible en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Procesamiento de imágenes (image-text-to-text): descripción, respuesta a preguntas visuales y razonamiento sobre contenido gráfico.
-- Razonamiento multi-paso, con soporte declarado de modo de razonamiento (reasoning) y etiquetas think.
-- Function calling / tool calling, lo que permite integración con APIs y agentes.
-- Razonamiento agéntico multi-paso.
-- Multi-token prediction (MTP) para acelerar la generación.
-- Comportamiento sin censura: ausencia de rechazos alineados, orientado a red-teaming y pruebas de seguridad.
-- Capacidades multilingües limitadas a inglés y chino según los metadatos.
+- Generacion de texto y razonamiento multi-paso (etiqueta reasoning).
+- Procesamiento de imagenes y texto (pipeline image-text-to-text, vision-language).
+- Soporte de function calling / tool calling.
+- Capacidades de agentes y razonamiento encadenado.
+- Prediccion multi-token (MTP) segun las etiquetas del repositorio.
+- Multilingue limitado a ingles y chino.
+- Variante uncensored/abliterated orientada a red-teaming y ai-red-team.
+- Cuantizacion 4 bits en formato MLX para ejecucion en Apple Silicon.
+- No se indica soporte de audio ni modo thinking explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Red-teaming y evaluación de seguridad: el modelo, al carecer de capas de rechazo, sirve para generar prompts adversarios y estudiar cómo responden sistemas alineados frente a entradas maliciosas, así como para construir datasets de ataques.
-- Investigación sobre alineamiento y abliteration: comparar las respuestas de esta variante con las del modelo base Qwen3.8-Flash-Next permite medir cuantitativamente qué capacidades y salvaguardas se pierden o modifican tras el proceso.
-- Inferencia local en Apple Silicon: la cuantización MLX de 4 bits permite ejecutar un MoE de ~177 mil millones de parámetros en equipos Mac con memoria unificada amplia, sin depender de GPUs de centro de datos.
-- Asistente multimodal en escritorio: al aceptar imágenes y texto, puede usarse para tareas de análisis de capturas, documentos escaneados o gráficos dentro de flujos locales.
-- Automatización con tool calling: integración en pipelines donde el modelo decida qué función invocar (consultas a bases de datos, llamadas a APIs internas) gracias a su soporte de function calling.
-- Generación de contenido sin restricciones editoriales: para investigación creativa o periodística donde los filtros de rechazo interfieren con temas sensibles legítimos, siempre con revisión humana.
-- Evaluación comparativa de gateways: la página de orcarouter indica que los mismos pesos se sirven en OrcaRouter tras un endpoint compatible con OpenAI, útil para comparar latencia y calidad entre despliegue local y servicio gestionado.
+- Red-teaming y evaluacion de seguridad: el modelo, al estar abliterated, permite generar respuestas sin las capas de rechazo habituales, lo que lo hace util para probar defensas, filtros y politicas de moderacion en pipelines de evaluacion adversarial.
+- Atencion al cliente automatizada en ingles y chino: el soporte de function calling y razonamiento multi-paso permite gestionar conversaciones multi-turno con integracion de herramientas, aunque la longitud de contexto no esta documentada y debe verificarse antes de produccion.
+- Asistentes multimodales en escritorio Apple Silicon: al estar empaquetado en MLX 4 bits, puede desplegarse localmente en equipos con chip Apple para tareas de descripcion de imagenes, extraccion de informacion de documentos escaneados y问答 sobre capturas.
+- Generacion de codigo asistida con tool calling: la combinacion de function calling y razonamiento permite integrarlo en pipelines de CI/CD para sugerencias de parches, explicacion de errores y generacion de tests, siempre que se valide la licencia para uso comercial.
+- Analisis de imagenes medicas o tecnicas en entornos controlados: el pipeline image-text-to-text permite extraer texto y describir contenido visual, aunque requiere revision humana por el riesgo de alucinacion.
+- Investigacion academica sobre alineacion y censura: la variante uncensored sirve como contrapunto controlado frente al modelo base para estudiar el efecto de la abliteration en benchmarks de seguridad y utilidad.
+- Prototipado de agentes multi-paso: el soporte de razonamiento y MTP permite construir agentes que planifican y ejecutan llamadas a herramientas en entornos de laboratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: con 177,4 mil millones de parámetros en 4 bits, el peso ronda los 88-90 GB, más overhead de contexto y activaciones; se recomienda un mínimo de ~100-110 GB de memoria disponible.
-- Hardware objetivo: Apple Silicon con memoria unificada grande (Mac Studio M2/M3 Ultra con 128 GB o 192 GB, o MacBook Pro con 128 GB). La etiqueta mlx y apple-silicon confirman esta orientación.
-- GPUs NVIDIA: no es el formato nativo; para A100/H100 sería necesario reconvertir a otro formato (por ejemplo, GGUF o pesos transformers en bf16/fp16), lo que multiplicaría los requisitos de memoria (unos 355 GB en bf16).
-- Cabe en GPU de consumo: no en RTX 4090 (24 GB) ni en GPUs consumer convencionales; solo en configuraciones con memoria unificada muy alta.
-- Opciones de despliegue: MLX (mlx-lm / mlx-vlm) para Apple Silicon; el repo declara compatibilidad con endpoints (endpoints_compatible) y librería transformers. Para otras plataformas, llama.cpp, vLLM o TGI requerirían conversión previa de pesos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 621.7 GB, pero no se especifica el tamano de los pesos en 4 bits ni el numero de parametros, por lo que no es posible estimar VRAM con rigor.
+- GPU recomendadas: no disponible. El empaquetado MLX 4 bits apunta a Apple Silicon (chips M-series) como plataforma objetivo; no se indican GPU NVIDIA recomendadas.
+- Cabe en consumer GPU: no se puede confirmar sin datos de parametros; el formato MLX sugiere ejecucion en equipos Apple con memoria unificada, no en GPU consumer NVIDIA.
+- Opciones de despliegue: MLX (formato incluido en el repositorio) y transformers (safetensors). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen3.8-Flash-Next-Uncensored-MLX (este) | ~177,4 B (MoE) | no disponible | Apache 2.0 | Hugging Face, acceso restringido |
-| Qwen/Qwen3.8-Flash-Next (base) | ~177,4 B (MoE) | 262K según referencia de orcarouter | Apache 2.0 | Hugging Face |
-| orcarouter/Qwen3.8-27B-Uncensored | 27 B | 262K | no disponible | Ollama y OrcaRouter |
+| Qwen3.8-Flash-Next-Uncensored-MLX (este) | no disponible | no disponible | qwen-community-1.0 | gated, MLX 4 bits |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | qwen-community-1.0 | no confirmado en la informacion |
+| Otras variantes abliterated de Qwen | no disponible | no disponible | variable | no disponible |
 
-La comparación se limita a variantes de la misma familia porque no se dispone de datos de benchmarks ni de especificaciones de modelos alternativos de terceros en la información proporcionada. El modelo base ofrece el mismo tamaño con alineamiento intacto y contexto de 262K; la variante de 27B es una opción mucho más ligera para despliegue en hardware modesto.
+No se dispone de datos suficientes para comparar parametros, contexto ni rendimiento con alternativas concretas; la comparativa queda limitada a la relacion con el modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: puede generar contenido dañino, ilegal o explícitamente violento; no debe desplegarse en producción orientada a usuarios finales sin filtros externos.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; al ser una variante modificada, la fiabilidad factual puede diferir de la del modelo base.
-- Idiomas: solo inglés y chino declarados; el rendimiento en castellano no está garantizado.
-- Contexto: no se confirma la longitud de contexto efectiva de esta variante cuantizada; la referencia de 262K corresponde al modelo servido en OrcaRouter, no necesariamente a esta conversión MLX.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal sobre el contenido generado recae en el desplegador; conviene revisar las condiciones de acceso restringido del repo.
-- Cuantización 4-bit: degradación esperada de calidad frente a los pesos originales, especialmente en tareas de razonamiento y código.
-- Formato MLX: no es directamente portable a ecosistemas CUDA sin reconversión.
-- Sin datos de benchmarks: no es posible comparar su rendimiento de forma objetiva con alternativas.
-- El repositorio ocupa 621,7 GB, lo que exige espacio en disco considerable incluso para descargar la variante cuantizada.
+- Al ser una variante abliterated, el modelo puede producir contenido que el modelo base rechazaria; no es apto para despliegues orientados a usuarios finales sin filtros adicionales.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan estimarlo.
+- Idiomas limitados a ingles y chino; no se garantiza calidad en castellano.
+- Licencia qwen-community-1.0 con etiqueta license:other; es necesario revisar las condiciones de uso comercial antes de integrarlo en productos.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade una dependencia operativa.
+- Longitud de contexto y numero de parametros no disponibles; no se puede planificar capacidad de conversacion multi-turno ni requisitos de memoria con precision.
+- El tamano del repositorio (621.7 GB) es muy elevado, lo que implica costes de almacenamiento y descarga considerables.
+- El formato MLX 4 bits esta orientado a Apple Silicon; el soporte en otras plataformas no esta confirmado.
+- No se documenta el procedimiento de abliteration, por lo que el comportamiento en dominios sensibles es impredecible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-MLX
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
 - OrcaRouter (sitio principal): https://www.orcarouter.ai/
-- Documentación de OrcaRouter: https://docs.orcarouter.ai/introduction
-- Obtención de API key de OrcaRouter: https://docs.orcarouter.ai/getting-started/get-api-key
-- Variante relacionada en Ollama: https://ollama.com/orcarouter/Qwen3.8-27B-Uncensored
+- OrcaRouter (documentacion): https://docs.orcarouter.ai/introduction
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next

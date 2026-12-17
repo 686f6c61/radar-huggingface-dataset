@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Lsthf/Chinese-Emotion-zh-Hans",
+  "slug": "lsthf-chinese-emotion-zh-hans",
+  "author": "Lsthf",
+  "url": "https://huggingface.co/Lsthf/Chinese-Emotion-zh-Hans",
+  "created_at": "2026-12-17T12:53:08.000Z",
+  "updated_at": "2026-12-17T13:05:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "zh",
+    "dataset:Johnson8187/Chinese_Multi-Emotion_Dialogue_Dataset",
+    "base_model:joeddav/xlm-roberta-large-xnli",
+    "base_model:finetune:joeddav/xlm-roberta-large-xnli",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 559898632,
+  "parameters_human": "559.9M",
+  "storage_bytes": 2261810458,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "joeddav/xlm-roberta-large-xnli",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "edgeinfinity/MTTSv2-VoiceClone",
+  "slug": "edgeinfinity-mttsv2-voiceclone",
+  "author": "edgeinfinity",
+  "url": "https://huggingface.co/edgeinfinity/MTTSv2-VoiceClone",
+  "created_at": "2026-12-17T18:36:17.000Z",
+  "updated_at": "2026-12-17T18:42:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "voxcpm",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "voxcpm",
+    "safetensors",
+    "voxcpm2",
+    "maica",
+    "voice-cloning",
+    "tts",
+    "text-to-speech",
+    "zh",
+    "en",
+    "base_model:openbmb/VoxCPM2",
+    "base_model:finetune:openbmb/VoxCPM2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2290004544,
+  "parameters_human": "2.29B",
+  "storage_bytes": 4962064236,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": "openbmb/VoxCPM2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

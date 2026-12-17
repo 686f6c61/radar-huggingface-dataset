@@ -2,88 +2,95 @@
 
 ## Resumen
 
-TranslateGemma MK-SQ es un ajuste fino (fine-tune) del modelo google/translategemma-12b-it, desarrollado por EdonFetaji, orientado a la traduccion entre macedonio (mk) y albanes (sq). Se publica como un repositorio de "runs" experimentales, donde cada carpeta contiene los pesos y la documentacion de un entrenamiento concreto. El modelo hereda la arquitectura y el tamano del modelo base de Google, un transformer de aproximadamente 12 mil millones de parametros especializado en traduccion automatica.
+TranslateGemma MK-SQ es un ajuste fino (fine-tune) del modelo google/translategemma-12b-it, desarrollado por el usuario EdonFetaji, orientado a la traduccion entre macedonio (mk) y albanes (sq). El modelo parte de la familia TranslateGemma de Google, disenada especificamente para tareas de traduccion automatica, con 12.000 millones de parametros en su variante instruct (12b-it). El repositorio recoge varias ejecuciones de entrenamiento (runs) documentadas en carpetas independientes: TG-10, TG-10-CD10, TG-20 y TG-31-s1.
 
-El interes del proyecto es acotado pero claro: cubre un par de lenguas de bajos recursos (macedonio y albanes) para el que los modelos generalistas suelen rendir por debajo de lo deseable, partiendo de un modelo de traduccion ya entrenado por Google. El repositorio incluye dos runs documentados: TG-10, un entrenamiento general de 4561 pasos sobre unos 294 millones de tokens, y TG-10-CD10, una rama de comprobacion de tamano iniciada desde TG-10 con 2875 pasos y unos 16,8 millones de tokens.
+El modelo resuelve el problema de traduccion bidireccional en un par de idiomas de bajos recursos y poca cobertura en modelos generalistas: macedonio y albanes. Es relevante porque demuestra un flujo de ajuste fino incremental por etapas (general, domain y lexical) sobre un modelo base de traduccion, con registro de pasos, tokens procesados y commits asociados a cada run, lo que facilita la trazabilidad del entrenamiento.
 
-La relevancia actual es la de un artefacto de investigacion reproducible y de nicho: no hay descargas ni valoraciones publicas, la model card es minima y no aporta metricas de calidad. Debe tratarse como un experimento abierto, no como un modelo listo para produccion.
+El repositorio ocupa 91,5 GB, coherente con pesos en safetensors de un modelo de 12B en varias precisiones o multiples runs almacenados. El pipeline declarado es translation y los idiomas soportados son mk y sq. La licencia es Gemma, sujeta a los terminos de uso de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de google/translategemma-12b-it) |
-| Parametros totales | aproximadamente 12 mil millones (segun el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Arquitectura | Transformer (derivada de google/translategemma-12b-it); detalles internos no disponibles |
+| Parametros totales | 12B (segun el modelo base translategemma-12b-it) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones GGUF) |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors; no se listan cuantizaciones GGUF/AWQ/GPTQ) |
 | Idiomas soportados | macedonio (mk), albanes (sq) |
-| Licencia | Gemma Terms of Use (license: gemma) |
+| Licencia | Gemma (Gemma Terms of Use) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del transformer de traduccion de Google translategemma-12b-it. No se documenta en la model card ningun cambio arquitectonico respecto al base: se asume la misma pila de atencion y decodificacion del modelo original. El entrenamiento se organiza en runs independientes, cada uno con su propia carpeta y README.
+El modelo es un fine-tune del modelo base google/translategemma-12b-it, un transformer de 12.000 millones de parametros especializado en traduccion. La model card no detalla la arquitectura interna (numero de capas, dimensiones, atencion, etc.), por lo que esos datos figuran como no disponibles.
 
-El run TG-10 se inicializa desde google/translategemma-12b-it y se entrena durante 4561 pasos sobre aproximadamente 294 millones de tokens, sin valor de perdida de validacion reportado ("dev loss: None"). El run TG-10-CD10 parte de los pesos de TG-10 y ejecuta 2875 pasos adicionales sobre unos 16,8 millones de tokens, descrito como "rama de comprobacion de tamano". No se especifica la composicion del dataset, el uso de RLHF/DPO ni tecnicas de decodificacion especulativa. El repositorio incluye logs de TensorBoard, lo que sugiere que las curvas de entrenamiento estan disponibles para inspeccion.
+El entrenamiento se organiza en cuatro runs secuenciales documentados en la model card:
+
+| Run | Etapa | Inicio (init_from) | Pasos | Tokens | Dev loss | Pesos | Commit |
+|---|---|---|---|---|---|---|---|
+| TG-10 | general | google/translategemma-12b-it | 4561 | 294.069.593 | no disponible | si | 3563a42feb |
+| TG-10-CD10 | general (rama de comprobacion de tamano) | run:TG-10 | 2875 | 16.823.370 | no disponible | si | 5d681be09f |
+| TG-20 | domain | run:TG-10 | 2933 | 189.436.435 | no disponible | si | fb50685fcc |
+| TG-31-s1 | lexical | run:TG-20 | 645 | 41.729.491 | no disponible | si | no disponible |
+
+El flujo muestra una progresion por etapas: un ajuste general inicial (TG-10) sobre el modelo base, una rama de comprobacion de tamano (TG-10-CD10), una etapa de dominio (TG-20) y una etapa lexical (TG-31-s1). No se especifican en la informacion disponible la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Traduccion automatica bidireccional entre macedonio y albanes.
-- Generacion de texto en el par de lenguas objetivo (heredada del modelo base).
-- Traduccion condicionada por contexto de frase o parrafo, segun el comportamiento del modelo base de Google.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas a mk y sq segun los tags del repositorio.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Traduccion automatica bidireccional entre macedonio y albanes (pipeline translation).
+- Generacion de texto orientada a traduccion, heredada del modelo base TranslateGemma 12b-it.
+- Capacidades multilingues limitadas al par mk-sq declarado en la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Traduccion de documentacion administrativa entre macedonio y albanes: util en regiones con ambas lenguas oficiales, donde el modelo puede procesar parrafos completos y mantener terminologia consistente si se le proporciona glosario.
-- Localizacion de interfaces de software: el modelo permite traducir cadenas y textos de ayuda mk-sq dentro de un pipeline de localizacion, con revision humana posterior.
-- Subtitulado y transcripcion multilingue: traduccion de subtitulos entre ambos idiomas para medios regionales, aprovechando que el modelo base esta especializado en traduccion.
-- Atencion al ciudadano en servicios publicos: traduccion de consultas y respuestas en ventanilla o chat, con el modelo como capa de traduccion previa a la revision de un agente humano.
-- Investigacion linguistica comparada: generacion de pares de frases alineadas mk-sq para construir corpus paralelos y evaluar otros sistemas de traduccion.
-- Prototipado de sistemas de traduccion de bajo recurso: punto de partida para experimentos con tecnicas de adaptacion (LoRA, ajuste completo) sobre un par de lenguas poco representado.
-- Traduccion de contenido editorial y prensa regional: traduccion de articulos y notas de prensa entre ambos idiomas con postedicion humana.
+- Traduccion de documentacion tecnica entre macedonio y albanes: el modelo puede traducir manuales, guias y articulos de forma bidireccional, aprovechando el ajuste especifico del par de idiomas frente a modelos generalistas con menor cobertura de estas lenguas.
+- Localizacion de interfaces y contenidos web: integrado en un pipeline de traduccion (por ejemplo, via la API de inferencia o un servidor propio), permite traducir cadenas de UI y contenidos editoriales entre mk y sq de forma consistente.
+- Atencion al cliente multilingue en la region de los Balcanes: el modelo puede servir como motor de traduccion en sistemas de soporte que atiendan consultas en macedonio y albanes, traduciendo mensajes entrantes y respuestas.
+- Traduccion de contenido institucional y administrativo: documentos oficiales, comunicados y formularios entre ambos idiomas, donde el ajuste por dominio (run TG-20) sugiere especializacion en un ambito concreto.
+- Normalizacion lexica y terminologia: la etapa lexical (TG-31-s1) apunta a un uso orientado a vocabulario y terminologia especifica, util para glosarios tecnicos o traduccion con terminologia controlada.
+- Investigacion en traduccion de bajos recursos: el repositorio documenta pasos, tokens y commits por run, lo que lo hace util como referencia reproducible para estudiar ajuste fino incremental en pares de idiomas poco representados.
+- Traduccion de corpus para entrenamiento de otros modelos: generacion de pares paralelos mk-sq a partir de texto monolingue para ampliar datasets de traduccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye BLEU, COMET, chrF ni ninguna otra metrica de calidad de traduccion, y tampoco reporta perdida de validacion en ninguno de los dos runs.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card unicamente registra el numero de pasos y tokens por run; el campo dev loss aparece como "None" en todas las ejecuciones, por lo que no hay metricas de calidad (BLEU, chrF, COMET, etc.) reportadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 24 GB para los 12 mil millones de parametros, mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 12-13 GB; en 4 bits: aproximadamente 6-8 GB, aunque no se publican pesos cuantizados en el repositorio.
-- GPU recomendadas: A100 40/80 GB o H100 para inferencia en precision completa y lotes grandes; RTX 4090 (24 GB) para fp16 con lote pequeno; RTX 3090/4080 para cuantizacion de 8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090 en fp16 con lote pequeno, y en GPUs de 8-12 GB solo mediante cuantizacion (no provista en el repo).
-- Opciones de despliegue: vLLM o TGI para servidor; transformers para uso directo; llama.cpp/Ollama requeriria conversion a GGUF, no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion. Como referencia orientativa para un modelo de 12B en safetensors, la inferencia en precision completa (fp16/bf16) requiere aproximadamente 24 GB de VRAM solo para pesos, mas memoria para el contexto; en cuantizacion de 8 bits rondaria los 12-13 GB y en 4 bits unos 7-8 GB, aunque el repositorio no publica versiones cuantizadas.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano del modelo, GPUs de clase profesional (A100 40/80 GB, H100) o consumer de gama alta (RTX 4090 24 GB) serian las candidatas habituales para precision completa.
+- Cabe en consumer GPU: no confirmado en la informacion; en fp16 un 12B no cabe en GPUs de 16 GB o menos sin cuantizacion.
+- Opciones de despliegue: no disponible en la informacion proporcionada (no se listan vLLM, llama.cpp, Ollama ni TGI en la model card).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TranslateGemma MK-SQ (este) | ~12B | no disponible | mk, sq | Gemma Terms of Use | Hugging Face, 0 descargas |
-| google/translategemma-12b-it | ~12B | no disponible | multilingue (modelo base) | Gemma Terms of Use | Hugging Face |
-| Modelos NLLB de Meta | 600M-54B (segun variante) | no disponible | 200 idiomas | CC-BY-NC (variantes abiertas) | Hugging Face |
-| OPUS-MT (Helsinki-NLP) | 70M-1B aprox. | no disponible | pares especificos | Apache 2.0 / CC-BY | Hugging Face |
+| TranslateGemma MK-SQ (este modelo) | 12B | no disponible | mk, sq | Gemma | Hugging Face (repo EdonFetaji/translategemma-mk-sq) |
+| google/translategemma-12b-it | 12B | no disponible | multilingue (segun modelo base) | Gemma | Hugging Face (modelo base) |
+| Modelos de traduccion genericos de 7B-13B | variable | variable | multilingue | variable | no disponible |
 
-La comparativa es orientativa: no se dispone de metricas de calidad para este fine-tune, por lo que la eleccion frente a NLLB u OPUS-MT debe validarse con un conjunto de evaluacion propio del par mk-sq.
+El modelo base google/translategemma-12b-it es la referencia directa: mismo tamano (12B) y misma licencia Gemma, pero sin el ajuste especifico para el par mk-sq. No se dispone de datos comparativos de rendimiento entre ambos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se publican metricas de calidad ni perdida de validacion: no hay evidencia cuantitativa del rendimiento del fine-tune frente al modelo base.
-- La model card es minima; no se documenta el dataset de entrenamiento, su procedencia ni posibles sesgos.
-- Riesgo de alucinacion y de traducciones inventadas en dominios especializados (legal, medico, tecnico), habitual en modelos de traduccion sin evaluacion especifica.
-- Cobertura limitada a macedonio y albanes; el comportamiento en otros idiomas no esta garantizado.
-- Longitud de contexto no documentada: conviene no asumir ventanas largas sin probar.
-- Licencia Gemma Terms of Use: uso comercial permitido bajo los terminos de Google, con obligaciones de atribucion y restricciones de uso (por ejemplo, prohibiciones de uso malicioso); revisar el texto completo antes de desplegar.
-- Repositorio de 46,8 GB con dos runs: verificar que la carpeta descargada corresponde al run deseado.
-- Sin descargas ni validacion de la comunidad: tratar como artefacto experimental, no como modelo de produccion.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al ser un fine-tune sobre datos no documentados, los sesgos del dataset de ajuste son desconocidos.
+- Riesgo de alucinacion: no evaluado en la model card; en tareas de traduccion puede producir omisiones, adiciones o traducciones inconsistentes, especialmente fuera del dominio de entrenamiento.
+- Limitaciones de contexto o idioma: el modelo declara unicamente macedonio y albanes; no hay datos sobre longitud de contexto maxima ni sobre rendimiento fuera de ese par.
+- Restricciones de licencia: licencia Gemma, sujeta a los Gemma Terms of Use (ai.google.dev/gemma/terms); es necesario revisar las condiciones de uso comercial y las clausulas de uso prohibido antes de desplegarlo en produccion.
+- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, sin resultados de benchmarks ni dev loss registrado; no se documentan cuantizaciones ni guias de despliegue. La calidad del ajuste no esta validada de forma publica.
+- El repositorio almacena multiples runs en carpetas separadas (TG-10, TG-10-CD10, TG-20, TG-31-s1); es necesario consultar el README de cada carpeta para elegir los pesos adecuados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EdonFetaji/translategemma-mk-sq
+- Hugging Face: https://huggingface.co/EdonFetaji/translategemma-mk-sq
 - Modelo base: https://huggingface.co/google/translategemma-12b-it
 - Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Carpetas de runs en el repositorio: TG-10/, TG-10-CD10/, TG-20/, TG-31-s1/ (relativas a la raiz del repo)

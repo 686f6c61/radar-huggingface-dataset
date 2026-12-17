@@ -2,85 +2,94 @@
 
 ## Resumen
 
-Qwen3.8-27B-Flashbang es un repositorio de empaquetado publicado por el usuario StuartRiffle que redistribuye el modelo Qwen/Qwen3.8-27B en formato de paquetes ZIP sin compresión, pensados para el motor de inferencia Flashbang. No se trata de un modelo nuevo ni de un fine-tune con pesos propios: los pesos incluidos son exactamente los de los GGUF cuantizados de terceros que se indican en la model card (ISTA-DASLab y lmstudio-community), junto con la capa MTP, el codificador de visión, el tokenizer y la plantilla de chat.
+Qwen3.8-27B-Flashbang es un paquete de pesos cuantizados del modelo Qwen/Qwen3.8-27B, publicado por StuartRiffle para su motor de inferencia Flashbang, un servidor local compatible con la API de OpenAI orientado a NVIDIA GPUs y a cargas de trabajo con muchos agentes concurrentes. No es un modelo nuevo ni un fine-tuning: redistribuye los bytes de tensores de GGUFs ya cuantizados (Q2, Q3 y Q4) junto con la capa MTP, el codificador de visión, el tokenizer y la plantilla de chat, todo empaquetado en un ZIP sin compresión.
 
-El propósito del repositorio es servir como origen de descarga para la aplicación Flashbang, que obtiene los paquetes desde este repositorio; cada paquete va acompañado de un archivo `.torrent` que usa el repositorio como web seed. Por tanto, su relevancia es logística y de distribución, no arquitectónica: facilita el despliegue del modelo base Qwen3.8-27B en un motor concreto con tres niveles de cuantización (Q2, Q3 y Q4).
+La relevancia de este repositorio es operativa más que algorítmica: agrupa en un único artefacto descargable todo lo necesario para servir el modelo en Flashbang, incluyendo el drafter DFlash2 de z-lab para decodificación especulativa y una abliteración comunitaria de orcarouter aplicada en tiempo de ejecución mediante ediciones de pocos MB sobre las matrices. El modelo base tiene 27.000 millones de parámetros y licencia Apache-2.0.
 
-El modelo base es Qwen3.8-27B, del que se hereda la licencia Apache 2.0. El repositorio ocupa 41,4 GB y no registra descargas ni likes en el momento de la consulta. No se dispone de información publicada sobre arquitectura interna, contexto o datos de entrenamiento más allá de lo que implica el nombre del modelo base.
+Conviene subrayar que estos paquetes no son GGUFs estándar: llama.cpp y otros motores no pueden cargarlos. El único consumidor previsto es Flashbang, que descarga el paquete desde su página de modelos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base Qwen3.8-27B; incluye capa MTP y codificador de visión) |
-| Parametros totales | no disponible (el nombre del modelo base sugiere 27B, sin confirmación en la información disponible) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer con capas GDN (atención lineal) y MTP; no se detalla más en la información disponible |
+| Parámetros totales | 27B (según el nombre del modelo base Qwen/Qwen3.8-27B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2 (IQ2_S), Q3 (IQ3_S), Q4 (Q4_K_M) |
+| Tipos de cuantización | Q2 (IQ2_S), Q3 (IQ3_S), Q4 (Q4_K_M) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF empaquetado en ZIP sin compresión (con capa MTP, codificador de visión, tokenizer y plantilla de chat) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Paquete ZIP propietario de Flashbang (bytes de tensores GGUF + MTP + vision encoder + tokenizer + chat template); no compatible con llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Qwen3.8-27B en la documentación proporcionada. El repositorio no entrena ni modifica pesos: empaqueta los tensores de GGUF ya cuantizados tal cual, e incluye componentes adicionales que indican soporte de decodificación multi-token (capa MTP) y de entrada visual (codificador de visión).
+El modelo base es Qwen/Qwen3.8-27B, un transformer de 27.000 millones de parámetros. La model card menciona explícitamente capas GDN (atención lineal) y una capa MTP (multi-token prediction), lo que apunta a una arquitectura híbrida con atención lineal en parte de las capas y predicción multi-token. También se incluye un codificador de visión, por lo que el modelo es multimodal. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Los paquetes se construyen a partir de dos fuentes: los GGUF GSQ-RCO de ISTA-DASLab para Q2 y Q3, y el GGUF Q4_K_M de lmstudio-community para Q4. No hay información sobre el dataset de entrenamiento, el número de tokens, ni sobre procesos de RLHF o DPO del modelo base.
+Este repositorio no entrena nada: reempaqueta cuantizaciones existentes. El paquete Q2 y Q3 provienen de ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF (variantes IQ2_S e IQ3_S con MTP) y el Q4 de lmstudio-community/Qwen3.8-27B-GGUF (Q4_K_M). Además, cada paquete incorpora el drafter DFlash2 de z-lab/Qwen3.8-27B-DFlash2 (revisión 50307d4c, matrices Q4_K_M) para decodificación especulativa cuando la opción `dflash` está activada; MTP sigue siendo el modo por defecto. También se incluye la abliteración de orcarouter/Qwen3.8-27B-Uncensored como ediciones de pocos MB que Flashbang aplica en tiempo de ejecución (versiones posteriores a 0.11.0) cuando el ajuste `abliterated` está activo, desactivado por defecto.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidades heredadas del modelo base Qwen3.8-27B, sin detalle publicado en este repositorio.
-- Procesamiento de visión: los paquetes incluyen el codificador de visión, lo que implica soporte de entrada multimodal.
-- Decodificación multi-token: la inclusión de la capa MTP apunta a decodificación especulativa o generación de varios tokens por paso.
-- Plantilla de chat incluida, lo que facilita la integración conversacional en el motor Flashbang.
-- Tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Generación de texto y razonamiento, heredados del modelo base Qwen3.8-27B.
+- Capacidades multimodales: el paquete incluye el codificador de visión del modelo base.
+- Predicción multi-token (MTP) para acelerar la generación.
+- Decodificación especulativa mediante el drafter DFlash2 (opcional, activable con `dflash`).
+- Modo abliterado opcional que elimina la dirección de rechazo de las matrices que escriben al residual stream (atención/GDN y FFN de cada capa, capa MTP y embedding de tokens).
+- Servidor local compatible con la API de OpenAI a través de Flashbang.
+- Soporte de tool calling y agentes: no disponible explícitamente en la información proporcionada, aunque el motor está diseñado para muchos agentes concurrentes.
 
 ## Casos de uso
 
-- Despliegue local con el motor Flashbang: el paquete ZIP se descarga directamente desde la aplicación Flashbang, que consume los tensores GGUF sin descompresión adicional, simplificando la puesta en marcha en equipos de desarrollo.
-- Distribución P2P de pesos: los archivos `.torrent` con el repositorio como web seed permiten repartir los 41,4 GB entre varios nodos, útil para equipos que despliegan el modelo en varias máquinas sin saturar el ancho de banda del origen.
-- Inferencia multimodal en local: al incluir el codificador de visión, el paquete Q4 permite procesar imágenes y texto en un único despliegue, por ejemplo para descripción de capturas o extracción de datos de documentos escaneados.
-- Evaluación comparativa de cuantizaciones: disponer de Q2, Q3 y Q4 del mismo modelo base permite medir la degradación de calidad frente al ahorro de memoria en un mismo entorno de pruebas.
-- Prototipado con requisitos de memoria ajustados: la variante Q2 (IQ2_S) está pensada para equipos con VRAM limitada, adecuada para demos y validación funcional antes de escalar a Q4.
-- Integración en pipelines con decodificación acelerada: la capa MTP incluida en los paquetes permite aprovechar decodificación multi-token en el motor Flashbang para reducir la latencia en generación de texto largo.
+- Servicio local multiagente: Flashbang está construido para throughput con muchos agentes concurrentes sobre NVIDIA GPUs; el paquete Q4 permite desplegar un modelo de 27B con visión en un servidor propio compatible con la API de OpenAI, integrándolo con clientes que ya hablan ese protocolo.
+- Asistentes con entrada de imagen: al incluir el codificador de visión, el modelo puede procesar capturas, documentos escaneados o diagramas dentro de flujos de atención al usuario sin depender de servicios en la nube.
+- Generación de código en pipelines internos: un modelo de 27B servido localmente con API compatible con OpenAI se puede enchufar en herramientas de autocompletado o revisión de código sin salida de datos a terceros.
+- Entornos con requisitos de privacidad: al ejecutarse íntegramente en GPU local, es adecuado para procesar documentación sensible donde no se permite enviar prompts a APIs externas.
+- Evaluación de cuantizaciones: los tres paquetes (Q2, Q3, Q4) permiten comparar en el mismo motor el compromiso entre huella de memoria y calidad, útil para decidir qué variante desplegar según la VRAM disponible.
+- Investigación sobre abliteración: el modo `abliterated` permite estudiar el comportamiento del modelo con y sin dirección de rechazo proyectada, con la advertencia de que desactiva las salvaguardas integradas.
+- Aceleración de inferencia con decodificación especulativa: activando `dflash` se puede medir la ganancia de throughput del drafter DFlash2 frente al modo MTP por defecto en cargas de generación larga.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica presente en la model card es interna al modo abliterado: sobre las primeras 100 peticiones dañinas del split de test de mlabonne/harmful_behaviors, con el razonamiento desactivado, el paquete Q4 rechazó 99 con la abliteración desactivada y 1 con la abliteración activada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, el repositorio completo ocupa 41,4 GB y contiene tres cuantizaciones; el tamaño de cada paquete individual no se detalla en la información proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamaño real de cada cuantización, que no se especifica.
-- Opciones de despliegue: motor Flashbang (destino principal de los paquetes). Los GGUF de origen (ISTA-DASLab, lmstudio-community) son compatibles con el ecosistema GGUF habitual, pero este repositorio no documenta otros motores.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 132,3 GB e incluye los tres paquetes; cada cuantización individual tendrá una huella menor, pero no se detalla en la información proporcionada.
+- GPU recomendadas: NVIDIA GPUs, requisito del motor Flashbang; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: exclusivamente Flashbang (instalador en Windows disponible en su página de releases; la aplicación descarga el paquete desde su página de modelos). llama.cpp y otros motores no pueden cargar estos paquetes.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Flashbang (este repo) | no disponible (base ~27B por nombre) | no disponible | GGUF en ZIP | Apache 2.0 | Empaquetado para motor Flashbang, con MTP y visión |
-| Qwen/Qwen3.8-27B | no disponible | no disponible | no disponible | no disponible | Modelo base original |
-| ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF | no disponible | no disponible | GGUF | no disponible | Origen de las cuantizaciones Q2 y Q3 |
-| lmstudio-community/Qwen3.8-27B-GGUF | no disponible | no disponible | GGUF | no disponible | Origen de la cuantización Q4_K_M |
+| Qwen3.8-27B-Flashbang (este) | 27B | no disponible | Apache-2.0 | ZIP propietario Flashbang | Hugging Face, solo para Flashbang |
+| Qwen/Qwen3.8-27B | 27B | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF | 27B | no disponible | no disponible | GGUF (IQ2_S, IQ3_S) | Hugging Face |
+| lmstudio-community/Qwen3.8-27B-GGUF | 27B | no disponible | no disponible | GGUF (Q4_K_M) | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La diferencia clave frente a las alternativas es el formato: los GGUFs de ISTA-DASLab y lmstudio-community son cargables por motores GGUF convencionales, mientras que este paquete solo funciona en Flashbang, a cambio de incluir MTP, el drafter DFlash2 y las ediciones de abliteración en un único artefacto.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene un modelo entrenado por su autor: redistribuye pesos de terceros, por lo que cualquier defecto o sesgo proviene del modelo base y de las cuantizaciones originales.
-- Las cuantizaciones Q2 y Q3 (IQ2_S, IQ3_S) degradan la calidad respecto a Q4_K_M; no se documenta la magnitud de esa pérdida.
-- No hay información sobre sesgos, tasas de alucinación ni cobertura idiomática del modelo base.
-- La licencia Apache 2.0 se hereda del modelo base según la model card, pero conviene verificar las condiciones de los GGUF de origen (ISTA-DASLab y lmstudio-community) antes de un uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (20 de noviembre de 2026), por lo que no cuenta con validación de la comunidad.
-- El formato ZIP sin compresión está orientado al motor Flashbang; su uso con otras herramientas requiere extraer y reconstruir los GGUF manualmente.
-- No se especifican requisitos de hardware ni rendimiento medido, lo que impide garantizar su viabilidad en un equipo concreto.
+- Formato propietario: no es un GGUF estándar; llama.cpp, Ollama y otros motores no pueden cargarlo. Solo funciona con Flashbang.
+- Abliteración opcional sin salvaguardas: con `abliterated` activado el modelo no tiene guardrails integrados y responde a la mayoría de peticiones que el modelo original rechaza (99 de 100 en la prueba citada). Debe usarse solo con moderación propia.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de benchmarks que permitan cuantificarlo.
+- Sesgos: no disponibles.
+- Idiomas soportados: no disponibles.
+- Contexto máximo: no disponible.
+- Restricciones de licencia: Apache-2.0 para los pesos del modelo base; el drafter DFlash2 también es Apache-2.0. La abliteración se distribuye bajo la licencia del modelo base.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia de uso en producción ni de validación comunitaria.
+- El rendimiento real depende del motor Flashbang y de la GPU; no hay cifras publicadas de latencia o throughput.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/StuartRiffle/Qwen3.8-27B-Flashbang
+- Repositorio en Hugging Face: https://huggingface.co/StuartRiffle/Qwen3.8-27B-Flashbang
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- GGUF de origen Q2 y Q3: https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
-- GGUF de origen Q4: https://huggingface.co/lmstudio-community/Qwen3.8-27B-GGUF
+- Motor Flashbang (GitHub): https://github.com/StuartRiffle/Flashbang
+- Releases de Flashbang: https://github.com/StuartRiffle/Flashbang/releases
+- GGUF Q2/Q3 (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
+- GGUF Q4 (lmstudio-community): https://huggingface.co/lmstudio-community/Qwen3.8-27B-GGUF
+- Drafter DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
+- Abliteración (orcarouter): https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
+- Dataset de evaluación de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors

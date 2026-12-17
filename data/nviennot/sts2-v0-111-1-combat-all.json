@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "nviennot/sts2-v0.111.1-combat-all",
+  "slug": "nviennot-sts2-v0-111-1-combat-all",
+  "author": "nviennot",
+  "url": "https://huggingface.co/nviennot/sts2-v0.111.1-combat-all",
+  "created_at": "2026-12-12T00:11:05.000Z",
+  "updated_at": "2026-12-17T14:42:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 40,
+  "trending_score": 0,
+  "parameters": 11224740,
+  "parameters_human": "11.2M",
+  "storage_bytes": 138015096,
+  "storage_human": "138 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

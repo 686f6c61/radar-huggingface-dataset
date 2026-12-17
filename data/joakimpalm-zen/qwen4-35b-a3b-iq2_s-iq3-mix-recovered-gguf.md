@@ -2,101 +2,129 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-GGUF es una reconstruccion cuantizada en formato GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario Joakimpalm-Zen como artefacto de investigacion para su propio motor de inferencia, Xyntetik Runner. El modelo emplea una arquitectura Mixture of Experts (MoE) con 55.518.065.792 parametros totales y un regimen de precision selectiva por capas: las proyecciones gate y up enrutadas se cuantizan en IQ2_S o IQ3_XXS segun la capa, las proyecciones down enrutadas en IQ3_XXS o IQ3_S, las proyecciones compartidas en Q5_K y la atencion en Q6_K. La tabla de embeddings por capa se almacena aparte en Q8_0 y se lee desde memoria del host.
+Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-GGUF es un artefacto de investigación publicado por Joakimpalm-Zen que ofrece una versión cuantizada en GGUF del modelo MoE Qwen/Qwen4-35B-A3B, con un esquema de precisión selectiva por capas y recuperación de escalas mediante destilación. Su objetivo es permitir la generación de texto con las 40 capas del modelo en una GPU CUDA de 16 GB, trasladando la tabla de embeddings por capas (Engram, en Q8_0) a memoria del host. El paquete se distribuye en dos ficheros GGUF que suman 36,58 GB en disco.
 
-Su relevancia practica es que, segun el autor, permite ejecutar las 40 capas del modelo en una GPU CUDA de 16 GB manteniendo la tabla de embeddings en RAM del sistema, algo inalcanzable con las cuantizaciones GGUF convencionales del mismo modelo. El precio es una perdida de fidelidad medible frente al modelo padre: con KV en F16 se midieron 0,12783 de KL media y un 94,25 % de acuerdo top-1 cualificado, por debajo de los objetivos declarados de 0,05 de KL y 97 % de acuerdo. El autor lo declara explicitamente como un artefacto de investigacion, no como un reemplazo de produccion.
+El autor advierte explícitamente de que se trata de un experimento de "cirugía de modelo" y recuperación de escala, no de una cuantización estándar: la destilación aplicada cambió el modelo y la fidelidad medida frente al padre no alcanza los objetivos declarados (KL medio de 0,12783 frente a un objetivo de 0,05 o menos, y 94,25 % de acuerdo top-1 cualificado frente a un objetivo de al menos 97 %). La licencia es Apache 2.0 y el modelo base es Qwen/Qwen4-35B-A3B en la revisión `e45bb9529f2e6c3f4c2c91984926a3e1619f296d`.
+
+La relevancia actual del artefacto es acotada pero clara: demuestra una ruta para ejecutar un MoE de 55.518.065.792 parámetros de pesos totales en hardware de consumo (RTX 5060 Ti de 16 GB), a costa de una degradación medible de la fidelidad y de una dependencia fuerte de un runner propietario del autor (Xyntetik Runner).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer, 40 capas, con atencion QSA y cache KV paginada |
-| Parametros totales | 55.518.065.792 (segun metadatos del Hub) |
-| Parametros activos | no disponible (el nombre del modelo sugiere ~3B activos, sin confirmacion en la informacion) |
-| Longitud de contexto | 33.215 posiciones con KV F16; hasta 1.048.576 con KV FP4 y cap configurado |
-| Tipos de cuantizacion | IQ2_S, IQ3_XXS, IQ3_S, Q5_K, Q6_K, Q8_0 (embeddings), KV en F16 o FP4 |
+| Arquitectura | Transformer MoE (mezcla de expertos) con backbone de texto; visión y MTP ausentes en este GGUF |
+| Parametros totales | 55.518.065.792 (metadatos del Hub) |
+| Parametros activos | no disponible (el nombre del modelo base indica A3B, pero la model card no detalla el recuento activo) |
+| Longitud de contexto | 33.215 posiciones con KV en F16; hasta 1.048.576 posiciones con KV en FP4 y tope de contexto configurado |
+| Tipos de cuantizacion | Mezcla selectiva: IQ2_S, IQ3_XXS, IQ3_S, Q5_K, Q6_K y Q8_0 (tabla de embeddings en host) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros, 14.805.024.160 y 21.771.435.840 bytes, 36,58 GB en total) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF en dos ficheros (00001-of-00002 y 00002-of-00002) |
+
+Desglose de cuantización por proyección según el plan de tensores:
+
+| Proyeccion | Capas (base 0) | Formato |
+|---|---|---|
+| Routed gate y up | 1-15 | IQ2_S |
+| Routed gate y up | 0 y 16-39 | IQ3_XXS |
+| Routed down | 0-23 | IQ3_XXS |
+| Routed down | 24-39 | IQ3_S |
+| Shared gate, up y down | Todas | Q5_K |
+| Attention Q, K, V y output | Diez capas de atención | Q6_K |
+| Per-layer token embedding | Tabla en host | Q8_0 |
+
+Tamaño de los ficheros:
+
+| Fichero | Bytes |
+|---|---|
+| `Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-v7U-00001-of-00002.gguf` | 14.805.024.160 |
+| `Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-v7U-00002-of-00002.gguf` | 21.771.435.840 |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen/Qwen4-35B-A3B en su revision `e45bb9529f2e6c3f4c2c91984926a3e1619f296d`, de la que se usa unicamente el backbone de texto: la vision y el MTP estan ausentes. La cuantizacion se aplico sobre los pesos BF16 originales con retroalimentacion de error por bloques en las proyecciones gate y up enrutadas, seguida de una pasada de recuperacion de escalas mediante destilacion de predicciones y estados ocultos BF16 sobre entradas de entrenamiento separadas. El plan de tensores cubre 882 tensores en orden de dimensiones GGUF.
+El modelo subyacente es un transformer con mezcla de expertos (MoE), en concreto el Qwen4-35B-A3B de Qwen, del que este GGUF emplea únicamente el backbone de texto. La conversión parte de los pesos originales en BF16 y no utiliza tensores de ningún modelo de comparación. El proceso de cuantización aplica feedback de error por bloques en las proyecciones gate y up enrutadas, y después recupera los campos de escala destilando predicciones BF16 y estados ocultos sobre entradas de entrenamiento separadas. El plan de tensores documenta los 882 tensores en orden de dimensiones GGUF.
 
-La ultima pasada de recuperacion simulo el redondeo FP4 de la cache en tres de cada cuatro ventanas de entrenamiento, seleccionando el paso 16 por KL de desarrollo. Respecto a la base previa a la recuperacion, la version v7U modifica 123.844.085 campos de escala FP16 conservando los codigos enteros empaquetados, y ajusta 20 tensores F32 de norma de query y key con dos ventanas de calibracion distintas; el ajuste se hace de forma simetrica dentro de cada par rotatorio para mantener invariante el producto escalar sin redondear. El autor advierte que el redondeo FP4 puede alterar la atencion.
+La pasada final de recuperación simuló el redondeo de caché FP4 en tres de cada cuatro ventanas de entrenamiento; el paso 16 se seleccionó por KL de desarrollo. Respecto a la base previa a la recuperación, la versión v7U modifica 123.844.085 campos de escala FP16 conservando los códigos enteros empaquetados, y ajusta 20 tensores F32 de normalización de query y key con dos ventanas de calibración independientes. El ajuste se hace de forma que el producto escalar sin redondear permanezca invariante dentro de cada par rotatorio, aunque el redondeo FP4 puede alterar la atención. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B, sin evaluacion propia publicada.
-- Soporte de contexto largo: hasta 33.215 posiciones con KV F16 y hasta 1.048.576 con KV FP4 y el cap `RUNNER_QWEN4_CTX_CAP`.
-- Atencion QSA con cache K/V paginada (`QSA K/V paged` en el log de carga).
-- Tabla de embeddings por capa (Engram) en Q8_0 residente en memoria del host.
-- Sin capacidades de vision ni de prediccion multi-token (MTP): el GGUF solo incluye el backbone de texto.
-- Soporte de tool calling y de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional (etiqueta `conversational` en el Hub).
+- Razonamiento y código heredados del modelo base Qwen4-35B-A3B, si bien la fidelidad degradada limita la fiabilidad de tareas sensibles.
+- Ejecución con las 40 capas completas en GPU de 16 GB, con tabla de embeddings por capas en memoria del host.
+- Soporte de contexto largo: 33.215 posiciones con KV en F16 y hasta 1.048.576 posiciones con KV en FP4 y tope de contexto activado.
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Visión y MTP no disponibles en este GGUF.
+- Soporte de tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia en GPU de consumo de 16 GB: el caso de uso declarado por el autor es ejecutar las 40 capas completas en una GeForce RTX 5060 Ti de 16 GB con la tabla de embeddings en RAM del host, lo que permite servir el modelo en equipos sin GPUs de datacenter.
-- Experimentacion en cuantizacion selectiva: el artefacto sirve como banco de pruebas reproducible para estudiar el compromiso entre precision por capa (IQ2_S frente a IQ3_XXS) y fidelidad medida en KL, con plan de tensores, resultados por posicion y checksums publicados.
-- Desarrollo de motores de inferencia: la combinacion de cache KV paginada, cap de contexto configurable y fallback de GPU controlable (`RUNNER_GPU_FALLBACK=fail`) permite validar estrategias de colocacion de memoria en motores propios.
-- Contexto largo en un solo equipo: con KV en FP4 y el cap de 1.048.576 posiciones se puede procesar documentacion extensa, aunque el autor advierte que solo quedan 44 MiB de margen dentro del presupuesto de colocacion tras la reserva de 512 MiB.
-- Investigacion sobre destilacion de escalas: la pasada de recuperacion que ajusta escalas FP16 y normas de query/key sin tocar los codigos enteros es replicable como metodo para otras cuantizaciones extremas.
-- Evaluacion comparativa de cuantizaciones: el autor compara v7U con Unsloth UD-IQ2_S bajo el mismo runner, por lo que el fichero es util como referencia en estudios de calidad de cuantizacion.
-- Uso en produccion: no recomendado por el propio autor, que lo etiqueta como artefacto de investigacion y reporta que no alcanza los objetivos de fidelidad.
+- Investigación sobre cuantización selectiva en MoE: el artefacto sirve para reproducir y auditar el método de recuperación de escalas del autor, comparando la salida frente al padre con las métricas de KL y acuerdo top-1 publicadas.
+- Despliegue en GPU de consumo con RAM de host abundante: permite servir un MoE de ~55,5 mil millones de parámetros totales en una RTX 5060 Ti de 16 GB, aceptando la pérdida de fidelidad documentada.
+- Evaluación de contexto largo en entornos con memoria restringida: la configuración con KV en FP4 y tope de 1.048.576 posiciones permite probar cargas de contexto muy extensas, siempre que el presupuesto de colocación de 44 MiB restantes sea suficiente.
+- Experimentación con runners alternativos: el autor documenta compatibilidad con Xyntetik Runner 1.25.0 y 1.25.1, por lo que sirve como banco de pruebas para integrar formatos GGUF con tabla de embeddings externa.
+- Comparación de esquemas de precisión por capa: el plan de tensores y los resultados por posición permiten estudiar el impacto de IQ2_S frente a IQ3_XXS en capas concretas.
+- Docencia y demostraciones de compromisos memoria-fidelidad: útil para ilustrar por qué la destilación de escalas cambia el modelo y cómo cuantificar ese cambio.
+- No se recomienda su uso en producción orientada a usuario final sin una evaluación propia de calidad, dado que el propio autor declara que no alcanza sus objetivos de fidelidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de evaluacion son las metricas de fidelidad frente al modelo padre medidas por el autor con Runner 1.25.0:
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son las métricas de fidelidad frente al modelo padre:
 
-| Metrica | Valor medido (v7U, KV F16) | Objetivo declarado |
+| Metrica | Objetivo | Medido (v7U, KV F16, texto crudo) |
 |---|---|---|
-| KL media frente al padre | 0,12783 | <= 0,05 |
-| Acuerdo top-1 cualificado | 94,25 % | >= 97 % |
+| KL medio | <= 0,05 | 0,12783 |
+| Acuerdo top-1 cualificado | >= 97 % | 94,25 % |
 
-El autor indica explicitamente que v7U no alcanza los objetivos de fidelidad y que la destilacion cambio el modelo.
+El autor indica explícitamente que v7U no alcanza los objetivos de fidelidad y que la destilación cambió el modelo. No hay datos de MMLU, HumanEval, GSM8K ni de throughput o latencia.
 
 ## Requisitos de hardware
 
-- VRAM: 16 GB de GPU CUDA para las 40 capas, segun la medicion del autor en una GeForce RTX 5060 Ti de 16 GB con driver 595.112.07 sobre Linux x86-64.
-- RAM del host: necesaria para la tabla de embeddings Q8_0 (Engram), la cache paginada y los buffers del runtime; el autor no especifica la cantidad minima.
-- Disco: 36,58 GB para los dos ficheros GGUF, que deben descargarse y mantenerse juntos.
-- GPU recomendadas: GeForce RTX 5060 Ti 16 GB es la unica configuracion validada. No hay datos para A100, H100 ni otras GPUs.
-- Opciones de despliegue: unicamente Xyntetik Runner 1.25.0 (binario Linux x86-64). CPU, Metal y otros motores como llama.cpp, Ollama, vLLM o TGI no estan probados para este fichero.
+- VRAM: el diseño apunta a una GPU CUDA de 16 GB para las 40 capas, con la tabla de embeddings Q8_0 en memoria del host.
+- RAM de host: necesaria para la tabla de embeddings, la caché paginada y los búferes del runtime; el autor no cuantifica el mínimo, pero con el tope de 1.048.576 posiciones quedaron solo 44 MiB libres dentro del presupuesto de colocación tras la reserva de 512 MiB del runner.
+- GPU validadas: GeForce RTX 5060 Ti de 16 GB, con driver 595.112.07 en Linux x86-64.
+- Compatibilidad con otras GPU (A100, H100, RTX 4090): no disponible.
+- Despliegue: Xyntetik Runner 1.25.0 (mediciones) y 1.25.1 (validación de chat en CPU y CUDA). Metal no está probado para esta build. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Comandos de referencia: `./runner -m "$MODEL" --gpu auto -b 64 -t 16 -c 33215 --kv f16 --serve` para 33.215 posiciones, y con `RUNNER_QWEN4_CTX_CAP=1048576 RUNNER_GPU_FALLBACK=fail` y `--kv fp4` para la configuración de 1M.
 - Latencia y throughput: no disponibles.
-- Margen de memoria: en la configuracion de 1M de contexto con KV FP4 quedan 44 MiB dentro del presupuesto de colocacion tras la reserva de 512 MiB del runner; un escritorio mas cargado puede alterar la colocacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Fidelidad / rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-GGUF (este) | 55.518.065.792 totales | 33.215 (F16) / 1.048.576 (FP4) | KL 0,12783; 94,25 % acuerdo top-1 | Apache 2.0 | GGUF, solo Xyntetik Runner |
-| Qwen/Qwen4-35B-A3B (padre) | 55.518.065.792 totales | no disponible | referencia float32 del autor | Apache 2.0 | Hugging Face, pesos BF16 |
-| Unsloth UD-IQ2_S (Qwen4-35B-A3B) | no disponible | no disponible | comparado por el autor con Runner 1.25.0; resultados no incluidos en la informacion | no disponible | GGUF, Hugging Face |
+| Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered (este) | 55.518.065.792 | 33.215 (F16 KV) / 1.048.576 (FP4 KV) | KL 0,12783 y 94,25 % de acuerdo top-1 frente al padre | apache-2.0 | GGUF en dos partes, 36,58 GB |
+| Qwen/Qwen4-35B-A3B (padre) | no disponible | no disponible | referencia de fidelidad | no disponible en la información | pesos originales en BF16 según la model card |
+| Otras cuantizaciones GGUF del mismo padre | no disponible | no disponible | no disponible | no disponible | no disponible en la información |
+
+No se dispone de datos de benchmarks ni de especificaciones de alternativas en la información proporcionada, por lo que la comparativa se limita al modelo padre y a la referencia cualitativa de otras cuantizaciones.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: el autor lo declara como tal y reporta que no cumple los objetivos de fidelidad (KL 0,12783 frente a 0,05; 94,25 % de acuerdo frente a 97 %). La destilacion cambio el modelo respecto al padre.
-- Requiere dos ficheros: el segundo contiene la tabla de embeddings Q8_0; descargar solo el primero deja el modelo incompleto.
-- Compatibilidad restringida: solo validado con Xyntetik Runner 1.25.0 en Linux x86-64 y CUDA. CPU, Metal y otros motores no estan probados.
-- Sin vision ni MTP: el GGUF solo incluye el backbone de texto del modelo padre.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la desviacion de KL frente al padre es un indicador indirecto de degradacion.
-- Sesgos: no disponibles.
-- Idiomas: no disponibles.
-- Restricciones de licencia: Apache 2.0, sin restricciones comerciales conocidas, pero el estado de investigacion y la falta de validacion en produccion desaconsejan su uso comercial directo.
-- Colocacion de memoria fragil en contexto de 1M: solo 44 MiB de margen tras la reserva de 512 MiB; el autor recomienda reducir el contexto si las 40 capas dejan de caber.
-- El redondeo FP4 de la cache puede alterar la atencion aunque las normas de query y key se ajusten de forma invariante por pares rotatorios.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de comunidad que valide el artefacto.
+- Fidelidad insuficiente según el propio autor: KL medio de 0,12783 frente a un objetivo de 0,05 o menos, y 94,25 % de acuerdo top-1 cualificado frente a un objetivo de al menos 97 %.
+- La destilación de escalas modificó el modelo; no es una cuantización neutra respecto al padre.
+- El redondeo FP4 de la caché puede alterar la atención, aunque el ajuste de los tensores de normalización de query y key preserve el producto escalar sin redondear dentro de cada par rotatorio.
+- Requiere descargar y mantener juntos los dos ficheros GGUF; el runner descubre el fichero compañero automáticamente.
+- Dependencia de Xyntetik Runner: no se documenta compatibilidad con otros motores de inferencia.
+- El tope de 1.048.576 posiciones deja solo 44 MiB de margen en el presupuesto de colocación; un escritorio más cargado puede cambiar la colocación y obligar a reducir el contexto.
+- Metal no está probado para esta build; la validación se hizo en Linux x86-64 con CPU y CUDA.
+- Visión y MTP ausentes en este GGUF.
+- Idiomas soportados no disponibles; la capacidad multilingüe no está verificada.
+- Sesgos conocidos y riesgo de alucinación: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero el artefacto es un experimento de investigación y no hay evaluación de calidad en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Joakimpalm-Zen/Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Joakimpalm-Zen/Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
-- Xyntetik Runner: https://github.com/Joakimpalm-Zen/xyntetik-runner
+- Colección del experimento: https://huggingface.co/collections/Joakimpalm-Zen/xyntetik-research-model-surgery-and-scale-recovery-6aa98bab0ecb9723f310c770
+- Runner (repositorio): https://github.com/Joakimpalm-Zen/xyntetik-runner
 - Release Runner 1.25.0: https://github.com/Joakimpalm-Zen/xyntetik-runner/releases/tag/v1.25.0
-- Documentacion de soporte de modelos del runner: https://github.com/Joakimpalm-Zen/xyntetik-runner/blob/main/docs/model-support.md
+- Documentación de soporte de modelos: https://github.com/Joakimpalm-Zen/xyntetik-runner/blob/main/docs/model-support.md#qwen4-35b-a3b-iq2_s-iq3-mix-recovered
 - Resultados de la comunidad: https://github.com/Joakimpalm-Zen/xyntetik-runner/blob/main/docs/community-results.md
-- Coleccion del experimento: https://huggingface.co/collections/Joakimpalm-Zen/xyntetik-research-model-surgery-and-scale-recovery-6aa98bab0ecb9723f310c770
-- Otros ficheros del autor: https://huggingface.co/Joakimpalm-Zen
-- Comparativa Unsloth UD-IQ2_S: https://huggingface.co/unsloth/Qw (enlace truncado en la model card)
+- Plantilla de solicitud de modelo: https://github.com/Joakimpalm-Zen/xyntetik-runner/issues/new?template=model_request.yml
+- Plantilla de reporte de resultados: https://github.com/Joakimpalm-Zen/xyntetik-runner/issues/new?template=result_report.yml
+- Evidencia y procedencia (RECOVERY.json): https://huggingface.co/Joakimpalm-Zen/Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-GGUF/blob/main/RECOVERY.json
+- Plan de tensores (plan.json): https://huggingface.co/Joakimpalm-Zen/Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-GGUF/blob/main/plan.json
+- Resultados por posición (positions.csv.gz): https://huggingface.co/Joakimpalm-Zen/Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-GGUF/blob/main/positions.csv.gz
+- Checksums (SHA256SUMS): https://huggingface.co/Joakimpalm-Zen/Qwen4-35B-A3B-IQ2_S-IQ3-mix-recovered-GGUF/blob/main/SHA256SUMS
+- Perfil del autor: https://huggingface.co/Joakimpalm-Zen
+- Página de apoyo: https://buy.stripe.com/9B69AUddpdx9auHgP27N600

@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Riemann-RUA-27B-GGUF es la version cuantizada en formato GGUF del modelo Riemann-RUA-27B, publicada por el usuario mradermacher. Se trata de un modelo conversacional de aproximadamente 26.900 millones de parametros (26.895.998.464 segun los metadatos del Hub), derivado del repositorio original de bolwang. La ficha corresponde exclusivamente a los archivos cuantizados estaticos generados con herramientas tipo llama.cpp, no al modelo base.
+Riemann-RUA-27B-GGUF es la version cuantizada en formato GGUF del modelo Riemann-RUA-27B, un modelo vision-lenguaje orientado a robotica y embodied AI desarrollado originalmente por bolwang y convertido a GGUF por mradermacher. El modelo esta disenado para tareas de robodojo y xpolicylab, lo que sugiere su uso en entornos de simulacion y control de politicas roboticas con entrada multimodal.
 
-El modelo esta orientado a tareas conversacionales, segun la etiqueta `conversational` del Hub, y se distribuye en multiples niveles de cuantizacion (desde Q2_K hasta F16) para facilitar su despliegue en hardware con distintos presupuestos de memoria. El tamano total del repositorio es de 17,2 GB, lo que refleja la suma de todas las variantes cuantizadas publicadas.
+El modelo cuenta con aproximadamente 26.900 millones de parametros (26.895.998.464 segun los metadatos del Hub) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en proyectos de investigacion. La cuantizacion GGUF permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, algo especialmente relevante para investigadores que necesitan desplegar modelos de robotica en estaciones de trabajo locales.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de ~27B en GPUs de consumo o en servidores con VRAM limitada mediante cuantizacion, sin necesidad de infraestructura de gran escala. No obstante, la ausencia de model card detallada, licencia explicita e idiomas declarados limita la evaluacion completa del modelo a partir de esta ficha.
+La relevancia actual de este modelo radica en la creciente demanda de modelos vision-lenguaje aplicados a robotica y agentes embodied, donde la capacidad de procesar imagenes junto con instrucciones textuales permite generar planes de accion, interpretar escenas y controlar politicas de movimiento. Al estar disponible en multiples niveles de cuantizacion (desde Q2_K hasta Q8_0), ofrece un rango amplio de compromisos entre calidad y requisitos de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer, segun nomenclatura habitual de la serie) |
-| Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language model (transformers); detalles internos no disponibles |
+| Parametros totales | 26.895.998.464 (~26,9 mil millones) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el repo base original) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Ingles (segun la model card); otros no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna, el proceso de entrenamiento, el numero de tokens utilizados, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del repositorio GGUF unicamente indica que se trata de "static quants" del modelo `bolwang/Riemann-RUA-27B`, es decir, conversiones estaticas a GGUF realizadas con un pipeline de cuantizacion (se observan metadatos como `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`).
+La informacion disponible no detalla la arquitectura interna del modelo base bolwang/Riemann-RUA-27B. Los metadatos indican que es un vision-language model (VLM) orientado a robotica y embodied AI, con soporte multimodal evidenciado por la presencia de archivos mmproj (multi-modal projection) en el repositorio GGUF. El modelo base se distribuye en formato transformers y el autor de la cuantizacion ha generado versiones GGUF estaticas sin cuantizacion ponderada por imatrix.
 
-Los metadatos del Hub confirman un total de parametros de 26.895.998.464, coherente con un modelo denso de ~27B. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o mecanismos hibridos.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. El pipeline declarado es "robotics" y los tags incluyen robodojo y xpolicylab, lo que indica que el modelo fue entrenado o evaluado en el contexto de esos entornos de simulacion robotica.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (etiqueta `conversational` en el Hub).
-- Compatible con endpoints (etiqueta `endpoints_compatible`), lo que sugiere integracion con infraestructura de inferencia gestionada.
-- Capacidades de razonamiento, codigo o matematicas: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Procesamiento multimodal vision-lenguaje: el modelo acepta imagenes junto con texto, segun indican los archivos mmproj y el tag vision-language-model.
+- Robotica y embodied AI: orientado a tareas de control de politicas, planificacion de acciones y percepcion en entornos simulados (robodojo, xpolicylab).
+- Generacion de texto conversacional: el tag conversational sugiere capacidad de mantener dialogos multi-turno.
+- Razonamiento multimodal: combinacion de entrada visual con instrucciones textuales para generar respuestas o acciones.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible explicitamente, aunque el contexto de robotica y embodied AI implica planificacion de acciones.
+- Capacidades multilingues: solo ingles segun la model card; otros idiomas no disponibles.
+- Capacidades especiales: no se documentan modos de pensamiento (thinking), audio ni otras modalidades adicionales.
 
 ## Casos de uso
 
-- Despliegue local en estacion de trabajo: al publicarse en GGUF con variantes desde Q2_K hasta F16, el modelo puede ejecutarse con llama.cpp u Ollama en equipos con GPU de consumo, permitiendo prototipado offline sin depender de APIs externas.
-- Servicio conversacional autoalojado: la etiqueta `conversational` y la compatibilidad con endpoints permiten montar un chatbot interno sobre vLLM o TGI (si el backend soporta GGUF) para atencion a usuarios con requisitos de privacidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantizacion, lo que facilita estudios de trade-off entre calidad y memoria para un modelo de ~27B en distintos entornos.
-- Integracion en pipelines de inferencia con presupuesto de VRAM reducido: las variantes Q3_K_S o Q2_K permiten cargar el modelo en GPUs de 12-16 GB, habilitando pruebas de concepto en hardware modesto.
-- Generacion de texto en entornos air-gapped: al ser pesos estaticos GGUF, pueden copiarse a redes aisladas y ejecutarse sin conexion.
-- Base para fine-tuning o destilacion posterior: aunque el formato GGUF no es ideal para entrenamiento, el modelo base original (`bolwang/Riemann-RUA-27B`) puede servir como punto de partida para adaptaciones.
+- Control de politicas roboticas en simulacion: el modelo puede procesar observaciones visuales del entorno (camaras de simulacion) junto con instrucciones en lenguaje natural para generar acciones o planes de movimiento en entornos como robodojo o xpolicylab. Su naturaleza VLM lo hace adecuado para cerrar el bucle percepcion-accion en agentes embodied.
+- Investigacion en embodied AI: investigadores pueden desplegar el modelo en local con cuantizacion Q4_K_M o Q5_K_M para experimentar con agentes que combinan vision y lenguaje en tareas de manipulacion o navegacion, sin depender de APIs externas.
+- Evaluacion de modelos vision-lenguaje en robotica: al estar disponible en multiples cuantizaciones, permite estudiar el impacto de la precision numerica en el rendimiento de tareas roboticas, comparando Q2_K frente a Q8_0 en el mismo entorno de simulacion.
+- Prototipado de asistentes visuales para robotica: el modelo puede integrarse en pipelines de transformers para generar descripciones de escenas, interpretar comandos y producir respuestas textuales sobre el estado del entorno, util en fases de diseno de sistemas roboticos.
+- Despliegue en estaciones de trabajo con GPU de consumo: gracias a las cuantizaciones Q4_K_S (15,7 GB) y Q4_K_M (16,9 GB), el modelo puede ejecutarse en GPUs como RTX 4090 (24 GB) o incluso en configuraciones con menos VRAM usando Q3_K_M (13,6 GB), facilitando pruebas locales de modelos de robotica de gran tamano.
+- Generacion de datos sinteticos para entrenamiento de politicas: el modelo puede utilizarse para anotar o generar descripciones de trayectorias y escenas en simulacion, produciendo datos textuales que alimenten otros modelos de robotica o sistemas de planificacion.
+- Integracion en pipelines de investigacion con llama.cpp: al ser GGUF, puede cargarse en herramientas compatibles con llama.cpp para experimentos reproducibles, con la posibilidad de concatenar archivos multi-parte y usar el proyector multimodal mmproj-f16 para maxima fidelidad visual.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y overhead de contexto):
-  - F16: ~54 GB (no cabe en GPU de consumo).
-  - Q8_0: ~28-30 GB.
-  - Q6_K: ~22-24 GB.
-  - Q5_K_M / Q5_K_S: ~19-21 GB.
-  - Q4_K_M / Q4_K_S / IQ4_XS: ~15-17 GB.
-  - Q3_K_L / Q3_K_M / Q3_K_S: ~12-14 GB.
-  - Q2_K: ~9-11 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para F16 y Q8_0; RTX 4090 (24 GB) para Q5_K_M y superiores; RTX 3090 (24 GB) para Q4_K_M y Q5_K_S; GPUs de 16 GB (RTX 4080, A4000) para Q4_K_S o Q3_K_L; GPUs de 12 GB (RTX 3060 12 GB) para Q3_K_S o Q2_K.
-- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones Q4 y menores; F16 y Q8_0 requieren GPUs profesionales o configuraciones multi-GPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI solo si soportan GGUF en la version en uso (no confirmado en la informacion proporcionada).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (segun cuantizacion, solo pesos del modelo): Q2_K ~11,2 GB; Q3_K_S ~12,2 GB; Q3_K_M ~13,6 GB; Q3_K_L ~14,9 GB; IQ4_XS ~15,6 GB; Q4_K_S ~15,7 GB; Q4_K_M ~16,9 GB; Q5_K_S ~18,8 GB; Q5_K_M ~19,5 GB; Q6_K ~22,2 GB; Q8_0 ~28,7 GB. A estos valores hay que sumar el proyector multimodal (mmproj-Q8_0 ~0,7 GB o mmproj-f16 ~1,0 GB) y el espacio para el contexto KV cache.
+- GPU recomendadas: para Q8_0 se necesita una GPU con al menos 32 GB de VRAM (A100 40GB, H100, RTX A6000). Para Q4_K_M, una RTX 4090 (24 GB) es suficiente con margen para contexto moderado. Para Q3_K_M o Q2_K, GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16GB) pueden ser suficientes.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones hasta Q6_K (22,2 GB) o Q8_0 con contexto reducido; en RTX 4080 (16 GB) con Q4_K_S o Q3_K_M; en GPUs de 12 GB solo con Q2_K y contexto muy limitado.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, LM Studio, y cualquier runtime compatible con GGUF. El modelo base en transformers puede desplegarse con vLLM o TGI si se dispone de los pesos safetensors originales.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones completas del modelo base, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoria. Como referencia estructural, un modelo denso de ~27B en GGUF suele compararse con familias como Gemma 2 27B, Mistral Small 24B o Qwen2.5 32B, pero no hay informacion en esta ficha que permita afirmar equivalencia de capacidades, contexto o licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Riemann-RUA-27B-GGUF | ~26,9B | no disponible | Apache 2.0 | GGUF | Vision-language para robotica; cuantizaciones Q2_K a Q8_0 |
+| Modelos VLM de ~27B comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de alternativas concretas en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Riemann-RUA-27B-GGUF | ~26,9B | no disponible | no disponible | GGUF en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion suficiente para establecer una comparativa detallada con modelos alternativos de la misma categoria. El modelo pertenece a la categoria de vision-language models orientados a robotica, pero no se han proporcionado datos de rendimiento ni especificaciones de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no se documentan datos de entrenamiento, sesgos, idiomas ni evaluaciones.
-- Licencia no disponible: no puede confirmarse si el uso comercial esta permitido; debe consultarse el repositorio base `bolwang/Riemann-RUA-27B` antes de desplegar en produccion.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas no es posible estimar la fiabilidad factual.
-- Idiomas no declarados: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del presumible ingles.
-- Longitud de contexto desconocida: limita el diseno de aplicaciones que requieran ventanas largas.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda validar con tareas representativas antes de usar en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
-- El modelo es una conversion de terceros (mradermacher) sobre el modelo de bolwang; posibles incidencias deben reportarse al autor original.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo entrenado principalmente en ingles y en entornos de simulacion robotica, es probable que presente sesgos hacia esos dominios.
+- Riesgo de alucinacion: no se documenta, pero al ser un modelo de lenguaje de gran tamano es esperable que pueda generar contenido incorrecto, especialmente en tareas fuera de su dominio de entrenamiento (robotica y embodied AI).
+- Limitaciones de contexto o idioma: el modelo solo declara soporte para ingles; no se especifica la longitud de contexto, lo que limita la planificacion de aplicaciones que requieran ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base bolwang/Riemann-RUA-27B debe verificarse por si tuviera terminos adicionales.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar significativamente la calidad; se recomienda Q4_K_M o superior para uso en produccion. Los archivos mmproj son necesarios para el procesamiento multimodal y deben descargarse junto con los pesos. El repositorio ocupa 189,8 GB en total, por lo que la descarga completa requiere espacio considerable. No hay cuantizaciones ponderadas por imatrix disponibles en el momento de la consulta.
+- El modelo esta etiquetado con pipeline "robotics", por lo que su uso fuera de ese dominio (chat general, generacion de codigo, etc.) no esta validado y puede ofrecer rendimiento inferior.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Riemann-RUA-27B-GGUF
-- Modelo base original: https://huggingface.co/bolwang/Riemann-RUA-27B
+- Hugging Face (modelo cuantizado): https://huggingface.co/mradermacher/Riemann-RUA-27B-GGUF
+- Modelo base: https://huggingface.co/bolwang/Riemann-RUA-27B
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Riemann-RUA-27B-GGUF
+- Referencia sobre uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
 - Perfil del cuantizador: https://huggingface.co/mradermacher
+- Perfil del autor del modelo base: https://huggingface.co/bolwang

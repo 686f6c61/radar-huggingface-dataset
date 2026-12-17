@@ -2,60 +2,56 @@
 
 ## Resumen
 
-EyeGuard es un conjunto de dos modelos de visión por computador publicados por el usuario ankitkpandey bajo el identificador `ankitkpandey/eyeguard` en Hugging Face. No se trata de un modelo de lenguaje, sino de un sistema de detección de fatiga ocular pensado para una aplicación de escritorio Windows que ajusta el brillo de la pantalla según el cansancio del usuario. El repositorio contiene una red neuronal convolucional (CNN) pequeña que clasifica el estado de un ojo (abierto o cerrado) y un modelo de regresión logística que, a partir de nueve métricas oculares agregadas en ventanas de 10 a 60 segundos, estima el nivel de fatiga en tres clases: alerta, vigilancia baja y somnolencia.
+EyeGuard es un sistema de deteccion de fatiga ocular en tiempo real compuesto por dos modelos: una CNN pequena (`eye_state.onnx`) que clasifica el estado de un ojo (abierto o cerrado) a partir de un recorte de 32x32 pixeles en escala de grises, y un modelo de regresion logistica multinomial (`fatigue_model.json`) que combina nueve caracteristicas oculares temporales para estimar tres niveles de fatiga (alerta, baja vigilancia y somnolencia). Lo desarrolla el autor de Hugging Face ankitkpandey y se distribuye bajo licencia MIT junto con una aplicacion de escritorio para Windows que reduce el brillo de la pantalla conforme aumenta la fatiga detectada por webcam.
 
-La CNN, exportada a ONNX, tiene aproximadamente 168K parámetros y procesa recortes de ojo en escala de grises de 32×32 píxeles. Se entrenó sobre las 84.898 imágenes del MRL Eye Dataset con una partición por persona, lo que evita la fuga de identidad entre entrenamiento y test. El modelo de fatiga se entrena con el UTA Real-Life Drowsiness Dataset (16 personas, 48 vídeos) y alcanza una precisión de 70,3% en la discriminación binaria alerta-somnolencia, con un rendimiento más modesto en la clasificación de tres clases.
+La CNN cuenta con aproximadamente 168 000 parametros y se entrena sobre las 84 898 imagenes del MRL Eye Dataset con particion por persona, alcanzando un F1 de 0,986 y un ROC-AUC de 0,999 en el conjunto de test. El modelo de fatiga se entrena con el UTA Real-Life Drowsiness Dataset (16 personas, 1201 muestras) y obtiene una precision del 70,3% en la tarea binaria alerta frente a somnolencia.
 
-El interés del proyecto es su carácter práctico y ligero: ambos modelos caben en un repositorio de tamaño despreciable, se ejecutan en CPU con ONNX Runtime y demuestran un pipeline completo de visión aplicada a la interacción persona-ordenador. No obstante, la información disponible es limitada (cero descargas, cero likes, sin paper asociado) y el propio autor reconoce que el sistema es de investigación y educación, no de uso médico.
+Es relevante como ejemplo de pipeline de vision por computador ligero y desplegable en CPU mediante ONNX Runtime, orientado a investigacion y educacion mas que a uso medico o produccion critica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN para clasificación de ojo (3 bloques de 2×(Conv 3×3 + BatchNorm + ReLU), MaxPool, dropout, GAP, Dense 64, sigmoide) + regresión logística multinomial para fatiga |
-| Parametros totales | Aproximadamente 168K en la CNN; regresión logística con 9 features × 3 clases (no disponible el número exacto de coeficientes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (se distribuye en ONNX float32; no se documentan otras precisiones) |
-| Idiomas soportados | No aplica (modelo de visión); la app de escritorio está en inglés |
+| Arquitectura | CNN (eye-state) + regresion logistica multinomial (fatigue) |
+| Parametros totales | ~168 000 (CNN eye-state); no disponible para el modelo de fatiga |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (clasificacion de imagen; ventana temporal de 10-60 s en el modelo de fatiga) |
+| Tipos de cuantizacion | no disponible (pesos exportados a ONNX en float32) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente textual) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`eye_state.onnx`) + JSON (`eye_state.json`, `fatigue_model.json`) |
+| Formato de pesos | ONNX (`eye_state.onnx`) y JSON (`eye_state.json`, `fatigue_model.json`) |
 
 ## Arquitectura y entrenamiento
 
-La CNN de estado ocular es una red convolucional compacta con tres bloques, cada uno compuesto por dos convoluciones de 3×3 con BatchNorm y ReLU, seguidas de MaxPool y dropout. Los filtros son 24, 48 y 96 respectivamente. Tras un global average pooling, una capa densa de 64 unidades alimenta una salida sigmoide que produce P(cerrado). La entrada es un recorte de ojo en escala de grises de 32×32 píxeles, ecualizado por histograma y normalizado dividiendo entre 255. El umbral de decisión se fijó en 0,54, optimizando el F1 en validación.
+La CNN de estado ocular presenta tres bloques, cada uno con dos convoluciones 3x3 seguidas de BatchNorm y ReLU, con 24, 48 y 96 filtros respectivamente, intercalados con MaxPool y dropout. Tras los bloques aplica global average pooling, una capa densa de 64 unidades y una salida sigmoide que devuelve P(closed). La entrada es un recorte ocular en escala de grises de 32x32 con ecualizacion de histograma y normalizacion a [0,1], con forma `[N, 1, 32, 32]` en float32. El umbral de decision es 0,54, seleccionado por mejor F1 en validacion.
 
-El entrenamiento se realizó en PyTorch con AdamW, scheduler one-cycle, entropía cruzada binaria ponderada y early stopping sobre el F1 de validación. Se usaron 13 épocas (mejor en la 9) en una GPU T4 de Google Colab. Los datos provienen del MRL Eye Dataset completo (84.898 imágenes) con partición por persona: 65.770 para entrenamiento, 7.325 para validación y 11.803 para test, garantizando que las personas de test no aparecen en entrenamiento.
-
-El modelo de fatiga es una regresión logística multinomial sobre nueve características: PERCLOS, tasa de parpadeo, duración del parpadeo, cierres largos (>0,8 s), mirada más larga, entrecerrado, movimiento de la mirada, variabilidad del iris y apertura ocular (EAR) relativa a la línea base del usuario. Se entrena con el UTA-RLDD (16 personas, 48 vídeos, primeros 5 minutos a 10 fps, una muestra cada 10 s, 1.201 muestras) y se evalúa con validación cruzada de 5 folds por persona. El score final combina las probabilidades: 50×P(vigilancia baja) + 100×P(somnolencia).
+El entrenamiento se realizo en PyTorch con AdamW, scheduler one-cycle, entropia cruzada binaria ponderada y early stopping sobre F1 de validacion (13 epocas, mejor en la 9), en una GPU T4 de Google Colab. Los datos provienen del MRL Eye Dataset completo (84 898 imagenes) con particion por persona: 65 770 de entrenamiento, 7325 de validacion y 11 803 de test, garantizando que las personas de test no aparecen en entrenamiento. El modelo de fatiga es una regresion logistica multinomial sobre nueve caracteristicas (PERCLOS, tasa de parpadeo, duracion del parpadeo, cierres largos mayores de 0,8 s, mirada mas larga, entrecerrado, movimiento de la mirada, variabilidad del iris y apertura ocular EAR relativa a la linea base del usuario), entrenado con el UTA-RLDD (48 videos de 16 personas, primeros 5 minutos a 10 fps, una muestra cada 10 s, 1201 muestras) y evaluado con validacion cruzada de 5 pliegues por persona.
 
 ## Capacidades
 
-- Clasificación binaria del estado de un ojo (abierto/cerrado) a partir de un recorte de 32×32 en escala de grises, con umbral configurable.
-- Estimación de fatiga ocular en tres niveles (alerta, vigilancia baja, somnolencia) a partir de nueve features agregadas en ventanas de 10 a 60 segundos.
-- Cálculo de un score continuo de fatiga (0-100) para modular el brillo de pantalla en la aplicación de escritorio.
-- Integración con MediaPipe Face Landmarker para la detección de puntos faciales y extracción de recortes oculares.
-- Ejecución en CPU mediante ONNX Runtime, sin necesidad de GPU.
-- Capacidades multilingües: no aplica (modelo de visión).
-- Tool calling / function calling: no soportado.
-- Agentes y razonamiento multi-paso: no soportado.
-- Modo thinking, visión general, audio: no soportado (solo clasificación de ojo y fatiga).
+- Clasificacion binaria del estado de un ojo (abierto/cerrado) a partir de un recorte de 32x32 en escala de grises.
+- Estimacion de fatiga en tres clases (alerta, baja vigilancia, somnolencia) a partir de caracteristicas temporales de 10 a 60 segundos.
+- Calculo de una puntuacion continua de fatiga (`50 * P(low vigilant) + 100 * P(drowsy)`).
+- Inferencia en CPU mediante ONNX Runtime, sin dependencias de GPU.
+- Integracion con MediaPipe Face Landmarker en la aplicacion de escritorio para localizar ojos y extraer caracteristicas.
+- Control adaptativo del brillo de pantalla en Windows como salida del sistema.
+- No soporta tool calling, agentes, generacion de texto ni capacidades multilingues.
 
 ## Casos de uso
 
-- **Detección de somnolencia en puestos de trabajo con pantalla:** el modelo de fatiga puede integrarse en una aplicación de escritorio que monitorice al usuario mediante webcam y reduzca el brillo o emita avisos cuando el score supere un umbral, usando las features de PERCLOS y cierres largos que el modelo identifica como más predictivas.
-- **Ajuste adaptativo de brillo en entornos de oficina:** la app EyeGuard original usa el score continuo (0-100) para modular el brillo de la pantalla de forma gradual, lo que puede replicarse en herramientas de accesibilidad o ergonomía informática.
-- **Investigación en interacción persona-ordenador:** el pipeline completo (MediaPipe + CNN + regresión logística) sirve como base reproducible para experimentos de fatiga visual, con la ventaja de que todos los componentes son ligeros y ejecutables en CPU.
-- **Prototipos de sistemas de seguridad en conducción:** aunque el modelo se entrenó con datos de escritorio, la CNN de estado ocular puede reutilizarse para detectar microsueños en cabinas de vehículos, siempre que se valide con datos del dominio objetivo.
-- **Educación y docencia en visión por computador:** el repositorio incluye curvas de entrenamiento, matrices de confusión y pesos aprendidos, lo que lo convierte en un ejemplo didáctico de clasificación de imágenes con CNN y de regresión logística sobre features de series temporales.
-- **Telemedicina y seguimiento de fatiga (con cautela):** el modelo podría emplearse como señal complementaria en estudios de fatiga ocular, pero el autor advierte explícitamente que no es apto para uso médico.
-- **Integración en aplicaciones de bienestar digital:** el score de fatiga puede alimentar recordatorios de descanso o pausas activas en herramientas de productividad, usando la ventana de 10-60 segundos para evitar falsos positivos por parpadeos puntuales.
+- Monitorizacion de fatiga en puestos de trabajo de pantalla: la CNN clasifica cada fotograma del recorte ocular y el modelo de fatiga agrega caracteristicas en ventanas de 10-60 s para emitir un nivel de alerta cada 10 s, adecuado para pausas activas en tareas administrativas.
+- Prototipos de sistemas de seguridad vial en simuladores: con la webcam del conductor, el pipeline detecta cierres largos (>0,8 s) y parpadeos lentos, las dos senales con mayor peso aprendido (+1,81 y +1,10), para activar avisos en un simulador de conduccion.
+- Investigacion en vision por computador: la particion por persona del MRL Eye Dataset y los notebooks de Colab incluidos sirven como linea base reproducible para experimentos de clasificacion ocular.
+- Educacion en machine learning: el repositorio incluye curvas de entrenamiento, matrices de confusion, pesos aprendidos y notebooks, lo que permite estudiar un pipeline completo de vision clasica mas CNN ligera.
+- Control de brillo adaptativo en aplicaciones de escritorio: la app EyeGuard reduce el brillo conforme crece la puntuacion de fatiga, integrable como componente de bienestar en herramientas internas.
+- Deteccion de somnolencia en entornos de investigacion con sujetos voluntarios: el modelo de fatiga, aunque limitado a 16 personas, permite validar hipotesis sobre PERCLOS y duracion de parpadeo en estudios piloto.
+- Clasificacion de recortes oculares en datasets propios: la CNN ONNX de 168K parametros se puede reutilizar como extractor o clasificador en pipelines de analisis de mirada con ONNX Runtime en CPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card:
+CNN de estado ocular (conjunto de test de 11 803 imagenes, particion por persona):
 
-| Métrica (CNN de estado ocular) | Valor |
+| Metrica | Valor |
 |---|---|
 | Accuracy | 98,6% |
 | Precision | 97,6% |
@@ -63,42 +59,41 @@ Resultados publicados por el autor en la model card:
 | F1-score | 0,986 |
 | ROC-AUC | 0,999 |
 
-| Métrica (modelo de fatiga) | Valor |
+Modelo de fatiga (validacion cruzada de 5 pliegues por persona sobre UTA-RLDD):
+
+| Metrica | Valor |
 |---|---|
 | Accuracy alerta vs somnolencia | 70,3% |
-| Accuracy 3 clases (ventanas 10 s) | 42,6% (baseline mayoritaria 34,7%) |
+| Accuracy 3 clases (ventanas de 10 s) | 42,6% (baseline mayoritaria 34,7%) |
 | Macro F1 | 0,408 |
-| Correlación de Spearman con la etiqueta | +0,375 (score de pesos fijos: −0,179) |
-
-No se han publicado comparaciones con otros modelos en la información disponible.
+| Correlacion de Spearman con la etiqueta | +0,375 (puntuacion de pesos fijos: -0,179) |
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** no aplica; ambos modelos se ejecutan en CPU. La CNN de 168K parámetros ocupa menos de 1 MB en float32.
-- **GPU recomendadas:** no necesarias. El entrenamiento se realizó en una T4 de Colab, pero la inferencia funciona en CPU.
-- **Consumer GPU:** sí, cabe en cualquier GPU consumer e incluso en CPU de gama baja.
-- **Opciones de despliegue:** ONNX Runtime (recomendado por el autor), integración con OpenCV para preprocesado y MediaPipe Face Landmarker para detección facial. No se documentan despliegues con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
-- **Latencia y throughput:** no disponibles en la información proporcionada. Dado el tamaño del modelo, se espera latencia de milisegundos por inferencia en CPU, pero no se aportan cifras oficiales.
+- VRAM estimada: la CNN de ~168K parametros en float32 ocupa menos de 1 MB de pesos; la inferencia puede ejecutarse integramente en CPU.
+- GPU recomendadas: no requiere GPU; el entrenamiento se realizo en una NVIDIA T4 de Google Colab.
+- Cabe en cualquier GPU consumer, e incluso en CPU de portatil, gracias al tamano de entrada de 32x32 y al formato ONNX.
+- Opciones de despliegue: ONNX Runtime (Python), aplicacion de escritorio Windows empaquetada como `EyeGuard.exe`, y ejecucion desde codigo fuente con `run_from_source.bat`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el sistema procesa la webcam en tiempo real segun la model card, con muestreo del modelo de fatiga cada 10 s.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no incluye comparaciones con otras CNN de estado ocular ni con modelos de detección de fatiga. Se indica "no disponible".
+No se han identificado modelos comparables en la informacion proporcionada. EyeGuard es un pipeline especifico de clasificacion ocular y fatiga con pesos ONNX y JSON, sin alternativas de referencia documentadas en la model card.
 
 ## Limitaciones y advertencias
 
-- El modelo de fatiga se entrenó con solo 16 personas del UTA-RLDD, lo que limita su generalización a otras poblaciones y condiciones.
-- Las etiquetas de RLDD describen somnolencia (una etiqueta por vídeo), usada aquí como proxy de fatiga ocular frente a pantallas; no es una medida directa de fatiga visual.
-- La precisión cae en condiciones de poca luz, con reflejos fuertes en gafas y cuando la cabeza está girada más de unos 45 grados.
-- El modelo está destinado a investigación y educación; no es apto para uso médico ni para diagnóstico.
-- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero sí existe riesgo de falsos positivos/negativos en la clasificación de fatiga (macro F1 de 0,408 en tres clases).
-- La licencia MIT permite uso comercial del código y los pesos, pero el autor recomienda revisar las licencias de los datasets MRL Eye y UTA-RLDD antes de cualquier uso no académico.
-- El repositorio tiene cero descargas y cero likes, sin paper asociado ni validación externa, lo que reduce la confianza en los resultados reportados.
-- No se documentan sesgos demográficos, pero la partición por persona y el tamaño reducido de la muestra de fatiga sugieren posibles sesgos hacia los participantes del dataset.
-- La aplicación de escritorio solo está disponible para Windows y requiere MediaPipe Face Landmarker, lo que añade dependencias externas.
+- El modelo de fatiga se entrena con solo 16 personas del UTA-RLDD, lo que limita la generalizacion a poblaciones distintas.
+- Las etiquetas de RLDD describen somnolencia (una etiqueta por video) y se usan como proxy de fatiga ocular frente a pantalla, no como medida directa de fatiga visual.
+- La precision cae en condiciones de poca luz, con reflejos fuertes en gafas y con la cabeza girada mas de unos 45 grados.
+- El accuracy de 3 clases es bajo (42,6% frente a un baseline de 34,7%) y el macro F1 es 0,408; no es adecuado para decisiones criticas.
+- El repositorio incluye una aplicacion de escritorio para Windows y codigo de ejemplo; no se documenta soporte para otros sistemas operativos.
+- Uso previsto de investigacion y educacion, no medico.
+- La licencia del codigo es MIT, pero los datasets MRL Eye Dataset y UTA-RLDD tienen sus propios terminos que deben revisarse antes de cualquier uso no academico.
+- No se documentan sesgos demograficos especificos, pero el reducido numero de sujetos del modelo de fatiga implica riesgo de sesgo por edad, genero y tono de piel no cuantificado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ankitkpandey/eyeguard
-- Dataset MRL Eye: R. Fusek, "Pupil localization using geodesic distance," ISVC 2018 (referencia citada en la model card, sin URL directa)
-- Dataset UTA-RLDD: R. Ghoddoosian, M. Galib, V. Athitsos, "A Realistic Dataset and Baseline Temporal Model for Early Drowsiness Detection," CVPR Workshops 2019 (referencia citada, sin URL directa)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/ankitkpandey/eyeguard
+- Aplicacion de escritorio (Windows): https://huggingface.co/ankitkpandey/eyeguard/resolve/main/EyeGuard.zip
+- MRL Eye Dataset (Fusek, ISVC 2018): no disponible como enlace en la informacion proporcionada
+- UTA Real-Life Drowsiness Dataset (Ghoddoosian et al., CVPR Workshops 2019): no disponible como enlace en la informacion proporcionada

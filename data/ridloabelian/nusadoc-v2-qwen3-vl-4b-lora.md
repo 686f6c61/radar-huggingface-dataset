@@ -2,113 +2,111 @@
 
 ## Resumen
 
-NusaDoc v2.0 es un adaptador LoRA sobre el modelo vision-lenguaje Qwen3-VL-4B-Instruct, desarrollado por el usuario ridloabelian en el marco del ecosistema NusaStack. Su proposito es la extraccion estructurada de informacion a partir de documentos administrativos indonesios: facturas, nominas, extractos bancarios, albaranes logisticos, formularios de la seguridad social y otros generos documentales. El adaptador se entrena para producir registros estructurados completos a partir de imagenes, incluyendo fotografias tomadas con camara de movil en condiciones adversas.
+NusaDoc v2.0 (`ridloabelian/nusadoc-v2-qwen3-vl-4b-lora`) es un adaptador LoRA sobre el modelo multimodal Qwen3-VL-4B-Instruct, desarrollado por el usuario de Hugging Face ridloabelian dentro del ecosistema NusaStack v2.0. Su proposito es la extraccion estructurada de informacion de documentos indonesios: OCR de 9 generos documentales distintos (facturas de IVA, extractos bancarios, albaranes logisticos, formularios de la seguridad social, nominas, recibos, etc.) con salida en formato de registro estructurado.
 
-La version 2.0 amplia la cobertura de 6 a 9 generos documentales e incorpora robustez frente a perspectivas 3D de camara de movil: distorsion de keystone, sombras direccionales, pliegues de papel y reflejos de flash. El entrenamiento se realizo sobre NVIDIA L4 (22 GB) con 2 epochs, r=32 y lora_alpha=64, y el autor reporta mejoras notables en exactitud de registro completo, especialmente en los generos nuevos y en las condiciones de camara.
+El adaptador se entrena con rango 32 y alpha 64 durante 2 epocas sobre el modelo base congelado, y anade robustez frente a fotografias tomadas con camara de movil en perspectiva 3D: distorsion en keystone, sombras direccionales, pliegues de papel y reflejos de flash. Frente al modelo base, mejora el exact match de registro completo del 73,46 % al 80,86 % en un conjunto de test no visto de 324 documentos, y del 60,19 % al 78,70 % en el subconjunto de camara en perspectiva.
 
-Es relevante para equipos que necesiten digitalizar documentacion indonesia con un modelo pequeno y desplegable en hardware modesto, ya que el adaptador ocupa unos 0,3 GB y se apoya en un modelo base de 4 mil millones de parametros con licencia Apache-2.0.
+Es relevante porque demuestra que un adaptador LoRA pequeno (0,3 GB de repositorio) sobre un modelo de 4B de parametros puede especializarse en extraccion documental de un dominio linguistico poco cubierto (indonesio) con mejoras sustanciales en generos nuevos, y porque el autor publica el benchmark y el codigo de forma abierta. El propio autor indica que esta version ha sido superada por NusaDoc v3.0 sobre Qwen3-VL-8B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer vision-lenguaje (Qwen3-VL-4B-Instruct) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 4B) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen3-VL-4B-Instruct (transformer multimodal vision-language) |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen3-VL-4B-Instruct tiene 4B |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (entrenado en bfloat16; el autor menciona `native_bf16_lora` y `none_bf16_lora`) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el modelo base admite cuantizacion, pero no se documenta en esta ficha) |
 | Idiomas soportados | Indonesio (id) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA de rango 32 y alpha 64 (`native_bf16_lora`) montado sobre Qwen3-VL-4B-Instruct, un transformer multimodal de 4 mil millones de parametros que procesa imagen y texto. El adaptador se entrena durante 2 epochs (225 pasos de optimizador) con batch efectivo de 16 y tasa de aprendizaje 1,2e-4, en precisión bfloat16 sobre una NVIDIA L4 de 22 GB. El tiempo total de entrenamiento reportado es de 7.283,5 segundos y la perdida de validacion final de 0,0012.
+El adaptador se aplica sobre Qwen/Qwen3-VL-4B-Instruct, un modelo vision-language de la familia Qwen3-VL con 4.000 millones de parametros. La configuracion LoRA declarada es `native_bf16_lora` con `r=32` y `lora_alpha=64`, entrenado durante 2 epocas en una NVIDIA L4 (22 GB de VRAM) en `torch.bfloat16`. El entrenamiento consta de 225 pasos de optimizador con tamano de batch efectivo 16 y tasa de aprendizaje 1,2e-4, con una duracion total de 7.283,5 segundos y una `val_loss` final de 0,0012.
 
-El dataset de entrenamiento no se detalla en la informacion disponible mas alla de su relacion con el benchmark NusaDoc-Bench v2.0, que contiene 2.304 documentos clean-room de 9 generos sin fuga entre particiones. El objetivo de entrenamiento es la extraccion de registros estructurados (campos y lineas de detalle) a partir de imagenes de documentos, incluyendo variantes degradadas con sellos inclinados y fotografias en perspectiva 3D con sombras y reflejos.
+El conjunto de datos de entrenamiento y evaluacion es `ridloabelian/nusadoc-v2-bench`, compuesto por 2.304 documentos generados en entorno controlado (clean-room) repartidos en 9 generos documentales indonesios, sin fugas entre particiones. Respecto a la version v1.0, se anaden tres generos nuevos (`rekening_koran_mutasi`, `surat_jalan_logistik` y `formulir_layanan_bpjs_publik`) y se incorporan condiciones de degradacion realistas de captura con camara de movil: perspectiva 3D, sombras direccionales, pliegues de papel y reflejos de flash. No se documenta en la informacion disponible si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion estructurada de documentos indonesios en 9 generos: factura fiscal (PPN), nomina (PPh21), extracto bancario, albaran logistico, formulario de servicios de la seguridad social (BPJS), carta oficial con disposicion, recibo de comercio minorista (UMKM) y otros.
-- OCR y comprension de imagen de documento (image-text-to-text) con salida en formato de registro estructurado.
-- Robustez ante condiciones de captura adversas: perspectiva de keystone, sombras direccionales, pliegues de papel y reflejos de flash en fotos de movil.
-- Extraccion de lineas de detalle (line items) con alta exactitud reportada (94,44 % en el conjunto global).
-- Soporte bilingue indonesio-ingles.
-- Integracion mediante `transformers` + `peft` con un script de inferencia incluido (`inference_example.py`).
-- Verificacion de integridad de pesos mediante `checksums.sha256`.
+- Extraccion estructurada de informacion de documentos indonesios en 9 generos: facturas de IVA, extractos bancarios, albaranes logisticos, formularios de la seguridad social, nominas, recibos de comercio, correspondencia oficial, etc.
+- OCR y reconocimiento de texto en imagenes de documentos, con salida en registro estructurado (campos y line items).
+- Robustez ante fotografias de movil en perspectiva 3D, sombras direccionales, pliegues y reflejos de flash.
+- Generacion de texto multimodal (pipeline `image-text-to-text`), con soporte conversacional.
+- Capacidad multilingue limitada a indonesio e ingles.
+- No se documenta soporte explicito de tool calling, function calling ni capacidad de agente multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalizacion de facturas fiscales (faktur_pajak_ppn): el adaptador extrae campos de cabecera y lineas de detalle de facturas con PPN, con exactitud de registro reportada del 94,44 % en el genero, adecuado para automatizar la contabilidad de entrada en empresas indonesias.
-- Procesamiento de nominas (slip_gaji_pph21): con exactitud de registro del 100 % reportada en el genero, permite extraer datos salariales y retenciones para sistemas de nomina o auditoria.
-- Conciliacion de extractos bancarios (rekening_korban_mutasi): extrae numero de documento y movimientos con `doc_number_ok` del 100 %, util para pipelines de conciliacion financiera automatizada.
-- Gestion de albaranes logisticos (surat_jalan_logistik): la mejora de 25 puntos porcentuales en exactitud de registro permite digitalizar documentacion de envio capturada con movil en almacen.
-- Tramitacion de formularios de la seguridad social (formulir_layanan_bpjs_publik): con `line_items_ok` del 100 %, sirve para extraer solicitudes de servicios publicos de salud y empleo.
-- Recepcion de documentos oficiales (surat_resmi_sk_disposisi): la mejora de 36,11 puntos porcentuales en exactitud de registro facilita la digitalizacion de cartas oficiales y disposiciones administrativas en organismos publicos.
-- Digitalizacion de recibos de comercio minorista (struk_pos_umkm): con exactitud de registro del 97,22 %, adecuado para sistemas de gastos y facturacion de pequenos comercios.
-- Captura con camara de movil en campo: la robustez frente a perspectiva 3D, sombras y reflejos permite usar el modelo en aplicaciones moviles de captura documental sin necesidad de escaner plano.
+- Digitalizacion de facturas de IVA en contabilidad: el adaptador alcanza un 94,44 % de exact match en el genero `faktur_pajak_ppn`, por lo que puede integrarse en flujos de captura de facturas para extraer numero, importes y lineas sin transcripcion manual.
+- Procesamiento de extractos bancarios y mutaciones: en `rekening_koran_mutasi` logra un 94,44 % de exact match y un 100 % de acierto en el numero de documento, util para conciliacion bancaria automatizada.
+- Gestion de albaranes y envios logisticos: en `surat_jalan_logistik` alcanza un 83,33 % de exact match, adecuado para alimentar sistemas de trazabilidad de envios a partir de fotos de los albaranes.
+- Tramitacion de formularios publicos de la seguridad social: en `formulir_layanan_bpjs_publik` obtiene un 100 % de acierto en line items, util para prellenar formularios administrativos a partir de la imagen.
+- Captura de nominas y recibos: en `slip_gaji_pph21` logra un 100 % de exact match y en `struk_pos_umkm` un 97,22 %, lo que permite digitalizar nominas y tickets de comercio con camara de movil.
+- Escaneo de documentos oficiales con camara de movil: el adaptador esta entrenado para perspectiva 3D, sombras y reflejos, con un 78,70 % de exact match en el subconjunto de camara en perspectiva, por lo que sirve para aplicaciones de captura movil en campo sin escaner plano.
+- Clasificacion y extraccion de correspondencia oficial: en `surat_resmi_sk_disposisi` mejora del 50,00 % al 86,11 % de exact match, util para enrutar y extraer metadatos de cartas oficiales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre NusaDoc-Bench v2.0 Unseen Test (324 documentos, 9 generos, 3 condiciones). No verificados de forma independiente.
+Resultados declarados por el autor sobre NusaDoc-Bench v2.0 Unseen Test (324 documentos, 9 generos). Los datos provienen del model-index y de la model card; no estan verificados de forma independiente.
 
-| Cobertura de prueba | Documentos | Base exact record | NusaDoc v2.0 exact record | Base field acc | NusaDoc v2.0 field acc | Base line items | NusaDoc v2.0 line items |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Global (9 generos) | 324 | 73,46 % | 80,86 % (+7,40 pp) | 96,64 % | 97,81 % | 87,96 % | 94,44 % |
-| 6 generos compartidos (paridad v1) | 216 | 80,09 % | 81,48 % (+1,39 pp) | 97,58 % | 97,84 % | 89,35 % | 93,52 % |
-| 3 generos nuevos | 108 | 60,19 % | 79,63 % (+19,44 pp) | 94,75 % | 97,74 % | 85,19 % | 96,30 % |
-| `test_clean_tables_idr` | 108 | 79,63 % | 75,93 % | 97,12 % | 97,33 % | 92,59 % | 94,44 % |
-| `test_stamp_skew_degraded` | 108 | 80,56 % | 87,96 % (+7,40 pp) | 97,84 % | 98,66 % | 90,74 % | 94,44 % |
-| `test_camera_perspective_shadow` | 108 | 60,19 % | 78,70 % (+18,51 pp) | 94,96 % | 97,43 % | 80,56 % | 94,44 % |
+| Metrica | Valor |
+|---|---|
+| Exact match de registro completo, 9 generos (n=324) | 0,8086 |
+| Exactitud macro de campo, 9 generos (n=324) | 0,9781 |
+| Line items exactos, 9 generos (n=324) | 0,9444 |
+| Exact match de registro, 3 generos nuevos (n=108) | 0,7963 |
+| Exact match de registro, camara en perspectiva 3D (n=108) | 0,7870 |
 
-Resultados por genero (n = 36 por genero):
+Comparativa declarada frente al modelo base Qwen3-VL-4B-Instruct:
 
-| Genero | Exact record base | Exact record NusaDoc v2.0 |
-|---|---:|---:|
-| `faktur_pajak_ppn` | 77,78 % | 94,44 % |
-| `surat_resmi_sk_disposisi` | 50,00 % | 86,11 % (+36,11 pp) |
-| `rekening_koran_mutasi` | 75,00 % | 94,44 % |
-| `surat_jalan_logistik` | 58,33 % | 83,33 % (+25,00 pp) |
-| `formulir_layanan_bpjs_publik` | 47,22 % | 61,11 % |
-| `slip_gaji_pph21` | no disponible | 100,00 % |
-| `struk_pos_umkm` | no disponible | 97,22 % |
+| Cobertura | Exact match base | Exact match NusaDoc v2.0 | Mejora |
+|---|---:|---:|---:|
+| Global (9 generos, n=324) | 73,46 % | 80,86 % | +7,40 pp |
+| 6 generos compartidos con v1 (n=216) | 80,09 % | 81,48 % | +1,39 pp |
+| 3 generos nuevos (n=108) | 60,19 % | 79,63 % | +19,44 pp |
+| Tablas limpias IDR (n=108) | 79,63 % | 75,93 % | -3,70 pp |
+| Sello y sesgo degradado (n=108) | 80,56 % | 87,96 % | +7,40 pp |
+| Camara en perspectiva y sombra (n=108) | 60,19 % | 78,70 % | +18,51 pp |
+
+Por genero (n=36 por genero), el autor declara mejoras de exact match como: `faktur_pajak_ppn` de 77,78 % a 94,44 %; `surat_resmi_sk_disposisi` de 50,00 % a 86,11 %; `rekening_koran_mutasi` de 75,00 % a 94,44 %; `surat_jalan_logistik` de 58,33 % a 83,33 %; `formulir_layanan_bpjs_publik` de 47,22 % a 61,11 %; `slip_gaji_pph21` con 100 % exacto; `struk_pos_umkm` con 97,22 % exacto.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,3 GB; el modelo base Qwen3-VL-4B-Instruct requiere memoria adicional para pesos y cache de activaciones.
-- Entrenamiento realizado en NVIDIA L4 de 22 GB en bfloat16; ese mismo perfil es valido como referencia de inferencia holgada.
-- GPU consumer: un modelo base de 4B en bfloat16 ocupa aproximadamente 8 GB, por lo que cabe en GPUs de 12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4090). En cuantizacion de 8 bits o 4 bits cabria en GPUs de 8 GB o menos, aunque el adaptador se distribuye en bfloat16 y no se documentan recetas de cuantizacion.
-- Despliegue: el autor documenta `transformers` + `peft` + `accelerate` con un script de inferencia. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI; la compatibilidad con estos servidores no esta confirmada en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el adaptador pesa 0,3 GB; el modelo base Qwen3-VL-4B-Instruct en `bfloat16` requiere aproximadamente 8-10 GB de VRAM, y en cuantizacion de 4 bits puede bajar a unos 4-6 GB (estimacion orientativa, no documentada en la ficha).
+- GPU recomendadas: el adaptador se entreno en una NVIDIA L4 de 22 GB; para inferencia son adecuadas GPUs con 8-16 GB o superiores (L4, A10, A100, H100, RTX 4090, RTX 4080).
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8 GB de VRAM en `bfloat16`, o 6 GB con cuantizacion de 4 bits (estimacion orientativa).
+- Opciones de despliegue: la model card documenta el uso con `transformers` + `peft` + `accelerate` y un script `inference_example.py`. No se documentan opciones de vLLM, llama.cpp, Ollama ni TGI para este adaptador en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| NusaDoc v2.0 (este) | Adaptador LoRA sobre 4B | No disponible | Apache-2.0 | Extraccion estructurada de documentos indonesios |
-| Qwen3-VL-4B-Instruct (base) | 4B | No disponible | Apache-2.0 | Vision-lenguaje general |
-| NusaDoc v1.0 (`ridloabelian/nusadoc-qwen3-vl-4b-lora`) | Adaptador LoRA sobre 4B | No disponible | No disponible | Extraccion de 6 generos documentales indonesios |
-
-El autor reporta que NusaDoc v2.0 supera al modelo base en todas las metricas globales y en los generos nuevos, y mantiene paridad o mejora ligera en los 6 generos compartidos con v1. No se dispone de comparaciones con otros modelos de OCR documental de la region.
+| Modelo | Parametros | Contexto | Rendimiento en NusaDoc-Bench v2.0 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NusaDoc v2.0 (este) | 4B base + LoRA r=32 | No disponible | Exact match 80,86 % (9 generos, n=324) | Apache-2.0 | Hugging Face, adaptador PEFT |
+| Qwen3-VL-4B-Instruct (base) | 4B | No disponible | Exact match 73,46 % (9 generos, n=324) | Apache-2.0 | Hugging Face |
+| NusaDoc v3.0 (Qwen3-VL-8B) | 8B base + LoRA | No disponible | No disponible en esta ficha | Apache-2.0 (segun el repositorio citado) | Hugging Face, GGUF y LoRA |
+| NusaDoc v1.0 | 4B base + LoRA | No disponible | No disponible en esta ficha | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
-- El ambito linguistico se limita a indonesio e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- El modelo esta especializado en 9 generos documentales indonesios; fuera de ese dominio su comportamiento no esta garantizado.
-- En `test_clean_tables_idr` el exact record empeora respecto al base (79,63 % frente a 75,93 %), es decir, hay una regresion en tablas limpias que conviene tener en cuenta.
-- El genero `formulir_layanan_bpjs_publik` sigue siendo el mas debil (61,11 % de exact record), por lo que requiere revision humana en produccion.
-- Riesgo de alucinacion en campos no visibles o degradados: al ser un modelo generativo, puede completar valores plausibles; se recomienda validacion posterior y uso de `checksums.sha256` para verificar la integridad de los pesos.
-- No se documentan sesgos especificos ni evaluaciones de robustez mas alla del benchmark del autor.
-- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3-VL-4B-Instruct; conviene revisar la licencia del base.
-- No se documentan longitudes de contexto ni recetas de cuantizacion, lo que limita la planificacion de despliegues de alto rendimiento.
+- Version superada: el propio autor indica que v2.0 ha sido reemplazada por NusaDoc v3.0 sobre Qwen3-VL-8B (variantes GGUF y LoRA); este repositorio se mantiene solo por reproducibilidad y referencia historica.
+- En el subconjunto de tablas limpias IDR el adaptador rinde peor que el modelo base (75,93 % frente a 79,63 % de exact match), es decir, la especializacion mejora la captura degradada pero no en todos los casos la captura limpia.
+- Generos con rendimiento mas bajo: `formulir_layanan_bpjs_publik` con 61,11 % de exact match y `surat_jalan_logistik` con 83,33 %, por lo que conviene validacion humana en esos tipos documentales.
+- Cobertura linguistica limitada a indonesio e ingles; no se garantiza el rendimiento en otros idiomas.
+- Los resultados de benchmark son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
+- Riesgo de alucinacion en campos no presentes o ilegibles del documento; no se documentan mecanismos de abstenccion.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el adaptador deben cumplir sus respectivas condiciones; no se documentan restricciones adicionales.
+- No se documenta la longitud de contexto soportada ni el comportamiento en documentos muy extensos o con multiples paginas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusadoc-v2-qwen3-vl-4b-lora
-- Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusadoc-v2-bench
-- Space de demostracion: https://huggingface.co/spaces/ridloabelian/nusadoc-playground
-- Codigo fuente (v2.0.0): https://github.com/ridloabelian/nusadoc
-- Ecosistema NusaStack: https://github.com/ridloabelian/nusastack
-- Version anterior (v1.0): https://huggingface.co/ridloabelian/nusadoc-qwen3-vl-4b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusadoc-v2-bench
+- Playground: https://huggingface.co/spaces/ridloabelian/nusadoc-playground
+- Codigo fuente: https://github.com/ridloabelian/nusadoc
+- Ecosistema NusaStack: https://github.com/ridloabelian/nusastack
+- Version anterior v1.0: https://huggingface.co/ridloabelian/nusadoc-qwen3-vl-4b-lora
+- Version posterior v3.0 (GGUF): https://huggingface.co/ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf
+- Version posterior v3.0 (LoRA): https://huggingface.co/ridloabelian/nusadoc-v3-qwen3-vl-8b-lora

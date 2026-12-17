@@ -2,107 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Strata-Compact-ko es un paquete de pesos derivado del modelo Qwen4-35B-A3B de Alibaba (arquitectura MoE, 35.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura del ID). Lo publica el usuario JUNGU sobre el empaquetado Strata Compact de strata-engine, que a su vez parte del modelo base oficial. La modificacion consiste en fusionar en sitio (in-place) el adaptador LoRA de la capa `lm_head` del repositorio LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA (v2.0, rango 29, escala 1.0) sobre el fichero `.strata` del pack Compact.
+Qwen4-35B-A3B-Strata-Compact-ko es un paquete derivado de Qwen4-35B-A3B (un modelo MoE de 35.000 millones de parámetros totales y 3.000 millones activos) publicado por el usuario JUNGU. Su aportación concreta es fusionar en el peso `lm_head.weight` un LoRA de corrección multilingüe (v2.0, rango 29, escala 1.0) procedente de LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA sobre el paquete Compact oficial de Strata. El resto de secciones del fichero `.strata` es idéntico byte a byte al paquete original.
 
-El problema que resuelve es concreto: con el modo de razonamiento desactivado, el pack Compact original intercalaba caracteres chinos (han) y kana japoneses en las respuestas en coreano. Segun las mediciones del autor, el 79,0 % de las respuestas coreanas contenian al menos un caracter de ese tipo; tras la fusion del LoRA la tasa baja al 4,7 %, sin perdida medible en velocidad de decodificacion ni en la tasa de acierto de KMMLU (45,50 % en ambos packs).
+El problema que resuelve es específico: con el modo de razonamiento desactivado (thinking off), el paquete Compact original introduce caracteres chinos (hanja) y kana en las respuestas en coreano. Según las mediciones del autor, el 79,0 % de las respuestas en coreano contenían al menos uno de esos caracteres; tras la fusión, la tasa baja al 4,7 %. El modelo está etiquetado para coreano (ko) e inglés (en), con licencia Apache 2.0, y está pensado para ejecutarse mediante el motor Strata, no como un checkpoint estándar de transformers.
 
-El resultado es relevante para quienes despliegan Qwen4 en coreano mediante el motor Strata: corrige un defecto de calidad linguistica sin reentrenar el modelo y mantiene el identificador de modelo que reporta el servidor, de modo que los clientes existentes siguen funcionando. La licencia es Apache-2.0, heredada del modelo base. El repositorio ocupa 11,5 GB y no tiene descargas ni likes en el momento de redactar esta ficha.
+Es relevante porque documenta un caso poco habitual: una corrección de contaminación de script en un modelo MoE grande aplicada mediante fusión de LoRA en la cabeza de salida, con verificaciones de regresión (velocidad y precisión en KMMLU sin cambios) e instaladores automatizados para Linux/WSL, Windows y macOS Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (segun nomenclatura A3B del modelo base Qwen4-35B-A3B); detalles internos no disponibles |
-| Parametros totales | 35.000 millones (aproximado, segun nombre del modelo) |
-| Parametros activos | 3.000 millones (aproximado, segun nombre del modelo) |
-| Longitud de contexto | 128K (configuracion de prueba del autor); maximo oficial del modelo base no disponible |
-| Tipos de cuantizacion | Pack propietario Strata Compact (formato `.strata`, seccion `lm_head` en S8_K con rotacion FWHT-128); no disponible en GGUF ni safetensors estandar |
-| Idiomas soportados | Coreano (ko) e ingles (en) declarados; el modelo base es multilingue |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.strata` (11.489.329.152 bytes); requiere el pack PLE `Qwen4-35B-A3B-PLE-Q4.gguf` del pack original |
+| Arquitectura | MoE (mezcla de expertos) derivada de Qwen4-35B-A3B; empaquetado en formato `.strata` con mitad densa convertible a GGUF y expertos leídos desde el fichero `.strata` |
+| Parametros totales | 35B (según el identificador del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (según el identificador A3B del modelo base) |
+| Longitud de contexto | 32K por defecto en el instalador de macOS; opción `--context 64k` disponible en los instaladores |
+| Tipos de cuantizacion | `strata-q4-lite` (perfil Q4 del motor Strata); mitad densa convertida a GGUF con `output.weight` en Q8_0; tabla PLE en Q8 en sistemas con RAM amplia; MTP en fichero `.strata` aparte |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.strata` (Qwen4-35B-A3B-Compact.strata renombrado a Qwen4-35B-A3B-Compact-ko.strata), más ficheros auxiliares `Qwen4-35B-A3B-PLE-Q4.gguf` y `Qwen4-35B-A3B-MTP.strata`; conversión parcial a GGUF en macOS |
+| Tamano del repositorio | 11,5 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B; strata-engine/Qwen4-35B-A3B-Strata; LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA |
+| Metodo de ajuste | Fusión de LoRA (rango 29, escala 1.0, v2.0) en `lm_head.weight` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token. La informacion disponible no detalla el numero de expertos, la composicion del dataset de preentrenamiento ni las fases de alineacion (RLHF/DPO) del modelo base; esos datos deben consultarse en la model card oficial de Qwen.
+El modelo hereda la arquitectura MoE de Qwen4-35B-A3B: 35.000 millones de parámetros totales con 3.000 millones activos por token. El paquete no se distribuye como safetensors convencional, sino como un contenedor `.strata` del motor Strata, en el que la mitad densa puede convertirse a GGUF y los expertos se leen directamente desde el fichero mediante mmap. El paquete Compact incluye además una tabla PLE (embeddings posicionales o de capa, según la nomenclatura del motor), un fichero MTP (multi-token prediction) y el tokenizador, que Strata descarga en la primera ejecución.
 
-La innovacion de este paquete es un procedimiento de parcheo de pesos sin GPU: el script `transplant_lm_head.py` decodifica la seccion `lm_head.weight` del fichero Strata (codificada en S8_K con rotacion FWHT-128), suma la contribucion del adaptador LoRA (`fwht128(scale · B·A)`), vuelve a codificar en S8_K y reescribe el SHA-256 de la seccion 1, verificando que las secciones 0 y 2-5 permanecen intactas. La verificacion reporta un error L2 relativo del 0,549 % y un coseno minimo de 0,99998 frente a la referencia en coma flotante. El proceso tarda unos 30 segundos sobre el fichero de 11,5 GB. El autor documenta tambien que el fenomeno de bytes UTF-8 incompletos (U+FFFD) persiste porque el LoRA no toca los 149 tokens de byte implicados.
+La única modificación respecto al paquete oficial es la fusión del LoRA `lm_head` de LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA (versión v2.0, rango 29, escala 1.0) dentro de `lm_head.weight`. No se ha realizado un reentrenamiento completo ni un ajuste adicional: el autor indica que todas las demás secciones del fichero son idénticas byte a byte al original. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en coreano e ingles con reduccion drastica de contaminacion por caracteres han y kana en modo sin razonamiento.
-- Razonamiento y respuesta a preguntas de opcion multiple en coreano (evaluado con KMMLU, 10 asignaturas).
-- Soporte de modo de razonamiento (effort low/high) heredado del modelo base, aunque el autor indica que no lo ha probado.
-- Tool calling y function calling: no probado por el autor.
-- Capacidades multilingues: el modelo base es multilingue, pero este pack solo declara y valida coreano e ingles.
-- Integracion con el motor Strata y con flujos tipo Claude Code (probado con 30 prompts en esa ruta).
-- Decodificacion especulativa MTP (multi-token prediction) del motor, con tasa de aceptacion del 28,76 % en este pack.
+- Generación de texto en coreano e inglés, con corrección específica de la contaminación por hanja y kana en respuestas en coreano cuando el modo thinking está desactivado (tasa de respuestas afectadas reducida del 79,0 % al 4,7 % en la prueba del autor; del 82,0 % al 5,0 % en 100 prompts sobre M2 Max).
+- Modo de razonamiento (thinking) activable o desactivable; las mediciones de corrección se realizan con thinking off.
+- Predicción multi-token (MTP) activada en las pruebas de macOS, con impacto nulo en velocidad respecto al paquete original (42,36 tok/s frente a 42,25 tok/s en M2 Max 32 GB).
+- Soporte de visión desactivable (`--vision off` en el lanzamiento de Strata); no se detalla el comportamiento con visión activada.
+- Servidor local compatible con la API de Anthropic: el instalador expone `http://127.0.0.1:8080` y se documenta su uso con Claude Code mediante `ANTHROPIC_BASE_URL=http://127.0.0.1:8080` (sin sufijo `/v1`).
+- Soporte de agentes y conversaciones multi-turno a través del servidor local y del cliente Claude Code (`claude -p`), con caché de conversación configurable (en macOS de 32 GB se recomienda fijarla a 0).
+- No se documenta soporte explícito de tool calling o function calling en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente en coreano: el pack elimina el 74,33 puntos porcentuales de respuestas con caracteres han o kana, lo que lo hace apto para respuestas automatizadas donde la mezcla de escrituras resulta inaceptable para el usuario final.
-- Asistentes de codigo en coreano sobre el motor Strata: la ruta de Claude Code paso de un 83,33 % de respuestas contaminadas a un 6,67 %, con 30 prompts de prueba, lo que permite usar el modelo en asistentes de terminal sin depuracion manual de la salida.
-- Evaluacion academica y tests de opcion multiple en coreano: mantiene el 45,50 % de acierto en KMMLU (200 preguntas, 10 asignaturas), identico al pack original, por lo que sirve como base para experimentos de evaluacion sin sesgar los resultados por el cambio de pesos.
-- Despliegue en estaciones de trabajo con GPU de 16 GB: el autor lo ejecuta en una RTX A4000 de 16 GB bajo WSL con contexto de 128K y paralelismo 1, lo que lo hace viable en hardware de gama profesional media.
-- Generacion de contenido editorial en coreano: la reduccion de caracteres han en respuestas cotidianas (del 12,2 % restante en prompts de uso diario) y el aumento del ratio de hangul del 42,07 % al 59,08 % mejoran la legibilidad del texto generado.
-- Sustitucion directa en servicios existentes: el identificador de modelo reportado por el servidor no cambia (`qwen4-35b-a3b-compact`), de modo que se puede desplegar como reemplazo del pack Compact original sin tocar los clientes.
-- Experimentacion con tecnicas de fusion de LoRA sobre formatos cuantizados propietarios: el script de trasplante y los recibos de verificacion sirven como referencia reproducible para trabajar con el formato `.strata`.
+- Asistente de código en coreano con Claude Code: el modelo se expone como servidor local en `127.0.0.1:8080` y se conecta a Claude Code mediante `ANTHROPIC_BASE_URL`. La corrección de hanja/kana es crítica en este escenario porque las respuestas mezcladas degradan la legibilidad y pueden romper identificadores o comentarios; en las pruebas del autor, solo 1 de 20 prompts vía `claude -p` presentó caracteres no deseados.
+- Atención al cliente en coreano con despliegue local: el paquete evita la fuga de caracteres chinos y kana en respuestas generadas con thinking off, lo que reduce la necesidad de postprocesado o filtros de script en producción.
+- Generación de documentación técnica bilingüe ko/en: el modelo cubre ambos idiomas y la ventana de 32K (ampliable a 64K) permite procesar documentos largos completos en una sola pasada.
+- Evaluación académica en coreano (KMMLU): el autor indica que la precisión en KMMLU se mantiene igual que en el paquete original, por lo que sirve como base para experimentos de evaluación en coreano sin el sesgo de script introducido por el paquete Compact.
+- Despliegue en estaciones de trabajo con GPU de 16 GB: probado en RTX A4000 16 GB con instalación completa en Linux/WSL (58 minutos desde cero, 18,5 minutos si Strata ya estaba instalado), lo que permite uso en entornos con VRAM limitada gracias a la cuantización Q4 y al mmap de expertos.
+- Ejecución en portátiles Apple Silicon: probado en M2 Max 32 GB con macOS 26.5.1, 42,36 tok/s de decodificación y 0,670 s hasta el primer token, adecuado para desarrollo local sin GPU dedicada.
+- Integración en pipelines de CI/CD con servidor local: el instalador es idempotente (re-ejecución en 42 s en Linux, 54 s en macOS) y admite `--uninstall` selectivo, lo que facilita aprovisionar y retirar el entorno en máquinas de build.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Entorno: Strata 0.2.28, motor `strata-q4-lite 0.1.75.1` (CUDA 13), RTX A4000 16 GB (WSL), effort off, contexto 128K, paralelismo 1, temperatura 0,7, top_p 0,8, top_k 20, presence_penalty 1,5, misma semilla por prompt. Intervalos del 95 %: Wilson para tasas, bootstrap emparejado (10.000) para diferencias.
+| Prueba | Original Compact | Este paquete |
+|---|---:|---:|
+| Respuestas con hanja/kana, 100 prompts (API directa, M2 Max 32 GB) | 82,0 % | 5,0 % |
+| Hanja/kana por 1.000 caracteres | 24,96 | 0,15 |
+| Respuestas con hanja/kana, 20 prompts vía Claude Code (`claude -p`) | — | 5,0 % (1/20) |
+| Decodificación (3 ejecuciones, media) | 42,25 tok/s | 42,36 tok/s |
+| Tiempo hasta el primer token | 0,671 s | 0,670 s |
+| RSS del motor (expertos en mmap, 8 GiB adicionales) | 1,77 GiB | 2,07 GiB |
+| Respuestas con hanja/kana, thinking off (prueba del autor, conjunto general) | 79,0 % | 4,7 % |
+| Precisión KMMLU | sin cambios | sin cambios |
 
-| Metrica | Compact original | Este pack | Diferencia (IC 95 %) |
-|---|---:|---:|---|
-| Coreano, 300 prompts: respuestas con han/kana | 79,00 % (237/300) | 4,67 % (14/300) | −74,33 pp [−79,33; −69,00] |
-| Coreano, 300: han/kana por 1.000 caracteres | 22,71 | 0,21 (kana 0) | −22,50 [−29,61; −16,89] |
-| Coreano, 300: ratio de hangul | 42,07 % | 59,08 % | +17,01 pp [+15,01; +19,13] |
-| Coreano, 300: respuestas con U+FFFD | 6,67 % | 6,33 % | −0,33 pp [−3,67; +2,67] |
-| Ruta Claude Code, 30 prompts: respuestas con han/kana | 83,33 % | 6,67 % | −76,67 pp [−90,00; −60,00] |
-| KMMLU 200 (10 asignaturas x 20), respuesta por letra | 45,50 % | 45,50 % | 0,00 pp (0/200 predicciones distintas) |
-| Ingles, 50 prompts: respuestas con han/hangul | 0/50 | 1/50 | +2,00 pp |
-| Decodificacion, 5 ejecuciones x 600 tokens | 46,57 tok/s | 48,03 tok/s | +3,14 % |
-| Aceptacion MTP | 25,50 % | 28,76 % | +3,26 pp |
-| Juez ciego por pares (GLM-5.4, 60 pares) | 6 victorias | 46 victorias, 8 empates | 88,5 % de los no empates [77,0; 94,6] |
-
-No hay resultados publicados para MMLU, GSM8K ni HumanEval en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta que la precisión en KMMLU se mantiene igual que en el paquete original, sin cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16 GB es suficiente para ejecutar el pack Compact con contexto de 128K y paralelismo 1, segun la configuracion de prueba del autor en una RTX A4000.
-- GPU recomendadas: RTX A4000 de 16 GB (validada por el autor); GPU de 24 GB o mas (RTX 4090, RTX A5000, A100, H100) para mayor paralelismo o contextos mas largos, aunque no hay mediciones publicadas en esas tarjetas.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas, siempre que se use el motor Strata y el pack PLE asociado.
-- Opciones de despliegue: exclusivamente el motor Strata (version 0.2.28 probada), mediante perfiles de runtime (`strata runtime start --profile ...`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.strata` es propietario.
-- Latencia y throughput: 48,03 tok/s en decodificacion (5 ejecuciones de 600 tokens) sobre RTX A4000 a 128K de contexto; tasa de aceptacion MTP del 28,76 %.
-- Almacenamiento: 11,5 GB para el fichero `.strata`, mas el pack PLE `Qwen4-35B-A3B-PLE-Q4.gguf` del pack original y el adaptador LoRA (14,5 MB) si se reconstruye el parche.
+- VRAM estimada: no disponible de forma explícita. El paquete se probó en una RTX A4000 de 16 GB con cuantización `strata-q4-lite` y expertos en mmap; el repositorio ocupa 11,5 GB.
+- GPU recomendadas: RTX A4000 16 GB (probada); no se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, al menos en una RTX A4000 de 16 GB; no se confirma en GPUs de 8 GB o 12 GB.
+- Apple Silicon: probado en M2 Max de 32 GB (macOS 26.5.1); el instalador rechaza Macs Intel y macOS anterior a 15, y avisa en equipos con menos de 32 GB. No se ha probado en M1, M3, M4 ni M5.
+- Espacio en disco: aproximadamente 35 GiB en Linux y 44 GiB en Windows para una instalación desde cero; 43,80 GiB en disco en macOS desde cero; 11,49 GB de descarga si el paquete oficial Compact ya está instalado.
+- Opciones de despliegue: motor Strata (Linux, WSL, Windows y macOS Apple Silicon); en macOS, la mitad densa se convierte a GGUF y se lee con el runtime Metal de Strata (`strata-q4-lite 0.1.75.1-metal`, versión 0.2.28, build 0.1.75.2). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 42,36 tok/s de decodificación y 0,670 s hasta el primer token en M2 Max 32 GB con contexto de 32K, thinking off y MTP activado. En RTX A4000 no se publican cifras de velocidad, solo tiempos de instalación.
+- RAM: el consumo del motor fue de 2,07 GiB de RSS en macOS, con expertos en mmap que añaden unos 8 GiB; el swap creció como máximo 2,1 GB durante las pruebas con navegador y otras aplicaciones abiertas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Strata-Compact-ko (este) | 35B totales / 3B activos (aprox.) | 128K probado | Apache-2.0 | `.strata` | Repo propio, 0 descargas |
-| Qwen4-35B-A3B-Strata Compact original | 35B totales / 3B activos (aprox.) | 128K probado | Apache-2.0 | `.strata` | Repo de strata-engine |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos (aprox.) | No disponible | Apache-2.0 | safetensors (presumible) | Repo oficial de Qwen |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | Adaptador sobre el mismo base | No aplica | No disponible | safetensors (PEFT) | Repo de LPFchan |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Strata-Compact-ko (este) | 35B totales / 3B activos | 32K (opción 64K) | ko, en | Apache 2.0 | `.strata` + GGUF parcial | Corrige hanja/kana en coreano (79,0 % → 4,7 %) |
+| Qwen4-35B-A3B-Strata Compact (oficial) | 35B totales / 3B activos | 32K | no disponible | Apache 2.0 (heredada) | `.strata` | Presenta 79,0 % de respuestas en coreano con hanja/kana con thinking off |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | safetensors (presumible) | Modelo base sin el empaquetado Strata ni la corrección de script |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | LoRA (rango 29) | no disponible | multilingüe | no disponible | LoRA | Origen del ajuste fusionado en `lm_head`; no es un modelo completo |
 
-La comparacion de rendimiento solo es posible frente al pack Compact original, con los datos de la tabla de benchmarks. No hay datos publicados frente al modelo base sin empaquetar ni frente a otros modelos de tamano similar.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría (por ejemplo, otros MoE de ~35B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El 4,67 % de las respuestas coreanas sigue conteniendo algun caracter han; en prompts de uso cotidiano la tasa asciende al 12,2 %.
-- Persiste la emision de bytes UTF-8 incompletos (U+FFFD) en el 6,33 % de las respuestas coreanas; el autor lo atribuye a que el modelo omite un byte de continuacion y el LoRA no afecta a esos 149 tokens de byte.
-- No probado con razonamiento activado (effort low/high) ni con tool calling.
-- No probado con contexto multi-turno largo (16K-128K) ni con paralelismo mayor que 1.
-- No probado en otros packs Strata (Balanced, Ultra) ni en compilaciones GGUF.
-- Sin resultados en MMLU, GSM8K ni HumanEval.
-- Dependencia fuerte del ecosistema Strata: el fichero `.strata` no es portable a otros motores de inferencia y requiere el pack PLE original instalado.
-- El motor Strata verifica los ficheros `.strata` contra los SHA-256 oficiales y rechaza ficheros modificados; el autor documenta un rodeo mediante perfiles de runtime, lo que anade complejidad operativa y riesgo de rotura en futuras versiones del motor.
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion fuera de los escenarios medidos.
+- La corrección de hanja/kana es parcial: queda un 4,7 % de respuestas afectadas en la prueba del autor y un 5,0 % en 100 prompts sobre M2 Max; no elimina por completo el problema.
+- El modelo solo está etiquetado para coreano e inglés; no se garantiza el comportamiento en otros idiomas.
+- El paquete está acoplado al motor Strata: no es un checkpoint de transformers estándar y no se documenta su carga en vLLM, llama.cpp, Ollama o TGI.
+- En macOS, el instalador exige Apple Silicon y macOS 15 o superior, y avisa si hay menos de 32 GB de RAM; con 32 GB se recomienda fijar la caché de conversación a 0.
+- El fichero debe renombrarse a `Qwen4-35B-A3B-Compact-ko.strata`: con el nombre oficial, Strata verifica el SHA-256 oficial y rechaza el fichero.
+- No se han probado en macOS los Macs con menos de 32 GB, los chips M1/M3/M4/M5, la rama `hf download` de los instaladores ni el arranque con `--port` o `--context` no predeterminados.
+- En Linux y Windows no se han probado la rama `hf download` ni el arranque con `--port`/`--context` no predeterminados.
+- La fusión del LoRA solo afecta a `lm_head.weight`; cualquier otro sesgo o comportamiento del paquete Compact original se mantiene.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Aunque la licencia es Apache 2.0, el modelo base y el LoRA de origen tienen sus propias condiciones; conviene verificar la licencia de LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación externa de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/JUNGU/Qwen4-35B-A3B-Strata-Compact-ko
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pack Strata original: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
-- LoRA multilingue usado: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Motor Strata: https://git (URL truncada en la model card; no disponible completa)
+- Hugging Face: https://huggingface.co/JUNGU/Qwen4-35B-A3B-Strata-Compact-ko
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Paquete Strata oficial: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
+- LoRA de corrección multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Instalador Linux/WSL: https://huggingface.co/JUNGU/Qwen4-35B-A3B-Strata-Compact-ko/resolve/main/install_ko.sh
+- Instalador Windows (PowerShell): https://huggingface.co/JUNGU/Qwen4-35B-A3B-Strata-Compact-ko/resolve/main/install_ko.ps1
+- Instalador macOS: https://huggingface.co/JUNGU/Qwen4-35B-A3B-Strata-Compact-ko/resolve/main/install_ko_mac.sh
+- Repositorio del motor Strata: https://github.com/Niko1221/Strata
+- Instalador de Strata para macOS: https://github.com/Niko1221/Strata/releases/latest/download/install.sh
+- README en coreano: https://huggingface.co/JUNGU/Qwen4-35B-A3B-Strata-Compact-ko/blob/main/README_ko.md

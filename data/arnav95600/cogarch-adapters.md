@@ -2,87 +2,90 @@
 
 ## Resumen
 
-CogArch adapters es una colección de adaptadores LoRA publicada por Arnav Gupta (usuario `arnav95600`) que acompaña al trabajo "Learning Without Answers: A Brain-Inspired AI Agent". No se trata de un modelo independiente, sino de un conjunto de 60 adaptadores PEFT que se montan sobre el modelo base congelado Qwen/Qwen2.5-1.5B-Instruct. Cada "agente" de la arquitectura CogArch se compone de cinco partes: cuatro especialistas (lógico, creativo, escéptico y empático) más un coordinador, todas compartiendo el mismo modelo base y diferenciándose únicamente en sus pesos LoRA (rango 16, alpha 32).
+CogArch adapters es un conjunto de 195 adaptadores LoRA publicados por Arnav Gupta (usuario `arnav95600`) asociados al artículo "CogArch: An Empirical Study of Human-Inspired Components in a Self-Improving Language Model Team" (arXiv:2612.02741). No es un modelo independiente, sino una colección de pesos PEFT que se aplican sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct (1.500 millones de parámetros, congelado durante todo el entrenamiento).
 
-El interés del proyecto es metodológico más que de rendimiento: los adaptadores se entrenaron con DPO más un término NLL durante fases de "sueño", a partir de retroalimentación que solo indicaba si una respuesta era incorrecta, sin respuestas de referencia. El repositorio contiene el adaptador final de cada parte tras cinco ciclos de entrenamiento, organizado en dos condiciones experimentales: un agente aprendiendo en solitario (cuatro ejecuciones independientes) y dos agentes compartiendo respuestas aceptadas (cuatro ejecuciones independientes).
+Los adaptadores provienen de 21 ejecuciones de entrenamiento en las que un "equipo" de cinco partes (cuatro especialistas —lógico, creativo, escéptico y empático— más un coordinador) practica sobre problemas, recibe únicamente retroalimentación binaria de acierto o error y mejora sus pesos mediante DPO con un término NLL en cinco ciclos sucesivos. El repositorio incluye las variantes experimentales del estudio (con y sin memoria, con personas neutras, crédito simple, sin compartición, un solo equipo, sin objetivos de razonamiento propio, sin pares de práctica y sin replay).
 
-Por su naturaleza (adaptadores sobre un modelo de 1.5B parámetros), su relevancia práctica es limitada para producción, pero resulta útil como referencia reproducible para investigar entrenamiento multiagente, DPO con señales débiles y arquitecturas inspiradas en el cerebro. El repositorio tiene 18.1 GB, cero descargas y cero likes en el momento de la consulta, y no se han publicado resultados de benchmarks.
+Su relevancia es fundamentalmente de investigación: permite reproducir y analizar el estudio empírico sobre auto-mejora multiagente con modelos pequeños, aunque el propio autor advierte que son artefactos de investigación no probados en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.5B en el modelo base; adaptadores LoRA de rango 16 y alpha 32 por parte |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct; no confirmada) |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors sin cuantizar) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA con `adapter_config.json`) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen2.5-1.5B-Instruct |
+| Parámetros totales | Base: 1.500 millones; adaptadores LoRA con rango 16 (no se indica el número exacto de parámetros por adaptador) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el entrenamiento usó longitud máxima de 3.072 tokens) |
+| Tipos de cuantización | No disponible (los pesos se publican en safetensors sin cuantizar) |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card) |
+| Licencia | MIT para adaptadores y prompts; Apache 2.0 para el modelo base Qwen2.5-1.5B-Instruct |
+| Formato de pesos | Safetensors (`adapter_model.safetensors`) con configuración PEFT (`adapter_config.json`) |
+| Librería | PEFT |
+| Tamaño del repositorio | 14,4 GB |
+| Configuración LoRA | Rango 16, alpha 32, dropout 0,05 |
+| Entrenamiento | DPO (beta 0,1) + término NLL (peso 1,0), learning rate 2e-5, 3 épocas por ciclo, batch 1 con acumulación de gradiente 2 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only (Qwen2.5-1.5B-Instruct) congelado, sobre el que se aplican adaptadores LoRA de rango 16 y alpha 32. Cada agente CogArch consta de cinco componentes independientes: cuatro especialistas con persona propia (lógico, creativo, escéptico, empático) y un coordinador. Todos comparten el mismo modelo base y solo difieren en los pesos del adaptador. El repositorio contiene 60 adaptadores correspondientes al adaptador final de cada parte tras cinco ciclos de entrenamiento.
+Cada adaptador es un LoRA de rango 16 y alpha 32 con dropout 0,05 aplicado sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parámetros que permanece congelado y actúa como referencia fija en DPO. Cada ejecución consta de cinco ciclos de entrenamiento: en cada ciclo el equipo practica sobre 100 problemas, recibe solo una señal binaria de corrección y, a continuación, cada una de las cinco partes entrena con DPO más un término NLL sobre pares de preferencia construidos a partir de ese ciclo, partiendo de su adaptador anterior. Ninguna ejecución revirtió un adaptador en ningún ciclo, por lo que los pesos publicados corresponden siempre al ciclo 5.
 
-El entrenamiento combina DPO con un término de verosimilitud negativa (NLL) aplicado durante fases de "sueño". La señal de retroalimentación era binaria: únicamente indicaba si una respuesta era incorrecta, sin proporcionar la respuesta correcta. El repositorio organiza los resultados en dos condiciones: `v2-solo-r{1..4}/agent_a/` (un agente aprendiendo en solitario, cuatro ejecuciones independientes) y `v2-pair-r{1..4}/agent_{a,b}/` (dos agentes que comparten respuestas aceptadas, cuatro ejecuciones independientes). Cada carpeta de agente incluye `logical/`, `creative/`, `skeptical/`, `empathetic/` y `coordinator/`, con `adapter_config.json`, `adapter_model.safetensors`, `train_metrics.json` y `cycle.json` (el último ciclo en que se entrenó esa parte; si una parte tenía pocos pares de entrenamiento en un ciclo, no se entrenaba en él).
+El estudio compara condiciones experimentales etiquetadas como `full`, `no-memory`, `neutral-personas`, `simple-credit`, `no-sharing`, `one-team`, `no-own-reasoning`, `no-practice-pairs` y `no-replay`, con semillas 1 a 3 para las cinco primeras (dos equipos por semilla) y semilla 1 para las cuatro últimas. En total se publican 195 adaptadores: 18 ejecuciones con dos equipos y 3 con un equipo, cinco partes cada una. La combinación de las respuestas se realiza mediante un coordinador que elige entre las respuestas de los cuatro especialistas, según el método descrito en el artículo. Los prompts de sistema y las temperaturas de muestreo exactos usados en cada parte están en la carpeta `prompts/` (temperatura 0,6 para especialistas y 0,3 para el coordinador).
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional heredados del modelo base Qwen2.5-1.5B-Instruct.
-- Razonamiento multi-perspectiva mediante cuatro especialistas con persona diferenciada (lógico, creativo, escéptico, empático) y un coordinador que integra sus salidas.
-- Entrenamiento con retroalimentación débil: los adaptadores fueron optimizados con señales que solo indican corrección/incorrección, sin respuestas de referencia.
-- Aprendizaje multiagente: la condición `pair` permite estudiar el intercambio de respuestas aceptadas entre dos agentes.
-- Cada especialista se usa con su prompt de persona del directorio `prompts/` del repositorio de código.
-- Soporte de tool calling / function calling: no disponible de forma específica en los adaptadores (depende del modelo base).
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generación de texto en inglés sobre el modelo base Qwen2.5-1.5B-Instruct.
+- Cuatro roles especializados diferenciados por adaptador y prompt: lógico, creativo, escéptico y empático.
+- Rol de coordinador que selecciona la respuesta de uno de los cuatro especialistas.
+- Razonamiento multi-paso dentro de un flujo de equipo con memoria, compartición de información y crédito entre partes (en la condición `full`).
+- Aprendizaje por preferencias (DPO) con señal de recompensa binaria durante el entrenamiento.
+- No se documentan capacidades de tool calling, function calling, visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Investigación en aprendizaje multiagente: reproducir el experimento de las condiciones `solo` y `pair` para estudiar cómo el intercambio de respuestas aceptadas entre agentes afecta al aprendizaje con retroalimentación binaria.
-- Estudio de DPO con señales débiles: utilizar los adaptadores y los `train_metrics.json` para analizar la dinámica de DPO más NLL cuando solo se dispone de etiquetas de corrección.
-- Experimentos de arquitecturas inspiradas en el cerebro: evaluar la utilidad de separar especialistas con persona y un coordinador frente a un único modelo ajustado.
-- Reproducibilidad académica: el repositorio incluye 60 adaptadores con metadatos de ciclo y métricas, lo que permite replicar el pipeline de entrenamiento por fases.
-- Prototipado de sistemas de debate o crítica: combinar las salidas de los especialistas lógico y escéptico para generar contraste de hipótesis en tareas de razonamiento.
-- Docencia y demostraciones: montar los adaptadores sobre Qwen2.5-1.5B-Instruct con PEFT para ilustrar el flujo de carga de LoRA y la composición de agentes.
+- Investigación reproducible en auto-mejora multiagente: cargar los adaptadores de una condición y semilla concretas para replicar los resultados del artículo sobre los ocho benchmarks en inglés evaluados, usando los prompts exactos de `prompts/`.
+- Estudio de dinámicas de equipo con roles: comparar la condición `full` frente a `no-sharing` o `no-memory` para medir el efecto de la compartición de información y la memoria en el rendimiento del equipo.
+- Análisis de personas y prompts: evaluar el efecto de `neutral-personas` frente a personas diferenciadas, teniendo en cuenta que el artículo reporta que, de media, los prompts de persona reducen la precisión del especialista respecto al mismo adaptador sin ellos.
+- Ablaciones de señal de crédito: usar `simple-credit` frente a `full` para estudiar cómo la asignación de crédito entre partes afecta al aprendizaje con recompensa binaria.
+- Experimentos de DPO sobre modelos pequeños: reutilizar la configuración (rango 16, alpha 32, beta 0,1, NLL 1,0) como línea base para nuevos estudios de preferencias con Qwen2.5-1.5B-Instruct.
+- Docencia y formación: ilustrar conceptos de PEFT, DPO y sistemas multiagente con pesos reales y datos de ejecución públicos en `duvi-ai/cogarch-runs` (`report.json` y `call-log.jsonl.gz` por ejecución).
+- Análisis de trayectorias de entrenamiento: inspeccionar `training-config.json` y `training-metrics.json` de cada parte para estudiar pérdida y recompensa por paso en el ciclo 5.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que los adaptadores se evaluaron sobre ocho benchmarks en inglés en el artículo, pero no incluye cifras en el repositorio; las mediciones por ciclo están en los datos de ejecución (`report.json` y `call-log.jsonl.gz`) del dataset `duvi-ai/cogarch-runs`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen2.5-1.5B-Instruct en FP16 requiere aproximadamente 3 GB de VRAM; en cuantización de 4 bits, alrededor de 1 GB. Los adaptadores LoRA añaden una sobrecarga mínima (rango 16).
-- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente para el modelo base en FP16; A100/H100 no son necesarias.
-- Cabe en GPU consumer: sí, en la mayoría de GPU consumer modernas.
-- Opciones de despliegue: PEFT + Transformers (flujo documentado en la model card); vLLM, llama.cpp, Ollama y TGI no están documentados para estos adaptadores en la información proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base tiene 1.500 millones de parámetros; en FP16 requiere aproximadamente 3 GB de pesos más overhead de activaciones y KV cache; en cuantización de 4 bits (no publicada en el repo, pero aplicable al base) se situaría en torno a 1-1,5 GB. Los adaptadores LoRA añaden una cantidad pequeña de memoria adicional.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes. Cabe en GPU de consumo.
+- Opciones de despliegue: PEFT + Transformers (ejemplo oficial en la model card), vLLM con soporte de adaptadores LoRA, TGI y llama.cpp/Ollama tras fusionar el adaptador con el base y convertir a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota: el repositorio ocupa 14,4 GB por contener 195 adaptadores; para una inferencia concreta solo se descarga la subcarpeta del adaptador deseado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CogArch adapters (sobre Qwen2.5-1.5B-Instruct) | 1.5B base + LoRA r16 | No disponible | Sin benchmarks publicados | MIT | Hugging Face (0 descargas) |
-| Qwen2.5-1.5B-Instruct (modelo base) | 1.5B | No disponible en esta ficha | Benchmarks publicados por Qwen (no incluidos aqui) | Apache 2.0 (segun el modelo base) | Hugging Face |
-| Adaptadores LoRA genéricos sobre modelos de 1.5B | Variable | Depende del base | Variable | Variable | Hugging Face |
+| CogArch adapters (sobre Qwen2.5-1.5B-Instruct) | 1.500 M base + LoRA rango 16 | No disponible (entrenamiento a 3.072 tokens) | Colección de 195 adaptadores LoRA para equipos multiagente con DPO | MIT (adaptadores) / Apache 2.0 (base) | Hugging Face, 0 descargas, 0 likes |
+| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens (según la documentación pública de Qwen) | Modelo instructivo generalista | Apache 2.0 | Hugging Face, ampliamente usado |
+| Adaptadores LoRA individuales de la comunidad sobre Qwen2.5-1.5B | 1.500 M base + LoRA | Depende del entrenamiento | Ajuste de una sola tarea o rol | Variable | Hugging Face |
 
-No se dispone de información suficiente para comparar el rendimiento de CogArch adapters con alternativas de la misma categoría, ya que no se han publicado benchmarks del proyecto.
+La comparativa con alternativas concretas de la misma categoría (colecciones de adaptadores multiagente sobre modelos de 1,5 B) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere cargar el modelo base Qwen/Qwen2.5-1.5B-Instruct y seleccionar un subfolder concreto de adaptador.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente al modelo base ni frente a alternativas.
-- Repositorio con cero descargas y cero likes: no hay validación comunitaria de su funcionamiento.
-- El modelo base de 1.5B tiene capacidad limitada para razonamiento complejo, matemáticas y código en comparación con modelos de mayor tamaño.
-- Riesgo de alucinación: inherente al modelo base; los adaptadores no incluyen mecanismos específicos de mitigación documentados.
-- Sesgos conocidos: no documentados en la información proporcionada; se heredan los del modelo base.
-- Idiomas soportados: no especificados; se heredan los del modelo base, sin confirmación.
-- Restricciones de licencia: MIT para los adaptadores; debe verificarse la licencia del modelo base (Qwen2.5-1.5B-Instruct) para uso comercial.
-- Uso previsto principalmente experimental/investigador; no recomendado para producción sin evaluación adicional.
+- Artefactos de investigación: el autor indica explícitamente que no han sido ajustados ni probados para ningún uso en producción.
+- Modelo base pequeño (1,5 B) y evaluación limitada a ocho benchmarks en inglés; no hay datos de rendimiento multilingüe.
+- El artículo reporta que, de media, los prompts de persona reducen la precisión del especialista en comparación con el mismo adaptador usado sin ellos.
+- Solo se publican los adaptadores del ciclo 5; los de los ciclos 1 a 4 no están disponibles.
+- Riesgo de alucinación inherente a un modelo de 1,5 B; no se han publicado evaluaciones de seguridad ni de sesgos.
+- La combinación de las cinco partes requiere implementar el mecanismo del coordinador descrito en el artículo; no se incluye código de orquestación en el repositorio.
+- Restricciones de licencia: los adaptadores son MIT y el base Apache 2.0, por lo que el uso comercial está permitido en principio, pero sin garantías de calidad para producción.
+- El repositorio pesa 14,4 GB; conviene descargar solo la subcarpeta del adaptador necesario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/arnav95600/cogarch-adapters
+- Repositorio en Hugging Face: https://huggingface.co/arnav95600/cogarch-adapters
+- Artículo (arXiv): https://arxiv.org/abs/2612.02741
+- Dataset de ejecuciones: https://huggingface.co/datasets/duvi-ai/cogarch-runs
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Código del proyecto: https://github.com/info-arnav/CogArch

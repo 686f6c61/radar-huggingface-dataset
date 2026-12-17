@@ -2,92 +2,90 @@
 
 ## Resumen
 
-MiMo-V2.6-Distill-Qwen-9B-i1-MTP-GGUF es una distribución de cuantizaciones GGUF del modelo MiMo-V2.6-Distill-Qwen-9B, un merge basado en Qwen3.5-9B, a la que el usuario nerun ha injertado un bloque MTP (Multi-Token Prediction) para habilitar decodificación especulativa nativa en llama.cpp mediante el flag `--spec-type draft-mtp`. El modelo base procede de las cuantizaciones imatrix de mradermacher, mientras que el bloque MTP se ha transplantado tensor a tensor (sin entrenamiento adicional) desde los ficheros MTP-only de a4lg, extraídos a su vez de Qwen3.5-9B original.
+MiMo-V2.6-Distill-Qwen-9B-i1-MTP-GGUF es un repositorio de cuantizaciones GGUF del modelo MiMo-V2.6-Distill-Qwen-9B, un merge basado en Qwen3.5-9B de 9.000 millones de parámetros publicado por el usuario nerun. Su particularidad es que incorpora un bloque MTP (Multi-Token Prediction) incrustado en el propio archivo GGUF, lo que permite usar decodificación especulativa en llama.cpp con la opción `--spec-type draft-mtp` sin cargar un modelo borrador separado.
 
-El interés de esta ficha reside en que combina tres elementos poco habituales en un solo artefacto: cuantizaciones imatrix de baja precisión (desde IQ1_S hasta Q6_K), un cabezal MTP embebido que actúa como draft interno (sin necesidad de cargar un modelo borrador separado) y proyectores de visión (mmproj) entrenados específicamente para el modelo base. El resultado es un paquete de aproximadamente 9.200 millones de parámetros totales que cabe en GPUs de consumo desde 8 GB de VRAM y que acelera la generación mediante decodificación especulativa.
+El bloque MTP no fue entrenado para MiMo-V2.6, sino que se trasplantó tensor a tensor desde Qwen3.5-9B-MTP-ONLY-GGUF (un subconjunto de Qwen/Qwen3.5-9B), compartiendo `token_embd` y `output` con el modelo principal. Según el autor, la tasa de aceptación del borrador es de aproximadamente 0,6-0,7 en sus pruebas.
 
-La relevancia práctica es doble: por un lado, permite ejecutar un modelo de 9B con capacidades de razonamiento, código, tool calling y visión en hardware modesto; por otro, demuestra un patrón reproducible de inyección de MTP en modelos que no lo traen de fábrica, algo útil para quien quiera replicar la técnica con otros checkpoints. La licencia MIT del modelo base facilita su uso comercial, aunque conviene revisar las condiciones de los artefactos donantes.
+El repositorio incluye 14 cuantizaciones que van de 3,2 GiB (IQ2_XS) a 7,1 GiB (Q6_K), junto con proyectores de visión (mmproj) entrenados para este modelo. Es relevante porque ofrece una ruta práctica para acelerar la inferencia de un modelo de 9B en hardware de consumo mediante MTP integrado, con licencia MIT y más de 27.000 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3.5 (arquitectura `qwen35` en llama.cpp), con bloque MTP añadido |
-| Parametros totales | 9.197.093.888 (9,2 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso emplea `-c 0` y `-fitc 32768`) |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Arquitectura | Transformer basada en Qwen3.5 (arquitectura `qwen35` en llama.cpp), con bloque MTP añadido |
+| Parametros totales | 9B (según el nombre del modelo; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de uso configura `-fitc 32768`) |
+| Tipos de cuantizacion | IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (imatrix i1); MTP en Q4_K_M, Q5_K_M o Q6_K según archivo |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (con bloque MTP embebido y proyectores de visión mmproj) |
+| Formato de pesos | GGUF (con bloque MTP incrustado y proyectores mmproj para visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 9.200 millones de parámetros derivado de Qwen3.5-9B, sobre el que se ha realizado un merge para producir MiMo-V2.6-Distill. La distribución aquí descrita no entrena nada nuevo: toma las cuantizaciones imatrix de mradermacher (generadas con calibración imatrix, lo que mejora la calidad en bits bajos) y les añade un bloque MTP (`blk.32.*`) copiado tensor a tensor desde los ficheros MTP-only de a4lg, extraídos del Qwen3.5-9B original. El script de transplante es el `convert.py` de @buzz, adaptado porque la versión publicada no manejaba correctamente la arquitectura `qwen35` (incrementaba `block_count` de 32 a 33 pero no ajustaba las claves por capa, y llama.cpp rechazaba el resultado).
+El modelo principal es un merge basado en Qwen3.5-9B, cuantizado con imatrix (esquema i1) por mradermacher. La arquitectura `qwen35` de llama.cpp tiene 32 capas; el bloque MTP añade una capa 33 (`blk.32.*`) que es de atención completa (`attn_q/k/v/output`, sin tensores `ssm_*`). El bloque MTP se copió tensor a tensor desde Qwen3.5-9B-MTP-ONLY-GGUF mediante el script `convert.py` de @buzz (método 2 del README de a4lg), sin entrenamiento adicional. El autor tuvo que extender el script para ampliar las matrices por capa (`qwen35.attention.recurrent_layers`) de 32 a 33 entradas, añadiendo `False` para el bloque MTP.
 
-El cabezal MTP se entrenó sobre Qwen3.5-9B, no sobre MiMo-V2.6-Distill, por lo que no es un draft específico del modelo final; aun así, el autor reporta tasas de aceptación de aproximadamente 0,6-0,7 en sus pruebas, lo que justifica su uso. Como el bloque MTP comparte `token_embd` y `output` con el modelo principal, el incremento de tamaño es de solo unos 0,2 GiB por fichero, y el consumo de VRAM es menor que cargar un modelo borrador independiente. Los proyectores de visión (mmproj) provienen de la distribución GGUF de mradermacher y sí fueron entrenados para este modelo. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO en el modelo base. Los proyectores de visión (mmproj) proceden de mradermacher/MiMo-V2.6-Distill-Qwen-9B-GGUF y sí fueron entrenados para este modelo. La innovación técnica destacable es el MTP incrustado: comparte `token_embd` y `output` con el modelo principal, añade solo unos 0,2 GiB por archivo y reduce el uso de VRAM frente a cargar un modelo borrador independiente.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con modo de razonamiento (tag `reasoning`).
-- Generación y asistencia de código (tag `code`).
-- Tool calling y function calling (tag `tool-use`), orientado a flujos agénticos (tag `agentic`).
-- Razonamiento multi-paso para tareas que requieren planificación.
-- Visión: incluye proyectores mmproj entrenados para el modelo, lo que habilita entrada de imágenes.
-- Decodificación especulativa nativa mediante bloque MTP embebido, activable con `--spec-type draft-mtp` en llama.cpp.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), pensada para despliegue vía API.
-- Capacidades multilingües: no se especifican idiomas en la información disponible.
+- Generación de texto conversacional y razonamiento (etiquetas think según los tags `reasoning` y `conversational`).
+- Generación de código y tareas de programación (tag `code`).
+- Tool calling / function calling (tag `tool-use`).
+- Flujos agénticos y razonamiento multi-paso (tag `agentic`).
+- Capacidad de visión mediante los proyectores mmproj incluidos (tag `vision`).
+- Decodificación especulativa con MTP integrado en llama.cpp (`--spec-type draft-mtp`), con tasa de aceptación estimada de 0,6-0,7.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente de código en local: con cuantizaciones Q4_K_M (~5,8 GB) o Q5_K_M (~6,7 GB) el modelo cabe en una RTX 4060 Ti de 8 GB o superior, permitiendo autocompletado y generación de funciones sin enviar código a la nube; el modo de razonamiento ayuda en tareas de refactorización y depuración.
-- Agente con tool calling en pipelines de CI/CD: el soporte de function calling y el tag `agentic` permiten integrarlo como planificador que invoca herramientas (ejecutar tests, consultar APIs, abrir PRs) en un bucle multi-paso, con la decodificación especulativa reduciendo la latencia por token.
-- Atención al cliente automatizada: el modo conversacional y el razonamiento permiten gestionar diálogos multi-turno; el contexto configurable en el ejemplo de uso (`-fitc 32768`) sugiere ventanas amplias, aunque la longitud exacta no está confirmada.
-- Análisis de imágenes en local: gracias a los proyectores mmproj entrenados, puede procesar capturas de pantalla, diagramas o documentos escaneados para extraer información o responder preguntas, sin depender de servicios externos.
-- Despliegue en hardware de gama baja: las cuantizaciones IQ1_S (~2,9 GB) e IQ2_XXS (~3,3 GB) permiten ejecutar el modelo en GPUs de 4-6 GB o incluso en CPU con llama.cpp, útil para prototipado rápido o entornos con recursos limitados.
-- Servidor de inferencia ligero: con `llama-server` y MTP activo, se puede montar un endpoint compatible con la API de OpenAI (tag `endpoints_compatible`) para servir a varias aplicaciones internas desde una sola GPU de consumo.
-- Investigación sobre decodificación especulativa: el repositorio sirve como caso de estudio reproducible de inyección de MTP en modelos que no lo traen, útil para quienes quieran aplicar la técnica a otros checkpoints.
+- Asistente de código en local: el modelo puede ejecutarse en una GPU de consumo con cuantizaciones Q4_K_M (5,4 GiB) y acelerar la generación mediante MTP, integrándose en editores o pipelines de CI/CD que requieran tool calling.
+- Agentes autónomos multi-paso: los tags `agentic` y `tool-use` indican soporte para planificación y llamadas a herramientas, adecuado para orquestadores que necesiten un modelo de 9B con bajo coste de despliegue.
+- Atención al cliente automatizada: conversaciones multi-turno con contexto configurable (el ejemplo de uso fija 32.768 tokens con `-fitc 32768`), desplegable con llama-server.
+- Análisis de documentos con imágenes: los proyectores mmproj permiten tareas de visión como extracción de información de capturas o diagramas.
+- Inferencia en equipos con 8 GB de VRAM: con cuantizaciones IQ3 o Q4_K_S y micro-batch por defecto (`-ub 512`), el modelo cabe en GPU de consumo; el autor reporta que con `-ub 1024` o `2048` la generación con MTP cae a ~22 t/s.
+- Evaluación de cuantizaciones y decodificación especulativa: útil para investigadores que comparan tasas de aceptación de MTP y calidad de cuantizaciones imatrix en arquitecturas Qwen3.5.
+- Despliegue con endpoints compatibles: el tag `endpoints_compatible` facilita servirlo tras APIs compatibles con OpenAI mediante llama-server.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor sí reporta datos empíricos de rendimiento de la decodificación especulativa: con `--spec-draft-n-max 2` se obtiene la mejor velocidad (valores de 1, 3 y 4 o superiores resultaron más lentos), con tasas de aceptación de aproximadamente 0,6-0,7. En una GPU de 8 GB de VRAM, usar `-ub 1024` o `-ub 2048` redujo la generación a ~22 t/s, por lo que recomienda mantener `-ub 512`. No se especifican cifras absolutas de throughput en t/s para la configuración óptima.
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta tasas de aceptación del borrador MTP de ~0,6-0,7 y observaciones de rendimiento cualitativas (por ejemplo, caída a ~22 t/s con `-ub 1024` o `2048` en 8 GB de VRAM).
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~2,9 GB (IQ1_S) hasta ~7,6 GB (Q6_K) para los pesos, más el bloque MTP (~0,2 GiB) y el búfer de cómputo; el ejemplo de uso emplea `-fit on` con `-fitc 32768` para ajustar automáticamente.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones altas; A100/H100 no son necesarias dado el tamaño del modelo.
-- Cabe en GPU de consumo: sí, desde una RTX 3050 8 GB o similar con cuantizaciones Q4_K_M o inferiores; las cuantizaciones IQ1/IQ2 pueden ejecutarse en GPUs de 4-6 GB o en CPU.
-- Opciones de despliegue: llama.cpp (requiere build con soporte `--spec-type draft-mtp`) mediante `llama-server` o `llama-cli`; también es compatible con endpoints según el tag del repositorio. No se confirma soporte en vLLM, Ollama o TGI.
-- Latencia y throughput: no se publican cifras absolutas; el autor solo indica que `--spec-draft-n-max 2` es más rápido que 1, 3 o 4, y que `-ub 1024/2048` degrada a ~22 t/s en 8 GB de VRAM.
+- VRAM estimada para inferencia: entre ~3,2 GiB (IQ2_XS) y ~7,1 GiB (Q6_K) solo para los pesos; hay que sumar la caché KV (el ejemplo usa `-ctk q8_0 -ctv q8_0`) y los proyectores de visión si se usan.
+- GPU recomendadas: RTX 4090, A100, H100 para las cuantizaciones mayores y contextos largos; el autor menciona pruebas en GPUs de 8 GB de VRAM.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB con cuantizaciones IQ2 a Q4_K_S; Q4_K_M (5,4 GiB) y superiores requieren más margen.
+- Opciones de despliegue: llama.cpp (llama-server) con soporte de `--spec-type draft-mtp`; no se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles de forma sistemática; el autor indica ~22 t/s en 8 GB de VRAM con `-ub 1024` o `2048`, y que `--spec-draft-n-max 2` fue consistentemente mejor que 3, mientras que 1 o 4 y superiores fueron más lentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B-i1-MTP-GGUF (este) | 9,2 B | No disponible | MIT | GGUF + MTP + mmproj | Decodificación especulativa embebida, visión |
-| mradermacher/MiMo-V2.6-Distill-Qwen-9B-i1-GGUF | 9,2 B | No disponible | MIT | GGUF | Mismo modelo base sin bloque MTP; requiere draft separado para especulación |
-| a4lg/Qwen3.5-9B-MTP-ONLY-GGUF | 9,2 B (solo bloque MTP) | No disponible | No disponible | GGUF | Artefacto donante del MTP; no es un modelo completo utilizable |
-| Qwen/Qwen3.5-9B | 9,2 B | No disponible | No disponible | Safetensors | Modelo original del que derivan el merge y el MTP; sin cuantizaciones imatrix ni ajuste MiMo |
+| MiMo-V2.6-Distill-Qwen-9B-i1-MTP-GGUF (este) | 9B | No disponible | Sin benchmarks publicados; aceptación MTP ~0,6-0,7 | MIT | GGUF en Hugging Face |
+| mradermacher/MiMo-V2.6-Distill-Qwen-9B-i1-GGUF | 9B | No disponible | Sin benchmarks publicados | MIT (heredada) | GGUF sin MTP |
+| a4lg/Qwen3.5-9B-MTP-ONLY-GGUF | 9B (solo bloque MTP) | No disponible | No disponible | No disponible | GGUF donante de MTP |
+| Qwen/Qwen3.5-9B | 9B | No disponible | No disponible | No disponible | Pesos originales |
 
 ## Limitaciones y advertencias
 
-- El bloque MTP fue entrenado sobre Qwen3.5-9B, no sobre MiMo-V2.6-Distill; la tasa de aceptación (~0,6-0,7) es buena pero inferior a la de un draft específico, y puede degradarse en dominios muy alejados del entrenamiento original.
-- Requiere una build de llama.cpp con soporte `--spec-type draft-mtp`; versiones estándar rechazarán el fichero o ignorarán el bloque MTP.
-- No se debe pasar el mismo fichero con `--model-draft`: el bloque MTP ya está embebido y duplicarlo provoca errores o consumo innecesario de VRAM.
-- En GPUs de 8 GB, aumentar `-ub` por encima de 512 reduce drásticamente el throughput con MTP (~22 t/s), según pruebas del autor.
-- No se dispone de información sobre idiomas soportados, sesgos, tasas de alucinación ni evaluación en benchmarks; no hay datos que permitan certificar calidad en producción.
-- Las cuantizaciones IQ1 e IQ2, aunque permiten ejecución en hardware muy limitado, degradan notablemente la calidad frente a Q4_K_M o superiores; para uso serio se recomienda Q4_K_M en adelante.
-- La licencia MIT del repositorio cubre los artefactos publicados, pero el modelo base y los donantes (Qwen3.5-9B, ficheros de a4lg) pueden tener condiciones propias que conviene verificar antes de un uso comercial.
-- El repositorio tiene 0 likes y 7.341 descargas en el momento de la consulta, lo que sugiere adopción moderada pero poca validación comunitaria.
-- El tamaño total del repo (115,7 GB) implica que descargar todas las cuantizaciones es costoso; conviene bajar solo el fichero necesario.
+- El bloque MTP fue entrenado sobre Qwen3.5-9B, no sobre MiMo-V2.6-Distill-Qwen-9B; la tasa de aceptación (~0,6-0,7) es inferior a la de un borrador específico del modelo.
+- El trasplante del bloque MTP es una copia de tensores sin entrenamiento; puede haber degradación sutil en la calidad de las predicciones del borrador.
+- Se eliminaron cuantizaciones por degradación excesiva (IQ1_S, IQ1_M, IQ2_XXS) o por ser igualadas o superadas por otras más pequeñas (Q2_K_S, Q3_K_S, IQ3_S, Q3_K_M, Q4_0, IQ4_NL, Q4_1), según pruebas de KL-divergencia realizadas sobre Qwen3.5-9B-Unloop, no sobre este modelo.
+- El recuento de parámetros no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir del nombre.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto oficial.
+- Requiere una build de llama.cpp con soporte de MTP draft (`--spec-type draft-mtp`); no debe pasarse el archivo también con `--model-draft`.
+- En 8 GB de VRAM, usar micro-batch mayor que el valor por defecto (`-ub 512`) degrada el rendimiento con MTP.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones de los modelos base (Qwen3.5-9B y el merge MiMo-V2.6) antes de producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nerun/MiMo-V2.6-Distill-Qwen-9B-i1-MTP-GGUF
-- Modelo base (cuantizaciones imatrix): https://huggingface.co/mradermacher/MiMo-V2.6-Distill-Qwen-9B-i1-GGUF
-- Distribución GGUF con proyectores de visión: https://huggingface.co/mradermacher/MiMo-V2.6-Distill-Qwen-9B-GGUF
+- Modelo base cuantizado: https://huggingface.co/mradermacher/MiMo-V2.6-Distill-Qwen-9B-i1-GGUF
+- Proyectores de visión: https://huggingface.co/mradermacher/MiMo-V2.6-Distill-Qwen-9B-GGUF
 - Donante del bloque MTP: https://huggingface.co/a4lg/Qwen3.5-9B-MTP-ONLY-GGUF
 - Modelo original Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Script de transplante de MTP (gist de @buzz): https://gist.github.com/buzz/1c439684d5e3f36492ae9f64ef7e3f67
+- Script de trasplante: https://gist.github.com/buzz/1c439684d5e3f36492ae9f64ef7e3f67
+- Informe KL-divergencia (wiki): https://huggingface.co/nerun/Qwen3.5-9B-Unloop-i1-MTP-GGUF/blob/main/docs/kld_report%20%28wiki%29.md
+- Informe KL-divergencia (arc, mmlu, wiki): https://huggingface.co/nerun/Qwen3.5-9B-Unloop-i1-MTP-GGUF/blob/main/docs/kld_report%20%28arcc%2C%20mmlu%2C%20wiki%29.md

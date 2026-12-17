@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Unlooped-GGUF es una cuantizacion GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por AtomicChat. Se trata de una variante "uncensored" (sin los filtros de rechazo del modelo original) y "unlooped", una revision que, segun el autor, reduce la verbosidad y los bucles de generacion respecto a la version anterior Uncensored 1.8. El modelo base es un transformer con arquitectura mixture-of-experts (MoE) de 35B parametros totales y aproximadamente 3B parametros activos por token, lo que lo hace relativamente asequible en inferencia pese a su tamano.
+Qwen4-35B-A3B-Uncensored-Unlooped-GGUF es una cuantizacion GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por AtomicChat. El modelo original es un transformer de tipo mixture-of-experts (MoE) de Qwen con 35B parametros totales y 3B parametros activos por token, orientado a tareas de razonamiento, codigo y conversacion multimodal (pipeline image-text-to-text). Esta variante concreta se distribuye en ocho tamanos GGUF (de 23,14 GB a 59,99 GB) pensados para ejecutarse con llama.cpp en hardware de consumo y estaciones de trabajo.
 
-La relevancia de esta ficha radica en que combina tres factores poco habituales: una ventana de contexto amplia (heredada de la familia Qwen4), un pipeline image-text-to-text (capacidades multimodales) y un proceso de cuantizacion con imatrix orientado a ejecucion local en llama.cpp. El autor publica ademas un LoRA opcional ("Boost", 4 MB) que, segun sus mediciones, mejora la precision y reduce el tiempo por peticion.
+La propuesta de AtomicChat combina dos modificaciones sobre el modelo base: una version "uncensored", con el ajuste de rechazo reducido, y un ajuste "unlooped" que, segun el autor, reduce el numero de respuestas que alcanzan el limite de 2.048 tokens (46,3% menos frente a su version Uncensored 1.8). Ademas se ofrece un LoRA opcional de 4 MB llamado Boost que se puede aplicar sobre cualquiera de las cuantizaciones.
 
-El repositorio ocupa 267,3 GB e incluye ocho variantes de cuantizacion. La licencia declarada es Apache 2.0. No se dispone de informacion sobre idiomas soportados ni de resultados de benchmarks independientes; los datos de rendimiento provienen exclusivamente de la model card del autor.
+Es relevante ahora porque permite desplegar un MoE de 35B en local con cuantizacion IQ4_XS o similar, manteniendo un rendimiento alto en benchmarks de razonamiento (90,9% en GPQA-Diamond, 92,0% en MATH-500 en la muestra publicada) y con soporte de entrada de imagen y texto. El repositorio acumula 5.890 descargas y esta publicado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), multimodal image-text-to-text |
-| Parametros totales | 35B (metadatos del Hub: 56.376.690.560) |
-| Parametros activos | ~3B (denominacion A3B) |
+| Arquitectura | Transformer mixture-of-experts (MoE) |
+| Parametros totales | 56.376.690.560 (~56,4B segun metadatos del Hub; el nombre comercial indica 35B) |
+| Parametros activos | ~3B (indicado en el nombre A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF, ocho variantes (incluye AD-IQ4_XS); imatrix |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF en ocho tamanos (23,14 GB a 59,99 GB), incluida AD-IQ4_XS; LoRA opcional "Boost" de 4 MB |
+| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), LoRA GGUF opcional (4 MB) |
+| Formato de pesos | GGUF (llama.cpp); repo de 267,3 GB con multiples cuantizaciones |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura mixture-of-experts con 35B parametros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano. El pipeline declarado es image-text-to-text, lo que indica soporte multimodal de entrada de imagen y texto. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con aproximadamente 56,4B parametros totales y en torno a 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo denso de 3B pese a la capacidad del modelo completo. La model card de esta cuantizacion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO; esos datos corresponden a la documentacion del modelo base Qwen/Qwen4-35B-A3B y no estan incluidos en la informacion disponible.
 
-La variante publicada por AtomicChat introduce dos modificaciones respecto al modelo original: un proceso de "uncensoring" que elimina los comportamientos de rechazo, y la revision "unlooped", orientada a reducir la verbosidad y los bucles de generacion. La cuantizacion se realizo con imatrix (importance matrix) para preservar la calidad en precisiones bajas. El LoRA "Boost" se aplica sobre los pesos cuantizados y, segun el autor, corrige respuestas y acorta las salidas.
+Sobre el modelo base, AtomicChat aplica dos ajustes propios: la eliminacion del comportamiento de rechazo ("uncensored") y un ajuste denominado "unlooped" orientado a reducir la verbosidad y los cortes por limite de tokens. Se ofrece ademas un LoRA opcional de 4 MB ("Boost") que modifica ligeramente el comportamiento en tareas de codigo y seguridad (mejora LiveCodeBench v6 de 70,8% a 77,1%) a costa de empeorar algunas tareas de razonamiento (AIME 2026 baja de 76,7% a 63,3%). La evaluacion publicada se realizo con llama.cpp (commit 279ba5e9), plantilla de chat embebida, razonamiento xhigh, temperatura 1,0, top-p 0,95, top-k 20, sin penalizacion de repeticion, Flash Attention y caches K/V en Q8_0.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno.
-- Razonamiento y resolucion de problemas (evaluado en MMLU-Pro y BIG-Bench Hard por el autor).
-- Matematicas (evaluado en MATH-500).
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text).
-- Ejecucion local en llama.cpp y en la aplicacion Atomic Chat.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que permite servir el modelo mediante una API local.
-- Modo "uncensored": no aplica rechazos por contenido, lo que amplia el rango de respuestas pero elimina las salvaguardas del modelo original.
+- Razonamiento complejo con modo de pensamiento extendido (etiquetas think) y presupuestos de salida configurables (hasta 32.768 tokens en las pruebas publicadas).
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
+- Generacion de codigo en Python con evaluacion pass@1 en LiveCodeBench v6.
+- Matematicas y resolucion de problemas numericos (AIME 2026, MATH-500).
+- Razonamiento cientifico y de conocimiento (GPQA-Diamond, MMLU-Pro, C-Eval).
+- Seguimiento de instrucciones estricto (IFBench strict) y tareas de seguridad/CTI (CTI-Bench, SecEval).
+- Capacidades de razonamiento multi-paso y BIG-Bench Hard.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades de agente: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (C-Eval sugiere manejo de chino, pero no hay lista oficial).
 
 ## Casos de uso
 
-- Asistencia conversacional local sin filtros: el modelo puede mantener dialogos multi-turno en un equipo de sobremesa con GPU consumer, gracias a sus ~3B parametros activos y a las cuantizaciones de 4 bits (AD-IQ4_XS ocupa 35,43 GB en disco).
-- Generacion de texto creativo y roleplay: la variante uncensored evita los rechazos que el modelo base aplicaria a contenido sensible, y la revision unlooped reduce los bucles y la verbosidad excesiva en salidas largas.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede extraer y resumir informacion de capturas, formularios o figuras combinadas con texto.
-- Evaluacion de modelos y experimentacion en investigacion: útil para estudiar el efecto del uncensoring y del LoRA Boost sobre la precision y la longitud de salida, con conjuntos de prueba como MMLU-Pro y MATH-500.
-- Despliegue de API local: el tag endpoints_compatible y la guia de servidor API del autor permiten exponer el modelo como servicio compatible con clientes OpenAI en una red interna.
-- Prototipado de aplicaciones sobre Apple Silicon: existe una variante MLX de 4 bits publicada por el mismo autor para equipos Mac.
-- Analisis de matematicas paso a paso: los resultados en MATH-500 (738 de 800 respuestas correctas con Boost, segun el autor) lo hacen adecuado para tutoria y verificacion de ejercicios.
+- Asistente de razonamiento local en estacion de trabajo: con cuantizaciones IQ4_XS de ~23 GB se puede ejecutar en una GPU de 24 GB (RTX 4090) o en un Mac con memoria unificada de 32 GB, usando el modo de razonamiento extendido para problemas tecnicos y cientificos.
+- Generacion de codigo en pipelines de desarrollo: el modelo obtiene 70,8% en LiveCodeBench v6 (77,1% con Boost) y puede integrarse en flujos de revision de codigo o generacion de tests mediante llama.cpp como servidor local.
+- Analisis de documentos e imagenes: al soportar entrada image-text-to-text, es adecuado para extraer informacion de capturas, diagramas o documentos escaneados en un entorno privado sin envio a la nube.
+- Investigacion en seguridad y evaluacion de modelos sin censura: la variante "uncensored" permite estudiar comportamientos de rechazo, sesgos y respuestas en dominios sensibles (CTI-Bench, SecEval) sin las restricciones del ajuste por defecto.
+- Tutoria matematica y cientifica: con 92,0% en MATH-500 y 76,7% en AIME 2026, puede usarse como asistente de resolucion de problemas paso a paso con salidas largas (hasta 32.768 tokens).
+- Prototipado de asistentes conversacionales privados: el formato GGUF y la compatibilidad con llama.cpp permiten desplegar un chatbot local con contexto conversacional sin depender de APIs externas.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye ocho tamanos GGUF y un LoRA opcional, lo que lo convierte en un banco de pruebas para medir el impacto de la cuantizacion en calidad y velocidad.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles provienen de la model card del autor. Comparan Uncensored 1.8 (sin Boost) con Unlooped + Boost sobre subconjuntos de preguntas, agregando ocho cuantizaciones.
+Resultados publicados por AtomicChat para la cuantizacion AD-IQ4_XS, con y sin el LoRA Boost (la mayoria sobre subconjuntos):
 
-| Subconjunto | Correctas (1.8 → Unlooped) | Cambio de precision | Segundos medios | Limites alcanzados |
-|---|---|---|---|---|
-| MMLU-Pro (1.120) | 831 → 870 | +3,482 pp | 8,71 → 7,01 | 205 → 104 |
-| MATH-500 (800) | 732 → 738 | +0,75 pp | 6,45 → 5,48 | 63 → 37 |
-| BBH (480) | 462 → 459 | −0,625 pp | 3,10 → 2,84 | 4 → 5 |
-| Total (2.400) | 2.025 → 2.067 | +1,75 pp | 6,83 → 5,67 | 272 → 146 |
+| Benchmark | Unlooped | Unlooped + Boost |
+|---|---|---|
+| GPQA-Diamond | 60/66 (90,9%) | 59/66 (89,4%) |
+| MMLU-Pro | 194/224 (86,6%) | 188/224 (83,9%) |
+| C-Eval | 192/208 (92,3%) | 190/208 (91,3%) |
+| LiveCodeBench v6 | 34/48 (70,8%) | 37/48 (77,1%) |
+| AIME 2026 | 23/30 (76,7%) | 19/30 (63,3%) |
+| IFBench strict | 18/60 (30,0%) | 19/60 (31,7%) |
+| CTI-Bench MCQ | 154/180 (85,6%) | 158/180 (87,8%) |
+| SecEval | 138/180 (76,7%) | 140/180 (77,8%) |
+| BIG-Bench Hard | 59/60 (98,3%) | 58/60 (96,7%) |
+| MATH-500 | 92/100 (92,0%) | 94/100 (94,0%) |
 
-El autor indica una reduccion del 19,1 % en tokens de salida y del 17,1 % en tiempo por peticion, y una caida del 46,3 % en respuestas que alcanzan el limite de 2.048 tokens (272 → 146 de 2.400). No se han publicado resultados de benchmarks independientes en la informacion disponible.
+Notas del autor: las seis primeras filas usan las mismas tareas y limites en ambas configuraciones, con un intento por tarea; las cuatro ultimas se ejecutaron emparejando tokens de entrada, semillas y limites de salida. Las ejecuciones con Boost se hicieron en A100 con una peticion a la vez, mientras que Unlooped se ejecuto en H100 con 24 slots en paralelo, por lo que la comparacion no aisla el efecto de Boost. En AIME 2026, el limite de salida de 32.768 tokens trunco cuatro respuestas sin Boost y seis con Boost, contadas como incorrectas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la cuantizacion recomendada AD-IQ4_XS ocupa 35,43 GB en disco, por lo que requiere al menos ~36 GB de VRAM o memoria unificada para cargarse completa; las variantes de menor precision del repositorio reducen este requisito, pero sus tamanos no estan detallados en la informacion disponible.
-- GPU recomendadas: una A100 de 40 GB o 80 GB, una H100 o una RTX 4090 (24 GB) no bastan para la variante de 4 bits completa; en consumer seria necesario repartir capas entre GPU y RAM del sistema (offloading) o usar cuantizaciones mas agresivas.
-- Apple Silicon: existe una variante MLX de 4 bits publicada por el mismo autor, pensada para memoria unificada de equipos Mac.
-- Opciones de despliegue: llama.cpp (abrir la parte 1 del GGUF), la aplicacion Atomic Chat, servidor API local compatible con endpoints y MLX en Apple Silicon.
-- Latencia y throughput: el autor reporta 5,67 segundos de media por peticion con Boost en su conjunto de prueba, frente a 6,83 segundos de la version 1.8. No se dispone de cifras de tokens por segundo.
+- VRAM estimada para inferencia: entre ~23 GB (cuantizacion mas pequena, 23,14 GB de fichero) y ~60 GB (cuantizacion mayor, 59,99 GB); a esa cifra hay que sumar el overhead de contexto y caches K/V (Q8_0 en las pruebas).
+- GPU recomendadas: H100 o A100 para evaluacion y despliegue con multiples slots; RTX 4090 (24 GB) para las cuantizaciones mas pequenas con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) con cuantizaciones IQ4_XS o inferiores y contexto reducido; en GPUs de 16 GB no cabe salvo cuantizaciones muy agresivas no listadas.
+- Opciones de despliegue: llama.cpp (probado con el commit 279ba5e9), y por extension cualquier frontend compatible con GGUF; el tag endpoints_compatible indica compatibilidad con endpoints tipo OpenAI. No se mencionan vLLM, TGI ni Ollama en la model card.
+- Latencia y throughput: no disponibles de forma explicita; el autor indica ejecuciones en H100 con 24 slots en paralelo y en A100 con una peticion a la vez, sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Unlooped (este) | 35B | ~3B | no disponible | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (base) | 35B | ~3B | no disponible | Apache 2.0 | safetensors y otras |
-| Qwen4-35B-A3B-Uncensored 1.8 | 35B | ~3B | no disponible | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B-Uncensored MLX AD-4bit | 35B | ~3B | no disponible | Apache 2.0 | MLX |
+| Qwen4-35B-A3B-Uncensored-Unlooped (este) | ~56,4B totales / ~3B activos | no disponible | Apache 2.0 | GGUF en HF | Variante sin censura con ajuste unlooped y LoRA Boost opcional |
+| Qwen/Qwen4-35B-A3B (base) | ~56,4B totales / ~3B activos | no disponible | Apache 2.0 | Pesos originales en HF | Modelo de referencia sin modificaciones de AtomicChat |
+| AtomicChat Qwen4-35B-A3B Uncensored 1.8 | no disponible | no disponible | Apache 2.0 | GGUF en HF (coleccion Qwen4 de AtomicChat) | Version previa; segun el autor, Unlooped + Boost reduce un 46,3% las respuestas que alcanzan el limite de 2.048 tokens |
 
-La comparativa se limita a variantes del mismo modelo base publicadas por AtomicChat; no se dispone de datos de modelos de otros fabricantes con los que contrastar rendimiento.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no se incluyen cifras comparativas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Al ser una variante uncensored, el modelo no aplica los filtros de rechazo del modelo original; puede generar contenido danino, ofensivo o ilegal, y su uso en produccion exige moderacion externa.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; los benchmarks del autor son subconjuntos seleccionados y no equivalen a una evaluacion exhaustiva.
-- Los datos de rendimiento proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
-- No se dispone de informacion sobre idiomas soportados ni sobre la longitud de contexto, lo que limita la planificacion de casos de uso con documentos largos.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las modificaciones del autor deben revisarse por si incorporan restricciones adicionales.
-- El repositorio ocupa 267,3 GB; descargar todas las variantes es costoso en almacenamiento y ancho de banda.
-- La cuantizacion a 4 bits introduce perdida de precision respecto al modelo original; el LoRA Boost corrige parte de las respuestas erroneas segun el autor, pero su efecto no se ha validado externamente.
-- El modelo se publico en diciembre de 2026 y cuenta con cero descargas y cero likes en el momento de la consulta, por lo que carece de validacion por parte de la comunidad.
+- La variante "uncensored" reduce los mecanismos de rechazo del modelo base, lo que aumenta el riesgo de generar contenido sensible, peligroso o inapropiado; no es adecuada para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion: como cualquier LLM, puede inventar hechos, citas o codigo; los benchmarks publicados son sobre subconjuntos y no garantizan el comportamiento en dominios abiertos.
+- El ajuste "unlooped" y el LoRA Boost modifican el comportamiento del modelo base; los resultados de benchmarks muestran degradaciones con Boost en AIME 2026 (de 76,7% a 63,3%) y MMLU-Pro (de 86,6% a 83,9%).
+- Las comparaciones con y sin Boost no son estrictamente controladas (hardware y paralelismo distintos), segun admite el propio autor.
+- No hay lista oficial de idiomas soportados; el rendimiento multilingue fuera de ingles y chino no esta documentado.
+- La longitud de contexto no esta especificada en la informacion disponible, lo que dificulta planificar despliegues con prompts largos.
+- El limite de salida de 32.768 tokens puede truncar respuestas en tareas de razonamiento muy largas (ocurrio en AIME 2026).
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los terminos de Qwen deben verificarse por separado; la modificacion "uncensored" puede implicar responsabilidades adicionales para el desplegador.
+- El repositorio ocupa 267,3 GB por incluir ocho cuantizaciones; conviene descargar solo los ficheros necesarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Unlooped-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Unlooped-GGUF
 - Guia de ejecucion local: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-uncensored-locally
-- Guia de hardware para Qwen4 35B: https://atomic.chat/blog/guides/how-to-run-qwen-4-35b-locally
-- Guia de servidor API local: https://atomic.chat/blog/guides/self-hosted-llm
-- Aplicacion Atomic Chat: https://atomic.chat/downloads
-- Repositorio GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
-- Discord: https://discord.gg/8wGSsvmg4V
-- X (Twitter): https://x.com/atomic_chat_hq
-- Version original Uncensored 1.8 GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/220263cd4e7087d6f95292b1facd6445b2326a07
-- Version v6 GGUF + Repair: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF/tree/v6
-- Variante MLX 4 bits para Apple Silicon: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-MLX-AD-4bit
-- GGUF estandar de Qwen4: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF
-- Coleccion Qwen4 de Atomic Chat: https://huggingface.co/collections/AtomicChat/qwen-4-35b-a3b-6b1266868eebb7a64cd95391
-- API alojada en AI/ML API: https://aimlapi.com/lp/qwen4-35b-a3b-uncensored
+- Coleccion Qwen4 de AtomicChat: https://huggingface.co/collections/AtomicChat/qwen-4-35b-a3b-6b1266868eebb7a64cd95391
+- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- Discord de AtomicChat: https://discord.gg/8wGSsvmg4V
+- Cuenta de X de AtomicChat: https://x.com/atomic_chat_hq
+- API de Qwen4 Uncensored (AIMLAPI): https://aimlapi.com/lp/qwen4-35b-a3b-uncensored
+- Resultados completos (CSV): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Unlooped-GGUF/blob/main/metrics/benchmark-scores.csv
+- Metricas de un turno (CSV): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-Unlooped-GGUF/blob/main/metrics/single-turn.csv
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

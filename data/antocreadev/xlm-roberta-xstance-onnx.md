@@ -2,88 +2,84 @@
 
 ## Resumen
 
-`antocreadev/xlm-roberta-xstance-onnx` es una conversión a formato ONNX de 8 bits del modelo `MatteoFasulo/xlm-roberta-xstance`, un clasificador de texto basado en XLM-RoBERTa entrenado para la tarea de detección de postura (stance detection) sobre el corpus X-Stance. El modelo recibe un par formado por un mensaje y una frase, y devuelve una etiqueta binaria que indica si la frase está a favor (`FAVOR`) o en contra (`AGAINST`) del mensaje. Está pensado para ejecutarse en el navegador mediante `transformers.js` y `onnxruntime-web`, sin necesidad de backend.
+`antocreadev/xlm-roberta-xstance-onnx` es una conversión a ONNX con cuantización dinámica de 8 bits del modelo `MatteoFasulo/xlm-roberta-xstance`, un clasificador de postura (stance detection) basado en XLM-RoBERTa y entrenado sobre el corpus X-Stance (Vamvas y Sennrich, 2020). El modelo recibe una pareja formada por un mensaje y una frase, y devuelve una etiqueta binaria: `AGAINST` (en contra) o `FAVOR` (a favor), en francés, alemán e italiano.
 
-El modelo original fue desarrollado por Matteo Fasulo y esta variante ONNX la publica el usuario `antocreadev` como componente del lector de postura de un barómetro político en un proyecto denominado "Git de la pensée". La conversión no implica reentrenamiento: mantiene los mismos pesos y etiquetas, y aplica cuantización dinámica de 8 bits con cuantización por canal y rango reducido para evitar derivas numéricas en WebAssembly. El repositorio ocupa 0,6 GB y soporta tres idiomas: francés, alemán e italiano.
+La aportación de esta versión no es el entrenamiento, sino la portabilidad: se ha exportado con `optimum` para el pipeline `text-classification` y se ha cuantizado a `QInt8` con cuantización por canal y rango reducido (`per_channel`, `reduce_range`), de modo que pueda ejecutarse en el navegador mediante `transformers.js` y `onnxruntime-web` (WebAssembly). El autor documenta que, sin esa configuración de cuantización, el cálculo de 8 bits en WebAssembly deriva según el tamaño del lote hasta 0,55 puntos de probabilidad, y que con ella la decisión coincide con el modelo PyTorch original en 6 de 6 pares franceses, con una desviación máxima de 0,18 en la probabilidad.
 
-Su relevancia radica en que demuestra un flujo completo de despliegue de un clasificador multilingüe de stance detection en el cliente, con verificación de paridad frente al modelo PyTorch original en 6 pares franceses (6/6 coincidencias en la decisión, desviación máxima de 0,18 en probabilidad). Es un caso práctico de cómo llevar modelos XLM-RoBERTa a entornos web sin servidor.
+El repositorio ocupa unos 0,6 GB y está pensado para aplicaciones ligeras de análisis de opinión o moderación en cliente, no para despliegues de servidor a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (transformer encoder, base) |
-| Parametros totales | no disponible (el modelo base XLM-RoBERTa-base tiene ~278M, dato no confirmado en la ficha) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Dinamica de 8 bits (QInt8), por canal, con rango reducido (`per_channel`, `reduce_range`) |
-| Idiomas soportados | Frances (fr), aleman (de), italiano (it) |
-| Licencia | MIT (modelo convertido); datos de entrenamiento originales x-stance bajo CC-BY-NC-4.0 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`), tambien safetensors en el modelo base |
+| Arquitectura | Transformer encoder XLM-RoBERTa (base, según el modelo original) |
+| Parametros totales | No disponible (no se indica el recuento en la información proporcionada) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ONNX con cuantización dinámica de 8 bits (`QInt8`), por canal y rango reducido (`per_channel`, `reduce_range`) |
+| Idiomas soportados | Francés (`fr`), alemán (`de`), italiano (`it`) |
+| Licencia | MIT (el modelo original se entrenó con datos X-Stance bajo CC-BY-NC-4.0) |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`), distribuido para `transformers.js` / `onnxruntime-web` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura XLM-RoBERTa, un transformer encoder multilingüe preentrenado con enmascaramiento de tokens sobre corpus multilingües. Sobre esa base, el modelo original `MatteoFasulo/xlm-roberta-xstance` fue ajustado para clasificación de pares (mensaje, frase) con dos etiquetas: `FAVOR` y `AGAINST`. Los datos de entrenamiento provienen del corpus X-Stance de Vamvas y Sennrich (2020), publicado bajo licencia CC-BY-NC-4.0, que contiene anotaciones de postura en varios idiomas.
+El modelo subyacente es un XLM-RoBERTa configurado como clasificador de secuencias para una tarea de clasificación binaria de postura. La entrada es una pareja (mensaje de referencia, frase candidata) y la salida es una probabilidad sobre dos clases, `AGAINST` y `FAVOR`. Esta versión ONNX no introduce ningún reentrenamiento: conserva los pesos y las etiquetas del modelo `MatteoFasulo/xlm-roberta-xstance` (revisión `4aac760c`).
 
-La conversión a ONNX se realizó con la librería `optimum` para la tarea `text-classification`, seguida de una cuantización dinámica de 8 bits mediante `onnxruntime`. El detalle técnico destacable es el uso de cuantización por canal con rango reducido: según la model card, sin esa configuración el cálculo de 8 bits en `onnxruntime-web` (WebAssembly) deriva en función del tamaño del lote, con hasta 0,55 de diferencia en una probabilidad. Con la configuración aplicada, la verificación en navegador sobre 6 pares franceses mostró la misma decisión que el modelo PyTorch original en los 6 casos y una desviación máxima de 0,18 en probabilidad. No se menciona reentrenamiento, RLHF ni DPO en la información disponible.
+El entrenamiento original se realizó sobre el corpus X-Stance (Vamvas y Sennrich, 2020), un conjunto multilingüe de detección de postura con anotaciones en francés, alemán e italiano. No se dispone en la información proporcionada de detalles sobre el número de tokens, la composición exacta del dataset, el uso de RLHF/DPO ni hiperparámetros de entrenamiento. La innovación técnica de esta ficha es la exportación: `optimum` para el pipeline `text-classification` y cuantización dinámica de 8 bits con `per_channel` y `reduce_range`, que según el autor evita la deriva numérica observada en `onnxruntime-web` al variar el tamaño del lote.
 
 ## Capacidades
 
-- Clasificación binaria de postura (stance detection) sobre pares (mensaje, frase), con salida `FAVOR` o `AGAINST`.
-- Procesamiento multilingüe en francés, alemán e italiano.
-- Ejecución en navegador mediante `transformers.js` y `onnxruntime-web` (WebAssembly), sin backend.
-- Inferencia por frase individual y por lotes, con comportamiento verificado en ambos modos.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo de razonamiento extendido.
-- No se documenta soporte de audio ni otras modalidades.
+- Clasificación binaria de postura (`AGAINST` / `FAVOR`) sobre pares de mensaje y frase.
+- Procesamiento multilingüe limitado a francés, alemán e italiano.
+- Ejecución en navegador mediante `transformers.js` y `onnxruntime-web` (WebAssembly).
+- Inferencia por frase individual o por lotes, con decisión verificada frente al modelo PyTorch original.
+- No incluye generación de texto, razonamiento multi-paso, tool calling, agentes, visión ni audio.
+- No dispone de modo de razonamiento extendido ni de etiquetas think.
 
 ## Casos de uso
 
-- Análisis de opinión en foros políticos: dado un mensaje de un usuario y una frase candidata, el modelo clasifica si la frase apoya o se opone al mensaje, permitiendo agregar posturas en hilos de discusión multilingües (fr/de/it).
-- Moderación de comentarios en comunidades: integrado en el cliente web, permite etiquetar automáticamente intervenciones como favorables o contrarias a una propuesta antes de mostrarlas o priorizarlas.
-- Barómetros de opinión en tiempo real: el modelo alimenta el "lector de postura" del barómetro descrito por el autor, clasificando respuestas ciudadanas en encuestas abiertas sin enviar datos a un servidor.
-- Aplicaciones de privacidad diferencial en el navegador: al ejecutarse en WebAssembly, el texto del usuario no sale del dispositivo, lo que resulta adecuado para encuestas sensibles o contextos con requisitos de RGPD.
-- Detección de contraargumentos en educación cívica: el modelo puede señalar si una frase de un estudiante se posiciona a favor o en contra de una afirmación dada, como apoyo a actividades de debate estructurado.
-- Enrutamiento de consultas en asistentes conversacionales: clasificar la postura de una frase respecto a un mensaje previo permite decidir si derivar la conversación a un flujo de aclaración o de confirmación.
-- Análisis de redes sociales multilingües: procesar lotes de pares (tuit, afirmación) en francés, alemán o italiano para medir polarización en torno a temas concretos.
+- Moderación de comentarios en foros multilingües: el modelo permite etiquetar automáticamente si una respuesta apoya o rechaza un mensaje previo, con ejecución en el propio navegador del usuario y sin enviar el texto a un servidor.
+- Análisis de encuestas abiertas en francés, alemán o italiano: se empareja cada respuesta libre con la afirmación de la encuesta y se obtiene la postura agregada por participante.
+- Investigación en ciencias sociales: clasificación masiva de intervenciones en debates parlamentarios o hilos de discusión, con la ventaja de que la inferencia local evita problemas de privacidad y coste de API.
+- Filtrado previo en pipelines de anotación: el modelo actúa como primera pasada para separar mensajes claramente a favor o en contra y reservar la revisión humana para los casos ambiguos.
+- Aplicaciones web sin backend de IA: integración directa en una página con `transformers.js` para clasificar pares de texto en tiempo real, aprovechando el tamaño reducido del ONNX cuantizado.
+- Detección de polarización en comunidades online: análisis por lotes de hilos completos para medir la proporción de respuestas `AGAINST` frente a `FAVOR` respecto a un mensaje inicial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La única métrica de rendimiento documentada es la verificación de paridad en navegador: misma decisión que el modelo PyTorch original en 6 de 6 pares franceses, con desviación máxima de 0,18 en una probabilidad. No se proporcionan métricas de precisión, recall, F1 ni latencia.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta una verificación cualitativa en navegador: coincidencia de decisión con el modelo PyTorch original en 6 de 6 pares franceses, con una desviación máxima de 0,18 en la probabilidad, y una deriva de hasta 0,55 puntos sin la configuración `per_channel` + `reduce_range`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 0,6 GB; el archivo cuantizado `onnx/model_quantized.onnx` en QInt8 debería situarse en torno a decenas o pocos cientos de MB, aunque el tamaño exacto del archivo no está disponible en la información proporcionada.
-- GPU recomendadas: no disponible. El modelo está diseñado para ejecutarse en CPU mediante WebAssembly en el navegador.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer, aunque no se documenta un requisito mínimo.
-- Opciones de despliegue: `transformers.js` y `onnxruntime-web` (navegador); también puede ejecutarse con `onnxruntime` en Python o con `optimum` en servidor, aunque no se documenta explícitamente.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,6 GB y el archivo cuantizado `onnx/model_quantized.onnx` es la variante destinada a ejecución ligera.
+- GPU recomendadas: no se especifican; el objetivo declarado es CPU y navegador mediante WebAssembly.
+- Cabe en GPU de consumo: sí, por tamaño, aunque el caso de uso principal es ejecución en CPU/navegador.
+- Opciones de despliegue: `transformers.js`, `onnxruntime-web`, y en servidor cualquier runtime compatible con ONNX (por ejemplo `onnxruntime`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| `antocreadev/xlm-roberta-xstance-onnx` | XLM-RoBERTa (ONNX QInt8) | no disponible | fr, de, it | MIT (datos CC-BY-NC-4.0) | ONNX | Conversion para navegador, verificada frente al original |
-| `MatteoFasulo/xlm-roberta-xstance` | XLM-RoBERTa | no disponible | fr, de, it | no disponible en la ficha | safetensors (presumible) | Modelo base PyTorch del que deriva la conversion |
-| Clasificadores de stance multilingues basados en XLM-R | XLM-RoBERTa | no disponible | multilingue | variable | safetensors / ONNX | No se dispone de datos concretos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `antocreadev/xlm-roberta-xstance-onnx` | No disponible | No disponible | Clasificación de postura (`AGAINST`/`FAVOR`), fr/de/it | MIT | Hugging Face, formato ONNX |
+| `MatteoFasulo/xlm-roberta-xstance` | No disponible | No disponible | Clasificación de postura (`AGAINST`/`FAVOR`), fr/de/it | No disponible en la información | Hugging Face, pesos PyTorch |
+| XLM-RoBERTa base (multilingüe) | No disponible | No disponible | Codificador multilingüe genérico | MIT | Hugging Face |
 
-No se dispone de datos comparativos de benchmarks entre estas alternativas en la información proporcionada.
+La comparativa se limita al modelo original y al codificador base, ya que no se han proporcionado datos de otros clasificadores de postura comparables.
 
 ## Limitaciones y advertencias
 
-- El modelo original se entrenó con el corpus X-Stance, publicado bajo CC-BY-NC-4.0; aunque la conversión se distribuye con licencia MIT, el uso comercial de los pesos derivados de datos no comerciales puede estar restringido y conviene revisarlo legalmente antes de producción.
-- Solo cubre tres idiomas (francés, alemán, italiano); el rendimiento en castellano u otros idiomas no está documentado.
-- Es un clasificador binario de postura: no genera explicaciones ni justifica sus decisiones, y no debe usarse como único criterio en moderación o decisiones sensibles.
-- La cuantización de 8 bits introduce una desviación máxima documentada de 0,18 en probabilidad frente al modelo original; en casos límite la etiqueta podría cambiar.
-- El comportamiento de la cuantización se verificó específicamente en `onnxruntime-web` (WebAssembly) con la configuración `per_channel` y `reduce_range`; otros runtimes o configuraciones podrían presentar derivas distintas.
-- No se documentan sesgos conocidos, tasas de alucinación ni límites de longitud de contexto en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
-- La fecha de creación y actualización indicada (diciembre de 2026) es posterior a la fecha habitual de consulta; conviene verificar la integridad del repositorio antes de adoptarlo.
+- El modelo solo cubre tres idiomas (francés, alemán, italiano); no se ha validado en castellano ni en otros idiomas.
+- La tarea es estrictamente binaria (`AGAINST`/`FAVOR`); no modela posturas neutras ni matices intermedios.
+- Riesgo de alucinación no aplica como tal (no genera texto), pero sí de clasificación errónea en frases ambiguas, irónicas o con postura mixta.
+- La licencia del repositorio es MIT, pero los datos de entrenamiento originales (X-Stance) están bajo CC-BY-NC-4.0, lo que puede condicionar el uso comercial del modelo derivado; conviene revisar la licencia del modelo base antes de un despliegue comercial.
+- La cuantización a 8 bits introduce una desviación numérica documentada de hasta 0,18 en la probabilidad frente al modelo PyTorch; para decisiones sensibles conviene calibrar umbrales sobre la versión cuantizada.
+- El modelo no incluye tokenizador ni pipeline de preprocesado propios más allá de lo que aporta `transformers.js`; la construcción de pares (mensaje, frase) debe hacerse externamente.
+- No se han publicado métricas de evaluación formales (F1, precisión, recall) en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/antocreadev/xlm-roberta-xstance-onnx
 - Modelo base: https://huggingface.co/MatteoFasulo/xlm-roberta-xstance
 - Documentación de transformers.js: https://huggingface.co/docs/transformers.js
-- Corpus X-Stance (Vamvas y Sennrich, 2020): no se proporciona enlace directo en la información disponible.
+- Corpus X-Stance (Vamvas y Sennrich, 2020): no se proporciona enlace en la información disponible.

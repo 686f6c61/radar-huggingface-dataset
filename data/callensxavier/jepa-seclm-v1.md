@@ -2,104 +2,108 @@
 
 ## Resumen
 
-JEPA-SecLM v1 es un ajuste fino (LoRA proyectado en el espacio nulo ortogonal) del modelo Qwen2.5-Coder-7B-Instruct, desarrollado por callensxavier, orientado a la deteccion y parcheo de vulnerabilidades CVE en codigo C y Python. El modelo combina dos especialistas: un revisor/embedder que clasifica pares de parcheo CVE con una precision reportada del 95,0% (AUROC 0,9375) y un parcheador conciso entrenado con GRPO sobre senales de AddressSanitizer y UndefinedBehaviorSanitizer, que duplica el Pass@8 en pruebas reales de 25,0% a 50,0% respecto al modelo base.
+JEPA-SecLM v1 es un adaptador LoRA proyectado sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct, desarrollado por el autor callensxavier dentro del proyecto HiveMind. Su objetivo es especializar un modelo de codigo de 7.620 millones de parametros en tareas de ciberseguridad, en concreto la revision de vulnerabilidades CVE, la generacion de pruebas de concepto (PoC) y el parcheo de codigo vulnerable verificado con AddressSanitizer y UndefinedBehaviorSanitizer.
 
-La propuesta tecnica central es el uso de `ThinProjectedLoRALinear`, que restringe todas las actualizaciones LoRA al nucleo ortogonal ker(V_0) de las direcciones de prosa de referencia (Delta W = B A P_0). Segun el autor, esto evita el olvido catastrofico de capacidades generales: el drift medido en WikiText y LAMBADA es practicamente nulo (-0,00011 y -0,00076). El autor afirma haber verificado formalmente 24 teoremas en Lean 4 (sin `sorry`) para respaldar la invariancia algebraica de las direcciones de referencia y la composicion lineal de especialistas de dominio.
+La innovacion tecnica principal es la restriccion de todas las actualizaciones LoRA al espacio nulo ortogonal ker(V_0) mediante la capa ThinProjectedLoRALinear (Delta W = B A P_0), con P_0 = I - V_0^T V_0. Segun el autor, esto garantiza que las direcciones de prosa de referencia permanezcan algebraicamente invariantes (norma de Frobenius de B A V_0^T inferior a 1e-5), lo que se traduce en ausencia de olvido catastrofico del conocimiento general del modelo base y permite componer especialistas de dominio de forma lineal.
 
-El modelo se publica bajo licencia AGPL-3.0, con un repositorio de solo 0,1 GB (pesos del adaptador, no del modelo completo) y sin descargas ni likes en el momento de la consulta. Es relevante para investigadores interesados en tecnicas de ajuste fino con garantias de no interferencia entre especialistas y en aplicaciones de seguridad ofensiva/defensiva asistida por IA.
+El modelo se distribuye bajo licencia AGPL-3.0, con un repositorio de 0.1 GB que incluye pesos del adaptador, artefactos GGUF, un informe tecnico en LaTeX/PDF y recibos de verificacion de pruebas en proyectos reales. El autor reporta metricas internas como 95.0% de precision en un conjunto DPO de 200 casos CVE (AUROC 0.9375) y una mejora en Pass@8 de PoC ASan/UBSan del 37.5% al 75.0%.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-7B-Instruct) con adaptadores LoRA proyectados en espacio nulo ortogonal (`ThinProjectedLoRALinear`) |
-| Parametros totales | 7,62B (modelo base) + adaptadores LoRA proyectados (tamano exacto no disponible) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA proyectado en espacio nulo ortogonal (ThinProjectedLoRALinear) |
+| Parametros totales | 7.620 millones (7.62B) segun el titulo de la model card; tamano del repositorio 0.1 GB (adaptador + artefactos) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-Coder-7B-Instruct; valor exacto no confirmado) |
-| Tipos de cuantizacion | NF4 (mencionado en el titulo del modelo); GGUF incluido como artefacto de release |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NF4 (mencionado en el titulo del modelo); GGUF como artefacto de release |
 | Idiomas soportados | No disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | Adaptadores LoRA proyectados + artefacto GGUF + `release_manifest.json` con verificacion SHA-256 |
+| Formato de pesos | Adaptador proyectado (.pt) y artefacto GGUF; manifiesto release_manifest.json con verificacion SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-7B-Instruct y aplica un ajuste fino con LoRA cuya matriz de actualizacion se proyecta sobre el espacio nulo ortogonal de un conjunto de direcciones de referencia V_0: Delta W = B A P_0, donde P_0 = I - V_0^T V_0. El autor reporta que la norma de Frobenius ||B A V_0^T||_F se mantiene por debajo de 10^-5, lo que garantiza que las direcciones de prosa de referencia permanecen algebraicamente invariantes. El entrenamiento se realizo en una NVIDIA Tesla T4 local con al menos 4.300 MiB de VRAM libre, y el autor menciona GPUs voluntarias de HiveMind.
+El modelo parte de Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.62B parametros orientado a generacion de codigo. Sobre el se aplica un adaptador LoRA con una proyeccion ortogonal P_0 = I - V_0^T V_0 que confina las actualizaciones Delta W = B A P_0 al subespacio ker(V_0). El autor afirma que esta construccion esta verificada formalmente en Lean 4 (archivo lean4/JepaLeanMMLeCunSpec.lean, teoremas T1 a T24 sin sorry), con intrusion maxima medida de 1.57e-07 en las direcciones de referencia.
 
-El pipeline de entrenamiento combina DPO sobre el dataset CyberNative/Code_Vulnerability_Security_DPO y GRPO con senales de ASan/UBSan sobre datasets de vulnerabilidades (DetectVul/devign, bstee615/bigvul, PrimeVul/CVEfixes). El autor distingue dos etapas: un revisor verboso entrenado con DPO y un parcheador conciso entrenado con GRPO (Stage 1B P_0-ASan-GRPO), y afirma que el principio de desacoplamiento modular ker(V_0) permite que ambos especialistas coexistan sin interferencia. La verificacion formal se realizo en Lean 4 (`lean4/JepaLeanMMLeCunSpec.lean`, teoremas T1-T24, 0 `sorry`). No se especifica el numero total de tokens de entrenamiento ni la composicion exacta del dataset.
+El entrenamiento combina tecnicas de DPO (Direct Preference Optimization) y GRPO (Group Relative Policy Optimization) sobre dos conjuntos de datos: CyberNative/Code_Vulnerability_Security_DPO y DetectVul/devign, complementados con 364 pares de seguridad extraidos de repositorios locales y casos parametricos CWE de los proyectos HiveMind y xPersonaShield. El autor indica que el entrenamiento se realizo en una NVIDIA Tesla T4 local con un minimo de 4.300 MiB de VRAM libre, y que existe un embedder compatible con CPU sin VRAM en el puerto 8096. El modelo se presenta como parte de un sistema federado (HiveMind Swarm Federated Fusion, teorema T23) que permite fusionar linealmente varios especialistas de dominio.
 
 ## Capacidades
 
-- Clasificacion y revision de pares de parcheo CVE (revisor/embedder con 95,0% de precision reportada y AUROC 0,9375).
-- Generacion de parches de codigo concisos para vulnerabilidades en C y Python, validados con `gcc -fsanitize=address,undefined` y PoC en Python.
-- Razonamiento sobre seguridad: deteccion de CWEs, analisis de informes de pentesting y auditorias de repositorios (se reporta `firewall_ok=True` y `risk=0` en auditorias reales).
-- Capacidades heredadas de Qwen2.5-Coder-7B-Instruct: generacion de codigo, razonamiento y matematicas (no re-medidas en la informacion disponible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada (heredado del base, no confirmado).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidad especial: preservacion de capacidades generales mediante proyeccion en espacio nulo (drift casi nulo en WikiText y LAMBADA).
+- Generacion y analisis de codigo en el dominio de ciberseguridad, con enfasis en revision de vulnerabilidades CVE.
+- Deteccion de vulnerabilidades y clasificacion de riesgo en codigo fuente (el autor reporta auditorias con risk_score=0 en repositorios publicos).
+- Generacion de pruebas de concepto (PoC) para vulnerabilidades CWE en Python, verificadas con AddressSanitizer y UndefinedBehaviorSanitizer.
+- Parcheo de codigo vulnerable con verificacion mediante oraculos ASan/UBSan.
+- Razonamiento multi-paso orientado a tareas de auditoria y parcheo (el autor lo denomina "Patcher").
+- Ajuste por preferencias (DPO) y optimizacion por politica (GRPO) para alinear respuestas de seguridad.
+- Composicion con otros especialistas de dominio via HiveMind Swarm Federated Fusion (teorema T23).
+- Capacidad de ejecucion en CPU sin VRAM mediante embedder compatible (puerto 8096).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Auditoria automatizada de repositorios: el revisor CVE puede clasificar pares de parcheo y detectar vulnerabilidades en pull requests; el autor reporta auditorias reales sobre `HiveMind` y `xPersonaShield` con resultados verificados.
-- Generacion de parches de seguridad en C: el parcheador conciso produce correcciones validadas con ASan/UBSan, adecuado para pipelines de CI/CD que ejecutan sanitizers como oraculo de verificacion.
-- Deteccion de CWEs en codigo Python: el modelo se entrena con PoC en Python y puede generar pruebas de concepto para validar vulnerabilidades detectadas.
-- Analisis de informes de pentesting: segun la model card, el modelo procesa informes (`firewall_pentest_report.json`) y emite un veredicto de seguridad.
-- Investigacion en ajuste fino sin olvido: el modelo sirve como referencia reproducible para estudiar tecnicas de proyeccion en espacio nulo y composicion de especialistas via HiveMind Swarm Federated Fusion.
-- Educacion y formacion en seguridad: el modelo puede explicar y clasificar vulnerabilidades CVE con contexto de parcheo, util para entrenamiento de equipos de seguridad.
-- Integracion en pipelines DevSecOps: el adaptador GGUF permite despliegue en entornos con recursos limitados (entrenado en T4), con embedder compatible en CPU sin VRAM.
+- Revision automatizada de pull requests en busca de vulnerabilidades: el modelo puede integrarse en un pipeline de CI/CD para analizar diffs y emitir un risk_score, tal como el autor reporta con PRSecurityScanner.audit_pull_request sobre cinco repositorios publicos con 0 hallazgos.
+- Generacion de PoC para validacion de vulnerabilidades: en un flujo de bug bounty o pentesting interno, el modelo puede producir PoC en Python para CWEs concretos, con una tasa de exito Pass@8 del 75.0% reportada por el autor en pruebas ASan/UBSan.
+- Parcheo asistido de codigo vulnerable: dado un fragmento con una vulnerabilidad conocida, el modelo propone un parche que se valida automaticamente con ASan/UBSan antes de abrir un PR, reduciendo el tiempo de remediacion.
+- Triaje de avisos CVE: el modelo clasifica y prioriza avisos CVE con una precision reportada del 95.0% en un conjunto DPO de 200 casos (AUROC 0.9375), adecuado para colas de triaje en equipos de seguridad.
+- Auditoria de repositorios completos: el autor reporta auditorias con risk_score=0 sobre los repositorios HiveMind y xPersonaShield, lo que sugiere uso en revisiones periodicas de codigo propio.
+- Formacion y evaluacion de equipos de seguridad: el modelo puede generar ejercicios de parcheo y PoC verificables con oraculos ASan/UBSan, utiles en programas de entrenamiento internos.
+- Composicion multi-dominio en HiveMind: al estar disenado para fusionarse linealmente con otros especialistas (fisica, biologia, Lean 4, Rust/Verus, cuantica), puede desplegarse como uno de los modulos de un sistema federado de agentes.
 
 ## Benchmarks y rendimiento
 
+Los datos disponibles provienen exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+
 | Metrica | Valor medido |
 |---|---|
-| CVE DPO 200 Acc / AUROC | 95,0% / 0,9375 |
-| RankMe / Verb R@5 / Sym R@5 | 96,0 / 100,0% / 99,2% |
-| Heldout ASan PoC Pass@8 (parcheador) | 50,0% (2,00x base 25,0%) |
-| Heldout ASan Greedy@1 / SelfJEPA@1 | 25,0% / 12,5% (base 12,5% / 0,0%) |
-| Drift WikiTest / LAMBADA | -0,00011 / -0,00076 |
-| Max P0 Intrusion (||BAV_0^T||) | 5,51e-07 |
-| Oracle verifier HiveMind (16 C-ASan + PoC Python) | 16/16 verificado; Pass@8 = 50,0% |
-| Auditoria `xPersonaShield` | scanned=6, passed=True, risk=0 |
+| CVE_DPO_200_Acc / AUROC | 95.0% / 0.9375 |
+| Wave2_Patcher_Composite / Pass@8 | 81.80/100 / 75.0% (frente a 37.5% inicial) |
+| RankMe / Sym R@5 | 72.1 / 95.3% |
+| Pares minados en corpus local | 364 (HiveMind security/router + xPersonaShield + CWE parametrico) |
+| Max_P0_Intrusion | 1.57e-07 |
+| Revisiones en repositorios publicos | 0 hallazgos / risk_score=0 en HiveMind y xPersonaShield |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 7,62B en NF4 requiere aproximadamente 4-6 GB, y el autor confirma entrenamiento en una Tesla T4 con al menos 4.300 MiB libres.
-- GPU recomendadas: NVIDIA Tesla T4 (validada por el autor); para el modelo base de 7B en precision completa se recomendarian A100/H100, pero no se confirma en la informacion.
-- Cabe en GPU consumer: si, segun el autor (T4); se espera compatible con RTX 3060/4060 en cuantizacion NF4 o GGUF, aunque no se confirma explicitamente.
-- Opciones de despliegue: llama.cpp / Ollama (artefacto GGUF incluido); vLLM y TGI no confirmados; embedder compatible en CPU sin VRAM en el puerto `:8096`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El modelo base es de 7.62B parametros; en cuantizacion NF4 el peso ronda los 4-5 GB, y en GGUF Q4 aproximadamente 4.5 GB. El autor indica que el entrenamiento se realizo en una Tesla T4 con un minimo de 4.300 MiB de VRAM libre.
+- GPU recomendadas: NVIDIA Tesla T4 (usada por el autor en entrenamiento e inferencia); el autor menciona verificacion en T4 con al menos 6.675 MiB de VRAM libre para el chequeo multi-dominio.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible, aunque el tamano del modelo base (7.62B) y la cuantizacion NF4/GGUF sugieren que podria caber en GPUs de consumo con al menos 8 GB de VRAM.
+- Opciones de despliegue: el autor menciona un embedder compatible con CPU sin VRAM en el puerto 8096 y artefactos GGUF. No se especifican vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JEPA-SecLM v1 | 7,62B + LoRA | no disponible | Seguridad CVE + parcheo ASan | AGPL-3.0 | Hugging Face (0 descargas) |
-| Qwen2.5-Coder-7B-Instruct (base) | 7,62B | no disponible en esta ficha | Codigo general | Apache-2.0 (segun el base) | Amplia |
-| Alternativas especializadas en seguridad | no disponible | no disponible | no disponible | no disponible | no disponible |
+| JEPA-SecLM v1 (este modelo) | 7.62B (adaptador sobre Qwen2.5-Coder-7B) | No disponible | Ciberseguridad CVE, PoC, parcheo | AGPL-3.0 | Hugging Face, 0 descargas, 0 likes |
+| Qwen2.5-Coder-7B-Instruct (base) | 7.62B | 32K (segun documentacion publica de Qwen) | Generacion de codigo general | Apache 2.0 (segun documentacion publica de Qwen) | Ampliamente disponible |
+| Modelos especializados en seguridad comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con modelos de seguridad comparables en la informacion proporcionada.
+La comparativa con otros modelos especializados en seguridad no esta disponible en la informacion proporcionada. El modelo base Qwen2.5-Coder-7B-Instruct se incluye como referencia por ser el punto de partida del adaptador.
 
 ## Limitaciones y advertencias
 
-- El modelo se publica con 0 descargas y 0 likes; no hay validacion independiente de los resultados reportados por el autor.
-- Los benchmarks son autoinformados y no han sido reproducidos por terceros; los numeros de Pass@8 y AUROC deben tratarse con cautela.
-- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso comercial en servicios de red requiere publicar el codigo fuente derivado.
-- El modelo esta especializado en C y Python; su rendimiento en otros lenguajes no esta documentado.
-- Riesgo de alucinacion en la generacion de parches: un parche incorrecto puede introducir nuevas vulnerabilidades o romper funcionalidad; se recomienda validacion con sanitizers y revision humana.
-- La afirmacion de verificacion formal en Lean 4 (24 teoremas, 0 `sorry`) no ha sido auditada de forma independiente en la informacion disponible.
-- El repositorio es de solo 0,1 GB, lo que sugiere que contiene adaptadores y artefactos, no los pesos completos del modelo base; es necesario descargar Qwen2.5-Coder-7B-Instruct por separado.
-- No se documentan sesgos conocidos ni limitaciones de idioma; los idiomas soportados figuran como no disponibles.
-- El contexto maximo no se especifica; para casos de uso con codigo extenso conviene verificar el limite real antes de desplegar.
+- Los resultados reportados (95.0% en CVE DPO, 75.0% Pass@8 en PoC) provienen exclusivamente del autor y no han sido verificados de forma independiente; deben tratarse con cautela.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion por la comunidad.
+- La licencia AGPL-3.0 es copyleft fuerte: cualquier uso en red o distribucion de obras derivadas obliga a liberar el codigo fuente bajo la misma licencia, lo que puede ser incompatible con despliegues comerciales propietarios.
+- El autor reporta un gap de 13.20 puntos respecto al objetivo de 95.0 en la metrica composite del Patcher (81.80/95.0), por lo que el rendimiento en parcheo no alcanza el objetivo declarado.
+- El modelo esta especializado en ciberseguridad y puede degradar su rendimiento en tareas generales de codigo fuera de ese dominio, aunque el autor afirma ausencia de olvido catastrofico en prosa.
+- No hay informacion sobre sesgos, idiomas soportados ni longitud de contexto; se desconoce si el adaptador preserva el contexto nativo del modelo base.
+- Riesgo de alucinacion en la generacion de PoC y parches: las salidas deben validarse siempre con oraculos automaticos (ASan/UBSan) antes de su uso en produccion.
+- La documentacion del modelo incluye afirmaciones de verificacion formal en Lean 4 y teoremas T1-T24; estas afirmaciones no han sido auditadas de forma independiente en la informacion disponible.
+- El modelo se presenta como parte de un ecosistema (HiveMind) con dependencias externas (repositorio GitHub, dataset benchmark-v1); su uso aislado puede requerir infraestructura adicional no documentada en la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/callensxavier/jepa-seclm-v1
-- Repositorio GitHub: https://github.com/xaviercallens/HiveMind
-- Dataset de benchmark: https://huggingface.co/datasets/callensxavier/jepa-seclm-benchmark-v1
+- Repositorio GitHub HiveMind: https://github.com/xaviercallens/HiveMind
+- Dataset benchmark: callensxavier/jepa-seclm-benchmark-v1 (referenciado en la model card; URL no proporcionada)
+- PR #5 en triangular-universal-optimality-lean: https://github.com/xaviercallens/triangular-universal-optimality-lean/pull/5
+- PR #1149 en HiveMind: https://github.com/xaviercallens/HiveMind/pull/1149
+- PR #94 en rusty-SUNDIALS: https://github.com/xaviercallens/rusty-SUNDIALS/pull/94
+- PR #106 en SocrateAI-Scientific-Agora-K3-DarkMatter: https://github.com/xaviercallens/SocrateAI-Scientific-Agora-K3-DarkMatter/pull/106
+- PR #4 en SocrateAI-Scientific-Genetic: https://github.com/xaviercallens/SocrateAI-Scientific-Genetic/pull/4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Dataset DPO: https://huggingface.co/datasets/CyberNative/Code_Vulnerability_Security_DPO
-- Dataset Devign: https://huggingface.co/datasets/DetectVul/devign
-- Dataset BigVul: https://huggingface.co/datasets/bstee615/bigvul
-- Dataset CVEfixes: https://huggingface.co/datasets/PrimeVul/CVEfixes

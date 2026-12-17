@@ -2,91 +2,109 @@
 
 ## Resumen
 
-Mistral-Medium-3.5-128B-Q4_K_M-rad es un contenedor de pesos cuantizados del modelo Mistral Medium 3.5 128B de Mistral AI, empaquetado por el usuario dad-vibes en el formato `.rad` que consume el motor de inferencia Radiance y su bifurcacion para Windows, Brilliance. No se trata de un modelo nuevo ni de un ajuste fino: es una importacion bit a bit de la cuantizacion Q4_K_M publicada por bartowski, sin recuantizar ni alterar los pesos, pensada para ejecutar el modelo en GPUs AMD RDNA4 mediante HIP.
+Mistral-Medium-3.5-128B-Q4_K_M-rad es un contenedor `.rad` del motor de inferencia Radiance (y de su fork para Windows, Brilliance) que empaqueta la cuantizacion Q4_K_M de bartowski del modelo Mistral Medium 3.5 128B de Mistral AI. No es un modelo nuevo ni un reentrenamiento: es una importacion bit-exacta del GGUF original, sin recuantizar ni editar los pesos, pensada para ejecutarse sobre GPUs AMD RDNA4 mediante HIP/ROCm.
 
-El modelo base es un transformer denso de 128.000 millones de parametros, 88 capas y una ventana de contexto de 256.000 tokens, con configuracion RoPE YaRN corregida por Mistral el 1 de mayo de 2026. El contenedor ocupa 73,02 GiB y esta dividido en ocho partes alojadas en el Hub, con un plan de despliegue previsto sobre cuatro tarjetas Radeon AI PRO R9700 de 32 GB en paralelo tensorial 4.
+El modelo base es un transformer denso de 128.000 millones de parametros con 88 capas y una ventana de contexto de 256K tokens, configurado con RoPE escalado por YaRN (factor 64 sobre 4096) tras el arreglo de configuracion de contexto largo publicado por Mistral el 1 de mayo de 2026. El contenedor ocupa 73,02 GiB repartidos en ocho partes de 10 GiB y esta pensado para despliegues en tensor parallel 4 sobre cuatro tarjetas Radeon AI PRO R9700 de 32 GB.
 
-La relevancia actual es doble: por un lado, demuestra un flujo de conversion que preserva exactamente los bloques cuantizados de un GGUF de referencia; por otro, abre la puerta a servir un modelo de 128B en hardware AMD de consumo profesional, un terreno hasta ahora dominado por CUDA. El estado es de vista previa: el contenedor aun no se ha cargado en GPUs y depende de un plugin `mistral3` que no esta en ninguna version publicada de Brilliance ni de Radiance.
+Su relevancia es practica: permite servir un modelo denso de 128B en cuantizacion de 4 bits sobre hardware AMD con kernels nativos Q4_K, atencion paginada gqa-12 y decodificacion especulativa EAGLE, con velocidades medidas de 22-31 tok/s en un solo stream y hasta 74 tok/s agregados en ocho streams. Es un estado de vista previa (preview) en Brilliance 0.4.1, no una version estable de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (88 capas), RoPE con YaRN |
-| Parametros totales | 128.000 millones |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | Q4_K_M (mezcla Q4_K, Q5_K, Q6_K y normas F32); el contenedor incluye tambien referencias a Q5_K y Q6_K en los tags |
-| Idiomas soportados | no disponible |
-| Licencia | Modified MIT (atribucion obligatoria; sin derechos para empresas con ingresos mensuales consolidados globales superiores a 20 millones de dolares) |
-| Formato de pesos | Contenedor `.rad` (importacion bit a bit de GGUF Q4_K_M), dividido en 8 partes `.part-00` a `.part-07` |
+| Arquitectura | Transformer denso (88 capas), sin mezcla de expertos |
+| Parametros totales | 128B (modelo base Mistral Medium 3.5 128B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 256K tokens en el modelo base; perfiles practicos de 32K y 68K verificados en el contenedor |
+| Tipos de cuantizacion | Q4_K_M (imatrix): Q4_K en `ffn_gate`/`ffn_up`/`token_embd`; Q6_K en `attn_q`/`attn_v`/`ffn_down` (44 de 88 capas) y en `output`; Q5_K en `attn_k`/`attn_output`; normas en F32 |
+| Idiomas soportados | No disponible en la model card; las pruebas incluyen prompts en ingles, frances y chino |
+| Licencia | modified-mit (etiqueta `license: other`, `license_name: modified-mit`) |
+| Formato de pesos | Contenedor `.rad` (Radiance/Brilliance), importacion bit-exacta de GGUF |
+| Tamano del contenedor | 73,02 GiB (78.407.712.768 bytes), en 8 partes `.part-00` a `.part-07` |
+| Tokenizer | Tekken de Mistral, con ids 34-37 para etiquetas think y `[MODEL_SETTINGS]` |
+| RoPE | YaRN factor 64 sobre 4096, beta_fast 4, beta_slow 1, attention factor 1,4158883 |
+| Motor de inferencia | Brilliance 0.4.1 o posterior (plugin `mistral3`, kernel gqa-12, kernels Q4_K nativos) |
+| Hardware objetivo | Cuatro GPUs RDNA4 de 32 GB (Radeon AI PRO R9700), tensor parallel 4 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 88 capas con atencion multi-cabeza y RoPE extendido mediante YaRN (factor 64 sobre 4096, beta_fast 4, beta_slow 1, factor de atencion 1,4158883), lo que habilita la ventana de 256K tokens. La configuracion incorpora la correccion de contexto largo publicada por Mistral el 1 de mayo de 2026 (commit `c4be198`, `mscale_all_dim` a 0) y desactiva la escala de temperatura de Llama-4. El tokenizador es Tekken de Mistral, con los identificadores 34 a 37 reservados para las etiquetas think y para los marcadores `[MODEL_SETTINGS]` y `[/MODEL_SETTINGS]`; se verifico contra Hugging Face sobre 2.307 identificadores sin diferencias.
+El modelo base es un transformer denso de 88 capas con 128.000 millones de parametros, sin componentes MoE. El contenedor conserva la arquitectura exacta del GGUF: proyecciones q, k y v separadas (aunque Brilliance 0.4.1 tambien carga conversiones mas nuevas que fusionan [q | v]), atencion con cabeceras agrupadas (gqa-12 en el kernel de atencion paginada) y RoPE con escalado YaRN de factor 64 sobre 4096, con `mscale_all_dim` a 0 tras el arreglo de configuracion de contexto largo de Mistral del 1 de mayo de 2026. El tokenizer es Tekken, con las etiquetas think y de ajustes del modelo como tokens especiales 34-37, verificado contra Hugging Face transformers en 2.307 ids sin diferencias.
 
-La cuantizacion procede del GGUF Q4_K_M de bartowski (commit `76e46d96`), generado con una imatrix tras la correccion de contexto. La distribucion por tipo de bloque es la siguiente: `ffn_gate` y `ffn_up` en Q4_K; `attn_q`, `attn_v` y `ffn_down` en Q6_K en 44 de las 88 capas y Q4_K en el resto; `attn_k` y `attn_output` en Q5_K; `output` en Q6_K; `token_embd` en Q4_K; normas en F32. El desglose de bytes por codificacion es Q4_K 48.554.311.680, Q6_K 19.941.949.440, Q5_K 9.896.460.288 y F32 8.699.904, cifras que coinciden exactamente con la cabecera del GGUF original.
-
-La conversion se realizo con `rad-convert` sin receta, importando cada bloque sin recuantizar. Las parejas `ffn_gate` y `ffn_up` de cada capa se fusionan en un unico peso, de modo que el contenedor almacena 707 pesos frente a los 795 tensores del GGUF en dos shards. El tokenizador se toma directamente de `tokenizer.json` de Mistral porque la etiqueta `pixtral` del pre-tokenizador del GGUF produce una division distinta en el motor. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni las etapas de RLHF o DPO del modelo base.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos, la composicion de los datos ni si hubo fases de RLHF o DPO, porque la model card del contenedor no las documenta. La innovacion tecnica relevante de este artefacto no esta en el entrenamiento sino en la importacion: cada bloque cuantizado se copia sin cambios desde el GGUF de bartowski (Q4_K_M generado con imatrix), con totales de bytes por encoding identicos a los del header del GGUF (Q4_K 48.554.311.680 bytes, Q6_K 19.941.949.440, Q5_K 9.896.460.288, F32 8.699.904). Brilliance suma los pesos de 4 bits con multiplicaciones-suma fusionadas, por lo que las log-probabilidades difieren en los ultimos bits (diferencia maxima de 0,243 en los tokens comprobados) pero las respuestas greedy son identicas a las de llama.cpp b13030 en nueve prompts de prueba. El perfil recomendado activa por defecto un drafter EAGLE de Mistral, que solo propone tokens y no altera la salida byte a byte.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredadas del modelo base Mistral Medium 3.5 128B.
-- Modo de razonamiento explicito mediante las etiquetas think integradas en el tokenizador (identificadores 34 y 35).
-- Soporte de plantilla de chat propia, incrustada en el contenedor a partir del GGUF.
-- Capacidad de vision (Pixtral) presente en el modelo base, pero no conectada en este contenedor segun la model card.
-- Procesamiento de contexto largo de hasta 256K tokens gracias a la configuracion YaRN.
-- Idiomas soportados: no disponible en la informacion proporcionada.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada para este contenedor.
+- Generacion de texto en modo conversacional con plantilla de chat embebida en el GGUF.
+- Razonamiento con esfuerzo configurable (la model card menciona pruebas con "high reasoning effort") y uso de etiquetas think en el tokenizer.
+- Llamada a herramientas (tool calling / function calling), verificado en el recorrido de primera ejecucion de Brilliance 0.4.1 (51 de 51 comprobaciones, incluidas llamadas a herramientas).
+- Capacidades de vision mediante un sidecar separado (`dad-vibes/Mistral-Medium-3.5-128B-vision-rad`, 4,99 GiB) que sirve la torre Pixtral del modelo; el perfil `mistral-medium-35-4card-b32-vision` maneja texto e imagenes.
+- Contexto largo: se respondio correctamente a un prompt de 65.276 tokens con un perfil de 68K de contexto.
+- Multilinguee: las pruebas incluyen prompts en frances y chino ademas de ingles.
+- Decodificacion especulativa con el drafter EAGLE de Mistral (`dad-vibes/Mistral-Medium-3.5-128B-EAGLE-rad`), activada por defecto en el perfil recomendado.
+- No se documentan capacidades de audio ni de generacion de codigo especificas mas alla de las pruebas genericas de codigo mencionadas.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 256K tokens de contexto, el modelo puede ingerir contratos, expedientes o bases de codigo completas en una sola pasada, algo inviable en modelos de contexto corto.
-- Despliegue en infraestructura AMD: el contenedor esta pensado para cuatro Radeon AI PRO R9700 en paralelo tensorial 4, lo que permite servir un modelo de 128B en un nodo de GPUs AMD sin depender de CUDA.
-- Investigacion en motores de inferencia: sirve como banco de pruebas para validar la paridad entre el motor Radiance/Brilliance y llama.cpp, dado que la importacion es bit a bit y verificable por hash.
-- Razonamiento multi-paso con traza explicita: las etiquetas think permiten separar el razonamiento interno de la respuesta final en aplicaciones que auditan el proceso de decision.
-- Reproducibilidad de cuantizaciones: al conservar exactamente los bloques del GGUF de bartowski, el contenedor es util para comparar resultados numericos entre motores sin que la cuantizacion introduzca variables adicionales.
-- Prototipado en Windows con hardware de consumo profesional: la bifurcacion Brilliance esta orientada a Windows sobre RDNA4, lo que facilita entornos de desarrollo fuera de Linux.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 68K tokens verificados, lo que permite arrastrar historiales largos y documentacion de producto sin truncar; el perfil de 32K con dos peticiones concurrentes consume unos 24,8 GiB de VRAM por tarjeta.
+- Analisis de documentos extensos: con 256K tokens de ventana en el modelo base y 65.276 tokens probados con exito, es adecuado para resumir contratos, informes tecnicos o expedientes completos en una sola pasada.
+- Agentes con tool calling: el soporte de llamadas a herramientas verificado en el recorrido de primera ejecucion permite integrarlo en flujos de agentes que consultan APIs o bases de datos y encadenan varios pasos.
+- Asistentes de codigo en pipelines internos: las pruebas de la model card incluyen prompts de codigo y el modelo admite tool calling, por lo que puede usarse como generador de parches o revision de codigo en un entorno con GPUs AMD.
+- Despliegue on-premise sobre hardware AMD: al ejecutarse en cuatro Radeon AI PRO R9700 con ROCm/HIP y tensor parallel 4, encaja en organizaciones que no quieren depender de GPUs NVIDIA para servir un modelo de 128B.
+- Analisis de imagenes con el sidecar de vision: el perfil `mistral-medium-35-4card-b32-vision` permite tareas de descripcion de imagenes o extraccion de informacion de capturas y documentos escaneados.
+- Generacion de texto a gran volumen con concurrencia moderada: los 74 tok/s agregados en ocho streams medidos en una compilacion previa de 0.4.1 lo hacen viable para cargas de batch con latencia no critica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la carga en cuatro tarjetas y la comparacion contra llama.cpp estan pendientes, y que la verificacion realizada hasta la fecha se limita a una comprobacion byte a byte contra el GGUF y a una validacion del decodificador sobre Ministral-3-3B frente a Hugging Face transformers.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son mediciones de velocidad e integridad del contenedor:
+
+| Metrica | Valor |
+|---|---|
+| Velocidad, un stream, decode (A/B, cuatro R9700 a TP4) | 22,0-22,4 tok/s sin drafter; 29,8-31,2 tok/s con EAGLE y 3 borradores |
+| Speed card de Brilliance 0.4.1 (generacion, 256 tokens, greedy, EAGLE activo) | 27,5 tok/s con una peticion; 37 tok/s agregados con dos peticiones |
+| Velocidad agregada (compilacion previa de 0.4.1) | 74 tok/s en ocho streams |
+| Prefill | 511 / 506 / 461 / 422 tok/s a 2K / 8K / 32K / 64K tokens |
+| VRAM por tarjeta | ~24,8 GiB a 32K de contexto con dos peticiones; ~26,05 GiB con drafter EAGLE |
+| Equivalencia con llama.cpp b13030 | Respuestas greedy identicas en nueve prompts; diferencia maxima de log-probabilidad 0,243 |
+| Integridad | SHA-256 de las 8 partes coincide con `SHA256SUMS`; reconstruccion local byte-identica al GGUF |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 21 GiB de pesos por tarjeta en un despliegue de cuatro GPUs, mas el espacio para contexto.
-- Configuracion prevista: cuatro tarjetas Radeon AI PRO R9700 de 32 GB (gfx1201, RDNA4) con paralelo tensorial 4.
-- No cabe en una GPU de consumo convencional: el contenedor completo ocupa 73,02 GiB, por lo que se requiere agregacion de memoria entre varias tarjetas.
-- Software: motor Brilliance con el plugin `mistral3` (trabajo de la version 0.4.1), aun no incluido en ninguna version publicada de Brilliance ni de Radiance.
-- Los bloques Q4_K se sirven mediante los kernels Q5_K (con el quinto bit a cero) hasta que existan kernels nativos Q4_K.
-- Latencia y throughput: no disponibles; no se ha realizado aun la carga en GPUs.
-- Alternativas de despliegue no contempladas en la informacion: el GGUF original de bartowski puede usarse con llama.cpp u otros motores compatibles, pero este contenedor `.rad` esta atado al ecosistema Radiance/Brilliance.
+- VRAM: el contenedor pesa 73,02 GiB, por lo que necesita al menos cuatro GPUs de 32 GB en tensor parallel 4; en la configuracion medida se usan unos 24,8 GiB por tarjeta a 32K de contexto con dos peticiones, y unos 26,05 GiB con el drafter EAGLE.
+- GPU recomendadas: cuatro Radeon AI PRO R9700 (RDNA4) a TP4, las tarjetas con las que se valido el contenedor (a -20% de potencia de placa, -50 mV y reloj de VRAM de fabrica).
+- No cabe en GPUs de consumo: 73 GiB de pesos cuantizados exceden cualquier tarjeta consumer individual; se requiere un conjunto multi-GPU.
+- Opciones de despliegue: Brilliance 0.4.1 o posterior en Windows con HIP/ROCm (plugin `mistral3`, kernel gqa-12 y kernels Q4_K nativos); el perfil `mistral-medium-35-4card-b32` se sirve con `serve.ps1 mistral-medium-35-4card-b32 -Fetch`, que descarga, verifica y une las partes junto con el drafter EAGLE. El GGUF original de bartowski puede ejecutarse con llama.cpp (b13030 probado en CPU como referencia).
+- Latencia y throughput: 22,0-22,4 tok/s en un stream sin drafter y 29,8-31,2 tok/s con EAGLE; 27,5 tok/s con una peticion y 37 tok/s agregados con dos segun la speed card; prefill de 511 tok/s a 2K y 422 tok/s a 64K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral-Medium-3.5-128B-Q4_K_M-rad | 128B denso | 256K | `.rad` (Q4_K_M) | Modified MIT | Vista previa, no cargado en GPU |
-| mistralai/Mistral-Medium-3.5-128B | 128B denso | 256K | safetensors | Modified MIT | Modelo base oficial |
-| bartowski/mistralai_Mistral-Medium-3.5-128B-GGUF | 128B denso | 256K | GGUF (Q4_K_M) | Modified MIT | Publicado y verificado como referencia |
-| Ministral-3-3B | 3B denso | no disponible | safetensors | no disponible | Usado para validar el decodificador |
+| Mistral-Medium-3.5-128B-Q4_K_M-rad (este) | 128B densos | 256K (68K verificado) | `.rad` / Brilliance 0.4.1 en RDNA4 | modified-mit | Preview; 0 descargas en el Hub |
+| mistralai/Mistral-Medium-3.5-128B (base) | 128B densos | 256K | Pesos originales de Mistral | Licencia de Mistral (no detallada aqui) | Modelo base oficial |
+| bartowski/mistralai_Mistral-Medium-3.5-128B-GGUF | 128B densos | 256K | GGUF / llama.cpp | Segun modelo base | GGUF Q4_K_M de referencia usado como origen |
+| dad-vibes/Mistral-Medium-3.5-128B-EAGLE-rad | Drafter EAGLE | No aplica | `.rad` | No disponible | Companion para decodificacion especulativa |
+| dad-vibes/Mistral-Medium-3.5-128B-vision-rad | Torre Pixtral (sidecar, 4,99 GiB) | No aplica | `.rad` | No disponible | Companion para vision |
 
-La comparacion de rendimiento entre estas variantes no esta disponible: no se han publicado resultados de benchmarks ni mediciones de throughput para el contenedor `.rad`.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento en calidad con alternativas de la misma categoria; la comparativa se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Estado de vista previa: el contenedor no se ha cargado en GPUs y depende de un plugin `mistral3` no publicado; no es apto para produccion en su estado actual.
-- La vision (Pixtral) no esta conectada, por lo que las capacidades multimodales del modelo base no estan disponibles en este contenedor.
-- Los kernels nativos Q4_K no existen aun en Brilliance; se emulan con kernels Q5_K, lo que puede afectar al rendimiento y no esta validado en carga real.
-- Licencia Modified MIT con umbral de ingresos: las empresas con ingresos mensuales consolidados globales superiores a 20 millones de dolares no tienen derechos de uso. Requiere atribucion a Mistral AI y a bartowski.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada para este contenedor ni documentados en la model card.
-- Idiomas soportados: no disponibles; no se puede confirmar el alcance multilingue del modelo base a partir de esta ficha.
-- El proceso de reensamblado exige unos 74 GiB de espacio libre adicional durante la union de las ocho partes, ademas de la descarga.
-- Dependencia de hardware muy especifico (RDNA4, gfx1201) y de un stack de software en desarrollo, lo que limita la portabilidad.
+- Estado preview: el contenedor solo funciona en Brilliance 0.4.1 o posterior con el plugin `mistral3`, el kernel gqa-12 y los kernels Q4_K nativos, que no estan en el Radiance upstream; no se ha completado una ronda completa de descarga y union desde el Hub ni una prueba de soak.
+- Requiere hardware muy especifico: cuatro GPUs RDNA4 de 32 GB (Radeon AI PRO R9700) en tensor parallel 4; no hay soporte documentado para NVIDIA ni para configuraciones de menos tarjetas.
+- Licencia modified-mit: es una licencia modificada, no MIT estandar; hay que revisar el archivo LICENSE del repositorio antes de uso comercial.
+- Riesgo de alucinacion: no se documenta ningun dato al respecto en la model card; como cualquier modelo generativo de 128B, requiere validacion en produccion.
+- Idiomas: la model card no lista los idiomas soportados; solo hay pruebas puntuales en ingles, frances y chino.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
+- Diferencias numericas: Brilliance suma los pesos de 4 bits con multiplicaciones-suma fusionadas, por lo que las log-probabilidades difieren en los ultimos bits respecto a llama.cpp (hasta 0,243 en los tokens comprobados), aunque las respuestas greedy son identicas.
+- Vision y decodificacion especulativa dependen de sidecars separados (vision y EAGLE) que hay que descargar y configurar aparte.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
 
 ## Enlaces
 
-- Contenedor en Hugging Face: https://huggingface.co/dad-vibes/Mistral-Medium-3.5-128B-Q4_K_M-rad
+- Repositorio en Hugging Face: https://huggingface.co/dad-vibes/Mistral-Medium-3.5-128B-Q4_K_M-rad
 - Modelo base: https://huggingface.co/mistralai/Mistral-Medium-3.5-128B
-- Cuantizacion GGUF de referencia: https://huggingface.co/bartowski/mistralai_Mistral-Medium-3.5-128B-GGUF
-- Repositorio de Brilliance: https://github.com/adamczhang/Brilliance
+- GGUF de origen (bartowski): https://huggingface.co/bartowski/mistralai_Mistral-Medium-3.5-128B-GGUF
+- Brilliance (fork de Radiance para Windows, AMD RDNA4): https://github.com/adamczhang/Brilliance
+- Release Brilliance 0.4.1: https://github.com/adamczhang/Brilliance/releases/tag/v0.4.1
+- Drafter EAGLE: https://huggingface.co/dad-vibes/Mistral-Medium-3.5-128B-EAGLE-rad
+- Sidecar de vision: https://huggingface.co/dad-vibes/Mistral-Medium-3.5-128B-vision-rad

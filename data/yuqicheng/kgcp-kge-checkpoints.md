@@ -2,107 +2,91 @@
 
 ## Resumen
 
-KGCP-KGE-Checkpoints es un repositorio de Hugging Face publicado por el usuario Yuqicheng que contiene 45 modelos de embedding de grafos de conocimiento (KGE) ya entrenados. En concreto, incluye tres arquitecturas con función de puntuación bilineal —DistMult, ComplEx y RESCAL— evaluadas sobre tres grafos de referencia: Nations, UMLS y Kinship, con cinco semillas aleatorias por cada combinación (3 × 3 × 5 = 45 checkpoints). No se trata de un modelo de lenguaje, sino de un conjunto de matrices de embedding de entidades y relaciones destinadas a la tarea de predicción de enlaces.
+KGCP-KGE-Checkpoints es un repositorio de pesos entrenados de modelos de *knowledge graph embedding* (KGE) publicado por Yuqicheng (Zhu Yuqicheng) como parte de la libreria CP4KGE. No es un modelo de lenguaje: es un conjunto de 105 checkpoints de modelos de representacion de grafos de conocimiento (DistMult, ComplEx y RESCAL para enlaces en grafos ciertos; UKGE, PASSLEAF y BEUrRE para grafos inciertos) que sirven de base a los experimentos de prediccion conforme descritos en tres articulos (KGCP, CondKGCP y UnKGCP, NAACL/ACL/EMNLP 2025).
 
-El propósito declarado de estos checkpoints es servir de base a los experimentos de predicción conformal de la librería KGCP, que transforma las puntuaciones de un modelo KGE en conjuntos de respuestas que contienen la respuesta correcta con una probabilidad elegida de antemano (por ejemplo, el 90 %). Esto sitúa al repositorio en el ámbito de la cuantificación de incertidumbre aplicada a graph machine learning, más que en el de la generación de texto.
+El problema que resuelve es la cuantificacion de incertidumbre en prediccion de enlaces: a partir de las puntuaciones de un modelo KGE, CP4KGE construye conjuntos de prediccion que contienen la respuesta verdadera con una probabilidad elegida (por ejemplo, el 90 %) y, en grafos de conocimiento inciertos, intervalos que contienen la confianza verdadera de un triple con esa misma cobertura. El repo ocupa 0,9 GB y se distribuye en formato de checkpoints empaquetados de LibKGE, legibles por `cp4kge.load` sin necesidad de instalar LibKGE.
 
-Su relevancia actual es acotada y muy específica: ofrece material reproducible para investigar calibración y cobertura estadística en predicción de enlaces, con modelos ajustados mediante el protocolo de los autores de LibKGE (Ruffinelli et al., ICLR 2020) adaptado a grafos pequeños. El repositorio no registra descargas ni interacciones en el momento de la consulta, y no publica cifras de rendimiento.
+Su relevancia actual es metodologica: ofrece checkpoints reproducibles (5 semillas por configuracion) para evaluar tecnicas de conformal prediction sobre KGE, un area donde la mayoria de resultados publicados no libera pesos. Los pesos son MIT, pero los nombres de entidades y relaciones heredan las licencias de los datasets de origen.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos de embedding de grafos de conocimiento con función de puntuación bilineal: DistMult, ComplEx y RESCAL (no es un transformer ni un modelo de lenguaje) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | no aplica (opera sobre tripletas entidad-relación-entidad, no sobre secuencias de texto) |
-| Tipos de cuantización | no disponible (los checkpoints se distribuyen en el formato de entrenamiento de LibKGE) |
-| Idiomas soportados | no disponible (los grafos contienen identificadores de entidades y relaciones; no se declara idioma) |
-| Licencia | MIT |
-| Formato de pesos | Checkpoints empaquetados de LibKGE en formato `.pt` de PyTorch (pesos, configuración e identificadores de entidades y relaciones) y un `config.yaml` por configuración |
-| Tarea (pipeline) | graph-ml (predicción de enlaces) |
-| Número de checkpoints | 45 (3 arquitecturas × 3 datasets × 5 semillas) |
-| Datasets | Nations, UMLS y Kinship |
-| Herramienta de entrenamiento | LibKGE, parcheada para versiones recientes de PyTorch y para Apple Silicon |
-| Tamaño del repositorio | 0,0 GB según los metadatos de Hugging Face |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Modelos de embedding de grafos de conocimiento: DistMult, ComplEx, RESCAL (link prediction); UKGE, PASSLEAF, BEUrRE (uncertain KG) |
+| Parametros totales | No disponible (depende del dataset y del modelo; el repo completo pesa 0,9 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible (checkpoints en float32 de LibKGE) |
+| Idiomas soportados | No disponible (no es un modelo linguistico; los grafos usan nombres de entidades en sus datasets de origen) |
+| Licencia | MIT para los pesos; nombres de entidades y relaciones bajo las licencias de sus datasets (p. ej. CC BY-NC-ND 3.0 para Alyawarra/Kinship, CC BY-SA 4.0 para ConceptNet/CN15k) |
+| Formato de pesos | Checkpoints empaquetados de LibKGE (`.pt`), con `config.yaml` por carpeta y `seed<N>.pt` por semilla |
 
 ## Arquitectura y entrenamiento
 
-Los 45 modelos cubren tres funciones de puntuación bilineales clásicas sobre tripletas. DistMult emplea una matriz diagonal por relación y, por tanto, solo puede representar relaciones simétricas. ComplEx extiende DistMult al plano complejo, lo que le permite modelar relaciones antisimétricas. RESCAL utiliza una matriz completa por relación, con mayor capacidad expresiva y también mayor número de parámetros. En los tres casos, el producto escalar entre los embeddings de entidad y relación produce la puntuación de la tripleta, y el entrenamiento se realiza con un objetivo de clasificación binaria o de ranking con muestreo de negativos, propio de este tipo de modelos. No hay RLHF, DPO ni ajuste por preferencias: el aprendizaje es puramente supervisado sobre los triples observados del grafo.
+Los 45 modelos de prediccion de enlaces son DistMult, ComplEx y RESCAL sobre los benchmarks Nations, UMLS y Kinship, con 5 semillas cada uno (45 checkpoints, 32 MB). Se entrenaron con LibKGE parcheado para PyTorch reciente y Apple Silicon, siguiendo el protocolo de ajuste de hiperparametros de Ruffinelli et al. (ICLR 2020) adaptado a grafos pequenos. Cada carpeta `models/<dataset>-<model>/` contiene un `config.yaml` y los ficheros `seed1.pt` a `seed5.pt`, generados con `kge start config.yaml --random_seed.default <N>`.
 
-Según la model card, cada configuración se ajustó por dataset siguiendo el protocolo de hiperparámetros de los autores de LibKGE (Ruffinelli et al., ICLR 2020), adaptado a grafos de pequeño tamaño, y se entrenó con LibKGE parcheado para funcionar con PyTorch reciente y Apple Silicon. Los checkpoints se nombran `seed1.pt` a `seed5.pt` y se generaron con la invocación `kge start config.yaml --random_seed.default <N>`, lo que hace que el conjunto sea directamente reproducible. No se detalla en la información disponible el número de épocas, la dimensión de embedding, los hiperparámetros finales por dataset ni el esquema de muestreo de negativos.
+Los 60 modelos de grafo incierto (884 MB) son UKGE con salida logistica y con rectificador acotado, PASSLEAF y BEUrRE sobre CN15k (ConceptNet), NL27k (NELL) y PPI5k (STRING), semillas 0 a 4. No son entrenamientos nuevos: son conversiones de los checkpoints originales de los autores de UnKGCP (TensorFlow 1 para UKGE y PASSLEAF; modulos PyTorch serializados con pickle para BEUrRE) a formato LibKGE mediante un script no incluido en la libreria. Cada fichero registra en `checkpoint["source"]` los ficheros originales, tamanos y checksums SHA-256. La verificacion reportada: los modelos UKGE y PASSLEAF reproducen la formula de UKGE sobre los arrays originales con diferencias de como maximo 2,4e-7 en float32, y los BEUrRE dan exactamente las confidencias del codigo original; 17 de los 18 valores de la Tabla 2 del articulo coinciden al redondeo (la excepcion es el MSE de UKGE en PPI5k: 0,004999 frente a 0,01).
 
 ## Capacidades
 
-- Puntuación de tripletas: calcula una puntuación de plausibilidad para cada par (entidad, relación, entidad) del grafo.
-- Predicción de enlaces: ordena entidades candidatas para completar un hecho incompleto, la tarea central de los benchmarks Nations, UMLS y Kinship.
-- Cuantificación de incertidumbre: los checkpoints alimentan la librería KGCP, que convierte las puntuaciones en conjuntos de respuestas con cobertura garantizada a un nivel elegido (por ejemplo, 90 %).
-- Comparación de arquitecturas: al incluir DistMult, ComplEx y RESCAL sobre los mismos grafos y semillas, permite aislar el efecto de la función de puntuación frente a la variabilidad de inicialización.
-- Reproducibilidad multi-semilla: las cinco semillas por configuración permiten estimar la varianza de las métricas sin reentrenar.
-- No dispone de generación de texto, razonamiento en lenguaje natural, código, matemáticas, visión ni audio.
-- No soporta tool calling, function calling ni flujos de agentes.
-- No se declara capacidad multilingüe ni procesamiento de lenguaje: los identificadores del grafo no tienen idioma asociado en la información disponible.
+- Prediccion de enlaces en grafos de conocimiento ciertos (DistMult, ComplEx, RESCAL) sobre Nations, UMLS y Kinship.
+- Prediccion de la confianza en [0, 1] de un triple en grafos de conocimiento inciertos (UKGE, PASSLEAF, BEUrRE) sobre CN15k, NL27k y PPI5k.
+- Generacion de conjuntos de prediccion con cobertura garantizada mediante conformal prediction (KGCP).
+- Conjuntos de prediccion condicionados por relacion, con cobertura por predicado (CondKGCP).
+- Intervalos de confianza con garantia estadistica para triples de grafos inciertos (UnKGCP).
+- Carga directa con `cp4kge.load` sin depender de LibKGE.
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en predicción conformal sobre grafos: usar los 45 checkpoints como bancada de pruebas para medir la cobertura empírica de KGCP y compararla con la cobertura nominal, aprovechando que existen cinco semillas por configuración.
-- Predicción de enlaces en grafos biomédicos: el modelo entrenado sobre UMLS puede emplearse para proponer relaciones plausibles entre conceptos médicos y priorizar candidatos antes de una revisión manual.
-- Análisis de redes de parentesco: el modelo sobre Kinship sirve para completar relaciones familiares faltantes en un grafo de demostración y para estudiar cómo se comporta la incertidumbre en grafos muy pequeños.
-- Modelado de relaciones internacionales: el modelo sobre Nations permite experimentar con predicción de vínculos entre países y con la sensibilidad de las puntuaciones a la densidad del grafo.
-- Selección de arquitectura KGE en un proyecto real: entrenar o comparar DistMult, ComplEx y RESCAL sobre los grafos de referencia para decidir qué función de puntuación conviene antes de invertir en un grafo propio de mayor tamaño.
-- Validación de triples extraídas automáticamente: integrar las puntuaciones del modelo como filtro de confianza en un pipeline de construcción de grafos de conocimiento, descartando tripletas con puntuación baja.
-- Docencia y divulgación: el repositorio ofrece modelos ya entrenados y configuración de LibKGE lista para inspeccionar, lo que simplifica explicar en clase cómo se entrena y evalúa un modelo KGE sin montar la infraestructura desde cero.
-- Reproducción de experimentos publicados: al fijar semillas y compartir el fichero `config.yaml`, permite replicar resultados de forma exacta en otro entorno.
+- Prediccion de enlaces con control de error en grafos biomedicos: sobre UMLS, usar los checkpoints DistMult/ComplEx/RESCAL para proponer relaciones entre conceptos medicos y aplicar KGCP para devolver solo conjuntos de candidatos con cobertura del 90 %, reduciendo revisiones manuales.
+- Completado de grafos de parentesco y antropologia: sobre Kinship (datos Alyawarra), generar candidatos de relacion con garantia estadistica y auditar los errores de prediccion por semilla para estimar la variabilidad del modelo.
+- Razonamiento sobre conocimiento extraido de texto con ruido: sobre CN15k (ConceptNet), usar UKGE o PASSLEAF para estimar la confianza de triples y UnKGCP para producir intervalos que acoten esa confianza, util en pipelines de extraccion automatica.
+- Validacion de bases de conocimiento corporativas: sobre NL27k (NELL), filtrar tripletas con intervalos de confianza estrechos antes de incorporarlas a un grafo de produccion, y descartar las de intervalos anchos para revision humana.
+- Prediccion de interacciones proteina-proteina: sobre PPI5k (STRING), estimar confidencias de interaccion con BEUrRE (box embeddings probabilisticos) y priorizar experimentos con intervalos de confianza acotados.
+- Investigacion en conformal prediction: usar los 105 checkpoints como banco de pruebas reproducible (5 semillas por configuracion) para comparar metodos de cobertura condicional y condicional por predicado sin reentrenar.
+- Integracion en pipelines de graph ML: cargar los modelos con `cp4kge` (Python 3.10+, PyTorch 2.0+) y envolver la puntuacion del KGE en un paso de calibracion conforme antes de exponer predicciones a un sistema aguas abajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye valores de MRR, Hits@1, Hits@3, Hits@10, MR ni AUC para ninguno de los 45 checkpoints, ni métricas de cobertura de los conjuntos conformales. Tampoco se documentan las dimensiones de embedding ni el número de parámetros por configuración, por lo que no es posible derivar comparaciones cuantitativas entre DistMult, ComplEx y RESCAL dentro de este repositorio.
+No se publican tablas de benchmarks en la informacion disponible de la model card; los resultados completos de todos los modelos se enlazan en la documentacion externa (`cp4kge.readthedocs.io/en/latest/benchmarks.html`), no incluida aqui. La unica verificacion numerica recogida es la comparacion de errores de test de los modelos convertidos frente a la Tabla 2 del articulo UnKGCP: 17 de 18 valores coinciden al redondeo, con la discrepancia citada del MSE de UKGE en PPI5k (0,004999 frente a 0,01).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende de la dimensión de embedding y del número de entidades y relaciones de cada grafo, y esos datos no se publican en la información proporcionada.
-- GPU recomendadas: no se especifica ninguna. Al tratarse de modelos de embedding sobre grafos descritos como pequeños, la inferencia no requiere GPU de centro de datos (A100, H100); cualquier GPU compatible con la versión de PyTorch utilizada es suficiente y previsiblemente también lo es la CPU.
-- Cabe en GPU de consumo: sí, con alta probabilidad, dado que los grafos se describen como pequeños en la model card; no se confirma con cifras de memoria.
-- Opciones de despliegue: LibKGE (comando `kge`), con los checkpoints cargables directamente, y PyTorch para integrar los embeddings en código propio. No aplican vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
+- VRAM estimada para inferencia: no disponible de forma explicita; los modelos de link prediction ocupan 32 MB en total (45 checkpoints) y los de grafo incierto 884 MB (60 checkpoints), por lo que cada checkpoint individual es del orden de megabytes y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el entrenamiento original se hizo con LibKGE parcheado para Apple Silicon, lo que sugiere que el entrenamiento y la inferencia son viables en hardware modesto. No hay requisitos de A100/H100 documentados.
+- Cabe en GPU consumer: si, cualquier GPU con unos pocos GB de VRAM es suficiente para cargar un checkpoint individual.
+- Opciones de despliegue: `cp4kge` (Python 3.10+, PyTorch 2.0+) con `cp4kge.load`; los checkpoints son de formato LibKGE, por lo que tambien son compatibles con LibKGE. No aplica vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
 - Latencia y throughput: no disponibles.
-- Nota sobre el repositorio: los metadatos indican un tamaño de 0,0 GB pese a contener 45 checkpoints, un valor que probablemente refleja un redondeo o una incidencia de medición; conviene verificar el tamaño real antes de planificar el almacenamiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento que permitan comparar estos checkpoints con alternativas externas. La comparación que sí puede hacerse es interna, entre las tres funciones de puntuación incluidas, en términos de propiedades arquitectónicas:
-
-| Aspecto | DistMult | ComplEx | RESCAL |
-|---|---|---|---|
-| Tipo de embedding | Real | Complejo | Real |
-| Matriz por relación | Diagonal | Diagonal en el plano complejo | Completa |
-| Relaciones simétricas | Sí | Sí | Sí |
-| Relaciones antisimétricas | No | Sí | Sí |
-| Coste de parámetros | Bajo | Medio | Alto |
-| Número de parámetros en este repositorio | no disponible | no disponible | no disponible |
-| Datasets cubiertos | Nations, UMLS, Kinship | Nations, UMLS, Kinship | Nations, UMLS, Kinship |
-| Semillas por configuración | 5 | 5 | 5 |
-| Licencia | MIT | MIT | MIT |
-
-Como referencia de categoría, la alternativa más directa sería cualquier otro conjunto de checkpoints KGE entrenados con LibKGE sobre los mismos grafos, pero no se han identificado ni comparado en la información disponible.
+| Modelo / recurso | Tipo | Tamano | Cobertura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KGCP-KGE-Checkpoints (este repo) | Checkpoints KGE + conformal prediction | 0,9 GB (105 checkpoints) | Nations, UMLS, Kinship, CN15k, NL27k, PPI5k | MIT (pesos); nombres bajo licencia del dataset | Hugging Face |
+| Checkpoints de LibKGE (Ruffinelli et al.) | Checkpoints KGE | No disponible | FB15k-237, WN18RR, FB15k, WN18 (24 modelos) | No disponible | Servidor de los autores de LibKGE (no en este repo) |
+| Checkpoints originales de UnKGCP (UKGE, PASSLEAF, BEUrRE) | Modelos en TensorFlow 1 / PyTorch | No disponible | CN15k, NL27k, PPI5k | No disponible | Codigo original de los articulos |
+| Libreria CP4KGE | Software de conformal prediction sobre KGE | No aplica | Descarga 129 modelos en total (105 de este repo + 24 de LibKGE) | No disponible en la informacion | PyPI (`pip install cp4kge`) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, código ni respuestas en lenguaje natural; cualquier uso conversacional requiere un modelo adicional.
-- Ausencia total de métricas publicadas: no hay MRR, Hits@k ni ninguna otra medida que permita juzgar la calidad de los 45 checkpoints antes de evaluarlos uno mismo.
-- Grafos de tamaño pequeño: la propia model card indica que el ajuste de hiperparámetros se adaptó a grafos pequeños, por lo que el comportamiento puede no trasladarse a grafos de producción con millones de entidades.
-- Riesgo de sobreajuste: en grafos con pocas entidades y relaciones, los modelos KGE tienden a memorizar tripletas; la varianza entre las cinco semillas es un indicador que conviene revisar.
-- Validez de la predicción conformal: la garantía de cobertura de KGCP depende del supuesto de intercambiabilidad entre calibración y test; si la distribución de tripletas cambia, la cobertura nominal no se mantiene.
-- Idiomas: no se declara ningún idioma soportado, ya que el modelo opera sobre identificadores de entidades y relaciones, no sobre texto.
-- Licencia: MIT, que permite uso comercial y modificación, siempre que se conserve el aviso de copyright y la licencia. Hay que comprobar por separado las condiciones de los datasets originales (Nations, UMLS y Kinship) si se redistribuyen derivados.
-- Dependencia de la versión de LibKGE: los checkpoints se generaron con una versión parcheada para PyTorch reciente y Apple Silicon; cargarlos con otra versión puede requerir ajustes.
-- Adopción nula: cero descargas y cero interacciones en el momento de la consulta, de modo que no existe validación por parte de la comunidad.
-- Riesgo de alucinación: no aplica en el sentido habitual, pero sí existe riesgo de predicciones falsas con puntuación alta, especialmente en relaciones poco representadas en el grafo de entrenamiento.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes, vision ni audio; cualquier uso fuera de graph ML es inadecuado.
+- Los 60 modelos de grafo incierto son conversiones, no reentrenamientos; el script de conversion no se ha liberado, lo que limita la reproducibilidad completa del proceso.
+- Los nombres de entidades y relaciones almacenados en los ficheros no estan cubiertos por la licencia MIT: heredan las condiciones de sus datasets (CC BY-NC-ND 3.0 para Alyawarra/Kinship, CC BY-SA 4.0 para ConceptNet/CN15k), lo que puede restringir el uso comercial de los datos, aunque no de los pesos.
+- El repositorio no incluye los 24 checkpoints de FB15k-237, WN18RR, FB15k y WN18, que CP4KGE descarga del servidor de los autores de LibKGE; sin red, esos experimentos no son reproducibles.
+- Los modelos UKGE y PASSLEAF solo puntuan: no hay codigo de entrenamiento para ellos en LibKGE, por lo que no se pueden reentrenar desde este repo.
+- Las garantias de cobertura de CP4KGE son estadisticas y dependen del supuesto de intercambiabilidad; no equivalen a correccion determinista de cada prediccion.
+- Riesgo de alucinacion y sesgos: no aplica en el sentido de un LLM, pero los grafos de origen (ConceptNet, NELL, STRING) contienen ruido y sesgos propios de sus fuentes, que los embeddings pueden amplificar.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
+- Requiere Python 3.10 o superior y PyTorch 2.0 o superior.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Yuqicheng/KGCP-KGE-Checkpoints
-- Perfil del autor en Hugging Face: https://huggingface.co/Yuqicheng
-- Repositorio de KGCP (CP4KGE) en GitHub: https://github.com/ZhuYuqicheng/CP4KGE
-- LibKGE, librería de entrenamiento utilizada: https://github.com/uma-pi1/kge
-- Referencia del protocolo de ajuste de hiperparámetros citada en la model card: Ruffinelli et al., ICLR 2020 (no se dispone de URL verificada en la información proporcionada)
+- Hugging Face: https://huggingface.co/Yuqicheng/KGCP-KGE-Checkpoints
+- Repositorio CP4KGE: https://github.com/ZhuYuqicheng/CP4KGE
+- Documentacion de CP4KGE (benchmarks): https://cp4kge.readthedocs.io/en/latest/benchmarks.html
+- Licencias de datasets y modelos: https://cp4kge.readthedocs.io/en/latest/guide/datasets-and-models.html#sources-and-terms
+- Articulo KGCP (NAACL 2025): https://aclanthology.org/2025.naacl-long.32/
+- Articulo CondKGCP (Findings of ACL 2025): https://aclanthology.org/2025.findings-acl.215/
+- Articulo UnKGCP (EMNLP 2025): https://aclanthology.org/2025.emnlp-main.441/
+- LibKGE: https://github.com/uma-pi1/kge

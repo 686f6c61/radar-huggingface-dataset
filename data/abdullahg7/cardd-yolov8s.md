@@ -2,132 +2,135 @@
 
 ## Resumen
 
-CarDD YOLOv8s es un modelo de detección de objetos y segmentación de instancias especializado en daños en carrocerías de automóviles, desarrollado por el usuario abdullahg7 y publicado en Hugging Face. Se trata de un fine-tuning de YOLOv8s-seg (11,78 millones de parámetros) sobre el dataset académico CarDD (Car Damage Detection), orientado a aplicaciones del sector asegurador y de tasación de siniestros. El modelo detecta y segmenta seis categorías de daño: abolladura (dent), arañazo (scratch), grieta (crack), rotura de cristal (glass_shatter), faro roto (lamp_broken) y neumático pinchado (tire_flat).
+El repositorio `abdullahg7/cardd-yolov8s` (también conocido como AUTOPS YOLO Models) agrupa varios checkpoints de detección y segmentación de instancias basados en la familia YOLO de Ultralytics, ajustados sobre el conjunto de datos CarDD para identificar y segmentar seis tipos de daños en carrocerías de vehículos. El autor, abdullahg7, publica cuatro versiones numeradas según el esquema `V<versión del modelo>.<versión de Ultralytics>`, siendo la recomendada la V3.0.8.4.226 basada en YOLO26s-seg.
 
-La relevancia del modelo radica en su eficiencia: con 11,78 millones de parámetros y un fichero de 22,8 MB, iguala el AP de máscara del mejor modelo del paper original de CarDD (DCN+ con ResNet-101, un backbone sustancialmente más pesado) y supera a todas las líneas base estándar (Mask R-CNN, Cascade Mask R-CNN, GCNet, HTC) en las métricas globales. Además, se entrenó en una GPU de portátil de 4 GB (RTX 3050 Laptop), lo que lo convierte en una opción realista para despliegue en entornos con recursos limitados o en el borde.
+El modelo resuelve un problema concreto del sector asegurador y de la inspección de vehículos: la evaluación automática de daños a partir de fotografías. Con 10,4 millones de parámetros y 34,3 GFLOPs, la versión recomendada obtiene 62,7 de box AP y 57,9 de mask AP (COCO AP, IoU 0,50-0,95) sobre el conjunto de test oficial de CarDD, superando al mejor modelo del artículo original (DCN+ con ResNet-101) en box AP y mask AP.
 
-La versión recomendada es la v2.0, que añade segmentación de instancias sobre la detección de la v1.0. El modelo está publicado bajo licencia AGPL-3.0, con implicaciones importantes para uso comercial, y solo declara soporte para inglés en sus metadatos (aunque al ser un modelo de visión esta etiqueta tiene una relevancia limitada).
+Su relevancia radica en que demuestra que modelos ligeros de la familia YOLO, entrenables en una GPU de portátil de 4 GB, pueden igualar o superar a arquitecturas de segmentación de dos etapas mucho más pesadas en una tarea vertical específica. El repositorio ocupa 0,1 GB e incluye pesos en formato `.pt` de Ultralytics.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8s-seg (CNN, detección + segmentación de instancias, Ultralytics) |
-| Parametros totales | 11,78 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen a 1024 px) |
-| Tipos de cuantizacion | no disponible (pesos `.pt` de PyTorch; cuantización no documentada por el autor) |
-| Idiomas soportados | en (según metadatos; modelo de visión, sin procesamiento de lenguaje) |
+| Arquitectura | YOLO (Ultralytics): YOLOv8s, YOLO11s-seg y YOLO26s-seg según versión |
+| Parametros totales | 11,8 M (V2.8.0.196), 10,1 M (V2.8.4.226), 10,4 M (V3.0.8.4.226) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (pesos `.pt` de Ultralytics; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Inglés (etiqueta `en` en la model card; las clases son nombres en inglés) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | `.pt` (PyTorch / Ultralytics), ficheros `v1.0/best.pt` y `v2.0/best.pt` |
+| Formato de pesos | PyTorch `.pt` (checkpoints de Ultralytics) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `yolov8s-seg.pt` (variante small de la familia YOLOv8 con cabeza de segmentación), preentrenado en COCO. YOLOv8 es una arquitectura CNN de una sola etapa con un backbone CSPDarknet, un cuello PAN-FPN y una cabeza desacoplada que produce simultáneamente cajas delimitadoras y máscaras de instancia. La variante "s" es la segunda más pequeña de la familia, lo que explica su reducido tamaño (11,78 M de parámetros) y su bajo coste de inferencia.
+Los modelos son detectores/segmentadores de instancias de una etapa de la familia YOLO de Ultralytics. La versión V1.8.0.196 es solo de detección (YOLOv8s); las versiones V2.8.0.196, V2.8.4.226 y V3.0.8.4.226 son de segmentación (YOLOv8s-seg, YOLO11s-seg y YOLO26s-seg respectivamente). El modelo base declarado es `ultralytics/ultralytics`. La cabeza de segmentación produce máscaras por instancia además de las cajas delimitadoras, lo que permite cuantificar el área dañada y no solo localizarla.
 
-El entrenamiento se realizó sobre el dataset CarDD durante 50 épocas, con batch size 4, resolución de 1024 px, optimizador SGD (LR0 = 0,01, LRF = 0,01, momentum 0,937, weight decay 0,0005), warmup de 5 épocas, scheduler coseno y cierre de mosaic en la época 15. Se usó Ultralytics 8.0.196 sobre PyTorch 2.5.1+cu121 y una única NVIDIA RTX 3050 Laptop de 4 GB. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de aumento de datos más allá de las estándar de Ultralytics. La innovación principal no es arquitectónica sino de eficiencia: demostrar que un modelo pequeño, entrenado en hardware de consumo, alcanza el rendimiento de líneas base con backbones ResNet-101 en este dominio específico.
+El ajuste fino se realizó sobre el conjunto CarDD (Car Damage Detection), con seis clases: `dent`, `scratch`, `crack`, `glass_shatter`, `lamp_broken` y `tire_flat`. Los tamaños de entrenamiento fueron 1024 px para las versiones V1 y V2.8.0.196, y 736 px para V2.8.4.226 y V3.0.8.4.226. La versión recomendada se entrenó durante 50 épocas a 736 px; según las curvas de validación, la mAP sube hasta aproximadamente la época 40 y luego se estabiliza sin caída, lo que sugiere ausencia de sobreajuste. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión.
+
+Como innovación destacable, la model card reporta que V3.0.8.4.226 (YOLO26s-seg) supera al mejor modelo del artículo de CarDD (DCN+ ResNet-101) en box AP (62,7 frente a 60,6) y mask AP (57,9 frente a 57,0), con 10,4 M de parámetros y entrenamiento en una GPU de portátil de 4 GB. También se advierte de que la versión V2.8.0.196 aparece marcada como "unsafe" en Hugging Face por un `getattr` en la cabeza de segmentación de Ultralytics 8.0.x, no por contenido malicioso.
 
 ## Capacidades
 
-- Detección de objetos en imágenes de vehículos con seis clases de daño: dent, scratch, crack, glass_shatter, lamp_broken y tire_flat.
-- Segmentación de instancias: genera máscaras binarias por instancia además de las cajas delimitadoras (a partir de la v2.0).
-- Salida con puntuación de confianza por detección, clase y máscara asociada.
-- Inferencia a resolución nativa de 1024 px, adecuada para capturar daños finos como grietas y arañazos.
-- Capacidad de ejecución en tiempo real: 38 ms por imagen en una RTX 3050 Laptop a 1024 px.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural: es un modelo puramente visual.
-- Capacidades multilingües no aplicables; las etiquetas de clase están en inglés.
+- Detección de objetos en imágenes de vehículos con seis clases de daño: abolladura (`dent`), rayón (`scratch`), grieta (`crack`), rotura de cristal (`glass_shatter`), faro roto (`lamp_broken`) y neumático pinchado (`tire_flat`).
+- Segmentación de instancias: genera máscaras por píxel para cada daño detectado, además de las cajas delimitadoras.
+- Salida en formato COCO (cajas y máscaras) evaluable con `pycocotools`.
+- Funciona con el pipeline `object-detection` de Hugging Face y con la librería Ultralytics.
+- Capacidades multilingües: no aplica; el modelo no procesa texto, solo imágenes, y las etiquetas de clase están en inglés.
+- No dispone de tool calling, razonamiento multi-paso, modo thinking, visión-lenguaje ni audio: es un modelo puramente de visión por computador.
 
 ## Casos de uso
 
-- **Tasación automática de siniestros en aseguradoras**: el modelo recibe fotografías del vehículo dañado y devuelve las regiones afectadas con su clase y máscara, lo que permite estimar la gravedad y el tipo de daño de forma objetiva y trazable, reduciendo el tiempo de peritaje manual.
-- **Peritaje remoto desde aplicación móvil**: con 38 ms por imagen en una GPU de portátil y 22,8 MB de pesos, el modelo puede desplegarse en un servidor modesto o incluso en el borde, permitiendo al usuario fotografiar su coche y recibir una preevaluación inmediata antes de la inspección formal.
-- **Triaje y priorización de expedientes**: clasificar automáticamente los siniestros según las clases detectadas (por ejemplo, glass_shatter y tire_flat suelen implicar reparación urgente) para enrutar los casos al equipo adecuado.
-- **Control de calidad en talleres y concesionarios**: inspección automatizada de vehículos a la entrada y salida del taller para documentar el estado previo y evitar disputas sobre daños preexistentes.
-- **Gestión de flotas y renting**: análisis periódico de fotografías de vehículos de flota para detectar daños acumulados y planificar mantenimiento, con la ventaja de un coste computacional muy bajo por imagen.
-- **Análisis de imágenes de subastas y compraventa de vehículos**: generación automática de informes de daños visibles a partir de las fotos del anuncio, mejorando la transparencia del mercado de segunda mano.
-- **Generación de datasets y anotación asistida**: uso del modelo como preanotador para etiquetar nuevas imágenes de daños, acelerando la creación de datasets propios mediante revisión humana de las predicciones y máscaras.
+- **Peritaje automático en seguros de automóvil**: el modelo segmenta cada daño y permite estimar el área afectada (máscara) y su localización (caja) a partir de fotos del vehículo, lo que acelera la valoración inicial de siniestros y reduce la intervención manual del perito.
+- **Aplicación móvil de autoevaluación de daños**: la app AUTOPS (repositorio del autor) usa estos pesos para que el usuario fotografíe su coche y obtenga un inventario de daños; el tamaño de 23,3 MB y los 14,2 ms de inferencia en una RTX 3050 Laptop lo hacen viable en equipos modestos y en despliegue edge.
+- **Triaje de siniestros en aseguradoras**: clasificar automáticamente las fotos recibidas según el tipo y gravedad del daño para enrutar los casos a peritaje presencial o a liquidación exprés, usando las clases `glass_shatter`, `lamp_broken` o `tire_flat` como indicadores de gravedad.
+- **Inspección de flotas y alquiler de vehículos**: comparar el estado del vehículo antes y después del alquiler mediante detección y segmentación de daños, generando evidencia objetiva para cobrar o eximir fianzas.
+- **Control de calidad en talleres y concesionarios**: documentar el estado de entrada y salida de vehículos con máscaras de daño superpuestas, integrable en un flujo de recepción con captura de imágenes.
+- **Generación de datasets y anotación asistida**: usar las predicciones del modelo como preanotaciones (cajas y máscaras) para acelerar el etiquetado de nuevas imágenes de daños en carrocería, reduciendo el coste de anotación manual.
+- **Análisis de siniestralidad a escala**: procesar lotes de imágenes de siniestros para extraer estadísticas por tipo de daño y tamaño de objeto (los buckets AP_S, AP_M y AP_L permiten priorizar la revisión de daños pequeños, donde el modelo es más débil).
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test oficial de CarDD (374 imágenes, 785 instancias), tamaño de imagen 1024, Ultralytics 8.0.196, versión v2.0:
+Resultados en el conjunto de test oficial de CarDD (374 imágenes, 785 instancias), COCO AP con IoU 0,50-0,95, calculados con `pycocotools`.
 
-| Metrica | Box | Mask |
-|---|---|---|
-| mAP@0.5 | 75,6 % | 76,1 % |
-| mAP@0.5:0.95 | 58,9 % | 57,0 % |
-| Precision | 76,8 % | 77,7 % |
-| Recall | 67,7 % | 67,9 % |
+### Box AP
 
-Resultados por clase (v2.0, test):
+| Version | AP | AP50 | AP75 | AP_S | AP_M | AP_L |
+|---|---|---|---|---|---|---|
+| V2.8.0.196 | 58,3 | 75,2 | 62,4 | 39,1 | 46,4 | 60,2 |
+| V2.8.4.226 | 59,8 | 75,5 | 63,6 | 36,7 | 53,2 | 64,2 |
+| V3.0.8.4.226 | 62,7 | 79,5 | 65,6 | 38,9 | 57,2 | 69,5 |
 
-| Clase | Box mAP50 | Box mAP50-95 | Mask mAP50 | Mask mAP50-95 |
-|---|---|---|---|---|
-| glass_shatter | 98,1 % | 87,8 % | 98,1 % | 88,5 % |
-| tire_flat | 91,1 % | 86,1 % | 90,3 % | 88,0 % |
-| lamp_broken | 87,8 % | 75,8 % | 89,2 % | 74,9 % |
-| scratch | 63,2 % | 36,3 % | 60,2 % | 30,8 % |
-| dent | 60,7 % | 36,9 % | 65,0 % | 35,5 % |
-| crack | 52,7 % | 30,7 % | 53,7 % | 24,5 % |
+### Mask AP
 
-Comparación con las líneas base del paper de CarDD (Wang et al., mismo conjunto de test):
+| Version | AP | AP50 | AP75 | AP_S | AP_M | AP_L |
+|---|---|---|---|---|---|---|
+| V2.8.0.196 | 55,5 | 74,9 | 55,7 | 34,2 | 44,3 | 58,7 |
+| V2.8.4.226 | 54,6 | 73,7 | 54,8 | 31,9 | 48,3 | 59,1 |
+| V3.0.8.4.226 | 57,9 | 76,7 | 58,2 | 36,0 | 51,1 | 65,8 |
 
-| Metodo | Box AP50 | Box AP | Mask AP50 | Mask AP |
+### Mask AP por clase (V3.0.8.4.226)
+
+| Clase | V2.8.0.196 | V2.8.4.226 | V3.0.8.4.226 |
+|---|---|---|---|
+| dent | 34,9 | 33,5 | 38,5 |
+| scratch | 30,0 | 30,1 | 31,1 |
+| crack | 20,5 | 14,4 | 19,3 |
+| glass_shatter | 87,9 | 90,6 | 93,6 |
+| lamp_broken | 73,0 | 72,0 | 77,2 |
+| tire_flat | 86,8 | 87,2 | 88,0 |
+
+### Comparación con el artículo de CarDD (Mask AP)
+
+| Método | Box AP50 | Box AP | Mask AP50 | Mask AP |
 |---|---|---|---|---|
 | Mask R-CNN | 67,7 | 51,1 | 66,0 | 49,4 |
 | Cascade Mask R-CNN | 65,4 | 52,0 | 63,9 | 49,2 |
 | GCNet | 69,3 | 52,6 | 67,6 | 50,9 |
 | HTC | 68,4 | 53,4 | 65,8 | 50,9 |
 | DCN | 69,8 | 54,3 | 68,7 | 52,5 |
-| DCN+ (mejor del paper) | 78,8 | 60,6 | 77,7 | 57,0 |
-| YOLOv8s-seg v2.0 (este modelo) | 75,6 | 58,9 | 76,1 | 57,0 |
+| DCN+ (mejor del artículo) | 78,8 | 60,6 | 77,7 | 57,0 |
+| V2.8.0.196 | 75,2 | 58,3 | 74,9 | 55,5 |
+| V3.0.8.4.226 | 79,5 | 62,7 | 76,7 | 57,9 |
 
-Comparación por clase de Mask AP (IoU 0,50-0,95) frente al mejor modelo del paper:
+### Tamaño y velocidad
 
-| Clase | DCN+ ResNet-101 | Este modelo (v2.0) | Diferencia |
-|---|---|---|---|
-| dent | 40,5 | 35,5 | −5,0 |
-| scratch | 34,3 | 30,8 | −3,5 |
-| crack | 16,6 | 24,5 | +7,9 |
-| glass_shatter | 89,6 | 88,5 | −1,1 |
-| lamp_broken | 70,8 | 74,9 | +4,1 |
-| tire_flat | 90,0 | 88,0 | −2,0 |
-
-La versión v1.0 (solo detección) alcanza un 71,67 % de mAP50 en caja, frente al 75,6 % de la v2.0.
+| Version | Params | GFLOPs | Tamaño de archivo | Inferencia (RTX 3050 Laptop) |
+|---|---|---|---|---|
+| V2.8.0.196 | 11,8 M | 39,9 | 23,9 MB | 21,9 ms a 1024 px |
+| V2.8.4.226 | 10,1 M | 32,9 | 20,5 MB | 13,6 ms a 736 px |
+| V3.0.8.4.226 | 10,4 M | 34,3 | 23,3 MB | 14,2 ms a 736 px |
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible de forma explícita; con 11,78 M de parámetros y pesos de 22,8 MB, la huella de memoria es muy reducida y cabe holgadamente en GPUs de 4 GB o menos.
-- **GPU recomendadas**: cualquier GPU consumer moderna es suficiente; el autor reporta 38 ms por imagen a 1024 px en una RTX 3050 Laptop de 4 GB. Para mayor throughput, RTX 4090, A100 o H100 escalan linealmente con el batch.
-- **¿Cabe en GPU consumer?**: sí, en cualquier GPU con al menos 4 GB de VRAM; también es viable en CPU para inferencia no crítica en latencia.
-- **Opciones de despliegue**: Ultralytics (PyTorch) de forma nativa; exportación a ONNX, TensorRT, OpenVINO y CoreML disponible a través del propio framework Ultralytics (no documentada específicamente por el autor para este checkpoint). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión de este tipo.
-- **Latencia y throughput**: 38 ms por imagen a 1024 px en RTX 3050 Laptop (aproximadamente 26 imágenes por segundo en esa GPU). No se han publicado cifras para otras GPU.
+- **VRAM estimada para inferencia**: no se publica una cifra explícita de VRAM; con 10,4 M de parámetros y 23,3 MB de pesos, la huella de memoria es muy reducida y cabe holgadamente en GPUs de consumo. El autor indica que el entrenamiento se realizó en una GPU de portátil de 4 GB.
+- **GPU recomendadas**: el modelo se entrenó y evaluó en una RTX 3050 Laptop; por su tamaño cabe en cualquier GPU consumer moderna (RTX 3060, 4060, 4090) y en GPUs de datacenter como A100 o H100, aunque estas últimas son sobredimensionadas para un modelo de este tamaño.
+- **Cabe en GPU consumer**: sí, en cualquier GPU consumer con al menos unos pocos GB de VRAM, y probablemente también en CPU con latencia mayor (no se documenta la latencia en CPU).
+- **Opciones de despliegue**: librería Ultralytics (requiere 8.4.226 o superior para V3.0.8.4.226; 8.0.196 para V1 y V2.8.0.196), pipeline `object-detection` de Hugging Face. No se documentan exportaciones a ONNX, TensorRT, OpenVINO ni formatos GGUF.
+- **Latencia y throughput**: 14,2 ms por imagen a 736 px en RTX 3050 Laptop para V3.0.8.4.226 (aproximadamente 70 imágenes por segundo en esa GPU); 13,6 ms para V2.8.4.226 y 21,9 ms a 1024 px para V2.8.0.196. No se documenta throughput en otras GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Mask AP (CarDD) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Mask AP (CarDD) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CarDD YOLOv8s v2.0 (este) | 11,78 M | Imagen 1024 px | 57,0 | AGPL-3.0 | Hugging Face |
-| DCN+ ResNet-101 (paper CarDD) | no disponible (backbone ResNet-101) | no disponible | 57,0 | no disponible | Paper académico; pesos no publicados en la información disponible |
-| Mask R-CNN (paper CarDD) | no disponible (backbone ResNet-101) | no disponible | 49,4 | no disponible | Implementación estándar (Detectron2/mmdetection) |
-| HTC (paper CarDD) | no disponible (backbone ResNet-101) | no disponible | 50,9 | no disponible | Implementación estándar (mmdetection) |
+| V3.0.8.4.226 (YOLO26s-seg) | 10,4 M | No aplica | 57,9 | AGPL-3.0 | Hugging Face (este repo) |
+| V2.8.0.196 (YOLOv8s-seg) | 11,8 M | No aplica | 55,5 | AGPL-3.0 | Hugging Face (este repo) |
+| DCN+ ResNet-101 (artículo CarDD) | No disponible en la información | No aplica | 57,0 | No disponible | No disponible como pesos públicos en la información proporcionada |
+| Mask R-CNN (ResNet-101) | No disponible en la información | No aplica | 49,4 | No disponible | Implementaciones públicas (no específicas de CarDD) |
 
-El modelo destaca por ofrecer el mismo Mask AP que el mejor modelo del paper con una fracción de los parámetros y del coste de entrenamiento, y por superar a todas las líneas base estándar en las métricas globales. Su principal desventaja frente a DCN+ es el rendimiento en dent y scratch, mientras que es claramente superior en crack y lamp_broken.
+La comparativa se limita a los modelos reportados en la model card. Frente a DCN+ ResNet-101, V3.0.8.4.226 gana en box AP (62,7 frente a 60,6) y mask AP (57,9 frente a 57,0), y es mejor en objetos pequeños y medianos (AP_S 36,0 frente a 34,6; AP_M 51,1 frente a 44,0), mientras que DCN+ mantiene ventaja en objetos grandes (AP_L 71,6 frente a 65,8). Por clase, V3.0.8.4.226 es superior en `crack` (+2,7), `glass_shatter` (+4,0) y `lamp_broken` (+6,4), y queda por detrás en `dent` (−2,0), `scratch` (−3,2) y `tire_flat` (−2,0).
 
 ## Limitaciones y advertencias
 
-- **Rendimiento desigual por clase**: las clases crack (Mask AP 24,5), scratch (30,8) y dent (35,5) tienen un rendimiento notablemente inferior al de glass_shatter (88,5) o tire_flat (88,0); los daños sutiles o de bajo contraste son propensos a falsos negativos.
-- **Sesgo de dominio**: entrenado exclusivamente con el dataset CarDD, que procede de un contexto académico concreto; puede degradarse en imágenes de otras cámaras, condiciones de iluminación, ángulos o tipos de vehículo no representados.
-- **Riesgo de alucinación visual**: como todo detector, puede producir detecciones falsas positivas con confianza moderada, especialmente en superficies con texturas que se parezcan a arañazos o grietas; se recomienda umbral de confianza y revisión humana en flujos críticos.
-- **Licencia AGPL-3.0**: el uso comercial requiere cumplir con las obligaciones de la AGPL, lo que en la práctica implica liberar el código de las aplicaciones en red que utilicen el modelo o negociar una licencia alternativa con Ultralytics (licencia comercial). Es un caveat importante para productos SaaS propietarios.
-- **Idioma**: los metadatos declaran solo inglés; las etiquetas de clase están en inglés y no hay soporte de texto en otros idiomas (irrelevante para la tarea visual, pero relevante para la integración).
-- **Sin datos de calibración ni evaluación fuera de CarDD**: no se han publicado resultados en otros datasets de daños (por ejemplo, imágenes reales de aseguradoras), por lo que la generalización a producción no está validada.
-- **Resolución fija**: el modelo fue entrenado a 1024 px; usarlo a resoluciones muy inferiores puede degradar la detección de daños finos como grietas.
-- **Mantenimiento**: repositorio con 0 descargas y 1 like en el momento de la consulta; no hay garantía de soporte continuado por parte del autor.
+- **Sesgos conocidos**: no se documentan sesgos demográficos ni geográficos; el modelo se entrenó exclusivamente con el dataset CarDD, por lo que su rendimiento puede degradarse con imágenes de vehículos, iluminación o ángulos distintos a los del conjunto de entrenamiento.
+- **Riesgo de alucinación**: como detector, puede producir falsos positivos (daños inexistentes) y falsos negativos, especialmente en las clases más difíciles: `crack` (mask AP 19,3) y `scratch` (31,1) son las de peor rendimiento, y los objetos pequeños tienen AP_S de 36,0 en máscara.
+- **Limitaciones de contexto o idioma**: no procesa texto ni tiene ventana de contexto; las etiquetas de clase están en inglés. No se documenta soporte para daños fuera de las seis clases de CarDD.
+- **Restricciones de licencia**: AGPL-3.0. Es una licencia copyleft que obliga a liberar el código fuente de las obras derivadas que se distribuyan o se ofrezcan como servicio en red; para uso comercial propietario conviene revisar con asesoría legal o contactar con el autor para una licencia alternativa. Además, los modelos base de Ultralytics tienen sus propias condiciones de licencia que deben respetarse.
+- **Caveats para producción**: la versión V2.8.0.196 está marcada como "unsafe" por Hugging Face debido a un `getattr` en la cabeza de segmentación de Ultralytics 8.0.x; como con cualquier archivo pickle, solo deben cargarse pesos de fuentes de confianza. La versión recomendada V3.0.8.4.226 requiere Ultralytics 8.4.226 o superior. La compatibilidad de pesos entre versiones de Ultralytics no está garantizada.
+- **Alcance limitado**: el modelo está especializado en daños de carrocería de vehículos; no es un detector de objetos genérico ni un modelo de visión-lenguaje, y no debe usarse para tareas fuera de su dominio de entrenamiento sin validación previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abdullahg7/cardd-yolov8s
-- Dataset CarDD: https://cardd-ustc.github.io
-- Repositorio Ultralytics (framework base): https://github.com/ultralytics/ultralytics
-- Documentación de Ultralytics: https://docs.ultralytics.com
-- Resultados detallados del test v2.0 (referenciado en la model card): `experiments/v2.0_test/results.md` dentro del repositorio de Hugging Face
+- Repositorio de la aplicación AUTOPS: https://github.com/AbdullahG7/AUTOPS
+- Sitio del dataset CarDD: https://cardd-ustc.github.io
+- Repositorio base de Ultralytics: https://github.com/ultralytics/ultralytics

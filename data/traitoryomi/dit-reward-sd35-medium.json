@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "TraitorYomi/DiT-Reward-SD35-Medium",
+  "slug": "traitoryomi-dit-reward-sd35-medium",
+  "author": "TraitorYomi",
+  "url": "https://huggingface.co/TraitorYomi/DiT-Reward-SD35-Medium",
+  "created_at": "2026-12-17T18:46:01.000Z",
+  "updated_at": "2026-12-17T18:48:13.000Z",
+  "license": "stability-ai-community",
+  "license_family": "non-commercial",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "reward-model",
+    "image-text-scoring",
+    "diffusion-transformer",
+    "en",
+    "arxiv:2606.23626",
+    "base_model:stabilityai/stable-diffusion-3.5-medium",
+    "base_model:finetune:stabilityai/stable-diffusion-3.5-medium",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2558465892,
+  "parameters_human": "2.56B",
+  "storage_bytes": 5127042178,
+  "storage_human": "5.1 GB",
+  "context_length": null,
+  "base_model": "stabilityai/stable-diffusion-3.5-medium",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

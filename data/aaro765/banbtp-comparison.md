@@ -2,50 +2,49 @@
 
 ## Resumen
 
-BanBTP-comparison es un repositorio de Hugging Face publicado por el usuario aaro765 que reúne una familia de modelos de lenguaje conversacionales de desarrollo propio, denominada BanBTP, construida íntegramente sobre arquitecturas GPT-2 entrenadas desde cero. El repositorio actúa como tarjeta comparativa de las distintas versiones (V1 a V9), documentando parámetros, contexto, estado de calidad y notas del autor sobre cada una. No se trata de un modelo único, sino de un espacio de trabajo experimental que agrupa checkpoints de tamaños muy dispares, desde 19M hasta 783M de parámetros.
+BanBTP-comparison es una model card comparativa alojada en Hugging Face por el usuario aaro765, que documenta la familia experimental BanBTP: una serie de modelos de lenguaje de tipo GPT-2 entrenados desde cero (o destilados a partir de modelos previos y de terceros como GPT-2 large, TinyLlama 1.1B y Gemma 3 270M) por un autor individual. El repositorio no contiene un modelo único, sino una tabla comparativa de nueve variantes (V1 a V9) con parámetros que van de 19M a 783M y contextos de 128 a 1024 tokens.
 
-El problema que aborda es la exploración de los límites del entrenamiento de pequeños modelos conversacionales desde cero con recursos limitados, así como la experimentación con destilación de modelos mayores (Gemma 3 de 270M, GPT-2 large, TinyLlama 1.1B) para mejorar versiones pequeñas. La relevancia actual es limitada: se trata de un proyecto personal y experimental, sin benchmarks publicados ni uso en producción, pero resulta ilustrativo como caso de estudio de iteración rápida sobre arquitecturas GPT-2 y de las dificultades de obtener calidad conversacional con presupuestos de parámetros reducidos.
+El proyecto se presenta explícitamente como experimental: el propio autor describe varios modelos como repetitivos, con salidas corruptas o incapaces de realizar RAG correctamente, y señala que la model card no se actualiza con frecuencia. La relevancia es limitada desde el punto de vista de producción, pero resulta útil como registro de iteraciones de entrenamiento, destilación y ajuste conversacional a pequeña escala.
 
-La información disponible no permite confirmar el estado del arte ni la calidad real de ninguno de los checkpoints. El autor describe explícitamente varios de ellos como «garbled», «repetitive» o «peor que V1», lo que sitúa a la familia en una fase de prototipado. La licencia Apache 2.0 permite reutilización, pero la ausencia de evaluación formal desaconseja su uso en entornos productivos.
+La licencia declarada es Apache 2.0. No hay información sobre idiomas soportados, pipeline, descargas ni likes (0 descargas, 0 likes en el momento de la consulta).
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (from scratch) en todas las versiones; V2 basada en DialoGPT |
-| Parametros totales | V1: 124M; V2: 783M; V3: 19M; V4: 41M; V5: 54M; V6: 54M; V7: 67M; V8: 110M; V9: no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | V1 y V2: 1024 tokens; V3 y V4: 128 tokens; V5 a V8: 256 tokens; V9: no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card no especifica) |
+| Arquitectura | GPT-2 (from scratch) en todas las variantes; V2 basada en DialoGPT |
+| Parámetros totales | 19M (V3), 41M (V4), 54M (V5 y V6), 67M (V7), 110M (V8), 124M (V1), 783M (V2); V9 no especificado ("same") |
+| Parámetros activos | No aplica (modelos densos, no MoE) |
+| Longitud de contexto | 128 (V3, V4), 256 (V5, V6, V7, V8, V9), 1024 (V1, V2) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica en la información proporcionada) |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-Todas las versiones de la familia, salvo V2, emplean una arquitectura transformer decoder-only tipo GPT-2 implementada desde cero, con contextos que van de 128 a 1024 tokens según la versión. V2 se apoya en DialoGPT (783M), un derivado de GPT-2 entrenado para diálogo. No se documentan innovaciones técnicas como atención lineal, decodificación especulativa ni mezclas de expertos; el diseño es deliberadamente convencional y de pequeño tamaño.
+Todas las variantes emplean una arquitectura transformer decoder-only de tipo GPT-2. La V1 (124M) se entrenó desde cero con el dataset BanBTP, descrito por el autor como "internet data" de origen cerrado. La V2 (783M) parte de DialoGPT y el autor la considera peor que la V1 (repetitiva). Las V3 (19M) y V4 (41M) se entrenaron sobre el mismo dataset BanBTP y se describen como modelos de prueba para comprobar si la familia funcionaba a escalas menores; la conclusión del autor es que no.
 
-El entrenamiento se realizó sobre el denominado «BanBTP dataset», descrito como datos de internet de origen no especificado. Las versiones V5 y V6 incorporan destilación: V5 se destila a partir de V1 a V4, Gemma 3 de 270M y GPT-2 large; V6 parte de V5 y se afina con BanBTP 124M (considerado por el autor el de mayor calidad), GPT-2 large, TinyLlama 1.1B y una versión actualizada del dataset. V7 se entrena sobre el «BanRAG dataset» con el objetivo de forzar razonamiento tipo RAG, aunque el propio autor reconoce que no logra hacer RAG correctamente. V8 se reconstruye como chatbot tras el fracaso de V7. No se especifican número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO; el autor menciona de forma coloquial «rlhfing all over the place» sin detallar el proceso.
+Las versiones V5 (54M) y V6 (54M) se basan en destilación: la V5 se destila de las V1–V4 y de modelos de terceros (Gemma 3 270M, GPT-2 large) sobre un dataset destilado; la V6 se construye destilando V5 y V1 junto con TinyLlama 1.1B y GPT-2 large. La V7 (67M) se entrenó sobre un dataset denominado BanRAG con el objetivo de hacer RAG, aunque el autor reconoce que el modelo no logra hacer RAG correctamente. La V8 (110M) se reconstruyó como chatbot tras el fallo de V7, y la V9 cierra la serie 1.0 sin tool calling ni RAG, solo conversación. No se documentan técnicas de RLHF, DPO, decodificación especulativa ni atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en las versiones V1, V3, V5, V6 y V8, con calidad variable y no evaluada formalmente.
-- Diálogo multi-turno limitado por contextos de 128 a 1024 tokens según la versión.
-- Destilación de conocimiento de modelos mayores (Gemma 3 270M, GPT-2 large, TinyLlama 1.1B) en V5 y V6.
-- Razonamiento orientado a RAG en V7, aunque el autor indica que no funciona correctamente.
-- Tool calling: no soportado. El autor lo descartó explícitamente para V9.
-- Capacidades de agente o razonamiento multi-paso: no disponibles.
-- Multilingüismo: no documentado; no se especifican idiomas de entrenamiento.
-- Modo thinking, visión o audio: no disponibles.
+- Generación de texto conversacional (objetivo principal de V1, V8 y V9).
+- Destilación de conocimiento desde modelos previos y de terceros (V5 y V6).
+- RAG experimental en V7, aunque el autor indica que no funciona correctamente.
+- Tool calling y function calling: descartados explícitamente para V9.
+- Capacidades multilingües: no disponibles.
+- Razonamiento multi-paso, matemáticas, código, visión o audio: no documentados.
+- Modo de razonamiento (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Estudio académico de entrenamiento desde cero: la familia permite analizar la relación entre tamaño (19M a 783M) y calidad conversacional en arquitecturas GPT-2, útil en cursos o trabajos sobre scaling laws en modelos pequeños.
-- Experimentación con destilación de modelos: V5 y V6 documentan la combinación de checkpoints propios con Gemma 3 270M, GPT-2 large y TinyLlama 1.1B, lo que sirve como referencia para pipelines de destilación de bajo coste.
-- Prototipado de chatbots en entornos con restricciones extremas de cómputo: V3 (19M) o V5 (54M) pueden ejecutarse en CPU o GPUs integradas para pruebas de concepto de interfaces conversacionales, asumiendo calidad limitada.
-- Investigación sobre fallos conversacionales: la documentación explícita de modos de fallo (repetición en V2, salidas corruptas en V4, RAG fallido en V7) es útil para estudiar patologías de modelos pequeños.
-- Reproducción de experimentos de tokenización y contexto: la variación de contextos (128, 256, 1024) permite comparar el impacto de la ventana de contexto en la coherencia de diálogos cortos.
-- Base para fine-tuning educativo: al estar bajo Apache 2.0 y con pesos presumiblemente pequeños, puede servir como punto de partida para ejercicios de ajuste supervisado en asignaturas de NLP.
+- Experimentación académica con modelos GPT-2 de escala reducida: la serie V3–V6 permite estudiar el efecto del tamaño (19M–54M) y de la destilación sobre la calidad conversacional en contextos de 128–256 tokens.
+- Prototipado de chatbots de juguete en local: la V1 (124M, contexto 1024) es la variante de mayor calidad según el autor y puede ejecutarse en CPU o en GPU de gama baja para demos de conversación.
+- Estudio de fallos de destilación: las V5 y V6 documentan cómo se destila de modelos mayores (GPT-2 large, TinyLlama 1.1B, Gemma 3 270M) a 54M de parámetros, útil como caso práctico de knowledge distillation.
+- Investigación sobre RAG en modelos pequeños: la V7 (67M) sirve como caso negativo documentado de un intento de RAG que no funcionó, útil para analizar por qué los modelos de este tamaño fallan en tareas de recuperación.
+- Benchmarking de pipelines de entrenamiento desde cero: la comparativa V1–V9 permite reproducir y comparar configuraciones de entrenamiento con datasets propios.
+- Educación sobre licencias y publicación de modelos: el repositorio ilustra el uso de Apache 2.0 en modelos derivados de GPT-2 y de modelos de terceros, con las obligaciones de atribución correspondientes.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: V3 (19M) por debajo de 1 GB en fp32; V5 y V6 (54M) en torno a 0,2-0,5 GB en fp16; V1 (124M) en torno a 0,5 GB en fp16; V8 (110M) similar a V1; V2 (783M) en torno a 1,5-3 GB en fp16.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobredimensionada para estos modelos; incluso GPUs integradas o CPU son suficientes para V3 a V8.
-- Cabe en consumer GPU: sí, en todas las versiones, incluidas GPUs de gama baja y portátiles.
-- Opciones de despliegue: llama.cpp, Ollama, transformers de Hugging Face; vLLM y TGI son técnicamente posibles pero innecesarios por el tamaño. No se especifica el formato de pesos, por lo que la compatibilidad con GGUF depende de conversión manual.
-- Latencia y throughput estimados: no disponibles. Dado el tamaño, se espera latencia de milisegundos por token en GPU y decenas de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma explícita. Por tamaño, las variantes de 19M–124M caben holgadamente en menos de 1 GB en FP32 y en unos pocos cientos de MB en cuantización de 8 o 4 bits; la V2 (783M) requeriría aproximadamente 3 GB en FP16 y alrededor de 1,5 GB en 4 bits (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) es suficiente para todas las variantes; también es viable la inferencia en CPU.
+- Cabe en GPU consumer: sí, en todas las variantes.
+- Opciones de despliegue: no documentadas por el autor. Por arquitectura GPT-2, serían compatibles con llama.cpp, Ollama (si se convierte a GGUF), transformers y vLLM, aunque no hay confirmación en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Estado | Notas |
-|---|---|---|---|---|---|
-| BanBTP V1 | 124M | 1024 | Apache 2.0 | Conversacional | Calidad no evaluada |
-| BanBTP V6 | 54M | 256 | Apache 2.0 | Experimental | Destilado de V5, GPT-2 large y TinyLlama |
-| GPT-2 (OpenAI) | 124M | 1024 | MIT (pesos originales) | Referencia estable | Entrenado a gran escala, ampliamente evaluado |
-| TinyLlama 1.1B | 1.1B | 2048 | Apache 2.0 | Producción ligera | Entrenado con 3T tokens, benchmarks públicos |
-| Gemma 3 270M | 270M | no disponible | Términos Gemma | Producción ligera | Usado como fuente de destilación en V5 |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BanBTP V1 | 124M | 1024 | Apache 2.0 | Hugging Face (aaro765) |
+| BanBTP V8 | 110M | 256 | Apache 2.0 | Hugging Face (aaro765) |
+| GPT-2 small | 124M | 1024 | MIT | Hugging Face (openai-community) |
+| TinyLlama 1.1B | 1.1B | 2048 | Apache 2.0 | Hugging Face (TinyLlama) |
+| Gemma 3 270M | 270M | no disponible | Gemma Terms | Hugging Face (google) |
 
-La comparación directa es desfavorable para BanBTP en términos de evaluación: GPT-2, TinyLlama y Gemma 3 cuentan con benchmarks públicos y procesos de entrenamiento documentados, mientras que la familia BanBTP carece de métricas y su propio autor reconoce fallos graves en varias versiones.
+La comparativa se limita a parámetros, contexto, licencia y disponibilidad porque no hay datos de rendimiento publicados para BanBTP. Frente a GPT-2 small (mismo tamaño y contexto), BanBTP V1 se presenta como una variante conversacional ajustada, pero sin benchmarks que permitan verificar la mejora. TinyLlama 1.1B y Gemma 3 270M son alternativas de mayor tamaño y con documentación más completa.
 
 ## Limitaciones y advertencias
 
-- Calidad no evaluada: no existen benchmarks, evaluaciones humanas ni métricas automáticas publicadas.
-- Fallos documentados por el autor: V2 es «peor que V1», V4 produce salidas «mayormente corruptas», V7 no logra RAG correctamente.
-- Riesgo elevado de alucinación y repetición, especialmente en contextos de 128 tokens (V3, V4).
-- Contexto muy limitado (128-1024 tokens), insuficiente para documentos largos o conversaciones extensas.
-- Idiomas no especificados; probablemente entrenado solo con datos en inglés, sin garantías para castellano.
-- Dataset de entrenamiento opaco («internet data»), con riesgos de sesgos, contenido tóxico y problemas de copyright no auditados.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de calidad y documentación desaconseja su uso en producción.
-- Proyecto personal en evolución con cambios frecuentes de rumbo (V7 reescrito, V9 sin tool calling), lo que implica inestabilidad de los checkpoints.
-- Formato de pesos no documentado, lo que puede complicar la integración con herramientas estándar.
+- El propio autor califica la familia como experimental y reconoce que varias versiones producen salidas repetitivas (V2), corruptas (V4) o fallan en RAG (V7).
+- La model card está desactualizada según el autor; la información de V9 y de la serie 2.0 se remite a otro repositorio.
+- No hay datos de sesgos, alucinación, idiomas ni evaluación de calidad.
+- La licencia Apache 2.0 permite uso comercial, pero los modelos derivados de GPT-2 large, TinyLlama 1.1B y Gemma 3 270M pueden estar sujetos a las licencias de esos modelos base (MIT, Apache 2.0 y Gemma Terms respectivamente), lo que conviene verificar antes de un uso comercial.
+- El contexto máximo es de 128 a 1024 tokens, insuficiente para la mayoría de aplicaciones de producción.
+- No se documentan formatos de pesos ni métodos de cuantización, lo que dificulta el despliegue reproducible.
+- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso o validación por terceros.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aaro765/BanBTP-comparison
+- Repositorio Hugging Face: https://huggingface.co/aaro765/BanBTP-comparison
+- Repositorio de la serie 2.0 (referenciado en la model card): https://huggingface.co/aaro765/BanBTP-2.0-BannerBTP-comparison

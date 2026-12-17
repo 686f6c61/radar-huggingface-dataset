@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`ExhibitGrader/mark-detector-models` es un repositorio publicado en Hugging Face por el usuario ExhibitGrader bajo licencia Apache 2.0. La model card asociada es practicamente vacia: unicamente contiene el bloque de metadatos con la licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni casos de uso. El nombre del repositorio sugiere que se trata de un conjunto de modelos orientados a la deteccion de marcas (posiblemente marcas de agua, marcas visuales o etiquetas en documentos), pero esta interpretacion no esta confirmada por ninguna documentacion oficial.
+`ExhibitGrader/mark-detector-models` es un repositorio de conversiones a ONNX de modelos de vision por computador que utiliza la aplicacion de escritorio mark-detector. No se trata de un modelo entrenado desde cero, sino de un paquete de artefactos derivados de pesos publicos de Meta: los segmentadores SAM 2.1 (variantes hiera-tiny, hiera-small y hiera-base-plus) y el codificador de imagenes DINOv2 ViT-S/14 (derivado de `facebook/dinov2-small`).
 
-El repositorio no registra descargas ni likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-12-06), lo que indica una publicacion inicial sin iteraciones posteriores. No se declaran idiomas soportados, pipeline de inferencia ni pesos en formatos reconocibles.
+El repositorio resuelve un problema de despliegue en local: permite ejecutar segmentacion de imagenes y extraccion de embeddings visuales en un entorno de escritorio sin depender de PyTorch ni de servicios en la nube. Todos los ficheros se distribuyen en precision fp32 y la aplicacion cliente descarga los modelos en el primer arranque, verificando el SHA-256 de cada archivo contra un catalogo interno.
 
-Dada la ausencia total de informacion tecnica, esta ficha se limita a documentar los datos verificables y a marcar explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de rendimiento, calidad o idoneidad para produccion resulta imposible sin acceso a los artefactos del repositorio.
+Es relevante por su enfoque de empaquetado reproducible (manifest con tamanos y hashes) y por su licencia Apache 2.0, aunque el repositorio no documenta metricas de rendimiento ni detalles de entrenamiento propios, al ser una redistribucion de modelos de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Vision transformer (SAM 2.1 con backbone Hiera y DINOv2 ViT-S/14) |
+| Parametros totales | No disponible (variantes tiny, small y base-plus de SAM 2.1; DINOv2 ViT-S/14) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelos de vision, sin contexto de texto) |
+| Tipos de cuantizacion | fp32 (sin cuantizacion) |
+| Idiomas soportados | No disponible (modelos de vision, sin capacidades linguisticas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer, una CNN, un modelo de vision o un ensemble de varios componentes, a pesar de que el nombre del repositorio ("mark-detector-models", en plural) podria sugerir la presencia de multiples artefactos.
+El repositorio agrupa dos familias de modelos de vision. Por un lado, SAM 2.1 (Segment Anything Model 2.1) en sus variantes hiera-tiny, hiera-small y hiera-base-plus, con backbone Hiera, orientado a segmentacion de imagenes y video mediante prompts (puntos, cajas o mascaras). Por otro, DINOv2 ViT-S/14, un vision transformer auto-supervisado que produce embeddings de imagen de 384 dimensiones, util para similitud visual y recuperacion.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda pendiente de que el autor publique documentacion adicional.
+Los ficheros se distribuyen como conversiones a ONNX en fp32, separando en el caso de SAM 2.1 el encoder, el decoder y un decoder_batch. No se documenta en la model card ningun entrenamiento adicional, ajuste fino ni proceso de RLHF/DPO por parte de ExhibitGrader: el autor indica explicitamente que los archivos son modificados (convertidos a ONNX) y no estan avalados por Meta. El repositorio incluye un `manifest.json` con el tamano y el SHA-256 de cada fichero, y la aplicacion rechaza cualquier archivo cuyo hash no coincida con el catalogo integrado.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No se declaran capacidades multilingues.
-- No se declaran capacidades especiales (modo thinking, vision, audio, etc.).
-- El nombre del repositorio sugiere una funcion de deteccion de marcas, pero no se especifica el tipo de marca ni el dominio de aplicacion.
+- Segmentacion de imagenes con SAM 2.1 en tres escalas de backbone (tiny, small, base-plus).
+- Segmentacion por prompts (puntos, cajas, mascaras) mediante el decoder de SAM 2.1.
+- Procesamiento por lotes de segmentacion gracias al decoder_batch.
+- Extraccion de embeddings de imagen con DINOv2 ViT-S/14 para similitud y recuperacion visual.
+- Ejecucion en local via ONNX Runtime, sin dependencia de PyTorch.
+- Verificacion de integridad de ficheros mediante SHA-256 en `manifest.json`.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni multilingues.
 
 ## Casos de uso
 
-- Evaluacion exploratoria: clonar el repositorio y revisar los artefactos disponibles para determinar que tipo de modelo contiene y que tarea resuelve, antes de plantear cualquier integracion.
-- Deteccion de marcas de agua en documentos: si el modelo confirma esa funcion, podria emplearse para verificar la autenticidad de imagenes o PDF generados por terceros, aunque la falta de documentacion impide validar su precision.
-- Filtrado previo en pipelines de ingestion: un detector de marcas podria actuar como paso de preprocesado para descartar contenido marcado antes de enviarlo a un modelo generativo, si bien no hay datos que respalden su eficacia.
-- Investigacion academica sobre deteccion de marcas: util como referencia comparativa frente a otros detectores publicados, siempre que se documenten sus metricas.
-- Prototipado interno: uso en entornos controlados para experimentar con la API del repositorio antes de decidir si merece la pena invertir en su integracion.
-- Auditoria de contenido generado: en flujos de moderacion donde se necesite identificar marcas visuales o textuales, sujeto a validacion previa con datos propios.
+- Segmentacion interactiva en escritorio: la aplicacion mark-detector usa los decoders de SAM 2.1 para segmentar objetos a partir de clics o cajas del usuario, con inferencia local en ONNX Runtime y sin conexion a red.
+- Procesamiento por lotes de mascaras: el decoder_batch permite segmentar varias regiones o imagenes en una sola pasada, adecuado para flujos de anotacion masiva en herramientas de etiquetado.
+- Recuperacion visual de imagenes: DINOv2 ViT-S/14 genera embeddings de 384 dimensiones que permiten indexar y buscar imagenes por similitud semantica en una base local.
+- Deteccion de duplicados y near-duplicates: los embeddings de DINOv2 permiten agrupar imagenes casi identicas en pipelines de curaduria de datasets.
+- Preprocesado para modelos posteriores: las mascaras de SAM 2.1 pueden alimentar etapas de recorte, inpainting o clasificacion en un pipeline de vision compuesto.
+- Despliegue offline en entornos restringidos: al ser ONNX fp32 y sin dependencias de framework, el paquete es adecuado para equipos sin GPU o con acceso a red limitado, aunque el tamano del repo (0,8 GB) condiciona el almacenamiento local.
 
 ## Benchmarks y rendimiento
 
@@ -51,25 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita; al distribuirse en fp32 y con un repo de 0,8 GB, la inferencia cabe en CPU y en GPU consumer de gama media, aunque no se documentan cifras concretas.
+- GPU recomendadas: no disponible. Los modelos SAM 2.1 tiny/small/base-plus y DINOv2 ViT-S/14 son ligeros y pueden ejecutarse en GPUs consumer (por ejemplo, RTX 3060 o superiores) o en CPU via ONNX Runtime.
+- Cabe en GPU consumer: si, previsiblemente, al tratarse de variantes pequenas en fp32; sin cifras oficiales de VRAM.
+- Opciones de despliegue: ONNX Runtime (integrado en la aplicacion mark-detector); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la tarea exacta ni la arquitectura, no es posible identificar modelos comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ExhibitGrader/mark-detector-models | No disponible (SAM 2.1 tiny/small/base-plus + DINOv2 ViT-S/14) | No aplica | No disponible | Apache 2.0 | Hugging Face (ONNX) |
+| facebook/sam2.1-hiera-* | No disponible en la informacion | No aplica | No disponible | Apache 2.0 | Hugging Face (PyTorch) |
+| facebook/dinov2-small | No disponible en la informacion | No aplica | No disponible | Apache 2.0 | Hugging Face (PyTorch) |
+
+La comparativa se limita a los modelos base declarados por el autor; no se dispone de datos de rendimiento para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay descripcion, arquitectura, datos de entrenamiento ni metricas.
-- Se desconoce el tipo de marca que el modelo detecta y en que dominio opera.
-- No hay informacion sobre sesgos, riesgo de alucinacion o limitaciones de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion impide verificar el origen de los datos de entrenamiento y posibles restricciones adicionales.
-- El repositorio no registra descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
-- No se recomienda su uso en produccion sin una evaluacion previa con datos propios y sin acceso al codigo o a los pesos reales.
+- Los archivos son conversiones a ONNX modificadas y no estan avalados por Meta; el autor lo indica en el NOTICE.
+- La aplicacion rechaza ficheros cuyo SHA-256 no coincida con el catalogo integrado, por lo que actualizar los pesos requiere una nueva version de la aplicacion.
+- No se documentan sesgos, tasas de alucinacion ni evaluaciones de calidad; al ser modelos de vision, no aplican riesgos de generacion de texto.
+- No hay soporte linguistico ni de texto; cualquier uso que requiera comprension de lenguaje queda fuera del alcance del repositorio.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones de los modelos base de Meta deben respetarse igualmente.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni mantenimiento fuera del contexto de la aplicacion mark-detector.
+- No se proporcionan datos de latencia, throughput ni requisitos de VRAM, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ExhibitGrader/mark-detector-models
+- Hugging Face: https://huggingface.co/ExhibitGrader/mark-detector-models
+- Modelo base SAM 2.1 tiny: https://huggingface.co/facebook/sam2.1-hiera-tiny
+- Modelo base SAM 2.1 small: https://huggingface.co/facebook/sam2.1-hiera-small
+- Modelo base SAM 2.1 base-plus: https://huggingface.co/facebook/sam2.1-hiera-base-plus
+- Modelo base DINOv2 small: https://huggingface.co/facebook/dinov2-small

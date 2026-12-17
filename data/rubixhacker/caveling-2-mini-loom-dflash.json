@@ -22,7 +22,7 @@
     "vision",
     "image-text-to-text",
     "base_model:caveman-so/caveling-2-mini-GGUF",
-    "base_model:finetune:caveman-so/caveling-2-mini-GGUF",
+    "base_model:drafter:caveman-so/caveling-2-mini-GGUF",
     "license:mit",
     "region:us"
   ],

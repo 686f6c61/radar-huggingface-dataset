@@ -2,49 +2,50 @@
 
 ## Resumen
 
-`ifever/moss-krea2-workflow` no es un modelo de IA en sentido estricto, sino un repositorio de artefactos para ComfyUI: un flujo de trabajo de generacion de imagenes (workflow) ya preconfigurado junto con todos los pesos que necesita (modelos de difusion, text encoders, VAEs y LoRAs). El autor lo publica bajo licencia Apache 2.0 y lo organiza replicando la estructura de directorios `models/` de ComfyUI, de modo que el usuario pueda descargarlo y usarlo directamente sin reordenar ficheros.
+`ifever/moss-krea2-workflow` no es un modelo de lenguaje en sentido estricto, sino un repositorio de ComfyUI que empaqueta un flujo de trabajo completo de generación de imagen en dos etapas ("双采", doble muestreo) combinando los modelos de difusión MOSS y Krea2. El repositorio incluye el grafo JSON del workflow, los pesos de los modelos de difusión, codificadores de texto, VAE, varios LoRA de estilo y los nodos personalizados necesarios, con una estructura de directorios alineada directamente con ComfyUI.
 
-El workflow se denomina `MOSS+Krea2 双采MJ风格.json` (estilo Midjourney con doble muestreo) y combina dos modelos de difusion: `krea2_turbo_fp8_scaled` y `moss_image_sft_int8_convrot`, apoyados en text encoders derivados de Qwen (un 9B en int8 y un 4B VL en fp8) y dos VAEs (Flux2 y Qwen Image). El flujo viene con parametros ya fijados: 50 pasos, CFG 3.5, relacion de aspecto 21:9 y semilla 1350548722.
+El flujo principal (`MOSS+Krea2 双采MJ风格.json`) está configurado por defecto para generar imágenes en formato 16:9 con salida directa a 4K, 50 pasos de muestreo y CFG 3.5, con los campos de prompt y seed vacíos para que el usuario los rellene. El repositorio ocupa 39.9 GB, lo que refleja el conjunto de pesos incluidos (modelos de difusión en fp8/int8, codificadores Qwen3.5 9B y Qwen3-VL 4B, dos VAE y ocho LoRA).
 
-Es relevante ahora porque empaqueta en un unico repo de 39,9 GB un pipeline de generacion de imagen de alta calidad listo para ejecutar en ComfyUI, algo util para quien quiera reproducir un estilo concreto sin tener que localizar y emparejar manualmente cada componente. No hay informacion publicada sobre rendimiento, benchmarks ni capacidades mas alla de lo que describe la model card.
+Su relevancia radica en que ofrece un entorno reproducible "todo en uno" para desplegar un pipeline de generación de imagen de alta calidad con ComfyUI, evitando la búsqueda manual de pesos compatibles y nodos personalizados. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflow de difusion para ComfyUI; combina modelos de difusion, text encoders y VAE) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Pipeline de difusion (modelos MOSS y Krea2) con codificadores de texto Qwen3.5 9B y Qwen3-VL 4B |
+| Parametros totales | No disponible (repositorio de 39.9 GB con multiples modelos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | fp8_scaled (krea2_turbo, qwen3vl_4b), int8_convrot (moss_image_sft, qwen3.5_9b) |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (modelos, LoRA, VAE y codificadores); JSON para el workflow |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna de los modelos de difusion incluidos (`krea2_turbo_fp8_scaled` y `moss_image_sft_int8_convrot`) ni sobre sus datos de entrenamiento, numero de tokens, composicion del dataset o uso de RLHF/DPO. La model card solo describe el contenido del repositorio y la organizacion de ficheros.
+El repositorio combina dos modelos de difusión: `krea2_turbo_fp8_scaled.safetensors` y `moss_image_sft_int8_convrot.safetensors`. El workflow aplica un esquema de doble muestreo ("双采") en el que ambos modelos intervienen en fases distintas del proceso de generación, lo que permite combinar las características de cada uno. El condicionamiento textual se realiza mediante dos codificadores: `qwen3.5_9b_int8_convrot.safetensors` y `qwen3vl_4b_fp8_scaled.safetensors`, lo que sugiere soporte de prompts textuales y posiblemente multimodales (Qwen3-VL es un modelo con capacidad de visión).
 
-Lo que si se documenta es la composicion del pipeline: dos modelos de difusion (uno en fp8 escalado y otro en int8 con rotacion de convolucion), dos text encoders basados en la familia Qwen (Qwen3.5 9B en int8 y Qwen3-VL 4B en fp8) y dos VAEs (Flux2 VAE small y Qwen Image VAE). El workflow aplica un esquema de doble muestreo con 50 pasos, CFG 3.5 y un conjunto de LoRAs de estilo (realismo, film, fotografia de retrato, filtros de estetica Midjourney). Existe ademas un LoRA alternativo de 8 pasos (`MOSS_8_step_lora_latest`) para acelerar la generacion, aunque el flujo principal no lo usa por defecto.
+La decodificación a imagen utiliza dos VAE: `flux2-vae_small.safetensors` y `qwen_image_vae.safetensors`. Sobre los modelos base se aplican LoRA de estilo y aceleración: `KOOK-MOSS-SFT-观澜`, `Krea2-realism_engine_v2`, `TJFilmStyleKrea2_V2`, `krea2-Cc-MJ-影视柔光`, `krea2-Cc-MJ-风格滤镜`, `krea2-美学人像摄影`, `K2-MJ美学增强Afterlight_v1` y `MOSS_8_step_lora_latest` (este último orientado a reducir a 8 pasos el muestreo). No se dispone de información sobre el número de tokens, composición del dataset ni si hubo RLHF/DPO en el entrenamiento de los modelos subyacentes.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto mediante un workflow de ComfyUI preconfigurado.
-- Doble muestreo (two-pass sampling) para refinar el resultado con dos modelos de difusion.
-- Aplicacion de estilos mediante LoRAs: realismo, film, retrato fotografico y filtros de estetica tipo Midjourney.
-- Soporte de relacion de aspecto panoramica 21:9 por defecto (configurable en el JSON).
-- Modo acelerado opcional con LoRA de 8 pasos.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso; el repositorio no es un modelo de lenguaje.
+- Generación de imágenes a partir de prompts de texto mediante un pipeline de difusión en dos etapas.
+- Salida configurada por defecto en 16:9 y resolución 4K directa.
+- Muestreo de 50 pasos con CFG 3.5 por defecto; opción de aceleración a 8 pasos mediante el LoRA `MOSS_8_step_lora_latest`.
+- Aplicación de múltiples LoRA de estilo (realismo, cine, fotografía de retrato, estética MJ).
+- Condicionamiento con codificadores Qwen3.5 9B y Qwen3-VL 4B (este último con capacidad de visión, según el nombre del modelo).
+- Integración nativa con ComfyUI mediante nodos personalizados incluidos (ComfyUI-Easy-Use, ComfyUI-KJNodes, rgthree-comfy, ComfyUI_Comfyroll_CustomNodes).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni generación de código.
 
 ## Casos de uso
 
-- Generacion de arte conceptual y storyboards: el workflow permite producir imagenes en formato panoramico 21:9 con estilos cinematograficos, adecuado para previsualizacion de escenas.
-- Reproduccion de un estilo concreto: al incluir semilla fija (1350548722), CFG 3.5 y 50 pasos, se puede replicar el mismo resultado de forma determinista para iterar sobre variaciones.
-- Prototipado rapido en Colab: el comando `hf download` documentado permite montar todo el pipeline en una instancia de Colab sin configuracion manual.
-- Fotografia de retrato estilizada: el LoRA `krea2-美学人像摄影` esta pensado para generar retratos con estetica fotografica, util en estudios de diseno o marketing.
-- Filtros de postproduccion artistica: los LoRAs `krea2-Cc-MJ-风格滤镜` y `TJFilmStyleKrea2_V2` permiten aplicar looks de pelicula a imagenes generadas.
-- Base para experimentacion con LoRAs: al venir con varios adaptadores y un LoRA de 8 pasos de respaldo, sirve como punto de partida para probar combinaciones de estilos y velocidades.
-- Entornos de investigacion en difusion: util para comparar el comportamiento de dos modelos de difusion emparejados con distintos text encoders y VAEs en un mismo flujo.
+- Generación de ilustraciones 4K en formato 16:9: el workflow está preconfigurado para producir imágenes de alta resolución en una sola pasada, adecuado para fondos de pantalla, banners y material gráfico de formato panorámico.
+- Creación de retratos fotorrealistas: el LoRA `krea2-美学人像摄影` y `Krea2-realism_engine_v2` permiten obtener retratos con estética fotográfica sin ajustar manualmente el grafo.
+- Producción de imágenes con estética cinematográfica: los LoRA `TJFilmStyleKrea2_V2` y `krea2-Cc-MJ-影视柔光` están orientados a looks de cine y luz suave, útiles para storyboards y concept art.
+- Prototipado rápido con 8 pasos: el LoRA `MOSS_8_step_lora_latest` permite iterar sobre prompts con un coste de muestreo mucho menor antes de lanzar la generación final a 50 pasos.
+- Despliegue reproducible en Colab: el repositorio incluye comandos `hf download` para descargar modelos, workflow y nodos personalizados en un solo paso, lo que facilita montar el entorno en Google Colab o máquinas nuevas.
+- Personalización de estilo mediante LoRA: al incluir ocho LoRA distintos, el usuario puede encadenar o sustituir estilos (realismo, MJ, cine, retrato) sin salir del mismo grafo de ComfyUI.
+- Integración en pipelines de ComfyUI existentes: la estructura de directorios replica la de ComfyUI, por lo que los pesos pueden copiarse directamente a `models/` y reutilizarse en otros workflows.
 
 ## Benchmarks y rendimiento
 
@@ -52,27 +53,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo pesa 39,9 GB, por lo que se necesita espacio en disco equivalente y VRAM suficiente para cargar los modelos de difusion y los text encoders simultaneamente.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; la presencia de un text encoder de 9B en int8 y dos modelos de difusion sugiere requisitos elevados, pero no hay cifras publicadas.
-- Opciones de despliegue: ComfyUI (entorno objetivo del workflow); descarga via `hf download` o CLI de Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 39.9 GB en disco; los modelos de difusión están cuantizados a fp8 e int8, y los codificadores a int8/fp8, lo que reduce el requisito frente a pesos en fp16.
+- GPU recomendadas: no disponible. Por el tamaño del conjunto (dos modelos de difusión, dos codificadores de 9B y 4B, dos VAE y LoRA), se requiere una GPU con VRAM suficiente para cargar el pipeline; no se especifica un modelo concreto.
+- Cabe en GPU consumer: no disponible. El workflow está pensado para ejecutarse en ComfyUI, pero no se indica si cabe en tarjetas de 16 GB o 24 GB.
+- Opciones de despliegue: ComfyUI (con los nodos personalizados incluidos en el repositorio), descarga mediante `hf download` y ejecución en Google Colab según las instrucciones de la model card.
+- Latencia y throughput estimados: no disponibles. El workflow usa 50 pasos por defecto y ofrece un LoRA de 8 pasos como alternativa de aceleración.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio es un paquete de workflow y pesos para ComfyUI, no un modelo publicado con metricas comparables; no se han identificado alternativas equivalentes en la informacion proporcionada.
+No disponible. El repositorio es un paquete de workflow de ComfyUI con modelos de difusión propios (MOSS, Krea2) y no se han proporcionado datos de modelos comparables ni métricas que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor: agrega pesos de terceros (krea2, moss, Qwen, Flux2, Qwen Image) cuya procedencia y licencias individuales no se detallan mas alla de la licencia Apache 2.0 del repositorio.
-- Ausencia total de documentacion sobre sesgos, alucinacion o limitaciones de los modelos de difusion incluidos.
-- El workflow esta preconfigurado con parametros fijos (50 pasos, CFG 3.5, 21:9, semilla concreta); cambiarlos puede alterar sustancialmente el resultado.
-- El repositorio pesa 39,9 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables.
-- No hay informacion sobre idiomas soportados por los text encoders ni sobre calidad multilingue de los prompts.
-- La licencia Apache 2.0 del repo no garantiza por si sola el uso comercial de cada peso incluido; conviene verificar las licencias de los modelos base antes de usarlo en produccion.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay evidencia de validacion por parte de la comunidad.
+- No es un modelo de lenguaje: no debe evaluarse como LLM ni usarse para tareas de texto, código o razonamiento.
+- La model card está redactada en chino y no documenta sesgos, datasets de entrenamiento ni evaluación de calidad.
+- No se especifican requisitos mínimos de VRAM ni GPU recomendadas, lo que dificulta planificar el despliegue.
+- El workflow viene con prompt y seed vacíos; el usuario debe rellenarlos antes de ejecutar.
+- El tamaño del repositorio (39.9 GB) implica tiempos de descarga y espacio en disco considerables.
+- La licencia Apache 2.0 cubre el repositorio, pero no se detallan las licencias individuales de los modelos base (MOSS, Krea2, Qwen3.5, Qwen3-VL, Flux2 VAE), que podrían tener restricciones adicionales para uso comercial.
+- No hay información sobre idiomas soportados ni sobre el comportamiento del pipeline con prompts en castellano.
+- Al tratarse de un workflow de difusión, existe riesgo de artefactos, sesgos visuales y contenido no deseado según el prompt; no se documentan mecanismos de seguridad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ifever/moss-krea2-workflow
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.

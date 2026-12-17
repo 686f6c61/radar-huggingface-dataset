@@ -2,96 +2,92 @@
 
 ## Resumen
 
-Vega 2.0 es una política de robótica basada en ACT (Action Chunking with Transformers) entrenada con la librería LeRobot 0.6.1 para controlar el brazo izquierdo de un robot ALOHA 2 en el simulador MuJoCo. El autor, Jakgal9, la desarrolló como proyecto de la asignatura de IA en robótica (UAM, 2026). La tarea consiste en un clasificador de formas: en cada episodio aparece un bloque aleatorio (círculo, cuadrado o rectángulo) en una posición aleatoria y el robot debe cogerlo e insertarlo en el orificio correspondiente, con una holgura de 3,5 mm entre pieza y orificio.
+Vega 2.0 es una política de imitación basada en ACT (Action Chunking with Transformers) para el control del brazo izquierdo de un robot ALOHA 2 en el simulador MuJoCo, entrenada con la librería LeRobot 0.6.1. El autor es Jakgal9 y corresponde a un proyecto de la asignatura de IA en robótica (UAM, 2026). Resuelve una tarea de clasificación de formas: en cada episodio aparece un bloque aleatorio (círculo, cuadrado o rectángulo) en una posición aleatoria y el robot debe agarrarlo e insertarlo en el orificio correspondiente, con una holgura de 3,5 mm entre pieza y orificio.
 
-El modelo es una política de imitación (imitation learning) que consume el estado del robot (7 valores: 6 articulaciones más pinza) y dos cámaras (frontal y de muñeca, 128×128) para predecir posiciones objetivo de las articulaciones en bloques de 100 acciones (action chunking). Cuenta con 51.670.663 parámetros y un repositorio de 0,2 GB en formato safetensors. Frente a su versión anterior (Luna 1.0), duplica aproximadamente los datos de entrenamiento (250 episodios frente a 150) y extiende el entrenamiento a 100.000 pasos (unas 20 épocas) frente a 40.000.
-
-Su relevancia radica en que demuestra un pipeline completo de entrenamiento de políticas robóticas en hardware de consumo (una RTX 5060 Laptop de 8 GB) con LeRobot, alcanzando un 60 % de éxito base y un 70 % con temporal ensembling (variante Lens), lo que lo convierte en un caso de estudio reproducible para aprendizaje por imitación en robótica manipulativa.
+El modelo tiene 51.670.663 parámetros y ocupa 0,2 GB en el repositorio. Se entrenó con 250 episodios (80.000 fotogramas a 30 fps) durante 100.000 pasos, con dos cámaras (frontal y de muñeca) a 128×128 y observaciones de estado y acción de 7 dimensiones (6 articulaciones más pinza). Es relevante como ejemplo reproducible de entrenamiento de políticas robóticas con LeRobot en hardware de consumo (una RTX 5060 Laptop de 8 GB), y como referencia de cómo el temporal ensembling mejora la tasa de éxito sin cambiar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers): ResNet18 (ImageNet) como backbone visual, d_model 512, 8 cabezas, FFN 3200, encoder de 4 capas, decoder de 1 capa, chunk de 100 acciones, CVAE con latente de 32 dimensiones y peso KL 10 |
+| Arquitectura | ACT (Action Chunking with Transformers) con CVAE; ResNet18 (ImageNet) como backbone visual, d_model 512, 8 cabezas, FFN 3200, encoder de 4 capas, decoder de 1 capa, chunk 100, latente CVAE de 32, KL 10 |
 | Parametros totales | 51.670.663 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (política de robótica; ventana de observación por paso, sin contexto textual) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (política de robótica; ventana de observación por paso y chunk de acción de 100) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no lingüístico) |
+| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería LeRobot) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Vega 2.0 implementa la arquitectura ACT por defecto de LeRobot: un encoder visual ResNet18 preentrenado en ImageNet procesa las imágenes de las cámaras frontal y de muñeca (128×128), que se combinan con el vector de estado de 7 dimensiones (6 articulaciones más pinza). El transformer tiene d_model 512, 8 cabezas de atención, FFN de 3200, 4 capas de encoder y 1 capa de decoder, y predice chunks de 100 acciones (posiciones objetivo de las articulaciones). Incorpora un CVAE con latente de 32 dimensiones y peso KL de 10 para modelar la multimodalidad de las demostraciones.
+La arquitectura es la ACT por defecto de LeRobot: un encoder visual ResNet18 preentrenado en ImageNet que procesa dos cámaras (frontal y de muñeca) a 128×128, un transformer con d_model 512, 8 cabezas de atención, FFN de 3200, encoder de 4 capas y decoder de 1 capa. El modelo predice chunks de 100 acciones (posiciones objetivo de las articulaciones) y usa una CVAE con latente de 32 dimensiones y peso KL de 10, lo que permite modelar la multimodalidad de las demostraciones. La entrada es `observation.state` (7 valores: 6 articulaciones más pinza) junto con las dos imágenes; las estadísticas de normalización se guardan en los ficheros de preprocesador y postprocesador.
 
-El entrenamiento se realizó con LeRobot 0.6.1 sobre 250 episodios (80.000 fotogramas a 30 fps), con 100.000 pasos de optimización, batch de 16 (aproximadamente 20 épocas), optimizador AdamW con learning rate de 1e-5 (también en el backbone), weight decay de 1e-4 y grad clip de 10. Todo el entrenamiento se ejecutó en una RTX 5060 Laptop de 8 GB. Respecto a Luna 1.0, esta versión amplía el dataset de 150 a 250 episodios y el entrenamiento de 40.000 a 100.000 pasos. La variante Lens no cambia los pesos: aplica temporal ensembling en inferencia con `temporal_ensemble_coeff = 0.01` y `n_action_steps = 1`.
+El entrenamiento se realizó con LeRobot 0.6.1 sobre 250 episodios (80.000 fotogramas a 30 fps), 100.000 pasos con batch 16 (aproximadamente 20 épocas), optimizador AdamW con lr 1e-5 (también en el backbone), weight decay 1e-4 y grad clip 10, en una RTX 5060 Laptop de 8 GB. Respecto a la versión anterior (Luna), se pasó de 150 a 250 episodios y de 40.000 a 100.000 pasos. La variante Lens no es un modelo distinto: usa los mismos pesos con temporal ensembling (`temporal_ensemble_coeff = 0.01`, `n_action_steps = 1`).
 
 ## Capacidades
 
-- Control robótico de manipulación: predice posiciones objetivo de las 6 articulaciones del brazo izquierdo de ALOHA 2 más la pinza.
-- Percepción visual multimodal: procesa simultáneamente cámara frontal y cámara de muñeca a 128×128.
-- Action chunking: genera secuencias de 100 acciones por inferencia, lo que reduce la frecuencia de replanificación.
-- Aprendizaje por imitación: reproduce políticas aprendidas de demostraciones teleoperadas, sin refuerzo explícito.
-- Clasificación de formas e inserción de precisión: resuelve la tarea de insertar un bloque en su orificio con 3,5 mm de holgura.
-- Temporal ensembling opcional (variante Lens): promedia predicciones solapadas para mejorar la estabilidad del movimiento.
-- No soporta tool calling, agentes, razonamiento textual ni capacidades multilingües: es un modelo exclusivamente de robótica.
+- Control robótico de manipulación: genera comandos de posición para 6 articulaciones más pinza en el brazo izquierdo de ALOHA 2.
+- Política de imitación entrenada por demostración (imitation learning) para una tarea concreta de inserción de formas con holgura de 3,5 mm.
+- Percepción visual fusionada: combina cámara frontal y cámara de muñeca a 128×128.
+- Predicción por chunks de 100 acciones, con soporte de temporal ensembling para mejorar la precisión de ejecución.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Benchmark de aprendizaje por imitación en robótica: usar Vega 2.0 como referencia reproducible para comparar algoritmos de imitation learning (ACT frente a difusión o VLA) en la tarea de inserción de formas con MuJoCo y ALOHA 2, gracias a sus métricas públicas de éxito por semilla.
-- Docencia y proyectos académicos: el modelo sirve como ejemplo completo de pipeline LeRobot (dataset, entrenamiento, evaluación y temporal ensembling) entrenable en una GPU de 8 GB, adecuado para asignaturas de IA en robótica.
-- Estudio de precisión en manipulación: la holgura de 3,5 mm permite analizar el error de posicionamiento de políticas ACT y calibrar la contribución del temporal ensembling (60 % frente a 70 % de éxito).
-- Base para fine-tuning en tareas de pick-and-place: los pesos ACT con backbone ResNet18 pueden reentrenarse con nuevos episodios para tareas de inserción o clasificación en entornos simulados similares.
-- Evaluación de robustez ante aleatoriedad de escena: el modelo está entrenado con posiciones y formas aleatorias, por lo que sirve para medir la generalización de políticas de imitación ante variaciones de posición y geometría del objeto.
-- Integración en pipelines de simulación MuJoCo: puede cargarse con `ACTPolicy.from_pretrained("Jakgal9/Vega-2.0")` dentro de bucles de evaluación automatizados para generar curvas de éxito por semilla.
+- Evaluación académica de políticas de imitación: el modelo sirve como referencia reproducible para comparar configuraciones de ACT en MuJoCo con ALOHA 2, ya que documenta hiperparámetros, datos y resultados por semilla.
+- Investigación en inserción de precisión: con una holgura de 3,5 mm, es un banco de pruebas para estudiar el efecto del temporal ensembling (60% a 70% de éxito) y del número de episodios de entrenamiento.
+- Desarrollo de pipelines con LeRobot: se carga directamente con `ACTPolicy.from_pretrained("Jakgal9/Vega-2.0")` y se integra en scripts de evaluación o en bucle de simulación MuJoCo.
+- Punto de partida para fine-tuning: al ser un checkpoint intermedio de la familia (Luna, Vega 2.0, Vega 2.5, Ikar 2.6, Polaris 3.0/3.5), permite continuar el entrenamiento con más datos o resolución superior.
+- Docencia y prototipado en robótica: reproducible en una GPU de consumo de 8 GB, útil para demostrar el ciclo completo de recogida de datos, entrenamiento y evaluación en simulación.
+- Estudio de sobreajuste y estabilidad: la familia incluye un ejemplo explícito de sobreajuste (Ikar 2.6), por lo que Vega 2.0 sirve como línea base para analizar curvas de entrenamiento y generalización entre semillas.
 
 ## Benchmarks y rendimiento
 
-| Configuración | Semilla 1000 | Semilla 2000 | Total |
-|---|---|---|---|
-| Vega 2.0 (base) | 20/30 | 16/30 | 36/60 (60 %) |
-| Vega 2.0 Lens (temporal ensembling) | 25/30 | 17/30 | 42/60 (70 %) |
+Tasa de éxito en la tarea de clasificación de formas (bloque insertado en el orificio correcto), 30 episodios por semilla:
 
-Criterio de éxito: bloque insertado en el orificio correcto. Evaluación sobre 30 episodios por semilla de aleatorización.
+| Configuracion | Semilla 1000 | Semilla 2000 | Total |
+|---|---|---|---|
+| Vega 2.0 (sin ensembling) | 20/30 | 16/30 | 36/60 (60%) |
+| Vega 2.0 con temporal ensembling (Lens) | 25/30 | 17/30 | 42/60 (70%) |
+
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,2 GB y el modelo tiene 51,7 M de parámetros, por lo que la inferencia cabe holgadamente en cualquier GPU consumer actual (estimación inferior a 1 GB en fp32, sin contar buffers de LeRobot).
-- GPU recomendadas para entrenamiento: RTX 5060 Laptop de 8 GB (hardware usado por el autor); para inferencia basta una GPU consumer básica o incluso CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos unos pocos GB de VRAM.
-- Opciones de despliegue: LeRobot 0.6.1 con `ACTPolicy.from_pretrained`; evaluación en MuJoCo con el entorno ALOHA 2; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de política).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio pesa 0,2 GB y el modelo tiene 51,7 M de parámetros, por lo que la inferencia cabe holgadamente en cualquier GPU de consumo; no se dispone de una medición exacta de VRAM.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el entrenamiento se realizó en una RTX 5060 Laptop de 8 GB.
+- Cabe en GPU de consumo: sí, en tarjetas de gama media y baja con suficiente memoria para el modelo y el renderizado de MuJoCo.
+- Opciones de despliegue: LeRobot 0.6.1 con `ACTPolicy.from_pretrained`; no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Éxito | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / chunk | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vega 2.0 | 51,7 M | Inserción de formas, ALOHA 2, MuJoCo | 60 % (70 % con Lens) | no disponible | Hugging Face (Jakgal9) |
-| Luna 1.0 | no disponible | Misma tarea, 150 episodios y 40.000 pasos | no disponible | no disponible | Hugging Face (Jakgal9/Luna-1.0) |
-| Vega 2.5 | no disponible | Mejor checkpoint del entrenamiento extendido de v2 | no disponible | no disponible | Hugging Face (Jakgal9/Vega-2.5) |
-| Polaris 3.0 | no disponible | Modelo final de la familia | no disponible | no disponible | Hugging Face (Jakgal9/Polaris-3.0) |
+| Vega 2.0 | 51,7 M | chunk 100 | 60% (70% con ensembling) | no disponible | Hugging Face (lerobot) |
+| Luna 1.0 | no disponible | no disponible | no disponible | no disponible | Hugging Face (lerobot) |
+| Vega 2.5 | no disponible | no disponible | no disponible | no disponible | Hugging Face (lerobot) |
+| Ikar 2.6 | no disponible | no disponible | no disponible (ejemplo de sobreajuste) | no disponible | Hugging Face (lerobot) |
+| Polaris 3.0 / 3.5 | no disponible | no disponible | no disponible | no disponible | Hugging Face (lerobot) |
 
-La comparativa se limita a la propia familia del autor, ya que no se dispone de datos de modelos externos comparables en la información proporcionada.
+Los modelos de la misma familia son las alternativas naturales; no se dispone de datos de benchmarks ni de especificaciones detalladas de los otros checkpoints en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Tarea muy acotada: solo resuelve la inserción de formas (círculo, cuadrado, rectángulo) en el entorno MuJoCo de ALOHA 2; no generaliza a otras tareas sin reentrenamiento.
-- Tasa de éxito moderada: un 60 % base y un 70 % con temporal ensembling implica que entre 3 y 4 de cada 10 episodios fallan; no es apto para producción sin mejora.
-- Entrenamiento limitado en datos: 250 episodios y 80.000 fotogramas a 30 fps; la variabilidad de escenas es reducida.
-- Resolución baja de entrada (128×128): puede limitar la precisión en tareas que requieran detalles finos.
-- Licencia no especificada: no hay información sobre permisos de uso comercial ni redistribución; debe consultarse con el autor antes de cualquier uso fuera de ámbito académico.
-- Proyecto académico (UAM, 2026): no hay garantía de mantenimiento, soporte ni actualizaciones.
-- Sin información sobre sesgos ni alucinación en el sentido habitual: al ser un modelo no lingüístico, estos riesgos no aplican, pero sí existe riesgo de fallos de política por sobreajuste (el propio autor documenta Ikar 2.6 como ejemplo de sobreajuste en la familia).
-- El temporal ensembling (Lens) no cambia los pesos, solo la estrategia de inferencia; requiere configurar `temporal_ensemble_coeff = 0.01` y `n_action_steps = 1`.
+- Tarea muy acotada: solo resuelve la inserción de un bloque aleatorio en su orificio correspondiente con el brazo izquierdo de ALOHA 2 en MuJoCo; no generaliza a otras tareas ni a robots reales sin validación adicional.
+- Tasa de éxito limitada: 60% sin ensembling y 70% con ensembling, insuficiente para aplicaciones de producción sin supervisión.
+- Entrenado únicamente en simulación (MuJoCo); el gap sim-to-real no está evaluado.
+- Resolución de entrada baja (128×128) y dos cámaras; el rendimiento puede degradarse con cambios de iluminación, texturas o posiciones fuera de la distribución de entrenamiento.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución.
+- Documentación en polaco y sin model card en castellano; parte de los detalles de entrenamiento y evaluación solo están en la tabla del README.
+- Sin datos de sesgos, alucinación o idiomas porque no es un modelo de lenguaje.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jakgal9/Vega-2.0
+- Hugging Face: https://huggingface.co/Jakgal9/Vega-2.0
 - Luna 1.0: https://huggingface.co/Jakgal9/Luna-1.0
-- Luna 1.0 Lens: https://huggingface.co/Jakgal9/Luna-1.0-Lens
-- Vega 2.0 Lens: https://huggingface.co/Jakgal9/Vega-2.0-Lens
 - Vega 2.5: https://huggingface.co/Jakgal9/Vega-2.5
-- Vega 2.5 Lens: https://huggingface.co/Jakgal9/Vega-2.5-Lens
 - Ikar 2.6: https://huggingface.co/Jakgal9/Ikar-2.6
 - Polaris 3.0: https://huggingface.co/Jakgal9/Polaris-3.0
+- Polaris 3.5: https://huggingface.co/Jakgal9/Polaris-3.5

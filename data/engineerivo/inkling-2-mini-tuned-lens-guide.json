@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "engineerivo/inkling-2-mini-tuned-lens-guide",
+  "slug": "engineerivo-inkling-2-mini-tuned-lens-guide",
+  "author": "engineerivo",
+  "url": "https://huggingface.co/engineerivo/inkling-2-mini-tuned-lens-guide",
+  "created_at": "2026-12-17T19:25:46.000Z",
+  "updated_at": "2026-12-17T19:26:03.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "mechanistic-interpretability",
+    "looped-transformer",
+    "tuned-lens",
+    "riemannian-optimization",
+    "stiefel-manifold",
+    "ai-safety",
+    "prompt-injection-defense",
+    "educational-guide",
+    "arxiv:2612.18501",
+    "arxiv:2605.00649",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:finetune:thinkingmachines/Inkling-2-Mini",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 34567191,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Write a PRD: Product Requirements Document Guide, …",
+      "url": "https://leanware.co/insights/how-to-write-a-product-requirements-document-prd",
+      "snippet": "Jul 27, 2026 · Learn how to write a Product Requirements Document step by step. Includes PRD structure, a worked example with …Read more"
+    },
+    {
+      "title": "IBM z17 (9175) Technical Guide",
+      "url": "https://www.redbooks.ibm.com/redbooks/pdfs/sg248579.pdf",
+      "snippet": "Note: Before using this information and the product it supports, read the information in “Notices” on page xiii. This edition applies to …Read more"
+    },
+    {
+      "title": "PRD vs MRD, BRD, Tech Spec, and User Stories: What’s the …",
+      "url": "https://clickhelp.com/clickhelp-technical-writing-blog/prd-vs-mrd-brd-tech-spec-and-user-stories-whats-the-difference/",
+      "snippet": "Jul 28, 2026 · Confused about PRD, MRD, BRD, Tech Spec, and User Stories? This guide clarifies what each document is, who …Read more"
+    }
+  ]
+}

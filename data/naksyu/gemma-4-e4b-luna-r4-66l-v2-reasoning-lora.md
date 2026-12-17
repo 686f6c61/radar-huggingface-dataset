@@ -2,104 +2,99 @@
 
 ## Resumen
 
-LUNA-R4-66L-v2-Reasoning-LoRA es un conjunto de adaptadores LoRA publicados por el usuario naksyu sobre el modelo base google/gemma-4-E4B-it. No se trata de un modelo completo, sino de un parche de pesos (adaptadores Core LoRA más módulos InklingMessageGate) que implementa una arquitectura de crecimiento recursivo por profundidad denominada LUNA-R4. La idea central es reutilizar el bloque central del transformer base varias veces (hasta tres pasadas) sin incrementar el coste de la caché KV, lo que permite escalar la profundidad efectiva de 42 a 66 capas (y potencialmente hasta 150) manteniendo fija la memoria de atención.
+`naksyu/Gemma-4-E4B-LUNA-R4-66L-v2-Reasoning-LoRA` es un conjunto de adaptadores LoRA publicados por el usuario naksyu sobre el modelo base congelado `google/gemma-4-E4B-it`. Implementa la arquitectura experimental LUNA Recursive Growth (`LUNA-R4`), que reorganiza las capas del transformer en tres bloques (prelude, core compartido con recurrencia por pasadas y coda) para escalar la profundidad efectiva de 42 a 66 capas sin incrementar el coste de la caché KV.
 
-El entrenamiento se realizó sobre el modelo base congelado y afecta únicamente a 64,83 millones de parámetros, con 1112 pasos y unos 26,3 millones de tokens supervisados del dataset stage2_70reasoning_30replay6gb. La pérdida de validación primaria final fue de 0,527546, y el autor documenta una mejora de profundidad (depth gain) de 0,01197 entre la primera y la tercera pasada.
+El adaptador entrena 64,83 millones de parametros (LoRA del core mas un modulo `InklingMessageGate` de preservacion de ancla) sobre un dataset de razonamiento y replay de 6 GB, con 1.112 pasos y 26,28 millones de tokens supervisados. La propuesta relevante es que la ganancia de profundidad se obtiene reutilizando estados KV compartidos entre pasadas, de modo que la inferencia a 66 capas no añade bytes de caché respecto a la configuracion de una sola pasada.
 
-Es relevante ahora porque propone una vía poco habitual para aumentar la capacidad de razonamiento de un modelo pequeño sin reentrenar el backbone ni multiplicar la caché KV: la recursión por bloques con transiciones que preservan el estado ancla. El repositorio ocupa 0,5 GB e incluye los pesos raíz copiados desde best/, junto con la configuración luna_config.json y los adaptadores luna_adapters.safetensors.
+Se trata de un artefacto de investigacion con cero descargas y sin licencia declarada, orientado a experimentacion con escalado por profundidad y recurrencia por bloques, no a despliegue directo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con recursión por bloques (LUNA-R4): prelude congelado (24 capas), núcleo compartido recursivo (12 capas x R pasadas) y coda congelada (6 capas) |
-| Parametros totales | No disponible (el modelo base es google/gemma-4-E4B-it; los adaptadores suman 64,83 M entrenables) |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible (entrenamiento con max_seq_len=3072) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Gemma-4 con modificacion LUNA-R4: prelude (L0-L23, 24 capas congeladas con KV independiente), core compartido (L24-L35, 12 capas x R pasadas con KV compartida), coda (L36-L41, 6 capas congeladas) |
+| Parametros totales | No disponible para el modelo completo; adaptadores entrenables: 64,83 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; `max_seq_len` de entrenamiento: 3072 tokens |
+| Tipos de cuantizacion | No disponible (se menciona exportacion a GGUF mediante fork de llama.cpp) |
+| Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (luna_adapters.safetensors) y configuración JSON (luna_config.json) |
+| Formato de pesos | `safetensors` para adaptadores (`luna_adapters.safetensors`); GGUF mediante fork de llama.cpp |
+| Modelo base | `google/gemma-4-E4B-it` (42 capas, `num_kv_shared_layers=18`) |
+| Tamano del repositorio | 0,5 GB |
+| Variante | `LUNA-R4`, 66L base / variable hasta 150L |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en tres tramos. El prelude (capas L0 a L23, 24 capas) permanece congelado y conserva atención con caché KV independiente, preservando el estado ancla h0 y poblando una DynamicCache estándar una sola vez. El núcleo compartido (L24 a L35, 12 capas) se ejecuta repetidamente en R pasadas reutilizando los mismos estados KV, por lo que no añade bytes adicionales a la caché, y aplica adaptadores Core LoRA de la forma W_r = W_shared + B_r A_r junto con transiciones Message + Gate de estilo Inkling que preservan el ancla. La coda (L36 a L41, 6 capas) es un bloque congelado de refinamiento de salida. Con R=3 la profundidad efectiva pasa de 42 a 66 capas.
+La arquitectura LUNA-R4 divide el modelo base en tres segmentos. El prelude (capas 0 a 23) permanece congelado y mantiene KV independientes, preservando el estado ancla `h_0` y poblando una `DynamicCache` estandar una sola vez. El core (capas 24 a 35, 12 capas) se ejecuta en R pasadas reutilizando los estados KV compartidos, con LoRA especifico por pasada (`W_r = W_shared + B_r A_r`) y transiciones `Message + Gate` de estilo Inkling que preservan el ancla. La coda (capas 36 a 41) es un bloque congelado de refinamiento de salida. Con R=2 se alcanzan 54 capas efectivas y con R=3, 66 capas, sin bytes adicionales de caché KV.
 
-El entrenamiento afectó solo a los 64,83 M de parámetros de los adaptadores (Core LoRA e InklingMessageGate), con 1112 pasos, 26 278 440 tokens supervisados y 210,83 minutos de cómputo sobre el dataset stage2_70reasoning_30replay6gb (24 000 ejemplos de entrenamiento, 400 de validación, longitud máxima de secuencia 3072). La pérdida de validación primaria bajó de 0,820682 en el paso 0 (identidad) a 0,527546 al final. La auditoría de regresión por dominios muestra mejoras notables en kodcode_r1 (de 1,03989 a 0,65757), openr1_math (de 0,72432 a 0,42598) y bespoke_stratos (de 0,76154 a 0,43407), con ligeros incrementos de pérdida en dominios de agente y persona. No se documentan fases de RLHF ni DPO.
+El entrenamiento cubre 1.112 pasos, 26.278.440 tokens supervisados y 210,83 minutos, sobre el dataset `stage2_70reasoning_30replay6gb` (24.000 ejemplos de entrenamiento, 400 de validacion, longitud maxima de secuencia 3.072). La mejor perdida primaria de validacion es 0,527546. La validacion por profundidad muestra que la perdida baja de 0,53914 en una pasada a 0,52717 en tres pasadas (ganancia de 0,01197), frente a una ganancia de solo 0,001651 en el paso 0, lo que indica que el adaptador aprende a aprovechar la recurrencia. La auditoria de regresion por dominio muestra mejoras notables en `bespoke_stratos` (-0,32747), `kodcode_r1` (-0,38232) y `openr1_math` (-0,29834), con ligeros incrementos de perdida en dominios como `agent_lime_v1` y `open_perfectblend`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con el modo de razonamiento reforzado por el dataset stage2_70reasoning.
-- Razonamiento matemático y resolución de problemas, con mejora de pérdida documentada en openr1_math.
-- Generación y comprensión de código, con mejora de pérdida documentada en kodcode_r1.
-- Rastreo de trazas de ingeniería de software (open_swe_traces) y flujos de agente (agent_lime_v1).
-- Metacognición y autorreflexión, con mejora de pérdida documentada en el dominio metacognition.
-- Escalado de profundidad en inferencia: el número de pasadas del núcleo compartido es configurable, lo que permite ajustar el coste computacional al presupuesto disponible.
-- Capacidades heredadas del modelo base google/gemma-4-E4B-it (no detalladas en la información disponible).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento reforzado mediante el adaptador de razonamiento (`Reasoning-LoRA`).
+- Escalado de profundidad en inferencia: el numero de pasadas R del core es configurable (hasta 150 capas efectivas segun la model card).
+- Reutilizacion de caché KV entre pasadas del core, lo que reduce el coste de memoria frente a un modelo denso de profundidad equivalente.
+- Capacidades heredadas de `google/gemma-4-E4B-it` (generacion, codigo, matematicas y soporte de instrucciones), no detalladas de forma independiente en la ficha.
+- Soporte de exportacion a GGUF mediante el fork de llama.cpp con arquitectura `luna-recursive`.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Razonamiento matemático asistido: el adaptador mejora la pérdida en el dominio openr1_math, por lo que resulta adecuado para pipelines de resolución de problemas paso a paso donde se prioriza la precisión del razonamiento sobre la latencia.
-- Generación de código en entornos de desarrollo: la mejora documentada en kodcode_r1 lo hace útil para asistentes de completado y revisión de código que operan sobre el modelo base Gemma-4-E4B-it.
-- Agentes autónomos con trazas largas: el dominio agent_lime_v1 mantiene pérdidas estables, y la reutilización de la caché KV permite gestionar conversaciones multi-turno sin crecimiento de memoria por pasada.
-- Investigación sobre escalado de profundidad: sirve como banco de pruebas para estudiar cómo afecta el número de pasadas del núcleo compartido a la calidad de la salida, con métricas de depth gain ya publicadas.
-- Análisis de trazas de ingeniería de software: el dominio open_swe_traces conserva su rendimiento, lo que permite usar el modelo para resumir y razonar sobre registros de ejecución de pipelines.
-- Experimentación con metacognición: la mejora en el dominio metacognition lo hace adecuado para tareas de autorreflexión y verificación de respuestas en entornos de investigación.
-- Ajuste fino posterior sobre dominios específicos: al ser un adaptador LoRA sobre un backbone congelado, se puede combinar con otros adaptadores o continuar el entrenamiento con datasets propios sin tocar el modelo base.
+- Investigacion en escalado por profundidad: permite comparar el rendimiento de un mismo modelo a 42, 54 y 66 capas efectivas sin reentrenar el modelo base, util para estudiar leyes de escalado en profundidad.
+- Experimentos de recurrencia por bloques: el core compartido con LoRA por pasada sirve como banco de pruebas para arquitecturas recurrentes con KV compartida frente a transformers densos.
+- Evaluacion de razonamiento matemático: los dominios `openr1_math` y `kodcode_r1` muestran reducciones de perdida de 0,298 y 0,382, por lo que el adaptador es adecuado para tareas de razonamiento y codigo en entornos de evaluacion controlados.
+- Prototipado de inferencia con memoria limitada: al no añadir bytes de caché KV al escalar pasadas, encaja en escenarios donde la ventana de contexto es el cuello de botella de memoria.
+- Pruebas de despliegue en llama.cpp: mediante el fork `luna-recursive` se pueden generar y ejecutar GGUF para validar la arquitectura en CPU o GPU consumer.
+- Auditoria de regresion por dominio: el desglose de perdidas por dominio (`agent_lime_v1`, `metacognition`, `persona_weighted`, `open_swe_traces`) sirve como plantilla para monitorizar olvido catastrofico al añadir etapas de entrenamiento.
+- Base para adaptadores de razonamiento sobre Gemma-4: al ser un LoRA sobre `gemma-4-E4B-it`, puede combinarse con otros adaptadores del mismo modelo base en pipelines experimentales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo proporciona pérdidas de validación por profundidad y por dominio:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos son perdidas de validacion internas:
 
-| Metrica | Pass 1 (42L) | Pass 2 (54L) | Pass 3 (66L) | Depth gain (p1 - final) |
+| Metrica | Pass 1 (42L) | Pass 2 (54L) | Pass 3 (66L) | Ganancia de profundidad |
 |---|---|---|---|---|
-| Pérdida validación, paso 0 (identidad) | 0,820682 | 0,818195 | 0,819031 | 0,001651 |
-| Pérdida validación, final | 0,53914 | 0,531601 | 0,52717 | 0,01197 |
+| Perdida de validacion, paso 0 (identidad) | 0,820682 | 0,818195 | 0,819031 | 0,001651 |
+| Perdida de validacion, final | 0,53914 | 0,531601 | 0,52717 | 0,01197 |
 
-| Dominio (Pass 3, 66L) | Stage 1 | Stage 2 | Delta (S2-S1) | Estado |
+| Dominio (auditoria Stage 1 vs Stage 2, Pass 3) | Stage 1 | Stage 2 | Delta (S2-S1) | Estado |
 |---|---|---|---|---|
-| agent_lime_v1 | 0,59678 | 0,62051 | +0,02373 | OK |
-| metacognition | 0,18439 | 0,09567 | -0,08872 | Mejorado |
-| open_perfectblend | 0,77762 | 0,80952 | +0,03190 | OK |
-| open_swe_traces | 0,50227 | 0,50704 | +0,00477 | OK |
-| persona_weighted | 0,83625 | 0,85683 | +0,02058 | OK |
-| bespoke_stratos | 0,76154 | 0,43407 | -0,32747 | Mejorado |
-| kodcode_r1 | 1,03989 | 0,65757 | -0,38232 | Mejorado |
-| openr1_math | 0,72432 | 0,42598 | -0,29834 | Mejorado |
+| `agent_lime_v1` | 0,59678 | 0,62051 | +0,02373 | OK |
+| `metacognition` | 0,18439 | 0,09567 | -0,08872 | Mejorado |
+| `open_perfectblend` | 0,77762 | 0,80952 | +0,03190 | OK |
+| `open_swe_traces` | 0,50227 | 0,50704 | +0,00477 | OK |
+| `persona_weighted` | 0,83625 | 0,85683 | +0,02058 | OK |
+| `bespoke_stratos` | 0,76154 | 0,43407 | -0,32747 | Mejorado |
+| `kodcode_r1` | 1,03989 | 0,65757 | -0,38232 | Mejorado |
+| `openr1_math` | 0,72432 | 0,42598 | -0,29834 | Mejorado |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio de adaptadores ocupa 0,5 GB, pero el modelo base google/gemma-4-E4B-it debe cargarse adicionalmente en bfloat16, por lo que el requisito real depende del tamaño del backbone.
-- GPU recomendadas: no disponibles. El código de ejemplo usa device_map='auto' y torch.bfloat16, lo que permite repartir el modelo entre varias GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; depende del tamaño del modelo base.
-- Opciones de despliegue: el autor solo documenta el uso con transformers mediante las clases LunaRecursiveConfig y LunaRecursiveGemma4 del paquete experiments.luna_recursive_e4b. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Cualitativamente, cada pasada adicional del núcleo compartido añade cómputo sin incrementar la caché KV, por lo que el coste crece con el número de pasadas configurado.
+- VRAM estimada: no disponible de forma explicita. El repositorio de adaptadores ocupa 0,5 GB; el modelo base `gemma-4-E4B-it` debe cargarse aparte en `bfloat16` con `device_map='auto'`.
+- El ejemplo de uso emplea `torch.bfloat16` y `device_map='auto'`, por lo que se recomienda GPU con al menos 16 GB de VRAM para el modelo base en precision completa; no hay cifras confirmadas en la informacion disponible.
+- GPU recomendadas: no disponible. Por el tamano del modelo base (E4B), es plausible su ejecucion en GPU consumer de gama alta (RTX 4090), aunque no se confirma en la ficha.
+- Opciones de despliegue: `transformers` con el codigo de `experiments.luna_recursive_e4b` (clases `LunaRecursiveConfig` y `LunaRecursiveGemma4`); GGUF mediante el fork de llama.cpp `10kseason/llama.cpp` con arquitectura `luna-recursive`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| naksyu/Gemma-4-E4B-LUNA-R4-66L-v2-Reasoning-LoRA | 64,83 M entrenables sobre Gemma-4-E4B-it | No disponible (entrenado a 3072) | LoRA con recursión por bloques | No disponible | Hugging Face, 0 descargas |
-| google/gemma-4-E4B-it (modelo base) | No disponible | No disponible | Transformer estándar | No disponible | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (adaptadores de recursión por profundidad sobre Gemma) en la documentación proporcionada.
+No disponible. No se han proporcionado datos de modelos comparables de la misma categoria (adaptadores LoRA con recurrencia por bloques sobre Gemma-4) ni metricas estandar que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, y fue creado el 5 de diciembre de 2026, por lo que no cuenta con validación externa de la comunidad.
-- No se especifica licencia, lo que impide confirmar si el uso comercial está permitido; además, hereda las restricciones del modelo base google/gemma-4-E4B-it, que deben verificarse por separado.
-- El código de uso hace referencia al paquete experiments.luna_recursive_e4b, que no forma parte del repositorio de Hugging Face según la información disponible; es necesario obtenerlo por otra vía.
-- La longitud de contexto real no está documentada; el entrenamiento se realizó con max_seq_len=3072, por lo que secuencias más largas no están validadas.
-- No hay datos de benchmarks estándar ni evaluaciones de alucinación, sesgos o seguridad.
-- La auditoría de dominios muestra incrementos de pérdida en agent_lime_v1 (+0,02373), open_perfectblend (+0,03190) y persona_weighted (+0,02058), lo que sugiere un posible deterioro en tareas de agente y de mezcla generalista.
-- El mecanismo de recursión por pasadas añade latencia proporcional al número de pasadas configurado, lo que puede ser problemático en producción con requisitos de baja latencia.
-- Al ser un adaptador, cualquier cambio en el modelo base (versión, tokenizador o configuración) puede romper la carga con strict=True.
+- Licencia no declarada: sin licencia explicita no se puede asumir uso comercial; ademas, el modelo base `google/gemma-4-E4B-it` impone sus propios terminos de uso.
+- Artefacto experimental: cero descargas y cero likes, sin pipeline declarado ni idiomas soportados; no esta validado para produccion.
+- Requiere codigo personalizado (`experiments.luna_recursive_e4b`) que no forma parte de `transformers` estandar; la carga no es directa con `AutoModel`.
+- La exportacion a GGUF depende de un fork no oficial de llama.cpp (`10kseason/llama.cpp`), lo que añade riesgo de mantenimiento y compatibilidad.
+- La longitud de contexto de entrenamiento es de 3.072 tokens; el contexto efectivo en inferencia no esta documentado.
+- La auditoria de dominios muestra incrementos de perdida en varios dominios (`agent_lime_v1`, `open_perfectblend`, `persona_weighted`), lo que sugiere cierto olvido o deriva respecto a la etapa anterior.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
+- Los pesos por defecto se copian de `best/`; `best/` y `latest/` estan archivados en el mismo repositorio, lo que puede generar ambiguedad sobre que checkpoint se carga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/naksyu/Gemma-4-E4B-LUNA-R4-66L-v2-Reasoning-LoRA
+- Repositorio Hugging Face: https://huggingface.co/naksyu/Gemma-4-E4B-LUNA-R4-66L-v2-Reasoning-LoRA
+- Checkpoint fusionado para exportacion GGUF: https://huggingface.co/naksyu/Gemma-4-E4B-LUNA-R4-66L-v2-Reasoning
+- Fork de llama.cpp con soporte `luna-recursive`: https://github.com/10kseason/llama.cpp
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.

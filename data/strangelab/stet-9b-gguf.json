@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/stet-9b-GGUF",
   "created_at": "2026-12-10T01:50:18.000Z",
-  "updated_at": "2026-12-13T20:08:24.000Z",
+  "updated_at": "2026-12-16T21:52:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -16,6 +16,7 @@
   "tags": [
     "gguf",
     "llama-cpp",
+    "ollama",
     "rewriting",
     "copyediting",
     "factual-editing",
@@ -35,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 984,
+  "downloads_30d": 1467,
   "trending_score": 0,
   "parameters": 40108032,
   "parameters_human": "40.1M",

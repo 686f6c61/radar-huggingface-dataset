@@ -43,7 +43,7 @@
     "he",
     "ru",
     "base_model:Qwen/Qwen3-8B",
-    "base_model:finetune:Qwen/Qwen3-8B",
+    "base_model:drafter:Qwen/Qwen3-8B",
     "license:apache-2.0",
     "region:us"
   ],

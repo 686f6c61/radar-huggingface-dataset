@@ -2,48 +2,48 @@
 
 ## Resumen
 
-ThoxAssist-0.8B-i1-GGUF es una coleccion de cuantizaciones GGUF del modelo ThoxAssist-0.8B, publicada por el usuario mradermacher en Hugging Face. El modelo base, desarrollado por Thox-ai, tiene aproximadamente 0,8 mil millones de parametros (481.182.000 segun los metadatos del Hub) y esta orientado a tareas de asistencia conversacional, segun se deduce de su nombre. Esta ficha describe la variante cuantizada, no el modelo original.
+ThoxAssist-0.8B-i1-GGUF es la version cuantizada en formato GGUF del modelo ThoxAssist-0.8B, un modelo de lenguaje de aproximadamente 752 millones de parametros desarrollado por Thox-ai y cuantizado por mradermacher. El modelo esta orientado a despliegue local y en el borde (edge/on-device), con soporte para llama.cpp y Ollama, y se distribuye bajo licencia Apache 2.0. La model card lo etiqueta como un fine-tune basado en Qwen3.5, entrenado mediante SFT para tareas conversacionales y de asistencia.
 
-La relevancia de esta publicacion radica en que ofrece versiones comprimidas del modelo en una amplia gama de niveles de cuantizacion (desde IQ1_S hasta Q6_K), lo que permite ejecutarlo en hardware de consumo muy limitado. Al tratarse de un modelo pequeno, es candidato a despliegue local en portatiles, CPUs y GPUs de gama baja mediante llama.cpp u Ollama.
+El modelo se presenta como una opcion "local-first" para entornos con recursos muy limitados: sus cuantizaciones van desde 0,4 GB (IQ1_S) hasta 0,7 GB (Q6_K), lo que permite ejecutarlo en hardware de consumo e incluso en dispositivos embebidos. La relevancia actual radica en la creciente demanda de asistentes ligeros que funcionen sin conexion y sin depender de APIs en la nube, especialmente en el ecosistema de herramientas que el autor asocia a su plataforma (thoxos, meshstack, thoxusb).
 
-La informacion disponible es escasa: la model card del repositorio solo contiene metadatos tecnicos sobre el proceso de cuantizacion (version 2 de quantize, conversion desde formato Hugging Face, uso de imatrix ponderada) y la lista de cuantizaciones generadas. No se publican datos de arquitectura, entrenamiento, licencia ni benchmarks en la informacion proporcionada.
+La informacion publica disponible es limitada: no se detallan la longitud de contexto, los datos de entrenamiento ni resultados de benchmarks, por lo que esta ficha refleja unicamente los datos verificables de la model card y los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 481.182.000 (segun metadatos del Hub) |
+| Arquitectura | Transformer (fine-tune de Qwen3.5, segun etiquetas de la model card); detalles no disponibles |
+| Parametros totales | 752.393.024 (~0,75B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, Q4_1, IQ3_XS, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors/HF) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas en variante i1/imatrix) |
+| Idiomas soportados | Ingles (etiqueta `language: en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (imatrix / i1); el modelo base esta en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base ThoxAssist-0.8B en la documentacion proporcionada. El unico dato tecnico relevante es que las cuantizaciones se generaron con la version 2 del proceso de quantize, con conversion desde formato Hugging Face (convert_type: hf) y cuantizacion de tensores de salida activada (output_tensor_quantised: 1). La model card indica que se trata de cuantizaciones "weighted/imatrix", es decir, generadas con una matriz de importancia (imatrix) ponderada, tecnica habitual en llama.cpp para mejorar la calidad de cuantizaciones de baja precision.
+La model card indica que se trata de un fine-tune de Qwen3.5 mediante SFT (supervised fine-tuning), orientado a uso conversacional y a despliegue local. No se especifican el numero de capas, la dimension del modelo, el mecanismo de atencion ni la longitud de contexto nativa. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+La innovacion tecnica destacable de esta publicacion no esta en el modelo en si, sino en el proceso de cuantizacion: mradermacher genera cuantizaciones ponderadas con imatrix (i1), que segun la propia documentacion del cuantizador suelen ofrecer mejor calidad que las cuantizaciones estaticas de tamano equivalente. Se incluye ademas el fichero imatrix (0,1 GB) para que terceros puedan generar sus propias cuantizaciones. Existe una version paralela con cuantizaciones estaticas en el repositorio ThoxAssist-0.8B-GGUF del mismo autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el nombre "Assist" sugiere un enfoque en asistencia, aunque no se documentan capacidades especificas.
-- Razonamiento, codigo, matematicas y vision: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible.
+- Generacion de texto conversacional en ingles, con ajuste especifico para tareas de asistencia (SFT).
+- Orientado a despliegue local y en el borde: compatible con llama.cpp y Ollama.
+- Etiquetado como "endpoints_compatible", lo que sugiere compatibilidad con APIs estilo OpenAI a traves de servidores GGUF.
+- Capacidad de ejecucion en dispositivos con recursos minimos gracias al rango de cuantizaciones (desde 0,4 GB).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidades multilingues: solo ingles segun la etiqueta de idioma; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatiles: con 0,8B de parametros y cuantizaciones como Q4_K_M o Q5_K_M, el modelo puede ejecutarse en CPU o en GPUs integradas para prototipos de asistencia offline sin dependencia de la nube.
-- Despliegue en dispositivos de borde (edge): las variantes IQ2 o IQ3 permiten ejecutar el modelo en dispositivos con poca RAM (moviles, Raspberry Pi, mini-PCs) para tareas de generacion de texto acotadas.
-- Experimentacion con cuantizacion: el repositorio ofrece 24 variantes de cuantizacion, lo que lo convierte en un banco de pruebas para comparar calidad frente a tamano en modelos pequenos.
-- Integracion en pipelines de llama.cpp u Ollama: al estar en formato GGUF, puede cargarse directamente en estas herramientas para aplicaciones de chat local o generacion de texto en scripts.
-- Educacion e investigacion: modelo de bajo coste computacional para estudiar el impacto de la cuantizacion en modelos de menos de 1B de parametros.
-- Filtrado o clasificacion de texto en local: si el modelo base tiene capacidades de comprension suficientes, podria usarse para tareas ligeras de etiquetado o resumen en entornos sin GPU.
+- Asistente conversacional embebido en aplicaciones de escritorio o moviles: con cuantizaciones Q4_K_M de 0,6 GB, el modelo cabe en memoria de dispositivos de gama media y puede gestionar conversaciones basicas sin conexion, lo que encaja con la etiqueta "on-device" y "local-first".
+- Integracion en dispositivos de borde (Raspberry Pi, mini-PC, sistemas embebidos): las cuantizaciones IQ3 o Q4 permiten inferencia en CPU con llama.cpp en entornos sin GPU, adecuado para asistentes de voz o domotica local.
+- Prototipado rapido de pipelines conversacionales: su compatibilidad con Ollama y endpoints estilo OpenAI permite sustituir modelos mayores durante el desarrollo de aplicaciones antes de escalar a modelos mas capaces.
+- Clasificacion y enrutado de consultas en sistemas multi-modelo: un modelo de 0,8B puede actuar como primera capa para decidir si una peticion requiere un modelo mayor, reduciendo coste y latencia.
+- Generacion de respuestas en entornos con requisitos de privacidad: al ejecutarse completamente en local, evita el envio de datos a servicios en la nube, util en contextos donde la confidencialidad es critica.
+- Educacion y experimentacion con cuantizaciones GGUF: el repositorio incluye 24 variantes de cuantizacion y el fichero imatrix, lo que lo convierte en un caso practico para estudiar el compromiso entre tamano, velocidad y calidad en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 0,8B en GGUF, las cuantizaciones Q4_K_M suelen ocupar del orden de 0,5-0,7 GB en disco y requieren una cantidad similar de RAM/VRAM; las variantes IQ2 o IQ3 pueden bajar de 0,5 GB. Estas cifras son estimaciones generales, no datos publicados en la ficha.
-- GPU recomendadas: no disponible. Por tamano, el modelo cabe en practicamente cualquier GPU moderna, incluidas GTX 1650, RTX 3060, RTX 4090, A100 o H100, aunque no hay datos oficiales de rendimiento.
-- Cabe en consumer GPU: si, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM libre, y tambien en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (por ejemplo, LM Studio). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que su uso requeriria conversion a otro formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 0,5 GB y 1 GB aproximadamente segun cuantizacion (0,4 GB para IQ1_S; 0,6 GB para Q4_K_M; 0,7 GB para Q6_K), mas el overhead del runtime y la cache KV.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU con 2 GB o mas de VRAM es suficiente (GTX 1050, RTX 3050, iGPU modernas). Tambien es viable en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo de los ultimos anos, e incluso en iGPU y CPUs con AVX2.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints OpenAI que carguen GGUF; tambien transformers para el modelo base en formato original.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo base, por lo que no es posible establecer una comparativa rigurosa. Como referencia de categoria (modelos de ~0,5-1B de parametros en GGUF), podrian considerarse alternativas como Qwen2.5-0.5B, Llama-3.2-1B o SmolLM2-360M, pero no hay informacion en la fuente que permita compararlas con ThoxAssist-0.8B.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| ThoxAssist-0.8B-i1-GGUF | ~0,75B | no disponible | Apache 2.0 | GGUF (i1) | Fine-tune de Qwen3.5, solo ingles, orientado a on-device |
+| Qwen3.5 (modelo base) | no disponible | no disponible | no disponible | transformers | Base del fine-tune; specs no disponibles en la informacion |
+| ThoxAssist-0.8B-GGUF (estatico) | ~0,75B | no disponible | Apache 2.0 | GGUF estatico | Misma familia, cuantizaciones sin imatrix |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ThoxAssist-0.8B (GGUF) | ~0,48B | no disponible | no disponible | Hugging Face |
-| Qwen2.5-0.5B | ~0,5B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| Llama-3.2-1B | ~1,2B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| SmolLM2-360M | ~0,36B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-
-Los datos de las alternativas no provienen de la informacion proporcionada y se incluyen solo como referencia de categoria; deben verificarse en sus fichas oficiales.
+No se dispone de datos suficientes para comparar rendimiento con alternativas de la misma categoria (por ejemplo, otros modelos de menos de 1B en GGUF), ya que no hay benchmarks publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. Al no documentarse el dataset de entrenamiento, no es posible evaluar sesgos.
-- Riesgo de alucinacion: previsiblemente alto en un modelo de 0,8B, aunque no hay evaluaciones publicadas.
-- Limitaciones de contexto o idioma: no disponible. No se indica la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia para uso comercial: la licencia no esta indicada en la informacion proporcionada; debe consultarse el repositorio del modelo base (Thox-ai/ThoxAssist-0.8B) antes de cualquier uso en produccion.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que es una publicacion reciente y sin validacion comunitaria. La model card no incluye informacion sobre calidad, evaluaciones ni uso previsto. Las cuantizaciones de muy baja precision (IQ1, IQ2) pueden degradar notablemente la calidad en modelos pequenos.
+- Sesgos conocidos: no documentados; al ser un modelo entrenado principalmente en ingles, es previsible un sesgo hacia contenido y contexto anglosajon.
+- Riesgo de alucinacion: no evaluado; en modelos de menos de 1B el riesgo de fabricacion de hechos es elevado, especialmente en tareas de conocimiento.
+- Limitaciones de contexto o idioma: solo se declara ingles; la longitud de contexto no esta documentada, lo que impide planificar usos con conversaciones largas o documentos extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base Qwen3.5, que no se detalla en la informacion disponible.
+- Caveats para produccion: la ausencia de benchmarks, de documentacion sobre datos de entrenamiento y de especificaciones de contexto hace que el modelo no sea adecuado para tareas criticas sin una evaluacion propia previa. Las cuantizaciones IQ1 e IQ2 estan marcadas por el propio cuantizador como de calidad muy baja ("for the desperate", "very low quality").
+- El repositorio ocupa 11,1 GB en total por incluir todas las variantes; para descargar una sola cuantizacion debe seleccionarse el fichero concreto.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/ThoxAssist-0.8B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/ThoxAssist-0.8B-i1-GGUF
 - Modelo base: https://huggingface.co/Thox-ai/ThoxAssist-0.8B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/ThoxAssist-0.8B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#ThoxAssist-0.8B-i1-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

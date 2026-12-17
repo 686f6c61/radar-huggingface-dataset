@@ -5,7 +5,7 @@
   "author": "nonsonpratico",
   "url": "https://huggingface.co/nonsonpratico/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-stratametal-OMK",
   "created_at": "2026-12-16T17:40:58.000Z",
-  "updated_at": "2026-12-16T17:41:05.000Z",
+  "updated_at": "2026-12-16T17:45:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 914,
   "trending_score": 0,
   "parameters": 20480395008,
   "parameters_human": "20.48B",

@@ -36,16 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Open models on SIE | Superlinked",
-      "url": "https://superlinked.com/models",
-      "snippet": "SIE, an open-source inference engine, serves 149 open models through one API. Compare each job’s models on public benchmarks and Serverless price."
-    },
-    {
-      "title": "SIE: Superlinked Inference Engine - GitHub",
-      "url": "https://github.com/superlinked/sie",
-      "snippet": "Open-source inference server and production cluster for all the models your agent needs. - superlinked/sie"
-    }
-  ]
+  "sources": []
 }

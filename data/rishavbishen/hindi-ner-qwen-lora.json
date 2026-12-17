@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RishavBishen/hindi-ner-qwen-lora",
+  "slug": "rishavbishen-hindi-ner-qwen-lora",
+  "author": "RishavBishen",
+  "url": "https://huggingface.co/RishavBishen/hindi-ner-qwen-lora",
+  "created_at": "2026-12-17T16:27:25.000Z",
+  "updated_at": "2026-12-17T16:27:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "named-entity-recognition",
+    "lora",
+    "hindi",
+    "text-generation",
+    "conversational",
+    "hi",
+    "dataset:RishavBishen/hindi-ner-naamapadam-cleaned",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 28773908,
+  "storage_human": "29 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

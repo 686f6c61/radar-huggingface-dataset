@@ -1,92 +1,82 @@
 # ray0rf1re/hyperNix.4-nano-v3-2-hf
 
 ## Resumen
+hyperNix.4-nano-v3-2-hf es un modelo de lenguaje de 3,48 millones de parámetros desarrollado por ray0rf1re, publicado en Hugging Face como un reempaquetado de los pesos de hyperNix.4-nano (3,48M de parámetros, arquitectura HyperNix0xV3) en el formato de la arquitectura HyperNix0xV3-2. No es un modelo entrenado por separado: la model card indica explícitamente que los cuatro bloques entrenados de V3 se recolocan como prelude, core y coda de V3-2, de modo que la función computada es la misma (los logits coinciden con los de V3 en torno a 2e-4 en fp32). Su relevancia es fundamentalmente de investigación: sirve como checkpoint real para validar la implementación de HyperNix0xV3-2 en Transformers.
 
-hyperNix.4-nano-v3-2-hf es un modelo de lenguaje conversacional de 3,48 millones de parámetros publicado por el usuario ray0rf1re en Hugging Face. No es un modelo entrenado de forma independiente: se trata de los pesos ya entrenados de hyperNix.4-nano (un modelo HyperNix0xV3) reordenados como un modelo HyperNix0xV3-2 para que la arquitectura `HyperNix0xV32ForCausalLM` disponga de un checkpoint real que cargar. Según el autor, sus logits coinciden con los del modelo V3 original con un margen de aproximadamente 2e-4 en precisión fp32.
+Se trata de un modelo experimental de tipo "small language model" entrenado desde cero, orientado a chat conversacional en inglés y publicado bajo licencia "other" debido a la mezcla de datasets con términos distintos. El contexto de entrenamiento es de 1664 tokens y no mantiene caché KV (recalcula la secuencia en cada paso). Está pensado para estudiar el diseño HyperNix0xV3 y el entrenamiento de modelos muy pequeños, no para uso en producción.
 
-El modelo pertenece a la familia experimental HyperNix0x, un proyecto de investigación centrado en el diseño de arquitecturas y en el entrenamiento de modelos de lenguaje extremadamente pequeños desde cero. Con solo 3,5 millones de parámetros y un contexto de entrenamiento de 1664 tokens, su utilidad es puramente de investigación y experimentación: estudiar el diseño HyperNix0xV3-2 y los procesos de entrenamiento de modelos minúsculos.
+## Especificaciones tecnicas
 
-Es relevante ahora únicamente en el ámbito de la investigación de arquitecturas, ya que demuestra cómo reutilizar los pesos de un diseño (V3) bajo otro (V3-2) manteniendo la equivalencia funcional. No está pensado para producción ni para tareas del mundo real: genera texto que parece fluido pero que con frecuencia es incorrecto o incoherente.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | HyperNix0xV3-2 (`HyperNix0xV32ForCausalLM`), derivada de HyperNix0xV3 |
-| Parámetros totales | 3.482.712 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | HyperNix0xV3-2 (variante de HyperNix0xV3 con prelude, core y coda) |
+| Parametros totales | 3.482.712 (≈3,48M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1664 tokens (entrenado); comportamiento más allá no probado |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | inglés (en) |
-| Licencia | other (derivada de varios datasets con términos distintos) |
-| Formato de pesos | safetensors |
-| Librería | transformers |
-| Modelo base | ray0rf1re/hyperNix.4-nano-hf |
-| Tokenizer | el de hyperNix.4-nano (plantilla de chat ChatML) |
-| Caché KV | no (recalcula la secuencia en cada paso) |
+| Licencia | other |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea la arquitectura HyperNix0xV3-2, una variante de HyperNix0xV3 que organiza los bloques en tres secciones: prelude, core y coda. En este checkpoint, los cuatro bloques entrenados de V3 se mapean en orden: `prelude.0` ← `blocks.0`, `core.0` y `core.1` ← `blocks.1` y `blocks.2` (con `n_loops=1`), y `coda.0` ← `blocks.3`. Los tensores añadidos por V3-2 respecto a V3 se inicializan para no alterar el cómputo: las compuertas de salto se mantienen abiertas (`skip.weight` = 0, `skip.bias` = 30, sigmoide ≈ 1) y la reinyección de bucle se desactiva (`inject_scale` = 0, `loop_embed` = 0, `inject_norm` = 1). Además, `tool_layer=False` y `layer_drop=0`.
 
-La arquitectura HyperNix0xV3-2 organiza el modelo en tres partes: un prelude, un core y un coda. En este checkpoint concreto, los cuatro bloques entrenados del modelo V3 se colocan en orden: `blocks.0` pasa a `prelude.0`, `blocks.1` y `blocks.2` a `core.0` y `core.1` (con `n_loops=1`), y `blocks.3` a `coda.0`. Los tensores que V3-2 añade y que V3 no tiene se configuran para que no alteren el resultado: la compuerta de salto de cada bloque queda abierta (`skip.weight` = 0, `skip.bias` = 30, de modo que la sigmoide da aproximadamente 1) y, con una sola pasada, la reinyección del bucle queda desactivada (`inject_scale` = 0, `loop_embed` = 0, `inject_norm` = 1). Además, `tool_layer=False` y `layer_drop=0`.
-
-Los datos de entrenamiento del modelo original (hyperNix.4-nano) incluyen fineweb-edu, AO3-2020, Stack v3, Nemotron-Pretraining-SFT-v1 y smoltalk2. No se especifica en la información disponible el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO; el autor solo indica que no hay entrenamiento de seguridad o alineación más allá de lo que aporte smoltalk2. Una particularidad técnica destacable es que el modelo no mantiene caché KV: cada paso de generación recalcula la secuencia completa, algo asumible a este tamaño. Además, los lotes no deben ir con padding, ya que los resúmenes por fragmentos agruparían el relleno.
+El modelo base es hyperNix.4-nano-hf, entrenado desde cero sobre una mezcla de datasets que incluye HuggingFaceFW/fineweb-edu, ray0rf1re/AO3-2020, HuggingFaceCode/stack-v3-train, nvidia/Nemotron-Pretraining-SFT-v1 y HuggingFaceTB/smoltalk2. La model card no detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO; sí indica que no se aplicó entrenamiento de seguridad o alineación más allá de lo presente en smoltalk2. Como innovación técnica destacable, el modelo no mantiene caché KV y recalcula la secuencia completa en cada paso de generación, lo cual es viable por su tamaño reducido.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés, con plantilla de chat ChatML.
-- Razonamiento y matemáticas: no fiables; el modelo produce texto verosímil pero frecuentemente incorrecto.
-- Generación de código: no fiable a este tamaño.
-- Tool calling / function calling: no soportado (`tool_layer=False`).
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingües: solo inglés.
-- Capacidades especiales: ninguna destacable; es un modelo de investigación de arquitectura.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto en inglés con plantilla de chat ChatML.
+- Conversación multi-turno básica (chat conversacional), con parada en `<|im_end|>` o `<|endoftext|>`.
+- Generación de código y texto técnico de forma limitada (el modelo escribe texto fluido pero frecuentemente incorrecto).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés.
+- No dispone de modo thinking, visión ni audio.
+- No soporta padding en lotes (los resúmenes por chunk agruparían el padding).
 
 ## Casos de uso
-
-- Estudio de la arquitectura HyperNix0xV3-2: el modelo sirve como checkpoint de referencia para cargar y depurar la implementación `HyperNix0xV32ForCausalLM` en Transformers, comparando sus logits con los del modelo V3 original.
-- Investigación sobre equivalencia de pesos: permite verificar experimentalmente cómo reordenar los bloques de un diseño V3 en un V3-2 mantiene la función con un margen de 2e-4 en fp32.
-- Docencia sobre entrenamiento de modelos minúsculos: útil para ilustrar el ciclo completo de entrenamiento desde cero con datasets como fineweb-edu o smoltalk2.
-- Pruebas de integración de nuevas arquitecturas en Transformers: sirve para validar la rama de desarrollo que añade soporte HyperNix0x antes de su publicación upstream.
-- Experimentos de generación sin caché KV: permite medir el coste de recalcular la secuencia en cada paso a pequeña escala y extrapolar conclusiones.
-- Pruebas de plantillas de chat y tokenizer: útil para validar el comportamiento de la plantilla ChatML y los tokens de parada `<|im_end|>` y `<|endoftext|>` en un entorno controlado.
+- Investigación de la arquitectura HyperNix0xV3-2: el checkpoint permite cargar y ejecutar la implementación de `HyperNix0xV32ForCausalLM` en Transformers para validar que los logits coinciden con los de V3 (≈2e-4 en fp32).
+- Estudio de entrenamiento de modelos desde cero: útil para analizar cómo se comporta un modelo de 3,48M de parámetros entrenado sobre fineweb-edu, AO3-2020, stack-v3, Nemotron-Pretraining-SFT-v1 y smoltalk2.
+- Experimentos de tokenización y plantillas de chat: permite probar la plantilla ChatML y el flujo de generación con `apply_chat_template` en un modelo pequeño y rápido de ejecutar.
+- Docencia y demostraciones: sirve para ilustrar en clase las limitaciones de los modelos de lenguaje de muy pequeño tamaño (texto fluido pero factualmente erróneo).
+- Pruebas de infraestructura de inferencia: al no usar caché KV y ser muy pequeño, es adecuado para validar pipelines de Transformers, scripts de generación y pruebas de integración continua.
+- Análisis de licencias y procedencia de datos: el modelo documenta la mezcla de datasets con términos distintos (CC BY-NC 4.0, ODC-By, NVIDIA Open Data License), lo que lo convierte en un caso de estudio para auditoría de licencias en modelos derivados.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (3,48 M de parámetros equivalen a unos 14 MB de pesos); el consumo real vendrá dominado por el runtime y las activaciones.
-- GPU recomendadas: cualquier GPU consumer moderna es sobrada; también funciona en CPU.
-- Cabe en cualquier GPU consumer y en CPU sin problema.
-- Opciones de despliegue: transformers (requiere la rama `add-hypernix0x-models` del repositorio de trail-b1az3r hasta que se publique upstream). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; al no usar caché KV, cada token generado implica recalcular la secuencia completa, lo que penaliza la latencia en secuencias largas aunque a este tamaño es asumible.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (3,48M de parámetros), por lo que cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: cualquier GPU consumer (RTX 4090, RTX 3060, etc.) o CPU; no requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en todas las gamas actuales.
+- Opciones de despliegue: Transformers (requiere instalar la rama `git+https://github.com/trail-b1az3r/transformers@add-hypernix0x-models` hasta que se publique el soporte upstream); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; la model card señala que recalcular la secuencia completa en cada paso es viable a este tamaño.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, el propio modelo se compara con hyperNix.4-nano (V3), del que deriva y con el que coincide en logits (≈2e-4 en fp32).
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (modelos de investigación de ~3,5 M de parámetros con arquitectura propia).
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| hyperNix.4-nano-v3-2-hf | 3,48M | 1664 | other | Reempaquetado de V3 en formato V3-2 |
+| hyperNix.4-nano-hf | 3,48M | 1664 | other | Modelo base en formato Transformers |
+| hyperNix.4-nano | 3,48M | 1664 | other | Pesos originales de V3 |
 
 ## Limitaciones y advertencias
-
-- Modelo exclusivamente de investigación y experimentación; no apto para producción.
-- Con 3,5 M de parámetros escribe texto que parece fluido pero con frecuencia es erróneo o incoherente; no es fiable para hechos, código ni aritmética.
-- Sin entrenamiento de seguridad ni alineación más allá de lo presente en smoltalk2; puede generar contenido maduro, sesgado u ofensivo.
-- Contexto entrenado a 1664 tokens; el comportamiento más allá no está probado.
+- Modelo de investigación y experimentación; la model card indica explícitamente que no es para producción.
+- Con 3,5M de parámetros genera texto que parece fluido pero con frecuencia es incorrecto o incoherente; no fiarse de hechos, código ni aritmética.
+- Sin entrenamiento de seguridad ni alineación más allá de smoltalk2; puede producir texto maduro, sesgado u ofensivo.
+- Contexto entrenado a 1664 tokens; el comportamiento por encima de esa longitud no está probado.
 - Solo inglés.
-- Sin caché KV: cada paso recalcula la secuencia completa.
-- Los lotes no deben llevar padding, ya que los resúmenes por fragmentos agruparían el relleno.
-- Licencia `other`: los pesos derivan de datasets con términos distintos. AO3-2020 es CC BY-NC 4.0 (solo uso no comercial); Stack v3 es ODC-By con licencias originales por archivo; Nemotron-Pretraining-SFT-v1 está bajo la NVIDIA Open Data License, con acceso restringido y datos sintéticos de Qwen y DeepSeek cuyos términos podrían aplicar; fineweb-edu y smoltalk2 se rigen por sus propias fichas. Es necesario revisar cada uno antes de reutilizar.
-- Requiere una rama no publicada de Transformers, lo que añade riesgo de incompatibilidad.
+- Licencia "other": los pesos derivan de datasets con términos distintos. AO3-2020 es CC BY-NC 4.0 (solo no comercial); Stack v3 es ODC-By con licencias originales por archivo; Nemotron-Pretraining-SFT-v1 está bajo NVIDIA Open Data License y es gated, e incluye datos sintéticos de modelos Qwen y DeepSeek cuyos términos pueden aplicar; fineweb-edu y smoltalk2 siguen sus propias fichas. Revisar cada término antes de reutilizar.
+- No mantiene caché KV y no admite padding en lotes.
+- Requiere una rama no publicada de Transformers para cargar la arquitectura HyperNix0xV3-2.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ray0rf1re/hyperNix.4-nano-v3-2-hf
-- Modelo base (V3): https://huggingface.co/ray0rf1re/hyperNix.4-nano
-- Versión Transformers del V3: https://huggingface.co/ray0rf1re/hyperNix.4-nano-hf
+- Hugging Face: https://huggingface.co/ray0rf1re/hyperNix.4-nano-v3-2-hf
+- Modelo base (Transformers): https://huggingface.co/ray0rf1re/hyperNix.4-nano-hf
+- Pesos originales V3: https://huggingface.co/ray0rf1re/hyperNix.4-nano
 - Rama de Transformers con soporte HyperNix0x: https://github.com/trail-b1az3r/transformers/tree/add-hypernix0x-models
 - Dataset AO3-2020: https://huggingface.co/datasets/ray0rf1re/AO3-2020
 - Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset Stack v3: https://huggingface.co/datasets/HuggingFaceCode/stack-v3-train
+- Dataset stack-v3-train: https://huggingface.co/datasets/HuggingFaceCode/stack-v3-train
 - Dataset Nemotron-Pretraining-SFT-v1: https://huggingface.co/datasets/nvidia/Nemotron-Pretraining-SFT-v1
 - Dataset smoltalk2: https://huggingface.co/datasets/HuggingFaceTB/smoltalk2

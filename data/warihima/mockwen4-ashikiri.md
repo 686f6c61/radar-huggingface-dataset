@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Mockwen4-ashikiri (足切) es un modelo de investigación publicado por el usuario WariHima en Hugging Face. No se trata de un modelo entrenado de forma convencional, sino de un experimento de arquitectura que combina módulos de memoria y mecanismos de atención de distintos modelos open source para construir un "mock" (prototipo funcional) orientado a anticipar las características que el autor espera ver en una futura generación de modelos Qwen. El repositorio incluye tanto el modelo resultante como definiciones de clases de variantes descartadas.
+Mockwen4-ashikiri (足切) es un modelo experimental de tipo "mock" publicado por el usuario WariHima en Hugging Face bajo licencia Apache 2.0. Su propósito declarado no es competir como modelo de producción, sino servir como banco de pruebas para estimar el rendimiento de arquitecturas LLM en tareas de cribado o filtrado (足切り, "ashikiri"), es decir, evaluar la viabilidad de combinar módulos de memoria y eficiencia sobre una base pequeña.
 
-El modelo efectivo del repositorio es una variante multimodal (VL) construida sobre openbmb/MiniCPM-V-4.7-1B, al que se le aplica una conversión a arquitectura MoE (mezcla de expertos) manteniendo el FFN original como shared expert y añadiendo dos expertos nuevos, junto con módulos adicionales: looped transformer, ngram embedding / engram memory, mobius, casual encoder-decoder (ced) y memT. El tamaño del repositorio es de 3,7 GB y los pesos están en formato safetensors.
+El modelo parte de una base MiniCPM-V-4.7-1B (según la model card, aunque el autor reconoce una discrepancia entre la versión subida y la convertida a MoE) y le añade componentes como looped transformer, ngram embed / engram memory, mobius, casual encoder decoder y memT. El repositorio ocupa 3,7 GB en formato safetensors, lo que sugiere pesos en precisión alta para un modelo de escala cercana a 1B de parámetros.
 
-La relevancia del proyecto es fundamentalmente metodológica: documenta un intento de añadir módulos de memoria y capacidades MoE a un modelo denso pequeño (1B) sin reentrenar desde cero, con resultados de evaluación que indican que las mejoras no se traducen en ganancias medibles en la tarea ELYZA. Es, por tanto, un artefacto de experimentación más que un modelo listo para producción.
+La relevancia actual es limitada: se trata de un experimento personal con 0 descargas y 0 likes en el momento de la consulta, sin benchmarks estándar publicados (solo una evaluación interna con Elyza Task juzgada por un modelo externo). Su interés es principalmente documental para quienes investigan la incorporación modular de mecanismos de memoria en modelos pequeños.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (conversión de MiniCPM-V-4.7-1B) con looped transformer, ngram embedding / engram memory, mobius, casual encoder-decoder y memT |
-| Parámetros totales | no disponible (modelo base de 1B; el repo ocupa 3,7 GB) |
-| Parámetros activos | no disponible (MoE con shared expert congelado + 2 expertos añadidos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | no disponible (evaluado en japonés con ELYZA) |
+| Arquitectura | Transformer con módulos añadidos (looped transformer, engram memory, mobius, casual encoder decoder, memT); variante MoE en algunas configuraciones |
+| Parámetros totales | No disponible (base MiniCPM-V-4.7-1B, ~1B; tamaño de repo 3,7 GB) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de openbmb/MiniCPM-V-4.7-1B y se convierte a MoE preservando el FFN original como shared expert (congelado durante el entrenamiento) y añadiendo dos expertos nuevos con router. Sobre esa base se incorporan varios módulos: un looped transformer inspirado en SenseNova-Loop-9B (aunque en esta evaluación el número de loops es 1, ya que no se realizó adaptación de loop), ngram embedding / engram memory inspirado en Qwen3.8-Flash-Next, mobius de Intern-S2-Mobius, casual encoder-decoder de DeepSeek-V4.1-Flash-1017 y memT de MemTensor/MemT-1.0-Nano. El autor indica que el módulo memT fue escrito por IA a partir de un paper.
+La model card describe un enfoque modular sobre una base MiniCPM-V-4.7-1B a la que se incorporan componentes experimentales: un looped transformer inspirado en SenseNova-Loop-9B, ngram embed / engram memory inspirado en Qwen3.8-Flash-Next, un módulo mobius inspirado en Intern-S2-Mobius, un casual encoder decoder inspirado en DeepSeek-V4.1-Flash-1017 y un módulo memT derivado de MemT-1.0-Nano. El autor indica que el módulo memT fue escrito por una IA (qwen4-max) a partir de un paper.
 
-El entrenamiento se realizó de forma simplificada: un checkpoint "know" entrenado sobre OmniAICreator/Japanese-Wikipedia-202506 y un checkpoint "sft" entrenado sobre el split self_chat_qwen3.nanochat_sft.chat_filtered.jsonl de tohoku-nlp/nanochat-jp-sft. El autor señala que los learning rates de router, expert, mhc, mobius, ced y ple se fijaron bajos para facilitar la incorporación posterior, y que router/expert/mhc se entrenaron por separado de mobius/ced/ple. No se documentan número de tokens, composición completa del dataset ni uso de RLHF/DPO.
+El entrenamiento se realizó de forma ligera: un checkpoint "know" ajustado sobre OmniAICreator/Japanese-Wikipedia-202506 y un checkpoint "sft" ajustado sobre el dataset self_chat_qwen3.nanochat_sft.chat_filtered.jsonl de tohoku-nlp/nanochat-jp-sft. El autor señala que el learning rate de router, expert, mhc, mobius, ced y ple se mantuvo bajo para facilitar el añadido posterior, y que router/expert/mhc se entrenaron por separado de mobius/ced/ple. En la variante MoE se convirtió el FFN original en shared expert congelado y se añadieron dos expertos adicionales para no alterar el balance.
+
+Las innovaciones destacadas por el autor incluyen: el uso de engram memory como mecanismo de memoria de gran capacidad con sesgo fuerte (que requiere normalización estática para su supresión), la incorporación de casual encoder decoder y mhc con impacto negativo bajo según su evaluación, y la posibilidad de aplicar MoE de forma posterior sobre modelos de 9B o 27B. El módulo photon (reducción de KV cache) estaba pendiente de añadir en el momento de la publicación.
 
 ## Capacidades
 
-- Generación de texto y conversación multimodal, heredadas del modelo base MiniCPM-V-4.7-1B.
-- Conversión a MoE con expertos añadidos sobre un shared expert congelado.
-- Módulo de memoria tipo engram (ngram embedding / ple) pensado para especialización de dominio (el autor menciona, por ejemplo, textos clásicos).
-- Módulo mobius orientado a memoria.
-- Casual encoder-decoder y mhc como componentes auxiliares de estabilidad.
+- Generación de texto en japonés (el entrenamiento y la evaluación se realizaron sobre datasets japoneses).
+- Razonamiento y conversación básica, evaluados mediante Elyza Task con un juez externo (inkling-2-mini-sq-10 de Strata).
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (evaluación únicamente en japonés).
-- Modo thinking: no disponible.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas soportados.
+- Capacidades especiales: el autor menciona que el modelo incorpora mecanismos de memoria (engram, memT) y que algunos módulos están orientados a la experimentación con arquitecturas eficientes, pero no se documentan capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigación sobre conversión de modelos densos a MoE: el repositorio sirve como referencia práctica de cómo añadir expertos a un FFN existente sin reentrenar desde cero, útil para grupos que experimenten con arquitecturas MoE de bajo coste.
-- Estudio de módulos de memoria (engram / ngram embedding): permite analizar empíricamente el comportamiento de un módulo de memoria de tipo lookup con norm estática sobre un modelo de 1B, tal como documenta el autor.
-- Reproducción de experimentos de arquitectura híbrida: los módulos looped transformer, mobius y ced pueden evaluarse de forma aislada para medir su impacto en estabilidad y calidad.
-- Evaluación comparativa en japonés: el autor publica resultados en la tarea ELYZA, lo que permite usar el modelo como punto de comparación en benchmarks japoneses de modelos pequeños.
-- Docencia y divulgación: el repositorio incluye definiciones de clases de variantes no usadas (Dense VL y MoE A), lo que lo convierte en material didáctico sobre diseño de arquitecturas LLM.
-- Prototipado de especialización de dominio mediante engram-ple: el autor sugiere que el módulo de memoria puede usarse como alternativa ligera a LoRA-SFT para dirigir el modelo hacia dominios concretos.
+- Investigación sobre arquitecturas modulares de memoria: el modelo sirve como banco de pruebas para medir el efecto de añadir engram memory, memT o mobius sobre una base pequeña, comparando checkpoints con y sin cada módulo.
+- Experimentación con conversión posterior a MoE: el autor documenta que es posible convertir el FFN en shared expert y añadir expertos, por lo que el modelo puede usarse como caso de estudio para validar pipelines de MoE posterior en modelos de ~1B.
+- Evaluación de técnicas de cribado (足切り): el propósito declarado del modelo es estimar el rendimiento de arquitecturas en tareas de filtrado, por lo que puede emplearse en experimentos de selección de respuestas o descarte de candidatos.
+- Estudio de normalización estática en memorias ngram: el modelo permite analizar cómo la normalización estática suprime el sesgo de engram memory y su impacto en la calidad de generación.
+- Reproducción de experimentos de bajo coste: al estar entrenado con datasets japoneses pequeños (Wikipedia y nanochat-jp-sft), puede servir para reproducir experimentos de ajuste ligero en entornos con recursos limitados.
+- Análisis de degradación por combinación de módulos: la evaluación del autor muestra que ciertas combinaciones (sft + engram) degradan la puntuación, por lo que el modelo es útil para estudiar interacciones negativas entre componentes.
 
 ## Benchmarks y rendimiento
 
-El autor evalúa con la tarea ELYZA (100 muestras, puntuación de juez de 1 a 5) usando strata inkling-2-mini-sq-10 como juez. Los resultados son:
+El autor publica una evaluación interna con Elyza Task (n=100, juzgada por inkling-2-mini-sq-10 de Strata, escala 1-5):
 
-| Configuración | n | Media (1-5) | Distribución 1/2/3/4/5 |
+| Configuración | n | Media (1-5) | Distribución (1/2/3/4/5) |
 |---|---|---|---|
-| base | 100 | 2,19 | 37 / 29 / 20 / 6 / 8 |
-| base + model1 (know) | 100 | 2,19 | 40 / 26 / 19 / 5 / 10 |
-| base + model2 (sft) | 100 | 2,17 | 39 / 24 / 25 / 5 / 7 |
-| base + model1 + model2 | 100 | 2,12 | 40 / 29 / 18 / 5 / 8 |
+| base | 100 | 2,19 | 37/29/20/6/8 |
+| base + model1 (ckpt_know) | 100 | 2,19 | 40/26/19/5/10 |
+| base + model2 (ckpt_sft) | 100 | 2,17 | 39/24/25/5/7 |
+| base + model1 + model2 | 100 | 2,12 | 40/29/18/5/8 |
 
-Conclusiones del autor: el modelo SFT se degrada ligeramente; el módulo engram, atenuado con norm fija, no cambia los resultados; la combinación SFT + engram degrada de forma apreciable; mhc, mobius y ced no tienen impacto significativo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor concluye que el modelo SFT degrada ligeramente la puntuación, que el engram con normalización fija apenas cambia el resultado, que la combinación sft + engram degrada más, y que mhc, mobius y ced no tienen impacto apreciable. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio ocupa 3,7 GB en safetensors, por lo que en fp16 el modelo base de 1B requeriría del orden de 2-3 GB más los módulos adicionales.
-- GPU recomendadas: no disponible; por tamaño, cabría en GPUs de consumo como RTX 3060/4060/4090.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del modelo base (1B) y el peso del repo (3,7 GB), aunque no hay confirmación oficial.
-- Opciones de despliegue: no disponible. Al ser una arquitectura modificada con módulos personalizados, es probable que requiera código específico del repositorio y no funcione directamente en vLLM, llama.cpp u Ollama sin adaptación.
+- VRAM estimada para inferencia: no disponible de forma explícita; con un tamaño de repo de 3,7 GB en safetensors, la inferencia en precisión completa requeriría aproximadamente 4-6 GB de VRAM, y en cuantización de 4 bits podría reducirse a ~1-2 GB (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probable en GPUs con 8 GB o más si se cuantiza, pero no confirmado.
+- Opciones de despliegue: no disponible (no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI).
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mockwen4-ashikiri | ~1B (base) + módulos | no disponible | MoE experimental con memoria | Apache 2.0 | Hugging Face |
-| openbmb/MiniCPM-V-4.7-1B | 1B | no disponible | Multimodal denso | no disponible en la información | Hugging Face |
-| Qwen/Qwen3.5-0.8B | 0,8B | no disponible | Denso | no disponible en la información | Hugging Face |
-| inclusionAI/Ling-3.0-tiny | no disponible | no disponible | Denso (base del prototipo MoE A) | no disponible en la información | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mockwen4-ashikiri | ~1B (base MiniCPM-V-4.7-1B) | No disponible | Apache 2.0 | Hugging Face (0 descargas) |
+| Qwen3.5-0.8B | ~0,8B | No disponible | No disponible | Hugging Face (referencia citada por el autor) |
+| MiniCPM-V-4.7-1B | ~1B | No disponible | No disponible | Hugging Face (base del modelo) |
+| Ling-3.0-tiny | No disponible | No disponible | No disponible | Hugging Face (referencia citada por el autor) |
 
-La comparación directa de rendimiento no es posible porque los benchmarks publicados del modelo se limitan a ELYZA y no se aportan resultados de los modelos de referencia en la misma evaluación.
+La comparativa es limitada porque no se dispone de datos de rendimiento de los modelos de referencia en la información proporcionada. El autor cita Qwen3.5-0.8B, MiniCPM-V-4.7-1B y Ling-3.0-tiny como bases o referencias, pero no publica comparaciones cuantitativas entre ellos y Mockwen4.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor lo describe explícitamente como un "mock" experimental, no como un modelo listo para producción.
-- Rendimiento plano o degradado: en ELYZA, las variantes entrenadas no superan al modelo base (2,19 frente a 2,12-2,19), y la combinación SFT + engram empeora el resultado.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo de 1B, la tasa de alucinación esperable es alta.
+- Modelo experimental sin uso en producción: 0 descargas y 0 likes, sin pipeline declarado ni idiomas soportados.
+- El autor reconoce una discrepancia entre la versión subida y la versión convertida a MoE ("el contenido subido parece ser distinto del convertido a MoE").
+- La evaluación interna muestra puntuaciones bajas (media ~2,1-2,2 sobre 5) y degradación al aplicar SFT y engram combinados.
+- Riesgo de alucinación: no evaluado; el autor advierte que el engram memory puede facilitar el benchmark maximization y la fuga de datasets, por lo que requiere auditoría estricta.
 - Sesgos conocidos: no documentados.
-- Limitaciones de idioma: la única evaluación publicada es en japonés; no hay datos sobre otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los módulos de los que deriva pueden tener condiciones propias que el autor no detalla.
-- Arquitectura no estándar: los módulos personalizados (engram, mobius, ced, memT) probablemente impiden el uso con toolchains estándar sin código adaptado.
-- La model card incluye una sección final de opinión personal del autor ajena al contenido técnico, que no debe interpretarse como información sobre el modelo.
-- El módulo engram, según el propio autor, es propenso a sobreajuste y a filtrar datos de benchmark, por lo que sus resultados deben auditarse con cautela.
+- Limitaciones de contexto e idioma: no documentadas; el entrenamiento es en japonés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo es un experimento sin garantías de calidad.
+- La model card incluye una sección final de opiniones personales del autor ("ヒス怪文") sin relación técnica con el modelo, que debe ignorarse para fines de evaluación.
+- El módulo photon (reducción de KV cache) no estaba incluido en el momento de la publicación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WariHima/Mockwen4-ashikiri
-- Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
-- Referencia Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Ling-3.0-tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- SenseNova-Loop-9B: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- MemT-1.0-Nano: https://huggingface.co/MemTensor/MemT-1.0-Nano
-- DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Intern-S2-Mobius: https://huggingface.co/internlm/Intern-S2-Mobius
+- Hugging Face: https://huggingface.co/WariHima/Mockwen4-ashikiri
+- Base citada: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
+- Referencia: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Referencia: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- v1: https://huggingface.co/sensenova/SenseNova-Loop-9B
+- v1: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- v1: https://huggingface.co/MemTensor/MemT-1.0-Nano
+- v2: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- v2: https://huggingface.co/internlm/Intern-S2-Mobius
+- Paper photon: https://aclanthology.org/2026.acl-long.1778/

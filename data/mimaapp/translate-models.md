@@ -2,50 +2,50 @@
 
 ## Resumen
 
-`mimaapp/translate-models` no es un modelo entrenado por su autor, sino un espejo de los pesos que descarga la aplicación Android Translate (`com.mimaapp.translate`), un traductor de voz offline pensado para dos personas que comparten un mismo teléfono. El repositorio contiene dos artefactos en formato ggml: un conversor cuantizado a q8_0 del modelo de reconocimiento de voz NVIDIA Parakeet TDT 0.6B v3 y un conversor del detector de actividad de voz Silero VAD v5.1.2. El objetivo del espejo es que la app no dependa de repositorios de terceros para funcionar.
+`mimaapp/translate-models` no es un modelo único, sino un repositorio espejo que agrupa los artefactos de inferencia en dispositivo (on-device) que utiliza la aplicación Android Translate (`com.mimaapp.translate`), un traductor de voz offline para dos personas que comparten un mismo teléfono. El paquete reúne tres componentes diferenciados: un modelo de reconocimiento de voz Parakeet TDT 0.6B v3 de NVIDIA cuantizado a q8_0 en formato ggml, un detector de actividad de voz Silero VAD v5.1.2 y un extractor de embeddings de hablante ReDimNet2 B3 exportado a ONNX.
 
-La relevancia de la ficha está en que agrupa dos componentes de un pipeline de voz on-device: el VAD segmenta el audio y el modelo Parakeet transcribe. La traducción como tal no la realiza ninguno de los dos ficheros incluidos; la etiqueta `translation` del pipeline describe el propósito de la aplicación que los consume, no una capacidad del modelo de ASR.
+El propósito del repositorio es la autosuficiencia de la aplicación: los pesos se alojan aquí para que el cliente Android no dependa de repositorios de terceros. Los ficheros ggml son copias idénticas byte a byte de los originales de `ggml-org`, mientras que el ONNX de ReDimNet2 es una exportación propia de los pesos originales de Palabra.ai sin modificar. El conjunto ocupa aproximadamente 0,7 GB y cada componente conserva su licencia original (CC-BY-4.0, MIT y MIT respectivamente).
 
-El repositorio ocupa 0,7 GB y no registra descargas ni likes en el momento de la consulta. La licencia declarada a nivel de repositorio es CC-BY-4.0, aunque cada fichero conserva su licencia original (CC-BY-4.0 para Parakeet, MIT para Silero VAD).
+Es relevante para desarrolladores que necesiten una cadena completa de traducción de voz sin conexión en dispositivos móviles: reconocimiento de voz, segmentación por VAD y diarización de dos hablantes, todo ejecutable localmente sin enviar audio a servidores externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet TDT (transducer con decoder de predicción TDT) para ASR; Silero VAD v5.1.2 para detección de actividad de voz. Detalles internos de capas y atención: no disponible |
-| Parametros totales | 0,6 B en el modelo ASR (Parakeet TDT 0.6B v3); Silero VAD: no disponible |
+| Arquitectura | Conjunto de tres modelos: Parakeet TDT (transducer ASR), Silero VAD (detección de actividad de voz) y ReDimNet2 B3 (red de embeddings de hablante) |
+| Parametros totales | 0,6B en Parakeet TDT 0.6B v3; no disponible para Silero VAD y ReDimNet2 B3 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | q8_0 (8 bits) para Parakeet; Silero VAD sin cuantización declarada |
-| Idiomas soportados | Multilingüe (etiqueta `multilingual`); lista concreta de idiomas: no disponible |
-| Licencia | Repositorio: CC-BY-4.0. Parakeet: CC-BY-4.0. Silero VAD: MIT |
-| Formato de pesos | ggml (`.bin`): `ggml-parakeet-tdt-0.6b-v3-q8_0.bin` y `ggml-silero-v5.1.2.bin` |
+| Tipos de cuantizacion | q8_0 (para Parakeet en ggml); no disponible para los otros dos |
+| Idiomas soportados | Multilingüe (según metadatos); lista concreta de idiomas no disponible |
+| Licencia | CC-BY-4.0 (Parakeet), MIT (Silero VAD), MIT (ReDimNet2) |
+| Formato de pesos | ggml (`.bin`) para Parakeet y Silero VAD; ONNX para ReDimNet2 |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es Parakeet TDT 0.6B v3 de NVIDIA, un modelo de reconocimiento automático del habla basado en arquitectura transducer con decodificación TDT (token-and-duration transducer), que predice conjuntamente tokens y duraciones para acelerar la decodificación. El fichero alojado aquí es una conversión a formato ggml y una cuantización q8_0 realizada por ggml-org, sin cambios adicionales según la model card. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste por RLHF o DPO.
+El componente principal es Parakeet TDT 0.6B v3 de NVIDIA, un modelo de reconocimiento de voz basado en arquitectura transducer (Token-and-Duration Transducer, TDT), con 600 millones de parámetros. En este repositorio aparece convertido a formato ggml y cuantizado a q8_0 por `ggml-org`, sin cambios posteriores según la model card. No se documentan en la información disponible los detalles del entrenamiento original (número de tokens, composición del dataset, uso de RLHF o técnicas de aumento de datos).
 
-El segundo componente es Silero VAD v5.1.2, un detector de actividad de voz ligero convertido también a ggml por ggml-org. Su función en el pipeline es segmentar el audio de entrada antes de pasarlo al ASR, evitando transcribir silencios y reduciendo cómputo. No se dispone de detalles de entrenamiento de ninguno de los dos modelos en la información proporcionada.
+Los otros dos componentes cumplen funciones auxiliares en el pipeline: Silero VAD v5.1.2 detecta segmentos con voz para evitar procesar silencio y reducir cómputo, y ReDimNet2 B3 recibe la forma de onda bruta a 16 kHz y produce un embedding de hablante que la aplicación usa para distinguir entre las dos personas que comparten el teléfono. ReDimNet2 es una exportación a ONNX de los pesos originales de Palabra.ai, sin modificación de pesos.
 
 ## Capacidades
 
-- Reconocimiento de voz (ASR) multilingüe mediante Parakeet TDT 0.6B v3.
-- Detección de actividad de voz (VAD) para segmentar audio y filtrar silencios con Silero VAD v5.1.2.
-- Ejecución on-device: los ficheros están pensados para inferencia local en Android mediante whisper.cpp/ggml, sin envío de audio a servidores.
-- Integración en un flujo de traducción de voz en la app Translate, aunque la traducción textual no la realiza ninguno de los dos modelos incluidos.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades de visión o audio generativo: no disponible.
-- Modo thinking: no disponible.
+- Reconocimiento automático de voz (ASR) multilingüe mediante Parakeet TDT 0.6B v3, en formato ggml cuantizado q8_0.
+- Detección de actividad de voz (VAD) con Silero VAD v5.1.2 para segmentar audio y filtrar silencios.
+- Extracción de embeddings de hablante con ReDimNet2 B3 a partir de audio bruto a 16 kHz, orientada a diarización de dos hablantes.
+- Ejecución completamente offline en dispositivo, sin envío de audio a servidores externos.
+- Integración con el ecosistema `whisper.cpp` / ggml para los ficheros `.bin`.
+- Traducción de voz en el contexto de la aplicación Android Translate (el repositorio aloja los modelos de reconocimiento y diarización; la model card no detalla el componente de traducción textual).
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Traducción de conversaciones presenciales sin conexión: la app combina el VAD para detectar turnos de habla y Parakeet para transcribir cada intervención, de modo que dos personas pueden hablar por turnos en un mismo dispositivo sin enviar audio a la nube.
-- Aplicaciones de accesibilidad para personas con dificultades auditivas: el pipeline VAD + ASR puede generar subtítulos en tiempo real en local, con la ventaja de que el audio no sale del teléfono.
-- Dictado offline en dispositivos móviles: el modelo ASR cuantizado a q8_0 permite transcribir notas de voz sin conexión, adecuado para entornos con conectividad limitada o requisitos de privacidad.
-- Preprocesado de audio para pipelines de voz: Silero VAD puede usarse de forma independiente para recortar silencios y segmentar grabaciones largas antes de pasarlas a otro motor de ASR o de traducción.
-- Prototipado de asistentes de voz locales: los ficheros ggml se integran en proyectos basados en whisper.cpp/ggml para construir asistentes que funcionan íntegramente en el dispositivo.
-- Investigación en ASR multilingüe de bajo coste: el modelo de 0,6 B parámetros en q8_0 sirve como referencia para evaluar calidad de transcripción en hardware de gama media frente a modelos mayores.
+- Traducción de voz offline en Android: la aplicación Translate integra Parakeet TDT para transcribir el habla de cada interlocutor en el dispositivo y Silero VAD para segmentar las intervenciones, sin conexión a red y sin enviar audio fuera del teléfono.
+- Diarización de dos hablantes en un único dispositivo: ReDimNet2 B3 genera embeddings de hablante a partir de la forma de onda a 16 kHz, permitiendo que la aplicación asocie cada segmento transcrito a una de las dos personas que comparten el teléfono.
+- Aplicaciones de accesibilidad para personas con discapacidad auditiva: transcripción en tiempo real de conversaciones presenciales en el propio móvil, aprovechando que todo el pipeline es local y no depende de servicios en la nube.
+- Herramientas de campo sin conectividad: escenarios como viajes, zonas rurales o entornos con conectividad intermitente donde se requiere transcripción y traducción de voz sin acceso a internet.
+- Prototipado de pipelines ASR + VAD + diarización con `whisper.cpp`/ggml: los ficheros `.bin` son compatibles con el ecosistema ggml, lo que permite reutilizarlos en aplicaciones de escritorio o embebidas que ya usan esa pila.
+- Investigación sobre modelos compactos en dispositivo: el conjunto sirve como referencia reproducible (con checksums SHA-256 publicados) para evaluar ASR de 0,6B parámetros cuantizado a q8_0 en hardware móvil.
+- Integración en aplicaciones de notas de voz con separación de interlocutores: combinar VAD, ASR y embeddings de hablante para transcribir reuniones o entrevistas de dos personas y etiquetar quién habla en cada turno.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 0,6 B parámetros en q8_0, el peso del modelo ASR ronda los 0,6 GB; el repositorio completo ocupa 0,7 GB, por lo que la huella de memoria es compatible con dispositivos móviles de gama media.
-- GPU recomendadas: no disponible. El formato ggml está orientado a CPU y a aceleración móvil; no se documentan requisitos de GPU de escritorio.
-- Cabe en GPU consumer: previsiblemente sí por tamaño, pero no hay datos oficiales de compatibilidad ni de rendimiento en GPU.
-- Opciones de despliegue: whisper.cpp y el ecosistema ggml, que es el formato nativo de los ficheros. No se indica soporte para vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio completo ocupa aproximadamente 0,7 GB, por lo que el conjunto de pesos cabe holgadamente en memoria de un dispositivo móvil moderno; el desglose por componente no se detalla en la model card.
+- GPU recomendadas: no disponible. El destino declarado es un teléfono Android, con ejecución en CPU/GPU/NPU del dispositivo; no se especifican modelos de GPU de servidor.
+- Cabe en GPU de consumo: sí, por tamaño (0,7 GB de pesos totales), aunque no se documentan requisitos concretos ni pruebas en GPUs de consumo como RTX 4090.
+- Opciones de despliegue: `whisper.cpp` / ggml para los ficheros `.bin` (Parakeet y Silero VAD), y runtime ONNX para `redimnet2-b3.onnx`. No se mencionan vLLM, Ollama ni TGI, que no son aplicables a este tipo de artefactos.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mimaapp/translate-models (Parakeet TDT 0.6B v3 q8_0 + Silero VAD) | 0,6 B (ASR) | No disponible | CC-BY-4.0 / MIT | ggml | Espejo de pesos para app Android offline |
-| nvidia/parakeet-tdt-0.6b-v3 | 0,6 B | No disponible | CC-BY-4.0 | safetensors (original) | Modelo original de NVIDIA; el espejo es una conversión q8_0 |
-| OpenAI Whisper (familia) | 39 M – 1,55 B según variante | 30 s de audio por ventana | MIT | múltiples (incl. ggml) | Alternativa ASR ampliamente usada en whisper.cpp; comparación de rendimiento no disponible en la información |
+| mimaapp/translate-models (conjunto) | 0,6B (Parakeet) + VAD + ReDimNet2 B3 | No disponible | No disponible | CC-BY-4.0 + MIT + MIT | Hugging Face (espejo) |
+| nvidia/parakeet-tdt-0.6b-v3 | 0,6B | No disponible | No disponible en la información proporcionada | CC-BY-4.0 | Hugging Face |
+| ggml-org/parakeet-GGUF | 0,6B (q8_0) | No disponible | No disponible en la información proporcionada | CC-BY-4.0 | Hugging Face |
+| Silero VAD v5.1.2 | No disponible | No disponible | No disponible en la información proporcionada | MIT | GitHub / Hugging Face |
+| PalabraAI/redimnet2 (B3) | No disponible | No disponible | No disponible en la información proporcionada | MIT | GitHub |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estas opciones.
+La diferencia clave de `mimaapp/translate-models` frente a los originales es que empaqueta en un único repositorio los tres artefactos necesarios para el pipeline de la aplicación Android, con checksums publicados y una exportación ONNX propia de ReDimNet2. Los modelos subyacentes son idénticos a los originales en pesos.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo de traducción: la etiqueta `translation` refleja el uso en la app, pero los ficheros son ASR y VAD.
-- Es un espejo de pesos de terceros; los cambios y el mantenimiento dependen de los repositorios originales de ggml-org y NVIDIA.
-- No se documentan sesgos conocidos ni tasas de alucinación del modelo ASR.
-- La lista concreta de idiomas soportados no está disponible; la etiqueta `multilingual` es genérica.
-- La licencia CC-BY-4.0 exige atribución a NVIDIA (Parakeet) y a Silero Team (VAD); el uso comercial es posible con atribución, pero conviene revisar los términos de cada componente por separado.
-- El formato ggml limita la integración a herramientas compatibles (whisper.cpp y derivados); no es directamente usable en frameworks como vLLM o TGI.
-- Al ser un modelo de 0,6 B parámetros, la calidad de transcripción en condiciones de ruido o acentos no documentados no está garantizada.
-- No hay métricas publicadas de latencia ni de consumo energético en dispositivos móviles.
+- El repositorio es un espejo de artefactos para una aplicación concreta, no un modelo entrenado por `mimaapp`; los pesos de Parakeet y Silero VAD son copias sin cambios de `ggml-org` y el ONNX de ReDimNet2 es una exportación sin modificación de pesos.
+- Cada fichero tiene su propia licencia (CC-BY-4.0 para Parakeet, MIT para Silero VAD y ReDimNet2); es obligatorio respetar la atribución y los términos de cada una por separado en uso comercial.
+- La model card no documenta la lista concreta de idiomas soportados ni métricas de calidad por idioma, pese a la etiqueta `multilingual`.
+- No se publican benchmarks de precisión (WER, DER, etc.) ni latencias; no es posible evaluar el rendimiento real a partir de la información disponible.
+- El componente de traducción textual que da nombre a la aplicación no está detallado en la model card; el repositorio aloja reconocimiento de voz, VAD y diarización.
+- ReDimNet2 está orientado a distinguir dos hablantes en el contexto de la aplicación; no se documenta su comportamiento en escenarios con más interlocutores o con solapamiento de voz.
+- No se especifican requisitos mínimos de hardware móvil (RAM, versión de Android, aceleración por NPU) para ejecutar el conjunto.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al tratarse de un pipeline ASR + VAD + diarización, los errores típicos serían transcripciones incorrectas y asignaciones erróneas de hablante, pero no hay datos publicados al respecto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mimaapp/translate-models
-- Modelo original Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Parakeet TDT 0.6B v3 (NVIDIA): https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 - Conversión GGUF de Parakeet: https://huggingface.co/ggml-org/parakeet-GGUF
-- Conversión VAD de ggml-org: https://huggingface.co/ggml-org/whisper-vad
-- Silero VAD: https://github.com/snakers4/silero-vad
+- Silero VAD (conversión ggml): https://huggingface.co/ggml-org/whisper-vad
+- Silero VAD (código original): https://github.com/snakers4/silero-vad
+- ReDimNet2 (Palabra.ai): https://github.com/PalabraAI/redimnet2
+- Licencia MIT de ReDimNet2: https://github.com/PalabraAI/redimnet2/blob/main/LICENSE
 - Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
 - Licencia MIT: https://opensource.org/licenses/MIT

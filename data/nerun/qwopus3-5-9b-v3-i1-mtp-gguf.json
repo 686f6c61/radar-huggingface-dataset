@@ -5,7 +5,7 @@
   "author": "nerun",
   "url": "https://huggingface.co/nerun/Qwopus3.5-9B-v3-i1-MTP-GGUF",
   "created_at": "2026-11-17T13:49:44.000Z",
-  "updated_at": "2026-11-17T16:17:11.000Z",
+  "updated_at": "2026-12-17T02:21:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2716,
+  "downloads_30d": 2884,
   "trending_score": 0,
   "parameters": 456010480,
   "parameters_human": "456.0M",

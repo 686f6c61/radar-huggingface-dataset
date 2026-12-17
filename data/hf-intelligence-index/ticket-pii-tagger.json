@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "hf-intelligence-index/ticket-pii-tagger",
+  "slug": "hf-intelligence-index-ticket-pii-tagger",
+  "author": "hf-intelligence-index",
+  "url": "https://huggingface.co/hf-intelligence-index/ticket-pii-tagger",
+  "created_at": "2026-12-17T19:03:40.000Z",
+  "updated_at": "2026-12-17T19:03:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "token-classification",
+    "en",
+    "base_model:nreimers/MiniLM-L6-H384-uncased",
+    "base_model:finetune:nreimers/MiniLM-L6-H384-uncased",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22570381,
+  "parameters_human": "22.6M",
+  "storage_bytes": 90293348,
+  "storage_human": "90 MB",
+  "context_length": null,
+  "base_model": "nreimers/MiniLM-L6-H384-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

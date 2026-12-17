@@ -5,7 +5,7 @@
   "author": "rumplestilzken",
   "url": "https://huggingface.co/rumplestilzken/DeepSeek-V4.1-Flash-1214-abliterated",
   "created_at": "2026-12-14T14:59:49.000Z",
-  "updated_at": "2026-12-16T14:55:00.000Z",
+  "updated_at": "2026-12-16T19:55:13.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": 763205315794,
   "parameters_human": "763.21B",

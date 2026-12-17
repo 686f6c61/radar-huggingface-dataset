@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Flux-35B-A3B-CyberAgent-lora es un adaptador LoRA publicado en Hugging Face por el usuario j4n4 (ID: `j4n4/Flux-35B-A3B-CyberAgent-lora`). No se trata de un modelo completo, sino de un adapter PEFT en formato safetensors (0,2 GB de repositorio) que se aplica sobre el modelo base `OpenUncensored/Qwen4-35B-A3B-Uncensored`, un modelo de generación de texto de la familia Qwen con arquitectura aparentemente MoE, a juzgar por la nomenclatura 35B-A3B (35.000 millones de parámetros totales, aproximadamente 3.000 millones activos).
+Flux-35B-A3B-CyberAgent es un adaptador LoRA (PEFT, BF16, rango 32) publicado por el usuario j4n4 sobre el modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored, a su vez derivado de Qwen/Qwen4-35B-A3B. El objetivo declarado es especializar el modelo en ciberseguridad (red team, blue team, pentesting y auditoría de seguridad) y en uso agéntico con tool calling nativo, manteniendo el soporte de visión y el modo de razonamiento híbrido del modelo base.
 
-El adaptador no cuenta con model card propia: la ficha del repositorio es la plantilla por defecto de Hugging Face sin cumplimentar, por lo que no se describe ni la tarea de ajuste fino, ni el dataset empleado, ni el objetivo del entrenamiento. El nombre "CyberAgent" sugiere una orientación hacia agentes o tareas de ciberseguridad, pero es una hipótesis no confirmada por el autor.
+El modelo base es un MoE de arquitectura híbrida: 40 capas que combinan Gated DeltaNet y Qwen Sparse Attention, 256 expertos enrutados con top-8, 1M de contexto nativo y 20,5B de parámetros adicionales de tipo Engram (embeddings `ple_embedding`). El adaptador LoRA ocupa unos 154 MB y se entrenó sobre 31.827 muestras (46,87M de tokens) de cinco datasets, con una mezcla del 74,5 % en modo `off` y 25,5 % en modo `high` (etiquetas think).
 
-La relevancia de esta ficha es principalmente de due diligence: con 0 descargas y 0 likes, sin licencia declarada y sin documentación, se trata de un recurso de muy baja trazabilidad. Cualquier evaluación técnica debe partir del modelo base y verificar el comportamiento del adaptador con pruebas propias antes de cualquier uso.
+La relevancia actual reside en que el adaptador no modifica los pesos de visión, Engram, expertos enrutados ni los tensores de Multi-Token Prediction (MTP), de modo que puede fusionarse sobre el modelo base para conservar decodificación especulativa y capacidades multimodales, mientras añade comportamiento agéntico y de seguridad. El repositorio LoRA tiene 0 descargas y 3 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer (arquitectura base no documentada; presumiblemente MoE por la nomenclatura 35B-A3B) |
-| Parametros totales | no disponible (modelo base ~35B según el nombre; el adaptador ocupa 0,2 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | MoE híbrida: 40 capas (Gated DeltaNet + Qwen Sparse Attention), 256 expertos enrutados top-8, Engram (`ple_embedding`), MTP; clase `Qwen4MoeForConditionalGeneration` |
+| Parámetros totales | 56,82B en el modelo fusionado (35B MoE + 20,5B Engram + 0,86B MTP); el adaptador LoRA tiene 38,34M de parámetros entrenables |
+| Parámetros activos | 3B (modelo base) |
+| Longitud de contexto | 1M nativo (el ejemplo de vLLM usa `--max-model-len 131072`); entrenamiento con `max_seq_len=8192` |
+| Tipos de cuantización | No disponible en la información proporcionada (el repo LoRA es BF16) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PEFT LoRA en safetensors (BF16); el modelo fusionado se distribuye en BF16, 33 shards, 1.466 tensores |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene únicamente un adaptador LoRA gestionado con la librería PEFT (versión 0.22.0 según la model card). Un LoRA no modifica los pesos del modelo base: añade matrices de bajo rango sobre determinadas capas del transformer, de modo que el modelo final es la combinación de `OpenUncensored/Qwen4-35B-A3B-Uncensored` más este adapter. El tamaño del repositorio (0,2 GB) indica un rank de LoRA relativamente contenido, aunque no se especifica el valor exacto ni las capas objetivo.
+El adaptador se entrena en BF16 puro con LoRA (`r=32`, `lora_alpha=64`, `lora_dropout=0`) sobre 250 módulos lineales que cubren, en las 40 capas, `linear_attn.{in_proj_qkv,in_proj_z,out_proj}`, `self_attn.{q,k,v,o}_proj` y `mlp.shared_expert.{gate,up,down}_proj`. Quedan congelados al 100 % la torre de visión, los Engram, los 256 expertos enrutados y la recurrencia DeltaNet (`A_log`, `dt_bias`, `conv1d`). El entrenamiento se realizó en 1× NVIDIA H200 NVL (141 GB HBM3e) con PyTorch 2.15.0+cu132, Transformers 5.27.0.dev0, PEFT 0.22.0 y `flash-linear-attention`; una época de 1.990 pasos, batch efectivo 16, LR coseno 4e-5 con 5 % de warmup y `adamw_8bit`. El pico de VRAM fue de 113,47 GiB y el tiempo total de 361,4 minutos (6,02 h).
 
-Sobre el entrenamiento no hay información: la model card no documenta dataset, número de pasos, hiperparámetros (regimen de precisión fp16/bf16, learning rate), ni si el ajuste se realizó con SFT, DPO u otro procedimiento. Tampoco se declara la tarea. El único contenido técnico verificable es la dependencia de PEFT 0.22.0 y de la librería transformers, junto con la referencia al paper de estimación de impacto ambiental de Lacoste et al. (arXiv:1910.09700), incluida por defecto en la plantilla.
+El dataset combina cinco fuentes: `oyildirim/cyberstrike-sft-120k` (7.500 muestras, modo `off`, 16,53M tokens), `pyromind/agentic-tool-call-dataset-12k` (4.073 muestras, modo `high` con etiquetas think, 11,97M tokens), `NousResearch/hermes-function-calling-v1` (8.084 muestras, modo `off`, 8,31M tokens), `Vyber07/cyber-security` (11.500 muestras, modo `off`, 7,42M tokens) y `cx-cmu/agent_trajectories` (670 muestras, modo `off`, 2,63M tokens, con trayectorias filtradas por recompensa de SWE-bench, Terminal-Bench y MCP-Bench, sobremuestreadas 2×). La tokenización usa `Qwen4ChatEncoder.render_tokens_and_labels()` con segmentación antiinyección y máscara de pérdida solo sobre el asistente. El `eval_loss` decrece de forma monótona en las 5 evaluaciones: 0,6653 → 0,6426 → 0,6288 → 0,6248 → 0,6236. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-Dado que el adaptador no está documentado, las capacidades verificables derivan del pipeline declarado y del modelo base:
-
-- Generación de texto (pipeline `text-generation`), heredada del modelo base Qwen 4 35B-A3B.
-- Compatibilidad con la ecosistema PEFT/transformers: carga del adapter sobre el modelo base mediante `PeftModel.from_pretrained`.
-- Sin documentación sobre: razonamiento, código, matemáticas, visión, audio, tool calling, agentes, soporte multilingüe o modo de pensamiento ("thinking"). Todo ello es no disponible.
+- Generación de texto y razonamiento en dos modos: `reasoning_effort="off"` (respuesta directa) y `reasoning_effort="high"` (etiquetas think, modo profundo).
+- Tool calling / function calling nativo con formato XML `<tool_call>` de Qwen4, con encadenamiento multi-turno.
+- Comportamiento agéntico y razonamiento multi-paso, entrenado con trayectorias de SWE-bench, Terminal-Bench y MCP-Bench.
+- Ciberseguridad ofensiva y defensiva: cadenas de ataque red team, triaje de CVE, auditoría de código y reglas de detección.
+- Capacidades multimodales de imagen-texto a texto (pipeline `image-text-to-text`), ya que la torre de visión se conserva intacta.
+- Decodificación especulativa mediante los 31 tensores MTP (`858,6M` parámetros) preservados en el modelo fusionado.
+- Multilingüe: limitado a inglés según la model card.
+- Modelo "abliterated"/uncensored: los pesos del modelo base están direccionalmente ablacionados en rango 2 para eliminar rechazos.
 
 ## Casos de uso
 
-Los casos de uso siguientes son hipotéticos y deben validarse experimentalmente, puesto que el autor no describe la tarea del ajuste fino:
-
-- Experimentación con adapters LoRA sobre Qwen 4 35B-A3B: el recurso sirve como punto de partida para probar cómo un adapter ligero modifica el comportamiento de un modelo MoE grande sin cargar pesos adicionales significativos.
-- Agentes conversacionales en dominios técnicos: si el nombre "CyberAgent" refleja el entrenamiento real, el adaptador podría estar orientado a asistentes para tareas de ciberseguridad (análisis de logs, redacción de informes, generación de consultas), aunque no hay evidencia publicada.
-- Prototipado de pipelines de generación de texto: al ser compatible con transformers y PEFT, puede integrarse en scripts de inferencia estándar para evaluar diferencias de salida respecto al modelo base.
-- Investigación sobre modelos sin restricciones: el base es un modelo "uncensored"; este adaptador puede interesar en contextos de investigación sobre alineamiento y filtrado de contenidos, siempre con controles éticos y legales.
-- Comparación de adapters: útil como caso de estudio para medir el impacto de distintos LoRA sobre el mismo base en benchmarks propios.
-- Despliegue en entornos con recursos limitados de almacenamiento: al pesar solo 0,2 GB, el adapter se distribuye e intercambia fácilmente sobre una única copia del modelo base en servidor.
+- Auditoría de seguridad automatizada: el modelo puede analizar código y configuraciones en busca de vulnerabilidades y proponer reglas de detección, aprovechando el entrenamiento sobre `Vyber07/cyber-security` y el modo `high` para razonamiento profundo.
+- Pentesting asistido con agentes: con tool calling XML nativo y trayectorias agénticas de MCP-Bench, puede orquestar llamadas a herramientas de reconocimiento y explotación paso a paso.
+- Triaje de CVE y respuesta a incidentes: el modo directo (`off`) permite respuestas rápidas sobre clasificación de vulnerabilidades y mitigaciones con baja latencia.
+- Automatización de pipelines CI/CD de seguridad: integrado vía vLLM con `--reasoning-parser qwen4`, puede revisar pull requests y ejecutar comprobaciones de seguridad con tool calling.
+- Análisis de capturas o diagramas de red: al conservar la torre de visión, puede recibir imágenes (pantallas, topologías) y combinarlas con texto para diagnóstico.
+- Generación de informes de red team: con 1M de contexto nativo puede consolidar transcripciones largas de sesiones y producir resúmenes estructurados.
+- Asistente de desarrollo con razonamiento multi-paso: las trayectorias de SWE-bench y Terminal-Bench lo hacen adecuado para tareas de depuración y uso de terminal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones, métricas ni comparativas, y el repositorio no registra descargas ni evaluaciones comunitarias.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la curva de `eval_loss` del entrenamiento (0,6653 en el paso 400 hasta 0,6236 en el paso 1990).
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: despreciable (0,2 GB); el requisito real lo impone el modelo base Qwen4-35B-A3B-Uncensored.
-- VRAM estimada para el modelo base completo en precisión nativa: no disponible; por la nomenclatura 35B-A3B (MoE con ~3B activos), una estimación típica sitúa el requisito en el orden de 70-80 GB en bf16 para los 35B totales, aunque sin confirmación del fabricante.
-- Cuantización: no disponible en el repositorio del adaptador; si el base se sirve en GGUF cuantizado, podría ejecutarse en GPUs de consumo de gama alta (por ejemplo RTX 4090 con 24 GB) en configuraciones MoE con offload, pero esto no está documentado.
-- GPU recomendadas: no disponibles; para un modelo de esta escala, razonablemente A100/H100 de 80 GB en precisión completa.
-- Despliegue: compatible en principio con transformers + PEFT; no hay pesos GGUF publicados en este repositorio, por lo que llama.cpp, Ollama o vLLM requerirían el modelo base y conversión del adapter (merge o soporte LoRA propio del runtime). No hay instrucciones publicadas.
+- El adaptador LoRA ocupa ~154 MB y puede cargarse sobre el modelo base en BF16; el modelo fusionado en BF16 pesa ~113,7 GB (33 shards).
+- Entrenamiento realizado en 1× NVIDIA H200 NVL (141 GB HBM3e) con pico de 113,47 GiB.
+- Inferencia en BF16 requiere aproximadamente 114 GB de VRAM, por lo que no cabe en GPUs de consumo (RTX 4090 de 24 GB) sin cuantización.
+- Con cuantización (no especificada en la información) podría reducirse el requisito, pero no se dan cifras concretas.
+- Despliegue recomendado: vLLM (`vllm serve j4n4/Flux-35B-A3B-CyberAgent --trust-remote-code --max-model-len 131072 --enable-prefix-caching --reasoning-parser qwen4`), SGLang, Transformers con `Qwen4MoeForConditionalGeneration` y MLX para decodificación especulativa con MTP.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| j4n4/Flux-35B-A3B-CyberAgent-lora | Adapter LoRA | ~0,2 GB de adapter | no disponible | no disponible | Publico, sin documentacion |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored (base) | Modelo MoE | ~35B (nombre) | no disponible | no disponible | Publico en Hugging Face |
-| Alternativas comparables directas | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No existen comparativas publicadas con otros adapters o modelos de la misma categoria.
+No disponible. La información proporcionada no incluye comparativas con modelos alternativos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Documentación ausente: la model card es una plantilla vacía; no se sabe qué datos de entrenamiento se usaron, qué tarea optimiza el adapter ni con qué procedimiento.
-- Licencia no declarada: sin licencia, el uso comercial, la redistribución y cualquier reutilización carecen de base legal clara. Es un bloqueante serio para producción.
-- Modelo base "uncensored": el base está presentado como un modelo sin filtros de seguridad; combinado con un adapter sin documentar, el riesgo de generar contenidos dañinos, ilegales o sesgados es elevado y no evaluado.
-- Alucinaciones: no hay evaluaciones de fiabilidad; debe asumirse el riesgo estándar de alucinación de LLM, agravado por la ausencia de ajuste fino documentado con RLHF/DPO.
-- Trazabilidad casi nula: 0 descargas y 0 likes implican ausencia de validación comunitaria; no hay reportes de bugs, sesgos ni comportamientos anómalos.
-- Idiomas no declarados: no se especifica soporte lingüístico; el castellano no está garantizado.
-- Contexto no documentado: imposible planificar ventanas de contexto para casos de uso con documentos largos.
-- Riesgo de procedencia: el repositorio proviene de un autor sin historial verificable en esta ficha; se recomienda auditar los pesos (safetensors) y probar el adapter en entorno aislado antes de cualquier uso.
+- Modelo "uncensored"/abliterated: los rechazos de seguridad han sido eliminados deliberadamente, lo que aumenta el riesgo de generar contenido dañino o instrucciones de ataque; requiere salvaguardas externas en producción.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación: no se reportan métricas de fidelidad; el entrenamiento en dominios de seguridad puede inducir afirmaciones incorrectas sobre vulnerabilidades.
+- Idioma: solo inglés según la model card; el rendimiento en castellano no está garantizado.
+- Contexto: aunque el modelo base soporta 1M, el entrenamiento se hizo con `max_seq_len=8192`, por lo que el comportamiento agéntico más allá de esa longitud no está validado.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base `OpenUncensored/Qwen4-35B-A3B-Uncensored` debe verificarse por separado.
+- El repositorio LoRA tiene 0 descargas y 3 likes, y fue creado el 2026-12-05: es un artefacto muy reciente y sin validación comunitaria.
+- El uso en ciberseguridad ofensiva puede entrar en conflicto con legislación local; el despliegue debe limitarse a entornos autorizados.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent-lora
-- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Paper referenciado (impacto ambiental, plantilla por defecto): https://arxiv.org/abs/1910.09700
-- Librería PEFT: https://github.com/huggingface/peft
+- Adaptador LoRA: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent-lora
+- Modelo fusionado: https://huggingface.co/j4n4/Flux-35B-A3B-CyberAgent
+- Modelo base (uncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Dataset `oyildirim/cyberstrike-sft-120k`: https://huggingface.co/datasets/oyildirim/cyberstrike-sft-120k
+- Dataset `pyromind/agentic-tool-call-dataset-12k`: https://huggingface.co/datasets/pyromind/agentic-tool-call-dataset-12k
+- Dataset `NousResearch/hermes-function-calling-v1`: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
+- Dataset `Vyber07/cyber-security`: https://huggingface.co/datasets/Vyber07/cyber-security
+- Dataset `cx-cmu/agent_trajectories`: https://huggingface.co/datasets/cx-cmu/agent_trajectories

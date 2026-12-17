@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Best Stablecoin Yields - USDC, USDT & DAI APY Rankings - DefiLlama",
-      "url": "https://defillama.com/yields/stablecoins",
-      "snippet": "Compare the best stablecoin yields across DeFi. Live APY, TVL and risk data for USDC, USDT, DAI and other stablecoin pools with …"
-    }
-  ]
+  "sources": []
 }

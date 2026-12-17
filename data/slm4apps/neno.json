@@ -5,10 +5,10 @@
   "author": "slm4apps",
   "url": "https://huggingface.co/slm4apps/Neno",
   "created_at": "2026-12-16T10:23:10.000Z",
-  "updated_at": "2026-12-16T10:23:15.000Z",
+  "updated_at": "2026-12-16T22:16:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "text-generation",
+  "pipeline_tag": "translation",
   "library": "neno",
   "languages": [
     "en"
@@ -23,7 +23,7 @@
     "from-scratch",
     "machine-code",
     "custom-format",
-    "text2text-generation",
+    "translation",
     "en",
     "license:apache-2.0",
     "region:us"

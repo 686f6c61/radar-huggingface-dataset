@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Microduck hill-race-rocm es una politica de control para un robot caminante cuadrupedo (Microduck) desarrollada por el usuario alexhegit y publicada en Hugging Face. No se trata de un modelo de lenguaje, sino de una red neuronal de control motor entrenada con aprendizaje por refuerzo (PPO) sobre el simulador fisico MuJoCo, y exportada en formato ONNX para su despliegue. Su proposito es generar consignas de posicion articular a 50 Hz a partir de 61 observaciones del estado del robot.
+`alexhegit/microduck-hill-race-rocm` es una política de control para el robot caminante Microduck, publicada por el usuario alexhegit y orientada al evento `hill-climb-1m5` de la Microduck Arena de Pollen Robotics. No es un modelo de lenguaje: se trata de un controlador de locomocion que recibe 61 observaciones y emite 14 objetivos de posicion articular a 50 Hz, empaquetado en formato ONNX para su despliegue en inferencia.
 
-El modelo esta especializado en la prueba de arena `hill-climb-1m5` de la Microduck Arena, una competicion de robots caminantes organizada por Pollen Robotics. La model card indica que se entreno en una GPU AMD con el stack ROCm, y que se realizo un remapeo de la politica `model_14249` desde el rango de arena 0.15-1.0 hacia 1.6-2.4, con un tiempo local de 1.394 s y una puntuacion de 5 sobre 5.
+El modelo fue entrenado con PPO sobre MuJoCo mediante el proyecto `microduck_rl_unilab`, ejecutando el entrenamiento en una GPU AMD con ROCm. La model card lo identifica como una variante de `hill_race_v2` (reanudacion de `hill_race`, con banda de velocidad mas rapida) y reporta una puntuacion local de 1.381.
 
-Es relevante en el contexto de la robotica open source y del aprendizaje por refuerzo aplicado a locomotion, porque demuestra un flujo completo de entrenamiento en simulacion, exportacion a ONNX y participacion en una arena estandarizada, todo con licencia Apache 2.0. El repositorio es de tamano practicamente nulo (0.0 GB) y no registra descargas ni likes en el momento de la consulta.
+Su relevancia es acotada pero practica: sirve como referencia reproducible de entrenamiento de politicas de locomocion con PPO en hardware AMD ROCm, y como punto de partida para quien quiera participar en la Microduck Arena o reutilizar el pipeline de entrenamiento. El repositorio ocupa 0.0 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de politica para control motor (entrenada con PPO); topologia interna no disponible |
+| Arquitectura | Politica neuronal para control de robot (arquitectura interna no disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de 61 observaciones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de observacion de 61 valores por paso) |
 | Tipos de cuantizacion | no disponible (pesos exportados en ONNX) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
-| Licencia | Apache 2.0 |
+| Idiomas soportados | no disponible (no aplica) |
+| Licencia | apache-2.0 |
 | Formato de pesos | ONNX |
+| Frecuencia de control | 50 Hz |
+| Entrada | 61 observaciones |
+| Salida | 14 objetivos de posicion articular |
+| Algoritmo de entrenamiento | PPO sobre MuJoCo |
+| Hardware de entrenamiento | GPU AMD con ROCm |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una politica de control que recibe 61 observaciones y emite 14 objetivos de posicion articular a una frecuencia de 50 Hz. El entrenamiento se realizo con PPO (Proximal Policy Optimization) sobre MuJoCo, utilizando el repositorio `microduck_rl_unilab` del proyecto rocPAI-Forge, y se ejecuto en una GPU AMD con ROCm. No se especifica el numero de parametros de la red, la composicion de las capas ni el volumen total de pasos de entrenamiento.
+La informacion disponible no detalla la topologia interna de la red (numero de capas, anchura, funciones de activacion ni si es MLP o incluye componentes recurrentes). Lo que si se especifica es la interfaz de la politica: 61 observaciones de entrada y 14 objetivos de posicion articular de salida, evaluados a 50 Hz, lo que es coherente con un controlador de locomocion de un robot cuadrupedo o similar de pequeno tamano.
 
-El artefacto publicado corresponde a una politica concreta (`model_14249`) que fue remapeada desde el rango de la arena 0.15-1.0 al rango 1.6-2.4, lo que sugiere un ajuste de escala de las consignas o de las condiciones del entorno de competicion. El resultado reportado es un tiempo local de 1.394 s con 5 de 5 intentos validos en la prueba `hill-climb-1m5`. No se detalla si hubo tecnicas adicionales como domain randomization, curriculum learning o reward shaping.
+El entrenamiento se realizo con PPO (Proximal Policy Optimization) en el simulador MuJoCo, usando el codigo `microduck_rl_unilab` del repositorio rocPAI-Forge, y se ejecuto en una GPU AMD con ROCm. La model card indica que se trata de una reanudacion de `hill_race` con una banda de velocidad mas rapida (`hill_race_v2`) y reporta una puntuacion local de 1.381 en el evento `hill-climb-1m5`. No se especifican numero de pasos de entrenamiento, hiperparametros, composicion de dominios aleatorizados ni detalles del curriculum.
 
 ## Capacidades
 
-- Control de locomotion cuadrupeda: genera 14 consignas de posicion articular a partir de 61 observaciones del estado del robot.
-- Ejecucion en tiempo real: disenado para operar a 50 Hz, frecuencia tipica de los bucles de control de robots caminantes.
-- Despliegue via ONNX: el formato de exportacion permite inferencia en runtimes estandar (ONNX Runtime) y en hardware heterogeneo.
-- Especializacion en ascenso de colinas: la politica esta ajustada a la prueba `hill-climb-1m5` de la Microduck Arena.
-- Compatibilidad con el ecosistema Microduck Arena de Pollen Robotics para evaluacion estandarizada.
-- No dispone de capacidades de generacion de texto, razonamiento simbolico, codigo, vision, tool calling ni agentes.
-- No dispone de capacidades multilingues.
+- Control de locomocion del robot Microduck en el evento `hill-climb-1m5` de la Microduck Arena.
+- Inferencia a 50 Hz con 61 observaciones de entrada y 14 salidas de posicion articular.
+- Exportacion en ONNX para despliegue en entornos de inferencia compatibles con ONNX Runtime.
+- Politica entrenada con PPO sobre MuJoCo, reutilizable como base para fine-tuning o reanudacion de entrenamiento.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling, capacidades de agente ni soporte multilingue.
 
 ## Casos de uso
 
-- Evaluacion en la Microduck Arena: la politica puede enviarse directamente al space `hill-climb-1m5` para medir su rendimiento frente a otras politicas en condiciones estandarizadas.
-- Baseline para investigacion en RL: sirve como punto de partida reproducible para comparar variantes de PPO, recompensas o arquitecturas en el mismo entorno MuJoCo.
-- Validacion de pipelines ROCm: al haberse entrenado en GPU AMD con ROCm, es util para verificar flujos de entrenamiento e inferencia en hardware AMD dentro de proyectos de robotica.
-- Despliegue embebido con ONNX Runtime: el modelo ONNX puede integrarse en un bucle de control a 50 Hz en una placa o computadora de a bordo que soporte ONNX Runtime.
-- Docencia en robotica y RL: un repositorio pequeno y una arena publica facilitan reproducir el ciclo completo de entrenamiento, evaluacion y envio de resultados.
-- Pruebas de sima a real: la politica puede usarse como candidata para transferencia a un Microduck fisico, verificando primero el comportamiento en simulacion y luego en hardware.
-- Comparacion de estrategias de remapeo: el ajuste de rango 0.15-1.0 a 1.6-2.4 documentado en la model card puede estudiarse como caso de adaptacion de politicas entre entornos.
+- Participacion en la Microduck Arena: cargar la politica en el entorno de la competicion para el evento `hill-climb-1m5` y obtener la puntuacion reportada de 1.381 como referencia.
+- Reproduccion de entrenamiento con ROCm: usar el repositorio `microduck_rl_unilab` y esta politica como checkpoint de partida para validar pipelines de PPO en GPU AMD.
+- Fine-tuning de locomocion en pendiente: reanudar el entrenamiento desde este checkpoint para ajustar la banda de velocidad o la robustez ante terrenos irregulares.
+- Evaluacion comparativa de politicas: servir como baseline frente a otras politicas del mismo evento para medir tiempo de ascenso y estabilidad.
+- Despliegue en robot fisico: exportar la politica ONNX a un runtime embebido y ejecutarla a 50 Hz sobre el controlador del Microduck, siempre que la observacion y la accion coincidan con la interfaz esperada.
+- Docencia y experimentacion en RL: ejemplo compacto de ciclo completo simulacion-entrenamiento-exportacion para cursos o talleres de aprendizaje por refuerzo aplicado a robotica.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estandar en la informacion disponible. El unico dato de rendimiento es la puntuacion local de 1.381 en el evento `hill-climb-1m5`, sin desglose de metricas ni comparacion con otras politicas.
+
 | Metrica | Valor |
 |---|---|
-| Tiempo local en `hill-climb-1m5` | 1.394 s |
-| Intentos validos | 5 de 5 |
-| Remapeo de rango | 0.15-1.0 a 1.6-2.4 |
+| Puntuacion local en `hill-climb-1m5` | 1.381 |
 | Frecuencia de control | 50 Hz |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo no es un modelo de lenguaje.
+| Entrada / salida | 61 observaciones / 14 objetivos articulares |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0.0 GB, por lo que el modelo ONNX es de tamano muy reducido y cabe en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el entrenamiento se realizo en una GPU AMD con ROCm, y la inferencia puede ejecutarse en CPU o en GPU de gama baja.
-- Cabe en GPU consumer: si, dado el tamano minimo del artefacto; no se detalla el modelo concreto.
-- Opciones de despliegue: ONNX Runtime (formato nativo), y en general cualquier runtime compatible con ONNX.
-- Latencia y throughput estimados: no disponibles; el unico dato temporal es el tiempo de recorrido en la prueba (1.394 s), no la latencia de inferencia.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0.0 GB, lo que sugiere un modelo muy pequeno que cabe holgadamente en cualquier GPU o incluso en CPU.
+- GPU recomendadas: no se especifican; el entrenamiento se realizo en una GPU AMD con ROCm, y la inferencia en ONNX Runtime puede ejecutarse en CPU, GPU NVIDIA (CUDA/TensorRT), GPU AMD (ROCm) o aceleradores edge.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el reducido tamano del artefacto, aunque no se publican requisitos minimos.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, ROCm, DirectML), TensorRT y runtimes embebidos compatibles con ONNX.
+- Latencia y throughput: no disponibles; la unica restriccion conocida es el ciclo de control de 50 Hz (20 ms por paso).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| microduck-hill-race-rocm | Politica RL para locomotion (ONNX) | no disponible | no aplica | Apache 2.0 | Hugging Face |
-| Otras politicas de la Microduck Arena | Politicas RL para locomotion | no disponible | no aplica | variable | Hugging Face Spaces |
-| Politicas de locomotion cuadrupeda de referencia (p. ej. familias open source de RL para cuadrupedos) | Politicas RL | no disponible | no aplica | variable | Repositorios publicos |
+No se dispone de datos de otras politicas del mismo evento ni de sus especificaciones, por lo que la comparativa no esta disponible.
 
-No se dispone de datos comparativos de rendimiento frente a alternativas concretas en la informacion proporcionada.
+| Modelo | Parametros | Contexto / interfaz | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `alexhegit/microduck-hill-race-rocm` | no disponible | 61 obs / 14 acciones a 50 Hz | 1.381 en `hill-climb-1m5` (local) | apache-2.0 | Hugging Face |
+| Otras politicas de Microduck Arena | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: la politica esta ajustada a la prueba `hill-climb-1m5` y al remapeo de rango documentado; su comportamiento fuera de ese entorno no esta validado.
-- Sin datos de robustez: no se documenta domain randomization ni pruebas de sima a real, por lo que la transferencia a un robot fisico es incierta.
-- Sin informacion sobre sesgos: al no procesar lenguaje ni datos humanos, no aplican sesgos linguisticos, pero tampoco se documentan sesgos de simulacion.
-- Riesgo de sobreajuste al simulador: el rendimiento reportado (1.394 s, 5/5) procede de evaluacion local y no de una validacion independiente.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
-- Sin documentacion de la topologia de red ni de los hiperparametros de entrenamiento, lo que dificulta la reproducibilidad completa.
+- No es un modelo de lenguaje ni un modelo multimodal: no admite prompts de texto, razonamiento, codigo ni vision.
+- La arquitectura interna y el numero de parametros no estan documentados, lo que dificulta auditar el comportamiento o estimar costes de inferencia.
+- La puntuacion de 1.381 es local y no esta verificada en el ranking oficial del evento; puede no reproducirse en el entorno de evaluacion de la Arena.
+- El modelo esta especializado en una tarea concreta (`hill-climb-1m5`); su transferencia a otros terrenos o eventos no esta demostrada.
+- No se documentan dominios de aleatorizacion, robustez ante perturbaciones ni desempeno en robot fisico.
+- El repositorio registra 0 descargas y 0 likes, por lo que no existe validacion de la comunidad ni soporte asociado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alexhegit/microduck-hill-race-rocm
 - Microduck Arena (Pollen Robotics): https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Repositorio de entrenamiento (rocPAI-Forge): https://github.com/rocPAI-Forge/microduck_rl_unilab
+- Repositorio de entrenamiento `microduck_rl_unilab`: https://github.com/rocPAI-Forge/microduck_rl_unilab

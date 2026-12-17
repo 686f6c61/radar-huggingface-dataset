@@ -2,87 +2,85 @@
 
 ## Resumen
 
-qwen2.5-3b-abliterated es una variante "abliterated" (sin censura) del modelo Qwen2.5-3B-Instruct de Alibaba, publicada por el usuario lecheyne24. El autor aplica una tecnica de ablacion de la direccion de rechazo (refusal-direction ablation) sobre los pesos del modelo base y despues realiza un ajuste fino supervisado con LoRA sobre un corpus de respuestas directas, fusiona el adaptador, convierte el resultado a GGUF y lo cuantiza a Q4_K_M para su uso con llama.cpp.
+`lecheyne24/qwen2.5-3b-abliterated` es una variante "abliterated" del modelo Qwen2.5-3B-Instruct de Alibaba, publicada por el usuario lecheyne24 en Hugging Face. La tecnica de abliteration consiste en eliminar o atenuar la direccion de rechazo aprendida durante el ajuste por instrucciones, de modo que el modelo deja de negarse a responder ciertas peticiones. En este caso, la model card indica una "biprojection" de rango 1 que preserva la norma sobre las proyecciones `o_proj` y `down_proj` de todas las capas, con un factor alpha de 1,15.
 
-El objetivo es eliminar los rechazos de seguridad aprendidos durante el alineamiento del modelo original, de modo que responda de forma directa a peticiones que el modelo base tenderia a declinar. Es un modelo pequeno (3.085.938.688 parametros, aproximadamente 3B), pensado para ejecucion local en hardware modesto mediante llama.cpp.
+El modelo conserva la arquitectura y el tamano del Qwen2.5-3B-Instruct original: 3.085.938.688 parametros, lo que lo situa en la categoria de modelos pequenos aptos para GPU de consumo. El repositorio incluye pesos en safetensors y GGUF, con una cuantizacion Q4_K_M mencionada en la model card, y esta etiquetado como compatible con endpoints y con la libreria llama.cpp.
 
-La relevancia es limitada: se trata de una publicacion de nicho con muy poca traccion (2 descargas, 0 likes en el momento de la consulta) y sin model card detallada sobre datos de entrenamiento, evaluacion formal o licencia. Su interes practico reside en servir como ejemplo de la tecnica de abliteration aplicada a un modelo denso de 3B y en su facilidad de despliegue como endpoint compatible con OpenAI.
+Su relevancia es limitada pero concreta: sirve como ejemplo de una tecnica de modificacion de pesos aplicada a un modelo instruct pequeno, y resulta util para quienes investigan comportamiento de rechazo, seguridad de modelos o despliegue local con llama.cpp. No obstante, la informacion publicada es muy escasa y no incluye datos de evaluacion, licencia ni idiomas declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen2.5-3B-Instruct) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct) |
 | Parametros totales | 3.085.938.688 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 4096`) |
-| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada segun la model card) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (mencionada en la model card); pesos safetensors y GGUF en el repo |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (`qwen-unbound-3b.Q4_K_M.gguf`) y safetensors (segun tags del repo) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B-Instruct, un transformer denso de aproximadamente 3B parametros. Sobre esa base, el autor aplica abliteration: una tecnica que identifica la direccion en el espacio de activaciones asociada a los rechazos y la elimina o proyecta fuera de los pesos, reduciendo la probabilidad de respuestas de negativa. Posteriormente realiza un ajuste fino supervisado con LoRA sobre un "plain-answer corpus" (corpus de respuestas directas), fusiona el adaptador con los pesos base, convierte el modelo a formato GGUF y lo cuantiza a Q4_K_M con `llama-quantize --allow-requantize`.
+El modelo parte de Qwen/Qwen2.5-3B-Instruct, un transformer decoder-only de 3.085.938.688 parametros. Sobre ese checkpoint se aplica una modificacion de pesos descrita en la model card como "refusal-direction rank-1 norm-preserving biprojection on o_proj+down_proj, all layers, alpha 1.15". En terminos practicos, se identifica una direccion de rechazo en el espacio de activaciones y se proyecta fuera de las matrices `o_proj` (proyeccion de salida de la atencion) y `down_proj` (proyeccion descendente del MLP) en todas las capas, con un factor de escala de 1,15 y preservando la norma de los pesos.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del corpus de SFT, ni si hubo etapas de RLHF o DPO adicionales. El autor reporta una evaluacion informal propia ("plain-answer gauntlet") con resultado 7/8, fallando solo en una prueba de regla frente a realidad con la respuesta "Jogging is running.". No hay datos sobre innovaciones arquitectonicas adicionales; el modelo hereda la arquitectura y el tokenizador del Qwen2.5-3B-Instruct original.
+La model card menciona ademas "posture gauntlet 8/8" y "residual hedge 0", que parecen referirse a una bateria interna de pruebas de comportamiento superada (8 de 8) y a un ajuste residual nulo, aunque no se detalla la metodologia. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO adicionales; el ajuste por instrucciones procede del modelo base Qwen2.5-3B-Instruct.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, heredada de Qwen2.5-3B-Instruct.
-- Respuestas directas sin rechazos de seguridad en temas que el modelo base declinaria (comportamiento "uncensored").
-- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 3B parametros.
-- Generacion de codigo y matematicas a nivel basico, segun las capacidades del modelo base.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado en esta variante).
-- Capacidades multilingues heredadas de Qwen2.5 (idiomas exactos no disponibles).
-- Servido como endpoint compatible con OpenAI mediante `llama-server`.
+- Generacion de texto conversacional en el formato instruct heredado de Qwen2.5-3B-Instruct.
+- Razonamiento y resolucion de tareas de dificultad media, limitado por el tamano de 3B parametros.
+- Generacion de codigo y matematicas basicas, segun las capacidades del modelo base.
+- Soporte de tool calling y function calling heredado del modelo base Qwen2.5-Instruct (no verificado en esta variante).
+- Capacidad multilingue heredada del modelo base (Qwen2.5 soporta varios idiomas), aunque no se declara lista de idiomas en el repo.
+- Comportamiento de rechazo atenuado o eliminado en las direcciones modificadas, que es el objetivo declarado de la abliteration.
+- No se declaran capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigacion sobre tecnicas de abliteration: el modelo sirve como caso de estudio reproducible para analizar como la ablacion de la direccion de rechazo afecta al comportamiento del modelo y a su calidad general, comparando con el Qwen2.5-3B-Instruct original.
-- Experimentacion con modelos sin censura en entornos controlados: util para estudiar sesgos, robustez y alineamiento en laboratorios que necesitan un modelo que no filtre respuestas por politicas de seguridad.
-- Prototipado local de asistentes conversacionales: con 3B parametros en Q4_K_M cabe en GPU de consumo y permite iterar rapidamente en el diseno de prompts y flujos de chat sin coste de API.
-- Despliegue de un endpoint compatible con OpenAI en local: el comando `llama-server -m qwen-unbound-3b.Q4_K_M.gguf --port 8081 -c 4096 --alias qwen2.5-3b` expone `http://localhost:8081/v1`, integrable en aplicaciones que ya usan el SDK de OpenAI.
-- Generacion de texto creativo sin restricciones tematicas: escritura de ficcion, guiones o narrativa que aborde temas sensibles sin las negativas del modelo alineado.
-- Evaluacion comparativa de seguridad: usar el modelo junto al base para medir diferencias en tasas de rechazo, toxicidad y fidelidad factual en pipelines de evaluacion de alineamiento.
-- Educacion y divulgacion: demostrar en talleres como funciona la cuantizacion GGUF y la ejecucion local de modelos mediante llama.cpp con un modelo pequeno y ligero.
+- Investigacion sobre seguridad y comportamiento de rechazo: el modelo permite estudiar como la proyeccion de una direccion de rechazo afecta a las respuestas en un transformer pequeno, comparando con el Qwen2.5-3B-Instruct original.
+- Despliegue local en equipos con GPU de consumo: con 3B parametros y cuantizacion Q4_K_M, cabe en GPUs de 8 GB o menos y se puede ejecutar con llama.cpp u Ollama para prototipos conversacionales.
+- Evaluacion de tecnicas de abliteration: sirve como caso de estudio reproducible de la "biprojection" de rango 1 descrita en la model card, para comparar con otras implementaciones.
+- Generacion de texto en entornos sin restricciones de contenido: util en tareas creativas o de redaccion donde el modelo base tiende a rechazar peticiones, siempre que el usuario asuma la responsabilidad legal y etica.
+- Fine-tuning posterior: al estar en safetensors, puede servir como punto de partida para ajustes especificos en dominios donde se quiera un comportamiento menos restrictivo.
+- Integracion en pipelines de CI/CD para pruebas de regresion de comportamiento: permite verificar que las respuestas del modelo no incluyen rechazos no deseados en un flujo automatizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion es la prueba informal del autor ("plain-answer gauntlet": 7/8), que no constituye un benchmark estandarizado ni comparable con MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion Q4_K_M, el archivo pesa aproximadamente 2 GB, por lo que la VRAM necesaria ronda los 2,5-3,5 GB incluyendo contexto y overhead de llama.cpp.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema (las dos ultimas con enorme margen).
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), y potencialmente Ollama u otros runners compatibles con GGUF; no se mencionan vLLM ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 3B en Q4_K_M se espera una latencia baja en GPU de consumo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 2 GB en Q4_K_M (3,08B parametros a ~4 bits), unos 6-7 GB en fp16.
+- GPU recomendadas: cualquier GPU con 8 GB o mas para cuantizacion Q4_K_M (RTX 3060, RTX 4060, RTX 4090); A100 o H100 no son necesarias pero funcionan.
+- Cabe en GPU de consumo: si, en GPUs de 8 GB o superiores con cuantizacion; en fp16 requiere al menos 8 GB.
+- Opciones de despliegue: llama.cpp (libreria declarada en el repo), Ollama, vLLM, TGI y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| lecheyne24/qwen2.5-3b-abliterated | 3,09B | no disponible | GGUF Q4_K_M, safetensors | no disponible | Variante abliterated con SFT LoRA; 2 descargas |
-| Qwen/Qwen2.5-3B-Instruct | 3,09B | 32.768 tokens (segun especificaciones publicas de Qwen2.5) | safetensors, GGUF | Apache 2.0 (segun Qwen) | Modelo base alineado, con rechazos de seguridad |
-| Otras variantes abliterated de Qwen2.5-3B | ~3B | variable | GGUF, safetensors | variable | Multiples publicaciones comunitarias con metodologia similar |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| lecheyne24/qwen2.5-3b-abliterated | 3,08B | no disponible | no disponible | Hugging Face (824 descargas) |
+| Qwen/Qwen2.5-3B-Instruct | 3,08B | no disponible en esta ficha | Qwen license (segun el modelo base) | Hugging Face |
+| Llama-3.2-3B-Instruct | 3,2B | no disponible en esta ficha | Llama 3.2 Community License | Hugging Face |
+| Gemma-2-2B-it | 2,6B | no disponible en esta ficha | Gemma Terms of Use | Hugging Face |
 
-La comparativa con otras variantes abliterated concretas no esta disponible en la informacion proporcionada; los datos de Qwen2.5-3B-Instruct se incluyen como referencia del modelo base.
+La comparativa se limita a parametros y disponibilidad porque no hay datos de rendimiento publicados para esta variante. Frente al Qwen2.5-3B-Instruct original, la diferencia principal es la modificacion de pesos para atenuar el rechazo, no la arquitectura ni el tamano.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos de seguridad, lo que implica que el modelo puede generar contenido danino, ilegal o eticamente problematico; no es apto para aplicaciones de produccion orientadas al publico general sin filtros adicionales.
-- Riesgo elevado de alucinacion, acentuado por el tamano de 3B parametros y por el ajuste fino sobre un corpus de respuestas directas que puede priorizar la contundencia sobre la precision.
-- La ablacion puede degradar capacidades generales (razonamiento, matematicas, codigo) respecto al modelo base; no hay evaluacion formal que lo cuantifique.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. El modelo base Qwen2.5-3B-Instruct se distribuye bajo Apache 2.0, pero esta variante no declara licencia.
-- Idiomas soportados no disponibles; se heredan presumiblemente los del modelo base, pero sin garantia.
-- Longitud de contexto no declarada; el ejemplo de ejecucion limita a 4096 tokens, muy por debajo de los 32.768 del modelo base.
-- Publicacion de nicho con 2 descargas y 0 likes: sin validacion comunitaria, sin issues reportados y sin mantenimiento conocido.
-- La evaluacion del autor es una prueba informal de 8 preguntas, insuficiente para caracterizar el comportamiento del modelo.
-- El nombre del archivo (`qwen-unbound-3b.Q4_K_M.gguf`) no coincide con el ID del repositorio, lo que puede generar confusion en la integracion.
+- La abliteration puede degradar la calidad general de las respuestas y aumentar la probabilidad de contenido inapropiado o incorrecto; no hay evaluaciones publicadas que cuantifiquen este efecto.
+- Riesgo de alucinacion presente, como en cualquier modelo de 3B parametros, y potencialmente mayor tras la modificacion de pesos.
+- No se declara licencia en el repositorio, lo que impide determinar si el uso comercial esta permitido; el modelo base Qwen2.5-3B-Instruct tiene su propia licencia que puede aplicar.
+- No se declaran idiomas soportados ni longitud de contexto en la informacion del repo; habria que consultar el modelo base para esos datos.
+- La model card es muy breve y no documenta el proceso de evaluacion ("posture gauntlet 8/8") ni los posibles efectos secundarios de la biproyeccion.
+- El modelo esta disenado para reducir rechazos, lo que puede entrar en conflicto con politicas de uso responsable y con requisitos regulatorios en produccion.
+- El numero de descargas (824) y likes (0) es bajo, por lo que no hay evidencia comunitaria de estabilidad o calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lecheyne24/qwen2.5-3b-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion proporcionada.

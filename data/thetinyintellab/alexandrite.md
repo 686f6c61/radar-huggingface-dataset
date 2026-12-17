@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Alexandrite es un modelo estadístico ligero desarrollado por The Tiny Intelligence Lab que predice el movimiento humano en ajedrez. No es un motor de ajedrez convencional ni un modelo de lenguaje: es un prior de hábitos de movimiento, un modelo logístico condicional con 1.599 coeficientes que puntúa cada jugada legal de una posición dada según la probabilidad de que un humano de una determinada valoración la juegue. Se distribuye como checkpoint `habits.npz` y se integra en un motor de ajedrez completo que utiliza estas puntuaciones para ordenar candidatos y ajustar su elección final.
+Alexandrite es un modelo logístico condicional de 1.599 coeficientes desarrollado por The Tiny Intelligence Lab (Animesh Singh y Arjun Vijay Prakash) que funciona como un prior de hábitos de movimiento para ajedrez orientado a predecir jugadas humanas. A diferencia de los motores tradicionales basados en búsqueda y evaluación, Alexandrite no busca la mejor jugada objetiva: puntúa cada movimiento legal de una posición dada con logits relativos que reflejan la probabilidad de que un jugador humano, con un nivel de Elo concreto, elija esa jugada.
 
-El modelo se enmarca en la línea de investigación sobre imitación del comportamiento humano en ajedrez, relacionada con Maia-2 (arXiv:2409.20553), cuyos datos de entrenamiento (partidas de Lichess) se emplearon para ajustar los coeficientes. A diferencia de Stockfish, que optimiza la calidad de la jugada, Alexandrite modela el sesgo humano: qué mueve una persona real, no qué mueve mejor. Esto lo hace útil para entrenamiento, análisis de estilo, generación de oponentes realistas y estudios de comportamiento.
+El modelo forma parte del motor Alexandrite v1.0.0, que lo utiliza para ordenar candidatos dentro de grupos de atención y para ajustar su elección final cuando ha comprobado la respuesta del rival. Se entrenó con jugadas humanas de partidas de Lichess empleadas en el entrenamiento de Maia-2, sin usar Stockfish como fuente de objetivos. Su relevancia radica en que ofrece una alternativa ligera (ejecutable en CPU) para aplicaciones que necesitan comportamientos de ajedrez realistas, como entrenamiento adaptado al nivel del jugador, análisis de estilo o generación de oponentes con hábitos humanos.
 
-El repositorio tiene un tamaño de 0,0 GB (el checkpoint es un fichero NPZ de coeficientes, no pesos neuronales), no declara pipeline ni idiomas, y se publica bajo licencia Apache 2.0. La relevancia actual reside en su carácter reproducible, su ejecución en CPU y su enfoque estadístico interpretable frente a los grandes transformers.
+No es un modelo de lenguaje ni un transformer: es un clasificador logístico lineal sobre características del tablero (pieza que mueve, casilla de destino, capturas, jaques, piezas colgadas, recapturas), por lo que su huella computacional es mínima y su despliegue no requiere GPU.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo logístico condicional (regresión logística multinomial sobre jugadas legales) |
-| Parámetros totales | 1.599 coeficientes |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; usa posición e historial de jugadas) |
-| Tipos de cuantización | no disponible (coeficientes en NPZ, sin cuantización) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Modelo logístico condicional (1.599 coeficientes) sobre características de la posición |
+| Parametros totales | 1.599 coeficientes |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el estado de entrada es una posición de ajedrez más el historial reciente para la característica de recaptura) |
+| Tipos de cuantizacion | No disponible (checkpoint en `habits.npz`; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje; opera sobre notación de ajedrez) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NPZ (`habits.npz`) |
+| Formato de pesos | NPZ (`habits.npz`), distribuido en el repositorio y en la release v1.0.0 |
 
 ## Arquitectura y entrenamiento
 
-Alexandrite es un modelo logístico condicional que produce logits relativos de elección humana sobre el conjunto de jugadas legales de una posición. Sus 1.599 coeficientes operan sobre características extraídas de la posición: la pieza que se mueve, la casilla de destino, capturas, jaques, piezas colgadas y una característica de recaptura que requiere la última jugada del historial. La entrada es un tablero de ajedrez estándar más la valoración del jugador que mueve; la salida es una puntuación por jugada legal.
+Alexandrite es un modelo logístico condicional que asigna logits relativos a cada movimiento legal de una posición de ajedrez. Las características de entrada incluyen la pieza que se mueve, la casilla de destino, si el movimiento es una captura, si da jaque, si deja piezas colgadas y si es una recaptura (para lo cual se emplea el último movimiento del historial). El modelo también condiciona sobre el rating del jugador que tiene el turno, de modo que la distribución de jugadas esperadas se desplaza según el nivel del jugador.
 
-El checkpoint se ajustó a movimientos humanos de partidas de Lichess utilizadas para el entrenamiento de Maia-2, según el preprint del proyecto. Stockfish no proporcionó objetivos de entrenamiento. El modelo es puramente un prior de movimiento: la búsqueda, la evaluación y el mecanismo de "mood" de cuatro valores residen en el motor, no en el checkpoint. No hay RLHF, DPO ni decodificación especulativa; la innovación es el uso del prior para ordenar candidatos dentro de grupos de atención y modular la elección final cuando se comprueba la réplica del oponente.
+El checkpoint se ajustó a jugadas humanas de partidas de Lichess utilizadas en el entrenamiento de Maia-2, según se describe en el preprint de los autores. Stockfish no proporcionó objetivos de entrenamiento. El modelo se limita al prior de hábitos: la búsqueda, la evaluación y el componente de "estado de ánimo" de cuatro valores residen en el motor Alexandrite, no en este checkpoint. La precisión top-1 del prior en posiciones reservadas es del 36,7 %, y el motor completo Alexandrite v1 acertó 271 de 750 jugadas humanas (36,1 %) en posiciones reservadas de Maia-2, usando el rating registrado del jugador que mueve.
 
 ## Capacidades
 
-- Predicción de movimiento humano: puntúa cada jugada legal con logits relativos de elección humana.
-- Condicionamiento por valoración: la puntuación depende de la valoración del jugador que mueve.
-- Uso del historial: la característica de recaptura emplea la última jugada para afinar la predicción.
-- Integración en motor: ordena candidatos dentro de grupos de atención y ajusta la elección final.
-- Ejecución en CPU: el checkpoint es un NPZ de coeficientes, sin requisitos de GPU.
-- Reproducibilidad: hashes de checkpoint y ficheros de release documentados.
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües.
+- Puntuación de movimientos legales: devuelve logits relativos para cada jugada legal de una posición estándar de ajedrez.
+- Condicionamiento por rating: ajusta la distribución de jugadas esperadas según el Elo del jugador que mueve.
+- Uso de historial de movimientos: incorpora la última jugada para calcular la característica de recaptura.
+- Integración en motor de ajedrez: ordena candidatos dentro de grupos de atención y ajusta la elección final del motor tras comprobar la respuesta del rival.
+- Ejecución en CPU: no requiere GPU ni aceleradores.
+- Distribución como binarios UCI y wheel de Python: disponible para Windows, macOS y Linux.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Entrenamiento de ajedrecistas: el modelo predice qué jugaría un humano de una valoración dada, lo que permite generar ejercicios de "adivina el movimiento del rival" ajustados al nivel del alumno.
-- Oponentes realistas en aplicaciones: integrado en el motor, produce respuestas que imitan hábitos humanos en lugar de juego óptimo, adecuado para partidas casuales y didácticas.
-- Análisis de estilo: comparar la distribución de jugadas predicha con las jugadas reales de un jugador para estudiar desviaciones de hábito.
-- Investigación en comportamiento: estudiar sesgos de movimiento (capturas, jaques, recapturas) por franjas de valoración de forma interpretable con 1.599 coeficientes.
-- Generación de datos sintéticos de partidas humanas: usar el prior para muestrear jugadas plausibles a nivel humano en pipelines de aumento de datos.
-- Docencia de ajedrez: explicar por qué un humano elige una jugada concreta a partir de las características del modelo (pieza, destino, captura, jaque).
-- Benchmarking de motores: emplear la coincidencia con movimientos humanos como métrica complementaria a la fuerza de juego.
+- Generación de oponentes con hábitos humanos: el modelo puntúa jugadas legales condicionadas al rating del jugador, lo que permite construir bots que se comporten de forma realista en lugar de jugar de forma óptima, adecuado para entrenamiento y práctica.
+- Análisis de estilo de juego: comparar las jugadas reales de un jugador con la distribución predicha por el modelo a su nivel para detectar desviaciones de estilo o cambios de nivel.
+- Ordenación de candidatos en motores de ajedrez: el prior puede ordenar movimientos dentro de grupos de atención antes de la búsqueda, reduciendo el espacio explorado en motores que buscan jugadas plausibles para humanos.
+- Ajuste de la elección final del motor: cuando el motor comprueba la respuesta del rival, el prior permite reordenar o corregir la jugada elegida hacia una opción más probable para un humano del nivel objetivo.
+- Entrenamiento adaptativo: seleccionar ejercicios y posiciones donde el jugador comete errores frente a lo que el modelo esperaría a su rating, útil en plataformas de enseñanza.
+- Investigación sobre comportamiento humano en ajedrez: estudiar sesgos y patrones de decisión por nivel, pieza y tipo de posición usando los coeficientes del modelo.
+- Evaluación de modelos de ajedrez humano: usar el prior como línea base para medir hasta qué punto otro modelo reproduce jugadas humanas en posiciones reservadas.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Alexandrite (prior solo) | Motor completo Alexandrite | Stockfish 19 (referencia externa) |
-|---|---|---|---|
-| Top-1 accuracy en posiciones retenidas | 36,7 % | no disponible | no disponible |
-| Coincidencia con movimientos humanos (750 posiciones) | no disponible | 271 movimientos | 308 movimientos |
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| Top-1 accuracy del prior | 36,7 % | Posiciones reservadas |
+| Aciertos del motor Alexandrite v1 | 271 de 750 (36,1 %) | Posiciones reservadas de Maia-2, con el rating registrado del jugador que mueve |
 
-El benchmark de 750 posiciones compara el motor completo (búsqueda más rápida, evaluación ajustada y prior de hábitos) con el motor anterior (243 movimientos). La comparación del motor completo combina varios cambios y no aísla la contribución del checkpoint.
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en CPU.
-- GPU recomendadas: ninguna necesaria; cualquier CPU moderna es suficiente.
-- Cabe en GPU de consumo: sí, pero no es necesario; el checkpoint es un NPZ de coeficientes.
-- Opciones de despliegue: ejecución directa con Python 3.14 y `uv`; release de escritorio y UCI para jugar contra el motor.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un modelo logístico sobre jugadas legales, la inferencia es de bajo coste.
+- VRAM estimada: no requiere GPU; el checkpoint es un archivo NPZ de 1.599 coeficientes y se ejecuta en CPU.
+- GPU recomendadas: no aplica; el modelo está diseñado para ejecutarse en CPU.
+- Cabe en cualquier equipo: el requisito principal es un entorno con Python 3.14 según el ejemplo oficial (con `uv`), o los binarios UCI para escritorio.
+- Opciones de despliegue: wheel de Python (`alexandrite-1.0.0-py3-none-any.whl`), binarios UCI para Windows, macOS y Linux, y carga directa de `habits.npz` mediante el ejemplo del repositorio.
+- Latencia y throughput: no disponibles; al ser un modelo logístico lineal, la inferencia es de coste despreciable frente a la generación de movimientos legales y la búsqueda del motor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Alexandrite | Logístico condicional | 1.599 coeficientes | no aplica | Prior de hábitos humanos | Apache 2.0 | Hugging Face + GitHub |
-| Maia-2 | Red neuronal | no disponible | no aplica | Imitación de movimiento humano | no disponible | Proyecto separado |
-| Stockfish 19 | Motor alfa-beta/NNUE | no disponible | no aplica | Fuerza de juego óptima | GPL | Código abierto |
+| Alexandrite (prior) | Logístico condicional | 1.599 coeficientes | No disponible | 36,7 % top-1 en posiciones reservadas | Apache 2.0 | Hugging Face y release v1.0.0 |
+| Maia-2 | Red neuronal de ajedrez | No disponible en la información | No disponible | No disponible en la información | No disponible en la información | Proyecto separado (arXiv:2409.20553) |
+| Stockfish | Motor de búsqueda y evaluación | No aplica | No aplica | No disponible en la información | No disponible en la información | No disponible en la información |
 
-Maia-2 es la referencia directa en imitación humana y fuente de los datos de entrenamiento; Stockfish es la referencia externa de fuerza. Alexandrite se distingue por su interpretabilidad y su coste mínimo de ejecución.
+La comparación directa con Maia-2 y Stockfish no es equivalente: Maia-2 es una red neuronal de predicción de jugadas humanas y Stockfish es un motor de búsqueda orientado a la mejor jugada objetiva, mientras que Alexandrite es un prior lineal de hábitos que se integra dentro de un motor. No se dispone de datos suficientes para una comparativa numérica con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Una puntuación alta indica una jugada esperada, no una jugada de calidad; no estima probabilidad de victoria ni valoración.
-- El checkpoint contiene solo el prior de movimiento; búsqueda, evaluación y el mecanismo de mood residen en el motor.
-- Los logits no tienen calibración probabilística demostrada.
-- Evaluado únicamente en ajedrez estándar; no hay evidencia en variantes.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes.
-- Riesgo de sesgo derivado de la distribución de partidas de Lichess empleadas en el ajuste.
-- Licencia Apache 2.0 para los pesos; las partidas de entrenamiento y los pesos de Maia-2 se distribuyen por separado bajo sus propias licencias.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez de adopción no demostrada.
+- Una puntuación alta indica una jugada que el modelo espera que juegue una persona, no una jugada de buena calidad; no estima calidad, probabilidad de victoria ni rating.
+- El checkpoint contiene únicamente el prior de hábitos; la búsqueda, la evaluación y el componente de estado de ánimo de cuatro valores residen en el motor Alexandrite.
+- El modelo se ha evaluado en ajedrez estándar; no hay evidencia de funcionamiento en variantes.
+- Los logits no tienen calibración de probabilidad demostrada.
+- No se documentan sesgos específicos, pero el entrenamiento con partidas de Lichess implica que los hábitos aprendidos reflejan la población de esa plataforma.
+- La licencia Apache 2.0 cubre los pesos originales de Alexandrite; las partidas de entrenamiento y los pesos de Maia-2 se distribuyen por separado bajo sus propios proyectos.
+- No es un modelo de lenguaje: no admite instrucciones en lenguaje natural, tool calling ni generación de texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TheTinyIntelLab/alexandrite
-- Preprint: https://github.com/TheTinyIntelLab/alexandrite/blob/v0.2.0/paper/main.pdf
-- Código fuente: https://github.com/TheTinyIntelLab/alexandrite/tree/ffa7505ce9397afd5c952867ff53e465e62876ff
-- Release v0.2.0 (escritorio y UCI): https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v0.2.0
-- Benchmark de 750 posiciones: https://github.com/TheTinyIntelLab/alexandrite/blob/v0.2.0/benchmarks.md
+- Release v1.0.0: https://github.com/TheTinyIntelLab/alexandrite/releases/tag/v1.0.0
+- Repositorio de código: https://github.com/TheTinyIntelLab/alexandrite
+- Preprint: https://github.com/TheTinyIntelLab/alexandrite/blob/main/paper/main.pdf
 - The Tiny Intelligence Lab: https://thetinyintelligencelab.vercel.app/
-- Paper Maia-2: https://arxiv.org/abs/2409.20553
-- Base de datos Lichess: https://database.lichess.org/
+- Maia-2 (arXiv): https://arxiv.org/abs/2409.20553
+- Base de datos de Lichess: https://database.lichess.org/

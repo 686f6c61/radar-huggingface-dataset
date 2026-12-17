@@ -2,104 +2,102 @@
 
 ## Resumen
 
-`loop-rua-qwen35-mix-vlm-0.8b-loop-m0` es un checkpoint experimental de vision-lenguaje derivado de Qwen/Qwen3.5-0.8B-Base, publicado por el usuario Zephyr271828 dentro del proyecto loop-rua. Su rasgo distintivo es el uso de una arquitectura LoopRes (looped transformer): las capas 6 a 17 de las 24 totales se ejecutan tres veces con residuales de atención por bloque, manteniendo el mismo número de pesos que el modelo base más unos pocos vectores de bucle.
+`loop-rua-qwen35-mix-vlm-0.8b-loop-m0` es un checkpoint experimental de vision-lenguaje desarrollado por el usuario Zephyr271828 dentro del proyecto loop-rua. Se trata de un ajuste continuado (continued training) del modelo base Qwen/Qwen3.5-0.8B-Base sobre una mezcla de datos vision-lenguaje, con un total de 853 millones de parametros y un checkpoint de 2.000 millones de tokens de entrenamiento (paso 4071).
 
-El modelo se ha entrenado de forma continuada sobre una mezcla multimodal (job `20261202-0140-qwen35-mix-vlm`) hasta el checkpoint `2B`, con 2.000 millones de tokens de entrenamiento y 4.071 pasos. El reparto de tokens es `broad=0.32`, `spatial=0.20`, `reasoning=0.20`, `text=0.28`, lo que orienta el ajuste hacia tareas de percepción visual, razonamiento espacial y matemáticas visuales.
+La principal singularidad tecnica es su arquitectura LoopRes (looped transformer): las capas 6 a 17 de las 24 totales se ejecutan tres veces con residuales de atencion por bloque, manteniendo el mismo numero de pesos que el modelo base mas unos pocos vectores de bucle. Esto permite aumentar la profundidad efectiva de computo sin incrementar el recuento de parametros.
 
-Es relevante como caso de estudio de arquitecturas recurrentes/looped aplicadas a modelos pequeños multimodales: con 853 millones de parámetros en pesos, se publican métricas en CV-Bench, EmbSpatial, MathVista, GSM8K y BFCL que permiten evaluar si el bucle aporta capacidad efectiva sin aumentar el número de parámetros. La licencia es Apache 2.0 y el formato de pesos es safetensors.
+El modelo es relevante como ejemplo de investigacion abierta en arquitecturas recurrentes/looped aplicadas a modelos pequenos multimodales (0.8B). Su licencia Apache 2.0 y la publicacion del codigo de modelado en el propio repositorio facilitan la reproducibilidad, aunque su naturaleza experimental y sus resultados irregulares en benchmarks lo sitúan lejos de un uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoopRes (looped transformer) sobre Qwen3.5; `model_type: loopres_qwen3_5`; 24 capas, las capas 6-17 se ejecutan 3 veces con block attention residuals |
-| Parametros totales | 853.180.480 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE; el bucle reutiliza pesos existentes) |
+| Arquitectura | LoopRes (looped transformer), `model_type: loopres_qwen3_5`; 24 capas, con las capas 6-17 ejecutadas 3 veces con block attention residuals |
+| Parametros totales | 853.180.480 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors; el entrenamiento usó bf16) |
+| Tipos de cuantizacion | no disponible (pesos en bf16; soporte de cuantizacion no documentado) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repo: 1,7 GB) |
+| Formato de pesos | safetensors (requiere `trust_remote_code=True` y `transformers==5.13.0`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B-Base y sustituye su pila de capas por una variante LoopRes: de las 24 capas, las capas 6 a 17 se ejecutan tres veces con residuales de atención por bloque, inicializadas de forma nativa. El recuento de pesos es el del modelo base más unos pocos vectores de bucle, de modo que el coste paramétrico apenas crece mientras aumenta la profundidad efectiva de cómputo. Al ser una arquitectura personalizada, es necesario importar el módulo `loopres.qwen35` del repositorio de loop-rua antes de llamar a `from_pretrained` para que transformers reconozca la clase.
+El modelo parte de Qwen/Qwen3.5-0.8B-Base (24 capas, torre de vision incluida) y aplica la arquitectura LoopRes: las capas 6 a 17 se recorren tres veces mediante residuales de atencion por bloque, con inicializacion nativa. El recuento de pesos es el mismo que el del modelo base mas unos pocos vectores de bucle. La torre de vision permanece congelada durante el entrenamiento, salvo el merger.
 
-El entrenamiento es continuación del modelo base sobre una mezcla vision-lenguaje con proporciones de tokens `broad=0.32`, `spatial=0.20`, `reasoning=0.20`, `text=0.28`, hasta 2.000 millones de tokens (paso 4.071, checkpoint `2B`). La receta usa learning rate 3e-5 con decaimiento coseno hasta el 10 % tras un 3 % de warmup, AdamW con betas (0,9; 0,95), weight decay 0,01, clipping 1, aproximadamente 524.000 tokens con padding por paso y precisión bf16. La torre de visión se congela salvo el merger. No se documenta en la información disponible el uso de RLHF, DPO u otras fases de alineamiento.
+El entrenamiento continuado se realizo sobre la mezcla `m0` con las siguientes proporciones de tokens: `broad=0.32`, `spatial=0.20`, `reasoning=0.20`, `text=0.28`. La receta emplea learning rate 3e-5 con decaimiento coseno hasta el 10% tras un 3% de warmup, AdamW (beta 0.9/0.95), weight decay 0.01, gradient clipping 1, aproximadamente 524.000 tokens con padding por paso y precision bf16. El checkpoint publicado corresponde a 2.000 millones de tokens de entrenamiento (paso 4071). El codigo de modelado (`configuration_loopres_qwen35.py`, `modeling_loopres_qwen35.py`) se exporta desde el modulo `loopres.qwen35` del proyecto loop-rua; la pasada LoopRes se ejecuta en PyTorch estandar, mientras que el kernel Triton de entrenamiento calcula lo mismo.
 
 ## Capacidades
 
-- Generación de texto e imagen-a-texto (pipeline `image-text-to-text`).
-- Razonamiento visual y espacial: métricas publicadas en CV-Bench, EmbSpatial, ERQA, RefSpatial y ScreenSpot-v2.
-- Razonamiento matemático multimodal: MathVista (53,7) y GSM8K (78,3).
-- Generación de código: HumanEval+ con 41,5.
-- Tool calling / function calling: BFCL (non-live AST) con 62,7.
-- Seguimiento de instrucciones: IFEval con 28,1.
-- Interacción con interfaces y agentes: Mind2Web (step SR 2,6) y AndroidControl (step SR 13,2), con rendimiento bajo en tareas de varios pasos.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento con cadena de pensamiento: evaluado en MMMU-Pro (CoT) con 27,6.
+- Generacion de texto y conversacion (pipeline `image-text-to-text`, etiqueta `conversational`).
+- Comprension de imagenes y texto combinados (vision-lenguaje): descripcion, respuesta a preguntas visuales y razonamiento espacial.
+- Razonamiento con cadena de pensamiento (evaluado en MMMU-Pro con CoT).
+- Matematicas y razonamiento numerico (GSM8K, MathVista).
+- Generacion de codigo (HumanEval+).
+- Tool calling / function calling (BFCL non-live AST).
+- Capacidades de agente en interfaz grafica: grounding y control de pantalla (ScreenSpot-v2, Mind2Web, AndroidControl).
+- Seguimiento de instrucciones (IFEval).
+- Capacidades multilingues: no disponibles / no documentadas.
 
 ## Casos de uso
 
-- Descripción y análisis de imágenes: el modelo responde a entradas imagen-texto, por lo que puede usarse para etiquetado, resumen de contenido visual o respuesta a preguntas sobre una imagen en pipelines de moderación o catalogación.
-- Razonamiento espacial en robótica o mapas: con EmbSpatial en 71,4 y RefSpatial en 42,0, es adecuado para tareas de localización relativa de objetos y comprensión de disposición espacial en entornos controlados.
-- Asistente matemático con soporte visual: MathVista 53,7 y GSM8K 78,3 permiten usarlo como tutor o verificador de problemas que combinan texto, figuras y aritmética.
-- Automatización de interfaces (experimental): ScreenSpot-v2 41,0 y AndroidControl 13,2 indican capacidad parcial para localizar elementos en pantalla; sirve como base para prototipos de agentes de interfaz, no para producción sin supervisión.
-- Generación de código asistida: HumanEval+ 41,5 y BFCL 62,7 permiten integrarlo en asistentes de programación que llamen a herramientas, con revisión humana por la tasa de acierto moderada.
-- Investigación sobre arquitecturas looped: al ser un checkpoint LoopRes con métricas propias, es útil como referencia experimental para comparar profundidad efectiva frente a parámetros totales.
-- Evaluación de mezclas de datos multimodales: el reparto `m0` y las métricas publicadas permiten reproducir y contrastar el efecto de la composición del dataset en un modelo de 0,8 B.
+- Investigacion en arquitecturas recurrentes: el modelo sirve como banco de pruebas para estudiar el efecto del bucle de capas (LoopRes) frente a un transformer estandar del mismo tamano, comparando precisión y coste de computo.
+- Prototipado de asistentes visuales de bajo coste: con 853M de parametros, puede desplegarse en una GPU de consumo para experimentar con descripcion de imagenes y Q&A visual en entornos de desarrollo.
+- Evaluacion de razonamiento espacial: sus resultados en CV-Bench (82.8) y EmbSpatial (71.4) lo hacen util para tareas de comprension de relaciones espaciales en imagenes dentro de proyectos de investigacion.
+- Agentes de automatizacion de interfaz grafica: las capacidades de grounding (ScreenSpot-v2 41.0) permiten experimentar con localizacion de elementos UI y control de pantalla, aunque con fiabilidad limitada.
+- Generacion de codigo asistida en pipelines internos: con HumanEval+ de 41.5 y soporte de tool calling (BFCL 62.7), puede integrarse en prototipos de asistencia a programacion, siempre con revision humana.
+- Razonamiento matematico visual: MathVista de 53.7 y GSM8K de 78.3 lo hacen adecuado para demos de resolucion de problemas matematicos a partir de imagenes en contextos educativos experimentales.
+- Fine-tuning posterior: al estar bajo Apache 2.0 y con codigo de modelado incluido, es una base para experimentos de ajuste especifico en dominios visuales concretos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Puntuacion | stderr |
-|---|---|---|
-| CV-Bench | 82,8 | 0,7 |
-| EmbSpatial | 71,4 | 1,4 |
-| ERQA | 38,2 | 2,4 |
-| RefSpatial | 42,0 | 3,5 |
-| MMMU-Pro (CoT) | 27,6 | 1,1 |
-| MathVista | 53,7 | 1,6 |
-| GSM8K | 78,3 | 1,1 |
-| IFEval | 28,1 | 1,9 |
-| HumanEval+ | 41,5 | 3,9 |
-| BFCL (non-live AST) | 62,7 | 1,5 |
-| ScreenSpot-v2 | 41,0 | 1,4 |
-| Mind2Web (step SR) | 2,6 | 0,7 |
-| AndroidControl (step SR) | 13,2 | 1,5 |
+Resultados publicados por el autor (protocolo de evaluacion v4, decodificacion greedy, checkpoint 2B; scoring basado en reglas, submuestreado donde se indica; no comparables con numeros de leaderboards publicados):
 
-Los resultados proceden del protocolo de evaluación v4 del proyecto, con decodificación greedy y el checkpoint `2B`. El autor advierte de que la puntuación es por reglas, con submuestreo en algunos casos, y que no es comparable con cifras publicadas en leaderboards.
+| Benchmark | Score | stderr |
+|---|---|---|
+| CV-Bench | 82.8 | 0.7 |
+| EmbSpatial | 71.4 | 1.4 |
+| ERQA | 38.2 | 2.4 |
+| RefSpatial | 42.0 | 3.5 |
+| MMMU-Pro (CoT) | 27.6 | 1.1 |
+| MathVista | 53.7 | 1.6 |
+| GSM8K | 78.3 | 1.1 |
+| IFEval | 28.1 | 1.9 |
+| HumanEval+ | 41.5 | 3.9 |
+| BFCL (non-live AST) | 62.7 | 1.5 |
+| ScreenSpot-v2 | 41.0 | 1.4 |
+| Mind2Web (step SR) | 2.6 | 0.7 |
+| AndroidControl (step SR) | 13.2 | 1.5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 853 millones de parámetros en bf16 el peso ronda 1,7 GB, y en cuantizaciones de 8 o 4 bits sería menor, pero no se publican cuantizaciones.
-- GPU recomendadas: no disponible; por tamaño cabría en GPUs de consumo, aunque el soporte de la arquitectura personalizada depende de que el runtime cargue `loopres.qwen35`.
-- Cabe en GPU de consumo: previsiblemente sí por tamaño, pero no confirmado en la información disponible.
-- Opciones de despliegue: no se documentan; al requerir importar una clase personalizada, los runtimes estándar (vLLM, llama.cpp, Ollama, TGI) no la soportarían sin adaptación.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: en bf16, aproximadamente 1.7-2 GB solo para pesos (el tamano del repo es de 1.7 GB); con overhead de activaciones y procesador de vision, entre 3 y 5 GB en funcion de la resolucion de imagen y la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) es suficiente en bf16; para lotes grandes o contexto largo, A100/H100 no son necesarias pero ofrecen margen.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 8 GB o mas.
+- Opciones de despliegue: al requerir `trust_remote_code=True` y `transformers==5.13.0`, la via principal es la libreria Transformers con `AutoModelForImageTextToText`; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI (el formato GGUF no esta disponible y la arquitectura personalizada no es compatible con esos motores sin adaptacion).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| loop-rua-qwen35-mix-vlm-0.8b-loop-m0 | 853 M | no disponible | Apache 2.0 | LoopRes, vision-lenguaje, benchmarks propios |
-| Qwen/Qwen3.5-0.8B-Base | ~0,8 B | no disponible | no disponible en la informacion | Modelo base del que deriva |
-| Alternativas multimodales de ~1 B | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
+| loop-rua-qwen35-mix-vlm-0.8b-loop-m0 | 853M | no disponible | Apache 2.0 | LoopRes, vision-lenguaje, experimental |
+| Qwen/Qwen3.5-0.8B-Base | ~0.8B | no disponible | Apache 2.0 | Modelo base del que deriva; solo texto |
+| Modelos VLM de ~1B (p. ej. familia SmolVLM) | ~1-2B | no disponible | Apache 2.0 / otras | Alternativas de vision-lenguaje de tamano comparable |
 
-No se dispone de comparaciones directas con otros modelos de la misma categoría en la información proporcionada.
+La comparativa directa con otros VLM de ~1B no puede establecerse con rigor porque los benchmarks del autor usan un protocolo propio (v4, scoring basado en reglas y submuestreo) no comparable con numeros publicados de leaderboards.
 
 ## Limitaciones y advertencias
 
-- Arquitectura personalizada (`loopres_qwen3_5`): requiere importar `loopres.qwen35` antes de `from_pretrained`; no funciona en transformers estándar sin ese paso.
-- Benchmarks no comparables con leaderboards: el propio autor indica que el protocolo v4 usa puntuación por reglas y submuestreo.
-- Rendimiento bajo en tareas de agentes multi-paso: Mind2Web 2,6 y AndroidControl 13,2.
-- IFEval 28,1 y MMMU-Pro 27,6 indican seguimiento de instrucciones y razonamiento multimodal limitados.
-- Riesgo de alucinación no evaluado en la información disponible.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y la torre de visión congelada pueden tener condiciones propias no detalladas.
-- Checkpoint experimental con 0 descargas y 0 likes; sin validación externa.
-- Longitud de contexto y cuantizaciones no disponibles, lo que dificulta planificar despliegues en producción.
+- Modelo experimental de investigacion: el autor indica explicitamente que los resultados no son comparables con leaderboards publicados; no debe usarse como referencia de rendimiento frente a modelos establecidos.
+- Riesgo de alucinacion: al ser un modelo de 0.8B con entrenamiento continuado limitado (2B tokens), la fidelidad factual y la coherencia en tareas complejas son limitadas; IFEval de 28.1 sugiere un seguimiento de instrucciones debil.
+- Rendimiento muy bajo en tareas de agente GUI: Mind2Web (2.6) y AndroidControl (13.2) indican que el control de interfaz no es fiable en produccion.
+- Contexto e idiomas no documentados: no hay informacion sobre longitud de contexto efectiva ni sobre cobertura multilingue; no asumir soporte de espanol.
+- Dependencia de codigo remoto: requiere `trust_remote_code=True` y una version concreta de Transformers (5.13.0), lo que implica ejecutar codigo del repositorio y limita la portabilidad a otros motores de inferencia.
+- Compatibilidad de despliegue restringida: sin GGUF ni integracion en vLLM/Ollama/TGI documentada, el despliegue en produccion requeriria trabajo adicional.
+- Licencia Apache 2.0: permite uso comercial, pero el caracter experimental y la ausencia de garantias de calidad desaconsejan su uso en produccion sin validacion exhaustiva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Zephyr271828/loop-rua-qwen35-mix-vlm-0.8b-loop-m0
+- Modelo en Hugging Face: https://huggingface.co/Zephyr271828/loop-rua-qwen35-mix-vlm-0.8b-loop-m0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base

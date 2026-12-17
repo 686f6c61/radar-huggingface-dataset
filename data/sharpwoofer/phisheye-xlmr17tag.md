@@ -2,84 +2,96 @@
 
 ## Resumen
 
-PhishEye-xlmr17tag es un modelo publicado en Hugging Face por el usuario SharpWoofer bajo licencia Apache 2.0. Por el identificador del repositorio, el modelo parece derivar de la familia XLM-R (XLM-RoBERTa), un encoder transformer multilingüe de 12 a 24 capas desarrollado originalmente por Facebook AI. El sufijo "17tag" sugiere un ajuste fino orientado a una tarea de clasificación con 17 etiquetas, y el prefijo "PhishEye" apunta a un uso previsto en detección de phishing o análisis de contenido fraudulento.
+PhishEye-xlmr17tag es un clasificador de texto multi-etiqueta derivado de XLM-R base (FacebookAI/xlm-roberta-base) y desarrollado por SharpWoofer para la aplicación Android PhishEye (paquete `com.caihongqi.phisheye`). Su función es analizar mensajes SMS y previsualizaciones de notificaciones de aplicaciones de mensajería directamente en el dispositivo, sin enviar el texto a ningún servidor, y reportar qué señales de estafa o de legitimidad están presentes.
 
-La model card publicada no contiene más información que la línea de licencia, por lo que no se dispone de detalles sobre el proceso de entrenamiento, el conjunto de datos utilizado, los idiomas cubiertos ni los resultados de evaluación. El repositorio no registra descargas ni likes en el momento de la consulta, lo que indica que se trata de un modelo muy reciente o de escasa difusión.
+El modelo no emite un veredicto final: produce 17 logits independientes (etiquetas `s2` a `s12`, `c1` a `c3`, `h1`, `h3`, `h4`), cada uno con su propia activación sigmoide a umbral 0,5. La aplicación combina esas etiquetas con su "Rulebook v5" y con comprobaciones de enlaces externas al modelo para decidir entre "posible estafa", "sin señales fuertes" o "evidencia insuficiente". Está exportado a ONNX con pesos almacenados en fp16 y aritmética fp32, con un tamaño de repositorio de 2,2 GB y una ventana de contexto de 512 tokens.
 
-A pesar de la falta de documentación, resulta relevante para desarrolladores que buscan un encoder multilingüe ligero para tareas de clasificación de seguridad (phishing, spam, URLs maliciosas) y que necesiten una licencia permisiva para uso comercial. Cualquier evaluación práctica deberá hacerse mediante pruebas propias, dado que no hay métricas publicadas.
+Su relevancia radica en el enfoque: inferencia local en telefonía móvil con ONNX Runtime, licencia MIT y un diseño explícitamente conservador respecto a sus métricas publicadas (macro-F1 de 0,375 en validación cruzada sobre mensajes traducidos), lo que lo convierte en un caso de estudio útil sobre cómo documentar con honestidad un modelo de detección de fraude en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (presumiblemente XLM-RoBERTa, no confirmado en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (XLM-R soporta hasta 512 tokens, no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (probablemente safetensors o PyTorch binario, no confirmado) |
+| Arquitectura | Transformer encoder (XLM-R base) con 17 cabezas de etiquetado independientes (multi-label) y una cabeza auxiliar por word-piece |
+| Parametros totales | No disponible de forma explícita; el fichero de pesos `model-w16.onnx.data` ocupa 554.937.872 bytes en fp16, lo que corresponde aproximadamente a 277 millones de parámetros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (truncamiento por la derecha) |
+| Tipos de cuantizacion | Pesos almacenados en fp16 con aritmética fp32; no se documentan otras cuantizaciones |
+| Idiomas soportados | Inglés, chino, malayo y tamil (etiquetas `en`, `zh`, `ms`, `ta`); el rendimiento en los tres últimos es inferior al del inglés |
+| Licencia | MIT (modelo y modelo base) |
+| Formato de pesos | ONNX con datos externos (`model-w16.onnx` + `model-w16.onnx.data`), más vocabulario y normalizador propietarios en formato binario de PhishEye |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura exacta ni sobre el proceso de entrenamiento. El nombre del repositorio remite a XLM-R, un encoder transformer basado en RoBERTa con vocabulario SentencePiece multilingüe y entrenamiento sobre corpus multilingües masivos (el XLM-R original se entrenó con 2,5 TB de texto en 100 idiomas). El sufijo "17tag" sugiere una cabeza de clasificación con 17 clases, probablemente para categorizar distintos tipos de indicadores de phishing o de contenido sospechoso.
+El modelo parte de XLM-R base (revisión `e73636d4f797dec63c3081bb6ed5c7b0bb3f2089`) con la lista de palabras y el cuarto inferior de las capas congeladas durante el ajuste fino. Sobre el encoder se añaden 17 cabezas de clasificación independientes, una por etiqueta, más una cabeza auxiliar `tok_logits` que produce evidencia a nivel de word-piece y que la aplicación no utiliza. La salida `logits` tiene forma `[batch, 17]` con el orden fijo `s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12 c1 c2 c3 h1 h3 h4`; una etiqueta se considera presente cuando `sigmoid(logit) >= 0,5`.
 
-La model card no documenta número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se especifica si el ajuste fino se realizó sobre la versión base o large de XLM-R. Toda la información arquitectónica debe considerarse inferencia a partir del nombre del repositorio y no un dato confirmado por el autor.
+El preprocesado es el estándar de XLM-R: normalización NFKC mediante el charsmap del tokenizador, tokenización sentence-piece, envoltura con los tokens de inicio y fin de secuencia y truncamiento a 512 piezas. No se enmascaran ni reescriben los enlaces: el modelo se entrenó y evaluó con el texto crudo del mensaje y su tabla de embeddings no contiene ninguna fila `[LINK]`. El checkpoint proviene de la "Phase 4 final run, seed 1" del repositorio PhishEye y se exportó con `ml/export/export_onnx.py` y `ml/export/package_model.py`. Los datos de entrenamiento no se han publicado.
 
 ## Capacidades
 
-- Clasificación de texto multilingüe: por herencia de XLM-R, cabe esperar soporte para decenas de idiomas, aunque no está confirmado en la model card.
-- Detección de phishing: el nombre del modelo sugiere entrenamiento para identificar URLs, correos o mensajes fraudulentos en una de 17 categorías.
-- Codificación de representaciones para búsqueda semántica o clustering de contenido sospechoso (uso como encoder).
-- No se ha confirmado soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se ha confirmado modo thinking, visión ni audio.
-- No se ha confirmado generación de texto libre; al ser presumiblemente un encoder, su salida natural sería una etiqueta o un vector de representación.
+- Clasificación multi-etiqueta de mensajes de texto en 17 señales de estafa o legitimidad, con umbral fijo de 0,5 por etiqueta.
+- Detección de señales de fraude en SMS y en previsualizaciones de notificaciones de aplicaciones de mensajería.
+- Ejecución totalmente local en dispositivo mediante ONNX Runtime; ningún texto sale del teléfono.
+- Soporte multilingüe para inglés, chino, malayo y tamil, con rendimiento desigual entre idiomas.
+- Integración con un sistema de reglas externo ("Rulebook v5") que combina las etiquetas del modelo con comprobaciones de enlaces para emitir un veredicto.
+- No dispone de generación de texto, razonamiento libre, tool calling, capacidades de agente, visión ni audio.
+- No incluye modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Filtrado de correo fraudulento: usar el modelo como clasificador de 17 etiquetas para etiquetar correos entrantes según el tipo de intento de phishing (suplantación de marca, fraude de facturación, etc.), integrándolo en un pipeline de preprocesamiento previo al análisis humano.
-- Análisis de URLs sospechosas: alimentar el texto de la URL y su contexto con el modelo para obtener una categoría de riesgo, como paso previo a un bloqueo automático en un proxy o WAF.
-- Moderación de comentarios en foros: clasificar mensajes que contengan enlaces o solicitudes de credenciales para derivarlos a revisión manual, aprovechando la presumible naturaleza multilingüe del encoder.
-- Enriquecimiento de alertas SOC: etiquetar tickets de seguridad con la categoría de phishing detectada para priorizar la cola de triaje de un equipo de respuesta a incidentes.
-- Detección de campañas en redes sociales: procesar lotes de publicaciones y agruparlas por etiqueta para identificar campañas coordinadas de suplantación.
-- Investigación académica en seguridad: servir como baseline reproducible con licencia Apache 2.0 para comparar clasificadores de phishing en trabajos de evaluación.
+- Filtro de advertencia en aplicaciones de mensajería Android: el modelo se ejecuta en el propio teléfono con ONNX Runtime y devuelve las etiquetas presentes en cada SMS entrante; la aplicación aplica después su Rulebook v5 para mostrar un aviso al usuario sin enviar el contenido a la nube.
+- Detección de estafas en previsualizaciones de notificaciones: la aplicación puede analizar el texto visible en la notificación antes de que el usuario abra la aplicación de mensajería, siempre que se acepte que este tipo de entrada no está validado formalmente.
+- Escenarios de privacidad regulada: al no requerir conexión de red ni envío de texto a servidores, encaja en despliegues donde el contenido de los mensajes no puede salir del dispositivo del usuario.
+- Investigación sobre clasificación multi-etiqueta en textos cortos: el modelo sirve como referencia reproducible de un ajuste fino de XLM-R con cabezas independientes y umbral fijo, útil para comparar estrategias de etiquetado débil o multi-etiqueta.
+- Integración en pipelines de análisis offline con ONNX Runtime: los ficheros `model-w16.onnx`, `model-w16.onnx.data`, `xlmr_vocab.bin` y `xlmr_charsmap.bin` permiten reproducir la inferencia fuera de Android si se implementa el tokenizador PhishEye.
+- Evaluación de sistemas de aviso al usuario: el modelo y su Rulebook asociado permiten estudiar el equilibrio entre tasa de detección (aproximadamente 122 de 195 estafas capturadas) y falsos positivos (12–23 por semilla) en un contexto realista de SMS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta las siguientes métricas internas:
+
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Macro-F1 validado cruzado sobre etiquetas | 0,375 | Mensajes traducidos cuyo original en inglés no estaba en entrenamiento |
+| Fidelidad de la exportación ONNX frente al modelo PyTorch | 0 cambios de etiqueta a umbral 0,5; desviación máxima de probabilidad 2,9e-3 | 71 mensajes sintéticos |
+| Cobertura del Rulebook v5 sobre el conjunto de investigación | Aproximadamente 122 de 195 estafas detectadas; 12–23 falsos positivos por semilla | 3.754 mensajes etiquetados con partición por pliegues |
+
+El autor advierte explícitamente de que las puntuaciones sobre el conjunto de comprobación de la investigación no son una medida válida de este modelo, porque los 897 originales en inglés que hay detrás de las 900 traducciones están todos en los datos de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; si el modelo corresponde a XLM-R base (unos 278 M de parámetros), la inferencia en FP16 requeriría aproximadamente 0,6 GB de VRAM, y en INT8 alrededor de 0,3 GB. Si corresponde a XLM-R large (unos 560 M de parámetros), las cifras se duplicarían.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente para un encoder de este tamaño; para despliegues de alto throughput se recomienda A10G, L4 o A100.
-- Cabe en GPU consumer: sí, con amplio margen, incluso en GPUs con 4-8 GB de VRAM.
-- Opciones de despliegue: Hugging Face Transformers, Text Embeddings Inference (TEI), ONNX Runtime, TorchScript, y exportación a GGUF para llama.cpp si el autor la proporciona (no confirmado).
-- Latencia y throughput: no disponibles; para un encoder base de este tamaño se pueden esperar latencias de pocos milisegundos por muestra en GPU moderna, pero es una estimación no verificada.
+- VRAM estimada para inferencia: alrededor de 1,1 GB para los pesos en fp16 y aritmética fp32, más la memoria de activaciones y del tokenizador; no se publican cifras exactas.
+- GPU recomendadas: no se especifican; el destino principal es la CPU de un teléfono Android mediante ONNX Runtime.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM, aunque el caso de uso previsto es móvil.
+- Opciones de despliegue: ONNX Runtime (Android y escritorio); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de clasificación.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PhishEye-xlmr17tag | no disponible | no disponible | Clasificación de phishing (17 etiquetas, presumible) | Apache 2.0 | Hugging Face |
-| xlm-roberta-base | ~278 M | 512 tokens | Encoder multilingüe general | MIT | Hugging Face |
-| xlm-roberta-large | ~560 M | 512 tokens | Encoder multilingüe general | MIT | Hugging Face |
-| bert-base-multilingual-cased | ~178 M | 512 tokens | Encoder multilingüe general | Apache 2.0 | Hugging Face |
+| PhishEye-xlmr17tag | Aproximadamente 277 M (fp16) | 512 tokens | Clasificación multi-etiqueta de estafas en SMS | MIT | Hugging Face, ONNX |
+| FacebookAI/xlm-roberta-base | Aproximadamente 278 M | 512 tokens | Encoder multilingüe de propósito general | MIT | Hugging Face |
+| Modelos de detección de spam tipo BERT-base fine-tuned | Aproximadamente 110 M | 512 tokens | Clasificación binaria de spam | Variable | Hugging Face |
 
-La comparativa se basa en la familia de encoders multilingües de referencia; no se dispone de datos de rendimiento específicos de PhishEye-xlmr17tag que permitan una comparación cuantitativa.
+No se dispone de comparativas publicadas con otros clasificadores de estafa SMS en la información proporcionada. Frente a XLM-R base, PhishEye añade 17 cabezas de etiquetado, una cabeza auxiliar por word-piece y el pipeline de exportación ONNX; frente a clasificadores binarios de spam, ofrece etiquetas interpretables que alimentan un sistema de reglas en lugar de un único veredicto.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card solo contiene la licencia, sin información sobre datos, entrenamiento ni evaluación; no se puede verificar su calidad.
-- Riesgo de sesgos desconocidos: al no documentarse el dataset de ajuste fino, se desconoce la distribución de idiomas, dominios y tipos de phishing cubiertos.
-- Riesgo de alucinación: al ser presumiblemente un encoder clasificador, el riesgo se manifiesta como falsos positivos o negativos, no como texto inventado; sin métricas publicadas no es posible cuantificarlo.
-- Limitaciones de idioma: no se especifican los idiomas soportados; aunque XLM-R es multilingüe, el ajuste fino puede haber reducido la cobertura efectiva.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero el autor no ofrece garantías ni asume responsabilidad sobre el rendimiento.
-- Para producción: no se recomienda desplegar sin una evaluación propia sobre un conjunto de validación representativo del dominio objetivo.
-- Fecha de creación futura (2026-12-06): conviene verificar la integridad del repositorio antes de su uso.
+- El único dato de generalización publicado es débil: macro-F1 de 0,375 en validación cruzada sobre mensajes traducidos cuyo original en inglés no estaba en entrenamiento.
+- Validado únicamente sobre texto SMS de Singapur; las previsualizaciones de aplicaciones de chat y el texto leído por OCR no son entradas validadas.
+- Los idiomas chino, malayo y tamil aparecen en el dominio, pero las puntuaciones de etiquetas en ellos son inferiores a las del inglés.
+- El modelo no emite veredicto: la decisión final depende del Rulebook v5 y de comprobaciones de enlaces externas; "ninguna regla se activa" no significa que el mensaje sea seguro.
+- La mayoría de la recall del Rulebook proviene de la etiqueta `s1` (enlace falso, acortado o disfrazado), que no está en la salida del modelo sino en el comprobador de enlaces de la aplicación; las etiquetas que el modelo más falla en estafas son `c2`, `s7`, `s10`, `s4` y `s5`, y en ocasiones activa la etiqueta de legitimidad `h4`, que veta una regla.
+- Riesgo de sesgo hacia el dominio de entrenamiento (SMS de Singapur) y hacia el inglés; no hay evaluación de sesgos demográficos ni de robustez frente a adversarios.
+- No debe usarse para decisiones sobre personas (crédito, empleo, aplicación de la ley) ni para moderación de contenido a gran escala.
+- Los datos de entrenamiento no se han publicado, lo que dificulta auditar la composición del conjunto y reproducir el ajuste.
+- La licencia MIT permite uso comercial sin restricciones, pero el modelo base XLM-R también es MIT y conviene conservar los avisos de atribución.
+- El paquete se acepta en la aplicación solo si cada fichero coincide exactamente en tamaño y sha256 con los valores fijados en el binario, lo que impide sustituir los pesos sin recompilar la aplicación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SharpWoofer/PhishEye-xlmr17tag
-- XLM-RoBERTa (modelo base de referencia): https://huggingface.co/FacebookAI/xlm-roberta-base
-- Paper de XLM-R (Unsupervised Cross-lingual Representation Learning at Scale): https://arxiv.org/abs/1911.02116
+- Modelo en Hugging Face: https://huggingface.co/SharpWoofer/PhishEye-xlmr17tag
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Repositorio de la aplicación PhishEye (paquete `com.caihongqi.phisheye`): no disponible como enlace directo en la información proporcionada
+- Paper o blog del autor: no disponible

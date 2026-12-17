@@ -2,128 +2,123 @@
 
 ## Resumen
 
-VLX-Decide-1.0-2B es un modelo compacto de decision de 2.213 millones de parametros desarrollado por OmAI Lab, disenado como un "System One" para agentes multimodales que operan en entornos digitales y fisicos. A diferencia de los modelos generativos convencionales, no produce texto autoregresivo: dada una observacion multimodal (texto, JSON estructurado, imagenes o video), una instruccion y un conjunto finito de candidatos, devuelve una distribucion de probabilidad calibrada sobre esos candidatos en un unico forward pass. Cada candidato conserva un identificador estable que enlaza su puntuacion con la opcion original, bounding box, punto, elemento de GUI, segmento de video o trayectoria de robot.
+VLX-Decide-1.0-2B es un modelo de decisiones de tipo "System One" de 2.213 millones de parámetros, desarrollado por OmAI Lab (omlab), diseñado para agentes multimodales que operan tanto en entornos digitales como físicos. Su particularidad principal es que no genera texto de forma autorregresiva: dado un contexto multimodal (texto, JSON estructurado, imágenes o vídeo), una instrucción y un conjunto finito de candidatos, devuelve en un único forward pass una distribución de probabilidad calibrada sobre esos candidatos, manteniendo un identificador estable que enlaza cada puntuación con su opción original (caja delimitadora, punto, elemento de interfaz, segmento de vídeo o trayectoria de robot).
 
-El modelo aborda un problema concreto de los pipelines de agentes: la seleccion entre alternativas discretas (que elemento pulsar, que region recortar, que accion ejecutar) suele resolverse mediante generacion de texto libre y parseo posterior, lo que introduce errores de formato y falta de calibracion. VLX-Decide sustituye ese esquema por una clasificacion tipada de hasta 255 candidatos por pregunta en tres modalidades nativas: seleccion (`choice`), verificacion binaria (`noul`) y evaluacion ordinal (`score`).
+El modelo se apoya en una arquitectura de lectura mixta (Mixture of Readouts, MoR) que combina una lectura de código de respuesta en FP32 desde el estado final del prompt con una lectura de candidato con compuerta que compara el estado de la consulta contra la representación del último token de cada candidato. Soporta hasta 255 candidatos por pregunta y tres tipos nativos de decisión: selección (choice), verificación binaria y evaluación ordinal. Su relevancia actual radica en que, con solo 2B de parámetros, supera a referencias de 27B y 31B en tareas de decisión multimodal fundamentada, lo que lo hace atractivo para despliegues con recursos limitados.
 
-Su relevancia actual radica en que, con solo 2B parametros, supera a lineas base de 27B y 31B en decisiones multimodales fundamentadas: obtiene 80.4 en MADI₆ frente a los 71.2 del mejor modelo de 27B (`D3-ultra`), una diferencia de +9.2 puntos. Incorpora ademas una innovacion de lectura (Mixture of Readouts) y un proceso de entrenamiento en bucle cerrado (Recursive Self-Improvement) que lo llevo de 35.3 a 64.5 en el Decision Index Public Text 0.3.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con cabecera de decision tipada y Mixture of Readouts (MoR); codigo personalizado (`vlx_decide`) |
+| Arquitectura | Modelo de decisión multimodal tipo transformer con Mixture of Readouts (MoR); detalles completos no disponibles |
 | Parametros totales | 2.213.241.664 (2,21B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors, presumiblemente BF16/FP32; tamano del repo 8,9 GB) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | omai-1.0 (licencia propia, categoria "other") |
-| Formato de pesos | safetensors |
+| Licencia | omai-1.0 (licencia propia, "other") |
+| Formato de pesos | safetensors (librería transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de un transformer multimodal que procesa la observacion (texto, JSON, imagenes o video) junto con la instruccion y los candidatos en un unico forward pass de cuatro etapas. La innovacion central es Mixture of Readouts (MoR), que combina una lectura FP32 del codigo de respuesta derivada del estado final del prompt con una lectura de candidato con compuerta que compara directamente el estado de la consulta con la representacion del ultimo token de cada candidato (dimension `m = 256`). Segun el estudio controlado de tres semillas del autor, MoR mejora la precision global en dominio en +1,0 punto, la precision en preguntas con 10 o mas candidatos en +4,1 puntos y la consistencia ante reversion del orden de candidatos del 88,7% al 90,9%.
+El modelo se presenta como un sistema de decisión de un solo paso (single-forward-pass) con una interfaz unificada de candidatos multimodales que desacopla la modalidad de observación del dominio del candidato. Soporta tres renderizaciones de candidato: `text` (coordenadas estructuradas, marcas temporales, waypoints), `marks` (superposiciones visuales dibujadas sobre imágenes o fotogramas) y `media` (recortes o clips en línea). La innovación técnica central es el Mixture of Readouts (MoR), que fusiona una lectura de código de respuesta en FP32 desde el estado final del prompt con una lectura con compuerta que empareja el estado de la consulta con la representación del último token de cada candidato (`m = 256`). En un estudio controlado con tres semillas, MoR mejora la precisión global en dominio en +1,0 puntos, la precisión en preguntas con 10 o más candidatos en +4,1 puntos, y la consistencia ante inversión del orden de candidatos del 88,7 % al 90,9 %.
 
-La interfaz de candidatos es unificada y desacopla la modalidad de observacion del dominio del candidato, admitiendo renderizados `text` (coordenadas, timestamps o waypoints estructurados), `marks` (superposiciones visuales sobre imagenes o fotogramas) y `media` (recortes o clips en linea). El entrenamiento se realizo mediante Recursive Self-Improvement (RSI), un bucle cerrado de evaluacion, atribucion de fallos, actualizacion dirigida de recetas y validacion comparativa, que elevo la puntuacion del modelo de 35.3 a 64.5 en el Decision Index Public Text 0.3. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon RLHF o DPO.
+El entrenamiento se realizó mediante un proceso de Recursive Self-Improvement (RSI) en bucle cerrado: evaluación, atribución de fallos, actualización dirigida de recetas y validación comparativa. Este proceso elevó al modelo de 35,3 a 64,5 en Decision Index Public Text 0.3. No se dispone en la información proporcionada de datos sobre número de tokens de entrenamiento, composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Decision tipada en un solo forward pass: seleccion (`choice`), verificacion binaria (`noul`) y evaluacion ordinal (`score`) sobre hasta 255 candidatos por pregunta.
-- Salida de probabilidades calibradas con identificadores estables vinculados a cada candidato original.
-- Procesamiento multimodal de entrada: texto, JSON estructurado, imagenes y video.
-- Decisiones fundamentadas en percepcion y conteo, grounding referencial, inteligencia espacial, inteligencia temporal, comprension de accion y estado, y movimiento.
-- Decisiones generales de conocimiento, razonamiento, comprension del lenguaje, recuperacion y clasificacion, herramientas y automatizacion, y gusto artistico.
-- Soporte de agentes: seleccion de elementos de GUI, regiones de recorte, segmentos de video y trayectorias de robot.
-- Integracion con `transformers` mediante codigo personalizado (`trust_remote_code`).
-- No se documentan capacidades de generacion de texto libre, tool calling generativo ni modo thinking.
+- Decisión tipada en un solo forward pass sobre hasta 255 candidatos por pregunta, con tres tipos nativos: selección (choice), verificación binaria y evaluación ordinal.
+- Interfaz multimodal de candidatos: texto estructurado (coordenadas, marcas temporales, waypoints), marcas visuales superpuestas y medios en línea (recortes de imagen, clips de vídeo).
+- Comprensión de imágenes y vídeo para decisiones fundamentadas (grounding referencial, percepción y conteo, inteligencia espacial y temporal).
+- Comprensión de acciones y estados en entornos físicos y digitales (elementos de interfaz, trayectorias de robot).
+- Decisiones generales de conocimiento y razonamiento, comprensión del lenguaje, recuperación y clasificación, y herramientas y automatización.
+- Salida de probabilidades calibradas con identificadores estables que enlazan cada puntuación con su candidato original, sin errores de parseo de texto libre.
+- No es un modelo generativo de texto: no produce respuestas en lenguaje natural de forma autorregresiva.
 
 ## Casos de uso
 
-- Automatizacion de interfaces graficas: dado un screenshot y una instruccion, el modelo puntua cada elemento de la GUI candidato y devuelve el identificador del que debe pulsarse, evitando el parseo de texto libre en pipelines de agentes de navegacion.
-- Grounding referencial en vision por computador: con una imagen y una descripcion, selecciona el bounding box o punto correcto entre los candidatos suministrados, util en anotacion asistida y verificacion de detecciones.
-- Seleccion de segmentos de video: recibe un video y una instruccion temporal y devuelve la distribucion sobre los segmentos candidatos, aplicable a resumen automatico o busqueda dentro de grabaciones.
-- Control de robots y planificacion de movimiento: puntua trayectorias o waypoints candidatos expresados como texto estructurado, permitiendo seleccionar la accion mas probable en un entorno fisico sin generacion autoregresiva.
-- Verificacion binaria en pipelines de QA: la modalidad `noul` permite comprobar si una afirmacion o elemento cumple una condicion, util para filtrado previo en sistemas de moderacion o validacion de datos.
-- Evaluacion ordinal de calidad: la modalidad `score` permite puntuar candidatos en escala ordenada, aplicable a ranking de respuestas, seleccion de crops o priorizacion de resultados.
-- Enrutamiento de decisiones en agentes multi-paso: al devolver probabilidades calibradas sobre alternativas discretas, se integra como modulo de decision entre pasos de un agente, reduciendo errores de formato frente a esquemas generativos.
-- Despliegue en entornos con recursos limitados: con 2,21B parametros y un unico forward pass, es viable en infraestructura modesta comparado con las lineas base de 27B-31B a las que supera en MADI₆.
+- Agentes de interfaz gráfica (GUI): el modelo puede recibir una captura de pantalla y una lista de elementos candidatos (botones, campos, enlaces) y devolver la probabilidad de cada uno como siguiente acción, lo que permite automatizar flujos de navegación sin generar texto ni parsear salidas.
+- Robótica y manipulación física: dados un fotograma y un conjunto de trayectorias o waypoints candidatos, el modelo puntúa cada opción en un solo paso, facilitando la selección de acciones en bucles de control con baja latencia.
+- Verificación binaria en pipelines de datos: con el tipo de decisión binaria, puede comprobar si una imagen o un segmento de vídeo cumple una condición dada, integrándose como filtro en procesos de curación o control de calidad.
+- Evaluación ordinal de calidad: el tipo `score` permite ordenar o puntuar candidatos (por ejemplo, variantes de un diseño o respuestas de un modelo) de forma consistente y calibrada.
+- Análisis de vídeo para decisión temporal: el modelo puede localizar el segmento relevante de un vídeo entre varios candidatos con marcas temporales, útil en vigilancia, deportes o revisión de contenido.
+- Enrutamiento y clasificación en sistemas de agentes: dado un conjunto de herramientas o intenciones candidatas, devuelve la distribución de probabilidad sobre ellas, sirviendo como router de bajo coste dentro de una arquitectura multi-agente.
+- Selección de respuestas en pipelines de generación: puede puntuar varias respuestas candidatas generadas por otro modelo y elegir la más probable según la instrucción, actuando como re-ranker multimodal.
 
 ## Benchmarks y rendimiento
 
-Puntuaciones normalizadas por azar en escala 0-100 (mayor es mejor). Las lineas base del Decision Index textual provienen del leaderboard del 4 de noviembre de 2026. Las lineas base de API recibieron 8 fotogramas muestreados por video como imagenes; los filtros de contenido bloquearon 25 items para `Gemini Decision 1` y 5 para `GPT-6 Luna Decisions`.
+Los resultados se presentan en escala normalizada por azar de 0 a 100 (mayor es mejor). Las puntuaciones de referencia de Decision Index Text provienen de la tabla clasificatoria del 4 de noviembre de 2026.
 
 | Modelo | Tamano | DI Text (0.3) | MADI₆ |
 |---|---:|---:|---:|
-| Gemini 3.8 Flash (API, reasoning) | — | — | 70.4 |
-| Jev 1.14 (API) | — | 60.7 | 64.8 |
-| Gemini Decision 1 (API) | — | — | 47.5 |
-| GPT-6 Luna Decisions (API) | — | — | 47.4 |
-| LiquidAI d1-2B | 2B | 51.1 | 54.2 |
-| D3-nano | 2B | 42.2 | 50.6 |
-| D3-mini | 4B | 54.9 | 62.1 |
-| D3-flash | 9B | 57.8 | 64.3 |
-| Perplexity Decider v1.3 | 27B | 69.7 | 66.1 |
-| StartLux-Decision-v1.1-27B-Instant | 27B | 72.9 | 65.0 |
-| D3-ultra | 27B | 71.6 | 71.2 |
-| karpo-decision-31B | 31B | 75.0 | 55.5 |
-| **VLX-Decide-1.0-2B** | **2B** | **64.5** | **80.4** |
-| VLX-Decide-1.0-27B | 27B | 75.1 | 85.9 |
+| Gemini 3.8 Flash (API, reasoning) | — | — | 70,4 |
+| Jev 1.14 (API) | — | 60,7 | 64,8 |
+| Gemini Decision 1 (API) | — | — | 47,5 |
+| GPT-6 Luna Decisions (API) | — | — | 47,4 |
+| LiquidAI d1-2B | 2B | 51,1 | 54,2 |
+| D3-nano | 2B | 42,2 | 50,6 |
+| D3-mini | 4B | 54,9 | 62,1 |
+| D3-flash | 9B | 57,8 | 64,3 |
+| Perplexity Decider v1.3 | 27B | 69,7 | 66,1 |
+| StartLux-Decision-v1.1-27B-Instant | 27B | 72,9 | 65,0 |
+| D3-ultra | 27B | 71,6 | 71,2 |
+| karpo-decision-31B | 31B | 75,0 | 55,5 |
+| **VLX-Decide-1.0-2B** | **2B** | **64,5** | **80,4** |
+| VLX-Decide-1.0-27B | 27B | 75,1 | 85,9 |
 
-Desglose por capacidad (Decision Index Public Text 0.3 y las seis capacidades de MADI, 4.400 items):
+Desglose por capacidad (Decision Index Public Text 0.3 y las seis capacidades de MADI, 4.400 elementos):
 
 | Capacidad | VLX-Decide-1.0-2B | VLX-Decide-1.0-27B |
 |---|---:|---:|
-| Decisiones generales (DI Text 0.3) | 64.5 | 75.1 |
-| Conocimiento y razonamiento | 41.6 | 64.2 |
-| Comprension del lenguaje | 66.6 | 76.7 |
-| Recuperacion y clasificacion | 74.3 | 78.1 |
-| Herramientas y automatizacion | 86.1 | 88.9 |
-| Artes y gusto humano | 60.0 | 68.2 |
-| Percepcion y conteo | 92.9 | 96.2 |
-| Grounding referencial | 88.6 | 93.4 |
-| Inteligencia espacial | 65.9 | 76.0 |
-| Inteligencia temporal | 70.6 | 75.7 |
-| Comprension de accion y estado | 75.1 | 83.0 |
-| Movimiento (dato truncado en la model card) | No disponible | No disponible |
+| Decisiones generales (DI Text 0.3) | 64,5 | 75,1 |
+| Conocimiento y razonamiento | 41,6 | 64,2 |
+| Comprensión del lenguaje | 66,6 | 76,7 |
+| Recuperación y clasificación | 74,3 | 78,1 |
+| Herramientas y automatización | 86,1 | 88,9 |
+| Artes y gusto humano | 60,0 | 68,2 |
+| Percepción y conteo | 92,9 | 96,2 |
+| Grounding referencial | 88,6 | 93,4 |
+| Inteligencia espacial | 65,9 | 76,0 |
+| Inteligencia temporal | 70,6 | 75,7 |
+| Comprensión de acciones y estados | 75,1 | 83,0 |
+| Movimiento y trayectoria | No disponible (dato truncado en la información) | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 2,21B parametros, aproximadamente 4,5 GB en BF16/FP16 y en torno a 1,5-2,5 GB en cuantizaciones de 4-8 bits, aunque el autor no publica variantes cuantizadas.
-- GPU recomendadas: A100, H100 o L40S para despliegue en servidor; RTX 4090, RTX 3090 o RTX 4080 para inferencia local en BF16.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas en BF16 (RTX 3060, RTX 4060 Ti, RTX 4090); con cuantizacion podria caber en GPUs de 4 GB, aunque no se ofrecen pesos GGUF oficiales.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requiere cargar codigo personalizado `vlx_decide`); compatibilidad con vLLM, llama.cpp, Ollama o TGI no documentada en la informacion disponible.
-- Latencia y throughput estimados: no disponibles; el diseno de un unico forward pass sugiere menor latencia que esquemas autoregresivos, pero no se publican cifras.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia orientativa, un modelo de 2,21B en FP16 requiere del orden de 4,5 GB solo para pesos, y en cuantizaciones de 8 o 4 bits bajaría a aproximadamente 2,5 GB y 1,5 GB respectivamente, pero estos valores no están confirmados por el autor.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no confirmado; por tamaño de pesos sería viable en tarjetas con 8 GB o más en FP16, pero el modelo emplea `custom_code` y no se detallan requisitos oficiales.
+- Opciones de despliegue: librería `transformers` con `custom_code`; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles; el diseño de un solo forward pass sugiere baja latencia frente a modelos generativos, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | DI Text (0.3) | MADI₆ | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| VLX-Decide-1.0-2B | 2,21B | No disponible | 64.5 | 80.4 | omai-1.0 | Hugging Face |
-| LiquidAI d1-2B | 2B | No disponible | 51.1 | 54.2 | No disponible | Hugging Face |
-| D3-mini | 4B | No disponible | 54.9 | 62.1 | No disponible | No disponible |
-| D3-ultra | 27B | No disponible | 71.6 | 71.2 | No disponible | No disponible |
-| VLX-Decide-1.0-27B | 27B | No disponible | 75.1 | 85.9 | omai-1.0 | Hugging Face |
+| Modelo | Tamano | DI Text (0.3) | MADI₆ | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| VLX-Decide-1.0-2B | 2B | 64,5 | 80,4 | omai-1.0 | Hugging Face |
+| LiquidAI d1-2B | 2B | 51,1 | 54,2 | No disponible | No disponible |
+| D3-nano | 2B | 42,2 | 50,6 | No disponible | No disponible |
+| D3-ultra | 27B | 71,6 | 71,2 | No disponible | No disponible |
+| karpo-decision-31B | 31B | 75,0 | 55,5 | No disponible | No disponible |
 
-Frente a modelos de su mismo tamano (LiquidAI d1-2B, D3-nano), VLX-Decide-1.0-2B mejora en +13,4 puntos el DI Text y en +26,2 puntos MADI₆. Frente a lineas base de 27B-31B, mantiene ventaja en MADI₆ pero queda por debajo en el Decision Index textual (64.5 frente a 69,7-75,0).
+Frente a los modelos de su mismo tamaño (LiquidAI d1-2B y D3-nano), VLX-Decide-1.0-2B obtiene ventajas de 13,4 y 22,3 puntos en DI Text, y de 26,2 y 29,8 puntos en MADI₆. Frente a modelos de 27B y 31B, pierde en DI Text (64,5 frente a 71,6–75,0) pero supera a todos ellos en MADI₆ (80,4 frente a 55,5–71,2), lo que indica un rendimiento especialmente fuerte en decisiones multimodales fundamentadas.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto libre: solo devuelve distribuciones sobre candidatos suministrados, por lo que requiere un pipeline externo que construya las opciones.
-- Punto debil claro en conocimiento y razonamiento general (41.6) y en artes y gusto humano (60.0), muy por debajo de su variante de 27B.
-- La licencia omai-1.0 es propia y de categoria "other"; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- No se documentan idiomas soportados, longitud de contexto ni regimen de cuantizacion; estos datos son imprescindibles para planificar produccion.
-- El modelo requiere `trust_remote_code=True` con codigo personalizado (`vlx_decide`), lo que implica auditar el codigo antes de desplegarlo en entornos sensibles.
-- Riesgo de alucinacion y sesgos: no se publican analisis especificos; al tratarse de un clasificador sobre candidatos, el riesgo se traslada a la seleccion erronea de opciones cuando la observacion es ambigua.
-- Los resultados MADI₆ son en distribucion para los datasets de origen (aunque con ficheros compartidos eliminados del entrenamiento); la generalizacion a dominios nuevos no esta cuantificada.
-- El rendimiento en las lineas base de API puede estar afectado por filtros de contenido (25 y 5 items bloqueados), lo que condiciona la comparacion.
-- La model card trunca el desglose de la capacidad de movimiento, por lo que no se dispone de ese dato.
+- Sesgos conocidos: no se documentan en la información proporcionada.
+- Riesgo de alucinación: el modelo no genera texto libre, por lo que el riesgo de alucinación textual es bajo; sin embargo, las probabilidades calibradas pueden estar mal calibradas fuera de dominio y no se detallan estudios de calibración externa.
+- Limitación de idioma: no se especifican idiomas soportados; las evaluaciones son en inglés.
+- Limitación de contexto: la longitud de contexto no está disponible, lo que impide estimar el límite para observaciones largas (vídeos extensos, documentos grandes).
+- Restricción de licencia: la licencia omai-1.0 es una licencia propia ("other"); no se detallan en la información disponible las condiciones para uso comercial, por lo que debe revisarse el archivo LICENSE antes de cualquier despliegue en producción.
+- Caveat técnico: el modelo requiere `custom_code` y `trust_remote_code` en transformers, lo que implica ejecutar código del autor; conviene auditar el código antes de usarlo en entornos sensibles.
+- El repositorio ocupa 8,9 GB, muy por encima de lo esperable para 2,21B parámetros en FP16 (unos 4,4 GB), lo que sugiere pesos adicionales o artefactos no documentados; no se detalla su composición.
+- Las puntuaciones de MADI₆ son en distribución para los datasets de origen, según la model card; la generalización a dominios nuevos no está cuantificada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/omlab/VLX-Decide-1.0-2B
-- Paper (arXiv:2612.11416): https://arxiv.org/abs/2612.11416
-- Pagina de proyecto en GitHub: https://github.com/om-ai-lab/VLX-Decide
-- Variante de 27B: https://huggingface.co/omlab/VLX-Decide-1.0-27B
+- Hugging Face: https://huggingface.co/omlab/VLX-Decide-1.0-2B
+- Artículo (arXiv): https://arxiv.org/abs/2612.11416
+- Página del proyecto (GitHub): https://github.com/om-ai-lab/VLX-Decide
+- Modelo hermano de 27B: https://huggingface.co/omlab/VLX-Decide-1.0-27B
 - Plataforma VLX: https://platform.om-ai.com
 - Licencia: https://huggingface.co/omlab/VLX-Decide-1.0-2B/blob/main/LICENSE

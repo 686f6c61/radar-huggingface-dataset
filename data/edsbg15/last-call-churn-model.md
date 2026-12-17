@@ -2,92 +2,100 @@
 
 ## Resumen
 
-Last Call churn model es un modelo de clasificación tabular publicado en Hugging Face por el usuario edsbg15, desarrollado por el Grupo 15 de EDSB 2026 en NOVA IMS. Estima la probabilidad de que un cliente de telecomunicaciones cause baja (churn) durante el trimestre, y sirve como motor del demo de retención "Last Call", donde los clientes se ordenan por valor en riesgo mediante el producto P(churn) × CLTV. No es un modelo de lenguaje ni una red neuronal: es un `HistGradientBoostingClassifier` de scikit-learn con calibración sigmoide, empaquetado en un pipeline y serializado en formato joblib.
+`edsbg15/last-call-churn-model` es un modelo de clasificación tabular para predicción de churn (abandono de clientes) en el sector de telecomunicaciones. Lo desarrolla el equipo EDSB 2026 Group 15 de NOVA IMS (Gonçalo Costa Santos, Diogo Rato, Manuel Ricciardi Gomes y Simão Prazeres) como pieza central de la demo de retención "Last Call", donde los clientes se ordenan por valor en riesgo, calculado como P(churn) × CLTV.
 
-El modelo se entrena sobre el sample ficticio IBM Telco Customer Churn (7.043 clientes, cinco tablas unidas en una fila por cliente) y expone 31 features (14 numéricas, 17 categóricas) sobre demografía, localización, servicios, cargos y contrato. Su relevancia es práctica: demuestra un flujo completo de clasificación tabular con control de leakage (excluye Satisfaction Score, Churn Category, Churn Reason, Churn Score y CLTV) y con calibración verificada, de modo que la probabilidad predicha puede multiplicarse directamente por el valor de vida del cliente.
+El modelo es un `HistGradientBoostingClassifier` de scikit-learn con calibración sigmoide, empaquetado en un pipeline de scikit-learn y serializado en formato `joblib`. Se entrenó sobre el dataset público IBM Telco Customer Churn (7.043 clientes ficticios de un trimestre, cinco tablas unidas en una fila por cliente) con 31 características (14 numéricas, 17 categóricas) y un split estratificado 80/20 con semilla 42 (5.271 clientes de entrenamiento).
 
-El repositorio es de tamaño 0.0 GB, sin descargas ni likes en el momento de la consulta, y la licencia no está declarada. Es un artefacto académico reproducible, no un modelo listo para producción sin reentrenamiento sobre datos reales.
+Su relevancia es práctica: demuestra un flujo de trabajo completo de MLOps ligero, con control de versiones semántico (v1.0), un quality gate automatizado en GitHub que exige ROC-AUC ≥ 0,85 en clientes con 4 o más meses y superioridad frente a una regla heurística simple, y una calibración verificada que permite multiplicar la probabilidad por CLTV para priorizar acciones de retención.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting sobre árboles de decisión (`HistGradientBoostingClassifier` de scikit-learn) con calibración sigmoide, dentro de un pipeline de scikit-learn |
-| Parametros totales | no disponible (no aplica; modelo de árboles, no de pesos densos) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica (entrada tabular de 31 columnas, una fila por cliente) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | HistGradientBoostingClassifier (scikit-learn) con calibración sigmoide, dentro de un pipeline de scikit-learn |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular, una fila por cliente con 31 columnas) |
+| Tipos de cuantizacion | no disponible (formato joblib, sin cuantización) |
+| Idiomas soportados | no disponible (modelo tabular, sin procesamiento de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | joblib (`churn_model.joblib`), con metadatos en `churn_model.json` |
+| Formato de pesos | joblib (`churn_model.joblib`) |
+| Version de scikit-learn | 1.9.1 |
+| Version de Python | 3.11 |
+| Entradas | 31 columnas (14 numéricas, 17 categóricas) |
+| Salida | probabilidad de churn (clase 1) vía `predict_proba` |
+| Tamano del repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `HistGradientBoostingClassifier` de scikit-learn con ajustes por defecto, envuelto en un pipeline que incluye calibración sigmoide. Se construyó con scikit-learn 1.9.1 y Python 3.11, y la model card advierte de que debe cargarse con esas mismas versiones. La entrada es una matriz de 31 columnas por cliente (14 numéricas y 17 categóricas) que combina cinco tablas del dataset IBM Telco Customer Churn: demografía, localización, población, servicios y estado.
+El modelo emplea un `HistGradientBoostingClassifier` de scikit-learn con configuración por defecto, envuelto en calibración sigmoide y empaquetado como un pipeline único de scikit-learn. No hay red neuronal ni transformer: es un modelo de gradient boosting sobre características tabulares, adecuado para datasets de tamaño medio con mezcla de variables numéricas y categóricas.
 
-El entrenamiento usa 5.271 clientes de un split 80/20 estratificado por churn con semilla 42; el conjunto de test se utilizó una sola vez para las métricas finales. Se excluyeron deliberadamente las variables con fuga de información (Satisfaction Score, Churn Category, Churn Reason), el Churn Score de IBM (usado solo como referencia), el CLTV (empleado para ordenar, no para predecir) y columnas redundantes o de alta cardinalidad (Under 30, Senior Citizen, Total Revenue, City, Zip Code). Los clientes etiquetados como "Joined" (nuevos del trimestre) quedan fuera del conjunto de población.
+Los datos provienen del sample ficticio IBM Telco Customer Churn: 7.043 clientes de un trimestre, unidos desde cinco tablas (demografía, localización, población, servicios y estado) en una fila por cliente. Se excluyeron los clientes "Joined" (altas del trimestre) y se usó un split estratificado 80/20 por churn con semilla 42, entrenando sobre 5.271 clientes. El conjunto de test se usó una sola vez para las métricas finales.
+
+Las características excluidas por fuga de información fueron: Satisfaction Score, Churn Category y Churn Reason (solo conocidas tras el abandono; Satisfaction Score separa a los churners casi perfectamente), Churn Score (modelo propio de IBM sobre el mismo resultado), CLTV (se usa para ordenar, no para predecir) y columnas redundantes o de alta cardinalidad (Under 30, Senior Citizen, Total Revenue, City, Zip Code). El pipeline de GitHub del equipo entrena, testea y valida cada versión, publicándola solo si supera el quality gate: ROC-AUC ≥ 0,85 en clientes con 4 o más meses y mejor que la regla simple.
 
 ## Capacidades
 
-- Clasificación binaria tabular: estima P(churn) por cliente a partir de 31 features.
-- Probabilidades calibradas: la media predicha (20,8%) se aproxima al churn real (20,2%) en el subconjunto de 4+ meses, lo que permite multiplicar por CLTV para priorizar.
-- Ranking de clientes por valor en riesgo (P(churn) × CLTV) para asignar presupuesto de retención.
-- Manejo nativo de variables categóricas y numéricas dentro del pipeline.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo generativo.
-- No procesa visión, audio ni texto libre.
+- Clasificación binaria tabular: estima la probabilidad de que un cliente abandone en el trimestre actual.
+- Predicción calibrada: la probabilidad media predicha (20,8%) coincide con la tasa real de churn (20,2%) en clientes con 4 o más meses, lo que permite multiplicarla por CLTV.
+- Ranking por valor en riesgo: P(churn) × CLTV para priorizar qué clientes contactar primero.
+- Integración directa con `joblib.load` y `predict_proba` sobre un DataFrame de 31 columnas.
+- Versionado semántico (v1.0, ...) con quality gate automatizado en GitHub.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es un modelo tabular puro.
 
 ## Casos de uso
 
-- Priorización de campañas de retención: ordenar la cartera por P(churn) × CLTV para que el equipo comercial contacte primero a los clientes de mayor valor en riesgo cuando el presupuesto no cubre a todos.
-- Segmentación de cartera para marketing: agrupar clientes por banda de riesgo calibrado y diseñar acciones diferenciadas (descuento, upgrade, llamada proactiva) según la probabilidad estimada.
-- Simulación de escenarios de negocio: recalcular el ranking al inicio de cada trimestre con el snapshot disponible para estimar cuánto valor está expuesto.
-- Evaluación de políticas de retención: usar el ranking como línea base antes de lanzar un test A/B de ofertas y medir el uplift real frente a la propensión.
-- Docencia y reproducción de pipelines tabulares: ejemplo completo de control de leakage, calibración y evaluación con ROC-AUC y PR-AUC sobre un dataset público.
-- Integración en un demo o prototipo de dashboard: cargar el joblib y servir predicciones por lotes en un backend Python para alimentar una interfaz de retención.
+- Priorización de retención con presupuesto limitado: el equipo de retención ordena a los clientes por P(churn) × CLTV y contacta primero al 10% superior, donde el modelo captura el 39,7% de los churners con una tasa de acierto del 80,5% (clientes con 4 o más meses).
+- Campañas de fidelización segmentadas: al multiplicar la probabilidad calibrada por CLTV, se puede asignar un presupuesto de oferta proporcional al valor en riesgo de cada cliente.
+- Scoring trimestral en producción: el modelo se ejecuta al inicio del trimestre sobre el snapshot de clientes con 4 o más meses para generar una lista ordenada de riesgo.
+- Detección de clientes de alto riesgo con contrato mes a mes y fibra: la regla simple (contrato mes a mes + fibra) obtiene ROC-AUC 0,78 frente a 0,906 del modelo, lo que justifica su uso como filtro previo a la acción humana.
+- Integración en pipelines de CI/CD de datos: el quality gate (ROC-AUC ≥ 0,85 y superioridad sobre la regla simple) permite reentrenar y publicar automáticamente nuevas versiones si superan el umbral.
+- Evaluación de campañas mediante A/B testing: el modelo identifica a quién contactar; el efecto de la oferta (uplift) debe validarse con un test A/B antes de desplegarlo.
+- Base para modelos de uplift: al separar la predicción de churn de la respuesta a la oferta, sirve como punto de partida para experimentos de uplift modeling en retención.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test:
+| Clientes | ROC-AUC | PR-AUC | Tasa de acierto, top 10% | Churners capturados, top 10% |
+|---|---|---|---|---|
+| 4+ meses (los que se ordenan) | 0,906 | 0,733 | 80,5% | 39,7% |
+| Todos | 0,940 | 0,887 | 100% | 35,0% |
 
-| Subconjunto | Clientes | ROC-AUC | PR-AUC | Hit rate top 10% | Churners capturados top 10% |
-|---|---|---|---|---|---|
-| 4+ meses (los que se ordenan) | no disponible | 0,906 | 0,733 | 80,5% | 39,7% |
-| Todos | no disponible | 0,940 | 0,887 | 100% | 35,0% |
+Calibración: riesgo medio predicho del 20,8% frente a un churn real del 20,2% en los clientes de test con 4 o más meses.
 
-Referencia comparativa incluida por el autor: una regla simple (contrato month-to-month + fibra) obtiene ROC-AUC 0,78 en el mismo subconjunto de 4+ meses (0,80 en validación cruzada). Calibración: riesgo medio predicho 20,8% frente a churn real 20,2% en test con 4+ meses.
+Regla simple de comparación (contrato mes a mes + fibra): ROC-AUC 0,78 en los mismos clientes de test con 4 o más meses (0,80 en validación cruzada).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU y el artefacto joblib ocupa una fracción muy pequeña del repositorio (0,0 GB reportados).
-- GPU: no necesaria; cualquier CPU moderna sirve para puntuar lotes de miles de clientes.
-- Cabe en cualquier equipo consumer, incluidos portátiles básicos y entornos serverless de baja memoria.
-- Despliegue: carga directa con `joblib` en Python 3.11 y scikit-learn 1.9.1; también puede servirse tras una API (FastAPI, Flask) o integrarse en pipelines de datos por lotes.
-- Latencia y throughput: no disponibles en la información proporcionada; por la naturaleza del modelo (árboles con histogramas) el coste por fila es bajo y apto para scoring por lotes.
+- VRAM: no aplica; el modelo es un `HistGradientBoostingClassifier` de scikit-learn que se ejecuta en CPU.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier equipo consumer: el repositorio ocupa 0,0 GB y el modelo se carga con `joblib.load` en memoria RAM convencional.
+- Opciones de despliegue: carga directa con `joblib` en Python 3.11 y scikit-learn 1.9.1, o descarga vía `huggingface_hub.hf_hub_download` con una revisión concreta (por ejemplo, `revision="v1.0"`). No hay soporte para vLLM, llama.cpp, Ollama ni TGI, que son servidores de modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un modelo de gradient boosting sobre 31 columnas, la inferencia es de milisegundos por fila en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Métrica principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Last Call churn model | HistGradientBoosting + calibración | 31 features tabulares | ROC-AUC 0,906 (4+ meses) | no disponible | Hugging Face, joblib |
-| Regla simple (month-to-month + fibra) | Regla heurística | 2 condiciones | ROC-AUC 0,78 (4+ meses) | no aplica | Definida en la model card |
-| Churn Score de IBM | Modelo propietario de referencia | Dataset Telco | no disponible | no disponible | Solo como referencia en el dataset |
-| Otros modelos de churn comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| edsbg15/last-call-churn-model | HistGradientBoostingClassifier (scikit-learn) | no disponible | no aplica (tabular) | ROC-AUC 0,906 en clientes 4+ meses | no disponible | Hugging Face, formato joblib |
+| Regla simple (contrato mes a mes + fibra) | Heurística | no aplica | no aplica | ROC-AUC 0,78 en clientes 4+ meses | no aplica | Definida en la model card |
+| Churn Score de IBM (referencia) | Modelo propio de IBM sobre el mismo resultado | no disponible | no aplica | no disponible | no disponible | Incluido como columna de referencia en el dataset IBM Telco |
+
+No se dispone de información sobre otros modelos comparables de clasificación de churn en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Clientes con 1–3 meses: en estos datos todos causaron baja (los nuevos que se quedan se etiquetan "Joined"), así que el modelo les asigna ~100% de riesgo. Solo debe usarse para clientes con 4+ meses.
-- Un único trimestre y un único snapshot: no hay histórico, por lo que el ranking asume el estado al inicio del trimestre.
-- No modela uplift: no puede indicar si un contacto cambiará la decisión del cliente; hay que validar las ofertas con un test A/B antes de desplegarlas.
-- Datos ficticios: el sample de IBM es sintético; es obligatorio reentrenar y revalidar con datos reales antes de cualquier uso productivo.
-- El modelo dice quién probablemente se irá, no por qué; no sustituye el análisis causal.
-- Licencia no declarada: no hay autorización explícita para uso comercial; conviene contactar con el autor antes de integrarlo en un producto.
-- Dependencia estricta de versiones (scikit-learn 1.9.1, Python 3.11): cargarlo con otras versiones puede romper la deserialización del joblib.
-- Sin métricas de sesgo por subgrupos (edad, género, región) en la información disponible; habría que auditarlas antes de producción.
+- Clientes con 1 a 3 meses: todos aparecen como churners en estos datos (los nuevos que se quedan se etiquetan como Joined), por lo que el modelo les asigna un riesgo cercano al 100%. Debe usarse solo con clientes de 4 o más meses.
+- Un solo trimestre y un solo snapshot: no hay historial, así que el ranking refleja el estado al inicio del trimestre.
+- No modela uplift: el modelo indica quién es probable que se vaya, no si una oferta cambiará su decisión. Cualquier campaña debe validarse con un test A/B antes de desplegarse.
+- Datos ficticios: el dataset IBM Telco Customer Churn es un sample sintético; hay que reentrenar y revalidar con datos reales antes de cualquier uso en producción.
+- Sin información de licencia: no se puede confirmar si el uso comercial está permitido; conviene verificar con el autor antes de desplegarlo.
+- Dependencia de versiones: el modelo se construyó con scikit-learn 1.9.1 y Python 3.11; cargarlo con otras versiones puede fallar o producir resultados inconsistentes.
+- Sesgos: no se han documentado sesgos específicos, pero el dataset es ficticio y no representa poblaciones reales.
+- Riesgo de alucinación: no aplica; es un modelo tabular determinista en su salida probabilística.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/edsbg15/last-call-churn-model
-- Dataset de origen (IBM Telco Customer Churn): no disponible en la información proporcionada
-- Paper o blog del proyecto: no disponible
-- Repositorio de código: no disponible
-- Demo "Last Call": no disponible
+- Dataset IBM Telco Customer Churn: no disponible en la información proporcionada
+- Repositorio GitHub del equipo: no disponible en la información proporcionada
+- Paper o blog asociado: no disponible en la información proporcionada

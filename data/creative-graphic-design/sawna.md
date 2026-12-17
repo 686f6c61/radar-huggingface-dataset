@@ -2,50 +2,51 @@
 
 ## Resumen
 
-SAWNA (Space-Aware Text-to-Image Generation) es un método de generación de imágenes texto-a-imagen que permite reservar regiones concretas del lienzo para elementos de diseño posteriores, como titulares, logotipos o etiquetas de producto. No es un modelo con pesos propios: es un paquete de código sobre `diffusers` que modifica el ruido inicial en las zonas indicadas mediante cajas delimitadoras normalizadas, antes de que comience el proceso de denoising. Lo desarrollan Ryugo Morita, Sho Kuno, Ryunosuke Tanaka, Rongzhi Li, Hoang Dai Dinh e Issey Sukeda, y se presentó en SIGGRAPH Posters 2025.
+SAWNA (Space-Aware Noise Adjustment) es un método de generación de imágenes texto-a-imagen desarrollado por Ryugo Morita, Sho Kuno, Ryunosuke Tanaka, Rongzhi Li, Hoang Dai Dinh e Issey Sukeda, presentado en SIGGRAPH Posters 2025 y publicado bajo el identificador creative-graphic-design/sawna. No es un modelo con pesos entrenados propios, sino una técnica de inferencia sin entrenamiento (training-free) que se integra en el ecosistema diffusers y permite reservar regiones limpias dentro de una imagen generada para colocar posteriormente elementos de diseño como titulares, logotipos o etiquetas de producto.
 
-La innovación es la mezcla de ruido: en lugar de partir del ruido gaussiano habitual, SAWNA combina ese ruido con ruido desplazado por TKG-DM dentro de las regiones seleccionadas, aplicando una máscara binaria en el espacio latente suavizada con un desenfoque gaussiano separable. El resultado es una composición donde el área reservada queda disponible para superponer elementos de diseño sin que el modelo la ocupe con contenido generado.
+El mecanismo consiste en desviar el muestreo de difusión fuera de cajas delimitadoras especificadas por el usuario mediante la mezcla del ruido inicial estándar con ruido desplazado dentro de máscaras latentes suavizadas mediante desenfoque, antes de que comience la eliminación de ruido. Funciona sobre Stable Diffusion 1.5, Stable Diffusion 2.1 y Stable Diffusion XL sin pesos adicionales, manteniendo la interfaz estándar de los pipelines de diffusers.
 
-Es relevante para flujos de diseño gráfico automatizado porque es training-free (no requiere entrenamiento ni fine-tuning) y mantiene la interfaz estándar de `diffusers`. Soporta Stable Diffusion 1.5, 2.1 y XL, pero no incluye pesos base: el usuario debe aportar el checkpoint subyacente con su propia licencia.
+Su relevancia radica en que resuelve un problema práctico del diseño gráfico automatizado: la generación de espacio negativo controlado por coordenadas normalizadas (x1, y1, x2, y2) sin necesidad de reentrenar ni ajustar los checkpoints base, lo que reduce costes de cómputo y facilita la integración en flujos de trabajo de composición gráfica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Método de condicionamiento sobre modelos de difusión (SD 1.5, SD 2.1, SDXL); no es un modelo propio |
-| Parámetros totales | no disponible (depende del checkpoint base) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (condicionamiento por prompt de texto; sin ventana de contexto definida) |
-| Tipos de cuantización | no disponible (heredados del checkpoint base) |
-| Idiomas soportados | inglés (prompts) |
-| Licencia | Apache-2.0 (código); los checkpoints base conservan su licencia original |
-| Formato de pesos | no disponible (el paquete es solo código; los pesos provienen del checkpoint base en safetensors/diffusers) |
+| Arquitectura | Modelo de difusión latente (hereda la del checkpoint base: SD 1.5, SD 2.1 o SDXL); método de ajuste de ruido sin entrenamiento |
+| Parametros totales | No disponible (no hay pesos propios; depende del checkpoint base seleccionado) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (condicionamiento por prompt de texto en inglés; no se especifica longitud máxima de tokens) |
+| Tipos de cuantizacion | No disponible explícitamente; hereda las opciones del checkpoint base en diffusers (por ejemplo, fp16, fp32) |
+| Idiomas soportados | Inglés (prompts en inglés) |
+| Licencia | Apache-2.0 (los checkpoints base conservan su licencia y términos de acceso propios) |
+| Formato de pesos | Código de pipeline personalizado para diffusers (sin checkpoints aprendidos); los checkpoints base se cargan desde el Hub en sus formatos habituales |
 
 ## Arquitectura y entrenamiento
 
-SAWNA no entrena ni fine-tunea ningún modelo. Es una capa de preprocesamiento del ruido latente que se aplica sobre pipelines de difusión existentes. Concretamente, convierte cajas normalizadas `(x1, y1, x2, y2)` en una máscara binaria en el espacio latente, le aplica un desenfoque gaussiano separable (por defecto, el 2 % del lado más corto de la rejilla latente) y mezcla el ruido inicial con ruido desplazado por TKG-DM según `epsilon_masked = epsilon + mask_blurred * (epsilon_shifted - epsilon)`.
+SAWNA no entrena ni ajusta ningún modelo. Se apoya en la arquitectura de difusión latente de los checkpoints base soportados, cada uno con cuatro canales latentes y una escala espacial de factor ocho. SDXL utiliza además sus entradas estándar de condicionamiento de tamaño y recorte. El método actúa en la fase previa a la eliminación de ruido: combina el ruido inicial estándar con ruido desplazado dentro de máscaras latentes suavizadas mediante desenfoque, guiando el muestreo fuera de las cajas delimitadoras indicadas por el usuario.
 
-Los checkpoints soportados son SD 1.5 (512×512), SD 2.1 (768×768) y SDXL (1024×1024), todos con cuatro canales latentes y escala espacial de 8×. SDXL además usa sus entradas estándar de condicionamiento de tamaño y recorte. TKG-DM es una dependencia de ejecución obligatoria, disponible en el repositorio `design-generators`. El método es training-free y determinista respecto a la revisión del checkpoint, el scheduler, la precisión y los ajustes de generación.
+Los checkpoints base soportados son Stable Diffusion 1.5 (tamaño por defecto 512 × 512, revisión 451f4fe16113bff5a5d2269ed5ad43b0592e9a14), Stable Diffusion 2.1 (768 × 768, revisión bb2154823665391b4fb29b0b9cf82a198964ee05) y Stable Diffusion XL (1024 × 1024, revisión 462165984030d82259a11f4367a4eed129e94a7b). El pipeline personalizado se distribuye como código en el repositorio creative-graphic-design/sawna, con la revisión del código configurable mediante la variable SAWNA_CODE_REVISION. El desplazamiento de canal compartido TKG-DM es una dependencia en tiempo de ejecución. No se especifican datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF o DPO, ya que el método no realiza entrenamiento.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con reserva de regiones mediante cajas delimitadoras normalizadas.
-- Composición espacial controlada: permite dejar libre un área para titular, logotipo, marca o etiqueta de producto.
-- Compatibilidad con tres familias de checkpoints: Stable Diffusion 1.5, 2.1 y SDXL.
-- Interfaz estándar `diffusers`: devuelve un resultado de imagen convencional, integrable en pipelines existentes.
-- Control del desenfoque de máscara: parámetro configurable, con valor automático del 2 % del lado menor de la rejilla latente.
-- Sin entrenamiento: no requiere GPU para ajuste, solo para inferencia del checkpoint base.
-- No soporta tool calling, function calling, agentes, visión, audio ni modos de razonamiento; su alcance es exclusivamente generación de imagen condicionada por texto y máscara espacial.
+- Generación de imágenes texto-a-imagen condicionada por prompt en inglés.
+- Reserva de regiones limpias (espacio negativo) mediante cajas delimitadoras normalizadas (x1, y1, x2, y2) para titulares, logotipos, etiquetas de producto u otros elementos de composición.
+- Compatibilidad con tres checkpoints base: Stable Diffusion 1.5, Stable Diffusion 2.1 y Stable Diffusion XL.
+- Integración con la interfaz estándar de pipelines de diffusers (SAWNAStableDiffusionPipeline y SAWNAStableDiffusionXLPipeline).
+- Control de la intensidad del desplazamiento de ruido y del ancho de desenfoque de las máscaras latentes.
+- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
+- No ofrece modo de pensamiento (thinking), visión, audio ni otras modalidades distintas de la generación de imagen.
+- Capacidad multilingüe limitada al inglés en los prompts.
 
 ## Casos de uso
 
-- Diseño de carteles y pósters: se reserva la franja superior o inferior para el titular y se genera el fondo sin que el modelo invada esa zona, lo que acelera la composición final en herramientas de diseño.
-- Banners publicitarios: se define la caja del logotipo de marca y se genera la imagen de fondo alrededor, garantizando espacio limpio para la superposición corporativa.
-- Etiquetas de producto: se reserva el área donde irá el texto legal o el código de barras y se genera el envoltorio visual del producto sin colisiones gráficas.
-- Maquetación editorial automatizada: en un pipeline que genera ilustraciones para artículos, SAWNA permite fijar dónde irá el pie de foto o el título de sección antes de generar la imagen.
-- Generación de assets para plantillas web: se reservan zonas para texto superpuesto en hero images, manteniendo la legibilidad sin retoques manuales posteriores.
-- Prototipado rápido de creatividades: al ser training-free y usar la interfaz `diffusers`, se integra en scripts de generación por lotes para producir borradores de diseño revisables y editables antes de publicación.
-- Investigación en composición espacial: sirve como referencia reproducible (DOI y Space fijado) para estudiar control espacial en modelos de difusión sin reentrenar.
+- Carteles y pósters con titular reservado: el pipeline permite definir una caja normalizada donde se fuerza espacio negativo, de modo que el diseñador puede superponer después un titular sin que el modelo haya generado elementos visuales en esa zona. Es adecuado porque el ajuste de ruido actúa antes de la eliminación de ruido y reduce la probabilidad de contenido en la región reservada.
+- Banners publicitarios con logotipo: se reserva una región para la marca y se genera el fondo con el checkpoint SDXL a 1024 × 1024, aprovechando la mayor resolución del modelo base para composiciones de gran formato.
+- Etiquetas de producto en packaging: se define la caja donde irá la etiqueta y se genera el resto de la imagen del envase, facilitando la integración posterior de texto y códigos de barras en la zona limpia.
+- Generación de borradores para revisión editorial: el pipeline devuelve un resultado estándar de diffusers que puede revisarse y editarse como activo preliminar antes de publicar, con la región reservada inspeccionable.
+- Automatización de composición gráfica en pipelines de diseño: al mantener la interfaz estándar de diffusers, puede encadenarse con herramientas de composición que inserten texto o gráficos en las coordenadas reservadas.
+- Experimentación académica en generación controlada: el método permite comparar configuraciones de desplazamiento de ruido, ancho de desenfoque y coordenadas de caja registrando revisión base, scheduler, semilla y precisión, lo que facilita estudios reproducibles sobre espacio negativo en difusión.
+- Prototipado rápido de plantillas visuales: para equipos que necesitan generar fondos con zonas libres para contenido variable (por ejemplo, promociones con texto cambiante) sin reentrenar modelos.
 
 ## Benchmarks y rendimiento
 
@@ -53,45 +54,42 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende enteramente del checkpoint base. SD 1.5 en fp16 requiere aproximadamente 4-6 GB; SD 2.1 en fp16, unos 6-8 GB; SDXL en fp16, en torno a 8-12 GB (estimaciones habituales para estos checkpoints, no publicadas en la información del paquete).
-- GPU recomendadas: no especificadas en la información disponible. Por el tamaño de los checkpoints base, cabría esperar RTX 3060/4070/4090 para SD 1.5 y 2.1, y RTX 4090, A100 o H100 para SDXL en producción.
-- ¿Cabe en GPU de consumo? Sí, siempre que el checkpoint base quepa; SAWNA añade solo operaciones de máscara y mezcla de ruido, con coste computacional despreciable frente al denoising.
-- Opciones de despliegue: `diffusers` (librería declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a generación de imagen.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del checkpoint base. Como referencia general de los checkpoints soportados, SD 1.5 a 512 × 512 suele requerir del orden de 4-8 GB en fp16, SD 2.1 a 768 × 768 del orden de 6-10 GB y SDXL a 1024 × 1024 del orden de 8-12 GB o más según precisión y optimizaciones; estos valores son estimaciones generales y no cifras publicadas por el autor.
+- GPU recomendadas: no especificadas por el autor; por el tipo de checkpoint base, caben en GPU consumer como RTX 3060, RTX 4070, RTX 4090 para SD 1.5 y SD 2.1, y en RTX 4090 o GPU de datacenter (A100, H100) para SDXL con mayor comodidad.
+- Compatibilidad con GPU consumer: sí, al menos para SD 1.5 y SD 2.1 en configuraciones habituales de fp16; SDXL requiere GPU con más VRAM o técnicas de ahorro de memoria.
+- Opciones de despliegue: pipelines personalizados de diffusers (SAWNAStableDiffusionPipeline y SAWNAStableDiffusionXLPipeline) con dependencia en tiempo de ejecución de TKG-DM; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SAWNA (este paquete) | Método de control espacial sobre difusión | no aplica (solo código) | no aplica | Apache-2.0 (código) | Hugging Face, código publicado |
-| Stable Diffusion 1.5 (base) | Modelo texto-a-imagen | no disponible en la información | no aplica | CreativeML OpenRAIL-M (según checkpoint) | Amplia |
-| Stable Diffusion XL (base) | Modelo texto-a-imagen | no disponible en la información | no aplica | CreativeML OpenRAIL++-M (según checkpoint) | Amplia |
-| TKG-DM (dependencia) | Método de desplazamiento de ruido | no aplica | no aplica | no disponible | GitHub `design-generators` |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SAWNA (este) | Método de ajuste de ruido sin entrenamiento sobre SD 1.5 / 2.1 / SDXL | Sin pesos propios | 512×512, 768×768, 1024×1024 según base | Sin benchmarks publicados | Apache-2.0 (código); checkpoints base con su licencia | Hugging Face (código) y GitHub |
+| Stable Diffusion 1.5 | Modelo de difusión texto-a-imagen | No disponible en la información | 512×512 | No disponible en la información | Licencia propia del checkpoint base | Hugging Face (mirror) |
+| Stable Diffusion 2.1 | Modelo de difusión texto-a-imagen | No disponible en la información | 768×768 | No disponible en la información | Licencia propia del checkpoint base (repositorio deprecado) | Hugging Face (mirror comunitario) |
+| Stable Diffusion XL | Modelo de difusión texto-a-imagen | No disponible en la información | 1024×1024 | No disponible en la información | Licencia propia del checkpoint base | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre SAWNA y alternativas de control espacial (por ejemplo, inpainting o ControlNet) en la información proporcionada.
+No se dispone de datos comparativos de rendimiento ni de parámetros de los checkpoints base en la información proporcionada; la comparativa se limita a aspectos de tipo, resolución y licencia.
 
 ## Limitaciones y advertencias
 
-- No garantiza que la región reservada quede completamente vacía ni que el sujeto se coloque en una posición concreta; solo sesga el ruido inicial.
-- No incorpora garantías de seguridad ni sustituye la revisión específica del checkpoint base.
-- Los sesgos, limitaciones y términos de acceso se heredan del checkpoint base elegido (SD 1.5, 2.1 o SDXL).
+- SAWNA no garantiza una región vacía: las cajas delimitan el ajuste del ruido inicial, pero no imponen una restricción estricta de píxeles durante toda la eliminación de ruido.
+- No garantiza la colocación de un sujeto concreto ni los derechos sobre el contenido generado.
+- No añade garantías de seguridad ni sustituye la revisión específica del checkpoint base.
+- El comportamiento de generación hereda los datos de entrenamiento, limitaciones, licencia y términos de acceso del checkpoint base seleccionado.
 - Los resultados varían según la revisión del checkpoint, el scheduler, las versiones de runtime, el dispositivo, la precisión y los ajustes de generación.
-- Solo soporta prompts en inglés según la model card.
-- El paquete no incluye pesos: sin un checkpoint base compatible no funciona.
+- Los prompts están orientados al inglés; no se documenta soporte multilingüe.
 - El checkpoint Dreamlike del Space original queda fuera del alcance del paquete.
-- La licencia Apache-2.0 cubre el código; el uso comercial de las imágenes generadas depende de la licencia del checkpoint base y de la legislación aplicable.
-- No otorga derechos sobre el contenido generado.
-- Dependencia obligatoria de TKG-DM en tiempo de ejecución, lo que añade un punto de fallo y una dependencia externa al pipeline.
+- La licencia Apache-2.0 aplica al código del método; los checkpoints base conservan sus propias licencias y condiciones de acceso, que deben revisarse para uso comercial.
+- Se recomienda registrar revisión base, configuración de scheduler, coordenadas de caja, desplazamiento objetivo, ancho de desenfoque, semilla, precisión y ajustes de inferencia al comparar resultados, y revisar cada imagen en busca de artefactos y contenido no deseado antes de usarla en un diseño.
+- Riesgo de alucinación y sesgos: no documentados específicamente en la información disponible; se heredan los del checkpoint base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/creative-graphic-design/sawna
 - Paper (DOI): https://doi.org/10.1145/3721250.3743023
-- SIGGRAPH 2025, registro de presentación: https://s2025schedule.siggraph.org/index.html?post_type=page&p=14&id=pos_281&sess=sess439.html
+- Presentación en SIGGRAPH 2025: https://s2025schedule.siggraph.org/index.html?post_type=page&p=14&id=pos_281&sess=sess439.html
 - Space de referencia (EQUES): https://huggingface.co/spaces/EQUES/Space-Aware_Text-to-Image_Generation/tree/e0a8f843a0b4e62c0650b03d5f335271ecb36d0b
-- Repositorio TKG-DM: https://github.com/creative-graphic-design/design-generators/tree/main/models/tkg-dm
-- Código del paquete SAWNA: https://github.com/creative-graphic-design/design-generators/tree/main/models/sawna
+- Dependencia TKG-DM: https://github.com/creative-graphic-design/design-generators/tree/main/models/tkg-dm
+- Código del paquete: https://github.com/creative-graphic-design/design-generators/tree/main/models/sawna
 - Documentación de diffusers: https://huggingface.co/docs/diffusers/index
-- Checkpoint SD 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Checkpoint SD 2.1: https://huggingface.co/sd2-community/stable-diffusion-2-1
-- Checkpoint SDXL: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0

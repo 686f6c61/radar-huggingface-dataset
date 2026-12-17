@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": 3144016000,
   "parameters_human": "3.14B",
@@ -34,8 +34,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nvidia/gr00t-n1.7-h2-sharpa-tele30-ego107-0921-ckpt40000",
+  "renamed_at": "2026-12-17T18:15:09.992Z",
   "benchmarks": [],
   "sources": [
     {

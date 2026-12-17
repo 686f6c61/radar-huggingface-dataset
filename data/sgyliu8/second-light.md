@@ -2,103 +2,116 @@
 
 ## Resumen
 
-Second Light (第二束光) es un adaptador de visión por computador desarrollado por el usuario sgyliu8 que se apoya en el modelo base facebook/dinov2-with-registers-base de Meta. El modelo aborda dos tareas acopladas: la selección de una segunda iluminación útil para revelar defectos en superficies metálicas y la predicción de la imagen resultante bajo esa luz, así como la localización de anomalías (marcas, arañazos o picaduras) en dichas superficies. Se enmarca en el ámbito del relighting aplicado a inspección visual y detección de anomalías.
+Second Light (第二束光) es un conjunto de modelos de investigación orientados a la inspección visual industrial, desarrollados por el autor sgyliu8. El problema que aborda es concreto: determinar si un defecto superficial sobrevive a un cambio de iluminación en fotografías de cámara fija de piezas manufacturadas del dataset público M²AD, donde cada pieza se fotografía bajo diez presets de luz.
 
-La propuesta técnica combina un codificador DINOv2 ViT-B/14 con registers, adaptadores LoRA de rango 8 en las capas Q/V de los últimos cuatro bloques y una red convolucional auxiliar que procesa una segunda vista bajo otra iluminación. El entrenamiento se realizó sobre el subconjunto Holder del dataset M²AD, con 20 instancias intactas para entrenamiento y 10 para validación, en parches de 168 × 168 píxeles.
+La propuesta se divide en dos tareas complementarias: reiluminación (predecir la misma vista bajo presets no fotografiados a partir de una foto en v3 o de cuatro en v2 Edge) y localización de defectos (decidir si lanzar alarma y devolver el píxel más probable del defecto a partir de cuatro fotos reales en v3). Los modelos se construyen sobre el backbone facebook/dinov2-with-registers-base y son deliberadamente pequeños (entre 601.087 y 1.203.986 parámetros en las cabezas publicadas), lo que los hace viables en CPU.
 
-El resultado principal del autor es negativo y honesto: tanto la selección aprendida como la fija de la segunda luz fallan en la localización estricta (0 de 38 en ambas estrategias). El modelo reduce el error de reconstrucción RGB respecto a copiar la entrada (0,01692 frente a 0,03219 en imagen completa), pero no logra distinguir de forma fiable una marca real de una respuesta fuerte en material intacto. El propio autor lo declara no apto para inspección o decisiones de aceptación.
+La relevancia actual es metodológica: el autor documenta de forma explícita los fallos de versiones posteriores (v4 y v5) que no superaron los controles de release fijados antes del test, y advierte que los pesos son de uso exclusivamente investigador y no están validados para inspección industrial real.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre ViT-B/14 (DINOv2 con registers) más red convolucional auxiliar y cabezas de segmentación/renderizado |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de 168 × 168 píxeles por parche) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (modelo de visión; la model card está en inglés y chino) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (second_light.safetensors, más frozen.safetensors y lora.safetensors como checkpoints de comparación) |
+| Arquitectura | Backbone facebook/dinov2-with-registers-base con cabezas específicas por tarea y categoría |
+| Parametros totales | 1.201.846 (reiluminación v3 una foto); 601.087 (reiluminación v2 Edge); 601.425 y 1.203.986 (localización v3) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
+| Tipos de cuantizacion | No disponible; pesos publicados en float32 safetensors |
+| Idiomas soportados | No disponibles (modelo de imagen) |
+| Licencia | No disponible en la información proporcionada |
+| Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de DINOv2 ViT-B/14 con registers como extractor de características congelado. Sobre él se añade un adaptador LoRA de rango 8 que actualiza las proyecciones Q/V de los últimos cuatro bloques del transformer. En paralelo, una red convolucional procesa una segunda vista del mismo parche bajo otra iluminación (o una copia de la vista principal). Ambas ramas comparten inicialización, flujo de muestreo y 2.500 pasos de AdamW con ocho pares por paso. La rama congelada omite el adaptador LoRA y sirve como referencia de comparación.
+Los modelos parten del backbone facebook/dinov2-with-registers-base, un Vision Transformer con tokens de registro, sobre el que se añaden cabezas específicas por categoría y tarea. Las entradas son imágenes RGB alineadas de la misma vista en rango [0, 1], con ejemplos a 1024 × 1024. Los pesos son específicos de categoría: `v3/base/` sirve Holder y Cube, mientras que `v3/car/` sirve Car. La calibración sin entrenamiento en Car localizó 0 de 20 defectos de Car, lo que evidencia la dependencia de categoría.
 
-El objetivo conjunto suma error Dice suave, 3 × focal loss, 4 × error absoluto suave en RGB, error de gradiente espacial y 2 × error residual emparejado dentro de cada marca simulada. La reconstrucción excluye los presets observados. El objetivo final de validación favorece ligeramente a LoRA (1,37338 frente a 1,38144 de la rama congelada). Con el detector fijado, se enumeran luces candidatas en 3.072 ensayos simulados y se optimiza el selector durante 500 pasos con una pérdida softplus ponderada por utilidad, descartando diferencias ≤ 0,015. La luz fija seleccionada es I04. En evaluación, el selector y el renderizador ven solo I05; se combinan 49 recortes solapados con ventana Hann recortada y se promedian las puntuaciones de luz sobre los cuatro parches con mayor pico en la primera imagen.
+El entrenamiento usa el dataset M²AD (revisión `05abc5d`, licencia Apache 2.0) con particiones supervisadas personalizadas por categoría e ID de objeto: todas las vistas y presets de un mismo objeto permanecen juntos. Los IDs de train/validación/test son Holder 32/22/34 más 11 exhibits sin puntuación, Cube 33/22/45 y Car 33/22/45. El lector bloquea las imágenes de test hasta que se escribe el fichero de decisión y verifica las huellas de los archivos para detectar duplicados. El autor advierte que la identidad física de las piezas y el lote de producción no pudieron verificarse.
 
-Los datos de entrenamiento proceden del subconjunto Holder de M²AD: 20 instancias intactas, cuatro vistas por instancia, diez condiciones de iluminación registradas y 16 recortes por vista. La validación usa diez instancias intactas distintas, manteniendo todas las vistas de una instancia juntas. Cada pila intacta se empareja con una pila idéntica más una alteración artificial (arañazo curvo o picadura pequeña) que modifica signo, intensidad y sombreado de borde en RGB codificado en raíz cuadrada. No hay supervisión con especímenes anómalos reales ni con etiquetas de detectabilidad por lámpara.
+En cuanto a innovaciones, destaca el diseño de decisión para localización: las alarmas de Holder usan la mejor media local 32 × 32 del detector nativo, mientras que Cube y Car solo alarman cuando ambos detectores superan sus umbrales y reportan el pico del detector de contexto. Los umbrales finales están en `v3/car/decision.json` y las puntuaciones no son probabilidades.
 
 ## Capacidades
 
-- Selección de una segunda iluminación entre un conjunto de luces candidatas, mediante un selector entrenado sobre utilidad simulada.
-- Predicción de la imagen RGB resultante bajo la luz seleccionada, con error absoluto medio de 0,01692 en escala [0, 1] sobre imagen completa.
-- Detección y localización de anomalías superficiales (marcas, arañazos, picaduras) mediante una cabeza de localización que compara imágenes registradas tras la selección.
-- Segmentación con pérdida Dice suave y focal loss sobre parches de 168 × 168 píxeles.
-- Procesamiento de pares de vistas bajo iluminaciones distintas mediante la rama convolucional auxiliar.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual y de tarea única.
-- No dispone de modo thinking, visión general, audio ni generación de texto.
+- Reiluminación de una foto (v3): predice la misma vista bajo los presets 01–04 y 06–10 a partir del preset 05, para Holder, Cube y Car.
+- Reiluminación de cuatro fotos (v2 Edge): predice los presets 02, 04, 06, 08 y 09 a partir de los presets 05, 01, 03 y 07, para Holder, Ring y Tube.
+- Localización de defectos (v3): a partir de cuatro fotos reales, decide si lanzar alarma y devuelve el píxel más probable del defecto (x, y).
+- Detección de rasguños finos: anotaciones con anchura mediana de 6 píxeles o menos (no es una anchura física).
+- El detector lee únicamente fotos reales; nunca ve una imagen reiluminada ni una anotación en inferencia.
+- No dispone de capacidades de texto, visión general, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Estudio educativo sobre relighting: el modelo sirve para demostrar en un entorno interactivo cómo cambia la apariencia de una marca según la segunda luz elegida, con la galería del autor como ejemplo práctico.
-- Investigación en selección activa de iluminación: el selector entrenado puede reutilizarse como línea base para comparar estrategias de elección de luz en experimentos académicos de visión industrial.
-- Detección de anomalías en superficies metálicas como caso de estudio: el modelo ilustra los límites de los detectores basados en DINOv2 cuando no hay supervisión con defectos reales, útil para calibrar expectativas en proyectos de inspección.
-- Generación de imágenes sintéticas de defectos: la red de renderizado puede producir vistas simuladas bajo luces no observadas, aprovechables para aumento de datos en pipelines de entrenamiento.
-- Benchmark de adaptadores LoRA en visión: la comparación entre rama congelada y rama LoRA (1,38144 frente a 1,37338) sirve como referencia metodológica para estudiar el impacto de adaptadores de bajo rango en tareas de segmentación.
-- Docencia en visión por computador: el protocolo detallado (parches, ventana Hann, bootstrap pareado) y los resultados negativos publicados lo convierten en material didáctico sobre evaluación rigurosa y reporte honesto de fallos.
+- Inspección de piezas metálicas (Holder) con cámara fija: usar el detector v3 con cuatro fotos reales para decidir alarma y localizar el píxel del defecto; en la retest de Holder localizó 15/15 con 1/17 falsas alarmas.
+- Inspección de piezas de madera (Cube): aplicar la regla de doble detector (ambos deben superar umbral) para reducir falsas alarmas, que pasó de 3/20 a 1/20 a costa de un acierto.
+- Inspección de piezas de plástico (Car): usar `v3/car/` con IDs nuevos, donde localizó 7/20 con 0/20 falsas alarmas.
+- Aumento de datos para entrenamiento de detectores: generar vistas reiluminadas sintéticas con v3 una foto para ampliar la cobertura de iluminación sin capturar presets adicionales.
+- Evaluación de robustez frente a iluminación: medir el error RGB en la anotación del defecto bajo presets ocultos para cuantificar si un defecto sobrevive al cambio de luz.
+- Verificación de protocolos de release: reutilizar el esquema de partición por ID de objeto y bloqueo de test para reproducir experimentos de inspección visual.
+- Investigación sobre localización débilmente supervisada: emplear el detector de píxel único como baseline para comparar métodos de localización.
 
 ## Benchmarks y rendimiento
 
-Evaluación real retenida sobre el ángulo A120 de 66 especímenes oficiales de test: 38 vistas marcadas, 19 soportes intactos y 9 soportes anómalos sin máscara en esa vista. Umbral de pico fijado en el percentil 95 empírico superior sobre diez vistas intactas de validación.
+Reiluminación desde una foto (error absoluto medio RGB 0–255 dentro de la anotación del defecto, sobre nueve presets ocultos, promediado por pieza; *Copy* devuelve la foto de entrada sin cambios):
 
-| Estrategia | Acierto estricto | Dentro de 12 px | Alarma en vistas marcadas | Falsa alarma en intactos | AP de píxel media |
-|---|---:|---:|---:|---:|---:|
-| single | 0,00 % | 0,00 % | 0,00 % | 5,26 % | 30,57 % |
-| fixed | 0,00 % | 0,00 % | 0,00 % | 5,26 % | 32,48 % |
-| orthogonal07 | 0,00 % | 0,00 % | 0,00 % | 5,26 % | 32,69 % |
-| random | 0,00 % | 0,00 % | 1,75 % | 5,26 % | 34,50 % |
-| learned | 0,00 % | 0,00 % | 2,63 % | 5,26 % | 33,09 % |
+| Categoría | Material | Piezas marcadas | Copy | v2 | v3 |
+|---|---|---:|---:|---:|---:|
+| Holder (retest) | metal | 15 | 26.81 | 31.90 | 10.41 |
+| Cube (reused) | madera | 22 | 53.04 | 37.26 | 9.59 |
+| Car (new IDs) | plástico | 20 | 38.70 | 27.08 | 4.85 |
 
-Métricas de reconstrucción en escala RGB [0, 1]: error absoluto medio de 0,01692 en imagen completa y 0,07234 dentro de máscaras de referencia; copiar I05 da 0,03219 y 0,11700 respectivamente. Error de gradiente con signo dentro de máscaras: 0,02650 frente a 0,03048 al copiar. Diferencia de aciertos estrictos entre aprendida y fija: +0,00 puntos porcentuales, con intervalo bootstrap pareado del 95 % de [+0,00, +0,00] sobre 10.000 remuestreos. Ignorando las alarmas, las posiciones de pico cayeron dentro de la máscara en 12 de 38 elecciones aprendidas y 11 fijas.
+En Holder el error bajó en 14 de 15 piezas (media 21.49, intervalo bootstrap pareado al 95 % de 14.29 a 29.10). Puede empeorar: en el exhibit `damage_2_015` con preset 08, el error de v3 subió de 67.29 a 77.66.
+
+Reiluminación desde cuatro fotos, v2 Edge (mismo error enmascarado sobre cinco presets ocultos; *Affine* es una mezcla lineal por canal de las cuatro entradas más un offset, ajustada sobre teselas de entrenamiento):
+
+| Categoría | Piezas marcadas | Affine | Edge |
+|---|---:|---:|---:|
+| Holder | 15 | 9.19 | 2.36 |
+| Ring | 20 | 16.59 | 2.16 |
+| Tube (categoría nunca vista en entrenamiento) | 44 | 33.56 | 20.70 |
+
+Localización desde cuatro fotos, v3 (una pieza está *localizada* cuando el detector alarma y su píxel de mayor puntuación cae dentro de la anotación; *falsa alarma* es una alarma sobre una pieza intacta):
+
+| Categoría | Evidencia | Localizadas | Falsas alarmas | Rasguños finos localizados |
+|---|---|---:|---:|---:|
+| Holder | Retest de las piezas de test de v2 | 15/15 (v2: 9/15) | 1/17 (v2: 2/17) | 4/4 (v2: 1/4) |
+| Cube | Reutilizada tras fallar el primer test ciego el límite de falsas alarmas | 16/22 | 1/20 | ninguna cumple |
+| Car | IDs nuevos, sellados hasta fijar la regla | 7/20 | 0/20 | 2/7 |
+
+En el primer test ciego de Cube, la regla original localizó 17/22 con 3/20 falsas alarmas, por encima del límite del 10 %. Exigir que ambos detectores alarmen redujo las falsas alarmas a 1/20 y costó un acierto; esa regla se fijó antes de abrir Car. El 15/15 tiene un intervalo de Wilson bilateral al 95 % de aproximadamente 80 % a 100 %, que no cubre la variación de semilla ni de lote. El autor indica que estas cifras no son comparables con el benchmark oficial no supervisado de M²AD porque se usaron algunos objetos anotados de la partición de test oficial para entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repo ocupa 0,0 GB y el adaptador LoRA es de rango 8, por lo que la huella del adaptador es mínima, pero requiere cargar el ViT-B/14 base de DINOv2 (aproximadamente 86 M de parámetros del backbone, cifra no confirmada en la model card).
-- GPU recomendadas: no disponible; por el tamaño del backbone, una GPU consumer moderna (RTX 3060 o superior) sería suficiente en teoría, pero el autor no publica requisitos.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del ViT-B/14 y los parches de 168 × 168, aunque no está confirmado en la documentación.
-- Opciones de despliegue: no disponible; el modelo se distribuye como adaptador PyTorch personalizado con safetensors y requiere el base de Meta descargado por separado. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
+- VRAM estimada: no disponible de forma explícita; con 601.087 a 1.203.986 parámetros en float32 y entradas de 1024 × 1024, el consumo dominante es el backbone DINOv2 y las activaciones, no los pesos.
+- GPU recomendadas: no disponible; el autor incluye un ejemplo en CPU para v3.
+- Cabe en GPU de consumo: no disponible; el ejemplo de CPU sugiere que la inferencia es viable sin GPU dedicada.
+- Opciones de despliegue: descarga con `hf download sgyliu8/second-light --include "v3/*" --local-dir second-light` y ejecución con `python second-light/v3/example.py`; requiere Python 3.11+, PyTorch, NumPy, Pillow, safetensors y huggingface_hub. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI (son modelos de imagen, no de texto).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Second Light (sgyliu8) | no disponible (LoRA rango 8 sobre ViT-B/14) | parches 168 × 168 px | Relighting + detección de anomalías | no disponible | Hugging Face, 0 descargas |
-| DINOv2 with registers base (Meta) | ~86 M (backbone) | imágenes de resolución variable | Extracción de características visuales | Apache 2.0 (según el modelo base) | Hugging Face, ampliamente usado |
-| M²AD (dataset de referencia) | no aplica | imágenes multi-iluminación | Detección de anomalías multi-ángulo | no disponible | Hugging Face |
-
-No se han identificado en la información proporcionada otros modelos directamente comparables en la combinación específica de relighting y detección de anomalías sobre M²AD. La comparación con DINOv2 base es pertinente porque Second Light lo utiliza como extractor congelado.
+No se han proporcionado datos de modelos comparables en la información disponible. La model card sí incluye comparaciones internas frente a baselines triviales (Copy y Affine) y frente a versiones anteriores del propio modelo (v2 frente a v3), recogidas en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el experimento es educativo y no apto para inspección o decisiones de aceptación.
-- Localización estricta nula: 0 de 38 aciertos tanto en selección aprendida como fija; el detector no distingue de forma fiable una marca real de una respuesta fuerte en material intacto.
-- Calibración de umbral débil: solo diez vistas intactas de validación, lo que no garantiza una tasa de falsa alarma del 5 %.
-- Entrenamiento con defectos simulados (arañazos y picaduras artificiales), sin supervisión con especímenes anómalos reales ni etiquetas de detectabilidad por lámpara.
-- Las alteraciones simuladas aproximan la apariencia real sin un modelo óptico de material calibrado.
-- El intervalo bootstrap degenerado [+0,00, +0,00] solo describe esta muestra y no establece equivalencia poblacional.
-- Evaluación restringida a un único ángulo (A120) de 66 especímenes oficiales de test.
-- Licencia no especificada: riesgo para uso comercial hasta que el autor la defina.
-- El repositorio no incluye pesos fundacionales, credenciales ni imágenes originales del dataset; es necesario descargar el base de Meta por separado.
-- Los checkpoints frozen.safetensors y lora.safetensors preceden al ajuste de política y sus selectores no están entrenados; solo los pesos primarios tienen selector entrenado.
-- Riesgo de alucinación visual: los resaltados sintetizados pueden ocultar o inventar marcas, según advierte el propio autor.
+- Uso exclusivamente investigador; no validado para inspección industrial.
+- Licencia no disponible en la información proporcionada: no puede asumirse permiso de uso comercial.
+- Los pesos son específicos de categoría: `v3/base/` sirve Holder y Cube, `v3/car/` sirve Car; la calibración sin entrenamiento en Car localizó 0 de 20 defectos.
+- Las puntuaciones no son probabilidades.
+- Los resultados no son comparables con el benchmark oficial no supervisado de M²AD por el uso de objetos anotados del test oficial en entrenamiento.
+- La identidad física de las piezas y el lote de producción no pudieron verificarse.
+- Los intervalos de confianza no cubren la variación de semilla ni de lote.
+- Puede empeorar en casos concretos: `damage_2_015` con preset 08 pasó de 67.29 a 77.66 de error.
+- Los rasguños finos se definen por anchura mediana de 6 píxeles o menos, que no es una anchura física.
+- Las versiones v4 y v5 se entrenaron y probaron, pero fallaron los controles de release fijados antes del test y sus pesos no se publican.
+- El detector solo lee fotos reales; no debe alimentarse con imágenes reiluminadas ni con anotaciones en inferencia.
+- Los archivos v1 en la raíz del repositorio se conservan solo por registro histórico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sgyliu8/second-light
-- Experimento interactivo: https://sgyliu8.github.io/lab/second-light/
-- Versión en chino del experimento: https://sgyliu8.github.io/lab/second-light/?lang=zh
-- Modelo base DINOv2 with registers: https://huggingface.co/facebook/dinov2-with-registers-base
-- Dataset M²AD: https://huggingface.co/datasets/ChengYuQi99/M2AD
-- Repositorio M²AD en GitHub: https://github.com/hustCYQ/M2AD
+- Dataset M²AD: https://huggingface.co/datasets/ChengYuQi99/M2AD/tree/05abc5d03167354a7ef98541236b5c0bd00abadf
+- Demo en navegador: https://sgyliu8.github.io/lab/second-light/#ai
+- Demo en chino: https://sgyliu8.github.io/lab/second-light/?lang=zh#ai
+- Protocolo v3 y evaluación completa: https://huggingface.co/sgyliu8/second-light/blob/main/v3/protocol.md
+- Protocolo v2: https://huggingface.co/sgyliu8/second-light/blob/main/v2/protocol.md
+- Fichero de decisión de Car: https://huggingface.co/sgyliu8/second-light/blob/main/v3/car/decision.json
+- Modelo base: https://huggingface.co/facebook/dinov2-with-registers-base

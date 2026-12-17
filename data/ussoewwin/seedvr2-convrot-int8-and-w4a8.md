@@ -2,106 +2,103 @@
 
 ## Resumen
 
-SeedVR2 es un modelo de mejora de vídeo (video upscaling) basado en un Diffusion Transformer (DiT) desarrollado originalmente por ByteDance Seed. Este repositorio concreto, publicado por el usuario independiente ussoewwin, no contiene los pesos originales sino versiones cuantizadas del DiT de SeedVR2 en formatos ConvRot INT8 y ConvRot W4A8, pensadas para inferencia de bajo consumo dentro de ComfyUI mediante TensorRT. El objetivo es hacer viable la ejecución del modelo en GPUs de consumo, reduciendo el peso del DiT de 7B de 15,35 GB en FP16 a 4,44 GB en W4A8 (un 71,1 % menos) o a 8,12 GB en INT8.
+SeedVR2-ConvRot-INT8-and-w4a8 es un repositorio de pesos cuantizados del Diffusion Transformer (DiT) de SeedVR2, un modelo de reescalado de vídeo (video upscaler) desarrollado originalmente por ByteDance Seed. El autor del repositorio, ussoewwin, publica versiones cuantizadas en INT8 y W4A8 con una transformación ortogonal Hadamard denominada ConvRot, diseñadas para ejecutarse de forma nativa en ComfyUI y TensorRT.
 
-La relevancia de esta ficha es practica: no se trata de un modelo nuevo, sino de un artefacto de despliegue que aplica tecnicas de cuantizacion avanzadas (rotacion ortogonal Hadamard y escalado jerarquico de dos niveles) para preservar la calidad de las trayectorias de difusion mientras se reduce drasticamente la VRAM residente. Segun los datos del autor, el 7B en W4A8 alcanza 5,69 GiB de VRAM pico frente a los 16,04 GiB del FP16, con una similitud coseno latente media de 0,98672 respecto al original.
+El problema que resuelve es el alto coste de memoria del DiT original: el modelo 7B en FP16 ocupa 15,35 GB, mientras que la variante W4A8 lo reduce a 4,44 GB (una reducción del 71,1 %) y la INT8 a 8,12 GB. Esto permite inferencia de vídeo de baja precisión en GPUs de consumo con un pico de VRAM de 5,69 GiB (W4A8) u 8,53 GiB (INT8), con una aceleración reportada de hasta 9,0x frente al baseline FP16.
 
-El repositorio incluye variantes de 7B y 3B, en version "Base" y "Sharp", y esta publicado bajo licencia Apache 2.0. Al ser un artefacto de cuantizacion derivado, hereda las capacidades del modelo base: mejora de resolucion de video, no generacion de texto ni razonamiento.
+El repositorio incluye checkpoints para los modelos base y "sharp" de 7B y 3B, con licencia Apache 2.0 y formato safetensors. Es relevante ahora porque la cuantización W4A8 con rotación ortogonal permite mantener la fidelidad de trayectoria (coseno latente medio de 0,98672 en 7B W4A8) mientras se reduce drásticamente el footprint de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) NaDiT de SeedVR2 |
-| Parametros totales | 7B o 3B segun checkpoint |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision/video, no de texto) |
-| Tipos de cuantizacion | INT8 tensorwise y W4A8 asimetrico (`asym_w4a8_int8`), ambos con ConvRot |
-| Idiomas soportados | no disponible (no aplica; modelo video-to-video) |
+| Arquitectura | DiT (Diffusion Transformer), variante NaDiT de SeedVR2 |
+| Parametros totales | 7B y 3B (segun checkpoint) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 tensorwise (`int8_tensorwise`) y W4A8 asimetrico (`asym_w4a8_int8`), ambos con ConvRot |
+| Idiomas soportados | No disponible (modelo de video-to-video, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout ComfyUI nativo `AsymW4A8Int8Layout` / `int8_tensorwise`) |
-| Modelo base | ByteDance-Seed/SeedVR2 |
-| Tamano del repo | 31,7 GB |
-| Pipeline | video-to-video |
-| Libreria | TensorRT |
+| Formato de pesos | safetensors (INT4 empaquetado en `torch.int8` para W4A8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un Diffusion Transformer (NaDiT) de ByteDance Seed para restauracion y upscaling de video. Este repositorio no entrena el modelo: parte de los pesos FP16 de SeedVR2 y aplica cuantizacion post-entrenamiento (PTQ) sobre las capas lineales del transformer. En la variante de 7B se cuantizan 288 pesos de proyeccion 2D de atencion y MLP, mientras que 842 capas sensibles (normalizaciones, sesgos, RoPE, embeddings y cabezas de salida) se mantienen estrictamente en FP16.
+SeedVR2 es un Diffusion Transformer (DiT) para reescalado de vídeo, con variantes NaDiT de 7B y 3B parámetros. La cuantización aplicada por este repositorio es W4A8 asimétrica: los pesos se almacenan en INT4 empaquetado en `torch.int8` con forma `[out_features, in_features // 2]`, y las activaciones en INT8. La innovación técnica central es ConvRot, una transformación ortogonal Hadamard normalizada ($H_{256} \cdot H_{256}^T = I$) aplicada offline sobre la dimensión de reducción K con grupos de 256 canales, que mitiga los outliers de activación y peso que degradan la precisión al truncar a 4 bits.
 
-La innovacion tecnica principal es ConvRot, una rotacion ortogonal basada en una matriz de Hadamard normalizada H256 (construida como producto tensorial de H4 y normalizada por 1/sqrt(256)) aplicada sobre la dimension de reduccion K. Esto mitiga los outliers de canal que degradan la precision al truncar a 4 bits. El escalado es jerarquico de dos niveles: escala por canal en FP32 multiplicada por una escala relativa por grupo en FP8 e4m3fn, con grupo de rotacion de 256 canales y grupo de pesos de 16 canales. Los pesos INT4 se empaquetan en almacenamiento `torch.int8` con forma `[out_features, in_features // 2]`. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre el proceso de RLHF/DPO en la informacion proporcionada.
+El esquema de escalado es jerárquico de dos niveles: una escala por canal en FP32 multiplicada por una escala relativa por grupo en FP8 (`e4m3fn`), con tamaño de grupo de 16 canales para los pesos. En el modelo 7B se cuantizan 288 capas de proyección 2D de atención y MLP de los bloques transformer, mientras que 842 capas sensibles (norms, biases, RoPE, embeddings y cabezas de salida) se mantienen estrictamente en FP16. No se dispone de información sobre los datos de entrenamiento originales ni sobre procesos de RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Mejora de resolucion de video (video upscaling) y restauracion de detalle, heredadas del DiT de SeedVR2.
-- Procesamiento video-a-video con inferencia de difusion.
-- Dos variantes de comportamiento: "Base" y "Sharp" (esta ultima orientada a mayor nitidez).
-- Ejecucion en precision reducida (INT8 o W4A8) dentro de ComfyUI con backend TensorRT.
-- No soporta tool calling, function calling ni agentes: no es un modelo de lenguaje.
-- No dispone de capacidades multilingues ni de generacion de texto, codigo o matematicas.
-- No se documentan modos de razonamiento (thinking), vision general ni audio.
+- Reescalado de vídeo (video-to-video upscaling) mediante difusión.
+- Inferencia de baja precisión nativa en ComfyUI con TensorRT.
+- Cuantización W4A8 asimétrica con rotación ortogonal ConvRot para preservar la fidelidad de trayectoria.
+- Variantes "sharp" orientadas a mayor nitidez en la salida.
+- Checkpoints para modelos de 7B y 3B, en versiones base y sharp.
+- Preservación en FP16 de capas sensibles (norms, biases, RoPE, embeddings, cabezas de salida).
+- No se reportan capacidades de generación de texto, tool calling, agentes ni multilingüismo, al ser un modelo de vídeo.
 
 ## Casos de uso
 
-- Restauracion de metraje antiguo o de baja resolucion: el DiT de SeedVR2 reconstruye detalle en video comprimido o escalado, y la variante W4A8 permite ejecutarlo en una GPU de consumo con 5,69 GiB de VRAM pico.
-- Upscaling en flujos de postproduccion dentro de ComfyUI: al integrarse como nodo nativo con TensorRT, se puede encadenar con otros nodos de video sin salir del entorno.
-- Procesado por lotes en estaciones de trabajo modestas: el 3B en INT8 requiere 5,69 GiB y tarda 9,55 s por inferencia en el benchmark del autor, lo que lo hace apto para colas de trabajo en GPUs de gama media.
-- Prototipado rapido de pipelines de video-to-video: la variante W4A8 del 7B reduce el tiempo de inferencia a 14,32 s frente a 129,41 s del FP16, agilizando iteraciones de prueba y error.
-- Despliegue en entornos con VRAM limitada: con 5,69 GiB pico, el 7B W4A8 cabe en GPUs consumer de 8 GB o 12 GB, ampliando el acceso al modelo.
-- Mejora de video para plataformas de contenido: la variante "Sharp" (11,18 s en W4A8) prioriza nitidez percibida, adecuada para material destinado a visualizacion en pantallas de alta densidad.
-- Investigacion sobre cuantizacion de DiT: el repositorio documenta la formulacion matematica de ConvRot y scripts de benchmark reproducibles, util para estudiar el impacto de INT4/INT8 en modelos de difusion.
+- Restauración y reescalado de vídeo en ComfyUI: el modelo se integra como nodo de video-to-video con pesos W4A8 o INT8, permitiendo procesar vídeo en GPUs de consumo con pico de 5,69 GiB (W4A8).
+- Upscaling de material de archivo en producción audiovisual: la variante 7B W4A8 reduce el footprint a 4,44 GB en disco y 5,69 GiB de VRAM, adecuada para estaciones de trabajo con RTX de gama alta.
+- Pipelines de vídeo en tiempo casi real: la aceleración reportada de ~9,0x (14,32 s frente a 129,41 s del baseline FP16) permite flujos de trabajo interactivos.
+- Despliegue en entornos con VRAM limitada: la variante 3B W4A8 ocupa 2,21 GB en disco y mantiene 5,69 GiB de pico, útil en GPUs de 8 GB.
+- Investigación en cuantización de DiT: el repositorio incluye scripts de benchmark multi-seed (`seedvr2_w4a8_traj_compare.py`, `seedvr2_int8_traj_compare.py`) para evaluar fidelidad de trayectoria.
+- Producción con requisitos de nitidez: las variantes "sharp" (7B Sharp W4A8 con 11,18 s de tiempo de pared) ofrecen mayor nitidez a costa de un coseno latente menor (0,97682).
+- Integración en TensorRT: los pesos están preparados para el plugin ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT.
 
 ## Benchmarks y rendimiento
 
-Datos del autor sobre 25 semillas deterministas (42 a 99999), comparando con el FP16 de referencia:
+Resultados de benchmark multi-seed (25 semillas deterministas, de 42 a 99999) reportados en la model card:
 
-| Modelo y cuantizacion | Tiempo de inferencia | VRAM pico | Coseno latente (media) | Rango coseno | Bifurcaciones |
-|---|---:|---:|---:|---:|---:|
-| 7B ConvRot INT8 | 24,51 s | 8,53 GiB | 0,99892 | 0,99870–0,99902 | 0/25 |
-| 7B ConvRot W4A8 | 14,32 s | 5,69 GiB | 0,98672 | 0,98579–0,98759 | 0/25 |
-| 7B Sharp ConvRot INT8 | 24,50 s | 8,53 GiB | 0,99766 | 0,99707–0,99796 | 0/25 |
-| 7B Sharp ConvRot W4A8 | 11,18 s | 5,69 GiB | 0,97682 | 0,97505–0,97789 | 0/25 |
-| 3B ConvRot INT8 | 9,55 s | 5,69 GiB | 0,99724 | 0,99679–0,99750 | 0/25 |
-| 3B ConvRot W4A8 | 9,02 s | 5,69 GiB | 0,97093 | 0,96981–0,97230 | 0/25 |
-| Baseline FP16 7B | 129,41 s | 16,04 GiB | 1,00000 | 1,00000 | 0 |
+| Modelo y modo | Tiempo de inferencia | VRAM pico | Coseno latente medio | Rango de coseno | Veredicto misma imagen | Bifurcaciones |
+|---|---:|---:|---:|---:|---:|---:|
+| 7B ConvRot INT8 | 24,51 s | 8,53 GiB | 0,99892 | 0,99870 ~ 0,99902 | 25/25 | 0/25 |
+| 7B ConvRot W4A8 | 14,32 s | 5,69 GiB | 0,98672 | 0,98579 ~ 0,98759 | 25/25 | 0/25 |
+| 7B Sharp ConvRot INT8 | 24,50 s | 8,53 GiB | 0,99766 | 0,99707 ~ 0,99796 | 25/25 | 0/25 |
+| 7B Sharp ConvRot W4A8 | 11,18 s | 5,69 GiB | 0,97682 | 0,97505 ~ 0,97789 | N/A (alta nitidez) | 0/25 |
+| 3B ConvRot INT8 | 9,55 s | 5,69 GiB | 0,99724 | 0,99679 ~ 0,99750 | 25/25 | 0/25 |
+| 3B ConvRot W4A8 | 9,02 s | 5,69 GiB | 0,97093 | 0,96981 ~ 0,97230 | N/A | 0/25 |
+| Baseline FP16 7B | 129,41 s | 16,04 GiB | 1,00000 | 1,00000 | Referencia | 0 |
 
-No se han publicado resultados de benchmarks estandar (PSNR, SSIM, LPIPS) en la informacion disponible; las metricas anteriores son de similitud latente y rendimiento, no de calidad perceptiva objetiva.
+La model card indica 0/25 bifurcaciones en todas las semillas, lo que atribuye a una alineación estricta de trayectoria sin colapso semántico.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5,69 GiB pico para 7B W4A8 y 3B (ambas cuantizaciones segun tabla); 8,53 GiB para 7B INT8; 16,04 GiB para el FP16 de referencia.
-- GPU recomendadas: el autor menciona "consumer RTX hardware"; por VRAM, el 7B W4A8 cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores; el 7B INT8 requiere al menos 12 GB. Para A100/H100 no se aportan datos especificos.
-- Cabe en GPU consumer: si, la variante W4A8 en tarjetas de 8 GB o mas (con margen ajustado en 8 GB).
-- Opciones de despliegue: ComfyUI con backend TensorRT (requiere el repositorio ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT del mismo autor); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un DiT de video).
-- Latencia y throughput: 14,32 s por inferencia en 7B W4A8 (aceleracion de ~9,0x frente a FP16); 9,02 s en 3B W4A8; 24,51 s en 7B INT8. No se especifica el hardware exacto del benchmark.
+- VRAM estimada para inferencia: 5,69 GiB de pico para W4A8 (7B y 3B) y para 3B INT8; 8,53 GiB de pico para 7B INT8; 16,04 GiB para el baseline FP16 7B.
+- GPU recomendadas: la model card menciona hardware RTX de consumo para W4A8; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU de consumo: sí, W4A8 con 5,69 GiB de pico es compatible con GPUs de 8 GB o superiores; INT8 7B requiere al menos 8,53 GiB.
+- Opciones de despliegue: ComfyUI con TensorRT (plugin ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un DiT de vídeo).
+- Latencia y throughput: 14,32 s (7B W4A8), 24,51 s (7B INT8), 9,02 s (3B W4A8), 9,55 s (3B INT8) y 129,41 s (baseline FP16 7B) en el benchmark multi-seed reportado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Precision | Tamano en disco | VRAM pico | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| SeedVR2 7B W4A8 (este repo) | 7B | W4A8 + ConvRot | 4,44 GB | 5,69 GiB | Apache 2.0 | Hugging Face |
-| SeedVR2 7B INT8 (este repo) | 7B | INT8 + ConvRot | 8,12 GB | 8,53 GiB | Apache 2.0 | Hugging Face |
-| SeedVR2 3B W4A8 (este repo) | 3B | W4A8 + ConvRot | 2,21 GB | 5,69 GiB | Apache 2.0 | Hugging Face |
-| SeedVR2 7B FP16 (base) | 7B | FP16 | 15,35 GB | 16,04 GiB | Apache 2.0 | Hugging Face (ByteDance-Seed) |
+| Modelo | Parametros | Precision | Tamano en disco | VRAM pico | Licencia |
+|---|---|---|---|---|---|
+| SeedVR2 7B ConvRot W4A8 | 7B | W4A8 + ConvRot | 4,44 GB | 5,69 GiB | Apache 2.0 |
+| SeedVR2 7B ConvRot INT8 | 7B | INT8 + ConvRot | 8,12 GB | 8,53 GiB | Apache 2.0 |
+| SeedVR2 3B ConvRot W4A8 | 3B | W4A8 + ConvRot | 2,21 GB | 5,69 GiB | Apache 2.0 |
+| SeedVR2 7B FP16 (baseline) | 7B | FP16 | 15,35 GB | 16,04 GiB | Apache 2.0 |
 
-No se dispone de informacion sobre otros modelos de upscaling de video comparables (por ejemplo, variantes de Real-ESRGAN o similares) en la informacion proporcionada.
+No se dispone de datos de otros modelos de upscaling de vídeo comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto derivado: no es un modelo original; cualquier cambio en el modelo base de ByteDance afecta a la validez de estos pesos.
-- Perdida de fidelidad medible: el coseno latente del 7B W4A8 es 0,98672 y el del 3B W4A8 es 0,97093, lo que implica divergencia respecto al FP16; no se han publicado metricas perceptivas (PSNR/SSIM) que cuantifiquen el impacto visual real.
-- La variante "Sharp" no supera el criterio de "misma imagen" en el benchmark (N/A), por lo que su salida difiere intencionadamente del original.
-- Dependencia de TensorRT y de un repositorio externo de ComfyUI para su uso; no es un checkpoint plug-and-play en otros entornos.
-- Sin informacion sobre sesgos: al ser un modelo de vision, los sesgos potenciales (por ejemplo, en la reconstruccion de rostros o texturas) no estan documentados.
-- Riesgo de artefactos de cuantizacion en escenas con alto detalle o movimiento rapido, no evaluado en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base SeedVR2 y de los pesos originales antes de desplegar en produccion.
-- Repositorio con 0 descargas y 2 likes en el momento de la consulta: sin validacion comunitaria amplia.
+- La cuantización W4A8 introduce una pérdida de fidelidad medible: el coseno latente medio baja a 0,98672 en 7B W4A8 y a 0,97093 en 3B W4A8, frente a 0,99892 en 7B INT8.
+- Las variantes "sharp" no tienen veredicto de misma imagen (marcado como N/A) y presentan un coseno latente menor (0,97682 en 7B Sharp W4A8).
+- El repositorio tiene 0 descargas y 6 likes en el momento de la consulta, lo que indica un uso muy limitado y poca validación comunitaria.
+- No se dispone de información sobre sesgos, idiomas (no aplica a un modelo de vídeo) ni riesgos de alucinación específicos del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base pertenece a ByteDance Seed y se recomienda verificar los términos del modelo original.
+- El tamaño del repo es de 31,7 GB, lo que implica un coste de almacenamiento considerable al descargar todos los checkpoints.
+- Requiere el plugin de ComfyUI con TensorRT; no se documentan alternativas de despliegue fuera de ese ecosistema.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ussoewwin/SeedVR2-ConvRot-INT8-and-w4a8
-- Modelo base: https://huggingface.co/ByteDance-Seed/SeedVR2
-- Repositorio SeedVR: https://github.com/ByteDance-Seed/SeedVR
-- Repositorio ComfyUI + TensorRT del autor: https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT
+- Repositorio Hugging Face: https://huggingface.co/ussoewwin/SeedVR2-ConvRot-INT8-and-w4a8
+- Repositorio SeedVR original: https://github.com/ByteDance-Seed/SeedVR
+- Plugin ComfyUI con TensorRT: https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT
 - Script de benchmark W4A8: https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/blob/main/benchmark/seedvr2_w4a8_traj_compare.py
 - Script de benchmark INT8: https://github.com/ussoewwin/ComfyUI-SeedVR2-VideoUpscaler-with-TensorRT/blob/main/benchmark/seedvr2_int8_traj_compare.py
+- Modelo base 7B: https://huggingface.co/ByteDance-Seed/SeedVR2-7B
+- Modelo base 3B: https://huggingface.co/ByteDance-Seed/SeedVR2-3B
+- Modelo base Comfy-Org: https://huggingface.co/Comfy-Org/SeedVR2

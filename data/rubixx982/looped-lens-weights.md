@@ -2,48 +2,46 @@
 
 ## Resumen
 
-Looped lens weights es un conjunto de pesos de interpretabilidad (tuned lens de bajo rango) para el modelo Inkling 2 Mini de Thinking Machines. No es un modelo generativo: es un artefacto auxiliar que permite leer las representaciones internas del modelo base en distintas "visitas" a una capa recurrente y proyectarlas al espacio de logits, de modo que se puede inspeccionar que "piensa" el modelo en cada iteracion del bucle. Lo publica el usuario Rubixx982 en el contexto del Looped Lens Challenge organizado por NDIF.
+`Rubixx982/looped-lens-weights` es un conjunto de pesos de interpretabilidad (tuned lens) publicado por el usuario Rubixx982 para el modelo Inkling 2 Mini de Thinking Machines, en el marco de la Looped Lens Challenge de NDIF. No es un modelo generativo en si, sino una coleccion de transformaciones lineales de bajo rango que permiten leer la distribucion de probabilidad sobre el siguiente token directamente desde los estados ocultos de cada visita de capa del modelo base, sin ejecutar el resto de la red.
 
-El artefacto contiene una correccion lineal por visita con matrices A (2304x32), B (32x2304) y un sesgo c (2304) en float32, para diez visitas concretas (22, 23, 24, 35, 36, 43, 44, 45, 46 y 47). La correccion parte de cero (equivalente al logit lens clasico) y se entrena para concentrar probabilidad en el token de respuesta de preguntas de respuesta unica.
-
-Su relevancia es acotada pero especifica: sirve como herramienta de investigacion en interpretabilidad mecanicista de modelos con capas recurrentes o "looped", donde una misma capa se ejecuta varias veces y el estado intermedio cambia entre visitas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB.
+El repositorio incluye tres ficheros safetensors: `lens.safetensors` (correcciones para las visitas 22, 23, 24, 35, 36 y 43-47), `last_lens.safetensors` (el mismo esquema reajustado en el ultimo token del prompt para todas las visitas de 20 a 47) y dos variantes con termino de imagen (`image_lens.safetensors` e `image_lens_broad.safetensors`) que anaden una proyeccion de rango 32 o 64 para mapear tambien lo que muestra un parche de imagen. Su relevancia es metodologica: proporciona sondas listas para usar en estudios de mecanistica interpretable sobre modelos con capas recurrentes o "looped".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tuned lens de bajo rango (correccion lineal por visita) sobre Inkling 2 Mini |
-| Parametros totales | 10 visitas x (A [2304x32] + B [32x2304] + c [2304]); aproximadamente 1,5 M de parametros por visita, unos 15 M en total (estimacion a partir de las dimensiones indicadas) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende del modelo base Inkling 2 Mini) |
-| Tipos de cuantizacion | no disponible; pesos en float32 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformaciones lineales de bajo rango (tuned lens) sobre estados ocultos de un transformer; no es un modelo generativo |
+| Parametros totales | No disponible (pesos de sonda: matrices A [2304, 32] o [2304, 64], B [32, 2304] o [64, 2304] y sesgo c [2304] en float32 por visita) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Inkling 2 Mini) |
+| Tipos de cuantizacion | No disponible; pesos almacenados en float32 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`lens.safetensors`) |
+| Formato de pesos | safetensors (float32) |
 
 ## Arquitectura y entrenamiento
 
-El lens aplica, para cada visita `v` a una capa, una normalizacion RMS sobre el estado de entrada `x`, seguida de una correccion de bajo rango `z' = z + (z @ A{v}) @ B{v} + c{v}` y una proyeccion final mediante `unembed(final_norm(z'))`. Las matrices A y B tienen rango 32 sobre un espacio oculto de 2304 dimensiones, lo que constituye una correccion de baja capacidad disenada para no sobreajustar y para partir del logit lens (correccion nula). El sesgo c permite un desplazamiento por dimension.
+Cada sonda aplica una correccion lineal de bajo rango sobre el estado `x` de una visita de capa `v`: se normaliza con RMSNorm (`z = x / rms(x)`), se suma `(z @ A{v}) @ B{v} + c{v}` y se proyecta con el `unembed` y la normalizacion final del modelo base para obtener logits. La correccion arranca en cero (equivalente al logit lens clasico) y se entrena para concentrar probabilidad en el token respuesta de preguntas de respuesta unica.
 
-El entrenamiento se realiza por visita, de forma independiente, con el objetivo de asignar probabilidad al token de respuesta de preguntas de respuesta unica. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, la funcion de perdida exacta ni si se uso RLHF o DPO (no aplica a un lens). Tampoco se detalla el regimen de entrenamiento (learning rate, epochs, split de validacion). La lectura del estado se hace en el ultimo token `?` si existe, y en caso contrario en el ultimo token.
+`lens.safetensors` cubre las visitas 22, 23, 24, 35, 36, 43, 44, 45, 46 y 47, leyendo el estado en el ultimo token `?` si existe y, en caso contrario, en el ultimo token. `last_lens.safetensors` reajusta el mismo esquema en el ultimo token del prompt (para preguntas de chat, el ultimo token de la plantilla) para las visitas 20 a 47, entrenado sobre 727 preguntas de respuesta unica y con 182 preguntas adicionales reservadas para elegir que visitas leer. Los ficheros de imagen anaden un termino de rango 32 (o 64 en las visitas 43 y 46, donde parten de una sonda previa) entrenado sobre imagenes sinteticas: 462 imagenes en `image_lens.safetensors` y 907 en `image_lens_broad.safetensors` (formas de color, digitos, letras mayusculas, 116 tipos de emoji y 58 palabras escritas), con clipping de norma de gradiente a 1.0 y tasa de aprendizaje 2e-4. En la variante broad, una cuarta parte de los tipos de emoji y palabra se reservo para validacion, y la sonda leyo esos tipos no vistos igual de bien que la sonda previa a cualquier termino de imagen.
 
 ## Capacidades
 
-- Inspeccion de representaciones internas de Inkling 2 Mini en visitas concretas a capas recurrentes (22, 23, 24, 35, 36, 43, 44, 45, 46, 47).
-- Proyeccion de estados intermedios al espacio de vocabulario mediante el `unembed` del modelo base.
-- Correccion de bajo rango (rango 32) sobre el logit lens clasico para mejorar la legibilidad de las predicciones intermedias.
-- Soporte de lectura condicionada al ultimo token `?` en preguntas de respuesta unica.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es un artefacto de analisis, no un modelo de lenguaje.
-- No se documentan capacidades multilingues propias; dependen del vocabulario y del modelo base.
+- Lectura temprana de la distribucion de siguiente token desde estados intermedios del modelo base, sin forward completo.
+- Correccion especifica por visita de capa, pensada para modelos con capas recurrentes o "looped" donde una misma capa se visita varias veces.
+- Variante ajustada al ultimo token del prompt, adecuada para preguntas en formato chat.
+- Variantes con termino de imagen que asocian estados de parches visuales con la palabra que describe lo que muestra la imagen.
+- Compatible con el protocolo de evaluacion de la Looped Lens Challenge (NDIF).
+- No realiza generacion de texto, razonamiento, codigo ni tool calling por si mismo: es una herramienta de analisis.
 
 ## Casos de uso
 
-- Analisis de circuitos en modelos con capas recurrentes: permite comparar la distribucion de logits en cada visita a una misma capa y detectar en que iteracion emerge la respuesta correcta.
-- Diagnostico de "cuando" sabe el modelo: con preguntas de respuesta unica se puede trazar la curva de probabilidad del token correcto a lo largo de las visitas 22 a 47.
-- Validacion de hipotesis de interpretabilidad: comparar el lens entrenado con el logit lens puro para medir la ganancia de la correccion de bajo rango en cada visita.
-- Reproducibilidad de experimentos del Looped Lens Challenge: sirve como baseline o punto de comparacion para otros lenses presentados al reto.
-- Auditoria de sesgos internos: inspeccionar que tokens alternativos reciben probabilidad en visitas tempranas frente a tardias en preguntas sensibles.
-- Investigacion educativa: material para ensenar tecnicas de tuned lens y lectura de estados ocultos en cursos de interpretabilidad.
+- Interpretabilidad mecanistica de modelos looped: aplicar la sonda en cada visita de capa para observar como evoluciona la prediccion del token respuesta a lo largo de las iteraciones de una misma capa, identificando en que visita se forma la respuesta.
+- Evaluacion de faithfulness de cadenas de razonamiento: comparar los logits de la sonda en visitas intermedias con la respuesta final del modelo para detectar si la respuesta estaba ya decidida antes del razonamiento explicito.
+- Monitorizacion de modelos en produccion: usar `last_lens.safetensors` como sonda ligera (matrices de rango 32, coste minimo) para detectar incertidumbre o deriva en la prediccion antes de completar el forward.
+- Analisis de modelos multimodales: con `image_lens_broad.safetensors`, inspeccionar que concepto (forma, digito, emoji, palabra) esta representado en los estados de los parches de imagen en las visitas 43-47.
+- Investigacion academica reproducible: los pesos y recetas de entrenamiento (tamano de dataset, learning rate, clipping) permiten replicar y extender el estudio a otras visitas o modelos.
+- Comparacion de recetas de sonda: contrastar `image_lens.safetensors` frente a `image_lens_broad.safetensors` para medir el efecto de ampliar la diversidad del dataset de entrenamiento en la generalizacion a categorias no vistas.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +49,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El lens en si ocupa del orden de decenas de MB en float32 (unos 15 M de parametros estimados), por lo que cabe en cualquier GPU consumer.
-- El coste real lo determina el modelo base Inkling 2 Mini, cuyos requisitos de VRAM no se detallan en la informacion proporcionada.
-- GPU recomendadas: no disponible para el modelo base; para el lens, cualquier GPU con al menos unos pocos GB libres es suficiente.
-- Despliegue: carga directa de `lens.safetensors` con `safetensors` o PyTorch; no aplica vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles; dependen de la extraccion de estados del modelo base.
+- VRAM: el repositorio ocupa 0.3 GB en disco; los tensores son float32 y las sondas son de rango 32 o 64, por lo que la inferencia de la sonda en si requiere muy poca memoria adicional sobre el modelo base.
+- GPU: cualquier GPU capaz de ejecutar el modelo base Inkling 2 Mini; la sonda no impone requisitos propios.
+- GPU de consumo: si, la sonda cabe en cualquier GPU de consumo; el limite lo marca el modelo base.
+- Despliegue: carga directa con `safetensors` en PyTorch; no se proporcionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Rango | Visitas cubiertas | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Looped lens weights (este) | Tuned lens de bajo rango | 32 | 10 visitas | MIT | Hugging Face |
-| Logit lens clasico | Proyeccion directa sin correccion | no aplica | cualquiera | no aplica | implementacion ad hoc |
-| Tuned lens estandar | Afin por capa | completo | una por capa | no disponible | literatura |
-| Otros envios al Looped Lens Challenge | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Rubixx982/looped-lens-weights | Tuned lens (sondas) | No disponible (matrices de rango 32/64 por visita) | No disponible | MIT | Hugging Face |
+| Logit lens clasico | Sonda sin entrenamiento | 0 | No aplica | No aplica | Implementacion ad hoc |
+| Tuned lens estandar (Belrose et al.) | Tuned lens | Afin por capa | No aplica | MIT (referencia) | Repositorios publicos |
+
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre diez visitas concretas; no permite inspeccionar visitas fuera de ese conjunto.
-- Entrenado para preguntas de respuesta unica; su calibracion en texto libre, codigo o conversacion no esta documentada.
-- La correccion es lineal y de rango 32, por lo que puede no capturar transformaciones no lineales entre visitas.
-- No se especifican datos de entrenamiento ni evaluacion, lo que impide juzgar su fidelidad fuera del conjunto de entrenamiento.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso o validacion por terceros.
-- La licencia MIT permite uso comercial del artefacto, pero el uso del modelo base Inkling 2 Mini queda sujeto a su propia licencia, no detallada aqui.
-- Riesgo de interpretacion erronea: el lens aproxima la prediccion del modelo, no la explica causalmente; no debe usarse como prueba de mecanismos internos sin validacion adicional.
-- No es un modelo de lenguaje: no debe desplegarse en produccion como generador.
+- No es un modelo de lenguaje: no genera texto ni responde preguntas; solo produce lecturas de estados ocultos del modelo base.
+- Las sondas estan ajustadas especificamente a Inkling 2 Mini; no son transferibles a otras arquitecturas sin reentrenamiento.
+- `lens.safetensors` cubre solo 10 visitas concretas (22, 23, 24, 35, 36, 43-47); `last_lens.safetensors` cubre las visitas 20 a 47.
+- Las sondas de imagen se entrenaron con imagenes sinteticas (formas, digitos, letras, emojis, palabras); su generalizacion a imagenes naturales no esta documentada.
+- El ajuste se realizo sobre preguntas de respuesta unica; el comportamiento en tareas abiertas o de generacion libre no esta validado.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; no se indican restricciones adicionales.
+- Riesgo de alucinacion: no aplica al ser una sonda, pero las lecturas pueden ser poco fiables en visitas no cubiertas o en dominios alejados del conjunto de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rubixx982/looped-lens-weights
+- Repositorio Hugging Face: https://huggingface.co/Rubixx982/looped-lens-weights
 - Modelo base Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Looped Lens Challenge (NDIF): https://ndif.us/looped-lens-challenge/
+- Looped Lens Challenge: https://ndif.us/looped-lens-challenge/

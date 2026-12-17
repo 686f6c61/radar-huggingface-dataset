@@ -1,58 +1,88 @@
 # iLearn-Lab/EpiSelect
 
 ## Resumen
-EpiSelect es un modelo publicado en Hugging Face por el laboratorio iLearn-Lab bajo licencia Apache 2.0. La model card asociada al repositorio no contiene ninguna descripcion funcional, tecnica ni de uso: unicamente declara la licencia, por lo que no es posible determinar que problema resuelve, que arquitectura emplea ni que capacidades ofrece. El repositorio no registra descargas en el momento de la consulta y cuenta con un unico "like", lo que sugiere una publicacion reciente o de escasa difusion.
 
-A partir del identificador "EpiSelect" y del nombre del laboratorio ("iLearn-Lab"), puede inferirse un posible enfoque hacia seleccion de datos, seleccion de episodios o seleccion de ejemplos en contextos de aprendizaje automatico, pero se trata de una especulacion no respaldada por la informacion disponible. No hay metadatos que confirmen pipeline, idiomas, tamano, contexto ni formato de pesos.
+EpiSelect es un modelo de vision-lenguaje especializado en localizacion de momentos temporales en video (video moment localization) y temporal grounding, desarrollado por iLearn-Lab. Se trata de un ajuste fino (finetune) del modelo base Qwen/Qwen3-VL-8B-Instruct, por lo que hereda una arquitectura transformer multimodal de aproximadamente 8.000 millones de parametros con capacidad de procesar video y texto.
 
-Dado que la ficha se elabora exclusivamente con la informacion proporcionada, la mayoria de los apartados tecnicos se marcaran como "no disponible". Se recomienda consultar directamente el repositorio y contactar con el autor antes de considerar su uso en produccion.
+El modelo aborda el problema de localizar el instante o intervalo temporal concreto dentro de un video largo que responde a una consulta en lenguaje natural, una tarea relevante para sistemas de recuperacion de video, edicion automatica y analisis de contenido audiovisual. Su propuesta tecnica se basa en seleccion episodica mediante memoria (episodic memory-based selection), segun indica el titulo del articulo asociado.
+
+La relevancia actual del modelo radica en que aplica tecnicas de memoria episodica sobre un VLM moderno de 8B para manejar videos largos, un escenario donde los modelos multimodales genericos suelen degradarse por limitaciones de contexto temporal. El repositorio incluye checkpoints y predicciones de los experimentos principales sobre los conjuntos TACoS, Ego4D-NLQ v1 y Ego4D-NLQ v2.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (vision-lenguaje) basada en Qwen/Qwen3-VL-8B-Instruct |
+| Parametros totales | ~8.000 millones (heredados del modelo base Qwen3-VL-8B-Instruct; cifra no desglosada en la model card) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura del modelo en la model card disponible. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con componentes de espacio de estados (SSM) o cualquier otra variante. Tampoco hay datos sobre el numero de parametros, la longitud de contexto nativa ni las tecnicas de atencion empleadas.
 
-Respecto al entrenamiento, no se especifica el volumen de tokens, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
+EpiSelect parte de Qwen/Qwen3-VL-8B-Instruct, un modelo de vision-lenguaje de la familia Qwen3-VL con aproximadamente 8.000 millones de parametros, y lo ajusta para la tarea de localizacion de momentos en video. La innovacion principal declarada es la seleccion basada en memoria episodica (episodic memory-based selection), orientada a manejar videos largos donde la localizacion temporal precisa requiere razonar sobre segmentos distribuidos a lo largo de la secuencia.
+
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO. Los experimentos principales reportados se evaluan sobre TACoS, Ego4D-NLQ v1 y Ego4D-NLQ v2, tres benchmarks estandar de localizacion de momentos en video y grounding temporal en lenguaje natural.
 
 ## Capacidades
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se indica soporte de tool calling ni function calling.
-- No se confirma soporte para flujos de agentes o razonamiento multi-paso.
-- No se detallan capacidades multilingues ni idiomas cubiertos.
-- No se mencionan modos especiales como thinking mode, vision o audio.
+
+- Localizacion de momentos temporales en video (video moment localization): identifica el intervalo temporal que responde a una consulta textual.
+- Temporal grounding en lenguaje natural: alinea descripciones textuales con segmentos concretos de video.
+- Procesamiento de video largo mediante seleccion basada en memoria episodica.
+- Comprension video-texto a texto (pipeline video-text-to-text).
+- Razonamiento multimodal sobre contenido audiovisual en ingles.
+- Capacidades heredadas del modelo base Qwen3-VL-8B-Instruct (vision-lenguaje general), aunque la model card no las detalla especificamente para este finetune.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-No es posible proponer casos de uso concretos y realistas sin informacion sobre la arquitectura, el entrenamiento y las capacidades del modelo. Cualquier escenario planteado seria especulativo. Antes de evaluar su aplicacion practica, es necesario obtener del autor la model card completa, los pesos y, en su caso, los resultados de evaluacion.
+
+- Recuperacion de video bajo demanda: dado un video largo y una consulta como "el momento en que el presentador muestra el grafico de ventas", el modelo localiza el intervalo temporal exacto, lo que permite construir indices de busqueda temporal sobre archivos audiovisuales.
+- Edicion automatica de video: en pipelines de postproduccion, el modelo puede identificar los segmentos relevantes para recortar o montar clips a partir de instrucciones en lenguaje natural, reduciendo el tiempo de revision manual.
+- Analisis de videos de ego-vision (Ego4D): aplicable a grabaciones en primera persona para localizar acciones concretas, util en investigacion de comportamiento, asistencia a personas mayores o analisis de tareas laborales.
+- Moderacion y compliance audiovisual: localizar en un video el instante en que aparece un contenido o evento especifico para revision humana o marcado automatico.
+- Anotacion asistida de datasets: generar propuestas de intervalos temporales para acelerar el etiquetado de corpus de video, aprovechando los checkpoints y predicciones publicados sobre TACoS y Ego4D-NLQ.
+- Sistemas de asistencia en videollamadas o clases grabadas: localizar el momento en que se trata un tema concreto dentro de una grabacion extensa para generar capitulos o enlaces directos.
+- Investigacion en grounding temporal: servir como linea base reproducible para comparar nuevas tecnicas de seleccion episodica o memoria en videos largos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona experimentos principales sobre TACoS, Ego4D-NLQ v1 y Ego4D-NLQ v2, y enlaza al repositorio de codigo para evaluacion, pero no incluye cifras en el texto proporcionado.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible (depende del numero de parametros y de la cuantizacion, datos no publicados).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: no disponible de forma explicita; un modelo de 8.000 millones de parametros en precision FP16 requiere del orden de 16 GB solo para pesos, mas memoria para el procesamiento de video y el contexto.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del modelo base, cabria esperar GPUs de gama alta (A100, H100, L40S) o consumer de gama alta con cuantizacion.
+- Compatibilidad con consumer GPU: no confirmada en la model card; el tamano del repositorio (52,6 GB) sugiere que contiene multiples checkpoints y predicciones, no un unico peso.
+- Opciones de despliegue: libreria transformers; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-No disponible. Sin datos de parametros, contexto, rendimiento ni tarea objetivo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+
+| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EpiSelect | ~8B (base Qwen3-VL-8B-Instruct) | no disponible | Video moment localization / temporal grounding | Apache 2.0 | Hugging Face (iLearn-Lab/EpiSelect) |
+| Qwen3-VL-8B-Instruct (modelo base) | ~8B | no disponible | Vision-lenguaje general | Apache 2.0 | Hugging Face (Qwen) |
+| Alternativas especificas de video moment localization | no disponible | no disponible | Video moment localization | no disponible | no disponible |
+
+La informacion proporcionada no incluye otros modelos comparables de la misma categoria; la comparativa se limita al modelo base del que deriva EpiSelect.
 
 ## Limitaciones y advertencias
-- Ausencia total de documentacion tecnica: la model card solo contiene la licencia, lo que impide evaluar sesgos, alucinacion o limitaciones de contexto.
-- Riesgo de alucinacion y sesgos: desconocidos, al no haber informacion sobre datos de entrenamiento ni evaluaciones.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial y modificacion con atribucion, pero debe verificarse que los pesos y los datos subyacentes sean compatibles con dicha licencia.
-- Sin descargas registradas ni comunidad activa: no hay evidencia de validacion por terceros.
-- No apto para produccion sin una evaluacion previa independiente.
+
+- Idioma: la model card declara unicamente ingles (en); el rendimiento en castellano no esta documentado.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible; al heredar de Qwen3-VL-8B-Instruct, puede arrastrar los sesgos del modelo base y de los datos de ajuste.
+- Alucinacion: como todo VLM, puede generar intervalos temporales plausibles pero incorrectos; no se reportan tasas de error en la model card.
+- Contexto: la longitud de contexto no esta especificada, lo que dificulta estimar el limite practico de duracion de video procesable.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-VL-8B-Instruct y de los datasets empleados (TACoS, Ego4D) cuyas licencias pueden restringir el uso de los pesos o predicciones derivados.
+- Repositorio de 52,6 GB: incluye checkpoints y predicciones de multiples experimentos, no un unico artefacto de inferencia; hay que seleccionar el checkpoint adecuado.
+- Madurez: el modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un lanzamiento muy reciente y poca validacion externa.
+- Uso en produccion: al ser un finetune de investigacion con documentacion minima, se recomienda validar su comportamiento en el dominio objetivo antes de desplegarlo.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/iLearn-Lab/EpiSelect
+
+- Hugging Face: https://huggingface.co/iLearn-Lab/EpiSelect
+- Paper (arXiv): https://huggingface.co/papers/2612.07317
+- Repositorio de codigo: https://github.com/Yisen-Feng/EpiSelect
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct

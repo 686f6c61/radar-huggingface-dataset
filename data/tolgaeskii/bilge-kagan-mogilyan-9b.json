@@ -5,7 +5,7 @@
   "author": "tolgaeskii",
   "url": "https://huggingface.co/tolgaeskii/Bilge-Kagan-Mogilyan-9B",
   "created_at": "2026-12-16T08:39:35.000Z",
-  "updated_at": "2026-12-16T08:40:05.000Z",
+  "updated_at": "2026-12-17T16:32:14.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 60,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "tolgaeskii/Pinn-Bilge-Kagan-Mogilyan-9B",
+  "renamed_at": "2026-12-17T17:20:58.497Z",
   "benchmarks": [],
   "sources": []
 }

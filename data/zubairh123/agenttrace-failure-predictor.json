@@ -49,6 +49,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Synthetic next-call failure prediction",
+      "dataset": "AgentTrace-Bench 2027 Core",
+      "metric": "ROC-AUC",
+      "value": 0.8546
+    },
+    {
+      "task": "Synthetic next-call failure prediction",
+      "dataset": "AgentTrace-Bench 2027 Core",
+      "metric": "Accuracy",
+      "value": 0.7735
+    },
+    {
+      "task": "Synthetic next-call failure prediction",
+      "dataset": "AgentTrace-Bench 2027 Core",
+      "metric": "F1",
+      "value": 0.7042
+    }
+  ],
   "sources": []
 }

@@ -2,111 +2,108 @@
 
 ## Resumen
 
-JEPA-LeanLM v3 es un adaptador de ajuste fino sobre Qwen2.5-Coder-7B-Instruct, desarrollado por el usuario independiente callensxavier, orientado a razonamiento formal en Lean 4 y demostración automática de teoremas. El modelo aplica una técnica propietaria denominada "orthogonal null-space projected LoRA" (Proyección P_0), en la que las actualizaciones de los adaptadores LoRA se restringen algebraicamente al espacio nulo ortogonal de una matriz de referencia V_0, de modo que las direcciones de representación del modelo base permanecen invariantes. Según la model card, esta restricción se formaliza y verifica en Lean 4 mediante 27 teoremas (T1-T24 más extensiones) sin `sorry`.
+JEPA-LeanLM v3 es un adaptador LoRA proyectado sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct, desarrollado por el usuario callensxavier dentro del proyecto HiveMind. Su dominio declarado es el razonamiento formal en Lean 4, con incursiones en seguridad (CVE) y otros dominios cientificos mediante un esquema de fusion federada entre especialistas. El modelo aplica una restriccion algebraica de espacio nulo ortogonal (P_0 = I - V_0^T V_0) sobre las actualizaciones LoRA (Delta W = B A P_0), de modo que las direcciones de prosa de referencia permanecen invariantes y se evita el olvido catastrofico al especializar el modelo.
 
-El modelo se publica en dos variantes, 1.54B y 7.62B, cuantizadas en NF4, y combina varias fases de entrenamiento: DPO sobre un dataset de vulnerabilidades de código (CVE), ajuste con GRPO sobre MiniF2F-Test y ProofNet-Lean4, y una fase de "Hyperspherical Uniformity". El autor reporta mejoras medibles en Pass@8 sobre MiniF2F (del 4,2 % al 12,5 % en la variante de 7B) y una precisión del 98,0 % en la tarea de detección de vulnerabilidades. Es relevante por su enfoque poco habitual de "cero olvido" (zero-forgetting) mediante proyección geométrica, aunque se trata de un artefacto de investigación con validación externa limitada.
+La relevancia del proyecto reside en su enfoque metodologico: verificacion formal en Lean 4 de los propios teoremas que garantizan la invariancia (T1-T26, sin `sorry`), evaluacion sobre MiniF2F-Test y ProofNet-Lean4 con GRPO, y publicacion de recibos de verificacion sobre repositorios reales. El autor reporta un Pass@8 del 12,5% en MiniF2F-Test para la variante de 7B (3,00x respecto al base) y un 98,0% de precision en CVE DPO, aunque estos datos provienen unicamente de la model card y no han sido replicados de forma independiente.
 
-El repositorio de Hugging Face tiene un tamaño de 0,1 GB, cero descargas y cero likes en el momento de la consulta, y la licencia es AGPL-3.0. La información disponible proviene exclusivamente de la model card del autor; no se han localizado evaluaciones independientes.
+El modelo se distribuye bajo licencia AGPL-3.0, con un tamano de repositorio de 0,1 GB (compatible con pesos de adaptador o artefacto GGUF, no con un modelo completo de 7B en precision completa). El proyecto se declara entrenado en una NVIDIA Tesla T4 local y GPUs voluntarias de HiveMind.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-7B-Instruct) con adaptadores LoRA proyectados en espacio nulo ortogonal (P_0) |
-| Parametros totales | 7,62B (variante principal) y 1,54B (variante secundaria) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base, no especificada en la model card) |
-| Tipos de cuantizacion | NF4 (variantes publicadas); se menciona artefacto GGUF en los materiales de release |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA proyectado en espacio nulo ortogonal (ThinProjectedLoRALinear) |
+| Parametros totales | 7,62B (variante principal); el autor menciona tambien una variante de 1,54B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NF4 (mencionada en el titulo del modelo); GGUF como artefacto de release |
+| Idiomas soportados | No disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | Adaptadores proyectados P_0 y artefacto GGUF; `release_manifest.json` con verificación SHA-256 |
+| Formato de pesos | Adaptador LoRA proyectado y artefacto GGUF; `release_manifest.json` con SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-7B-Instruct y le superpone capas `ThinProjectedLoRALinear`, donde la actualización de pesos se calcula como Delta W = B·A·P_0, con P_0 = I - V_0^T·V_0. Esta proyección garantiza que las componentes de los adaptadores sean ortogonales a las direcciones de referencia V_0, de forma que la norma de Frobenius ||B·A·V_0^T||_F se mantiene por debajo de 10^-5. El autor denomina a este mecanismo "zero-forgetting" y lo presenta como la base para componer especialistas de dominio de forma lineal mediante "HiveMind Swarm Federated Fusion" (teorema T23).
+El modelo parte de Qwen/Qwen2.5-Coder-7B-Instruct y le superpone un adaptador LoRA cuya actualizacion de pesos se proyecta sobre el complemento ortogonal de un subespacio V_0 (Delta W = B A P_0, con P_0 = I - V_0^T V_0). El autor denomina a este mecanismo JEPA (por analogia con Joint Embedding Predictive Architectures) y afirma que garantiza que las direcciones de prosa de referencia queden algebraicamente invariantes, con una norma de Frobenius de B A V_0^T inferior a 1e-5. La propiedad se verifica formalmente en Lean 4 en el fichero `lean4/JepaLeanMMLeCunSpec.lean` con los teoremas T1-T24 (y T25-T26 en el repositorio HiveMind), todos sin `sorry`.
 
-El entrenamiento combina varias fases: DPO sobre CyberNative/Code_Vulnerability_Security_DPO (fase CVE), GRPO sobre MiniF2F-lean4 y ProofNet-lean4 (fase P_0-Kernel-GRPO), y una fase de uniformidad hiperesférica (Run 8F). Se reportan métricas de control de deriva sobre Salesforce/wikitext y EleutherAI/lambada_openai (WikiTest +0,000088; Lambada delta -0,0309 en la fase Run7C). El entrenamiento se realizó en una NVIDIA Tesla T4 local con al menos 4.300 MiB de VRAM libre, según la model card. La verificación formal se realizó en Lean 4 con Mathlib4 v4.34.1.
+El entrenamiento combina datos de Lean 4 (yangky11/miniF2F-lean4, rahul3613/ProofNet-lean4) y de seguridad (CyberNative/Code_Vulnerability_Security_DPO), con optimizacion GRPO sobre el kernel P_0 y DPO para el dominio CVE. El autor reporta un corpus minado de 425 pares Lean 4 y una fase de RL Wave 2 pendiente. La fusion entre especialistas de dominio se describe mediante el teorema T23 (HiveMind Swarm Federated Fusion). No se especifican el numero total de tokens de entrenamiento ni la composicion detallada del dataset.
 
 ## Capacidades
 
-- Generación de demostraciones formales en Lean 4 y Mathlib4.
-- Razonamiento matemático y demostración automática de teoremas (MiniF2F, ProofNet).
-- Detección y clasificación de vulnerabilidades de código (CVE), con precisión reportada del 98,0 %.
-- Generación de código general, heredada del modelo base Qwen2.5-Coder-7B-Instruct.
-- Búsqueda interactiva en árbol sobre objetivos Lean 4 (script `jepa_lean4_interactive_tree_search.py`), con poda reportada del 78 %.
-- Composición federada de especialistas de dominio mediante fusión en ker(V_0).
-- Soporte de tool calling y function calling: no confirmado explícitamente en la model card; heredable del modelo base.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo "thinking": no disponible.
+- Generacion de texto tecnico y de codigo, heredada del modelo base Qwen2.5-Coder-7B-Instruct.
+- Razonamiento formal en Lean 4: generacion y verificacion de teoremas y pruebas con Mathlib4 (v4.34.1 reportada).
+- Resolucion de problemas de matematica formal (MiniF2F-Test, ProofNet-Lean4) mediante GRPO.
+- Clasificacion y analisis de vulnerabilidades (CVE) con DPO, con 98,0% de precision reportada.
+- Capacidades de agente y razonamiento multi-paso no documentadas explicitamente; el autor menciona despliegue en HiveMind y un embedder CPU sin VRAM en el puerto 8096.
+- Soporte multilingue no disponible.
+- Modo de razonamiento extendido (thinking) no disponible.
+- Capacidades de vision o audio no disponibles.
 
 ## Casos de uso
 
-- Asistencia a la demostración formal en Lean 4: el modelo puede proponer tácticas y demostraciones parciales para objetivos de Mathlib4, integrándose en un bucle de búsqueda en árbol con verificación del compilador Lean como oráculo.
-- Detección de vulnerabilidades en revisión de código: la fase CVE-DPO reporta 98,0 % de precisión y 0,9741 de AUROC, lo que permite usarlo como clasificador de parches o como generador de avisos en pipelines de revisión.
-- Investigación en ajuste fino con olvido controlado: sirve como caso de estudio reproducible de LoRA proyectada en espacio nulo para investigadores que quieran replicar la técnica P_0 sobre otros modelos base.
-- Composición de especialistas multi-dominio: la fusión federada en ker(V_0) permite combinar adaptadores de dominios distintos (Lean 4, CVE, matemáticas) sin reentrenar el modelo completo.
-- Generación de código asistida en producción: al heredar Qwen2.5-Coder-7B-Instruct, puede emplearse en autocompletado y generación de parches, con la salvedad de que la model card no documenta el soporte de tool calling.
-- Docencia e investigación en demostración automática: los artefactos incluyen paper técnico, recibos de verificación JSON y scripts de evaluación, útiles para reproducir experimentos en entornos académicos.
-- Experimentación en hardware modesto: la variante de 1,54B en NF4 y el embedder CPU sin VRAM permiten probar el flujo en equipos sin GPU dedicada.
+- Asistencia en demostracion formal de teoremas en Lean 4: el modelo puede generar borradores de pruebas para Mathlib4 que luego se validan con `lake env lean`, reduciendo el tiempo de iteracion en proyectos de verificacion formal.
+- Integracion en pipelines de CI para repositorios Lean: dado que el autor publica recibos de verificacion sobre PRs reales, el modelo puede usarse para proponer parches de pruebas y comprobar que no introducen `sorry` ni axiomas no deseados.
+- Analisis de vulnerabilidades en revision de codigo: el adaptador entrenado con DPO sobre CVE puede clasificar fragmentos de codigo y priorizar hallazgos en herramientas de analisis estatico.
+- Especializacion por dominio sin perdida de capacidades generales: gracias a la proyeccion P_0, el adaptador puede combinarse con otros especialistas (fisica, biologia, Rust/Verus) en un esquema de fusion federada, util para equipos que mantienen varios dominios sobre un mismo modelo base.
+- Generacion de codigo asistida en entornos con recursos limitados: la variante NF4 y el embedder CPU sin VRAM permiten desplegar en una Tesla T4 con al menos 4.300 MiB libres, adecuado para prototipos en infraestructura modesta.
+- Investigacion en metodos de adaptacion sin olvido: el modelo sirve como caso de estudio reproducible para evaluar tecnicas de proyeccion en espacio nulo y su verificacion formal, con artefactos publicados (paper, manifiesto SHA-256, recibos JSON).
+- Evaluacion comparativa de razonamiento formal: util como baseline especializado en Lean 4 frente a modelos generalistas en tareas de MiniF2F y ProofNet.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
+Los datos provienen exclusivamente de la model card del autor; no se han verificado de forma independiente.
 
-| Benchmark | Resultado reportado | Referencia base |
-|---|---|---|
-| MiniF2F-Test Pass@8 (7B, P_0-GRPO) | 12,5 % (6/48) | 4,2 % base (3,00x) |
-| MiniF2F-Test Pass@8 (1,5B, P_0-GRPO) | 8,3 % (4/48) | 3,61x Rand@1 frente a no proyectado (0,0 %) |
-| ProofNet Rand@1 (7B) | 3,1 % | 1,9 % base |
-| ProofNet SelfJEPA@1 (7B) | 3,1 % | 0,0 % base |
-| CVE DPO precisión / AUROC (Run7C, 7B) | 98,0 % / 0,9741 | no disponible |
-| Run8E mid_top12 (1,5B) Lean4 / 6-Dom / CVE | +0,7196 / +0,4353 / 98,0 % (0,9717 AUROC) | no disponible |
-| RankMe / LeanTrap AUROC (Run8F) | 106,2 / 0,9187 | no disponible |
-| Intrusión máxima en subespacio P_0 | 1,00e-7 (7B RL) / 2,43e-7 (Run8F) | no disponible |
-| Teoremas Lean 4 verificados | 27/27 (0 sorry, 0 axiomas personalizados) | no disponible |
-| WikiText delta / Lambada delta (Run7C) | -0,0042 / -0,0309 | no disponible |
+| Metrica | Valor reportado |
+|---|---|
+| MiniF2F-Test 7B P_0 GRPO Pass@8 | 12,5% (6/48, 3,00x respecto al base) |
+| ProofNet-Lean4 | 3,1% |
+| Run8F RankMe / LeanTrap AUROC | 106,2 / 0,9187 |
+| Run7C 7B CVE DPO | 98,0% precision / 0,9741 AUROC |
+| Pares Lean 4 minados | 425 |
+| Teoremas verificados en HiveMind | 29/29 sin `sorry` (T1-T26) |
+| PR #5 triangular-universal-optimality-lean | 4/4 teoremas sin `sorryAx` |
+| PR #106 K3-DarkMatter | Lean v4.34.0 sin `sorry` |
+
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante de 7,62B en NF4 requiere aproximadamente 4-6 GB para los pesos, más overhead de activaciones y contexto; la variante de 1,54B en NF4 cabe en torno a 1-2 GB.
-- El autor indica que el entrenamiento se realizó en una NVIDIA Tesla T4 con al menos 4.300 MiB de VRAM libre, lo que sugiere que la inferencia en NF4 es viable en GPUs de gama media.
-- GPU recomendadas: T4, RTX 3060/4060 (12 GB), RTX 4090; para la variante de 7B en precisión completa se recomienda A100 o H100.
-- Cabe en GPU de consumo: sí, especialmente la variante de 1,54B en NF4 y la de 7,62B en NF4 en GPUs con 8 GB o más.
-- Opciones de despliegue: se menciona un artefacto GGUF (compatible con llama.cpp y Ollama); para vLLM o TGI no se documenta soporte explícito.
-- Existe un embedder CPU sin VRAM compatible con el puerto 8096, según la model card.
+- VRAM estimada: el autor indica entrenamiento e inferencia en NVIDIA Tesla T4 con un minimo de 4.300 MiB libres; las pruebas multi-dominio se realizaron con al menos 6.675 MiB libres.
+- GPU recomendadas: Tesla T4 como hardware de referencia; no se especifican A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no confirmada explicitamente; el requisito de ~4,3 GB sugiere que podria caber en GPUs de 8 GB o superiores con cuantizacion NF4, pero no hay datos de prueba.
+- Opciones de despliegue: artefacto GGUF (compatible con llama.cpp y Ollama en principio), adaptador LoRA sobre Qwen2.5-Coder-7B-Instruct, y un embedder CPU sin VRAM en el puerto 8096 dentro de HiveMind. No se mencionan vLLM ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JEPA-LeanLM v3 (este) | 7,62B / 1,54B | no disponible | Lean 4 + CVE con LoRA proyectada P_0 | AGPL-3.0 | Hugging Face, 0 descargas |
-| Qwen2.5-Coder-7B-Instruct (base) | 7,6B | 32.768 tokens (según ficha oficial de Qwen) | Código general | Apache-2.0 | Amplia |
-| DeepSeek-Prover-V2 | 671B (MoE) | no disponible | Demostración formal Lean 4 | MIT | Hugging Face |
-| Goedel-Prover | 32B | no disponible | Demostración formal Lean 4 | no disponible | Hugging Face |
+| JEPA-LeanLM v3 | 7,62B (base 7B + LoRA) | No disponible | Lean 4 + CVE, LoRA proyectado en espacio nulo | AGPL-3.0 | Hugging Face (0 descargas) |
+| Qwen2.5-Coder-7B-Instruct | 7,6B | 32K (segun documentacion publica de Qwen) | Codigo generalista | Apache 2.0 (segun documentacion publica de Qwen) | Hugging Face, ampliamente usado |
+| DeepSeek-Prover (familia) | Variable (7B en algunas variantes) | No disponible | Demostracion formal en Lean | MIT en algunas variantes (no confirmado para todas) | Hugging Face |
+| Goedel-Prover (familia) | Variable | No disponible | Demostracion formal en Lean 4 | No disponible | Hugging Face / GitHub |
 
-La comparación con Qwen2.5-Coder-7B-Instruct es directa porque este modelo es un ajuste fino del mismo. Frente a DeepSeek-Prover-V2 y Goedel-Prover, la diferencia principal es el tamaño (mucho menor aquí) y el enfoque de olvido controlado, no solo el rendimiento en demostración. No se dispone de comparaciones directas publicadas por terceros.
+La comparativa con DeepSeek-Prover y Goedel-Prover se ofrece solo como referencia de categoria; no se dispone de datos verificados en la informacion proporcionada para establecer comparaciones cuantitativas directas.
 
 ## Limitaciones y advertencias
 
-- Todos los resultados proceden de la model card del autor; no hay evaluaciones independientes ni réplicas externas documentadas.
-- El repositorio tiene cero descargas y cero likes, lo que indica ausencia de validación por parte de la comunidad.
-- La licencia AGPL-3.0 impone obligaciones copyleft fuertes: el uso comercial en servicios en red requiere publicar el código fuente modificado, lo que puede ser incompatible con productos propietarios.
-- El modelo está especializado en Lean 4 y CVE; su rendimiento en tareas generales de código o conversación no está documentado y podría degradarse respecto al base.
-- Los idiomas soportados no se especifican; se asume herencia del modelo base, pero no está confirmado.
-- Riesgo de alucinación en demostraciones formales: las tácticas generadas deben verificarse siempre con el compilador Lean; el propio autor usa un oráculo de verificación.
-- La técnica P_0 y la fusión federada se presentan con teoremas verificados en Lean 4, pero la verificación formal de propiedades algebraicas no garantiza el rendimiento empírico en dominios no evaluados.
-- El entrenamiento se realizó en una única T4 y GPUs voluntarias, lo que limita la escala y la robustez de los resultados.
-- No se documenta el soporte de tool calling, modo thinking ni contexto extendido; conviene validar estos extremos antes de usarlo en producción.
-- La fecha de creación del repositorio (2026-12-03) es posterior a la fecha actual de consulta, lo que sugiere posibles inconsistencias en los metadatos.
+- Los resultados de benchmarks (12,5% Pass@8 en MiniF2F, 98,0% en CVE DPO) proceden unicamente de la model card del autor y no han sido replicados de forma independiente; deben tratarse como no verificados.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- La licencia AGPL-3.0 impone obligaciones copyleft fuertes: el uso en servicios en red puede requerir la publicacion del codigo fuente derivado, lo que condiciona su adopcion en productos comerciales cerrados.
+- El autor declara que la meta del 95% esta en estado "PARTIAL" (8 de 9 puertas de produccion superadas, bucle Wave 2 pendiente), por lo que el modelo no se presenta como una release final estable.
+- El repositorio ocupa 0,1 GB, lo que sugiere que no contiene pesos completos del modelo base de 7B; es necesario descargar Qwen2.5-Coder-7B-Instruct por separado y aplicar el adaptador.
+- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto; estas carencias dificultan evaluar su idoneidad en produccion multilingue o con contextos largos.
+- El enfasis en verificacion formal en Lean 4 y en un esquema propietario de fusion (HiveMind) implica una curva de adopcion alta y dependencia de infraestructura propia del autor.
+- Riesgo de alucinacion en generacion de pruebas: como en cualquier modelo de lenguaje aplicado a Lean, las pruebas generadas deben validarse siempre con el kernel de Lean antes de aceptarse.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/callensxavier/jepa-leanlm-v3
-- Repositorio GitHub: https://github.com/xaviercallens/HiveMind
-- Dataset de benchmark: https://huggingface.co/callensxavier/jepa-leanlm-v3-benchmark
-- DOI Zenodo: https://doi.org/10.5281/zenodo.24767491
+- Repositorio GitHub HiveMind: https://github.com/xaviercallens/HiveMind
+- PR #1149 HiveMind: https://github.com/xaviercallens/HiveMind/pull/1149
+- PR #5 triangular-universal-optimality-lean: https://github.com/xaviercallens/triangular-universal-optimality-lean/pull/5
+- PR #94 rusty-SUNDIALS: https://github.com/xaviercallens/rusty-SUNDIALS/pull/94
+- PR #106 SocrateAI-Scientific-Agora-K3-DarkMatter: https://github.com/xaviercallens/SocrateAI-Scientific-Agora-K3-DarkMatter/pull/106
+- PR #4 SocrateAI-Scientific-Genetic: https://github.com/xaviercallens/SocrateAI-Scientific-Genetic/pull/4
+- DOI Zenodo: 10.5281/zenodo.24767491
+- Dataset asociado: callensxavier/jepa-leanlm-v3-benchmark (en Hugging Face)
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Dataset MiniF2F-Lean4: https://huggingface.co/datasets/yangky11/miniF2F-lean4
-- Dataset ProofNet-Lean4: https://huggingface.co/datasets/rahul3613/ProofNet-lean4
-- Dataset CVE DPO: https://huggingface.co/datasets/CyberNative/Code_Vulnerability_Security_DPO

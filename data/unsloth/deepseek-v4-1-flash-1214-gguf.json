@@ -23,9 +23,9 @@
     "region:us",
     "conversational"
   ],
-  "likes": 350,
-  "downloads_30d": 550650,
-  "trending_score": 267,
+  "likes": 369,
+  "downloads_30d": 1021422,
+  "trending_score": 280,
   "parameters": 748494643824,
   "parameters_human": "748.49B",
   "storage_bytes": 4957238505248,
@@ -51,24 +51,24 @@
       "snippet": "Unsloth is an open-source, no-code deskop UI for training and running open models on your local hardware."
     },
     {
-      "title": "GitHub - unslothai/unsloth: Local UI to run and train LLMs and ...",
+      "title": "GitHub - unslothai/unsloth: Run and train LLMs and diffusion models ...",
       "url": "https://github.com/unslothai/unsloth",
-      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI are …"
+      "snippet": "Unsloth is the first desktop app to run and train models. Features • Quickstart • Notebooks • Documentation"
     },
     {
       "title": "Introducing Unsloth Desktop | Unsloth Documentation",
       "url": "https://unsloth.ai/docs/desktop",
-      "snippet": "Whether your model is running through Unsloth’s inference or your own remote OpenAI-compatible endpoint, you can give it access …"
+      "snippet": "Whether your model is running through Unsloth’s inference or your own remote OpenAI-compatible endpoint, you can give it access …Read more"
     },
     {
-      "title": "unsloth · PyPI",
-      "url": "https://pypi.org/project/unsloth/",
-      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI are …"
+      "title": "GitHub - unslothai/unsloth: Local UI to run and train LLMs and ...",
+      "url": "https://github.com/unslothai/unsloth?tab=readme-ov-file",
+      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI …Read more"
     },
     {
-      "title": "Releases · unslothai/unsloth · GitHub",
-      "url": "https://github.com/unslothai/unsloth/releases",
-      "snippet": "Unsloth gets over 200+ new updates with the introduction of Memory and personalization features! Toggle Memory directly from …"
+      "title": "unsloth (Unsloth) – Models - Hugging Face",
+      "url": "https://huggingface.co/unsloth/models",
+      "snippet": "Team members 3 unsloth 's models 1,507 Sort: Recently updated unsloth/Qwen4-35B-A3B-GGUF ... unsloth/Qwen4-35B-A3B-FP8"
     }
   ]
 }

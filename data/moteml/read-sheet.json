@@ -44,32 +44,39 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Table detection in spreadsheets",
+      "dataset": "TableSense test (219 sheets)",
+      "metric": "Tables found exactly (%)",
+      "value": 52.3
+    }
+  ],
   "sources": [
     {
-      "title": "BNP Paribas Wealth Management presents its six most relevant …",
-      "url": "https://group.bnpparibas/en/press-release/bnp-paribas-wealth-management-presents-its-six-most-relevant-investment-themes-for-2027",
-      "snippet": "4 days ago · In 2027, investors will need to navigate an evolving economic environment while balancing resilience and long-term …Read more"
+      "title": "英特尔锐炬Xe显卡怎么样？ - 知乎",
+      "url": "https://www.zhihu.com/question/500408777",
+      "snippet": "我们今天重点要说的锐炬Xe显卡就是其中的Xe LP低功耗系列，也是被重点应用于轻薄本上的核显产品。 我们可以从下方的表格中可 …Read more"
     },
     {
-      "title": "BNP PARIBAS Easy ICAV - BNP Paribas Easy MSCI World Equal …",
-      "url": "https://global.morningstar.com/en-eu/investments/etfs/0P0001VEI1/quote",
-      "snippet": "Get a detailed summary of BNP PARIBAS Easy ICAV - BNP Paribas Easy MSCI World Equal Weight Select UCITS ETF EUR …Read more"
+      "title": "笔记本电脑连接Wifi提示无法连接到这个网络，是怎么回事? - 知乎",
+      "url": "https://www.zhihu.com/question/425514959",
+      "snippet": "笔记本电脑无法连接无线网络各种情况和解决办法，归纳一下排查和修复思路。 1.先确认问题是笔记本电脑问题，还是无线网络问 …Read more"
     },
     {
-      "title": "1976-1980 Plymouth Arrow Passenger Side Door Glass|GlassRack",
-      "url": "https://www.glassrack.net/mgdoor-fs01167-btn-npn.html",
-      "snippet": "Product Description 1976-1980 Plymouth Arrow 2 Door Hatchback/Coupe Passenger Side Door Glass (Blue tint - Nippon Sheet …Read more"
+      "title": "how to convert date to a format `mm/dd/yyyy` - Stack Overflow",
+      "url": "https://stackoverflow.com/questions/18568410/how-to-convert-date-to-a-format-mm-dd-yyyy",
+      "snippet": "Sep 2, 2013 · Date in SQL Server is by default in YYYY-MM-DD format. If you want to convert any column in SQL Server be it Date …Read more"
     },
     {
-      "title": "Funds | BNPP AM for AXA Clients",
-      "url": "https://select.axa-im.com/funds",
-      "snippet": "Französische Fonds, die zum Verkauf an Kunden in Deutschland registriert sind (French funds registered for sale to clients in …Read more"
+      "title": "git config - Configuring Git `user.name`? - Stack Overflow",
+      "url": "https://stackoverflow.com/questions/25593043/configuring-git-user-name",
+      "snippet": "There is no \"=\" for the parameters user.name and user.email, just use spaces. From the same page - The first thing you should do …Read more"
     },
     {
-      "title": "Jupiter Merian World Equity Fund - I USD ACC",
-      "url": "https://www.jupiteram.com/uk/en/professional/fund-centre/?r=%2Ffund%2FJAM_IE00B42HMS87",
-      "snippet": "Sep 2, 2013 · The Jupiter Merian World Equity Fund is actively managed, which means the Investment Manager has freedom to …Read more"
+      "title": "BMW 225XE F45 ACTIVE TOURER HYBRIDE - Forum-Auto",
+      "url": "https://forum-auto.caradisiac.com/topic/635267-bmw-225xe-f45-active-tourer-hybride/",
+      "snippet": "Nov 27, 2024 · Bonjour, J'ai une BMW 225xe F45 année 2017 hybride Active Tourer. J'ai 2 batteries qui sont HS sur les 5. Ainsi que …Read more"
     }
   ]
 }

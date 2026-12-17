@@ -2,107 +2,96 @@
 
 ## Resumen
 
-TML-d24-varloop-research-Tenstorrent-Tensix es una exportación cuantizada del modelo base thinkingmachines/TML-d24-varloop-research, preparada por Xylolabs para su ejecución en aceleradores Tensix de Tenstorrent (arquitecturas Wormhole y Blackhole). El modelo base es un transformer de tipo mezcla de expertos (MoE) orientado a generación de texto en inglés, con una innovación arquitectónica denominada "inkling2-loop" que implica múltiples pasadas de bucle sobre el mismo cómputo. Esta versión sustituye los formatos nativos NVFP4/MXFP8 del modelo original por block floating point (BFP4/BFP8) compatibles con el hardware Tensix.
+TML-d24-varloop-research-Tenstorrent-Tensix es una exportación cuantizada del modelo base `thinkingmachines/TML-d24-varloop-research` (revisión `657b53ba5da7baefe9ff15dca5cd25f5bd3dbaa2`, sin el drafter MTP) preparada por Xylolabs para aceleradores Tenstorrent Tensix (Wormhole y Blackhole) mediante el stack `tt-metal`/`ttnn`. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con una arquitectura denominada `inkling2-loop` en las etiquetas del repositorio, orientado a generación de texto en inglés.
 
-El interés de esta ficha reside en que es un artefacto de despliegue, no un modelo nuevo: no reentrena ni modifica los pesos más allá de la cuantización, y su utilidad es permitir la inferencia del modelo base en NPUs de Tenstorrent en lugar de GPUs convencionales. El repositorio ocupa 52,2 GB, aunque la carpeta `bfp4/` empaquetada pesa 20,041 GB, y se distribuye bajo licencia Apache 2.0. No se especifican en la información disponible el número de parámetros, la longitud de contexto ni los datos de entrenamiento del modelo base.
+La relevancia de esta ficha radica en que no se trata de un modelo nuevo, sino de una cuantización de precisión mixta en formato block-floating-point (BFP) específicamente empaquetada para NPUs de Tenstorrent, un hardware alternativo a las GPU de NVIDIA. El repositorio ocupa 52,2 GB en total, pero la carpeta `bfp4/` empaquetada pesa 20,041 GB, lo que reduce considerablemente el espacio necesario frente a los pesos en punto flotante completo.
 
-La relevancia es doble: por un lado, demuestra una ruta de cuantización específica para hardware (BFP con GPTQ) aplicada a un MoE con capas de precisión mixta; por otro, publica métricas de divergencia KL frente a la referencia en F32, lo que permite evaluar la pérdida de calidad de forma cuantitativa antes de desplegar.
+La cuantización emplea `bfloat4_b` para las proyecciones gate/up de los expertos enrutados y `bfloat8_b` para las proyecciones down de los expertos, las proyecciones de atención y el LM head, manteniendo embeddings, normalizaciones, convoluciones y pesos del router en `bf16`, y los sesgos del router y las consultas de bucle en `fp32`. La licencia es Apache 2.0 y el proyecto se declara independiente, sin afiliación con Tenstorrent Inc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con esquema "inkling2-loop" (pasadas de bucle); detalles completos no disponibles |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), variante `inkling2-loop` según etiquetas del repositorio |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (el modelo base es MoE, pero no se publica el recuento) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 (`bfloat4_b`) y BFP8 (`bfloat8_b`) en rejillas block-floating-point de Tensix; mezcla de bf16 y fp32 para capas sensibles |
-| Idiomas soportados | inglés (`en`) |
+| Tipos de cuantizacion | Block-floating-point: `bfloat4_b` (expertos enrutados gate/up), `bfloat8_b` (expertos enrutados down, proyecciones de atención, LM head), `bf16` (embeddings, norms, convoluciones, pesos del router), `fp32` (sesgos del router, consultas de bucle) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`top.safetensors`, `layers-00.safetensors` a `layers-23.safetensors`), con índice en `export.json` |
-
-Detalle de la asignación de precisión en la carpeta `bfp4/`:
-
-| Componente | Precisión |
-|---|---|
-| Gate/up de expertos enrutados | `bfloat4_b` |
-| Down de expertos enrutados, proyecciones de atención y LM head | `bfloat8_b` |
-| Embeddings, norms, convoluciones y pesos del router | `bf16` |
-| Sesgos del router y consultas de bucle | `fp32` |
+| Formato de pesos | Safetensors (`top.safetensors`, `layers-00.safetensors` a `layers-23.safetensors`), con índices en `export.json`; valores almacenados como `bf16` sobre la rejilla BFP objetivo de Tensix |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 24 capas (los ficheros van de `layers-00` a `layers-23`) y un mecanismo de bucle ("varloop", "inkling2-loop") que repite cómputo sobre el estado oculto; la evaluación KL se realiza a 3 pasadas de bucle, lo que confirma que el número de pasadas es un parámetro de inferencia. El modelo original emplea cuantización NVFP4 en las capas 0-19 y MXFP8 en las capas 20-23, un esquema de precisión mixta por profundidad que sugiere mayor sensibilidad en las capas finales. Esta exportación reproduce esa filosofía con BFP4 en las proyecciones de mayor volumen (gate/up de expertos) y BFP8 en el resto de matrices, manteniendo en bf16 o fp32 los componentes de normalización, enrutamiento y embeddings.
+El modelo base es un transformer de tipo Mixture-of-Experts con 24 capas, inferido a partir de la nomenclatura de los ficheros de pesos (`layers-00` a `layers-23`). La etiqueta `inkling2-loop` sugiere un mecanismo de ejecución en bucle (loop) con consultas específicas almacenadas en `fp32`, y la model card menciona explícitamente "3 loop passes" en la evaluación KL, lo que confirma que el modelo ejecuta tres pasadas de bucle durante la inferencia. El modelo base original incluía un drafter MTP (multi-token prediction) que ha sido excluido de esta exportación.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base pasó por RLHF o DPO. La cuantización se realizó con la herramienta tensix-bfp-gptq de Xylolabs, que aplica GPTQ sobre rejillas block-floating-point; la model card indica que los pesos se exportaron sin el "MTP drafter" (cabezal de decodificación especulativa multi-token) presente en el modelo base, por lo que esa capacidad no está incluida en esta versión.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card de esta exportación no los detalla y el repositorio base no ha sido consultado en la información proporcionada. La innovación técnica destacable de esta ficha es la cuantización en block-floating-point para Tensix: cada tensor se almacena como valores `bf16` proyectados sobre la rejilla BFP del bloque objetivo (`bfloat4_b` o `bfloat8_b`), lo que permite ejecutar el modelo en NPUs de Tenstorrent con pérdida de calidad medida mediante divergencia KL frente a la referencia F32 descomprimida.
 
 ## Capacidades
 
-- Generación de texto en inglés, con el pipeline declarado `text-generation`.
-- Razonamiento multi-paso mediante el mecanismo de bucle del modelo base (3 pasadas en la evaluación publicada).
-- Mezcla de expertos: enrutamiento por token a expertos especializados, con pesos de router en bf16 y sesgos en fp32.
-- Capacidad de decodificación especulativa MTP ausente en esta exportación (el drafter no se incluyó).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
-- Multilingüismo: limitado a inglés según la etiqueta de idioma del repositorio.
+- Generación de texto en inglés, con pipeline `text-generation`.
+- Razonamiento multi-paso mediante el mecanismo de bucle (`inkling2-loop`) con tres pasadas de ejecución.
+- Ejecución de Mixture-of-Experts con enrutamiento por token (pesos del router en `bf16`, sesgos en `fp32`).
+- Cuantización de precisión mixta optimizada para NPUs Tenstorrent Tensix (Wormhole, Blackhole) mediante `tt-metal` y `ttnn`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la etiqueta `language: en`.
+- Capacidades especiales (visión, audio, modo thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en NPUs Tenstorrent: el caso principal es ejecutar el modelo base en aceleradores Wormhole o Blackhole, donde los formatos BFP4/BFP8 son nativos; se descargan los ficheros de `bfp4/` y se apunta `WEIGHTS_DIR` al directorio para cargarlos con el runtime tt-metal/ttnn.
-- Evaluación de pérdida por cuantización: los valores de KL publicados (0,011966 en WikiText-2, 0,033081 en chat, 0,009906 en held-out) permiten decidir si la degradación es aceptable para una tarea concreta antes de invertir en hardware.
-- Servicio de generación de texto en inglés con requisitos de eficiencia energética: al ejecutarse sobre NPU en lugar de GPU, encaja en despliegues donde el consumo por token es el criterio dominante.
-- Investigación en cuantización block-floating-point: sirve como referencia reproducible para comparar BFP4/BFP8 con NVFP4/MXFP8 sobre el mismo modelo base y las mismas suites de evaluación.
-- Prototipado de pipelines MoE en entornos Tenstorrent: permite validar el soporte de enrutamiento de expertos y las pasadas de bucle en tt-metal antes de pasar a producción.
-- Baseline para ajuste fino posterior: al estar bajo Apache 2.0, puede servir de punto de partida para tareas en inglés que toleren la cuantización, aunque requeriría herramientas compatibles con BFP para el reentrenamiento.
+- Inferencia en NPUs Tenstorrent Wormhole: el modelo está empaquetado específicamente para ejecutarse en aceleradores Tensix mediante `tt-metal`/`ttnn`, lo que permite desplegar generación de texto en hardware alternativo a GPU sin recompilar los pesos.
+- Evaluación de cuantización BFP en investigación: los ficheros `bfp4/` y el informe `BENCHMARKS.md` permiten reproducir la evaluación de divergencia KL (WikiText-2, Chat, Held-out) frente a la referencia F32, útil para estudiar el impacto de `bfloat4_b`/`bfloat8_b` en modelos MoE.
+- Servicio de generación de texto en inglés con huella de memoria reducida: la carpeta empaquetada de 20,041 GB frente a los 52,2 GB del repositorio completo facilita el despliegue en nodos con memoria limitada.
+- Prototipado de arquitecturas MoE con bucle iterativo: el mecanismo `inkling2-loop` de tres pasadas permite experimentar con razonamiento iterativo en un modelo base abierto bajo Apache 2.0.
+- Integración en pipelines de investigación reproducibles: la exportación incluye `export.json` con el índice de tensores y su rejilla BFP objetivo, lo que facilita la verificación de la cuantización en entornos de CI.
+- Base para destilación o fine-tuning posterior: al estar bajo Apache 2.0 y en safetensors, el modelo puede servir como punto de partida para ajuste en tareas en inglés, siempre que se respete la rejilla BFP o se descomprima a `bf16`/`fp32`.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K), sino métricas de divergencia KL frente a la referencia desquantizada en F32, calculadas en el host con 3 pasadas de bucle sobre fragmentos de 512 tokens (posiciones 256-510).
+La model card proporciona métricas de divergencia KL de la cuantización frente a la referencia F32 descomprimida, evaluadas en el host con 3 pasadas de bucle sobre fragmentos de 512 tokens (posiciones 256-510):
 
-| Suite | KL (BFP4/BFP8) | Retención frente a referencia | Tamaño empaquetado (GB) |
-|---|---:|---:|---:|
-| WikiText-2 | 0,011966 | 95,29 % | 20,041 |
-| Chat | 0,033081 | 90,33 % | 20,041 |
-| Held-out | 0,009906 | 96,60 % | 20,041 |
-| NVFP4/MXFP8 nativo (referencia) | 0 | 100 % | 19,59 |
+| Suite | KL | Retención |
+|---|---|---|
+| WikiText-2 | 0,011966 | 95,29 % |
+| Chat | 0,033081 | 90,33 % |
+| Held-out | 0,009906 | 96,60 % |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El informe completo de comparativas se encuentra en `BENCHMARKS.md` del repositorio.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Tensix, familias Wormhole y Blackhole; no está pensado para GPU convencional.
-- VRAM estimada: no aplica; el requisito es memoria del dispositivo Tensix. El peso empaquetado es de 20,041 GB, por lo que se necesita al menos esa capacidad más el espacio de activaciones y buffers de inferencia.
-- GPU recomendadas: no disponible; el artefacto no está formateado para CUDA.
-- Compatibilidad con GPU de consumo: no, salvo conversión manual a otro formato, que no se documenta.
-- Opciones de despliegue: runtime tt-metal/ttnn con los pesos cargados desde `WEIGHTS_DIR`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: la carpeta `bfp4/` empaquetada ocupa 20,041 GB; el repositorio completo ocupa 52,2 GB. La memoria de inferencia real depende del runtime de Tensix y no está detallada.
+- GPU recomendadas: el modelo está orientado a NPUs Tenstorrent Tensix (Wormhole y Blackhole), no a GPU de NVIDIA o AMD. No se proporcionan requisitos para GPU convencionales.
+- Compatibilidad con GPU de consumo: no disponible; el formato BFP de Tensix no es directamente ejecutable en GPU sin conversión.
+- Opciones de despliegue: descarga mediante `hf download` con el patrón `bfp4/*`, variable de entorno `WEIGHTS_DIR` apuntando a la carpeta `bfp4/`, y ejecución a través del stack `tt-metal`/`ttnn` de Tenstorrent. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (TML-d24-varloop-research Tenstorrent Tensix) | no disponible (MoE, 24 capas) | no disponible | BFP4/BFP8 | Apache 2.0 | Tensix (Wormhole, Blackhole) |
-| thinkingmachines/TML-d24-varloop-research (base) | no disponible (MoE, 24 capas) | no disponible | NVFP4 (capas 0-19) + MXFP8 (20-23) | no disponible en la información | GPU |
-| Versiones cuantizadas GGUF de modelos MoE equivalentes | no disponible | no disponible | Q4_K_M, Q8_0, etc. | variable | CPU/GPU |
+| Xylolabs/TML-d24-varloop-research-Tenstorrent-Tensix | no disponible (24 capas MoE) | no disponible | KL WikiText-2 0,011966; Chat 0,033081; Held-out 0,009906 | Apache 2.0 | Hugging Face, formato Tensix BFP |
+| thinkingmachines/TML-d24-varloop-research | no disponible | no disponible | Referencia F32 del anterior | no disponible en la información | Hugging Face (modelo base) |
 
-La comparación con alternativas de la misma categoría no está disponible porque no se han proporcionado datos de otros modelos MoE de referencia ni resultados de benchmarks de tareas que permitan un emparejamiento justo.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría (otros MoE cuantizados para NPUs o modelos de tamaño similar), por lo que la comparativa se limita al modelo base del que deriva esta exportación.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la etiqueta de idioma es `en`; no hay evidencia de capacidades multilingües.
-- Degradación medible por cuantización: la retención en la suite de chat cae al 90,33 %, el peor resultado de las tres suites; conviene validar en la tarea concreta antes de producción.
-- Sin decodificación especulativa: el MTP drafter del modelo base no se incluyó, por lo que se pierde esa aceleración.
-- Dependencia de hardware: los pesos solo son utilizables en Tensix; no hay ruta documentada a GPU o CPU.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de sesgos en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base podría tener condiciones adicionales no reflejadas en esta ficha; conviene revisar la licencia del repositorio original.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario inexistentes.
-- No se documentan limitaciones de contexto porque la longitud de contexto del modelo base no está disponible.
+- El modelo solo soporta inglés según la etiqueta `language: en`; no hay evidencia de capacidades multilingües.
+- La cuantización introduce pérdida de calidad medible: la retención de KL en el conjunto Chat cae al 90,33 %, frente al 95,29 % en WikiText-2 y el 96,60 % en Held-out, lo que indica mayor degradación en dominios conversacionales.
+- El formato de pesos es específico de Tenstorrent Tensix (`bfloat4_b`/`bfloat8_b` sobre rejilla BFP); no es portable a GPU sin de-cuantización previa.
+- El modelo base incluía un drafter MTP que ha sido excluido de esta exportación, por lo que no se dispone de decodificación especulativa asociada.
+- Riesgo de alucinación: no evaluado en la información proporcionada; al ser un modelo base de generación de texto sin datos de alineación publicados, debe asumirse riesgo estándar.
+- Sesgos conocidos: no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el proyecto se declara independiente y no afiliado a Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- No se han publicado benchmarks de tareas estándar (MMLU, HumanEval, GSM8K), solo métricas de fidelidad de cuantización.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/TML-d24-varloop-research-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/TML-d24-varloop-research-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/thinkingmachines/TML-d24-varloop-research
-- Revisión concreta del modelo base: https://huggingface.co/thinkingmachines/TML-d24-varloop-research/tree/657b53ba5da7baefe9ff15dca5cd25f5bd3dbaa2
-- Código de cuantización tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentación de Tenstorrent: https://docs.tenstorrent.com
-- Licencia: https://huggingface.co/Xylolabs/TML-d24-varloop-research-Tenstorrent-Tensix/blob/main/LICENSE
+- Repositorio del proyecto de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Informe de benchmarks: https://huggingface.co/Xylolabs/TML-d24-varloop-research-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Resultado de búsqueda web (no relacionado con el modelo): https://openai.com/

@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "twilios12/scamsuchaka-v2",
+  "slug": "twilios12-scamsuchaka-v2",
+  "author": "twilios12",
+  "url": "https://huggingface.co/twilios12/scamsuchaka-v2",
+  "created_at": "2026-12-16T05:11:39.000Z",
+  "updated_at": "2026-12-17T13:08:45.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en",
+    "hi",
+    "kn",
+    "te"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "adapter",
+    "adaption",
+    "autoscientist",
+    "scam-detection",
+    "fraud",
+    "india",
+    "multilingual",
+    "code-mixed",
+    "kannada",
+    "telugu",
+    "kanglish",
+    "tenglish",
+    "hinglish",
+    "text-generation",
+    "conversational",
+    "en",
+    "hi",
+    "kn",
+    "te",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 529710819,
+  "storage_human": "530 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Scam verdict (scam / suspicious / genuine)",
+      "dataset": "25 real messages, frozen before training",
+      "metric": "Verdict accuracy (%)",
+      "value": 76
+    },
+    {
+      "task": "Scam verdict (scam / suspicious / genuine)",
+      "dataset": "584 held-out messages",
+      "metric": "Verdict accuracy (%)",
+      "value": 93.7
+    }
+  ],
+  "sources": []
+}

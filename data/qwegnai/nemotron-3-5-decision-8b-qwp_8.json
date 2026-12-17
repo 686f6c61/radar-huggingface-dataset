@@ -5,7 +5,7 @@
   "author": "qwegnai",
   "url": "https://huggingface.co/qwegnai/Nemotron-3.5-Decision-8B-QWP_8",
   "created_at": "2026-12-16T14:44:10.000Z",
-  "updated_at": "2026-12-16T14:49:15.000Z",
+  "updated_at": "2026-12-16T15:11:36.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

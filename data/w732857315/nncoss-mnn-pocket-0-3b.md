@@ -2,55 +2,58 @@
 
 ## Resumen
 
-nncoss-MNN-Pocket-0.3B es una conversión del modelo MNN-Pocket-0.3B de taobao-mnn al formato propietario `.nncossllm` del motor de inferencia nncoss, desarrollado por el usuario w732857315. No se trata de un modelo entrenado desde cero, sino de una redistribución de pesos: los tres ficheros publicados derivan del GGUF oficial con cuantización QAT (quantization-aware training) del modelo original. El objetivo declarado es servir como banco de pruebas para comparaciones de velocidad "mismas pesos" frente a llama.cpp y ncnn-MoE-Runtime.
+nncoss-MNN-Pocket-0.3B es un paquete de conversión del modelo MNN-Pocket-0.3B (desarrollado por taobao-mnn, basado en la arquitectura Qwen3) al formato propietario `.nncoss` del motor de inferencia nncoss, creado por el usuario w732857315. El modelo original tiene 0,3B de parámetros, 28 capas, dimensión oculta de 896, 14 cabezas de atención con 2 cabezas KV, head_dim de 64, FFN de 2560 y un vocabulario de 65.536 tokens con embeddings y capa de salida compartidos. Está orientado a ejecución en CPU y dispositivos de recursos limitados.
 
-El modelo subyacente sigue la arquitectura Qwen3 con 28 capas, dimensión oculta de 896, 14 cabezas de atención (2 grupos KV), head_dim de 64, FFN de 2560, vocabulario de 65.536 tokens y embeddings compartidos con la cabeza de salida. Con aproximadamente 0,3 mil millones de parámetros, está pensado para ejecución en CPU y entornos con recursos muy limitados, no para cargas de producción de alta capacidad.
+El repositorio distribuye tres variantes del mismo modelo: una versión f32 que descomprime exactamente el Q4_1 QAT oficial, una versión Q4 re-cuantizada al formato simétrico de 4 bits de nncoss (aproximadamente 4,25 bits por peso) y una versión Q8_0 convertida byte a byte desde el GGUF oficial. El objetivo declarado es servir de banco de pruebas para comparar el rendimiento del motor nncoss frente a llama.cpp y ncnn-MoE-Runtime con pesos idénticos.
 
-La relevancia de esta ficha es acotada: el artefacto solo carga en el motor nncoss, tiene cero descargas y cero likes en el momento de la consulta, y su valor principal es documental y de benchmarking. Los idiomas declarados son chino e inglés, y la licencia Apache 2.0 se hereda del modelo base.
+La relevancia de este paquete es fundamentalmente técnica: demuestra que un modelo de 0,3B puede ejecutarse en CPU con velocidades de decodificación de 78-80 tokens/s en 6 hilos y 57-58 tokens/s en un solo hilo, con soporte de GPU Vulkan y modo híbrido CPU+GPU con resultados bit-exactos (0-ULP) respecto a CPU. Su licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (28 capas, hidden 896, 14/2 cabezas de atención, head_dim 64, FFN 2560, embeddings y LM head compartidos) |
-| Parametros totales | Aproximadamente 0,3 mil millones (0.3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | f32 (descuantizado desde Q4_1), 4-bit simétrico nncoss (aprox. 4,25 bits por peso), Q8_0 (INT8 por bloques de 32 elementos, también en embeddings y LM head) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Arquitectura | Transformer tipo Qwen3 (28 capas, hidden 896, 14 cabezas de atención, 2 cabezas KV, head_dim 64, FFN 2560) |
+| Parámetros totales | 0,3B (aproximadamente 300 millones) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | f32 (descomprimido del Q4_1 QAT), Q4 (4,25 bits/peso simétrico nncoss), Q8_0 (INT8 con bloques de 32 elementos, coeficientes f32) |
+| Idiomas soportados | chino (zh), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.nncossllm` (exclusivo del motor nncoss); no compatible con safetensors, GGUF ni otros runtimes |
+| Formato de pesos | `.nncoss` (paquete único con decodificador y tokenizer.json embebido) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base taobao-mnn/MNN-Pocket-0.3B, que sigue el diseño Qwen3: 28 capas transformer con atención de 14 cabezas de consulta y 2 grupos de clave-valor (GQA), dimensión de cabeza 64, FFN de 2560 y vocabulario de 65.536 tokens con pesos de embedding compartidos con la proyección de salida. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+El modelo base MNN-Pocket-0.3B emplea una arquitectura transformer estándar de tipo Qwen3 con 28 capas, dimensión oculta de 896, 14 cabezas de atención con 2 cabezas KV (atención con query grouping), head_dim de 64, FFN de 2560 y vocabulario de 65.536 tokens con pesos de embedding y capa de salida compartidos (weight tying). El modelo original fue entrenado con Quantization-Aware Training (QAT), lo que permite que la versión Q4_1 mantenga calidad cercana a f32.
 
-La innovación de esta publicación no está en el entrenamiento sino en el proceso de conversión. El fichero f32 reproduce tensor a tensor los pesos del GGUF oficial Q4_1 (resultado de QAT), de modo que la dequantización es exacta y sirve como referencia de fidelidad. El fichero Q4 re-cuantiza esos mismos pesos al formato simétrico de 4 bits de nncoss, y el fichero Q8_0 es una conversión byte a byte del GGUF Q8_0 oficial: los códigos int8 se preservan literalmente y los coeficientes f16 se expanden sin pérdida a f32. El motor nncoss emplea decodificación especulativa, que puede desactivarse en los benchmarks para aislar el rendimiento del núcleo.
+Los paquetes `.nncoss` no reentrenan el modelo: son conversiones del GGUF oficial. La variante f32 descomprime tensor a tensor el Q4_1 QAT oficial a f32, la variante Q4 re-cuantiza esos pesos f32 al formato simétrico de 4 bits de nncoss, y la variante Q8_0 convierte byte a byte el GGUF Q8_0 oficial conservando los códigos INT8 y expandiendo los coeficientes f16 a f32. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+
+La innovación técnica destacable está en el motor nncoss, no en el modelo: soporte de GPU Vulkan y modo híbrido CPU+GPU con resultados bit-exactos (0-ULP) respecto a CPU, y una implementación de kernels cuantizados que en pruebas de CPU supera a llama.cpp en prefill (1,3-1,6x) y decode (9-17% en 6 hilos, 1,95x en 1 hilo).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en chino e inglés, heredada del modelo base Qwen3 de 0,3B.
-- Razonamiento básico y respuesta a instrucciones, presumiblemente con el formato conversacional del modelo Instruct original.
-- Capacidad de código y matemáticas limitada por el tamaño (0,3B); no se han publicado evaluaciones específicas.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles; el modelo es solo de texto.
-- Modo thinking explícito: no disponible en la información proporcionada.
-- Ejecución nativa y en WASM con salida de texto idéntica entre ambos objetivos, según la model card.
+- Generación de texto en chino e inglés.
+- Razonamiento básico y conversación multi-turno (modelo Instruct).
+- Generación de código y matemáticas a nivel de modelo de 0,3B (capacidad limitada por el tamaño).
+- No se ha documentado soporte de tool calling ni function calling.
+- No se ha documentado soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües limitadas a chino e inglés.
+- No se ha documentado modo thinking, visión ni audio.
+- Ejecución en CPU (AVX2), GPU Vulkan y modo híbrido CPU+GPU.
+- Compatibilidad con decodificación greedy y (según la model card) opción de desactivar decodificación especulativa.
 
 ## Casos de uso
 
-- Benchmarking de motores de inferencia en CPU: el propósito declarado de esta publicación es comparar nncoss frente a llama.cpp y ncnn-MoE-Runtime con pesos idénticos, lo que permite aislar el rendimiento del runtime del de la cuantización. Es adecuado porque los tres ficheros derivan del mismo GGUF oficial.
-- Validación de fidelidad de conversión: el fichero f32 permite verificar que la dequantización desde Q4_1 es exacta y comparar la salida token a token con la implementación de referencia, como ya se hizo en las pruebas documentadas.
-- Pruebas de integración del motor nncoss: desarrolladores que trabajen en el motor pueden usar este modelo pequeño para validar el cargador `.nncossllm`, la decodificación especulativa y las rutas WASM sin necesidad de GPU.
-- Prototipado de asistentes conversacionales ligeros en chino o inglés: con 0,3B parámetros y cuantización de 4 bits (162 MB), puede ejecutarse en dispositivos de bajos recursos para demos de chat de un solo turno o turnos cortos.
-- Evaluación de despliegue en entornos sin acelerador: el formato Q8_0 (340 MB) y el Q4 (162 MB) caben en memoria de sistemas embebidos o portátiles modestos, útiles para pruebas de latencia en CPU.
-- Investigación sobre cuantización: comparar la calidad de salida entre el f32 exacto, el 4-bit nncoss y el Q8_0 sobre las mismas entradas permite estudiar la degradación introducida por cada esquema.
-- Educación y experimentación con modelos Qwen3 pequeños: sirve para estudiar el comportamiento de la arquitectura Qwen3 en un tamaño manejable, aunque con la limitación de requerir el motor nncoss.
+- Comparación de motores de inferencia: el paquete está diseñado explícitamente para benchmarks de igualdad de pesos frente a llama.cpp y ncnn-MoE-Runtime, útil para equipos que evalúan qué runtime adoptar en CPU.
+- Asistentes conversacionales ligeros en dispositivos sin GPU: con 78-80 tokens/s de decode en 6 hilos y 57-58 tokens/s en 1 hilo, puede sostener chat interactivo en portátiles o mini-PC.
+- Aplicaciones de chat embebidas en navegador o WASM: la model card indica que el archivo genera el mismo texto en objetivo nativo y WASM, lo que permite desplegar en entornos web sin servidor.
+- Prototipado de pipelines de NLP en chino e inglés: modelo Instruct de bajo coste para clasificación, resumen o extracción en entornos con recursos muy limitados.
+- Investigación en cuantización: las tres variantes (f32, Q4, Q8_0) permiten estudiar el impacto de la cuantización con pesos idénticos y comparar fidelidad de salida (se documenta coincidencia token a token entre f32 y ncnn-MoE-Runtime hasta el token 58 con prompt de 1024).
+- Evaluación de GPU Vulkan en hardware modesto: en una AMD Radeon Pro 555X el Q8_0 alcanza 408,3 tokens/s de prefill en GPU, útil para validar despliegues en equipos con gráfica integrada o de gama baja.
+- Banco de pruebas de kernels SIMD: la comparativa con ncnn-MoE-Runtime (donde el PR #28 multiplicó el decode por 3,8-5,4x al habilitar SIMD en GCC/Clang) sirve como caso de estudio para desarrolladores de runtimes.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son de velocidad de inferencia en CPU (Intel Core i7-9750H, 6 núcleos, AVX2, macOS 15), no de calidad. Prompt de 256 tokens, generación greedy de 64 tokens, en tokens por segundo:
+La model card incluye mediciones de velocidad (no de calidad) en un Intel Core i7-9750H (6 núcleos, AVX2, sin AVX-512) con macOS 15, prompt de 256 tokens y generación greedy de 64 tokens, en tokens/s:
 
 | Framework | prefill 6 hilos | decode 6 hilos | prefill 1 hilo | decode 1 hilo |
 |---|---|---|---|---|
@@ -59,45 +62,55 @@ Los datos publicados son de velocidad de inferencia en CPU (Intel Core i7-9750H,
 | ncnn-MoE-Runtime + PR #28 | 73,8 / 71,0 | 36,9 / 37,3 | 23,1 / 19,2 | 12,9 / 13,3 |
 | ncnn-MoE-Runtime original | 74,0 / 73,8 | 9,6 / 9,2 | 23,1 / 23,2 | 2,4 |
 
-En la comparación Q4_1 en un solo hilo (medición anterior), nncoss Q4 alcanzó 103,3 / 50,0 tokens/s (prefill/decode) con prompt de 18 tokens, 96,3 / 40,1 con 512 y 83,6 / 32,1 con 1024, frente a 18,5 / 3,41, 22,5 / 3,17 y 18,4 / 2,78 de ncnn-MoE-Runtime. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparativa adicional Q4_1 (mediciones más antiguas, un solo hilo, sin PR #28):
+
+| Longitud de prompt | ncnn-MoE-Runtime Q4_1 prefill / decode | nncoss Q4 prefill / decode | nncoss f32 prefill / decode |
+|---|---|---|---|
+| 18 | 18,5 / 3,41 | 103,3 / 50,0 | 54,3 / 13,8 |
+| 512 | 22,5 / 3,17 | 96,3 / 40,1 | 47,1 / 10,4 |
+| 1024 | 18,4 / 2,78 | 83,6 / 32,1 | 44,8 / 10,9 |
+
+En GPU Vulkan (AMD Radeon Pro 555X), tras optimizar la carga de pesos con `upload_pair` por lotes, el tiempo de subida de pesos baja a 0,40 s (Q4) y 1,87 s (Q8_0), y el prefill Q8_0 en GPU alcanza 408,3 tokens/s. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo es de 0,3B; en Q4 ocupa 162 MB de pesos, en Q8_0 340 MB y en f32 1,21 GB. La memoria de trabajo adicional para el KV cache depende del contexto, no especificado.
-- GPU recomendadas: no se han documentado requisitos de GPU; las mediciones publicadas son exclusivamente en CPU.
-- Cabe en GPU de consumo: sí, cualquier GPU con 2 GB o más podría alojar los pesos, aunque el motor nncoss está orientado a CPU y WASM según la documentación.
-- Opciones de despliegue: exclusivamente el motor nncoss (compilación con `cargo build --release` y ejecución mediante `nncoss-llm`). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en la CPU de referencia, 78,9–80,1 tokens/s de decode con 6 hilos en Q8_0 y 109–133 tokens/s en Q4 con 6 hilos; en un solo hilo, 57,8–58,2 tokens/s en Q8_0. El fichero Q8_0 requiere nncoss en el commit `a57947d` o posterior.
+- VRAM estimada: no disponible de forma explícita; por tamaño de archivo, la variante Q4 ocupa 167 MB, la Q8_0 346 MB y la f32 1,22 GB, por lo que la inferencia puede ejecutarse enteramente en RAM de CPU.
+- GPU recomendadas: no se especifican modelos concretos; se ha probado con AMD Radeon Pro 555X mediante Vulkan.
+- Cabe en GPU de consumo: sí, cualquier GPU con soporte Vulkan y al menos ~0,5-1 GB de VRAM libre puede alojar las variantes Q4 y Q8_0.
+- Opciones de despliegue: motor nncoss (CLI `nncoss chat` y `bench`), con soporte de CPU nativa, GPU Vulkan (`--gpu`) y modo híbrido (`--hybrid`). No se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI para el formato `.nncoss`.
+- Latencia y throughput estimados: 78-80 tokens/s de decode en 6 hilos y 57-58 tokens/s en 1 hilo con Q8_0 en CPU (i7-9750H); 109-133 tokens/s de decode en 6 hilos con Q4; 408,3 tokens/s de prefill Q8_0 en GPU Vulkan (Radeon Pro 555X).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nncoss-MNN-Pocket-0.3B (esta ficha) | 0,3B | No disponible | Apache 2.0 | `.nncossllm`, solo nncoss | Conversión de pesos, sin entrenamiento propio |
-| taobao-mnn/MNN-Pocket-0.3B | 0,3B | No disponible | Apache 2.0 | MNN / GGUF | Modelo base original con QAT |
-| taobao-mnn/MNN-Pocket-0.3B-GGUF | 0,3B | No disponible | Apache 2.0 | GGUF (Q4_1, Q8_0) | Fuente de la conversión; usable en llama.cpp |
-| Qwen3-0.6B | 0,6B | No disponible | Apache 2.0 | safetensors, GGUF | Alternativa de tamaño similar del linaje Qwen3 |
+| nncoss-MNN-Pocket-0.3B | 0,3B | no disponible | decode 78-80 tok/s (Q8_0, 6 hilos CPU) | Apache 2.0 | Hugging Face, formato `.nncoss` |
+| MNN-Pocket-0.3B (original) | 0,3B | no disponible | no disponible | Apache 2.0 | Hugging Face, formato GGUF y safetensors |
+| Qwen3-0.6B | 0,6B | no disponible en la información | no disponible | Apache 2.0 | Hugging Face |
+| llama.cpp sobre el mismo GGUF | 0,3B | no disponible | decode 68-72 tok/s (Q8_0, 6 hilos CPU) | MIT (llama.cpp) | GitHub |
 
-La comparación de rendimiento entre motores ya se recoge en la sección de benchmarks; no se dispone de datos de calidad comparables entre estos modelos en la información proporcionada.
+La comparativa de rendimiento con llama.cpp y ncnn-MoE-Runtime se ha detallado en la sección de benchmarks; no se dispone de datos de calidad comparada con otros modelos de 0,3B.
 
 ## Limitaciones y advertencias
 
-- El modelo solo carga en el motor nncoss; no es utilizable con llama.cpp, Ollama, vLLM, TGI ni transformers, lo que limita drásticamente su adopción.
-- No es un modelo entrenado ni afinado por el autor de la publicación: es una conversión de pesos del modelo base, con los mismos sesgos y limitaciones que este.
-- Con 0,3B parámetros, la capacidad de razonamiento, código y matemáticas es muy limitada; no es adecuado para tareas complejas ni para producción de alta exigencia.
-- Riesgo de alucinación elevado, como en todos los modelos pequeños, y sin evaluaciones publicadas que lo cuantifiquen.
-- Idiomas limitados a chino e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Longitud de contexto no especificada; no se puede planificar su uso en conversaciones largas sin verificación empírica.
-- Las mediciones de velocidad proceden de una única máquina (i7-9750H, macOS) con otros procesos en ejecución y variaciones de hasta el 15% entre rondas; no son extrapolables a otras plataformas.
-- El fichero Q8_0 exige una versión concreta del motor (commit `a57947d` o posterior), lo que añade fragilidad en la reproducibilidad.
-- La licencia Apache 2.0 permite uso comercial, pero la obligación de usar el motor nncoss y la ausencia de garantías del autor de la conversión deben tenerse en cuenta en cualquier despliegue.
+- El formato `.nncoss` solo es compatible con el motor nncoss (versión con soporte de paquetes de chat `.nncoss`, desde 2026-12-05); no se puede cargar directamente en llama.cpp, vLLM ni Ollama.
+- El modelo base tiene solo 0,3B de parámetros, lo que limita su capacidad de razonamiento complejo, código avanzado y matemáticas.
+- Idiomas soportados únicamente chino e inglés; no hay evidencia de buen rendimiento en castellano.
+- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K), por lo que no se puede evaluar su rendimiento frente a alternativas.
+- Las mediciones de velocidad proceden de una única máquina (i7-9750H, macOS) con otros programas en ejecución; la model card advierte de variaciones de hasta ~15% entre rondas y de que los resultados no son extrapolables a otras plataformas.
+- La variante f32 y la Q4 pueden divergir de la Q4_1 original en el token 58 con prompts de 1024 tokens por diferencias en el orden de suma en coma flotante.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el `LICENSE` del modelo base taobao-mnn/MNN-Pocket-0.3B por si hubiera condiciones adicionales.
+- No se documenta soporte de tool calling, agentes ni modo thinking, lo que limita su uso en pipelines agénticos.
+- Riesgo de alucinación no cuantificado en la información disponible; como todo modelo de 0,3B, es esperable un riesgo elevado en tareas factuales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/w732857315/nncoss-MNN-Pocket-0.3B
+- Repositorio en Hugging Face: https://huggingface.co/w732857315/nncoss-MNN-Pocket-0.3B
 - Modelo base: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B
-- GGUF del modelo base: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B-GGUF
-- Repositorio del motor nncoss: https://github.com/732857315/nncoss
+- GGUF oficial del modelo base: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B-GGUF
+- Motor nncoss: https://github.com/732857315/nncoss
 - Documentación de modelos de nncoss: https://github.com/732857315/nncoss/blob/main/docs/models.md
-- Benchmarks de nncoss: https://github.com/732857315/nncoss/blob/main/docs/benchmarks.md
+- Documentación de benchmarks de nncoss: https://github.com/732857315/nncoss/blob/main/docs/benchmarks.md
+- Documentación del formato `.nncoss`: https://github.com/732857315/nncoss/blob/main/docs/format.md
+- Repositorio ncnn-MoE-Runtime: https://github.com/crafcat7/ncnn-MoE-Runtime
 - Pull request #28 de ncnn-MoE-Runtime: https://github.com/crafcat7/ncnn-MoE-Runtime/pull/28

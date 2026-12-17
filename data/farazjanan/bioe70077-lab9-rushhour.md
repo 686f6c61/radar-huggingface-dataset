@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Rush Hour at South Kensington es un modelo de aprendizaje por refuerzo (reinforcement learning) desarrollado por el Dr. Faraz Janan en el Imperial College London, en el marco del laboratorio BIOE70077 (Lab 9). No es un modelo de lenguaje: es una política de control entrenada con PPO (Proximal Policy Optimization) implementada en JAX que gobierna a 40 peatones simulados que cruzan un corredor en direcciones opuestas. El objetivo del experimento es observar si surgen carriles (lanes) de forma espontánea sin que se imponga ninguna regla de circulación.
+`farazjanan/bioe70077-lab9-rushhour` es un modelo de aprendizaje por refuerzo (RL) entrenado para simular el cruce de 40 peatones en un corredor bidireccional, bajo el contexto del laboratorio BIOE70077 de Imperial College London. El autor es Faraz Janan, y el artefacto combina código de simulación y entrenamiento en JAX con dos ficheros de pesos: una política final entrenada con PPO y una política sin entrenar.
 
-Cada peatón percibe 24 rayos de distancia (separados entre peatones que van en su misma dirección y peatones que vienen de frente), su distancia a cada pared, su propia velocidad y su posición a lo largo del corredor. La red neuronal es compartida por todos los peatones, con parámetros que suman apenas 192 KB en formato `.npz`. El entorno se simula con pasos de 0,25 segundos y la mitad de los peatones camina en cada sentido.
+El modelo resuelve un problema de control multiagente con política compartida: los 40 peatones usan la misma red neuronal y perciben su entorno mediante 24 rayos de distancia (separados por sentido de marcha), distancias a las paredes, velocidad propia y posición longitudinal en el corredor. No se impone ninguna regla de carril; el objetivo es observar si emerge un comportamiento ordenado (formación de carriles) a partir del entrenamiento.
 
-El resultado es honesto pero limitado: la política final alcanza una puntuación de orden de carril (lane-order score) de 0,74 sobre 16 multitudes de prueba, por debajo del umbral de 0,80 que el autor usa para considerar que los carriles se han formado. Se trata, por tanto, de una pieza docente y reproducible, no de un sistema listo para producción ni de un modelo de peatones realistas.
+Es relevante como ejemplo docente y reproducible de RL en JAX con PPO, con registro detallado de hiperparámetros, tiempos de entrenamiento y métricas de evaluación. No es un modelo de lenguaje ni un modelo fundacional: es una política de control para un entorno simulado 2D, con un tamaño de pesos de 192 KB por fichero `.npz`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal feed-forward compartida, entrenada con PPO en JAX/Flax/Optax |
-| Parámetros totales | No disponible (pesos de 192 KB en `.npz`; el número exacto de parámetros no se declara) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; observación de 24 rayos más distancia a paredes, velocidad y progreso) |
-| Tipos de cuantización | No disponible (pesos en `.npz` de precisión nativa) |
-| Idiomas soportados | No disponible (no procesa lenguaje) |
-| Licencia | Código: MIT; pesos del modelo: CC BY 4.0 |
-| Formato de pesos | `.npz` (NumPy), dos ficheros: `rushhour_ppo_final.npz` y `rushhour_untrained.npz` |
+| Arquitectura | Red neuronal de política y valor compartida (MLP, detalles de capas no disponibles) entrenada con PPO en JAX/Flax |
+| Parametros totales | No disponible (pesos en `rushhour_ppo_final.npz` de 192 KB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | CC BY 4.0 para los pesos (`LICENSE-MODELS.txt`); MIT para el código (`LICENSE`) |
+| Formato de pesos | `.npz` (NumPy/JAX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red neuronal pequeña compartida por los 40 peatones, implementada con Flax y entrenada con PPO escrito en JAX/optax. El entorno (`crowd.py`) simula un corredor bidimensional con 40 peatones, paso temporal de 0,25 s y mitad de la multitud en cada sentido. La observación de cada peatón combina 24 rayos de distancia (desglosados por dirección del tráfico), distancia a cada pared, velocidad propia y progreso a lo largo del corredor. No se proporciona ninguna regla de carril: el comportamiento de carril, si emerge, lo hace por optimización.
+La política se entrena con PPO implementado en JAX/optax, con una única red compartida por los 40 peatones del corredor. El entorno es una simulación propia de multitudes en JAX (`crowd.py`): 40 peatones, mitad en cada sentido, con pasos de 0,25 s. La observación de cada peatón incluye 24 rayos de distancia (separados para peatones en su mismo sentido y en sentido contrario), distancia a cada pared, velocidad propia y distancia recorrida en el corredor. La configuración usada en la ejecución A es: 64 multitudes en paralelo, 128 pasos por actualización, 4.000 actualizaciones, 4 épocas, 8 minibatches, gamma 0,98, GAE lambda 0,95, clip 0,2, learning rate 0,0003, entropy coef 0,003, value coef 0,5 y grad clip 0,5.
 
-Los hiperparámetros declarados son: 64 multitudes en paralelo, 128 pasos por actualización, 4000 actualizaciones, 4 épocas, 8 minibatches, gamma 0,98, GAE lambda 0,95, clip 0,2, learning rate 0,0003, coeficiente de entropía 0,003, coeficiente de valor 0,5 y grad clip 0,5. El entrenamiento se ejecutó el 4 de diciembre de 2026 en una NVIDIA Quadro RTX 6000 (24 GB) con 4 núcleos de CPU y 24 GB de RAM, con un tiempo de bucle de 19,8 minutos (20 min 25 s de walltime PBS). Se realizaron cuatro ejecuciones: A y B (4000 actualizaciones, 20 min) y C y D (unas 9000 actualizaciones, 100 min, jobs 103924 y 103925). En total se acumularon 32.768.000 pasos de multitud y 1.310.720.000 pasos de peatón. La ejecución mostrada es la A, elegida por tener la mayor puntuación de orden de carril sobre 16 multitudes de prueba (A 0,737; D 0,729; B 0,622; C 0,468). Software: Python 3.11.18, JAX 0.9.2, optax 0.2.9, flax 0.12.6, numpy 2.4.6.
+El entrenamiento se realizó el 4 de diciembre de 2026 en una NVIDIA Quadro RTX 6000 de 24 GB con 4 núcleos de CPU y 24 GB de memoria host. La ejecución A duró 19,8 minutos de bucle de entrenamiento (20 min 25 s de walltime PBS) y acumuló 4.000 actualizaciones, 32.768.000 pasos de multitud y 1.310.720.000 pasos de peatón. Se realizaron cuatro ejecuciones: A y B con 4.000 actualizaciones (20 min) y C y D con unas 9.000 actualizaciones (100 min cada una, con observaciones adicionales). La ejecución mostrada es la A, elegida por obtener la mayor puntuación de orden de carril en 16 multitudes de test (A 0,737; D 0,729; B 0,622; C 0,468). El software utilizado fue Python 3.11.18, JAX 0.9.2, optax 0.2.9, Flax 0.12.6 y NumPy 2.4.6.
 
 ## Capacidades
 
-- Control de políticas multiagente: una única red compartida gobierna a 40 agentes simultáneamente en un entorno simulado.
-- Navegación reactiva basada en sensores: usa 24 rayos de distancia más información de paredes, velocidad y progreso para decidir el movimiento.
-- Aprendizaje de comportamiento colectivo: la política final produce cruces (376 cruces en 3 minutos en la comprobación del repositorio) y una ordenación parcial de carriles sin regla explícita.
-- Evaluación reproducible: incluye script `load_and_run.py` con modos `final` y `untrained` para comparar política entrenada frente a no entrenada.
-- No soporta tool calling, function calling, agentes multi-step, capacidades multilingües, visión, audio ni modo de razonamiento. No es un modelo de lenguaje.
+- Control de multitudes en simulación 2D: gestión de 40 peatones en un corredor bidireccional con política compartida.
+- Percepción basada en rayos de distancia: 24 rayos diferenciados por sentido de marcha, más distancias a paredes, velocidad y posición longitudinal.
+- Aprendizaje de comportamiento colectivo sin reglas explícitas de carril: la política debe descubrir por sí sola cómo evitar colisiones y avanzar.
+- Evaluación reproducible: scripts `evaluate.py` y `load_and_run.py` para ejecutar la política entrenada o la no entrenada sobre multitudes de test.
+- No dispone de generación de texto, razonamiento simbólico, código, visión, tool calling ni capacidades multilingües.
 
 ## Casos de uso
 
-- Docencia en aprendizaje por refuerzo: el repositorio sirve como ejemplo completo y reproducible de un pipeline PPO en JAX, desde el entorno hasta la evaluación, con logs y tarjetas de experimento que citan la fuente de cada dato.
-- Estudio de comportamiento colectivo emergente: permite analizar si surgen carriles espontáneos en una multitud bidireccional y comparar la puntuación de orden de carril entre políticas entrenadas y no entrenadas.
-- Reproducción de experimentos: los ficheros `train_log.json`, `film_eval.json` y `experiment_cards.json` permiten replicar y auditar las ejecuciones A, B, C y D con sus hiperparámetros y tiempos.
-- Comparación de algoritmos de RL: la implementación en JAX/optax es un punto de partida para sustituir PPO por otros algoritmos y medir el efecto sobre la formación de carriles.
-- Simulación de multitudes en entornos controlados: útil como banco de pruebas para estudiar dinámicas de flujo peatonal en un corredor 2D, siempre con la advertencia de que no modela peatones reales.
-- Material de evaluación para cursos: el script `load_and_run.py` permite a estudiantes comprobar en tres pasos el resultado de una política entrenada frente a una no entrenada y discutir las limitaciones del resultado.
+- Docencia de aprendizaje por refuerzo: el repositorio sirve como ejemplo completo y reproducible de PPO en JAX, con hiperparámetros, logs y métricas de evaluación incluidos, adecuado para prácticas de laboratorio universitario.
+- Estudio de comportamiento emergente en sistemas multiagente: permite analizar si una política compartida sin reglas de carril desarrolla orden espacial, midiendo la puntuación de orden de carril en multitudes de test.
+- Comparación de configuraciones de entrenamiento: los ficheros de log (`train_log.json`, 1,10 MB) y las cuatro ejecuciones A-D permiten comparar el efecto de más actualizaciones y observaciones adicionales sobre la métrica final.
+- Prototipado de simulaciones de multitudes en JAX: el entorno `crowd.py` puede reutilizarse como base para experimentos de simulación peatonal o de agentes en corredores.
+- Evaluación de políticas de control en entornos con colisiones: la métrica de eventos de colisión (132 en la ejecución de comprobación) permite estudiar el equilibrio entre avance y seguridad.
+- Reproducción de resultados de investigación docente: el script `load_and_run.py final` reproduce en tres pasos el resultado publicado (puntuación 0,74, 376 cruces en 3 minutos con 40 peatones), útil para verificación independiente.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas del propio entorno, no benchmarks estándar de ML:
+Los datos de rendimiento publicados en la model card se resumen a continuación. Las cifras de la película promedian 16 multitudes de test; las de la comprobación del repositorio provienen de una sola multitud.
 
-| Métrica | Política final (run A) | Política no entrenada |
+| Metrica | Politica final | Politica sin entrenar |
 |---|---|---|
-| Puntuación de orden de carril (media 16 multitudes) | 0,74 | 0,57 |
-| Cruces en 3 minutos (media 16 multitudes) | 374,5 | No disponible |
-| Cruces en 3 minutos (una multitud, comprobación del repo) | 376 | 0 |
-| Eventos de colisión (una multitud) | 132 | No disponible |
-| Puntuación de orden de carril (una multitud) | 0,74 | 0,62 |
+| Puntuacion de orden de carril (media 16 multitudes) | 0,74 | 0,57 |
+| Cruces en 3 minutos (40 peatones, media 16 multitudes) | 374,5 | No disponible |
+| Puntuacion de orden de carril (comprobacion, 1 multitud) | 0,74 | 0,62 |
+| Cruces en 3 minutos (comprobacion, 1 multitud) | 376 | 0 |
+| Eventos de colision (comprobacion, 1 multitud) | 132 | No disponible |
 
-Comparativa entre ejecuciones (puntuación de orden de carril sobre 16 multitudes): A 0,737; D 0,729; B 0,622; C 0,468. El umbral para considerar que se han formado carriles es 0,80, y ninguna ejecución lo alcanza. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es de lenguaje.
+Puntuaciones de orden de carril por ejecución en 16 multitudes de test: A 0,737; D 0,729; B 0,622; C 0,468. El umbral para considerar que se han formado carriles es 0,80, por lo que ninguna ejecución lo alcanza.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; los pesos ocupan 192 KB por fichero `.npz`, por lo que cabe en cualquier GPU con unos pocos cientos de MB libres, e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; el entrenamiento se realizó en una NVIDIA Quadro RTX 6000 (24 GB). Para reproducir el entrenamiento completo conviene una GPU con al menos 8-16 GB y 4 núcleos de CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, etc.) e incluso en CPU para inferencia.
-- Opciones de despliegue: ejecución directa con Python 3.11 y `pip install -r requirements.txt`; no se contemplan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles de forma desagregada; el entrenamiento de 4000 actualizaciones tardó 19,8 minutos en la Quadro RTX 6000.
+- Inferencia: el fichero de pesos ocupa 192 KB, por lo que la política cabe en CPU sin dificultad; no se ha publicado una estimación de VRAM para inferencia.
+- Entrenamiento: se realizó en una NVIDIA Quadro RTX 6000 de 24 GB con 4 núcleos de CPU y 24 GB de memoria host. La memoria exacta de GPU se tomó de la documentación de CX3, no de `nvidia-smi`, según indica la propia model card.
+- GPU consumer: no se han publicado pruebas en GPU consumer; por el tamaño de la red (192 KB de pesos) es previsible que quepa en cualquier GPU consumer, aunque este dato no está verificado en la información disponible.
+- Despliegue: el repositorio proporciona `load_and_run.py` y `requirements.txt` para ejecución local con Python 3.11 y JAX; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. El entrenamiento de 4.000 actualizaciones (32.768.000 pasos de multitud) tardó 19,8 minutos en el hardware citado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (políticas PPO para simulación de multitudes en JAX). Las alternativas habituales serían entornos de simulación de peatones como JuPedSim o frameworks de RL multiagente, pero no se dispone de datos de rendimiento comparables en esta ficha.
+No se han proporcionado modelos comparables en la información disponible. Se trata de una política de RL para una simulación docente concreta (BIOE70077 Lab 9), no de un modelo fundacional con alternativas directas publicadas en la misma ficha.
 
 ## Limitaciones y advertencias
 
-- Los carriles no se forman completamente: la puntuación de 0,74 queda por debajo del umbral de 0,80 que el propio autor usa para contar carriles. Cuatro ejecuciones (dos de ellas de 100 minutos con observaciones extra) no mejoraron el resultado.
-- Es un corredor bidimensional de juguete, no un modelo de peatones reales; no debe usarse para planificación urbana, seguridad peatonal ni simulaciones de evacuación.
-- El repositorio está en estado de publicación parcial: según la model card, los pesos, el código de entrenamiento y los ficheros de datos grandes se añaden en una segunda fase de subida; hasta que aparezcan en la lista de ficheros, los tres pasos de carga y ejecución no funcionan.
-- La memoria exacta de GPU se toma de la documentación de CX3, no de `nvidia-smi`, según admite el autor.
-- No hay datos de sesgos, alucinación ni multilingüismo porque no es un modelo de lenguaje; esas categorías no aplican.
-- Licencia: el código es MIT, pero los pesos del modelo son CC BY 4.0, lo que exige atribución a Dr. Faraz Janan, Imperial College London, en cualquier uso o redistribución.
-- Solo se muestra la ejecución A, seleccionada por tener la mejor puntuación entre las cuatro; esto puede introducir un sesgo de selección al presentar resultados.
+- Los carriles no se formaron completamente: la puntuación de 0,74 está por debajo del umbral de 0,80 usado para contar carriles, y la propia model card lo etiqueta como formación parcial.
+- Cuatro ejecuciones no lograron superar el umbral; dos ejecuciones adicionales de 100 minutos con observaciones extra tampoco mejoraron el resultado.
+- Es un corredor 2D de juguete, no un modelo de peatones reales; no debe extrapolarse a simulación peatonal realista ni a robótica sin validación adicional.
+- La memoria exacta de GPU durante el entrenamiento no se verificó con `nvidia-smi`, sino que se tomó de la documentación del clúster.
+- El repositorio tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no hay evidencia de uso comunitario ni de replicaciones independientes.
+- Licencia: los pesos son CC BY 4.0 (requiere atribución a Faraz Janan, Imperial College London) y el código es MIT; el uso comercial está permitido con atribución, pero el alcance práctico es limitado al ser un artefacto docente.
+- No es un modelo de lenguaje: no tiene capacidades de texto, idiomas, tool calling ni agentes; cualquier uso fuera de la simulación de multitudes requiere reentrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/farazjanan/bioe70077-lab9-rushhour
-- Repositorio del curso (mencionado en la model card, con `experiment_cards.json`): no disponible como URL directa en la información proporcionada
-- Model card original: incluida en la página de Hugging Face arriba enlazada
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

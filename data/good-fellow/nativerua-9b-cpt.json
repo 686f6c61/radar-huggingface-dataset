@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Good-Fellow/NativeRUA-9B-CPT",
+  "slug": "good-fellow-nativerua-9b-cpt",
+  "author": "Good-Fellow",
+  "url": "https://huggingface.co/Good-Fellow/NativeRUA-9B-CPT",
+  "created_at": "2026-12-09T08:13:47.000Z",
+  "updated_at": "2026-12-17T12:37:20.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 18839718749,
+  "storage_human": "18.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/Muse-Glimmer-30B-lecore-mlx",
   "created_at": "2026-10-15T18:35:04.000Z",
-  "updated_at": "2026-12-10T15:22:33.000Z",
+  "updated_at": "2026-12-17T03:31:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 221,
+  "downloads_30d": 228,
   "trending_score": 0,
   "parameters": 27854780928,
   "parameters_human": "27.85B",

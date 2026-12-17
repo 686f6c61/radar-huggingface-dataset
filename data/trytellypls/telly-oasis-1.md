@@ -2,84 +2,81 @@
 
 ## Resumen
 
-Telly Oasis 1 es un transformer decoder-only de estilo GPT-2, construido desde cero en PyTorch por el autor Trytellypls (TellyAI) y publicado en Hugging Face. Se trata de un modelo de juguete o experimental, no de un modelo de produccion: cuenta con tan solo 3.300.096 parametros, 4 bloques transformer, 4 cabezas de atencion, dimension oculta 256 y una ventana de contexto de 512 tokens. Emplea un tokenizador a nivel de caracter con un vocabulario de 4481 caracteres.
+Telly Oasis 1 es un modelo de generacion de texto de tipo decoder-only con arquitectura GPT-2, entrenado desde cero en PyTorch por el autor Trytellypls. Se trata de un modelo de escala muy reducida, con 25.516.032 parametros, 8 capas, 8 cabezas de atencion y una dimension oculta de 512, disenado para generacion de texto en ingles a nivel de caracteres con un vocabulario de 98 simbolos.
 
-El modelo se entreno en Google Colab sobre una GPU Tesla T4 a partir de un checkpoint previo (TellyAI-Telly-Oasis-1-Pre1r, epoca 2, train_loss 2.0096), continuando el entrenamiento sobre el dataset trytellypls/telly-oasis-1, compuesto por aproximadamente 2,5 millones de conversaciones. La innovacion principal de esta version es la ampliacion del vocabulario de 53 a 4481 caracteres, corrigiendo la ausencia de digitos, letras y signos de puntuacion que provocaba que la mayor parte del texto real se mapeara a `<unk>`.
+El modelo se publica bajo licencia MIT y se distribuye en formato PyTorch (repo de 1,3 GB), lo que sugiere que los pesos pueden estar almacenados en precision completa o con estados de optimizador. Su relevancia es limitada en terminos de rendimiento frente a modelos modernos, pero resulta interesante como ejemplo de entrenamiento from-scratch y como base educativa para experimentar con arquitecturas transformer pequenas.
 
-Su relevancia es fundamentalmente didactica: sirve como ejemplo reproducible de pipeline completo de entrenamiento (tokenizacion a nivel de caracter, formato de prompt con etiquetas system/human/gpt, checkpoint con estado del optimizador) para quienes quieran entender el ciclo de vida de un modelo de lenguaje desde cero. No es adecuado para tareas de produccion ni para usos que requieran calidad linguistica real.
+No se dispone de informacion sobre datos de entrenamiento, longitud de contexto, benchmarks ni procesos de alineacion (RLHF/DPO). La model card es minima y se limita a especificaciones arquitectonicas basicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2, 4 bloques, 4 cabezas, hidden 256, embeddings atados (tied embeddings) |
-| Parametros totales | 3.300.096 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch `.pt` sin cuantizacion publicada) |
-| Idiomas soportados | no disponible (tokenizador a nivel de caracter; sin evaluacion multilingue) |
-| Licencia | MIT (heredada de TellyAI, segun la model card) |
-| Formato de pesos | PyTorch `.pt` (checkpoints/telly_oasis_1.pt y checkpoints/best_model.pt) |
+| Arquitectura | GPT-2 decoder-only transformer |
+| Parametros totales | 25.516.032 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch; cuantizacion a FP16/BF16/INT8/INT4 no documentada) |
+| Idiomas soportados | ingles (a nivel de caracteres, vocabulario de 98 simbolos) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch (repo de 1,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo GPT-2 con 4 bloques, 4 cabezas de atencion, dimension oculta de 256 y embeddings atados entre la capa de entrada y la de salida. Usa un tokenizador a nivel de caracter (models/tokenizer_vocab.json) con un vocabulario ampliado a 4481 caracteres, frente a los 53 del checkpoint previo. El entrenamiento es de prediccion del siguiente token sobre conversaciones en formato `<system>...</system> <human>...</human> <gpt>...`.
+El modelo sigue la arquitectura clasica de GPT-2: transformer decoder-only con 8 capas, 8 cabezas de atencion y dimension oculta de 512. La tokenizacion es a nivel de caracteres, con un vocabulario de 98 simbolos en ingles, lo que implica que el modelo genera texto caracter a caracter en lugar de usar un tokenizador BPE como el GPT-2 original.
 
-El entrenamiento se ejecuto en una Tesla T4 con 2 epocas de 3000 pasos cada una (6000 pasos en total), batch de 32, learning rate 0,0003 con warmup de 200 pasos y AdamW con betas (0,9; 0,95). La loss de entrenamiento partio de aproximadamente 1,8015 y termino en 1,4588, con una mejor validacion de 1,3635. Se filtraron las conversaciones para requerir que contuvieran y terminaran con una respuesta del asistente (REQUIRE_GPT=True). No se documentan tecnicas de RLHF, DPO ni decodificacion especulativa.
+El entrenamiento se realizo desde cero (from-scratch) en PyTorch, segun indica la model card. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de post-entrenamiento como RLHF, DPO o instruction tuning. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). El tamano del repositorio (1,3 GB) es desproporcionado para 25,5 millones de parametros en FP32 (que ocuparian aproximadamente 100 MB), lo que sugiere que el repo puede contener checkpoints intermedios, estados de optimizador u otros artefactos no documentados.
 
 ## Capacidades
 
-- Generacion de texto a nivel de caracter en el formato de prompt entrenado (`<system>`, `<human>`, `<gpt>`).
-- Continuacion de conversaciones cortas dentro de la ventana de 512 tokens.
-- No hay evidencia documentada de razonamiento, codigo, matematicas ni vision.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas; el tokenizador a nivel de caracter no garantiza cobertura linguistica real.
-- Capacidad especial: ninguna documentada (sin modo thinking, sin vision, sin audio).
+- Generacion de texto en ingles a nivel de caracteres (vocabulario de 98 simbolos).
+- Modelado autoregresivo basico: continuacion de texto y completado de secuencias.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles (vocabulario de caracteres ingleses).
+- No se documentan capacidades especiales como vision, audio, thinking mode ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Docencia y aprendizaje: util como ejemplo minimo y reproducible de un transformer decoder-only completo, con codigo de entrenamiento, tokenizador y checkpoint incluidos, para explicar tokenizacion a nivel de caracter y formato de prompt.
-- Experimentacion con tokenizadores: permite estudiar el impacto de ampliar el vocabulario de 53 a 4481 caracteres y como afecta a la tasa de `<unk>` y a la loss.
-- Pruebas de pipeline de entrenamiento en Colab: sirve para validar flujos de entrenamiento en GPU consumer (T4) con checkpoints que incluyen estado del optimizador.
-- Generacion de texto de demostracion: para mostrar en charlas o tutoriales como un modelo diminuto produce texto incoherente pero estructuralmente valido segun el formato de prompt.
-- Reproduccion de experimentos: el log de loss, la curva y el informe de estado permiten replicar y comparar configuraciones de hiperparametros.
-- Base para ablaciones academicas: punto de partida para estudiar tecnicas de regularizacion, warmup o filtrado de datos en modelos de muy bajo parametraje.
+- Experimentacion educativa con transformers: el modelo sirve para estudiar el funcionamiento interno de un decoder-only transformer pequeno, inspeccionar activaciones y analizar el entrenamiento from-scratch en PyTorch.
+- Prototipado de pipelines de generacion de texto: util para validar infraestructura de inferencia (carga de pesos, generacion autoregresiva, muestreo) antes de escalar a modelos mayores.
+- Generacion de texto a nivel de caracteres para tareas creativas controladas: por su tokenizacion caracter a caracter, puede emplearse en ejercicios de continuacion de texto con control fino sobre la salida.
+- Investigacion sobre tokenizacion a nivel de caracteres: permite comparar el comportamiento de un modelo char-level frente a modelos BPE en tareas de modelado de lenguaje.
+- Base para fine-tuning en dominios muy acotados: su tamano reducido facilita ajustar el modelo en datasets pequenos de texto en ingles para tareas especificas de continuacion.
+- Benchmarking de infraestructura de inferencia: al ser un modelo ligero, es adecuado para medir latencia y throughput de frameworks como PyTorch o llama.cpp en entornos de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de entrenamiento: train_loss inicial ~1,8015, final ~1,4588 y mejor validacion 1,3635.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB (3,3 M de parametros en precision completa; el repositorio ocupa 0,3 GB incluyendo estado del optimizador).
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 2060, RTX 3060, RTX 4090) es mas que suficiente; el entrenamiento se realizo en una Tesla T4.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM, e incluso en CPU para inferencia interactiva.
-- Opciones de despliegue: PyTorch nativo con el script `chat.py` incluido en el repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (los pesos son `.pt`, no safetensors ni GGUF).
-- Latencia y throughput: no disponibles; por el tamano del modelo se espera latencia de milisegundos en GPU y de decenas de milisegundos por token en CPU.
+- VRAM estimada para inferencia: aproximadamente 100 MB en FP32 para los 25,5 millones de parametros; alrededor de 50 MB en FP16/BF16 y menos de 30 MB en cuantizacion INT8/INT4 (estimacion teorica, no documentada por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas como RTX 3060, RTX 4090, o incluso en CPU.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: PyTorch (formato nativo); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, aunque al ser una arquitectura GPT-2 estandar podria convertirse a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Telly Oasis 1 | 3,3 M | 512 | MIT | Hugging Face (repo propio) |
-| GPT-2 small (OpenAI) | 124 M | 1024 | MIT | Hugging Face |
-| TinyStories-1M (Ronak) | ~1 M | 512 | MIT | Hugging Face |
-| nanoGPT (Karpathy) | configurable (~10-124 M) | configurable | MIT | GitHub |
+| Telly Oasis 1 | 25,5 M | no disponible | MIT | Hugging Face |
+| GPT-2 small | 124 M | 1024 tokens | MIT | Hugging Face |
+| GPT-2 medium | 355 M | 1024 tokens | MIT | Hugging Face |
+| DistilGPT-2 | 82 M | 1024 tokens | MIT | Hugging Face |
 
-La comparativa se basa en la categoria de modelos diminutos de codigo abierto; no se dispone de datos de rendimiento comparables para Telly Oasis 1.
+Telly Oasis 1 es aproximadamente 5 veces menor que GPT-2 small (124 M) y 14 veces menor que GPT-2 medium (355 M). A diferencia de los GPT-2 de OpenAI, utiliza tokenizacion a nivel de caracteres (98 simbolos) en lugar de BPE, y no se documenta su longitud de contexto. No hay datos de rendimiento que permitan comparar calidad de generacion.
 
 ## Limitaciones y advertencias
 
-- Calidad linguistica muy limitada: con 3,3 M de parametros y tokenizacion a nivel de caracter, el texto generado sera en gran medida incoherente y no apto para uso real.
-- Riesgo alto de alucinacion y de respuestas sin sentido; no debe usarse en produccion ni en atencion al cliente.
-- Ventana de contexto muy corta (512 tokens), insuficiente para documentos o conversaciones largas.
-- Cobertura idiomatica no documentada; el vocabulario a nivel de caracter no garantiza un comportamiento multilingue correcto.
-- Licencia MIT declarada en la model card, pero el campo de licencia del repositorio en Hugging Face figura como no disponible; conviene verificar antes de un uso comercial.
-- Sin evaluacion de sesgos ni de seguridad; no se han publicado analisis de toxicidad ni de robustez.
-- El checkpoint incluye estado del optimizador, lo que aumenta el tamano del archivo y requiere cargarlo con el esquema de `train.py`.
+- Sesgos conocidos: no documentados; al entrenarse con un dataset no especificado, pueden existir sesgos heredados de los datos de entrenamiento.
+- Riesgo de alucinacion: alto en terminos relativos, dado el reducido tamano del modelo y la ausencia de datos sobre alineacion o post-entrenamiento.
+- Limitaciones de contexto o idioma: solo ingles a nivel de caracteres; longitud de contexto no documentada.
+- Restricciones de licencia: licencia MIT, permite uso comercial sin restricciones significativas, pero el autor no ofrece garantias.
+- Caveats para produccion: modelo experimental sin benchmarks publicados, sin documentacion de datos de entrenamiento ni de proceso de alineacion; no recomendado para aplicaciones en produccion sin evaluacion previa.
+- El tamano del repositorio (1,3 GB) es inconsistente con el numero de parametros declarado, lo que sugiere artefactos adicionales no documentados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Trytellypls/telly-oasis-1
-- Canal del autor: https://www.youtube.com/@trytellypls
+- Hugging Face: https://huggingface.co/Trytellypls/telly-oasis-1

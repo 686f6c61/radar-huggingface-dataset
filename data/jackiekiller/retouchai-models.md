@@ -2,51 +2,55 @@
 
 ## Resumen
 
-RetouchAI-models no es un modelo de lenguaje único, sino un repositorio agregado de 10,2 GB que empaqueta en formato ONNX y safetensors los pesos de distintos modelos de visión por computador empleados por la aplicación RetouchAI. Lo mantiene el usuario jackiekiller con el objetivo declarado de garantizar la estabilidad de las descargas del instalador de la aplicación, de modo que esta siga funcionando aunque los repositorios originales de cada modelo sean retirados de Hugging Face.
+RetouchAI-models es un repositorio agregado publicado por el usuario jackiekiller que reúne en un único paquete los pesos de todos los modelos de IA que utiliza la aplicación RetouchAI, una herramienta de retoque fotográfico. No se trata de un modelo único, sino de una colección heterogénea de redes de segmentación, inpainting, restauración facial, superresolución, mejora de color y reiluminación, empaquetadas para que el instalador de la aplicación descargue los archivos de forma estable aunque los repositorios originales desaparezcan.
 
-El contenido cubre cuatro tareas de edición de imagen: segmentación y matting de fondo (BiRefNet y BiRefNet HR), inpainting (LaMa en FP32), detección de landmarks faciales (MediaPipe Face Landmarker), superresolución y restauración (4xBHI_dat2_real, 4xNomos2_hq_dat2, GFPGAN v1.4) y restauración de vídeo (SeedVR2 3B en fp16 junto con su VAE).
+El repositorio agrupa modelos de terceros como BiRefNet (matting de fondo), LaMa (inpainting), MediaPipe Face Landmarker, GFPGAN v1.4, CodeFormer, MAXIM, SeedVR2 3B, las superresoluciones DAT2 de Philip Hofmann, AdaInt AiLUT, Image-Adaptive 3D LUT e IC-Light combinado con Realistic Vision 5.1. Cada archivo conserva la licencia de su autor original, y el conjunto se distribuye bajo la etiqueta agregada `mixed-permissive`, con la salvedad de que CodeFormer está restringido a uso no comercial.
 
-No se trata de un modelo entrenado por el autor: los pesos son copias sin modificar de los originales, verificadas mediante SHA-256 en un fichero `manifest.json`. La relevancia es por tanto práctica (un único punto de descarga reproducible para un pipeline de retoque fotográfico), no científica. No se publican parámetros totales agregados, contexto ni idiomas, porque no aplica: son modelos de visión, no generativos de texto.
+Su relevancia práctica es acotada pero clara: sirve como referencia de cómo se empaqueta un pipeline completo de retoque en ONNX y safetensors, con verificación SHA-256 mediante `manifest.json` y trazabilidad de licencias por archivo. El tamaño total del repositorio es de 13,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Colección heterogénea: BiRefNet (segmentación), LaMa (inpainting con red generativa), MediaPipe Face Landmarker (grafo de modelos ligeros), DAT2 (transformer para superresolución), GFPGAN (GAN para restauración facial), SeedVR2 3B (difusión para restauración de vídeo) con VAE |
-| Parametros totales | No disponible (agregado de varios modelos; SeedVR2 3B ≈ 3 000 M solo en ese componente) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de visión, sin ventana de texto) |
-| Tipos de cuantizacion | ONNX FP32 (LaMa, BiRefNet), safetensors FP16 (SeedVR2 y su VAE), safetensors (DAT2), .pth (GFPGAN v1.4), .task (MediaPipe) |
-| Idiomas soportados | No disponible (no aplica) |
-| Licencia | Mixta: MIT (BiRefNet, BiRefNet HR), Apache 2.0 (LaMa, MediaPipe, GFPGAN, SeedVR2), CC-BY-4.0 (4xBHI_dat2_real, 4xNomos2_hq_dat2) |
-| Formato de pesos | ONNX, safetensors, PyTorch .pth, MediaPipe .task |
+| Arquitectura | Colección heterogénea: redes transformer de segmentación (BiRefNet), U-Net de difusión (SD1.5/IC-Light), redes de restauración (GFPGAN, CodeFormer, MAXIM), redes de superresolución (DAT2, SeedVR2) y LUTs adaptativas |
+| Parametros totales | No disponible como cifra única; SeedVR2 3B ronda los 3.000 millones de parámetros, el resto varía por componente |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (modelos de visión, no de lenguaje) |
+| Tipos de cuantizacion | fp32 (LaMa ONNX), fp16 (SeedVR2, VAE, LUTs, IC-Light), ONNX y safetensors nativos |
+| Idiomas soportados | No disponibles |
+| Licencia | `mixed-permissive` (agregada); por componente: MIT, Apache 2.0, CC-BY-4.0, CreativeML OpenRAIL-M y S-Lab License 1.0 (no comercial) |
+| Formato de pesos | ONNX, safetensors, `.pth`, `.task` (MediaPipe) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena nada: redistribuye artefactos ya entrenados por terceros. Cada componente resuelve una etapa distinta del pipeline de retoque. BiRefNet (Peng Zheng et al.) es una red de segmentación de imagen completa que produce máscaras de matting de alta calidad; se incluyen dos variantes (epoch 100 y la versión HR con epoch 135). LaMa (Suvorov et al., Samsung AI) es un modelo de inpainting basado en redes con campos receptivos amplios y atención rápida, exportado a ONNX en FP32. MediaPipe Face Landmarker de Google aporta la malla facial en tiempo real.
+El repositorio no entrena ningún modelo propio: es un espejo curado de pesos de terceros. Cada componente mantiene su arquitectura original. BiRefNet emplea una red de segmentación con supervisión bilateral para matting de alta resolución; LaMa es una red generativa de inpainting con campos receptivos amplios; GFPGAN y CodeFormer son redes de restauración facial basadas en generadores con prior de cara; MAXIM es una arquitectura multi-eje para tareas de restauración de imagen; las DAT2 de Hofmann son redes transformer de superresolución 4x; SeedVR2 3B es un modelo de restauración de vídeo/imagen de ByteDance Seed; IC-Light aporta condicionamiento de iluminación sobre un U-Net de Stable Diffusion 1.5 (Realistic Vision 5.1); y las LUT adaptativas (AdaInt, IA-3DLUT) aplican transformaciones de color condicionadas por la imagen.
 
-Para la parte de restauración y escalado, DAT2 (Philip Hofmann) es un transformer de superresolución de imágenes con dos variantes 4x (4xBHI_dat2_real, orientada a fotografía real, y 4xNomos2_hq_dat2, orientada a alta calidad). GFPGAN v1.4 (Tencent ARC) es una GAN de restauración de rostros. SeedVR2 3B de ByteDance Seed es un modelo de difusión para restauración de vídeo, aquí en fp16 y en la conversión de numz para ComfyUI, acompañado de su VAE. No hay información sobre volúmenes de entrenamiento, composición de datasets ni fases de RLHF/DPO, porque el autor no las documenta y no forma parte de su aportación.
+Los datos de entrenamiento no se detallan en la model card, salvo referencias indirectas a los datasets originales de cada componente (PPR10K para AdaInt, FiveK para IA-3DLUT, GoPro/SIDD/LOL/SOTS/Rain13k para MAXIM). Algunos archivos han sido convertidos de formato (por ejemplo, MAXIM de `.npz` a safetensors, LUTs a fp16, SeedVR2 a fp16) o fusionados (IC-Light integrado en el U-Net de Realistic Vision 5.1), según indica el propio autor. No se mencionan procesos de RLHF, DPO ni ajuste fino adicional.
 
 ## Capacidades
 
-- Segmentación y matting de primer plano/fondo de imágenes (BiRefNet y BiRefNet HR).
-- Inpainting y eliminación de objetos o regiones en imágenes (LaMa).
-- Detección de landmarks faciales y malla de 468 puntos (MediaPipe Face Landmarker).
-- Superresolución 4x de imágenes fotorrealistas (4xBHI_dat2_real) y de alta calidad (4xNomos2_hq_dat2).
-- Restauración de rostros degradados (GFPGAN v1.4).
-- Restauración y mejora de vídeo (SeedVR2 3B con VAE).
-- Verificación de integridad de pesos mediante SHA-256 en `manifest.json`.
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: no es un LLM.
+- Segmentación de fondo y matting de alta resolución mediante BiRefNet y BiRefNet HR.
+- Inpainting de regiones eliminadas con LaMa en formato ONNX.
+- Detección de puntos faciales con MediaPipe Face Landmarker.
+- Restauración facial con GFPGAN v1.4 y CodeFormer (este último solo para uso no comercial).
+- Restauración general de imagen: deblurring, denoising, mejora de baja luz, eliminación de niebla y lluvia, y mejora de exposición con la familia MAXIM.
+- Superresolución 4x con las redes DAT2 de Philip Hofmann.
+- Restauración y mejora de vídeo/imagen con SeedVR2 3B y su VAE.
+- Corrección y mejora de color mediante LUTs adaptativas (AdaInt AiLUT e Image-Adaptive 3D LUT).
+- Reiluminación de escenas con IC-Light sobre Realistic Vision 5.1, incluyendo VAE, text encoder CLIP y tokenizer.
+- Verificación de integridad de cada archivo mediante SHA-256 en `manifest.json`.
+- No incluye capacidades de generación de texto, razonamiento, código, tool calling ni agentes.
 
 ## Casos de uso
 
-- Eliminación de fondo en fotografía de producto: cargar la imagen en BiRefNet y obtener una máscara de matting con bordes suaves para composición posterior en e-commerce.
-- Borrado de objetos no deseados en fotos: usar LaMa ONNX para rellenar la región enmascarada con contenido coherente sin salir del pipeline local.
-- Restauración de fotos antiguas: combinar GFPGAN v1.4 para recuperar rostros y DAT2 4x para recuperar detalle general de la escena.
-- Escalado 4x para impresión: aplicar 4xNomos2_hq_dat2 cuando prima la fidelidad y 4xBHI_dat2_real cuando la imagen tiene ruido o artefactos de compresión.
-- Retoque facial interactivo: MediaPipe Face Landmarker permite localizar ojos, boca y contorno para aplicar filtros o maquillaje por regiones en tiempo real.
-- Restauración de vídeo doméstico: SeedVR2 3B en fp16 con su VAE para mejorar metraje de baja calidad antes de reescalar o archivar.
-- Empaquetado de aplicación de escritorio: el repositorio sirve como fuente única de descarga para una app de retoque, con verificación de integridad y licencias por componente en `licenses/`.
+- Aplicación de escritorio de retoque fotográfico: el repositorio actúa como fuente de descarga estable para el instalador de RetouchAI, de modo que la app sigue funcionando aunque los repositorios originales se retiren.
+- Eliminación de fondos en fotografía de producto: BiRefNet y BiRefNet HR generan máscaras de matting de alta calidad que se pueden componer sobre fondos nuevos en un pipeline de e-commerce.
+- Borrado de objetos no deseados: LaMa en ONNX permite inpainting rápido en CPU o GPU sin depender de frameworks de difusión, adecuado para herramientas de edición interactiva.
+- Restauración de fotografías antiguas o dañadas: la combinación de GFPGAN, CodeFormer (en contextos no comerciales) y MAXIM cubre restauración facial, deblurring y denoising en un mismo flujo.
+- Reescalado de imágenes para impresión o archivo: las redes DAT2 4x permiten ampliar fotografías manteniendo detalle, con pesos en safetensors listos para inferencia.
+- Corrección de color automatizada: las LUTs adaptativas AdaInt e IA-3DLUT aplican ajustes de tono y color condicionados por la imagen, útiles en flujos de revelado por lotes.
+- Reiluminación de retratos o escenas: IC-Light integrado en Realistic Vision 5.1 permite cambiar la dirección o el tipo de luz de una imagen existente.
+- Mejora de vídeo de baja calidad: SeedVR2 3B en fp16 ofrece restauración temporal para clips cortos, siempre que se disponga de GPU con VRAM suficiente.
 
 ## Benchmarks y rendimiento
 
@@ -54,44 +58,51 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: SeedVR2 3B en fp16 requiere del orden de 6-8 GB solo para pesos, más memoria de activaciones; el VAE fp16 añade aproximadamente 1-2 GB. El resto de componentes (BiRefNet, LaMa FP32, DAT2, GFPGAN, MediaPipe) son mucho más ligeros y caben en GPUs de 4-8 GB.
-- GPU recomendadas: para SeedVR2, RTX 3090/4090 (24 GB) o A100/H100 para lotes grandes o vídeo en alta resolución. Para el resto, RTX 3060 12 GB o superior es suficiente.
-- Cabe en GPU de consumo: sí, salvo SeedVR2 en resoluciones altas de vídeo, que puede exceder 12 GB según la longitud del clip.
-- Opciones de despliegue: ONNX Runtime (BiRefNet, LaMa), PyTorch (GFPGAN, DAT2), ComfyUI (conversión numz de SeedVR2), MediaPipe Tasks (Face Landmarker).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma agregada. Como referencia por componente: SeedVR2 3B en fp16 requiere del orden de 6-8 GB de VRAM; el pipeline de reiluminación con U-Net SD1.5 en fp16 ronda los 4-6 GB; BiRefNet, LaMa, GFPGAN, CodeFormer y MAXIM funcionan típicamente con 2-4 GB.
+- GPU recomendadas: para SeedVR2 3B y el pipeline de reiluminación, GPU con 8 GB o más (RTX 3060 Ti, RTX 4070, RTX 4090, A10, A100). Para el resto de componentes, GPU consumer de gama media (GTX 1660, RTX 2060) es suficiente; LaMa ONNX y MediaPipe pueden ejecutarse en CPU.
+- Cabe en GPU consumer: sí, la mayoría de componentes caben en GPUs de 4-8 GB; SeedVR2 3B es el componente más exigente.
+- Opciones de despliegue: ONNX Runtime para los archivos `.onnx` (BiRefNet, LaMa), `diffusers` para el pipeline de reiluminación, PyTorch para los `.pth` y `.safetensors` de restauración y superresolución, y MediaPipe Tasks para `face_landmarker.task`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Formato | Licencia |
-|---|---|---|---|---|
-| BiRefNet (aquí) | Matting | No disponible | ONNX | MIT |
-| LaMa (aquí) | Inpainting | No disponible | ONNX FP32 | Apache 2.0 |
-| GFPGAN v1.4 (aquí) | Restauración facial | No disponible | .pth | Apache 2.0 |
-| SeedVR2 3B (aquí) | Restauración de vídeo | ≈3 000 M | safetensors fp16 | Apache 2.0 |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RetouchAI-models (este repo) | Colección de modelos de visión | Variable (hasta 3B en SeedVR2) | No aplica | Mixta (`mixed-permissive`) | Hugging Face, 13,2 GB |
+| Real-ESRGAN | Superresolución | No disponible | No aplica | BSD-3-Clause | GitHub, Hugging Face |
+| SAM (Segment Anything) | Segmentación | 93M a 636M | No aplica | Apache 2.0 | Meta, Hugging Face |
+| Stable Diffusion Inpainting | Inpainting generativo | ~860M (UNet) | No aplica | CreativeML OpenRAIL-M | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo con alternativas como SAM, Stable Diffusion Inpainting o Real-ESRGAN en la información proporcionada.
+La comparativa es aproximada porque RetouchAI-models no es un modelo único sino un paquete; cada componente tiene alternativas específicas en su categoría (Real-ESRGAN frente a DAT2, SAM frente a BiRefNet, SD Inpainting frente a LaMa).
 
 ## Limitaciones y advertencias
 
-- No es un modelo único: cualquier evaluación debe hacerse componente a componente.
-- Licencia mixta: los pesos DAT2 son CC-BY-4.0 y exigen atribución a Philip Hofmann; GFPGAN incluye términos de terceros en su fichero de licencia. El uso comercial requiere revisar `LICENSE.md` y `licenses/`.
-- El autor advierte que no modifica los pesos, pero la responsabilidad de verificar integridad recae en el consumidor mediante SHA-256.
-- SeedVR2 en fp16 puede degradar resultados frente a la versión original en algunos clips; no hay métricas publicadas.
-- Riesgo de artefactos en BiRefNet con fondos muy complejos o pelo fino, y en GFPGAN con rostros muy degradados o no frontales.
-- No hay información sobre sesgos demográficos de los modelos subyacentes; los datasets originales pueden estar desbalanceados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria.
+- No es un modelo entrenado por el autor: es un espejo de pesos de terceros, por lo que la calidad y los sesgos dependen de cada componente original.
+- La licencia agregada `mixed-permissive` es engañosa si se interpreta como permiso comercial global: CodeFormer está bajo S-Lab License 1.0, que restringe el uso a fines no comerciales.
+- Los componentes derivados de Stable Diffusion 1.5 (carpeta `relight/`) están sujetos a CreativeML OpenRAIL-M, con restricciones de uso adicionales que el usuario debe respetar.
+- La LUT AdaInt fue entrenada sobre PPR10K, un dataset de uso no comercial según la model card.
+- No hay información sobre idiomas, sesgos ni evaluación de calidad; no se han publicado benchmarks.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- El tamaño de 13,2 GB y la mezcla de formatos (ONNX, safetensors, `.pth`, `.task`) complican el despliegue unificado; cada componente requiere su propio runtime.
+- Riesgo de alucinación no aplica directamente (no es un modelo de lenguaje), pero los modelos generativos de restauración facial (GFPGAN, CodeFormer) pueden reconstruir rasgos de forma plausible pero inexacta.
+- La model card está redactada en vietnamita; la documentación en inglés o castellano es inexistente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jackiekiller/RetouchAI-models
+- Repositorio en Hugging Face: https://huggingface.co/jackiekiller/RetouchAI-models
 - BiRefNet: https://github.com/ZhengPeng7/BiRefNet
 - LaMa: https://github.com/advimman/lama
-- LaMa ONNX (Carve): https://github.com/Carve-Photos/lama
 - MediaPipe: https://github.com/google-ai-edge/mediapipe
-- DAT2 (Philip Hofmann): https://github.com/Phhofm/models
 - 4xBHI_dat2_real: https://huggingface.co/Phips/4xBHI_dat2_real
 - 4xNomos2_hq_dat2: https://huggingface.co/Phips/4xNomos2_hq_dat2
+- Modelos de Philip Hofmann: https://github.com/Phhofm/models
 - GFPGAN: https://github.com/TencentARC/GFPGAN
 - SeedVR2: https://github.com/ByteDance-Seed/SeedVR
-- Conversión SeedVR2 para ComfyUI: https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler
+- Conversión SeedVR2 para ComfyUI: numz/SeedVR2_comfyUI
+- CodeFormer: https://github.com/sczhou/CodeFormer
+- MAXIM: https://github.com/google-research/maxim
+- AdaInt: https://github.com/ImCharlesY/AdaInt
+- Image-Adaptive 3D LUT: https://github.com/HuiZeng/Image-Adaptive-3DLUT
+- IC-Light: lllyasviel/ic-light
+- Realistic Vision 5.1: stablediffusionapi/realistic-vision-v51
 - Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/

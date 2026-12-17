@@ -5,7 +5,7 @@
   "author": "weightspacelabs",
   "url": "https://huggingface.co/weightspacelabs/theta-200M",
   "created_at": "2026-12-04T10:17:06.000Z",
-  "updated_at": "2026-12-16T14:36:03.000Z",
+  "updated_at": "2026-12-16T17:59:04.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "other",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 36,
-  "downloads_30d": 6890,
+  "downloads_30d": 7196,
   "trending_score": 12,
   "parameters": null,
   "parameters_human": null,

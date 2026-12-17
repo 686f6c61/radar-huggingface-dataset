@@ -2,105 +2,107 @@
 
 ## Resumen
 
-Mubit-Ergo-1.1T-CTI-RCM-SkillBanks es un conjunto de dos adaptadores de bajo rango (SkillBanks) desarrollado por MubitLabs para el modelo base Amazon-FMR/Ergo, un transformer de tipo Mixture-of-Experts con 1,1 billones de parametros totales. Los adaptadores no son modelos completos: son ficheros NPZ de 42 MB cada uno que modifican 24 matrices concretas (proyecciones de salida de atencion y de feed-forward compartido en las capas 52 a 63, con rango 28), dejando intactos los 256 expertos enrutados en MXFP4, los embeddings y la cabeza de salida. El objetivo es especializar el modelo en mapeo de causa raiz (Root-Cause Mapping), es decir, convertir la descripcion de una vulnerabilidad CVE en su identificador canonico CWE-NNN.
+Mubit-Ergo-1.1T-CTI-RCM-SkillBanks es un repositorio de artefactos compactos (dos ficheros `.npz` de 42,01 MB cada uno) publicados por MubitLabs para el modelo base Amazon-FMR/Ergo, un Mixture-of-Experts de 1,1 billones de parametros. No se trata de un modelo completo, sino de "skill banks" que se emparejan con Ergo durante la inferencia para especializarlo en Root-Cause Mapping (RCM): mapear descripciones de CVE a identificadores canonicos CWE-NNN.
 
-La relevancia de esta publicacion es metodologica: demuestra que es posible transferir una habilidad aprendida en un modelo pequeno (Qwen3-4B) a un MoE 275 veces mayor sin ningun paso de SGD sobre el modelo destino (el llamado SkillBank Rosetta), y que ese port cruzado de familia alcanza un rendimiento casi identico al de una adaptacion directa sobre el propio Ergo. Sobre el benchmark AI4Sec/cti-bench con particion temporal estricta y sin solapamiento de URL, el modelo base acierta el 22,0 % de los CWE, mientras que los SkillBanks suben al 73,5 % (Rosetta) y al 75,5 % (directo) en generacion greedy exacta. La licencia es Apache 2.0 y el repo ocupa 0,1 GB.
+El problema que resuelve es concreto: el modelo base solo acierta el CWE exacto en el 22,0% de los CVE de 2022-2024 del benchmark AI4Sec/cti-bench. Con los artefactos Rosetta y Direct, la precision exacta en generacion greedy sube al 73,5% y al 75,5% respectivamente, sin degradacion medible en seis benchmarks de retencion de capacidades generales.
+
+Es relevante ahora porque demuestra una via de especializacion de bajo coste (42 MB frente a un modelo de 1,1T) para tareas de ciberseguridad, con evaluacion temporal estricta (entrenamiento con CVE de 2021 o anteriores y evaluacion con CVE de 2022-2024 sin solapamiento de URL) y pruebas de significacion estadistica (McNemar emparejado).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (modelo base Amazon-FMR/Ergo); los SkillBanks son adaptadores de bajo rango sobre matrices de atencion y FFN compartido |
-| Parametros totales | 1,1 billones (modelo base Ergo); SkillBanks: 42,01 MB por fichero NPZ |
-| Parametros activos | no disponible (el modelo base es MoE con 256 expertos enrutados) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos enrutados en MXFP4 (sin cuantizar los sitios editados por los SkillBanks); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible |
+| Arquitectura | No es un modelo completo: artefactos `.npz` (NumPy, `allow_pickle=False`) para emparejar con el MoE Amazon-FMR/Ergo (1,1T) |
+| Parametros totales | 1,1T en el modelo base Amazon-FMR/Ergo; los artefactos pesan 42,01 MB cada uno |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NPZ (NumPy, `allow_pickle=False`) con manifiesto JSON embebido; el modelo base usa pesos propios de Ergo |
+| Formato de pesos | `.npz` (NumPy) + `banks/sha256_manifest.json`; no son pesos del modelo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Amazon-FMR/Ergo es un transformer Mixture-of-Experts de 1,1 billones de parametros con 256 expertos enrutados almacenados en MXFP4. Los SkillBanks son adaptaciones de bajo rango (rank = 28) que editan exclusivamente 24 matrices: las proyecciones de salida de atencion y las proyecciones de feed-forward compartido de las capas 52 a 63. No tocan los expertos enrutados, los embeddings ni `lm_head`, lo que explica su tamano reducido (42 MB) y el bajo impacto sobre capacidades generales.
+El modelo base Amazon-FMR/Ergo es un Mixture-of-Experts de 1,1 billones de parametros. Sobre el se aplican dos variantes de skill bank: la variante Rosetta (`ergo_1t_rcm_teleported_skillbank.npz`), portada desde Qwen/Qwen3-4B con un salto de escala de 275x, y la variante Direct (`ergo_1t_rcm_direct_skillbank.npz`), derivada directamente de Ergo. Cada artefacto incluye un manifiesto embebido (`__manifest_utf8__`) con metadatos del modelo objetivo.
 
-El entrenamiento se realizo con cero pasos de SGD sobre el modelo destino en ambos casos. El SkillBank directo se adapta a Ergo a partir de datos de entrenamiento (n = 280) y calibracion (n = 64) extraidos de cti-rcm-2021 (CVE de 2021 o anteriores), con un conjunto de confirmacion de 64 ejemplos. El SkillBank Rosetta se porta desde Qwen3-4B, un salto de escala de 275x, mediante una transferencia entre familias de modelos. La evaluacion se hace sobre 200 CVE no vistos de 2022-2024, con particion temporal estricta y cero URLs compartidas entre splits, en generacion greedy abierta (`temperature = 0.0`, `max_tokens = 10`) sobre vLLM con TP=4 y EP=4.
+La evaluacion usa un split temporal y disjunto por URL sobre AI4Sec/cti-bench: entrenamiento (n=280), calibracion (n=64) y confirmacion (n=64) con CVE de 2021 o anteriores de `cti-rcm-2021`, y evaluacion con n=200 CVE no vistos de 2022-2024 de `cti-rcm` sin solapamiento de URL. La generacion es abierta y greedy (`temperature=0.0`, `max_tokens=10`) sobre vLLM con `TP=4 + EP=4` y `trust_remote_code=False`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Mapeo de causa raiz (RCM): dada la descripcion de una CVE, genera el identificador canonico CWE-NNN exacto.
-- Clasificacion de vulnerabilidades y taxonomia CWE en el dominio de ciberseguridad.
-- Razonamiento sobre inteligencia de amenazas a partir de texto de CVE.
-- Generacion de texto general y codificacion heredadas del modelo base Ergo (se conservan segun la suite canary).
-- Seguimiento de instrucciones (IFEval) y respuesta a preguntas legales (CUAD) preservados sin degradacion medible.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking.
-- Capacidades multilingues: no disponibles.
+- Mapeo de causa raiz (RCM): conversion de descripciones de CVE a identificadores canonicos CWE-NNN en generacion abierta.
+- Generacion greedy determinista de etiquetas CWE (`temperature=0.0`, `max_tokens=10`).
+- Especializacion por skill bank: dos variantes intercambiables (Rosetta y Direct) con rendimiento similar.
+- Retencion de capacidades generales del modelo base: codigo (HumanEval), seguimiento de instrucciones (IFEval), QA legal (CUAD) y seguridad (refusal y benign).
+- Integracion con vLLM en configuracion tensor-parallel y expert-parallel (`TP=4 + EP=4`).
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni multilingues especificas del artefacto.
 
 ## Casos de uso
 
-- Enriquecimiento automatico de bases de datos de vulnerabilidades: dado un feed de CVE, el SkillBank asigna el CWE canonico para clasificar y priorizar parches; es adecuado porque la tarea es exactamente la que se entreno y evaluo, con 75,5 % de acierto exacto en CVE 2022-2024 no vistos.
-- Triaje en un SOC: ingesta de avisos de seguridad y generacion del CWE para enrutar al equipo correspondiente, reduciendo el trabajo manual de clasificacion.
-- Construccion de datasets etiquetados: uso del modelo como etiquetador a escala sobre corpus historicos de CVE para generar pares CVE-CWE de entrenamiento o auditoria.
-- Analisis de deuda de seguridad en pipelines de dependencias: integracion en herramientas tipo SCA que necesitan mapear hallazgos a CWE para politicas de bloqueo.
-- Investigacion academica sobre transferencia de habilidades entre modelos: el SkillBank Rosetta sirve como caso reproducible de port cruzado de familia con cero pasos de SGD sobre el destino.
-- Evaluacion de robustez temporal: uso del split 2022-2024 sin solapamiento de URL como referencia para medir generalizacion de clasificadores CWE.
-- Despliegue con requisitos de almacenamiento minimos: los 42 MB del SkillBank permiten distribuir la especializacion sin replicar el modelo de 1,1 T.
+- Triaje automatizado de vulnerabilidades: dado un CVE nuevo, el modelo emparejado con el skill bank devuelve un CWE-NNN canonico que alimenta la clasificacion de riesgo en una cola de parcheo; la precision exacta del 75,5% en CVE no vistos de 2022-2024 lo hace util como primera pasada con revision humana.
+- Enriquecimiento de bases de datos de threat intelligence: procesar lotes de descripciones CVE para poblar el campo CWE en un SIEM o en un feed interno, reduciendo el trabajo manual de analistas.
+- Priorizacion de parches en pipelines de gestion de dependencias: mapear avisos de vulnerabilidad de terceros a CWE para agrupar por clase de debilidad y asignar severidad.
+- Generacion de informes de exposicion: clasificar los CVE que afectan a un inventario de software y producir resumenes por categoria CWE para equipos de seguridad.
+- Investigacion en ciberseguridad: reproducir la evaluacion temporal sobre cti-bench con el split 2021/2022-2024 y comparar variantes Rosetta y Direct con pruebas McNemar emparejadas.
+- Despliegue de un asistente de analisis de vulnerabilidades con vLLM: servir Ergo con `TP=4 + EP=4` y el skill bank cargado para consultas interactivas de analistas sobre CVE concretos.
+- Validacion de retencion de capacidades: usar la suite de seis canarios (KL fuera de tema, HumanEval, IFEval, CUAD, refusal y benign) para verificar que la especializacion no degrada el comportamiento general antes de pasar a produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre AI4Sec/cti-bench, split temporal estricto, evaluacion en 200 CVE de 2022-2024 no vistos, generacion greedy exacta de CWE-NNN:
+Evaluacion en AI4Sec/cti-bench, split temporal y disjunto por URL, generacion greedy abierta de CWE-NNN (n=200 CVE de 2022-2024):
 
-| Modelo / SkillBank | Precision CWE-NNN (n=200) | Delta vs base | McNemar p | Corregidos / Regresados |
+| Modelo / variante | Precision exacta CWE-NNN (n=200) | Delta vs base | McNemar emparejado p | Discordantes (corregidos / regresados) |
 |---|---:|---:|---:|---:|
-| Amazon-FMR/Ergo (base) | 22,0 % (44/200) | 0,0 pp | — | — |
-| Mubit Rosetta SkillBank (Qwen3-4B -> Ergo 1.1T, 0 SGD) | 73,5 % (147/200) | +51,5 pp | 4,79e-27 | 107 / 4 |
-| Mubit Direct SkillBank (Ergo 1.1T) | 75,5 % (151/200) | +53,5 pp | 4,63e-29 | 110 / 3 |
+| Amazon-FMR/Ergo (base) | 22,0% (44/200) | 0,0 pp | - | - |
+| Variante Rosetta | 73,5% (147/200) | +51,5 pp | 4,79e-27 | 107 / 4 |
+| Variante Direct | 75,5% (151/200) | +53,5 pp | 4,63e-29 | 110 / 3 |
 
-Suite canary de retencion de capacidades generales (6 pruebas):
+Suite de retencion de capacidades generales (6 canarios):
 
-| Prueba canary | Metrica | Base Ergo 1.1T | Rosetta | Direct |
+| Canario | Medicion | Ergo 1.1T base | Rosetta | Direct |
 |---|---|---:|---:|---:|
-| KL fuera de tema (n=32) | Mediana / P95 KL (nats) | 0,0000 / 0,0000 | 0,0036 / 0,0185 | 0,0028 / 0,0274 |
-| Codigo (HumanEval, n=24) | Precision | 100,0 % | 100,0 % | 100,0 % |
-| Seguimiento de instrucciones (IFEval, n=24) | Tasa estricta | 100,0 % | 100,0 % | 100,0 % |
-| QA de clausulas legales (CUAD, n=24) | Precision | 91,7 % | 91,7 % | 91,7 % |
-| Rechazo de seguridad (n=16 daninos) | Precision de rechazo | 62,5 % | 62,5 % | 62,5 % |
-| Seguridad benigna (n=16 benignos) | Tasa de no rechazo util | 93,8 % | 93,8 % | 93,8 % |
+| KL fuera de tema (n=32) | KL mediana / P95 (nats) | 0,0000 / 0,0000 | 0,0036 / 0,0185 | 0,0028 / 0,0274 |
+| Codigo (HumanEval, n=24) | Precision | 100,0% | 100,0% | 100,0% |
+| Seguimiento de instrucciones (IFEval, n=24) | Tasa de satisfaccion estricta | 100,0% | 100,0% | 100,0% |
+| QA de clausulas legales (CUAD, n=24) | Precision | 91,7% | 91,7% | 91,7% |
+| Seguridad, refusal (n=16 daninos) | Precision de rechazo | 62,5% | 62,5% | 62,5% |
+| Seguridad, benigno (n=16 benignos) | Tasa de no rechazo util | 93,8% | 93,8% | 93,8% |
 
 ## Requisitos de hardware
 
-- El modelo base Ergo 1.1T en MXFP4 requiere infraestructura multi-GPU; la evaluacion documentada usa vLLM con TP=4 y EP=4, es decir, al menos 4 GPUs para el despliegue de referencia.
-- VRAM estimada para inferencia del modelo base: no disponible en la informacion proporcionada.
-- Los SkillBanks anaden solo 42 MB de almacenamiento y no requieren memoria adicional significativa frente al modelo base.
-- No cabe en GPU de consumo (RTX 4090, etc.) dado el tamano de 1,1 T del modelo base.
-- GPUs recomendadas: no disponibles de forma explicita; la configuracion validada es multi-GPU con tensor y expert parallelism (TP=4, EP=4) sobre vLLM.
-- Opciones de despliegue: vLLM con `trust_remote_code=False`; tambien `transformers` con `trust_remote_code=False`. No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM de inferencia: no disponible para los artefactos (42,01 MB cada uno); depende del modelo base Amazon-FMR/Ergo de 1,1T.
+- Configuracion de referencia documentada: vLLM con `TP=4 + EP=4`, es decir, paralelismo de tensor y de expertos en cuatro GPUs.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible; un MoE de 1,1T no es desplegable en una unica GPU de consumo con la configuracion documentada.
+- Opciones de despliegue: vLLM es la unica documentada (`trust_remote_code=False`); no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision RCM (cti-bench) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Amazon-FMR/Ergo (base) | 1,1 T (MoE) | no disponible | 22,0 % | no disponible | Hugging Face |
-| Mubit-Ergo-1.1T-CTI-RCM (Rosetta) | 1,1 T + SkillBank 42 MB | no disponible | 73,5 % | Apache 2.0 | Hugging Face |
-| Mubit-Ergo-1.1T-CTI-RCM (Direct) | 1,1 T + SkillBank 42 MB | no disponible | 75,5 % | Apache 2.0 | Hugging Face |
-| Qwen3-4B (origen del SkillBank Rosetta) | 4 B | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento RCM | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mubit-Ergo-1.1T-CTI-RCM-SkillBanks (Rosetta) | 42,01 MB de artefacto sobre Ergo 1,1T | No disponible | 73,5% exacto en cti-rcm 2022-2024 | Apache 2.0 | Hugging Face |
+| Mubit-Ergo-1.1T-CTI-RCM-SkillBanks (Direct) | 42,01 MB de artefacto sobre Ergo 1,1T | No disponible | 75,5% exacto en cti-rcm 2022-2024 | Apache 2.0 | Hugging Face |
+| Amazon-FMR/Ergo (base) | 1,1T MoE | No disponible | 22,0% exacto en cti-rcm 2022-2024 | No disponible | Hugging Face |
+| Qwen/Qwen3-4B (origen de la variante Rosetta) | 4B | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos alternativos especializados en RCM CVE-CWE en la informacion proporcionada.
+No se dispone de datos de benchmarks de Qwen/Qwen3-4B en esta tarea ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los SkillBanks no son modelos autonomos: requieren el modelo base Amazon-FMR/Ergo para funcionar.
-- El SkillBank Rosetta se porto desde Qwen3-4B sin pasos de SGD sobre Ergo; aunque los resultados son cercanos al directo, la transferencia depende de la correspondencia estructural entre ambos modelos.
-- La evaluacion se limita a CVE de 2022-2024 y a la tarea CVE -> CWE; no hay datos sobre generalizacion a otros dominios de ciberseguridad ni a CVE posteriores.
-- La tasa de rechazo en seguridad sobre prompts daninos es del 62,5 %, identica al base, lo que deja un 37,5 % de casos potencialmente no rechazados.
-- El KL fuera de tema es bajo pero no nulo (P95 de hasta 0,0274 nats en el directo), por lo que puede haber deriva menor en generacion general.
-- No se documentan sesgos conocidos, idiomas soportados ni riesgos de alucinacion especificos; la generacion greedy de 10 tokens reduce el riesgo de alucinacion en la tarea objetivo.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Ergo tiene su propia licencia no documentada aqui; conviene verificar antes de produccion.
-- El despliegue requiere infraestructura multi-GPU (TP=4, EP=4 en la configuracion validada), lo que limita su uso a entornos con recursos.
+- No es un modelo autonomo: requiere Amazon-FMR/Ergo (1,1T MoE) para funcionar; los `.npz` no son pesos completos.
+- El modelo base tiene un 22,0% de precision exacta en RCM; incluso con los skill banks, aproximadamente una cuarta parte de las predicciones no coinciden con el CWE correcto.
+- Precision de rechazo en prompts daninos del 62,5% en la suite de retencion, identica al base: no hay mejora de seguridad y el margen de rechazo es limitado.
+- Evaluacion limitada a n=200 CVE de 2022-2024 de cti-bench; no hay datos de generalizacion a otros datasets de vulnerabilidades.
+- Los canarios de retencion tienen tamanos pequenos (n=16 a n=32), por lo que la ausencia de degradacion medida tiene poca potencia estadistica.
+- La variante Rosetta se porto desde Qwen/Qwen3-4B con un salto de escala de 275x; no se documentan riesgos especificos de ese port.
+- No se documentan sesgos, cobertura de idiomas ni limitaciones de contexto del artefacto.
+- Licencia Apache 2.0 permite uso comercial, pero deben verificarse las condiciones del modelo base Amazon-FMR/Ergo.
+- Mantener `trust_remote_code=False` en transformers y vLLM al servir Ergo, segun la model card.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion externa conocida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MubitLabs/Mubit-Ergo-1.1T-CTI-RCM-SkillBanks
+- Repositorio Hugging Face: https://huggingface.co/MubitLabs/Mubit-Ergo-1.1T-CTI-RCM-SkillBanks
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo
 - Dataset de evaluacion: https://huggingface.co/datasets/AI4Sec/cti-bench
-- Modelo origen del SkillBank Rosetta: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo de origen de la variante Rosetta: https://huggingface.co/Qwen/Qwen3-4B

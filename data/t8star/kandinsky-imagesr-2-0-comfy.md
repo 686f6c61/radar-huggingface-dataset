@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-Comfy es un reempaquetado comunitario de un solo archivo del modelo de superresolución de imagen Kandinsky ImageSR 2.0, desarrollado originalmente por Kandinsky Lab. Lo publica el usuario t8star con el objetivo de facilitar su uso dentro de ComfyUI: condensa en un único `.safetensors` de 10,42 GB el DiT original, la VAE de FLUX y la configuración de inferencia, de modo que no hace falta descargar por separado ni el VAE ni un codificador de texto.
+Kandinsky-ImageSR-2.0-Comfy es un empaquetado comunitario para ComfyUI del modelo de superresolución de imagen Kandinsky-ImageSR-2.0, desarrollado originalmente por Kandinsky Lab y redistribuido por el usuario t8star. No es un fine-tune ni un modelo nuevo: agrupa en un único repositorio los pesos del DiT de Kandinsky Lab, el VAE de FLUX y la configuración de inferencia necesaria, de modo que el usuario no tenga que descargar por separado el VAE ni un text encoder.
 
-El modelo resuelve la tarea de superresolución de imagen (image-to-image) con factores de escala ×2 y ×4, partiendo de una imagen de baja resolución y generando una versión de alta resolución. Es relevante para flujos de trabajo de restauración, escalado y mejora de imágenes dentro del ecosistema ComfyUI, donde el nodo específico "Kandinsky ImageSR 2.0 Upscale" sustituye al cargador genérico de checkpoints.
+El modelo resuelve dos tareas de restauración y ampliación de imagen: restauración sin aumento de escala (×1) y superresolución ×2 y ×4. La relevancia de este empaquetado radica en su orientación práctica: incluye checkpoints en un solo archivo (BF16 de 8,10 GB con soporte ×1/×2/×4 y el original de 10,42 GB solo para ×2/×4), instrucciones de colocación de archivos en ComfyUI y referencias a versiones cuantizadas (Q8_0 en GGUF, INT8 y W4A8 con ConvRot, y FP8 vía TorchAO).
 
-No es un modelo de lenguaje ni un modelo multimodal de texto: se trata de un modelo de difusión basado en transformer (DiT) orientado exclusivamente a imagen. No hay información sobre número de parámetros, longitud de contexto ni idiomas en la documentación proporcionada.
+El repositorio ocupa 18,5 GB e incluye pesos en formato safetensors y GGUF. No se dispone de datos sobre el número de parámetros, la longitud de contexto (no aplica a un modelo de imagen) ni los idiomas soportados, ya que la model card no los documenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) con VAE de FLUX |
+| Arquitectura | DiT (Diffusion Transformer) con VAE de FLUX, según la model card |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible (el reempaquetado es sin cuantizar, "lossless") |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | MIT (DiT) y Apache-2.0 (VAE FLUX.1-schnell); empaquetado comunitario independiente |
-| Formato de pesos | safetensors (archivo único, 10,42 GB) |
+| Tipos de cuantizacion | BF16, Q8_0 (GGUF), INT8 (ConvRot), W4A8 (ConvRot), FP8 (TorchAO) |
+| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
+| Licencia | mit-and-apache-2.0 (etiqueta `license: other` en metadatos) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Kandinsky ImageSR 2.0 de Kandinsky Lab, construido sobre una arquitectura DiT (diffusion transformer) para superresolución de imagen. El reempaquetado incluye el DiT original, la VAE de FLUX.1-schnell (licencia Apache-2.0) y la configuración de inferencia en un único archivo, sin fine-tuning ni cuantización. Según la model card, los hashes de origen y los bytes de los tensores empaquetados fueron verificados contra la revisión oficial `7d5b5ed`.
+La model card indica que el paquete contiene el DiT original de Kandinsky Lab, el VAE de FLUX y la configuración de inferencia. Se trata de un modelo de difusión basado en transformer (DiT) para tareas de imagen a imagen, concretamente restauración y superresolución. El empaquetado no modifica los pesos: es una release de distribución comunitaria, no un fine-tune.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card del reempaquetado no detalla el proceso de entrenamiento del modelo original. La innovación principal del empaquetado es la integración de todos los componentes en un solo archivo para su uso directo en ComfyUI, con verificación de identidad de píxeles frente a la release original por shards.
+No se han publicado en la información disponible datos sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la propia arquitectura DiT y del uso del VAE de FLUX. El paquete sí documenta un detalle operativo relevante: en modo ×1 (restauración), con creatividad 4 se usa t=0.05.
 
 ## Capacidades
 
-- Superresolución de imagen con factores ×2 y ×4 (image-to-image).
-- Generación de salidas RGB de alta resolución a partir de imágenes de entrada.
-- Integración nativa con ComfyUI mediante el nodo "Kandinsky ImageSR 2.0 Upscale".
-- No requiere codificador de texto ni VAE separado (todo incluido en el archivo).
-- Modo `low_vram` para ejecución en GPUs de consumo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
-- No dispone de modo thinking, visión general ni audio.
+- Superresolución de imagen ×2 y ×4 sobre imágenes de entrada.
+- Restauración de imagen a escala ×1 (solo disponible en el checkpoint BF16 nuevo de 8,10 GB).
+- Integración nativa con ComfyUI mediante el nodo T8star's ComfyUI node (v1.1.0 o superior; v1.2.0 o superior para FP8).
+- Funcionamiento offline: los checkpoints BF16 de un solo archivo ya incluyen el VAE, por lo que no requieren VAE ni text encoder separados.
+- Soporte de cuantización para reducir requisitos de memoria: Q8_0, INT8, W4A8 y FP8.
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Restauración y escalado de fotografías en flujos de ComfyUI: el modelo permite duplicar o cuadruplicar la resolución de una imagen de entrada dentro de un grafo de nodos, usando el nodo específico de upscale en lugar del cargador genérico.
-- Mejora de imágenes para impresión: útil para aumentar la resolución de material gráfico antes de enviarlo a imprenta, con factores ×2 o ×4 según la necesidad.
-- Preparación de assets para pipelines de generación: escalar imágenes de referencia de baja resolución antes de usarlas como entrada en otros modelos de difusión o de edición.
-- Archivado y recuperación de material antiguo: aumentar la resolución de imágenes históricas o de baja calidad para su conservación digital.
-- Integración en flujos de trabajo de diseño gráfico: los usuarios de ComfyUI pueden encadenar el upscale con otros nodos de posprocesado dentro del mismo grafo.
-- Prototipado rápido en GPUs de consumo: con el modo `low_vram` y una RTX 4060 Ti de 16 GB se ha verificado la ejecución tanto en ×2 como en ×4, lo que permite probar el modelo en hardware asequible.
-- Verificación de reproducibilidad: al ser un empaquetado verificado con hash SHA-256, puede usarse en entornos donde se requiere trazabilidad de los pesos.
+- Restauración de fotografías antiguas o degradadas: el modo ×1 del checkpoint BF16 nuevo permite recuperar detalle sin reescalar, usando el nodo Kandinsky ImageSR 2.0 Upscale con creatividad 4 y t=0.05.
+- Ampliación de imágenes para impresión: el modo ×4 permite obtener resoluciones aptas para impresión a partir de originales de baja resolución, con un único paso de inferencia.
+- Preparación de datasets de entrenamiento: el modo ×2 permite normalizar la resolución de imágenes de entrada antes de alimentar pipelines de entrenamiento de otros modelos.
+- Flujos de trabajo en ComfyUI para artistas digitales: el paquete incluye un workflow de restauración ×1 listo para usar, lo que simplifica la integración en cadenas de postprocesado.
+- Despliegue en equipos con VRAM limitada: las versiones cuantizadas Q8_0, INT8, W4A8 y FP8 permiten ejecutar el modelo en GPUs de gama media sin descargar los 8,10 GB del BF16 completo, usando el paquete `Kandinsky-ImageSR-2.0-quant-base`.
+- Automatización de pipelines de imagen a imagen: al ser un modelo de difusión image-to-image, puede encadenarse con otros nodos de ComfyUI (por ejemplo, generación previa con un modelo de texto a imagen y posterior ampliación con este modelo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta una verificación cualitativa: en una RTX 4060 Ti de 16 GB, las salidas RGB en ×2 y ×4 fueron idénticas píxel a píxel a la release original por shards en el flujo de trabajo probado, en modo `low_vram`.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el archivo pesa 10,42 GB y se ha verificado su funcionamiento en una GPU de 16 GB en modo `low_vram`.
-- GPU recomendadas: RTX 4060 Ti 16 GB (verificada por el autor); se desconoce el comportamiento en GPUs con menos VRAM.
-- Cabe en GPU de consumo: sí, al menos en la RTX 4060 Ti 16 GB citada; no hay datos para GPUs de 8 o 12 GB.
-- Opciones de despliegue: ComfyUI con el nodo T8star ComfyUI Kandinsky ImageSR 2.0; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen de este tipo).
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, el checkpoint BF16 de un solo archivo pesa 8,10 GB y el original 10,42 GB, por lo que la inferencia en BF16 requiere al menos esa cantidad de memoria más el overhead de activaciones.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada en la model card; las versiones cuantizadas (Q8_0, INT8, W4A8, FP8) están pensadas para reducir el consumo de memoria, lo que sugiere compatibilidad con GPUs de gama media, pero no se especifican modelos concretos.
+- Opciones de despliegue: ComfyUI con el nodo T8star's ComfyUI node (v1.1.0+; v1.2.0+ para FP8 con TorchAO). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de superresolución de imagen.
+No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones detalladas de modelos comparables de superresolución basados en difusión, por lo que no es posible establecer una comparativa cuantitativa fiable.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kandinsky-ImageSR-2.0-Comfy | no disponible | no aplica | no disponible | mit-and-apache-2.0 | Hugging Face (este repo) |
+| Kandinsky-ImageSR-2.0 (original) | no disponible | no aplica | no disponible | no disponible en esta ficha | Hugging Face (kandinskylab) |
+| Alternativas de superresolución por difusión | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un reempaquetado comunitario, no una release oficial de Kandinsky Lab; el autor lo declara explícitamente como "independent community release".
-- La licencia es compuesta: MIT para el DiT y Apache-2.0 para la VAE de FLUX.1-schnell; debe revisarse el archivo LICENSE.md antes de uso comercial.
-- El modelo está diseñado exclusivamente para superresolución de imagen; no admite texto, código, razonamiento ni otras tareas.
-- No hay información sobre sesgos, riesgo de alucinación visual o comportamiento en dominios específicos.
-- El rendimiento en GPUs con menos de 16 GB de VRAM no está documentado.
-- La fecha de creación indicada (2026-11-27) es posterior a la fecha actual, lo que puede indicar un error en los metadatos; conviene verificarlo.
-- Solo se ha verificado la identidad de píxeles en un flujo de trabajo concreto y en una GPU concreta; no hay garantía de reproducibilidad en otras configuraciones.
-- Requiere instalar un nodo de terceros (T8star) y no funciona con el nodo genérico Load Checkpoint de ComfyUI.
+- Es un empaquetado comunitario, no un modelo entrenado por t8star; la calidad y el comportamiento dependen íntegramente de los pesos originales de Kandinsky Lab.
+- La licencia figura como `mit-and-apache-2.0` con etiqueta `license: other`; conviene revisar el archivo LICENSE.md del repositorio antes de un uso comercial, ya que la combinación de licencias puede imponer condiciones adicionales.
+- El checkpoint original de 10,42 GB solo soporta ×2 y ×4; la restauración ×1 requiere el checkpoint BF16 nuevo de 8,10 GB.
+- Las versiones cuantizadas no pueden ejecutarse solas: necesitan un paquete base (`Kandinsky-ImageSR-2.0-quant-base` o el BF16 completo) y el nodo T8star en la versión adecuada.
+- El nodo genérico Load Checkpoint de ComfyUI no es válido para este modelo; debe usarse Kandinsky ImageSR 2.0 Upscale.
+- No hay información sobre sesgos, riesgo de alucinación visual ni limitaciones de resolución de entrada en la documentación disponible.
+- El repositorio tiene 0 descargas y 5 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
 
 ## Enlaces
 
-- [Hugging Face: t8star/Kandinsky-ImageSR-2.0-Comfy](https://huggingface.co/t8star/Kandinsky-ImageSR-2.0-Comfy)
-- [Modelo base: kandinskylab/Kandinsky-ImageSR-2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)
-- [Pesos oficiales, revisión 7d5b5ed](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/7d5b5ed7def0b45b98f398c0b295a6b1658863db)
-- [Nodo ComfyUI: Comfyui-Kandinsky-ImageSR-2.0-T8](https://github.com/T8mars/Comfyui-Kandinsky-ImageSR-2.0-T8)
-- [Flujo de trabajo de ejemplo](https://github.com/T8mars/Comfyui-Kandinsky-ImageSR-2.0-T8/blob/main/example_workflows/Kandinsky-ImageSR-2.0-single.json)
-- [Documentación de verificación](https://github.com/T8mars/Comfyui-Kandinsky-ImageSR-2.0-T8/blob/main/docs/verification.md)
-- [Archivo de pesos](https://huggingface.co/t8star/Kandinsky-ImageSR-2.0-Comfy/resolve/main/Kandinsky-ImageSR-2.0-single.safetensors)
-- [Bilibili de T8star](https://space.bilibili.com/385085361)
-- [YouTube de T8star](https://www.youtube.com/@T8star-Aix/)
-- [Hugging Face de T8star](https://huggingface.co/t8star)
+- Repositorio en Hugging Face: https://huggingface.co/t8star/Kandinsky-ImageSR-2.0-Comfy
+- Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- Revisión concreta del modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/44f95143faaac940723baba66e82ad01e8f0cba7
+- Nodo de ComfyUI: https://github.com/T8mars/Comfyui-Kandinsky-ImageSR-2.0-T8
+- Workflow de restauración ×1: https://github.com/T8mars/Comfyui-Kandinsky-ImageSR-2.0-T8/blob/main/example_workflows/Kandinsky-ImageSR-2.0-restore-x1.json
+- Guía de instalación en inglés: https://github.com/T8mars/Comfyui-Kandinsky-ImageSR-2.0-T8/blob/main/README.md#model-folders
+- Guía de instalación en chino: https://github.com/T8mars/Comfyui-Kandinsky-ImageSR-2.0-T8/blob/main/README.zh-CN.md#模型放在哪个目录
+- Versión GGUF Q8_0: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+- Versión INT8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
+- Versión W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
+- Documentación de optimizaciones y exportación FP8: https://github.com/kandinskylab/kandinsky-image-sr/blob/908daa1a26cf942b1ecb06a0b02cab5776e39bb6/docs/optimizations.md#export-and-run

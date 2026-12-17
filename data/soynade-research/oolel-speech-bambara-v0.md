@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Oolel-Speech-Bambara-v0 es un modelo de voz a texto y traduccion directa de voz a texto para bambara y diula (manding), desarrollado por Soynade Research y publicado bajo licencia GNU AGPL-3.0. Combina un codificador acustico basado en facebook/omniASR-CTC-1B-v2 (con las 12 capas superiores y la normalizacion final ajustadas) con un adaptador de voz de unos 16,52 M de parametros y un backbone de lenguaje Qwen3-8B (a partir de soynade-research/wolof-bambara-multilingual-llm-v0) con LoRA r=64 fusionado.
+Oolel-Speech-Bambara-v0 es un modelo de voz a texto de extremo a extremo (speech LLM) para bambara, con transferencia zero-shot a diula, publicado por Soynade Research bajo licencia GNU AGPL-3.0. Combina un encoder acustico `facebook/omniASR-CTC-1B-v2` parcialmente ajustado con un backbone de lenguaje basado en Qwen3-8B (a traves de `soynade-research/wolof-bambara-multilingual-llm-v0`), lo que le permite transcribir, traducir y rechazar audio no vocal en un unico modelo.
 
-El modelo resuelve un problema practico poco cubierto: transcribir y traducir voz real de bambara y diula, incluyendo cambios de codigo bambara-frances, con ortografia estandar de Mali (ɛ, ɔ, ɲ, ŋ), supresion nativa de alucinaciones mediante la etiqueta `<NO_SPEECH>` y un modo Speech-CoT de una sola pasada que devuelve transcripcion y traduccion en etiquetas transcript y translation. Segun la model card, ocupa el puesto numero 1 en la lista publica MALIBA-AI Bambara ASR Leaderboard, con un WER de 43,93 % y un CER de 12,61 % en un conjunto de prueba ciego de 500 clips.
+El modelo resuelve tres problemas practicos poco cubiertos en lenguas mande: transcripcion con ortografia estandar de Mali (`ɛ, ɔ, ɲ, ŋ`), puntuacion y cambio de codigo bambara-frances; traduccion directa de voz a frances o ingles, incluyendo un modo Speech-CoT que genera transcripcion y traduccion en una sola pasada; y deteccion de audio no vocal con la etiqueta `<NO_SPEECH>` en lugar de alucinar texto sobre silencio, musica o ruido.
 
-Es relevante ahora porque la mayoria de los sistemas ASR multilingues tienen un rendimiento muy pobre en lenguas manding (el codificador base omniASR-CTC-1B-v2 obtiene un WER de 69,62 % en la misma prueba) y porque el modelo ofrece traduccion directa a frances e ingles sin pipeline separado de ASR mas traduccion.
+Su relevancia actual radica en que encabeza la MALIBA-AI Bambara ASR Leaderboard (puesto 1 de 55 modelos, con 43,93 % WER y 12,61 % CER en un conjunto legal fuera de dominio) y en que es uno de los pocos modelos abiertos con traduccion de voz integrada para lenguas de Africa Occidental. El repositorio ocupa 16,9 GB y el recuento de parametros no esta verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Speech-LLM: codificador acustico omniASR-CTC-1B-v2 (48 capas, capas 36-47 y layer_norm ajustadas) + SpeechAdapter (~16,52 M params) + backbone Qwen3-8B con LoRA r=64 fusionado |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado; tamano del repo 16,9 GB) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Speech LLM extremo a extremo: encoder acustico `facebook/omniASR-CTC-1B-v2` (parcialmente ajustado) + backbone de lenguaje `soynade-research/wolof-bambara-multilingual-llm-v0` (basado en `Qwen/Qwen3-8B`) |
+| Parametros totales | no disponible (recuento de parametros sin verificar; el encoder base declara 1B y el backbone deriva de Qwen3-8B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (diseno orientado a segmentos de 2-18 segundos de audio) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bm (bambara), dyu (diula), fr (frances), en (ingles) |
+| Idiomas soportados | bambara (`bm`), diula (`dyu`, zero-shot), frances (`fr`), ingles (`en`) |
 | Licencia | GNU AGPL-3.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseno de Speech-LLM en cascada interna: audio mono a 16 kHz entra en el codificador omniASR-CTC-1B-v2, donde se ajustan conjuntamente las 12 capas superiores (36 a 47) y la normalizacion final (236,1 M de parametros, fichero encoder_top12.safetensors). La salida pasa por un SpeechAdapter de aproximadamente 16,52 M de parametros (RMSNorm, dos convoluciones enmascaradas Conv1d con factor 4, reduccion a unos 12,5 Hz, SwiGLU y proyeccion a 4096 dimensiones) y llega al backbone Qwen3-8B con LoRA r=64 ya fusionado, sin dependencia externa de LoRA en inferencia y con use_cache=True.
+El modelo es un speech LLM que acopla un encoder acustico basado en `facebook/omniASR-CTC-1B-v2`, parcialmente ajustado, con un backbone de lenguaje derivado de Qwen3-8B a traves del modelo intermedio `soynade-research/wolof-bambara-multilingual-llm-v0`. El backbone fue entrenado previamente para wolof y bambara multilingue, lo que aporta cobertura de ortografia mande antes del ajuste de voz.
 
-El entrenamiento se realizo sobre soynade-research/Bambara-Speech-Translation-Data v2 (CC-BY-SA 4.0, division train disjunta por grabacion), combinado con bambara espontaneo curado, diula, noticias de radio, voz con cambio de codigo bambara-frances, anclas acusticas de Africa Occidental y de frances e ingles estandar, empalme dinamico de clips largos (6 s a 16 s) y anclas `<NO_SPEECH>`. El modelo soporta cinco modos de inferencia en un unico modelo: bm_asr, bm_fr, bm_en, bm_cot_fr y bm_cot_en. La innovacion destacada es la supresion nativa de alucinaciones: el modelo emite la etiqueta `<NO_SPEECH>` sobre silencio, musica o ruido con una precision del 96,7 % segun la model card, lo que evita heuristicas externas fragiles en transcripcion por trozos.
+El ajuste se realizo sobre el dataset `soynade-research/Bambara-Speech-Translation-Data`. La model card no detalla el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Las innovaciones tecnicas declaradas son el modo Speech-CoT (generacion conjunta de transcripcion y traduccion en una sola pasada), la supresion de alucinaciones mediante la etiqueta `<NO_SPEECH>` entrenada explicitamente, y la transferencia zero-shot a diula sin datos de ajuste dedicados. Se recomienda `repetition_penalty=1.08` en audio ruidoso o espontaneo para evitar bucles de repeticion.
 
 ## Capacidades
 
-- Reconocimiento automatico de voz (ASR) en bambara y diula con ortografia estandar de Mali (ɛ, ɔ, ɲ, ŋ) y puntuacion.
-- Traduccion directa de voz a texto: bambara/diula a bambara, a frances y a ingles en una sola pasada.
-- Modo Speech-CoT de una sola pasada que devuelve transcripcion y traduccion en etiquetas transcript y translation.
-- Manejo de cambio de codigo bambara-frances y de voz en frances o ingles de forma literal.
-- Supresion nativa de alucinaciones mediante la etiqueta `<NO_SPEECH>` en silencio, musica y ruido ambiental.
-- Inferencia con cache activada (use_cache=True) y sin LoRA externo.
-- Compatibilidad con text-generation-inference y endpoints compatibles segun las etiquetas del repositorio.
-- Capacidades de tool calling, agentes o vision: no disponibles.
+- Transcripcion de voz en bambara con ortografia estandar de Mali (`ɛ, ɔ, ɲ, ŋ`) y puntuacion.
+- Cambio de codigo bambara-frances de forma natural en la transcripcion.
+- Traduccion directa de voz a frances y a ingles, en un paso o mediante Speech-CoT.
+- Modo Speech-CoT: devuelve transcripcion y traduccion en una unica pasada con mayor precision.
+- Deteccion de audio no vocal: emite `<NO_SPEECH>` ante silencio, musica o ruido de fondo (96,7 % de acierto en un conjunto de prueba dedicado).
+- Transferencia zero-shot a diula (Costa de Marfil y Burkina Faso).
+- Soporte de audio de 16 kHz mono, idealmente en segmentos de 2 a 18 segundos.
+- No se documenta soporte de tool calling, function calling, agentes ni vision.
 
 ## Casos de uso
 
-- Subtitulado de contenido audiovisual en bambara y diula: el modelo transcribe voz espontanea y cambio de codigo con puntuacion y puede traducir directamente a frances o ingles en el mismo paso, lo que simplifica la generacion de subtitulos bilingues.
-- Transcripcion por trozos de grabaciones largas: la emision nativa de `<NO_SPEECH>` sobre musica, silencio y ruido evita texto inventado en los cortes, algo critico al segmentar programas de radio o podcasts.
-- Traduccion directa de voz para acceso a servicios publicos: un hablante de bambara o diula puede grabar una consulta y obtener la traduccion a frances o ingles sin pipeline ASR mas MT separado.
-- Curación de corpus de voz para investigacion: el modelo permite transcribir grabaciones de campo y filtrar segmentos no verbales de forma automatica, reduciendo el trabajo manual en la creacion de datasets de lenguas manding.
-- Educacion y alfabetizacion: transcripcion de clases o materiales orales en bambara con ortografia estandar de Mali, util para generar materiales escritos a partir de audio.
-- Herramientas comunitarias de accesibilidad: dictado y busqueda por voz en aplicaciones para hablantes de bambara y diula, con salida en frances o ingles cuando se requiera.
-- Analisis de medios de comunicacion en Africa Occidental: procesamiento de noticias radiofonicas con mezcla de frances y bambara para extraer transcripciones y traducciones indexables.
+- Subtitulado de contenido audiovisual en bambara: el modelo genera transcripciones puntuadas y permite filtrar los segmentos `<NO_SPEECH>` en pipelines de subtitulado por lotes, evitando subtitulos inventados en pausas o musica.
+- Traduccion de voz para medios y ONG: traduccion directa de entrevistas o comunicados hablados en bambara a frances o ingles, sin pasar por una etapa intermedia de texto.
+- Accesibilidad y servicios publicos: transcripcion de avisos, consultas o mensajes de voz para personas con discapacidad auditiva o para digitalizar comunicaciones orales en Mali.
+- Herramientas comunitarias de preservacion linguistica: recopilacion y transcripcion de corpus orales en bambara y diula para investigacion y archivo.
+- Investigacion en ASR de bajos recursos: el modelo sirve como linea base abierta y reproducible (licencia AGPL-3.0, pesos safetensors) para comparar tecnicas de ajuste en lenguas mande.
+- Traduccion de campo con cobertura de diula: atencion en contextos de Costa de Marfil y Burkina Faso mediante la transferencia zero-shot, aceptando mayor WER en audio ruidoso.
+- Procesamiento por lotes de grabaciones largas: segmentacion previa con VAD en bloques de 5 a 15 segundos y ejecucion del modelo sobre cada bloque, con `repetition_penalty=1.08` en audio espontaneo.
 
 ## Benchmarks y rendimiento
 
-Resultados en la lista publica MALIBA-AI Bambara ASR Leaderboard (MALIBA-AI/bambara-asr-benchmark, 500 clips de prueba ciega, 1,075 h de discurso constitucional maliense en registro legal formal, fuera de dominio). Normalizacion canonica de bambara sin tonos (normalize_for_asr, preservando ɛ, ɔ, ɲ, ŋ, ɓ, ɗ, ƴ). Instantanea del 12 de diciembre de 2026.
+Evaluacion ciega en la MALIBA-AI Bambara ASR Leaderboard (500 clips de estudio leidos de la Constitucion de Mali, conjunto legal formal fuera de dominio). Instantanea del 12 de diciembre de 2026:
 
-| Puesto | Modelo | Licencia | WER ↓ | CER ↓ | Combinado 70/30 ↓ | Combinado 50/50 ↓ |
-|---:|---|---|---:|---:|---:|---:|
-| 1 | soynade-research/Oolel-Speech-Bambara-v0 (Speech-CoT) | GNU AGPL-3.0 | 43,93 % | 12,61 % | 34,54 % | 28,27 % |
-| 2 | MALIBA-AI/bambara-asr-v3 | Open Source | 45,73 % | 13,45 % | 36,05 % | 29,59 % |
-| 3 | djelia/asr-v2 | Propietaria | 47,50 % | 13,56 % | 37,32 % | 30,53 % |
-| 4 | RobotsMali/soloba-ctc-0.6b-v3 | Open Source | 46,76 % | 16,02 % | 37,54 % | 31,39 % |
-| 5 | djelia/asr-v1 | Propietaria | 48,56 % | 13,00 % | 37,89 % | 30,78 % |
-| 6 | RobotsMali/soloni-114m-tdt-ctc-v3 | Open Source | 48,32 % | 14,81 % | 38,27 % | 31,57 % |
-| 24 | facebook/mms-1b-all | Open Source | 61,06 % | 14,71 % | 47,15 % | 37,88 % |
-| 26 | meta/omniASR_LLM_7B | Open Source | 62,57 % | 15,08 % | 48,32 % | 38,83 % |
-| 39 | meta/omniASR_CTC_1B_v2 (codificador base) | Open Source | 69,62 % | 21,93 % | 55,31 % | 45,77 % |
+| Puesto | Modelo | Licencia | WER ↓ | CER ↓ |
+|---:|---|---|---:|---:|
+| 1 | soynade-research/Oolel-Speech-Bambara-v0 | AGPL-3.0 | 43,93 % | 12,61 % |
+| 2 | MALIBA-AI/bambara-asr-v3 | Open Source | 45,73 % | 13,45 % |
+| 3 | djelia/asr-v2 | Propietaria | 47,50 % | 13,56 % |
+| 4 | RobotsMali/soloba-ctc-0.6b-v3 | Open Source | 46,76 % | 16,02 % |
+| 5 | djelia/asr-v1 | Propietaria | 48,56 % | 13,00 % |
+| 24 | facebook/mms-1b-all | Open Source | 61,06 % | 14,71 % |
+| 26 | meta/omniASR_LLM_7B | Open Source | 62,57 % | 15,08 % |
 
-La model card indica que el modelo ocupa el puesto 1 de 55 modelos de codigo abierto y propietarios en esa lista. No se han publicado resultados de benchmarks para los modos de traduccion bm_fr, bm_en ni Speech-CoT en la informacion disponible. La model card advierte que, en evaluaciones de escucha humana, la calidad percibida es sustancialmente mejor que lo que sugiere el WER estricto, debido a variacion ortografica y de segmentacion legitima en bambara escrito; recomienda usar CER y revision humana como medidas mas fieles.
+En un conjunto de prueba separado de audio no vocal (silencio, musica y ruido de fondo), el modelo emite correctamente `<NO_SPEECH>` en el 96,7 % de los clips. La model card advierte que el bambara escrito tiene variaciones legitimas de espaciado y ortografia (por ejemplo `b'a` frente a `bɛ a`), por lo que el WER estricto penaliza transcripciones que oyentes nativos consideran correctas; el CER y las metricas de traduccion reflejan mejor la calidad real. Hay resultados adicionales en `EVALUATION.md` para `nyana-eval`, `Kunkado`, `Bambara-Speech-Translation-Data`, diula zero-shot (`Koumankan4Dyula`), traduccion de voz (chrF++ y BLEU) y rechazo de no-voz.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. El tamano del repositorio es de 16,9 GB, lo que da una referencia del orden de magnitud para pesos en precision completa; el recuento de parametros no esta verificado y no se debe inferir de el.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles segun las etiquetas del repositorio. El wrapper de inferencia detecta y aplica automaticamente encoder_top12.safetensors. No se mencionan llama.cpp, Ollama ni vLLM.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio pesa 16,9 GB y el backbone deriva de Qwen3-8B, pero no se confirma el tamano efectivo ni las cuantizaciones soportadas.
+- GPU recomendadas: no disponibles de forma explicita; por el tamano del backbone (familia Qwen3-8B) cabria esperar GPUs de 24 GB o superiores en precision completa, pero es una inferencia no confirmada por el autor.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: libreria `transformers` con el paquete `bambara_speech_translator` (`BambaraSpeechTranslator.from_pretrained`); la model card incluye la etiqueta `text-generation-inference` y `endpoints_compatible`. No se documentan llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles.
+- Requisitos de audio: 16 kHz mono, segmentos de 2 a 18 segundos; para grabaciones largas, segmentar con VAD en bloques de 5 a 15 segundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Licencia | WER (MALIBA-AI) | CER (MALIBA-AI) | Contexto | Disponibilidad |
-|---|---|---:|---:|---|---|
-| soynade-research/Oolel-Speech-Bambara-v0 | GNU AGPL-3.0 | 43,93 % | 12,61 % | no disponible | Hugging Face |
-| MALIBA-AI/bambara-asr-v3 | Open Source | 45,73 % | 13,45 % | no disponible | Hugging Face |
-| djelia/asr-v2 | Propietaria | 47,50 % | 13,56 % | no disponible | Propietaria |
-| RobotsMali/soloba-ctc-0.6b-v3 | Open Source | 46,76 % | 16,02 % | no disponible | Hugging Face |
-| facebook/mms-1b-all | Open Source | 61,06 % | 14,71 % | no disponible | Hugging Face |
+| Modelo | Licencia | WER (leaderboard) | CER (leaderboard) | Enfoque |
+|---|---|---:|---:|---|
+| Oolel-Speech-Bambara-v0 | AGPL-3.0 | 43,93 % | 12,61 % | Speech LLM con traduccion integrada y rechazo de no-voz |
+| MALIBA-AI/bambara-asr-v3 | Open Source | 45,73 % | 13,45 % | ASR de bambara |
+| djelia/asr-v2 | Propietaria | 47,50 % | 13,56 % | ASR de bambara |
+| facebook/mms-1b-all | Open Source | 61,06 % | 14,71 % | ASR multilingue (1B) |
+| meta/omniASR_LLM_7B | Open Source | 62,57 % | 15,08 % | Speech LLM multilingue (7B) |
 
-La ventaja de Oolel-Speech-Bambara-v0 frente a los modelos de la lista es que combina el mejor WER y CER con traduccion directa de voz a frances e ingles, modo Speech-CoT y supresion nativa de alucinaciones, capacidades que los modelos comparados de la lista no documentan. Su principal desventaja relativa es la licencia AGPL-3.0, mas restrictiva para uso comercial cerrado que las licencias abiertas de MALIBA-AI o RobotsMali.
+Frente a los modelos puramente ASR de la comparativa, Oolel-Speech-Bambara-v0 anade traduccion directa de voz, Speech-CoT y deteccion de no-voz, a costa de una licencia AGPL-3.0 mas restrictiva que las alternativas open source. Los parametros y la longitud de contexto de los modelos comparados no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia GNU AGPL-3.0: impone obligaciones de copyleft y de puesta a disposicion del codigo fuente en servicios en red; puede ser incompatible con despliegues comerciales propietarios sin revision legal.
-- El modelo esta disenado para investigacion abierta, educacion, accesibilidad, subtitulado y herramientas comunitarias de voz. La model card desaconseja explicitamente su uso en flujos criticos de seguridad, medicos, legales, financieros o de emergencia sin revision humana cualificada.
-- Riesgo de alucinacion: aunque la supresion con `<NO_SPEECH>` alcanza un 96,7 % de precision segun la model card, el 3,3 % restante implica falsos positivos y falsos negativos en audio no verbal.
-- El WER absoluto sigue siendo alto (43,93 %) en registro legal formal fuera de dominio; el rendimiento en otros dominios y registros no esta cuantificado en la informacion disponible.
-- La evaluacion principal es en un unico conjunto de prueba de 1,075 h de discurso constitucional; no hay datos publicados de generalizacion a otros dominios, acentos o paises.
-- El modelo base de lenguaje es Qwen3-8B, por lo que hereda los sesgos y limitaciones de ese backbone, no documentados en la model card.
-- La ortografia y segmentacion del bambara escrito presentan variacion legitima, lo que penaliza las metricas automaticas de WER y complica la comparacion directa con otros sistemas.
-- No se han publicado datos de contexto maximo, cuantizaciones soportadas ni requisitos de hardware, lo que limita la planificacion de despliegues en produccion.
+- Sesgos conocidos: no documentados de forma explicita; el entrenamiento se centra en bambara de Mali, con cobertura de diula solo zero-shot.
+- Riesgo de alucinacion: mitigado con la etiqueta `<NO_SPEECH>` (96,7 % de acierto en el conjunto de no-voz), pero en audio ruidoso o espontaneo pueden aparecer bucles de repeticion; se recomienda `repetition_penalty=1.08`.
+- Limitaciones de contexto e idioma: disenado para segmentos de hasta unos 18 segundos; el audio largo debe segmentarse con VAD. El WER en diula es alto en clips ruidosos y con convenciones ortograficas regionales de Costa de Marfil y Burkina Faso; hay datos dedicados de diula previstos para versiones futuras.
+- Restricciones de licencia: GNU AGPL-3.0, con obligaciones de copyleft que afectan al uso comercial y a la distribucion de servicios derivados. Los componentes base (Qwen3-8B y omniASR-CTC-1B-v2) son Apache 2.0 y la atribucion se conserva en `NOTICE`.
+- Caveats para produccion: no usar en entornos medicos, legales, financieros o de emergencia sin revision humana. El WER estricto penaliza variaciones ortograficas legitimas del bambara; evaluar con CER y metricas de traduccion.
+- El recuento de parametros del repositorio no esta verificado; no inferir tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/soynade-research/Oolel-Speech-Bambara-v0
-- Dataset de entrenamiento: https://huggingface.co/datasets/soynade-research/Bambara-Speech-Translation-Data
-- Lista MALIBA-AI Bambara ASR Leaderboard: https://huggingface.co/spaces/MALIBA-AI/bambara-asr-leaderboard
 - Modelo base de lenguaje: https://huggingface.co/soynade-research/wolof-bambara-multilingual-llm-v0
-- Codificador base: https://huggingface.co/facebook/omniASR-CTC-1B-v2
+- Encoder acustico: https://huggingface.co/facebook/omniASR-CTC-1B-v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/soynade-research/Bambara-Speech-Translation-Data
+- MALIBA-AI Bambara ASR Leaderboard: https://huggingface.co/spaces/MALIBA-AI/bambara-asr-leaderboard
+- Blog de lanzamiento: https://soynade.ai/research/oolel-bambara-speech-and-multilingual-llm
+- Informe completo de benchmarks: EVALUATION.md (en el repositorio del modelo)
+- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.en.html

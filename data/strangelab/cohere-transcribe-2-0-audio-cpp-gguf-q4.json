@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4",
   "created_at": "2026-12-13T16:09:17.000Z",
-  "updated_at": "2026-12-16T08:25:50.000Z",
+  "updated_at": "2026-12-17T03:28:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -29,6 +29,7 @@
   "tags": [
     "gguf",
     "audio.cpp",
+    "home-assistant",
     "cohere-transcribe",
     "speech-recognition",
     "transcription",
@@ -56,7 +57,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1920,
+  "downloads_30d": 3705,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

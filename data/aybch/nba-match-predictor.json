@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "aybch/nba-match-predictor",
+  "slug": "aybch-nba-match-predictor",
+  "author": "aybch",
+  "url": "https://huggingface.co/aybch/nba-match-predictor",
+  "created_at": "2026-12-17T17:04:47.000Z",
+  "updated_at": "2026-12-17T17:04:51.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "scikit-learn",
+  "languages": [],
+  "tags": [
+    "scikit-learn",
+    "joblib",
+    "tabular-classification",
+    "sports-analytics",
+    "nba",
+    "basketball",
+    "elo",
+    "xgboost",
+    "probability-calibration",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2017,
+  "storage_human": "2017 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "NBA Match Win Probability Prediction",
+      "dataset": "NBA Official Completed Games (2025-26 & 2026-27 Seasons, 30 Franchises)",
+      "metric": "Temporal CV Accuracy",
+      "value": 0.6603
+    },
+    {
+      "task": "NBA Match Win Probability Prediction",
+      "dataset": "NBA Official Completed Games (2025-26 & 2026-27 Seasons, 30 Franchises)",
+      "metric": "Temporal CV ROC-AUC",
+      "value": 0.7097
+    },
+    {
+      "task": "NBA Match Win Probability Prediction",
+      "dataset": "NBA Official Completed Games (2025-26 & 2026-27 Seasons, 30 Franchises)",
+      "metric": "Temporal CV Log-Loss",
+      "value": 0.6299
+    },
+    {
+      "task": "NBA Match Win Probability Prediction",
+      "dataset": "NBA Official Completed Games (2025-26 & 2026-27 Seasons, 30 Franchises)",
+      "metric": "Temporal CV Brier Score",
+      "value": 0.2183
+    }
+  ],
+  "sources": []
+}

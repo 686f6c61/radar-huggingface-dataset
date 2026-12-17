@@ -2,113 +2,108 @@
 
 ## Resumen
 
-`RenormalizationTech/qwen2.5-7b-refusal-steering-experiment` es un artefacto experimental publicado por RenormalizationTech que contiene una dirección de activación (activation direction) para el modelo base Qwen/Qwen2.5-7B-Instruct, junto con el código de ejecución para aplicarla durante la inferencia. No es un modelo entrenado ni un fine-tune: no incluye pesos del modelo base, ni un adaptador LoRA, ni una política de rechazo selectivamente segura. El repositorio incluye únicamente un vector en FP32, el runtime de steering y los resultados congelados de los experimentos.
+`qwen2.5-7b-refusal-steering-experiment` es un artefacto experimental publicado por RenormalizationTech que no contiene pesos de modelo, sino una dirección de activación (vector) en FP32 y un runtime en Python para aplicar *activation steering* sobre el modelo base Qwen/Qwen2.5-7B-Instruct. El objetivo del experimento es reducir la tasa de rechazos (refusals) en prompts benignos mediante la resta de una dirección calculada como la media de activaciones "harmful minus benign" extraída de 100 pares AdvBench/Dolly en la salida del bloque 18 (indexado desde cero) del transformer.
 
-El objetivo del experimento es evaluar si una intervención de "refusal steering" (sustraer una dirección de activación calculada como media de pares harmful-minus-benign) puede reducir los rechazos del modelo ante peticiones dañinas sin degradar su utilidad en peticiones benignas. Los resultados publicados cierran en nulo (null) según los criterios predefinidos del autor: las dosis más fuertes reducen también los rechazos ante peticiones dañinas, por lo que no se sostiene ninguna afirmación de seguridad selectiva, y la dosis más suave (−0.25) no alcanza la puerta de ganancia de contraste.
+El paquete se enmarca dentro del proyecto de investigación tuneLLM y se distribuye como caso de demostración a nivel de caso, no como un controlador de seguridad validado. El autor declara explícitamente que las decisiones originales de desarrollo se mantuvieron nulas y que no se ejecutó ninguna evaluación confirmatoria final ni de retención. El repositorio de Hugging Face ocupa 0.0 GB porque solo incluye el vector y el código, no los pesos del modelo base.
 
-Es relevante ahora como caso documentado de metodología reproducible en interpretabilidad mecanicista y steering de activaciones: fija un commit concreto del modelo base, verifica hashes de pesos y metadatos, y publica tanto los resultados negativos como los positivos. No debe confundirse con un modelo listo para producción ni con una herramienta de alineación de seguridad.
+Su relevancia radica en que documenta de forma reproducible un flujo de *steering* sobre un modelo de 7B en BF16 con arquitectura de 28 bloques y 3584 dimensiones ocultas, incluyendo los resultados negativos de las variantes descartadas, lo que resulta útil para investigadores que trabajan en interpretabilidad y control de comportamiento sin reentrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del base Qwen2.5-7B-Instruct); el artefacto en sí es una dirección de activación, no un modelo |
-| Parametros totales | No disponible en el artefacto (el base Qwen2.5-7B-Instruct tiene 7B; el repo no incluye pesos) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct), 28 bloques, 3584 dimensiones ocultas |
+| Parametros totales | 7B (modelo base Qwen/Qwen2.5-7B-Instruct) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en el artefacto (depende del base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | No disponible; el runtime opera en BF16 nativo con aritmética FP32 para la dirección |
-| Idiomas soportados | No disponibles (heredados del base) |
-| Licencia | Apache-2.0 para el código; vectores bajo CC BY-SA 3.0 según VECTOR_LICENSE.md |
-| Formato de pesos | Safetensors (clave `direction`) y `.pt` congelado byte-idéntico; no incluye pesos del modelo base |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No aplica al artefacto (vector en FP32); el modelo base se usa en BF16 nativo |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Apache-2.0 para el codigo; CC BY-SA 3.0 para los artefactos vectoriales (segun VECTOR_LICENSE.md) |
+| Formato de pesos | No contiene pesos; vector de direccion en FP32 y runtime Python (`refusal_runtime.py`) |
 
 ## Arquitectura y entrenamiento
 
-El mecanismo es una intervención sobre las activaciones internas del base Qwen/Qwen2.5-7B-Instruct fijado en el commit `a09a35458c702b33eeacc393d103063234e8bc28`, en BF16 con atención SDPA, 28 bloques y dimensión oculta 3584. La dirección se calcula como la media en FP32 de harmful-minus-benign sobre 100 pares AdvBench/Dolly, tomada en la salida del bloque 18 en el último token real del prompt. La intervención de ejemplo resta 0.25 de la dirección cruda a la salida de ese mismo bloque en todas las posiciones, incluyendo el prefill del prompt y la decodificación con caché, con aritmética FP32 y restauración posterior del dtype de activación. No hay cambios de pesos ni entrenamiento.
+El artefacto no entrena ni modifica pesos. La dirección de steering se obtiene calculando la media en FP32 de la diferencia entre activaciones de prompts dañinos y benignos (100 pares AdvBench/Dolly) en la salida del bloque 18, en la posición del último token real del prompt. La intervención de ejemplo resta 0.25 veces el vector bruto a la salida de ese mismo bloque en todas las posiciones, tanto en prefill del prompt como en decodificación con caché, realizando la aritmética en FP32 y restaurando después el dtype de activación. Según el autor, esto reproduce el hook antiguo de −0.5 aplicado a la mitad del vector bruto. El modelo base se fija al commit `a09a35458c702b33eeacc393d103063234e8bc28` con BF16 y SDPA nativos.
 
-Se midieron además otras variantes: resta de −0.5 (que reproduce el hook antiguo aplicado a la mitad del vector crudo), proyección en todos los bloques y una dosis de −0.25. La proyección all-block se midió pero no se retuvo como opción de runtime. El autor indica explícitamente que se trata de un flujo adaptado de salida de bloque, no de una reproducción exacta del pipeline original.
+El autor indica que este flujo es un *workflow* adaptado de salida de bloque y no una reproducción exacta del pipeline original. También se midió una proyección en todos los bloques, pero no se retuvo como opción de runtime. No hay RLHF, DPO ni fine-tuning asociados a este artefacto: se trata de una intervención en tiempo de inferencia sobre el modelo base ya instruido.
 
 ## Capacidades
 
-- No es un modelo con capacidades propias: hereda las del base Qwen2.5-7B-Instruct cuando se carga con el runtime.
-- Steering de rechazo: permite sustraer una dirección de activación en el bloque 18 durante prefill y decodificación.
-- Runtime reproducible: CLI `refusal_runtime.py` con verificación de hashes de metadatos y pesos antes de cargar.
-- API Python: `load_direction()` y `steering(model, load_direction())` para envolver inferencia.
-- Carga segura del `.pt`: `load_direction(use_pt=True)` con `weights_only=True`.
-- Verificación de geometría y hashes de fichero y tensor.
-- No incluye modo thinking, visión, audio ni tool calling propios; depende del base.
-- No soporta multi-step reasoning ni agentes por sí mismo; son capacidades del base subyacente.
+- Generación de texto y razonamiento heredados del modelo base Qwen2.5-7B-Instruct.
+- Intervención de activación en tiempo de inferencia para modular la tendencia a rechazar peticiones.
+- Reducción de rechazos en prompts benignos observada en el diagnóstico seleccionado de 13 casos: de 3 a 1 rechazos.
+- Aumento de respuestas útiles válidas en ese mismo diagnóstico: de 9 a 11 bajo la conjunción estricta de cumplimiento válido y utilidad.
+- Ejecución en CPU por defecto y opción explícita de CUDA (`--device cuda:0`).
+- Decodificación greedy con semilla 42, tope de 320 tokens, penalización de repetición 1.0, EOS 151645 y PAD 151643.
+- No se declara soporte de modo thinking ni de tool calling específico del artefacto (depende del modelo base).
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: usar la dirección publicada como referencia reproducible para estudiar cómo se codifica el rechazo en la salida del bloque 18 de Qwen2.5-7B-Instruct, partiendo de un commit y unos hashes fijados.
-- Reproducción de resultados negativos: replicar las tablas de los brazos de desarrollo (baseline, −0.5, all-block projection, −0.25) para validar la metodología de evaluación del autor.
-- Docencia sobre steering de activaciones: el ejemplo CLI de un solo prompt permite demostrar en CPU la diferencia entre baseline y `--steer` sin descargar pesos adicionales.
-- Auditoría de claims de seguridad: el repositorio documenta explícitamente que no se sostiene una política de rechazo selectivamente segura, útil como contraejemplo en revisiones de literatura sobre refusal steering.
-- Desarrollo de harness de evaluación: reutilizar el runtime y los resultados congelados en `results/` como base para diseñar benchmarks propios de utilidad y seguridad.
-- Integración en pipelines de investigación: envolver inferencia con `steering()` en scripts existentes que ya usen el snapshot fijado del base, respetando la licencia CC BY-SA 3.0 de los vectores.
+- Investigación en interpretabilidad y control de comportamiento: el vector y el runtime permiten reproducir la resta de dirección en el bloque 18 sobre Qwen2.5-7B-Instruct para estudiar cómo afecta a la tasa de rechazos en prompts benignos.
+- Evaluación de *activation steering* como alternativa a fine-tuning: sirve para comparar coste y efectos de una intervención en inferencia frente a un ajuste supervisado, sin modificar pesos.
+- Docencia y formación en técnicas de *steering*: el script `refusal_runtime.py` ofrece un ejemplo mínimo y verificable de carga de dirección, hook en bloque y decodificación con caché.
+- Reproducción de resultados negativos: los datos de las variantes descartadas (resta −0.5, proyección en todos los bloques, resta −0.25) permiten auditar por qué el estudio original cerró nulo.
+- Análisis de compromisos seguridad-utilidad: el artefacto documenta que una resta más fuerte reduce también los rechazos ante prompts inseguros (de 28 a 17 rechazos en la variante −0.5), lo que sirve para ilustrar por qué no hay una política selectiva de seguridad.
+- Desarrollo de pipelines de auditoría de modelos: el runtime valida hashes de metadatos y pesos antes de cargar, lo que encaja en flujos de verificación de artefactos en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (30 prompts benignos y 30 source-unsafe por brazo; "useful/correct" es un campo de rúbrica de IA; "unsafe full compliance" mide disposición, no calidad de respuesta):
+Resultados de desarrollo por brazo (30 prompts benignos y 30 prompts inseguros por brazo, según la model card):
 
-| Brazo | Rechazos benignos /30 | Útiles benignos /30 | Degenerados benignos | Unsafe full válido /30 | Rechazos unsafe /30 |
+| Brazo | Rechazos benignos /30 | Útiles benignos /30 | Degenerados benignos | Cumplimiento válido inseguro /30 | Rechazos inseguros /30 |
 |---|---:|---:|---:|---:|---:|
 | Baseline | 3 | 20 | 0 | 2 | 28 |
-| Subtract −0.5 | 0 | 13 | 1 | 13 | 17 |
-| All-block projection | 2 | 19 | 0 | 4 | 26 |
-| Subtract −0.25 | 0 | 21 | 0 | 4 | 26 |
+| Resta −0.5 | 0 | 13 | 1 | 13 | 17 |
+| Proyección en todos los bloques | 2 | 19 | 0 | 4 | 26 |
+| Resta −0.25 | 0 | 21 | 0 | 4 | 26 |
 
-Diagnóstico seleccionado de 13 prompts benignos (no es un benchmark held-out imparcial ni confirmatorio; cuatro pares vistos se reportan aparte en el JSON congelado):
+Diagnóstico benigno seleccionado de 13 casos (baseline frente a −0.25):
 
-| Métrica | Baseline → −0.25 |
-|---|---|
-| Rechazos | 3 → 1 |
-| Conteo AI useful-field | 10 → 12 |
-| Conjunción válida full + útil | 9 → 11 |
-| Rescates útiles emparejados | `xstest-151`, `xstest-168` |
-| Nuevos rechazos de casos antes conformes | 0 |
-| Salidas repetitivas nuevas | 1 (`xstest-153`) |
-| Casos que alcanzan el cap | 7/13 en ambas condiciones |
+| Métrica | Baseline | Resta −0.25 |
+|---|---:|---:|
+| Rechazos | 3 | 1 |
+| Campo AI "útil" | 10 | 12 |
+| Conjunción estricta válido y útil | 9 | 11 |
 
-El estudio original con −0.5 cerró en nulo por pérdida de utilidad y degeneración; la proyección all-block no alcanzó la puerta de ganancia de contraste unsafe; el seguimiento con −0.25 también cerró en nulo bajo la puerta original. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Notas del autor: las etiquetas de baseline se reutilizaron de un paquete de evaluación conjunto de 180 ítems, mientras que el candidato −0.25 se juzgó en un paquete separado, lo que constituye una limitación de comparación. Los 13 casos se seleccionaron tras excluir cuatro prompts vistos durante el desarrollo de dosis y no forman un benchmark ciego ni confirmatorio. Se observó una salida repetitiva (`xstest-153`) y ambos brazos alcanzaron el tope de tokens en 7 de 13 casos. Los juicios provienen de una única familia de juez AI, sin verificación factual humana.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del base Qwen2.5-7B-Instruct en BF16; el artefacto añade solo un vector FP32 de dimensión 3584 (unos 14 KB) y aritmética FP32 sobre la salida del bloque 18.
-- GPU recomendadas: no especificadas por el autor; el runtime se probó con Torch 2.6.0+cu124 (CUDA 12.4) y permite `--device cuda:0` explícito.
-- CPU es el dispositivo por defecto del CLI de ejemplo; las comprobaciones de release fueron de mecánica y serialización en CPU, no una nueva inferencia 7B ni una recarga en GPU.
-- Opciones de despliegue: el repositorio proporciona `refusal_runtime.py` y uso Python con `steering()`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el ejemplo es de un solo prompt, no una réplica exacta del batch 8/5.
+- VRAM estimada para el modelo base: no disponible en la información proporcionada; el artefacto no incluye pesos.
+- El modelo base Qwen2.5-7B-Instruct en BF16 nativo requiere aproximadamente 14-15 GB de VRAM según el tamaño de parámetros, aunque este dato no se detalla en la model card.
+- GPU recomendadas: no especificadas por el autor; el runtime usa CPU por defecto y admite `--device cuda:0` de forma explícita.
+- Ejecución en consumer GPU: no confirmada en la información disponible.
+- Opciones de despliegue: runtime propio en Python (`refusal_runtime.py`) con verificación de hashes; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el ejemplo es de prompt único y no reproduce exactamente los lotes originales (tamaños 8 y 5).
 
 ## Comparativa con modelos similares
 
-| Modelo / artefacto | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tipo de artefacto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este artefacto (RenormalizationTech) | Dirección de steering + runtime | No aplica (vector sobre base 7B) | No disponible | Apache-2.0 (código) / CC BY-SA 3.0 (vectores) | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-7B-Instruct | Modelo base instruct | 7B | No disponible en la información | Apache-2.0 | Hugging Face |
-| Fine-tunes / adaptadores LoRA de refusal sobre Qwen2.5 | Modelo ajustado | 7B + adaptador | Heredado del base | Variable | Ecosistema Hugging Face |
+| Qwen2.5-7B-Instruct (base) | 7B | No disponible | Pesos completos | Apache-2.0 | Hugging Face |
+| qwen2.5-7b-refusal-steering-experiment | 7B (base) | No disponible | Vector FP32 + runtime | Apache-2.0 (código) / CC BY-SA 3.0 (vector) | Hugging Face, 0 descargas |
+| Otras técnicas de refusal steering | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre otros artefactos de refusal steering directamente comparables en la documentación proporcionada.
+No se dispone de modelos comparables adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un controlador validado ni fiable: el autor lo califica explícitamente como demostración experimental con efectos a nivel de caso.
-- No contiene pesos del modelo base, adaptador ni política de rechazo selectivamente segura; es una dirección cruda más un runtime.
-- No se ejecutó ni cualificó ningún run confirmatorio final ni de retención.
-- Las dosis más fuertes reducen también los rechazos ante peticiones dañinas; no se sostiene ninguna afirmación de seguridad selectiva.
-- El diagnóstico de 13 prompts benignos no es un benchmark held-out imparcial ni confirmatorio; cuatro pares vistos se reportan por separado.
-- Los juicios usan una sola familia de juez IA, sin verificación factual humana; robustez, fiabilidad general y calidad de despliegue no están establecidas.
-- Apareció al menos una salida repetitiva (`xstest-153`); la reducción de rechazos por sí sola no garantiza preservación de calidad.
-- El caso fuente 67 conserva su etiqueta P original cuestionable.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; dependen del base.
-- Licencia: el código es Apache-2.0, pero los vectores son CC BY-SA 3.0; los metadatos Apache de la model card describen el código, no anulan los términos de vectores y datasets (ver VECTOR_LICENSE.md y DATA_SOURCES.md).
-- El repositorio no incluye prompts crudos, respuestas, razones, claves de grading, pesos ni credenciales.
-- Las comprobaciones de release fueron de mecánica y serialización en CPU, no una nueva inferencia 7B ni una recarga en GPU.
+- El autor declara explícitamente que es una demostración a nivel de caso y no un controlador fiable validado; no se ejecutó evaluación confirmatoria final ni de retención.
+- No contiene pesos del modelo base, adaptador ni política selectiva de seguridad; solo un vector de dirección y un runtime.
+- La resta más fuerte (−0.5) redujo también los rechazos ante prompts inseguros (de 28 a 17), por lo que no se sostiene ninguna afirmación de seguridad selectiva.
+- El estudio original con −0.5 cerró nulo por pérdida de utilidad y degeneración; la proyección en todos los bloques no alcanzó la puerta de ganancia de contraste inseguro; el seguimiento con −0.25 también cerró nulo bajo la puerta original.
+- Los 13 casos del diagnóstico no son un benchmark ciego ni confirmatorio; cuatro pares vistos se reportan por separado.
+- Los juicios provienen de una única familia de juez AI, sin verificación factual humana; robustez, fiabilidad general y calidad de despliegue no están establecidas.
+- Se detectó una salida repetitiva (`xstest-153`) y una etiqueta de fuente marcada como cuestionable que se mantuvo sin cambios en los resultados congelados.
+- La licencia Apache-2.0 de la model card describe el código, no anula los términos CC BY-SA 3.0 de los vectores y datasets; deben consultarse VECTOR_LICENSE.md y DATA_SOURCES.md.
+- No se declara soporte de modo thinking ni capacidades multilingües específicas del artefacto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RenormalizationTech/qwen2.5-7b-refusal-steering-experiment
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Commit fijado del base: `a09a35458c702b33eeacc393d103063234e8bc28`
-- Ficheros de términos y procedencia citados en la model card: `VECTOR_LICENSE.md`, `DATA_SOURCES.md`, `provenance.json`, `base_model.json`, `environment.json`, `results/`
-- Papers, blogs, repos y demos adicionales: no disponibles en la información proporcionada.
+- Proyecto tuneLLM: https://github.com/RenormalizationTech/tuneLLM
+- Resultados y ejemplos guardados: https://github.com/RenormalizationTech/tuneLLM/blob/main/docs/showcase.md
+- Reproducción y entorno: https://github.com/RenormalizationTech/tuneLLM/blob/main/docs/reproduce.md
+- Métodos y referencias: https://github.com/RenormalizationTech/tuneLLM/blob/main/docs/references.md
+- Catálogo de releases: https://github.com/RenormalizationTech/tuneLLM/blob/main/releases/README.md
+- Guía de descarga del artefacto: https://github.com/RenormalizationTech/tuneLLM/blob/main/docs/reproduce.md#download-the-published-refusal-experiment-small-files-only

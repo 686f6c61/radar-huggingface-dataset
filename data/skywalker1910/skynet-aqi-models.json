@@ -154,16 +154,5 @@
       "value": 0.0362
     }
   ],
-  "sources": [
-    {
-      "title": "Skywalker1910/skynet-aqi-models · Hugging Face",
-      "url": "https://huggingface.co/Skywalker1910/skynet-aqi-models",
-      "snippet": "current Air-quality (AQI) forecasting models from the skynet project: gradient-boosted trees predicting EPA Air Quality Index at a monitoring station, [1, 6, 24] hours ahead."
-    },
-    {
-      "title": "README.md · Skywalker1910/skynet-aqi-models at main",
-      "url": "https://huggingface.co/Skywalker1910/skynet-aqi-models/blob/main/README.md",
-      "snippet": "current Air-quality (AQI) forecasting models from the skynet project: gradient-boosted trees predicting EPA Air Quality Index at a monitoring station, [1, 6, 24] hours ahead."
-    }
-  ]
+  "sources": []
 }

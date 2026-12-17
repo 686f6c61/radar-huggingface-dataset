@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "strangelab/Qwen-Image-Edit-Text-Encoder-ComfyUI-GGUF",
+  "slug": "strangelab-qwen-image-edit-text-encoder-comfyui-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Qwen-Image-Edit-Text-Encoder-ComfyUI-GGUF",
+  "created_at": "2026-12-17T14:19:34.000Z",
+  "updated_at": "2026-12-17T14:22:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "comfyui",
+    "comfyui-gguf",
+    "qwen-image-edit",
+    "qwen-image",
+    "qwen2-5-vl",
+    "image-editing",
+    "text-encoder",
+    "mmproj",
+    "image-to-image",
+    "en",
+    "base_model:Qwen/Qwen2.5-VL-7B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-VL-7B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7070619136,
+  "parameters_human": "7.07B",
+  "storage_bytes": 5089122656,
+  "storage_human": "5.1 GB",
+  "context_length": 128000,
+  "base_model": "Qwen/Qwen2.5-VL-7B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Kodak 01 and 07, four edit conditions vs ggml-org Q4_K_M plus Q8_0. ComfyUI 0.49.0 on Apple M4 CPU. Conditioning agreement only.",
+      "metric": "Original Q4_K_M and Q8 projector, bytes",
+      "value": 5536191744
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 01 and 07, four edit conditions vs ggml-org Q4_K_M plus Q8_0. ComfyUI 0.49.0 on Apple M4 CPU. Conditioning agreement only.",
+      "metric": "Compact Q4_K_M and Q8 projector, bytes",
+      "value": 5089122656
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 01 and 07, four edit conditions vs ggml-org Q4_K_M plus Q8_0. ComfyUI 0.49.0 on Apple M4 CPU. Conditioning agreement only.",
+      "metric": "Combined download reduction, bytes",
+      "value": 447069088
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 01 and 07, four edit conditions vs ggml-org Q4_K_M plus Q8_0. ComfyUI 0.49.0 on Apple M4 CPU. Conditioning agreement only.",
+      "metric": "Compact encoder, bytes",
+      "value": 4236002944
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 01 and 07, four edit conditions vs ggml-org Q4_K_M plus Q8_0. ComfyUI 0.49.0 on Apple M4 CPU. Conditioning agreement only.",
+      "metric": "Q8 projector, bytes",
+      "value": 853119712
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 01 and 07, four edit conditions vs ggml-org Q4_K_M plus Q8_0. ComfyUI 0.49.0 on Apple M4 CPU. Conditioning agreement only.",
+      "metric": "Unchanged encoder tensors, count",
+      "value": 338
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 01 and 07, four edit conditions vs ggml-org Q4_K_M plus Q8_0. ComfyUI 0.49.0 on Apple M4 CPU. Conditioning agreement only.",
+      "metric": "Paired edit inputs, count",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 01 and 07, four edit conditions vs ggml-org Q4_K_M plus Q8_0. ComfyUI 0.49.0 on Apple M4 CPU. Conditioning agreement only.",
+      "metric": "Exact conditioning matches to stock, count",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "Kodak 01 and 07, four edit conditions vs ggml-org Q4_K_M plus Q8_0. ComfyUI 0.49.0 on Apple M4 CPU. Conditioning agreement only.",
+      "metric": "Float32 values compared, count",
+      "value": 7831040
+    }
+  ],
+  "sources": []
+}

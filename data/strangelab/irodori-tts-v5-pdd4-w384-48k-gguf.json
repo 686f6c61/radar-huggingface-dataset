@@ -1,0 +1,138 @@
+{
+  "schema": 2,
+  "id": "strangelab/Irodori-TTS-v5-PDD4-w384-48k-GGUF",
+  "slug": "strangelab-irodori-tts-v5-pdd4-w384-48k-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Irodori-TTS-v5-PDD4-w384-48k-GGUF",
+  "created_at": "2026-12-17T19:36:37.000Z",
+  "updated_at": "2026-12-17T19:38:30.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "speech.cpp",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "speech.cpp",
+    "gguf",
+    "irodori-cpu",
+    "irodori-tts",
+    "japanese",
+    "text-to-speech",
+    "apple-silicon",
+    "ja",
+    "base_model:dena-ai/Irodori-TTS-v5-Small-PDD-4step",
+    "base_model:quantized:dena-ai/Irodori-TTS-v5-Small-PDD-4step",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1220565460,
+  "parameters_human": "1.22B",
+  "storage_bytes": 2299854464,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "dena-ai/Irodori-TTS-v5-Small-PDD-4step, sakasegawa/Irodori-TTS-v5-Small-PDD-4step-GGUF, dena-ai/Semantic-DACVAE-Japanese-32dim-Distilled-Decoder",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "speech.cpp 0.19.0 Q4_K Metal · Source bytes",
+      "value": 1215863200
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "speech.cpp 0.19.0 Q4_K Metal · Compact bytes",
+      "value": 877980224
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "speech.cpp 0.19.0 Q4_K Metal · Bytes saved",
+      "value": 337882976
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "speech.cpp 0.19.0 Q4_K Metal · Download reduction (%)",
+      "value": 27.79
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "speech.cpp 0.19.0 Q4_K Metal · Byte-identical WAV files out of six",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "speech.cpp 0.19.0 Q4_K Metal · Original median process seconds",
+      "value": 0.6281
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "speech.cpp 0.19.0 Q4_K Metal · Compact median process seconds",
+      "value": 0.5481
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "irodori-cpu 0.2.0 Q8_0 int8 · Source bytes",
+      "value": 1759757216
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "irodori-cpu 0.2.0 Q8_0 int8 · Compact bytes",
+      "value": 1421874240
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "irodori-cpu 0.2.0 Q8_0 int8 · Bytes saved",
+      "value": 337882976
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "irodori-cpu 0.2.0 Q8_0 int8 · Download reduction (%)",
+      "value": 19.2
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "irodori-cpu 0.2.0 Q8_0 int8 · Byte-identical WAV files out of six",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "irodori-cpu 0.2.0 Q8_0 int8 · Original median process seconds",
+      "value": 0.3767
+    },
+    {
+      "task": null,
+      "dataset": "Five short Japanese lines at six settings per app, Apple M4, matched PDD4 w384-48k decoder, one run per setting",
+      "metric": "irodori-cpu 0.2.0 Q8_0 int8 · Compact median process seconds",
+      "value": 0.3344
+    }
+  ],
+  "sources": []
+}

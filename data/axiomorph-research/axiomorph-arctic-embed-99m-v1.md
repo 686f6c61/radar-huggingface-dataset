@@ -2,64 +2,58 @@
 
 ## Resumen
 
-Axiomorph-Arctic-Embed-99M-v1 es un modelo compacto de embeddings densos de texto en inglés, con 98,56 millones de parámetros, desarrollado por axiomorph-research como derivado del modelo Snowflake/snowflake-arctic-embed-m-v1.5. Su propósito es generar representaciones vectoriales de 768 dimensiones para tareas de similitud semántica, recuperación de información y clasificación, manteniendo compatibilidad total con las librerías estándar BertModel y sentence-transformers sin kernels personalizados ni envoltorios dispersos.
+Axiomorph-Arctic-Embed-99M-v1 es un modelo de embeddings densos de texto en ingles desarrollado por axiomorph-research, derivado mediante adaptacion del modelo Snowflake/snowflake-arctic-embed-m-v1.5. Con aproximadamente 98,56 millones de parametros, se posiciona como una alternativa compacta (por debajo de los 100M) para tareas de recuperacion de informacion, similitud semantica y clasificacion de texto.
 
-El modelo se presenta como una alternativa sub-100M que reduce el tamaño respecto a su modelo base (108,89M parámetros) con una pérdida mínima de rendimiento en el benchmark MTEB(eng, v2), donde obtiene una media de tarea de 60,99 frente a 61,29 del upstream. Está pensado para despliegues donde el coste computacional y la huella de memoria importan, como búsqueda semántica a gran escala o sistemas de recuperación aumentada por generación (RAG) en producción.
+El modelo mantiene representaciones de salida de 768 dimensiones y compatibilidad completa con BertModel y sentence-transformers sin necesidad de codigo personalizado (trust_remote_code=False). Su relevancia radica en ofrecer un equilibrio entre rendimiento y eficiencia: en la evaluacion oficial MTEB(eng, v2) con 41 tareas obtiene una media de tarea de 60,99, muy cercana al modelo base de 108,89M de parametros (61,29), con una reduccion de aproximadamente un 9,5% en parametros.
 
-La relevancia actual del modelo radica en su licencia Apache-2.0, su formato de pesos safetensors y su compatibilidad con text-embeddings-inference y endpoints, lo que facilita su integración en infraestructuras de servicio de embeddings sin necesidad de código remoto (trust_remote_code=False).
+La verificacion de procedencia indica una separacion causal estricta: los datos de calibracion y adaptacion provienen exclusivamente de corpus publicos genericos en ingles (WikiText-2 train y MultiNLI train premises), sin solapamiento con tareas o splits de evaluacion de MTEB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (BertModel) |
-| Parámetros totales | 98.563.008 (metadatos Hub: 99.153.600) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | BERT (encoder transformer) |
+| Parametros totales | 99.153.600 (metadatos Hub); 98.563.008 (segun model card) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Dimensión de salida | 768 |
-| Tamaño del repositorio | 0,4 GB |
-| Librería | sentence-transformers |
-| Pipeline | sentence-similarity |
-| trust_remote_code | False |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer tipo BERT con tamaño intermedio de 2512 (intermediate_size: 2512) y produce representaciones densas de 768 dimensiones. Es un ajuste fino (finetune) del modelo Snowflake/snowflake-arctic-embed-m-v1.5, que a su vez deriva de la familia Arctic Embed de Snowflake. No se emplean kernels personalizados ni envoltorios dispersos, lo que garantiza compatibilidad directa con transformers.AutoModel y sentence_transformers.SentenceTransformer.
+El modelo emplea una arquitectura BERT de tipo encoder, heredada de Snowflake/snowflake-arctic-embed-m-v1.5, con salida de embeddings densos de 768 dimensiones. No utiliza kernels personalizados ni envoltorios dispersos, lo que garantiza compatibilidad directa con transformers.AutoModel y sentence_transformers.SentenceTransformer (trust_remote_code=False), con paridad exacta de salida en safetensors.
 
-Según la model card, todo el texto de calibración y adaptación se extrajo estrictamente de corpus públicos genéricos en inglés (WikiText-2 train y premisas de MultiNLI train), con solapamiento cero con cualquier tarea o split de evaluación de MTEB. Se verificó mediante recarga en frío con AutoModel y SentenceTransformer, con paridad exacta en la salida safetensors. No se proporcionan datos sobre el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La model card indica que la adaptacion se realizo con datos de calibracion y adaptacion extraidos estrictamente de corpus publicos genericos en ingles (WikiText-2 train y MultiNLI train premises), con separacion causal estricta respecto a cualquier tarea o split de evaluacion de MTEB. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se emplearon tecnicas de RLHF o DPO. Para recuperacion asimetrica, se recomienda usar el prompt de consulta estandar del modelo base: "Represent this sentence for searching relevant passages: ".
 
 ## Capacidades
 
-- Generación de embeddings densos de texto en inglés con representaciones de 768 dimensiones.
-- Similitud semántica entre frases (pipeline sentence-similarity).
-- Recuperación de información y búsqueda semántica (retrieval).
-- Clasificación de texto y pair classification.
+- Generacion de embeddings densos de texto en ingles con 768 dimensiones.
+- Similitud semantica entre frases y recuperacion de pasajes (retrieval).
+- Clasificacion de texto y pair classification.
 - Clustering y reranking de documentos.
-- Evaluación de similitud semántica textual (STS).
-- Resumen de texto (summarization) como tarea evaluada en MTEB.
-- Soporte de recuperación asimétrica mediante el prompt de consulta estándar del upstream: "Represent this sentence for searching relevant passages: ".
-- Compatibilidad con text-embeddings-inference y endpoints.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento explícito (no es un modelo generativo).
+- Evaluacion de similitud textual (STS) y resumen (summarization) segun las categorias de MTEB.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo de embeddings, no generativo.
+- Capacidades multilingues limitadas al ingles (language: en).
+- Capacidad especial: modelo compacto sub-100M con salida densa estandar y sin dependencias de codigo personalizado.
 
 ## Casos de uso
 
-- Búsqueda semántica en producción: el modelo genera embeddings de 768 dimensiones que pueden indexarse en bases vectoriales (FAISS, Qdrant, Milvus) para recuperar documentos relevantes ante consultas en lenguaje natural, con un coste de inferencia reducido gracias a sus menos de 100M de parámetros.
-- Sistemas RAG (retrieval-augmented generation): se usa como codificador de consultas y pasajes para recuperar fragmentos de contexto que alimentan a un LLM generativo, aprovechando el prompt de consulta asimétrica del upstream para mejorar la recuperación.
-- Clasificación de texto a escala: los embeddings pueden alimentar clasificadores lineales o modelos ligeros para categorizar tickets, correos o reseñas, con una huella de memoria de 0,4 GB en disco y compatibilidad con sentence-transformers.
-- Deduplicación y clustering de documentos: agrupación de noticias, informes o registros por similitud semántica usando las representaciones densas, adecuado para corpus grandes donde el coste por embedding debe ser bajo.
-- Reranking de resultados de búsqueda: combinado con un recuperador inicial (BM25 o búsqueda vectorial), el modelo puntúa pares consulta-documento para reordenar los candidatos antes de mostrarlos al usuario.
-- Detección de similitud y parafraseo: comparación de pares de frases para tareas de moderación, control de duplicados o verificación de consistencia entre respuestas, con un rendimiento STS de 73,05 en MTEB(eng, v2).
-- Servicio de embeddings vía text-embeddings-inference: despliegue como endpoint HTTP compatible con la infraestructura de Hugging Face para servir embeddings a múltiples aplicaciones sin código remoto.
+- Busqueda semantica en documentacion tecnica: el modelo genera embeddings de 768 dimensiones que permiten indexar y recuperar pasajes relevantes en bases vectoriales, con la ventaja de un tamano reducido que abarata el almacenamiento y la latencia de inferencia.
+- Reranking en pipelines RAG: dado un conjunto de candidatos recuperados por un retriever inicial, el modelo puntua la relevancia de cada pasaje frente a la consulta (categoria Reranking de MTEB con 46,77) para refinar el orden antes de pasarlo al LLM.
+- Clasificacion de tickets o correos: los embeddings pueden alimentar un clasificador ligero (regresion logistica o SVM) para categorizar incidencias de soporte, aprovechando la categoria Classification (70,18 en MTEB).
+- Deduplicacion y agrupacion de contenidos: el clustering de documentos (44,51 en MTEB) permite agrupar noticias, articulos o registros similares en pipelines de ingesta de datos.
+- Motores de recomendacion basados en similitud textual: el modelo compara descripciones de productos o perfiles con consultas de usuario para generar recomendaciones por similitud coseno.
+- Evaluacion de calidad de respuestas: en sistemas de QA, el modelo mide la similitud semantica entre respuesta generada y referencia, util como metrica automatica en pipelines de evaluacion.
+- Filtrado de pares de frases en anotacion de datos: la categoria PairClassification (77,88) permite detectar pares duplicados o contradictorios en conjuntos de datos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Evaluación oficial en MTEB(eng, v2) con 41 tareas, comparando con el modelo upstream:
+Evaluacion oficial con el harness mteb en MTEB(eng, v2) (41 tareas):
 
-| Métrica / Categoría | Axiomorph-Arctic-Embed-99M-v1 (98,56M) | Snowflake/snowflake-arctic-embed-m-v1.5 (108,89M) |
+| Metrica / Categoria | Axiomorph-Arctic-Embed-99M-v1 (98,56M) | Snowflake/snowflake-arctic-embed-m-v1.5 (108,89M) |
 |---|---|---|
 | Mean (Task) | 60,99 | 61,29 |
 | Mean (Type) | 56,86 | 57,29 |
@@ -71,41 +65,42 @@ Evaluación oficial en MTEB(eng, v2) con 41 tareas, comparando con el modelo ups
 | STS | 73,05 | 72,46 |
 | Summarization | 28,67 | 29,87 |
 
-El modelo reduce el número de parámetros en aproximadamente un 9,5% respecto al upstream con una caída de 0,30 puntos en la media de tarea y una mejora de 0,59 puntos en STS.
+El modelo iguala o supera ligeramente al modelo base en STS (73,05 frente a 72,46) y queda entre 0,2 y 1,3 puntos por debajo en el resto de categorias, con una perdida media de 0,30 puntos en Mean (Task).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 98,56M de parámetros en precisión completa (fp32) el modelo ocupa aproximadamente 0,4 GB de pesos, y en fp16 alrededor de 0,2 GB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4090, A100 o H100 pueden servir el modelo sin problemas, aunque las GPUs de gama alta están sobredimensionadas para este tamaño.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (incluso integradas con suficiente memoria compartida).
-- Opciones de despliegue: sentence-transformers, transformers.AutoModel, text-embeddings-inference y endpoints compatibles. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp32 (tamano del repo), alrededor de 0,2 GB en fp16/bf16 y menos de 0,1 GB en cuantizacion de 8 bits. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en RTX 4090, RTX 3090, RTX 3060, T4, A100, H100 y tambien en CPU.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU consumer moderna y tambien en CPU con latencia aceptable para lotes pequenos.
+- Opciones de despliegue: sentence-transformers, transformers (AutoModel), text-embeddings-inference (tag text-embeddings-inference), endpoints compatibles del Hub. No se menciona soporte explicito de llama.cpp, Ollama, vLLM o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MTEB(eng, v2) Mean (Task) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MTEB(eng, v2) Mean (Task) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | Axiomorph-Arctic-Embed-99M-v1 | 98,56M | no disponible | 60,99 | Apache-2.0 | Hugging Face |
 | Snowflake/snowflake-arctic-embed-m-v1.5 | 108,89M | no disponible | 61,29 | Apache-2.0 | Hugging Face |
 | Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparativa directa disponible en la información proporcionada es con el modelo base upstream, del que este modelo es un finetune. No se han proporcionado datos de otros modelos de embeddings de tamaño similar.
+La unica comparativa documentada en la informacion disponible es frente al modelo base Snowflake/snowflake-arctic-embed-m-v1.5, del que deriva. No se proporcionan datos de otros modelos de la misma categoria (por ejemplo, otros embeddings compactos sub-100M) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no está entrenado ni evaluado para otros idiomas.
-- Es un modelo de embeddings, no un modelo generativo: no produce texto, no tiene tool calling ni capacidades de agente.
-- La longitud máxima de contexto no está documentada en la información disponible, lo que supone un riesgo para planificar el truncado de documentos largos.
-- No se han publicado datos sobre sesgos, riesgos de alucinación (no aplica directamente al ser un codificador) ni comportamiento en dominios especializados.
-- El rendimiento en summarization (28,67) y clustering (44,51) es notablemente inferior al de otras categorías, por lo que no es adecuado para esas tareas si se requiere alta precisión.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base upstream por si existieran restricciones adicionales no reflejadas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad; conviene realizar evaluaciones propias antes de usarlo en producción.
-- La fecha de creación (2026-12-14) y la ausencia de benchmarks independientes fuera de la model card del autor aconsejan tratar los resultados de MTEB como no verificados de forma externa.
+- Solo soporta ingles (language: en); su uso en otros idiomas no esta garantizado ni evaluado.
+- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- La longitud de contexto no esta especificada en la informacion disponible; conviene consultar la configuracion del modelo base antes de usarlo con textos largos.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero los embeddings pueden producir similitudes espurias en dominios muy alejados de los datos de entrenamiento.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de un modelo BERT entrenado en corpus web en ingles, es previsible que herede sesgos de dichos datos.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion; se mantiene la licencia del modelo base.
+- Caveat para produccion: la model card reporta 98.563.008 parametros mientras que los metadatos del Hub indican 99.153.600; conviene verificar el conteo real antes de dimensionar despliegues.
+- El modelo tiene muy pocas descargas (50) y 0 likes en el momento de la consulta, lo que sugiere una adopcion limitada y poca validacion comunitaria.
+- La evaluacion se limita a MTEB(eng, v2); no hay datos de rendimiento en dominios especializados (legal, medico, codigo).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/axiomorph-research/Axiomorph-Arctic-Embed-99M-v1
 - Modelo base: https://huggingface.co/Snowflake/snowflake-arctic-embed-m-v1.5
-- Repositorio de benchmarks del autor: https://github.com/axiomorph-research/benchmarks
-- Repositorio de MTEB: https://github.com/embeddings-benchmark/mteb
-- Contacto de evaluación: evals@axiomorph-research.org
+- Repositorio de benchmarks: https://github.com/axiomorph-research/benchmarks
+- MTEB benchmark: https://github.com/embeddings-benchmark/mteb
+- Contacto de evaluacion: evals@axiomorph-research.org

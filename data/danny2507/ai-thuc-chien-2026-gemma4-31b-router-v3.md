@@ -1,100 +1,115 @@
 # danny2507/ai-thuc-chien-2026-gemma4-31b-router-v3
 
 ## Resumen
-Este repositorio no contiene un modelo completo, sino un paquete de adaptadores LoRA sobre el modelo base `google/gemma-4-31B-it`, junto con un enrutador (router) que selecciona un adaptador distinto por cada consulta completa. Lo publica el usuario danny2507 bajo el identificador `ai-thuc-chien-2026-gemma4-31b-router-v3` y está orientado a tareas legales y de documentación en vietnamita, incluyendo procesamiento de imágenes de documentos, señales de tráfico y formularios. La propuesta es un "un modelo base, cinco LoRA y un router", donde cada LoRA se especializa en un grupo de tareas y el router decide, a partir de la media de los embeddings de tokens de Gemma (con un indicador de presencia de imagen), qué adaptador aplicar.
 
-El interés técnico está en el enfoque de especialización por módulos (M1 a M5) en lugar de un único ajuste fino generalista, y en la inclusión de un plugin para vLLM que permite enrutar automáticamente hacia el LoRA adecuado. El autor advierte que la versión v3 no se ha ejecutado aún en GPU y que las puntuaciones publicadas corresponden a cada LoRA evaluado por separado, no al sistema completo a través del router. El router alcanza un 85,4 % de acierto en la selección de módulo sobre 33 120 preguntas de test (92,0 % excluyendo VLegal-Bench), aunque con errores conocidos documentados.
+`danny2507/ai-thuc-chien-2026-gemma4-31b-router-v3` es un sistema de adaptadores LoRA sobre el modelo base `google/gemma-4-31B-it` (revisión `842da3794eaa0b77d5f08bae87a17459d91ff475`), orientado a tareas legales y administrativas en vietnamita. El repositorio no contiene los pesos del modelo base: incluye cinco adaptadores LoRA (rango r=32), un router de clasificación y el código de inferencia necesario para orquestarlos.
 
-El tamaño del repositorio es de 4,9 GB y solo incluye adaptadores, router y código; el modelo base debe descargarse por separado. La licencia declarada es Apache 2.0, aunque conviene verificar las condiciones del modelo base Gemma, que puede tener términos adicionales.
+El router es una capa lineal entrenada sobre la media de los embeddings de tokens de Gemma (con un indicador de presencia de imagen) que selecciona **un único adaptador para toda la consulta**, no un mezclado por token tipo Mixture-of-Experts. Cada módulo (M1 a M5) está especializado en un subconjunto de tareas: consultas legales textuales, OCR de documentos, imágenes de tráfico y señalización, y llamadas a funciones o rellenado de formularios. Si la probabilidad del router es inferior a 0,5, se usa el modelo base sin adaptador.
+
+El sistema es relevante porque demuestra una alternativa ligera al ajuste completo de un modelo de 31B: mantener un único backbone congelado y conmutar adaptadores de bajo rango según la tarea, reduciendo el coste de almacenamiento y despliegue. El tamaño del repositorio es de 9,8 GB y la licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer `google/gemma-4-31B-it`; router lineal sobre media de embeddings de tokens |
-| Parametros totales | no disponible (el repositorio contiene solo adaptadores; el modelo base es de 31B) |
-| Parametros activos | no aplica (no es MoE; el router selecciona un LoRA por consulta, no por token) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de vLLM usa `--max-model-len 12288`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | vietnamita (vi) |
-| Licencia | apache-2.0 (adaptadores); el modelo base Gemma puede tener condiciones propias |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Arquitectura | Adaptadores LoRA (r=32) sobre transformer Gemma 4 31B IT + router lineal sobre embeddings |
+| Parametros totales | No disponible (repo de 9,8 GB con 5 adaptadores LoRA, router y código; pesos base no incluidos) |
+| Parametros activos | No aplica (no es MoE; se activa un LoRA por consulta) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de despliegue usa `--max-model-len 12288`) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Vietnamita (`vi`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
-El sistema se compone de cinco adaptadores LoRA (r=32, 1 epoch cada uno) entrenados sobre el modelo base Gemma 4 31B IT, más un router consistente en una capa lineal que opera sobre la media de los embeddings de tokens de Gemma, con una bandera adicional que indica si la consulta incluye imagen. El router elige un único adaptador para toda la consulta, por lo que no se trata de un Mixture-of-Experts con mezcla por token. Cada módulo cubre un conjunto de tareas: M1 para preguntas legales en texto con modo de razonamiento activado; M2 para tareas de texto específicas (6.2, 6.3, 6.4); M3 para imágenes de documentos (facturas, localización de regiones, datos personales); M4 para imágenes de tráfico y marcos de vídeo; y M5 para texto y rellenado de formularios. Las consultas que no encajan o que el router deriva por debajo de 0,5 de probabilidad se atienden con el Gemma base sin LoRA.
 
-Los datos de entrenamiento combinan preguntas y respuestas legales públicas, datos sintéticos generados a partir de ellas, el conjunto MC-OCR 2021, VLSP 2025 MLQA-TSR, Zalo DriveQA, preguntas de examen de conducir, imágenes de señales de tráfico y PAP_NER. Cada módulo tiene una configuración propia de inferencia (modo de razonamiento activado o desactivado, número de tokens por imagen y lado mayor de la imagen), que debe respetarse para reproducir las puntuaciones. El autor indica que la versión v3 no se ha probado en GPU y que la validación se ha limitado a comprobaciones en CPU de la capa lineal y de la construcción de entradas.
+El sistema combina un modelo base denso (`google/gemma-4-31B-it`, multimodal con soporte de imagen) con cinco adaptadores LoRA de rango 32, cada uno entrenado para un grupo de tareas. Un router —una capa lineal sobre la media de los embeddings de tokens de Gemma, con una bandera que indica si la consulta incluye imagen— clasifica la consulta completa y elige un único adaptador, o el modelo base si la confianza es baja. No hay mezclado por token ni expertos dispersos: la selección es discreta a nivel de consulta.
+
+Los datos de entrenamiento varían por módulo: M1 usa preguntas y respuestas legales públicas y datos sintéticos con trazas de razonamiento; M2, datos sintéticos derivados de QA público; M3, imágenes sintéticas, MC-OCR 2021, documentos PDF de portales gubernamentales, tablas y fichas de expediente; M4, VLSP 2025 MLQA-TSR, Zalo DriveQA, preguntas de examen de conducir y datos generados con Gemini; M5, datos sintéticos, PAP_NER, sentencias judiciales etiquetadas con Gemini, Vietnamese Function Calling y rellenado de formularios. Se mencionan trazas de razonamiento y modo thinking en M3 y M5, aunque el router desactiva thinking para esos módulos por defecto. No se especifican el número total de tokens de entrenamiento ni si se emplearon RLHF o DPO.
 
 ## Capacidades
-- Generación de texto y razonamiento en vietnamita, con modo de razonamiento (etiquetas think) activable por módulo.
-- Respuesta a preguntas legales y de procedimiento administrativo (M1).
-- Procesamiento de imágenes de documentos: extracción de datos de facturas (MC-OCR), localización de regiones y detección de información personal (M3).
-- Análisis de imágenes de tráfico y marcos de vídeo, incluidas marcas temporales y preguntas sobre señales (M4).
-- Rellenado de formularios a partir de plantillas y llamada a herramientas (tool calling) en texto (M5).
-- Enrutamiento automático por consulta mediante un clasificador lineal sobre embeddings, con umbral de 0,5 para derivar al modelo base.
-- Integración con vLLM mediante plugin para seleccionar el LoRA por petición.
-- Soporte multilingüe limitado al vietnamita según la model card.
+
+- Generación de texto y razonamiento en vietnamita sobre consultas legales y administrativas.
+- Procesamiento de imágenes de documentos: OCR de facturas y recibos, extracción de tablas con métrica ROUGE-L, localización de regiones y detección de información personal.
+- Comprensión de imágenes de tráfico y señalización, con localización temporal en fotogramas de vídeo.
+- Rellenado de formularios a partir de imagen o de texto siguiendo plantillas.
+- Llamada a funciones (function calling) en vietnamita.
+- Enrutado automático de consultas a uno de cinco adaptadores o al modelo base.
+- Modo thinking disponible en el modelo base y en M1/M2; desactivado por defecto en M3, M4 y M5 según la configuración del router.
+- Capacidad multimodal heredada del modelo base Gemma 4 (imagen), con parámetros de tokens por imagen y lado máximo configurables por módulo.
 
 ## Casos de uso
-- Asistencia legal en vietnamita: el módulo M1 responde consultas de procedimiento y normativa con razonamiento activado, adecuado para despachos que necesiten borradores preliminares.
-- Digitalización de facturas: M3 extrae campos de facturas escaneadas (evaluado sobre MC-OCR 2021 con 79,3 % frente a 70,7 % del base), útil en pipelines contables.
-- Anonimización de documentos: M3 localiza regiones con información personal (99,3 % en imágenes sintéticas), aplicable a flujos de cumplimiento de protección de datos.
-- Revisión de expedientes: M3 y M4 apoyan la comprobación de documentos y marcos de vídeo, con resultados mixtos que requieren validación humana.
-- Análisis de imágenes de tráfico: M4 responde preguntas sobre señales y marcas temporales (100 % en marcos simulados), útil en revisión de incidentes.
-- Rellenado de formularios y tool calling: M5 completa plantillas y ejecuta llamadas a herramientas, integrable en asistentes administrativos.
-- Enrutamiento por tipo de consulta en producción: el plugin de vLLM permite servir un único endpoint que selecciona el LoRA adecuado según el contenido de la petición.
+
+- Atención legal automatizada en vietnamita: el módulo M1 gestiona consultas de derecho público y QA con trazas de razonamiento, lo que permite respuestas argumentadas en un dominio regulado sin ajustar el modelo completo.
+- Digitalización de facturas y recibos: M3 procesa imágenes de facturas (evaluado sobre MC-OCR 2021) y extrae campos estructurados, útil en pipelines de contabilidad y verificación documental.
+- Extracción de tablas de documentos administrativos: M3 obtiene tablas con ROUGE-L de 47,0 frente a 36,5 del modelo base, adecuado para volcar datos de PDF institucionales a bases de datos.
+- Detección de información personal en expedientes: M3 localiza regiones con datos personales (98,7 frente a 4,0 del modelo base en el conjunto sintético), aplicable a cumplimiento de privacidad y anonimización previa a publicación.
+- Análisis de infracciones de tráfico y señalización: M4 responde preguntas sobre imágenes de señales y fotogramas de vídeo, con localización temporal (100,0 frente a 82,5 en el conjunto de fotogramas simulados).
+- Rellenado automático de formularios: M5 completa plantillas a partir de texto o imagen (98,3 frente a 89,2 en el conjunto textual), útil en ventanillas administrativas y gestión de expedientes.
+- Asistentes con llamada a herramientas: M5 ejecuta function calling en vietnamita (91,5 frente a 77,5 del base), integrable en agentes que consulten APIs o sistemas internos.
+- Clasificación y enrutado de consultas ciudadanas: el router decide si una consulta es textual, documental o visual y selecciona el adaptador, lo que permite un único endpoint para múltiples tareas.
 
 ## Benchmarks y rendimiento
-Las puntuaciones publicadas corresponden a cada LoRA evaluado por separado, no al sistema completo a través del router.
 
-| Modulo | Conjunto | Preguntas | Base | LoRA |
-|---|---|---|---|---|
-| M1 | test antiguo v3.3 | 517 | 57,6 | 76,4 |
-| M1 | test nuevo v4.1 | 500 | 77,6 | 75,6 |
-| M2 | 6.3 (juez) | 146 | 76,0 | 93,8 |
-| M2 | 6.4 (juez) | 133 | 54,1 | 73,7 |
-| M3 | 1.4 facturas MC-OCR | 150 | 70,7 | 79,3 |
-| M3 | 1.6 localización de región | 150 | 30,7 | 100,0 |
-| M3 | 6.1 región de datos personales | 150 | 4,0 | 99,3 |
-| M3 | 3.5 revisión de expediente | 104 | 58,7 | 57,7 |
-| M3 | 4.2 conjunto de expedientes | 104 | 52,9 | 51,0 |
-| M4 | 1.7 VLSP | 150 | 84,7 | 88,7 |
-| M4 | 3.2 Zalo DriveQA | 150 | 72,0 | 68,7 |
-| M4 | 4.1 marcas temporales | 40 | 87,5 | 100,0 |
-| M5 | 5.1 rellenado desde imagen | 60 | 98,3 | 96,7 |
-| M5 | 7 tool calling | 32 | 100,0 | 100,0 |
+Los resultados publicados corresponden a cada LoRA ejecutado por separado, no al sistema completo a través del router. El autor indica explícitamente que no se ha medido la puntuación de respuesta del sistema completo con este conjunto de adaptadores.
 
-El router acierta el módulo en el 85,4 % de 33 120 preguntas y en el 92,0 % al excluir VLegal-Bench. El autor señala que la configuración del router se eligió tras revisar los resultados de versiones anteriores, por lo que la cifra puede estar algo optimista.
+| Modulo | Conjunto de evaluacion | Nº preguntas | Base | LoRA | Nota |
+|---|---|---|---|---|---|
+| M1 | test antiguo v3.3 | 517 | 56,9 | 76,9 | mejora concentrada en la tarea 3.3 |
+| M1 | test nuevo v4.1 | 500 | 78,8 | 76,0 | inferior al modelo base |
+| M2 | 6.3 (juez) | 146 | 74,7 | 92,5 | |
+| M2 | 6.4 (juez) | 133 | 56,4 | 74,4 | |
+| M3 | 1.4 factura MC-OCR | 150 | 70,7 | 76,0 | evaluado con thinking activado |
+| M3 | 1.5 tabla | 200 | 36,5 | 47,0 | ROUGE-L |
+| M3 | 1.6 localizacion de region | 150 | 32,0 | 100,0 | imágenes sintéticas, mismo generador que el entrenamiento |
+| M3 | 6.1 region de informacion personal | 150 | 4,0 | 98,7 | imágenes sintéticas, mismo generador que el entrenamiento |
+| M3 | 3.5 revision de expediente | 104 | 59,6 | 73,1 | |
+| M3 | 4.2 conjunto de expedientes | 104 | 51,0 | 56,7 | |
+| M4 | 1.7 VLSP | 150 | 84,7 | 88,7 | parte de las imágenes de test estaban en entrenamiento |
+| M4 | 3.2 Zalo DriveQA | 150 | 72,0 | 72,0 | igual al base |
+| M4 | 3.2 QA de senales | 67 | 23,7 | 59,3 | ROUGE-L, respuestas escritas por el modelo |
+| M4 | 4.1 marca temporal | 40 | 82,5 | 100,0 | fotogramas simulados |
+| M5 | 5.1 rellenado desde imagen | 60 | 98,3 | 96,7 | evaluado con thinking activado |
+| M5 | 5.1 rellenado desde texto | 120 | 89,2 | 98,3 | evaluado con thinking activado |
+| M5 | 7 llamada a herramienta | 200 | 77,5 | 91,5 | |
+| M5 | 7 llamada a herramienta (conjunto antiguo) | 32 | 100,0 | 100,0 | techo alcanzado |
+
+Rendimiento del router: 85,4 % de acierto sobre 33 120 preguntas de test; excluyendo VLegal-Bench (numeración de tareas distinta), 92,0 %. El autor advierte de que la configuración del router se eligió tras observar los resultados del test de la versión anterior, por lo que la cifra es algo optimista, y de que con fuentes de datos no vistas la precisión cae notablemente en algunos casos.
 
 ## Requisitos de hardware
-- El modelo base es de 31B parámetros; en fp16 requiere aproximadamente 62 GB de VRAM solo para pesos, más overhead de KV cache y procesamiento de imágenes.
-- GPU recomendadas: A100 80 GB, H100 80 GB o múltiples GPU con tensor parallelism; no cabe en GPU de consumo de 24 GB en precisión completa.
-- Cuantización a 8 bits o 4 bits podría permitir su ejecución en GPU de 48 GB o 24 GB respectivamente, aunque no se proporcionan datos de cuantización en la información disponible.
-- Despliegue mediante vLLM con el plugin incluido (`vllm serve ./router-v3 --served-model-name aitc --max-model-len 12288 --gpu-memory-utilization .9 --reasoning-parser gemma4`); también existe un script de inferencia por lotes (`infer.py`).
-- Latencia y throughput no disponibles; el autor indica que v3 no se ha ejecutado en GPU.
+
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 9,8 GB (cinco LoRA, router y código); el modelo base `google/gemma-4-31B-it` debe descargarse aparte, por lo que el requisito real de VRAM depende del formato y cuantización del base.
+- GPU recomendadas: no disponible en la información proporcionada. El ejemplo de despliegue con vLLM usa `--gpu-memory-utilization .9`, lo que sugiere una GPU con memoria suficiente para el modelo base de 31B más los adaptadores.
+- ¿Cabe en GPU de consumo? No disponible. Un modelo de 31B en precisión completa no cabe en tarjetas de consumo típicas; no se documentan cuantizaciones.
+- Opciones de despliegue: inferencia por lotes con `infer.py` (entrada JSONL con `messages` e `images`) y despliegue vía vLLM con un plugin que selecciona el LoRA automáticamente (`vllm serve ./router-v3 --served-model-name aitc --max-model-len 12288 --reasoning-parser gemma4 --trust-request-mm-kwargs --limit-mm-per-prompt '{"image": 8, "video": 0, "audio": 0}'`). El plugin solo elige el LoRA; el modo thinking, el número de tokens por imagen y el tamaño de imagen deben fijarse en el cliente mediante `chat_template_kwargs` y `mm_processor_kwargs`.
+- Latencia y throughput: no disponible. El plugin se probó en GPU en la versión v1; la v3 no se ha probado en GPU según la model card.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| danny2507/ai-thuc-chien-2026-gemma4-31b-router-v3 | Base 31B + 5 LoRA | no disponible | Router de LoRA por consulta, vietnamita, legal y documentos | apache-2.0 (adaptadores) | Hugging Face, 0 descargas |
-| google/gemma-4-31B-it | 31B | no disponible | Modelo base generalista multimodal | términos Gemma | Hugging Face |
-| Adaptadores LoRA legales en vietnamita | variable | no disponible | Ajuste fino específico por tarea | variable | no disponible |
+| `danny2507/ai-thuc-chien-2026-gemma4-31b-router-v3` | Base 31B + 5 LoRA (r=32) | No disponible | LoRA por tarea + router de consulta | Apache 2.0 | Hugging Face (repo de adaptadores) |
+| `google/gemma-4-31B-it` | 31B | No disponible | Modelo base multimodal | No disponible en la información | Hugging Face |
+| Alternativas de 31B con LoRA por tarea | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoría. La comparación más directa es con el propio modelo base `google/gemma-4-31B-it`, cuyos resultados aparecen en la tabla de benchmarks como referencia ("Gốc"/base) frente a cada LoRA.
 
 ## Limitaciones y advertencias
-- La versión v3 no se ha ejecutado en GPU ni se ha medido el rendimiento del sistema completo a través del router; las puntuaciones son por LoRA aislado.
-- El router comete errores documentados: 42 de 43 preguntas del test antiguo 2.1 se envían a M5, que no fue entrenado para esa tarea; la mitad del test 3.4 va a M2; las imágenes de la tarea 5.1 se envían a M3; y 5.3 no siempre vuelve al Gemma base.
-- El LoRA M5 entrenado con PAP_NER produce respuestas vacías (`{}`) por un desequilibrio del conjunto, por lo que su puntuación en la tarea 1.1 no es válida.
-- El LoRA M2 provoca repeticiones en la tarea 5.3, motivo por el que se deriva al modelo base.
-- Varias mejoras se midieron sobre imágenes sintéticas generadas con el mismo procedimiento que el entrenamiento (1.6 y 6.1), lo que puede inflar los resultados.
-- El sistema está orientado exclusivamente al vietnamita; no se declara soporte para otros idiomas.
-- La licencia Apache 2.0 se aplica a los adaptadores, pero el uso del modelo base Gemma puede estar sujeto a términos adicionales de Google.
-- Riesgo de alucinación en respuestas legales: no debe usarse como sustituto de asesoramiento profesional sin revisión humana.
-- El repositorio tiene 0 descargas y 0 likes, sin validación externa de la comunidad.
+
+- Cobertura lingüística limitada al vietnamita (`vi`); no se declara soporte de otros idiomas.
+- Los benchmarks publicados miden cada LoRA por separado; no hay medición del sistema completo a través del router con este conjunto de adaptadores.
+- El router tiene errores conocidos que degradan tareas no medidas: en el test antiguo 2.1, 42 de 43 preguntas se envían a M5 (módulo no entrenado para esa tarea); en 3.4, la mitad van a M2; las imágenes de la tarea 5.1 se envían a M3; y 5.3 no vuelve completamente al modelo base (parte va a M1 o M2).
+- La configuración del router se seleccionó tras observar los resultados del test de la versión anterior, por lo que el 85,4 % de acierto es ligeramente optimista; con fuentes no vistas la precisión cae notablemente en algunos casos (ver `report.txt`).
+- Modo thinking: M3 (tarea 1.4) y M5 (tarea 5.1) se entrenaron y evaluaron con thinking activado, pero el router lo desactiva por defecto para M3 y M5; ejecutando la configuración por defecto, esas dos tareas no tienen puntuación medida.
+- Algunos conjuntos de evaluación comparten generador o imágenes con el entrenamiento (1.6, 6.1, 4.1, parte de 1.7), por lo que sus mejoras pueden estar sobreestimadas.
+- M1 empeora respecto al modelo base en el test nuevo v4.1 (76,0 frente a 78,8).
+- M4 no mejora en Zalo DriveQA (72,0 igual al base) y la mejora en señales (ROUGE-L 59,3) se apoya en respuestas escritas por el propio modelo.
+- El plugin de vLLM solo selecciona el LoRA; el cliente debe configurar thinking, tokens por imagen y tamaño de imagen. El plugin se probó en GPU en v1, no en v3.
+- Licencia Apache 2.0 declarada para el repositorio de adaptadores; no se detallan restricciones adicionales del modelo base, que debe consultarse por separado.
+- Riesgo de alucinación no cuantificado en la información disponible; en dominios legales y de extracción documental conviene validación humana.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/danny2507/ai-thuc-chien-2026-gemma4-31b-router-v3
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo (el resultado sobre Ingvar Kamprad no guarda relación).
+
+- Repositorio en Hugging Face: https://huggingface.co/danny2507/ai-thuc-chien-2026-gemma4-31b-router-v3
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it (revisión `842da3794eaa0b77d5f08bae87a17459d91ff475`)
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

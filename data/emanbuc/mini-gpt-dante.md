@@ -2,78 +2,109 @@
 
 ## Resumen
 
-mini-gpt-dante es un modelo de lenguaje publicado por el usuario emanbuc en Hugging Face bajo licencia Apache 2.0. Por el nombre y el tamano del repositorio (0,3 GB), se trata de un modelo GPT de pequena escala, presumiblemente entrenado desde cero con fines educativos o experimentales, y no de un modelo de produccion. La model card no incluye informacion tecnica: no hay descripcion de arquitectura, datos de entrenamiento, tokenizador ni resultados de evaluacion.
+mini-gpt-dante es un modelo de lenguaje de la familia GPT, a nivel de caracteres, entrenado sobre el texto de la *Divina Commedia* por el autor emanbuc. Se distribuye en dos configuraciones de la misma arquitectura decoder-only: una reducida de aproximadamente 10,8 millones de parámetros y una completa de aproximadamente 71 millones, ambas con una ventana de contexto de 256 caracteres y un vocabulario de 83 caracteres.
 
-El modelo no cuenta con descargas ni likes en el momento de la consulta, y su pipeline no esta declarado, lo que sugiere que el autor no ha completado la configuracion del repositorio ni ha documentado el uso previsto. El nombre "dante" apunta a un entrenamiento sobre un corpus concreto (posiblemente la Divina Comedia o literatura en italiano/castellano), pero esto no esta confirmado en la informacion disponible.
+Su finalidad es exclusivamente didáctica: forma parte del curso "Capire i Transformer: come un'IA impara a scrivere, da Shakespeare a Dante" y sirve para mostrar cómo un transformer aprende la estructura formal de una lengua a partir de ejemplos. No está pensado para generar texto útil ni para tareas de producción.
 
-Por tanto, esta ficha se limita a recoger los datos verificables del repositorio y a marcar como "no disponible" todo aquello que la model card no especifica. No debe interpretarse como una evaluacion de capacidades reales del modelo.
+El repositorio incluye tres archivos de pesos: dos con los pesos del mejor punto de validación (reducida y completa con parada temprana) y un tercero con los pesos finales de la versión completa sin parada temprana, incluido deliberadamente como ejemplo de sobreajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere familia GPT, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (GPT), a nivel de caracteres |
+| Parametros totales | Aproximadamente 10,8 millones (reducida) / aproximadamente 71 millones (completa) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 caracteres |
+| Tipos de cuantizacion | No disponible (pesos en punto flotante PyTorch; no se documentan cuantizaciones) |
+| Idiomas soportados | Italiano (texto de la *Divina Commedia*) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repo ocupa 0,3 GB; el formato no se especifica) |
+| Formato de pesos | PyTorch `.pt` (checkpoint con pesos, configuración, vocabulario e historial de entrenamiento) |
+
+Especificaciones adicionales de las dos configuraciones:
+
+| Parametro | Reducida | Completa |
+|---|---|---|
+| Dimensión de embedding | 384 | 768 |
+| Cabezas de atención | 6 | 12 |
+| Bloques | 6 | 10 |
+| Dropout | 0,2 | 0,1 |
+| Tamaño de archivo | Aproximadamente 44 MB | Aproximadamente 285 MB |
+| Vocabulario | 83 caracteres | 83 caracteres |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del modelo y el tamano del repositorio (0,3 GB) son compatibles con un transformer decoder-only de pocos millones de parametros en precision de 16 o 32 bits, pero no hay confirmacion del autor. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, el tokenizador ni si hubo fases de ajuste fino supervisado o preferencias (RLHF/DPO).
+Arquitectura transformer decoder-only de tipo GPT, con tokenización a nivel de carácter (83 símbolos). El modelo reducido tiene 6 bloques, dimensión de embedding 384 y 6 cabezas de atención; el completo tiene 10 bloques, dimensión 768 y 12 cabezas. El código de definición del modelo está en `codice/mini_gpt.py` del repositorio del curso.
 
-No se describe ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, mezcla de expertos, etc.). Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa y queda fuera del alcance de esta ficha.
+Datos de entrenamiento: la *Divina Commedia* en la edición del Proyecto Gutenberg (ebook n. 1012, dominio público), aproximadamente 560.000 caracteres sin cabecera ni licencia de Gutenberg, divididos en 90 % entrenamiento y 10 % validación. El entrenamiento se realizó en Google Colab con GPU L4, batch de 64 y optimizador AdamW (tasa de aprendizaje 0,001 para la reducida y 0,0004 para la completa). La pérdida es la entropía cruzada media por carácter, medida cada 250 pasos, con valor inicial aproximado de 4,6. No se documenta uso de RLHF ni DPO.
+
+Resultados de entrenamiento:
+
+| Archivo | GPU | Pasos | Duración | Mejor paso | Pérdida de validación mejor | Pérdida de validación final |
+|---|---|---|---|---|---|---|
+| mini-gpt-dante-ridotta.pt | L4 | 2.000 | 5 min | 1.250 | 1,34 | 1,38 |
+| mini-gpt-dante-completa.pt | L4 | 2.000 (parada temprana) | 21 min | 1.000 | 1,42 | 2,11 |
+| mini-gpt-dante-completa_overfitting.pt | L4 | 5.000 | 51 min | 1.000 | 1,42 | 3,36 |
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; no hay ejemplos ni demos en la model card.
-- Razonamiento, codigo y matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto a nivel de carácter en italiano, imitando la forma métrica y tipográfica de la *Divina Commedia* (tercetos, sangrías, longitud de verso).
+- Reproducción de palabras y fórmulas frecuentes del poema.
+- Aprendizaje de la estructura formal de una lengua a partir de ejemplos, con fines demostrativos.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo de pensamiento ni de capacidades de visión o audio.
+- Capacidad multilingüe limitada al italiano del corpus; el vocabulario de 83 caracteres está restringido al conjunto de caracteres presentes en el texto.
 
 ## Casos de uso
 
-Dada la ausencia de documentacion y de evaluaciones, no es posible recomendar casos de uso en produccion. Los siguientes escenarios son los unicos razonables con la informacion disponible, y siempre con caracter experimental:
-
-- Estudio de arquitecturas GPT a pequena escala: util como referencia para comparar implementaciones didacticas de transformers decoder-only, siempre que el autor publique el codigo de entrenamiento (no disponible).
-- Reproduccion de experimentos academicos: el repositorio podria servir para inspeccionar pesos de un modelo pequeno, pero sin tokenizador ni configuracion documentada el uso queda bloqueado.
-- Pruebas de carga de pesos en frameworks locales (PyTorch, llama.cpp): solo si se confirma el formato de los ficheros, dato que no aparece en la model card.
-- Fines educativos en cursos de NLP: como ejemplo de publicacion de un modelo en Hugging Face, aunque la falta de documentacion limita su valor pedagogico.
-- Evaluacion de licencias y gobernanza: caso practico de un modelo Apache 2.0 sin model card completa, util para discutir buenas practicas de publicacion.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, agentes autonomos ni ninguna aplicacion con usuarios finales, al no existir evidencia de calidad, seguridad ni comportamiento.
+- Docencia de transformers: el modelo permite mostrar en clase cómo un decoder-only aprende la estructura de un texto carácter a carácter, con la evolución de la pérdida y los textos generados durante el entrenamiento guardados en el propio checkpoint.
+- Demostración de sobreajuste: comparar `mini-gpt-dante-completa.pt` con `mini-gpt-dante-completa_overfitting.pt` ilustra cómo un modelo con más parámetros de los necesarios memoriza el corpus de entrenamiento y empeora la pérdida de validación (de 1,42 a 3,36).
+- Ejercicios de tokenización a nivel de carácter: el vocabulario de 83 caracteres y el `TokenizerCaratteri` incluido permiten trabajar conceptos de tokenización sin dependencias externas.
+- Prácticas de generación con temperatura: el código `genera(...)` permite explorar el efecto de la temperatura y del muestreo sobre textos que reproducen la forma de tercetos.
+- Estudio de escalado de parámetros con corpus fijos: las dos configuraciones (10,8 M y 71 M de parámetros) sobre el mismo corpus permiten comparar pérdidas de validación (1,34 frente a 1,42 en el mejor punto).
+- Laboratorio introductorio de PyTorch: el checkpoint incluye configuración, vocabulario, historial de pérdida y muestras, lo que facilita ejercicios de carga de pesos y de inspección de un modelo entrenado sin infraestructura compleja.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento documentado es la pérdida de entropía cruzada por carácter en validación: 1,34 (reducida, mejor punto), 1,42 (completa, mejor punto) y 3,36 (completa sin parada temprana, paso 5.000).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Con un repositorio de 0,3 GB, la inferencia cabria previsiblemente en cualquier GPU consumer con 4 GB o mas, pero el dato no esta confirmado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: probable por el tamano del repo, sin confirmar.
-- Opciones de despliegue: no disponible; no se especifica formato de pesos compatible con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: muy reducida; los archivos pesan aproximadamente 44 MB (reducida) y 285 MB (completa), por lo que caben con holgura en cualquier GPU de consumo e incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos unos cientos de MB de VRAM; el entrenamiento se realizó en GPU NVIDIA L4.
+- Cabe en GPU de consumo: sí, en cualquier modelo actual (por ejemplo, RTX 3060, RTX 4090), y también en CPU.
+- Opciones de despliegue: carga directa en PyTorch con `torch.load(..., weights_only=False)` y el módulo `mini_gpt.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- Nota de seguridad: el checkpoint debe cargarse con `weights_only=False` porque contiene objetos adicionales además de los pesos; el autor recomienda descargarlo únicamente desde el repositorio oficial.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de la misma categoria porque no se han publicado parametros, contexto ni resultados de evaluacion de mini-gpt-dante. Cualquier comparacion con GPT-2 small, TinyLlama u otros modelos pequenos seria especulativa.
+No se han publicado comparativas con otros modelos en la información disponible. Como referencia interna, el propio repositorio compara sus dos configuraciones:
+
+| Modelo | Parámetros | Contexto | Pérdida de validación (mejor) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mini-gpt-dante-ridotta | Aproximadamente 10,8 M | 256 caracteres | 1,34 | Apache 2.0 | Hugging Face |
+| mini-gpt-dante-completa | Aproximadamente 71 M | 256 caracteres | 1,42 | Apache 2.0 | Hugging Face |
+| mini-gpt-dante-completa_overfitting | Aproximadamente 71 M | 256 caracteres | 1,42 (final 3,36) | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay arquitectura, tokenizador, contexto ni datos de entrenamiento documentados.
-- Riesgo de alucinacion y comportamiento impredecible: sin evaluaciones publicadas no puede descartarse.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Idiomas no declarados: se desconoce si el modelo genera texto coherente en castellano, ingles u otros idiomas.
-- Sin garantias para uso comercial: aunque la licencia Apache 2.0 lo permite legalmente, la falta de documentacion y de evaluaciones hace desaconsejable su integracion en productos.
-- Repositorio sin descargas ni likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Fecha de creacion futura (2026-12-06) en los metadatos de Hugging Face: conviene verificar la autenticidad y vigencia del repositorio antes de cualquier uso.
+- Aprende la forma de la *Commedia* (tercetos, sangrías, longitud de verso, palabras y fórmulas frecuentes), no el significado: los versos generados normalmente carecen de sentido.
+- No produce rimas: la rima vincula caracteres distantes, fuera del alcance de un modelo tan pequeño entrenado con poco texto.
+- Con poco texto tiende a memorizar; la versión completa mucho más que la reducida, y algunos versos pueden estar copiados del original, especialmente con `mini-gpt-dante-completa_overfitting.pt`.
+- El autor indica explícitamente que no es adecuado para usos distintos de la didáctica.
+- Ventana de contexto de solo 256 caracteres, insuficiente para tareas de generación coherente a largo plazo.
+- Vocabulario restringido a 83 caracteres del corpus; no cubre otros alfabetos ni caracteres fuera del texto.
+- Riesgo de alucinación no aplicable en el sentido habitual, pero sí de texto formalmente plausible y semánticamente vacío.
+- Licencia Apache 2.0: permite uso comercial según los términos de la licencia, aunque el propio autor desaconseja cualquier uso fuera de la docencia.
+- El checkpoint requiere `weights_only=False` al cargarse, lo que implica un riesgo de seguridad si se descarga de fuentes no oficiales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/emanbuc/mini-gpt-dante
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la busqueda web.
+- Modelo en Hugging Face: https://huggingface.co/emanbuc/mini-gpt-dante
+- Repositorio del curso: https://github.com/emanbuc/capire-i-transformer
+- Código del modelo: https://github.com/emanbuc/capire-i-transformer/blob/main/codice/mini_gpt.py
+- Notebook de entrenamiento: https://github.com/emanbuc/capire-i-transformer/blob/main/notebook/L11-L13-addestramento.ipynb
+- Notebook del modelo preentrenado en Colab: https://colab.research.google.com/github/emanbuc/capire-i-transformer/blob/main/notebook/L12-modello-pre-addestrato.ipynb
+- Texto fuente (*Divina Commedia*, Proyecto Gutenberg, ebook n. 1012): https://www.gutenberg.org/ebooks/1012

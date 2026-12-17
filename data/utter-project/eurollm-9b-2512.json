@@ -5,7 +5,7 @@
   "author": "utter-project",
   "url": "https://huggingface.co/utter-project/EuroLLM-9B-2512",
   "created_at": "2025-06-07T15:35:44.000Z",
-  "updated_at": "2026-12-06T19:58:20.000Z",
+  "updated_at": "2026-12-16T19:05:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -94,7 +94,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 1195,
+  "downloads_30d": 1229,
   "trending_score": 0,
   "parameters": 9152319488,
   "parameters_human": "9.15B",

@@ -2,122 +2,114 @@
 
 ## Resumen
 
-OvisOCR3 es un modelo de visión-lenguaje especializado en OCR y comprensión de documentos, desarrollado originalmente por ATH-MaaS y empaquetado por la comunidad litert-community para su ejecución en dispositivos Android mediante Google LiteRT-LM. Está construido sobre Qwen3.5-0.8B y resuelve tareas de extracción de texto, reconocimiento de tablas, fórmulas y extracción de información clave (KIE) directamente en el dispositivo, sin necesidad de conexión a la nube.
+OvisOCR3 es un modelo vision-language especializado en OCR y comprensión de documentos, desarrollado originalmente por ATH-MaaS y redistribuido por la comunidad litert-community en formato LiteRT-LM para ejecución local en dispositivos Android. Está construido sobre Qwen3.5-0.8B, lo que lo sitúa en la categoría de modelos compactos (sub-1B) capaces de correr íntegramente en el teléfono sin conexión a la nube.
 
-La relevancia de esta ficha radica en su formato de despliegue: dos ficheros `.litertlm` cuantizados a int8 (1,31 GB para CPU y 1,34 GB para GPU Snapdragon) que permiten ejecutar el modelo en teléfonos de gama alta como Galaxy S26 o Pixel 11 Pro con latencias de 10-13 segundos por página en CPU. Es un caso paradigmático de modelo de visión-lenguaje de menos de mil millones de parámetros optimizado para edge computing.
+El modelo resuelve tareas de extracción de texto en imágenes, reconocimiento de tablas, fórmulas matemáticas y extracción de campos clave (key information extraction) a partir de fotografías de documentos, recibos o páginas escaneadas. Su relevancia radica en que ofrece OCR de calidad en un paquete de 1,31-1,34 GB ejecutable en CPU o GPU de móviles de gama alta (Snapdragon SM8850, Tensor G6), con tiempos de inferencia de 9-25 segundos por página según dispositivo y backend.
 
-El modelo soporta únicamente inglés y chino, tiene licencia Apache 2.0 y está pensado para tareas de digitalización de documentos, no como asistente conversacional general. Su contexto está limitado a 4096 tokens, suficiente para una página de documento pero no para conversaciones multi-turno largas.
+La distribución incluye dos variantes cuantizadas en int8: una para CPU (compatible con múltiples dispositivos Android) y otra optimizada para la GPU del Snapdragon Galaxy S26. El contexto máximo es de 4096 tokens y soporta inglés y chino.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje basado en Qwen3.5-0.8B (no se detalla la variante exacta) |
-| Parámetros totales | Aproximadamente 0,8 mil millones (heredados de Qwen3.5-0.8B) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Vision-language transformer (base: Qwen3.5-0.8B) |
+| Parametros totales | No disponible (modelo base de 0,8B; cuantizado a int8) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | 4096 tokens |
-| Tipos de cuantización | int8 (única variante publicada) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Tipos de cuantizacion | int8 |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base original está en safetensors |
-| Tamaño de los ficheros | 1,31 GB (CPU) y 1,34 GB (GPU Snapdragon) |
-| Backends soportados | CPU y GPU (Snapdragon SM8850) |
-| Versión mínima del runtime | LiteRT-LM 0.19.0 |
-| Capacidad de visión | Sí |
-| Capacidad de audio | No |
-| Modo thinking | No declarado (control por switch) |
-| Estado (stateful) | Sí |
+| Formato de pesos | LiteRT-LM (.litertlm) |
+| Tamano del repositorio | 2,7 GB |
+| Variantes | `OvisOCR3_int8.litertlm` (CPU, 1,31 GB); `OvisOCR3_int8_gpu_snapdragon_s26.litertlm` (GPU Snapdragon S26, 1,34 GB) |
+| Runtime minimo | LiteRT-LM 0.19.0 |
+| Capacidades declaradas | Vision: si; audio: no; thinking: no |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una adaptación multimodal de Qwen3.5-0.8B, un transformer denso de aproximadamente 800 millones de parámetros. La componente de visión procesa imágenes y las proyecta al espacio de embeddings del modelo de lenguaje para generar texto. El pipeline declarado es `image-text-to-text`.
+OvisOCR3 se construye sobre Qwen3.5-0.8B, un transformer multimodal de 0,8 mil millones de parámetros, adaptado para tareas de OCR y parsing de documentos. La distribución de litert-community es una conversión cuantizada a int8 del modelo original ATH-MaaS/OvisOCR3, empaquetada en el formato `.litertlm` de Google para ejecución on-device mediante LiteRT-LM.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La model card original de ATH-MaaS no está incluida en los datos disponibles. La innovación técnica principal de esta ficha no reside en el entrenamiento sino en el empaquetado: la conversión a formato LiteRT-LM con cuantización int8 y la validación en hardware Android concreto (Snapdragon SM8850 y Tensor G6), incluyendo dos variantes separadas para CPU y GPU.
-
-El proceso de conversión y validación está documentado en el fichero DETAILS.md del repositorio, que describe cómo se generaron los ficheros y cómo se midieron los tiempos de inferencia.
+No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens utilizados, ni si se aplicaron técnicas de RLHF o DPO. La model card tampoco documenta innovaciones arquitectónicas específicas más allá del pipeline vision-language estándar. El modelo está marcado como stateful en el manifiesto LiteRT-LM, con temperatura por defecto de 0.0 (decodificación determinista).
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de documentos, con salida de texto plano.
-- Reconocimiento de tablas y conversión a Markdown de documento (`document_markdown`).
-- Reconocimiento de fórmulas matemáticas en imágenes.
-- Extracción de información clave (KIE) con campos configurables, por ejemplo `store_name`, `date`, `total` y `currency` en un recibo.
-- Procesamiento de imágenes de páginas densas, párrafos y documentos estructurados.
-- Capacidad de visión integrada (image-text-to-text).
-- Soporte de modo stateful en el runtime LiteRT-LM.
-- No soporta tool calling ni function calling de forma nativa según la información disponible.
-- No soporta audio.
-- No dispone de modo thinking declarado.
-- Capacidades multilingües limitadas a inglés y chino.
+- OCR de texto en imágenes: extracción de texto de fotografías de documentos, páginas escaneadas y recibos.
+- Parsing de documentos a Markdown: tarea `document_markdown` que convierte imágenes de páginas en texto estructurado.
+- Reconocimiento de tablas: detección y extracción de contenido tabular.
+- Reconocimiento de fórmulas matemáticas: identificación de ecuaciones en documentos.
+- Extracción de campos clave (KIE): tarea `kie_fields` con lista de claves configurable (por ejemplo, `store_name`, `date`, `total`, `currency` en recibos).
+- Comprensión vision-language: pipeline `image-text-to-text` con prompts en lenguaje natural.
+- Multilingüe limitado: inglés y chino.
+- No soporta tool calling, agentes multi-paso ni modo thinking (declarado como `false` en el manifiesto).
 
 ## Casos de uso
 
-- Digitalización de recibos y tickets en aplicaciones móviles: el modelo extrae campos estructurados (`store_name`, `date`, `total`, `currency`) de una foto de un recibo. Se ha validado en un recibo de supermercado polaco mediante la API Kotlin de LiteRT-LM en un Galaxy S26.
-- Conversión de tablas a Markdown: dado que soporta la tarea `document_markdown`, puede integrarse en flujos de digitalización de informes financieros o técnicos donde las tablas deban preservarse como estructura de texto.
-- Reconocimiento de fórmulas matemáticas: útil en aplicaciones educativas o de investigación que necesiten transcribir ecuaciones desde fotografías de apuntes o libros.
-- Procesamiento offline de documentos confidenciales: al ejecutarse íntegramente en el dispositivo, evita enviar imágenes a servidores externos, lo que lo hace adecuado para documentos con datos personales o empresariales sensibles.
-- Digitalización de páginas de texto en campo: aplicaciones de inventario, auditoría o inspección donde no hay conectividad y se requiere transcribir páginas completas (latencia de 13,2-13,4 s por página en CPU de Galaxy S26).
-- Extracción de campos en formularios escaneados: la tarea KIE con lista de claves permite definir los campos a extraer de facturas, albaranes o formularios administrativos.
-- Asistencia a la accesibilidad: lectura de documentos impresos para usuarios con discapacidad visual, ejecutándose localmente en el teléfono sin depender de la nube.
+- Digitalización de recibos y tickets en móvil: el modelo extrae campos estructurados (`store_name`, `date`, `total`, `currency`) de fotografías de recibos mediante la tarea `kie_fields`. Es adecuado porque el paquete de 1,31 GB cabe en un teléfono Android y se ejecuta en CPU sin conexión, con tiempos de 10-25 segundos por imagen.
+- Escaneo de documentos a Markdown: conversión de páginas impresas a texto estructurado con la tarea `document_markdown`, útil en apps de notas o gestores documentales offline.
+- Extracción de tablas de informes: el modelo reconoce y transcribe tablas en imágenes, aplicable a facturas, balances o informes financieros fotografiados.
+- Reconocimiento de fórmulas en apuntes científicos: identificación de ecuaciones en páginas de libros o apuntes manuscritos, aunque la model card advierte de fallos en muestras de caligrafía y derivaciones manuscritas.
+- Procesamiento de documentos en entornos sin conectividad: al ejecutarse íntegramente en el dispositivo con LiteRT-LM, es apto para escenarios de campo, zonas sin cobertura o requisitos de privacidad donde los datos no deben salir del teléfono.
+- Integración en apps Android mediante la API Kotlin de LiteRT-LM: la model card documenta una app que ejecutó el modelo en CPU de un Snapdragon Galaxy S26 con LiteRT-LM Android 0.20.0 para extraer campos de un recibo polaco.
+- Prototipado en escritorio con Python: el script `ocr_ovisocr3.py` permite ejecutar el modelo en un ordenador con Python 3.10+ y litert-lm 0.20.0 para validar extracciones antes de portar a móvil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card proporciona métricas de validación específicas de la conversión:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí reporta métricas internas de fidelidad y latencia:
 
-| Métrica | Resultado |
+| Metrica | Resultado |
 |---|---|
-| Casos de prueba superados (CPU, 18 casos) | 14 de 18 |
-| Casos fallados (CPU) | Recibo pequeño, muestra de caligrafía, página de ecuaciones densas, derivación manuscrita |
-| Latencia CPU Galaxy S26 (párrafo) | 10,1-11,3 s |
-| Latencia CPU Galaxy S26 (página) | 13,2-13,4 s |
+| Fidelidad CPU (Snapdragon S26 y Pixel 11 Pro) | 14 de 18 casos coinciden con la respuesta del modelo original dentro de tolerancia |
+| Fallos CPU documentados | Recibo pequeño, muestra de caligrafía, página de ecuaciones densas, derivación manuscrita |
+| Latencia CPU Snapdragon S26 (párrafo) | 10,1-11,3 s |
+| Latencia CPU Snapdragon S26 (página) | 13,2-13,4 s |
 | Latencia CPU Pixel 11 Pro (párrafo) | 19,4-21,0 s |
 | Latencia CPU Pixel 11 Pro (página) | 23,2-24,5 s |
-| Casos fallados en GPU (ambos teléfonos) | 5 de 18 |
-| Penalización GPU vs CPU en Galaxy S26 | 3,5-5,4 veces más lento |
-| CER del fichero GPU vs CPU (12 casos puntuados) | Diferencia máxima de 0,0031 |
-| Latencia GPU Snapdragon S26 con caché (párrafo) | 9 s |
-| Latencia GPU Snapdragon S26 con caché (página) | 11 s |
-| Latencia GPU Snapdragon S26 sin caché (párrafo) | 14 s |
-| Latencia GPU Snapdragon S26 sin caché (página) | 16 s |
-| Memoria residente pico GPU (fichero GPU) | 1.225-1.295 MiB |
-| Memoria residente pico GPU (fichero CPU en GPU) | 2.890-3.798 MiB |
+| Fidelidad GPU con `OvisOCR3_int8.litertlm` | 5 fallos de 18 casos; 3,5-5,4 veces más lento que CPU en Snapdragon S26 |
+| CER GPU Snapdragon S26 con variante GPU | Hasta 0,0031 superior a la variante CPU en 12 casos puntuados |
+| Latencia GPU Snapdragon S26 (párrafo, con caché) | 9 s |
+| Latencia GPU Snapdragon S26 (página, con caché) | 11 s |
+| Latencia GPU Snapdragon S26 (sin caché) | 14 s (párrafo), 16 s (página) |
+| Memoria residente pico GPU Snapdragon S26 | 1.225-1.295 MiB (variante GPU) frente a 2.890-3.798 MiB (variante CPU) |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 1,3 GB para el fichero int8; el pico de memoria residente medido en GPU es de 1.225-1.295 MiB con el fichero GPU y de 2.890-3.798 MiB con el fichero CPU ejecutado en GPU.
-- Dispositivos validados: Galaxy S26 (Snapdragon SM8850) y Pixel 11 Pro (Tensor G6 con Imagination PowerVR), ambos en Android.
-- No cabe en GPUs de consumo convencionales en el sentido habitual, ya que el formato `.litertlm` está diseñado para LiteRT-LM en Android; para ejecución en PC se usa el script `ocr_ovisocr3.py` con Python 3.10 o superior y litert-lm 0.20.0.
-- Opciones de despliegue: LiteRT-LM (runtime principal), API Python (`litert-lm-api` en PyPI, wheel de Android), API Kotlin para Android, script `ocr_ovisocr3.py` para escritorio.
-- Latencia: 9-16 s por petición en GPU Snapdragon S26 según caché; 10-13 s en CPU Snapdragon S26; 19-24 s en CPU Pixel 11 Pro.
-- Throughput: no disponible (las mediciones son por petición individual, no por lote).
+- VRAM/RAM estimada: la variante CPU requiere 2.890-3.798 MiB de memoria residente pico en Snapdragon Galaxy S26; la variante GPU para Snapdragon reduce el pico a 1.225-1.295 MiB.
+- Dispositivos validados: Galaxy S26 (Snapdragon SM8850) y Pixel 11 Pro (Tensor G6, Imagination PowerVR), ambos en Android con LiteRT-LM 0.19.0.
+- Backend GPU: la variante `OvisOCR3_int8_gpu_snapdragon_s26.litertlm` solo está validada en la GPU del Snapdragon Galaxy S26. La model card advierte explícitamente de no usar `OvisOCR3_int8.litertlm` en GPU.
+- No cabe en GPU de escritorio convencional en el sentido habitual: el formato `.litertlm` está orientado a LiteRT-LM en Android. Para escritorio se usa el script Python con litert-lm 0.20.0, que ejecuta el archivo en CPU.
+- Opciones de despliegue: LiteRT-LM (API Python en Android vía `litert-lm-api` en PyPI, API Kotlin para apps Android, y litert-lm 0.20.0 en Python de escritorio). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; 9-25 segundos por petición según dispositivo, backend y tamaño de imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato edge | Disponibilidad |
-|---|---|---|---|---|---|---|
-| OvisOCR3 (LiteRT-LM) | ~0,8 B | 4096 | en, zh | Apache 2.0 | `.litertlm` int8 | Hugging Face (litert-community) |
-| Qwen3.5-0.8B (base) | ~0,8 B | no disponible | multilingüe | no disponible | safetensors | Hugging Face |
-| Alternativas OCR edge de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada. Como referencia estructural, el modelo base es Qwen3.5-0.8B, y la categoría de comparación sería la de modelos vision-language compactos para OCR on-device (por ejemplo, variantes LiteRT-LM de otros modelos OCR o VLMs sub-1B). No se han encontrado en la información disponible métricas que permitan una comparación cuantitativa con alternativas concretas.
 
-No se dispone de información sobre otros modelos OCR especializados empaquetados para LiteRT-LM en la información proporcionada. La comparativa directa más relevante es con el modelo base Qwen3.5-0.8B, del que OvisOCR3 hereda la arquitectura y el tamaño.
+| Aspecto | OvisOCR3 (LiteRT-LM) | Alternativas comparables |
+|---|---|---|
+| Parametros | Base 0,8B, cuantizado int8 | No disponible |
+| Contexto | 4096 tokens | No disponible |
+| Licencia | Apache 2.0 | No disponible |
+| Despliegue | LiteRT-LM Android / Python | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés y chino; no está entrenado para español ni otros idiomas.
-- El contexto de 4096 tokens limita el procesamiento a una página o documento corto por petición; no admite conversaciones multi-turno largas.
-- Tasa de fallo del 22% en los casos de prueba en CPU (4 de 18): falla en recibos pequeños, caligrafía, páginas de ecuaciones densas y derivaciones manuscritas.
-- El fichero `OvisOCR3_int8.litertlm` no debe usarse en GPU: falla en 5 de 18 casos y es 3,5-5,4 veces más lento que en CPU en el Galaxy S26.
-- El fichero GPU está validado únicamente para el Snapdragon SM8850 del Galaxy S26; no hay validación en otras GPUs móviles.
-- Riesgo de alucinación inherente a los modelos de lenguaje: puede generar texto plausible pero incorrecto en documentos degradados o con tipografías no vistas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B puede tener condiciones adicionales que no se detallan en la información disponible.
-- El rendimiento medido corresponde a versiones concretas del runtime (0.19.0 y 0.20.0) y puede variar con actualizaciones.
-- No hay información sobre sesgos demográficos o culturales del modelo base.
-- El script de ejemplo requiere Python 3.10 o superior en escritorio; en Android se necesita la wheel `litert-lm-api`.
+- Idiomas limitados a inglés y chino; no hay soporte declarado para castellano ni otros idiomas, aunque la model card menciona una prueba con un recibo polaco en una app Android no publicada.
+- Fallos documentados en CPU: recibo pequeño, muestra de caligrafía, página de ecuaciones densas y derivación manuscrita.
+- La variante `OvisOCR3_int8.litertlm` no debe usarse en GPU: pierde fidelidad en 5 de 18 casos y es 3,5-5,4 veces más lenta que en CPU en Snapdragon S26.
+- La variante GPU solo está validada en el Snapdragon Galaxy S26; no hay garantía en otras GPU Android.
+- Contexto máximo de 4096 tokens, insuficiente para documentos muy largos o conversaciones multi-turno extensas.
+- Sin soporte de tool calling, agentes ni modo thinking, lo que limita su uso en pipelines complejos.
+- Temperatura por defecto 0.0 (determinista); no está pensado para generación creativa.
+- Riesgo de alucinación en campos extraídos no presentes en la imagen: la tarea KIE depende de la lista de claves proporcionada y puede devolver valores incorrectos en imágenes de baja calidad.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento originales de ATH-MaaS no están documentados en esta ficha.
+- Requiere LiteRT-LM 0.19.0 o superior; litert-lm 0.20.0 en Python exige Python 3.10+.
+- El repositorio tiene 481 descargas y 0 likes en el momento de la consulta, lo que indica adopción limitada y poca validación comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/OvisOCR3
+- Hugging Face: https://huggingface.co/litert-community/OvisOCR3
 - Modelo base: https://huggingface.co/ATH-MaaS/OvisOCR3
+- LiteRT-LM (GitHub): https://github.com/google-ai-edge/LiteRT-LM
+- Script de uso en Python: https://github.com/john-rocky/hf-to-litertlm/blob/main/ovisocr3_work/ocr_ovisocr3.py
 - Detalles de conversión y validación: https://huggingface.co/litert-community/OvisOCR3/blob/main/DETAILS.md
-- Script de ejemplo: https://github.com/john-rocky/hf-to-litertlm/blob/main/ovisocr3_work/ocr_ovisocr3.py
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Paquete PyPI del runtime: `litert-lm-api` (Android wheel) y `litert-lm==0.20.0` (escritorio)

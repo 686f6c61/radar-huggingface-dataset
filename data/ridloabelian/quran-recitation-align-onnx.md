@@ -2,108 +2,108 @@
 
 ## Resumen
 
-El modelo `quran-recitation-align-onnx`, publicado por el usuario ridloabelian, es un alineador forzado (forced alignment) especializado en recitación coránica en árabe. Se construye sobre el encoder de `openai/whisper-base` y añade una cabeza CTC lineal que emite 32 tokens (blank, espacio y 30 letras árabes canónicas), lo que permite mapear audio a texto a nivel de letra y palabra. Con solo 20,6 millones de parámetros, está pensado para ejecutarse íntegramente en el navegador del cliente mediante ONNX Runtime Web (WebGPU/WASM), sin que el audio salga del dispositivo.
+Quran Recitation Aligner v1 es un modelo compacto de alineamiento forzado (*forced alignment*) para recitacion del Coran en arabe, desarrollado por el usuario de Hugging Face `ridloabelian`. Se construye sobre el encoder de `openai/whisper-base` (6 capas, `d_model=512`) al que se anade una cabeza CTC lineal de 32 tokens (blank, espacio y 30 letras arabes canonicas), dando un total de 20,6 millones de parametros. Su proposito es localizar palabras omitidas y verificar versiculos *Mutasyabihat* en recitacion coranica, todo ello en el navegador del usuario sin enviar audio a servidores externos.
 
-El modelo resuelve tres tareas concretas dentro de la aplicación quran.uno: verificación de recitación (Tasmi'), localización de palabras omitidas y desambiguación de versículos mutasyabihat (pasajes con inicio idéntico). Se distribuye en dos artefactos: un ONNX INT8 de 24,87 MB y un `model.safetensors` en FP16 de 39,31 MB. La licencia es Apache 2.0 y el único idioma declarado es el árabe.
+El modelo se distribuye en formato ONNX cuantizado a INT8 (24,87 MB) y en `safetensors` en FP16 (39,31 MB), lo que permite ejecucion en WebGPU/WASM del lado del cliente. Fue entrenado con 6.195 enunciados de 11 recitadores y evaluado sobre 1.687 enunciados de 3 recitadores no vistos, con un CER de 0,0398 y un WER de 0,1767 en la version INT8.
 
-Su relevancia actual radica en el despliegue 100 % local con requisitos mínimos (RTF de 0,0022 en CPU), lo que lo hace apto para aplicaciones educativas de memorización del Corán que deben cumplir normativas de privacidad como la UU PDP indonesia. No es un modelo generativo ni un transcriptor general: es una herramienta de alineación y verificación léxico-fonética.
+Es relevante ahora porque cubre una tarea muy especifica (alineamiento fonetico arabe coranico) con un modelo de apenas 20 MB cuantizado, disenable en navegador, y con metricas de deteccion de omisiones (AUROC 0,9997) que lo hacen util para aplicaciones de autoevaluacion de memorizacion (*Hifz*). El autor indica que esta version v1 ha sido superada por `quran-recitation-align-v2-onnx`, pero se mantiene por reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Whisper-Base (6 capas eager, d_model=512, stride de frame 20,0 ms) + cabeza CTC lineal FP32 |
-| Parametros totales | 20.607.008 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | T_mel <= 3000 frames mel (ventana variable; no se declara un máximo en segundos) |
-| Tipos de cuantizacion | INT8 (qint8 per-channel, cabeza FP32); FP16 en safetensors; FP32 en PyTorch/ONNX de referencia |
-| Idiomas soportados | Árabe (ar) |
+| Arquitectura | Encoder Whisper-Base (6 capas eager, `d_model=512`, stride de frame 20,0 ms) + cabeza CTC lineal FP32 de 32 tokens |
+| Parametros totales | 20.607.008 (20,6 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | `T_mel <= 3000` frames de mel (entrada variable; no es contexto textual) |
+| Tipos de cuantizacion | INT8 (`int8_qint8_per_channel_fp32_head`) y FP16 (`safetensors`) |
+| Idiomas soportados | Arabe (`ar`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`.onnx`) y safetensors (`.safetensors`) |
+| Formato de pesos | ONNX (`quran-recitation-align-v1-int8.onnx`, 24,87 MB) y `safetensors` (`model.safetensors`, 39,31 MB, FP16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura reutiliza el encoder de Whisper-Base (6 capas transformer, dimensión 512, stride de frame de 20,0 ms) y le superpone una cabeza lineal CTC de 32 tokens: blank, espacio y 30 letras árabes canónicas. La entrada es un log-mel de 80 canales a 16 kHz con `n_fft=400` y `hop=160`, con máscara de padding; la salida son logits CTC con resolución temporal de `(T_mel + 1) // 2`. El frontend mel replica `WhisperFeatureExtractor` con una diferencia máxima de 8,76e-06, y la exportación ONNX mantiene paridad con PyTorch (diferencia absoluta máxima de 6,01e-05 y invariancia al padding de 1,50e-05).
+El modelo reutiliza el encoder de `openai/whisper-base` (6 capas, `d_model=512`) y lo combina con una cabeza lineal CTC de 32 tokens: `<blank>`, espacio y 30 letras arabes canonicas. La entrada es un espectrograma mel de 80 canales a 16 kHz (`n_fft=400`, `hop=160`, `T_mel <= 3000`) junto con una mascara `mel_mask` de tipo `int64`. La salida son logits CTC de forma `[B, (T_mel + 1) // 2, 32]`. La cabeza CTC permanece en FP32 incluso en la version cuantizada a INT8.
 
-El entrenamiento se realizó en dispositivo `mps` durante 12 épocas, con mejor CER de validación de 0,0494. Los datos proceden de recitaciones de 11 qaris para entrenamiento (6.195 utterances), 2 qaris no vistos para validación (1.122 utterances) y 3 qaris no vistos para test (1.687 utterances), con separación estricta de hablante (0 solapamiento). El conjunto de evaluación es el Speaker-Disjoint Juz 30 Test Suite (suras 78-114) del dataset `ridloabelian/quran-mutashabihat-lahn-bench`. No se documenta el uso de RLHF ni DPO, algo coherente con una tarea de alineación supervisada por CTC.
+El entrenamiento se realizo en dispositivo `mps` durante 12 epocas, con un mejor CER de validacion de 0,0494. El conjunto de entrenamiento consta de 6.195 enunciados de 11 recitadores; la validacion usa 1.122 enunciados de 2 recitadores no vistos y el test 1.687 enunciados de 3 recitadores no vistos (sin solapamiento de hablantes). No se menciona en la informacion disponible el uso de RLHF, DPO ni datos adicionales fuera del corpus coranico. La paridad de exportacion esta documentada: diferencia maxima de 8,76e-06 entre el frontend mel y `WhisperFeatureExtractor`, 6,01e-05 entre PyTorch FP32 y ONNX FP32, y 1,50e-05 de invariancia al padding en ONNX FP32.
 
 ## Capacidades
 
-- Alineación forzada a nivel de letra y palabra entre audio de recitación coránica y texto árabe de referencia.
-- Detección y localización de palabras omitidas durante la recitación (Word-Omission Detection y Localization Recall@1).
-- Verificación de versículos mutasyabihat (pasajes con comienzo idéntico) mediante comparación pairwise.
-- Emisión de logits CTC con 30 letras árabes canónicas, lo que permite reconstruir la secuencia fonética recitada.
-- Inferencia en navegador mediante ONNX Runtime Web con WebGPU o WASM.
-- Procesamiento de audio de longitud variable con máscara de padding.
-- No soporta tool calling, function calling, agentes, visión, audio generativo ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al árabe; no se declaran otros idiomas.
+- Alineamiento forzado (*forced alignment*) de recitacion coranica en arabe a nivel de palabra y caracter.
+- Deteccion y localizacion de palabras omitidas en la recitacion.
+- Verificacion de versiculos *Mutasyabihat* (versiculos de texto similar que pueden confundirse).
+- Reconocimiento de voz en arabe coranico mediante CTC (tarea `automatic-speech-recognition`).
+- Ejecucion 100 % en cliente en navegador mediante ONNX Runtime Web con WebGPU y WASM.
+- Entrada de audio de longitud variable (hasta `T_mel <= 3000` frames).
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Autoevaluación de memorización (Hifz/Muraja'ah) en el navegador: el usuario recita un pasaje del Juz 30 y el modelo alinea el audio con el texto esperado, señalando palabras omitidas o saltadas. La latencia p50 de 7,46 ms en CPU permite retroalimentación casi instantánea.
-- Alertas de palabras omitidas en tiempo de recitación: la AUROC de 0,9997 en detección de omisión y el Recall@1 de 0,96 permiten resaltar en la interfaz la palabra exacta que falta.
-- Desambiguación de mutasyabihat: cuando dos versículos comienzan igual, el modelo compara la recitación con ambas referencias y selecciona la correcta con una precisión top-1 de 0,99.
-- Aplicaciones educativas con privacidad estricta: al ejecutarse 100 % en cliente (WebGPU/WASM), cumple normativas como la UU PDP indonesia sin enviar audio a servidores.
-- Integración en plataformas web de aprendizaje del Corán: el artefacto INT8 de 24,87 MB se carga una vez y se reutiliza para múltiples recitaciones sin coste de servidor.
-- Verificación de secuencia léxico-fonética en pipelines de control de calidad de grabaciones: permite descartar automáticamente recitaciones con omisiones antes de su publicación.
-- Herramienta de apoyo para profesores de recitación: genera marcas temporales de límites de palabra (MAE de 106,7 ms) que sirven para señalar desviaciones sin sustituir la corrección humana.
+- Autoevaluacion de memorizacion (*Hifz*) en el navegador: la aplicacion compara la recitacion del usuario con el texto esperado y localiza omisiones de palabras gracias a la deteccion con AUROC 0,9997, sin enviar audio a ningun servidor.
+- Alertas de palabras saltadas en sesiones de *Muraja'ah*: el modelo devuelve alineamientos por palabra con un MAE de frontera de 106,7 ms, suficiente para marcar la palabra omitida en la interfaz.
+- Desambiguacion de versiculos *Mutasyabihat*: con AUROC 0,9971 y precision top-1 por pares de 0,99, puede distinguir entre versiculos de texto casi identico durante la recitacion.
+- Aplicacion web educativa conforme a privacidad (UU PDP): al ejecutarse integramente en cliente con ONNX Runtime Web, no requiere subir audio ni almacenar datos personales.
+- Herramienta de investigacion en procesamiento de habla arabe: el modelo sirve como referencia de alineador CTC compacto (20,6 M parametros) para comparar enfoques de alineamiento fonetico.
+- Integracion en pipelines de evaluacion de recitadores: la salida de logits CTC permite calcular CER/WER y metricas de alineamiento sobre grabaciones nuevas de forma reproducible.
+- Verificacion de versiculos en tiempo real durante la recitacion: con una latencia p50 de 7,46 ms y RTF de 0,0022 en CPU, es viable la retroalimentacion casi instantanea por ayah.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente) sobre el Speaker-Disjoint Juz 30 Test Suite con 3 qaris no vistos y 1.687 utterances:
+Resultados declarados por el autor (no verificados) sobre el conjunto de test speaker-disjoint de Juz 30 (3 recitadores no vistos, 1.687 enunciados):
 
-| Metrica (qaris no vistos) | PyTorch / ONNX FP32 | ONNX INT8 |
+| Metrica (test con recitadores no vistos) | PyTorch / ONNX FP32 | ONNX INT8 |
 |---|---:|---:|
 | Character Error Rate (CER) | 0,0400 | 0,0398 |
 | Word Error Rate (WER) | 0,1777 | 0,1767 |
-| MAE de límite de palabra (Sudais QUL, ms) | 106,8 | 106,7 |
-| AUROC detección de omisión | 0,9997 | 0,9997 |
-| Recall@1 localización de omisión | 0,9700 | 0,9600 |
-| AUROC verificación mutasyabihat | 0,9969 | 0,9971 |
-| Precisión top-1 pairwise mutasyabihat | 0,9900 | 0,9900 |
+| MAE de frontera de palabra (Sudais QUL), ms | 106,8 | 106,7 |
+| AUROC de deteccion de omision de palabra | 0,9997 | 0,9997 |
+| Recall@1 de localizacion de omision | 0,9700 | 0,9600 |
+| AUROC de verificacion *Mutasyabihat* | 0,9969 | 0,9971 |
+| Precision top-1 por pares *Mutasyabihat* | 0,9900 | 0,9900 |
 
-Desglose por qari no visto (INT8 ONNX):
+Desglose por recitador no visto (INT8 ONNX):
 
-| Qari no visto | Utterances | CER | WER |
+| Recitador no visto | Enunciados | CER | WER |
 |---|---:|---:|---:|
-| Abdurrahmaan_As-Sudais_192kbps | 564 | 0,0376 | 0,1703 |
-| Husary_128kbps | 561 | 0,0608 | 0,2788 |
-| Yasser_Ad-Dussary_128kbps | 562 | 0,0213 | 0,0818 |
+| `Abdurrahmaan_As-Sudais_192kbps` | 564 | 0,0376 | 0,1703 |
+| `Husary_128kbps` | 561 | 0,0608 | 0,2788 |
+| `Yasser_Ad-Dussary_128kbps` | 562 | 0,0213 | 0,0818 |
 
-Latencia en CPU con ONNX Runtime para una muestra de una azora: p50 de 7,46 ms, p95 de 9,44 ms, RTF de 0,0022.
+Metricas de exportacion y latencia: diferencia maxima mel vs `WhisperFeatureExtractor` de 8,76e-06; diferencia maxima PyTorch FP32 vs ONNX FP32 de 6,01e-05; latencia CPU de ONNX Runtime para una muestra de 1 ayah: p50 = 7,46 ms, p95 = 9,44 ms, RTF = 0,0022.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en cualquier cuantización; el artefacto INT8 ocupa 24,87 MB y el FP16 39,31 MB.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para aceleración en navegador, cualquier GPU compatible con WebGPU (integradas incluidas) es suficiente.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles; no se necesita A100, H100 ni RTX 4090.
-- Opciones de despliegue: ONNX Runtime (CPU), ONNX Runtime Web con WebGPU o WASM, y el script `inference_example.py` incluido en el repositorio.
-- Latencia y throughput: p50 de 7,46 ms y p95 de 9,44 ms por muestra de una azora en CPU, con RTF de 0,0022 (unas 450 veces más rápido que tiempo real).
+- VRAM estimada para inferencia: muy baja; el artefacto INT8 ocupa 24,87 MB y el FP16 39,31 MB, por lo que cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con ONNX Runtime (latencia p50 de 7,46 ms por ayah). En navegador puede acelerarse con WebGPU.
+- Cabe en GPU consumer: si, en cualquier GPU moderna e incluso en GPUs integradas, dado el tamano del modelo.
+- Opciones de despliegue: ONNX Runtime (Python y Web), WebGPU, WASM; el ejemplo de inicio rapido usa `onnxruntime` + `numpy` con `inference_example.py`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: p50 = 7,46 ms, p95 = 9,44 ms y RTF = 0,0022 en CPU para una muestra de 1 ayah.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| quran-recitation-align-onnx | 20,6 M | T_mel <= 3000 | Alineación forzada coránica + CTC | Apache 2.0 | ONNX + safetensors en HF |
-| openai/whisper-base (modelo base) | 74 M | 30 s de audio | ASR multilingüe | MIT | PyTorch/safetensors en HF |
-| Whisper-small | 244 M | 30 s de audio | ASR multilingüe | MIT | PyTorch/safetensors en HF |
+| `ridloabelian/quran-recitation-align-onnx` (v1) | 20,6 M | Audio mel variable, `T_mel <= 3000` | CER 0,0398, WER 0,1767 (INT8, test no visto) | Apache 2.0 | Hugging Face (ONNX + safetensors) |
+| `ridloabelian/quran-recitation-align-v2-onnx` | no disponible | no disponible | no disponible | no disponible | Hugging Face; version que el autor indica como sucesora de v1 |
+| `openai/whisper-base` (modelo base) | ~74 M (modelo completo; encoder ~20 M) | Audio 30 s | no disponible para alineamiento coranico | MIT (segun el modelo base) | Hugging Face |
 
-La comparación con modelos de alineación forzada específicos para árabe coránico no está disponible en la información proporcionada. Frente a su modelo base, este modelo reduce parámetros (20,6 M frente a 74 M), sustituye la decodificación generativa por una cabeza CTC de 32 tokens y añade las tareas de detección de omisión y verificación de mutasyabihat, que Whisper no cubre.
+La comparativa con `openai/whisper-base` se ofrece como referencia del backbone; no se dispone de resultados de alineamiento coranico para ese modelo en la informacion proporcionada. No se han identificado otros alineadores coranicos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No sustituye la corrección certificada (Talaqqi/Musyafahah) con un muqri' cualificado ni las resoluciones del Dewan Hakim MHQ para makharij, ghunnah y qalqalah finos.
-- Verifica presencia léxico-fonética y límites de palabra, no la corrección completa del tajweed.
-- El rendimiento es desigual entre qaris: el WER en Husary (0,2788) es notablemente superior al de Yasser Ad-Dussary (0,0818), lo que indica sensibilidad al estilo y calidad de grabación.
-- Solo cubre árabe y el Juz 30 (suras 78-114); no se declara cobertura del resto del Corán.
-- Riesgo de alucinación bajo en la tarea de alineación, pero la salida CTC puede producir secuencias incorrectas ante audio ruidoso o recitaciones muy alejadas de la distribución de entrenamiento.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Whisper tiene licencia MIT, que debe respetarse en la redistribución.
-- El límite de `T_mel <= 3000` frames restringe la duración máxima de audio procesable por invocación; no se especifica en segundos.
+- Version superada: el autor indica que v1 ha sido reemplazada por `quran-recitation-align-v2-onnx`; este repositorio se mantiene solo por reproducibilidad y referencia legacy.
+- Alcance limitado: el modelo esta entrenado y evaluado para Juz 30 (suras 78-114); su comportamiento fuera de ese ambito no esta documentado.
+- Unico idioma soportado: arabe coranico; no se garantiza su uso con arabe dialectal ni con otros idiomas.
+- No sustituye la evaluacion humana: el propio autor advierte que el alineador verifica la secuencia lexica/fonetica y las fronteras de palabra, pero no es sustituto de *Talaqqi / Musyafahah* con un *Muqri'* cualificado ni de las resoluciones de *Makharij*, *Ghunnah* y *Qalqalah*.
+- Riesgo de alucinacion: no aplica en el sentido generativo (es un modelo CTC de reconocimiento/alineamiento), pero si existe riesgo de errores de alineamiento o de deteccion en recitaciones con ruido o recitadores fuera de la distribucion de entrenamiento.
+- Variabilidad entre recitadores: el WER en el recitador no visto `Husary_128kbps` (0,2788) es notablemente superior al de `Yasser_Ad-Dussary_128kbps` (0,0818), lo que indica sensibilidad al estilo y calidad de la grabacion.
+- Metricas no verificadas: los resultados del `model-index` figuran con `verified: false`, es decir, son declarados por el autor y no han sido auditados de forma independiente.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; conviene revisar las obligaciones de distribucion de la licencia en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/quran-recitation-align-onnx
+- Version sucesora v2: https://huggingface.co/ridloabelian/quran-recitation-align-v2-onnx
 - Modelo base: https://huggingface.co/openai/whisper-base
-- Dataset de evaluación: https://huggingface.co/datasets/ridloabelian/quran-mutashabihat-lahn-bench
-- Aplicación quran.uno: https://quran.uno
+- Dataset de evaluacion: https://huggingface.co/datasets/ridloabelian/quran-mutashabihat-lahn-bench
+- Aplicacion mencionada por el autor: https://quran.uno

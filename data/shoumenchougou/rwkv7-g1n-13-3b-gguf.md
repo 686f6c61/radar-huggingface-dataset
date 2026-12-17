@@ -2,50 +2,62 @@
 
 ## Resumen
 
-RWKV7-G1n-13.3B-GGUF es la versión cuantizada en formato GGUF del modelo base RWKV-7 "Goose" G1n de 13.300 millones de parámetros, publicada por el usuario shoumenchougou a partir del checkpoint original de BlinkDL. RWKV-7 es una arquitectura de lenguaje recurrente sin atención (attention-free) que sustituye la caché KV de crecimiento lineal por un estado recurrente de tamano constante, lo que implica un coste de inferencia por token constante independientemente de la longitud de la secuencia previa, manteniendo a la vez un entrenamiento paralelizable.
+RWKV7-G1n-13.3B-GGUF es un checkpoint cuantizado en formato GGUF del modelo base RWKV-7 "Goose" (revision G1n) de 13.300 millones de parametros, desarrollado por el proyecto RWKV (BlinkDL) y empaquetado por el usuario shoumenchougou para inferencia local con Ollama y llama.cpp. RWKV-7 es un modelo de lenguaje causal sin atencion (attention-free), de tipo recurrente, que sustituye la cache KV de crecimiento lineal por un estado recurrente de tamano constante, con coste de inferencia constante por token generado y entrenamiento paralelizable.
 
-El paquete está pensado para inferencia local con Ollama (a partir de la versión 0.33.2, que incorpora soporte para RWKV-7) y llama.cpp. Incluye cinco niveles de cuantización, desde Q4_K_M (7,88 GiB) hasta FP16 (24,91 GiB), además de un `Modelfile.ollama` con plantilla de chat explícita y parámetros de muestreo preconfigurados. El modelo base declara contexto de 65.536 tokens y soporte para doce idiomas.
+El modelo base esta disenado para generacion de texto y conversacion multilingue (12 idiomas declarados: en, zh, fr, es, de, pt, ru, it, ja, ko, vi y ar) y se publica bajo licencia Apache 2.0. La revision G1n admite una longitud de contexto de 65.536 tokens segun la nomenclatura del fichero fuente (`ctx65536`). Es relevante ahora porque permite ejecutar un modelo de 13.3B en hardware de consumo con un consumo de memoria que no crece con la longitud de la conversacion, algo especialmente util para agentes y chats de contexto largo en local.
 
-La relevancia actual reside en que RWKV-7 ofrece una alternativa a los transformers con atención para despliegues con memoria acotada y secuencias largas, y este repositorio la hace accesible en el ecosistema GGUF. Conviene subrayar que se trata de un modelo base, no de un asistente alineado por instrucciones: la plantilla conversacional facilita la interacción, pero el seguimiento de instrucciones no está garantizado.
+Conviene subrayar que se trata de un modelo base, no de un asistente alineado por instrucciones: el repositorio incluye una plantilla conversacional ("Go Bot") y un `Modelfile.ollama`, pero el autor advierte de que el modelo puede no seguir instrucciones de forma consistente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RWKV-7 ("Goose"), recurrente sin atención (attention-free), causal-LM |
+| Arquitectura | RWKV-7 "Goose": transformer recurrente sin atencion (causal LM recurrente) |
 | Parametros totales | 13.270.822.912 (13,3B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0, FP16 |
+| Parametros activos | no disponible (no es MoE; todos los parametros participan en cada token) |
+| Longitud de contexto | 65.536 tokens (segun el checkpoint fuente `ctx65536`) |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 y FP16 (fichero `ctx65536-FP16`) |
 | Idiomas soportados | en, zh, fr, es, de, pt, ru, it, ja, ko, vi, ar |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base original en .pth) |
+| Formato de pesos | GGUF (para llama.cpp y Ollama); el checkpoint original es `.pth` |
+
+Tamano de los ficheros GGUF disponibles:
+
+| Fichero | Tamano |
+|---|---|
+| `rwkv7-g1n-13.3b-Q4_K_M.gguf` | 7,81 GiB |
+| `rwkv7-g1n-13.3b-Q5_K_M.gguf` | 9,31 GiB |
+| `rwkv7-g1n-13.3b-Q6_K.gguf` | 10,83 GiB |
+| `rwkv7-g1n-13.3b-Q8_0.gguf` | 13,72 GiB |
+| `rwkv7-g1n-13.3b-20261212-ctx65536-FP16.gguf` | 24,91 GiB |
+
+El repositorio ocupa 79,9 GB en total. Los ficheros Q4_K_M actualizados emplean calibracion activation-aware de RWKV-7 (33 secuencias, 24.576 posiciones) con embeddings de tokens en Q6_K, y la cabeza de salida coincide en precision con el cuerpo. Se publican hashes SHA-256 para verificacion de integridad de cada fichero.
 
 ## Arquitectura y entrenamiento
 
-RWKV-7 es un modelo de lenguaje causal recurrente que prescinde del mecanismo de atención. En lugar de mantener una caché KV que crece con la secuencia, conserva un estado recurrente de tamano fijo, de modo que el trabajo de inferencia por token generado es constante. Esta propiedad de estado fijo describe únicamente el estado de secuencia de la arquitectura: el consumo total de memoria sigue dependiendo de los pesos seleccionados, del runtime, de la configuración de contexto, del tamano de lote y del backend de hardware. El entrenamiento, en cambio, sigue siendo paralelizable, lo que permite entrenar estos modelos de forma eficiente pese a su naturaleza recurrente.
+RWKV-7 (denominado "Goose") es una arquitectura de lenguaje causal recurrente sin mecanismo de atencion. En lugar de mantener una cache KV cuyo tamano crece con la secuencia, el modelo mantiene un estado recurrente de tamano fijo, lo que implica un coste de computo constante por token generado y un uso de memoria de estado independiente de la longitud del contexto, mientras que el entrenamiento sigue siendo paralelizable. La propiedad de estado fijo se refiere unicamente al estado de secuencia de la arquitectura: el consumo total de memoria depende ademas de los pesos seleccionados, el runtime, la configuracion de contexto, el tamano de batch y el backend de hardware.
 
-El checkpoint G1n corresponde a una revisión concreta del modelo base de BlinkDL, con fecha de instantánea 20261212 y contexto de 65.536 tokens. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO; estos datos figuran como no disponibles. El repositorio solo documenta el proceso de conversión a GGUF y la integración con Ollama y llama.cpp, no el pipeline de entrenamiento del modelo original.
+El checkpoint G1n corresponde a la revision `rwkv7-g1n-13.3b-20261212-ctx65536.pth` del modelo base `BlinkDL/rwkv7-g1` (26.540.868.485 bytes, SHA-256 `aab1ad19be89e53f8a68d2ebfa7bdb3e579372b0f4f48b5ceb346bda18b565ed`). No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo se distribuye como modelo base y no como modelo alineado por instrucciones.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en modo causal-LM, con estado recurrente de tamano constante.
-- Interfaz conversacional mediante plantilla de chat (Go Bot) incluida en el `Modelfile.ollama` y embebida en `tokenizer.chat_template`.
-- Modo de razonamiento con etiquetas think, activable mediante el flag `.Think` de la plantilla de Ollama.
-- Soporte multilingüe declarado para doce idiomas: inglés, chino, francés, español, alemán, portugués, ruso, italiano, japonés, coreano, vietnamita y árabe.
-- Inferencia local en llama.cpp y Ollama con contexto configurable hasta 65.536 tokens.
-- Al ser un modelo base, no se documenta soporte nativo de tool calling ni de function calling.
-- No se documentan capacidades de visión, audio ni agentes multi-paso en la información disponible.
+- Generacion de texto autoregresiva en modo causal LM.
+- Conversacion multilingue mediante la plantilla "Go Bot" incluida en el `Modelfile.ollama`, con soporte declarado para 12 idiomas.
+- Contexto de hasta 65.536 tokens con estado recurrente de tamano constante, lo que permite conversaciones y documentos largos sin crecimiento de la cache KV.
+- Inferencia local en Ollama (version 0.33.2 o superior, con soporte RWKV-7) y llama.cpp.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Modos de razonamiento ("thinking modes") mencionados en la model card, aunque la propia card indica que deben verificarse en los artefactos G1n reales antes de su publicacion.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni codigo especializado en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de texto local con memoria acotada: gracias al estado recurrente de tamano constante, el modelo mantiene un consumo de memoria estable durante la generación, lo que resulta adecuado para equipos con VRAM limitada que ejecutan sesiones largas.
-- Procesamiento de documentos largos: con 65.536 tokens de contexto y coste por token constante, es apto para resumir o analizar documentos extensos sin el crecimiento de memoria típico de la caché KV en transformers.
-- Despliegue en estaciones de trabajo de gama alta: la cuantización Q4_K_M (7,88 GiB) permite ejecutar el modelo en GPUs de consumo con 12-16 GB de VRAM mediante Ollama.
-- Generación multilingüe: el soporte de doce idiomas lo hace utilizable para borradores y generación de contenido en español, francés, alemán y otros idiomas europeos y asiáticos.
-- Base para fine-tuning: al ser un modelo base con licencia Apache 2.0, sirve como punto de partida para ajuste supervisado orientado a tareas concretas.
-- Experimentación en investigación sobre arquitecturas recurrentes: permite comparar el comportamiento de RWKV-7 frente a transformers con atención en tareas de lenguaje, sin necesidad de infraestructura de entrenamiento.
-- Prototipado de asistentes conversacionales: la plantilla Go Bot y los parámetros de muestreo preconfigurados permiten levantar un chatbot local rápidamente con `ollama create` y `ollama run`.
+- Chat local de contexto largo: el estado recurrente constante permite mantener conversaciones de hasta 65.536 tokens en un portatil con GPU de consumo, sin que el consumo de memoria crezca con el historial.
+- Asistentes multilingues en produccion: con 12 idiomas declarados, puede atender consultas en espanol, frances, aleman, chino, japones o arabe desde una unica instancia desplegada con Ollama.
+- Generacion de texto y redaccion asistida en local: util para entornos con requisitos de privacidad donde no se pueden enviar datos a APIs externas, gracias a la licencia Apache 2.0 y al despliegue con llama.cpp.
+- Procesamiento de documentos largos: la ventana de 65.536 tokens y el coste constante por token facilitan resumir o analizar contratos, informes o articulos extensos sin troceado agresivo.
+- Prototipado e investigacion en arquitecturas recurrentes: el modelo sirve como referencia reproducible para comparar RWKV-7 frente a transformers con atencion en tareas de perplejidad y generacion.
+- Integracion en pipelines de inferencia con llama.cpp: al ser GGUF, se puede incrustar en servicios propios que ya usan el runtime de llama.cpp, con verificacion de integridad por SHA-256.
+- Despliegue en entornos con memoria limitada: la cuantizacion Q4_K_M (7,81 GiB) permite ejecutar un 13.3B en GPUs de 8-12 GB de VRAM, algo dificil con modelos de atencion de tamano similar y contexto largo.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +65,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización: Q4_K_M ~8 GiB de pesos, Q5_K_M ~9,3 GiB, Q6_K ~10,8 GiB, Q8_0 ~13,7 GiB, FP16 ~24,9 GiB. A estas cifras hay que sumar el estado recurrente, el contexto configurado y el overhead del runtime.
-- GPU recomendadas: para FP16, A100 o H100 de 40-80 GB; para Q8_0, GPUs de 24 GB como RTX 4090 o A10G; para Q4_K_M, GPUs de consumo de 12-16 GB como RTX 4070 Ti, RTX 4080 o RTX 4090.
-- Cabe en GPU de consumo: sí, con las cuantizaciones Q4_K_M, Q5_K_M y Q6_K en tarjetas de 12 GB o más.
-- Opciones de despliegue: Ollama 0.33.2 o superior (soporte RWKV-7), llama.cpp. No se documenta soporte en vLLM ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles. La arquitectura garantiza coste de inferencia por token constante, pero no se publican cifras concretas de rendimiento.
+- VRAM estimada para inferencia (solo pesos, sin contar estado ni overhead del runtime): ~7,81 GiB en Q4_K_M, ~9,31 GiB en Q5_K_M, ~10,83 GiB en Q6_K, ~13,72 GiB en Q8_0 y ~24,91 GiB en FP16. El consumo total de RAM/VRAM depende ademas del backend, el contexto configurado y el batch.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano de pesos, Q4_K_M cabe en GPUs de consumo de 8-12 GB (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080) y las cuantizaciones mayores requieren 12-16 GB o mas; FP16 requiere GPUs de 24 GB o superiores (RTX 3090/4090, A100, H100).
+- Cabe en GPU de consumo: si, en Q4_K_M y Q5_K_M con GPUs de 8-12 GB; Q6_K y Q8_0 en GPUs de 12-16 GB.
+- Opciones de despliegue: Ollama 0.33.2 o superior (con soporte RWKV-7, usando el `Modelfile.ollama` incluido) y llama.cpp. El modelo original `.pth` se distribuye para el runtime RWKV.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La arquitectura garantiza coste de computo constante por token generado, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
+No se dispone en la informacion proporcionada de datos de rendimiento de este checkpoint ni de modelos comparables de la misma categoria (recurrentes sin atencion de ~13B). La comparativa se limita a caracteristicas estructurales conocidas:
+
 | Modelo | Parametros | Contexto | Arquitectura | Licencia | Formato |
 |---|---|---|---|---|---|
-| RWKV7-G1n-13.3B-GGUF | 13,3B | 65.536 | Recurrente sin atención | Apache 2.0 | GGUF |
-| Modelos transformer densos de ~13B | ~13B | variable (8K-128K) | Transformer con atención | variable | safetensors, GGUF |
-| Modelos MoE de ~13B totales | ~13B totales | variable | MoE | variable | safetensors, GGUF |
+| RWKV7-G1n-13.3B-GGUF | 13,3B | 65.536 | Recurrente sin atencion (RWKV-7) | Apache 2.0 | GGUF |
+| Modelos transformer de ~13B con atencion | ~13B | variable | Transformer con atencion | variable | safetensors/GGUF |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas concretas. La diferencia arquitectónica principal frente a los transformers densos es el estado recurrente de tamano constante, que reduce la memoria en secuencias largas a costa de renunciar a la atención completa.
+No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no un asistente alineado por instrucciones: puede no seguir instrucciones de forma consistente pese a la plantilla conversacional.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad factual.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
-- El soporte de Ollama requiere la versión 0.33.2 o superior; versiones anteriores no reconocen la arquitectura RWKV-7.
-- El tamano de archivo no garantiza el consumo total de RAM o VRAM: hay que sumar estado recurrente, contexto y overhead del runtime.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un modelo base conviene evaluar su comportamiento en el dominio concreto antes de producción.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para pipelines que dependan de function calling sin ajuste previo.
+- Es un modelo base, no un asistente alineado por instrucciones: la plantilla conversacional incluida no garantiza que siga instrucciones de forma consistente.
+- No se han publicado benchmarks en la informacion disponible, por lo que el rendimiento real en tareas concretas (razonamiento, codigo, matematicas) es desconocido.
+- Riesgo de alucinacion no cuantificado; al ser un modelo base, la probabilidad de generar contenido incorrecto o incoherente es mayor que en modelos ajustados.
+- Los modos de razonamiento ("thinking modes") mencionados en la model card no estan verificados en los artefactos G1n segun la propia card.
+- La propiedad de estado recurrente constante no implica que el uso total de memoria sea constante: depende de pesos, runtime, contexto, batch y backend.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base no incluye garantias de seguridad ni filtros de contenido.
+- Los ficheros GGUF deben verificarse con SHA-256 antes de su uso en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/shoumenchougou/RWKV7-G1n-13.3B-GGUF
 - Modelo base: https://huggingface.co/BlinkDL/rwkv7-g1
-- Checkpoint original G1n: https://huggingface.co/BlinkDL/rwkv7-g1/blob/36d2dce8510621c13f104f08ac4cb4e881c63d03/rwkv7-g1n-13.3b-20261212-ctx65536.pth
+- Checkpoint fuente: https://huggingface.co/BlinkDL/rwkv7-g1/blob/36d2dce8510621c13f104f08ac4cb4e881c63d03/rwkv7-g1n-13.3b-20261212-ctx65536.pth
 - Paper RWKV-7: https://arxiv.org/abs/2503.14456v2
 - Repositorio GitHub RWKV-LM: https://github.com/BlinkDL/RWKV-LM
-- Sitio web oficial RWKV: https://www.rwkv.com/
+- Sitio web RWKV: https://www.rwkv.com/
+- Documentacion de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

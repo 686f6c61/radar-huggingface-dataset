@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Mythos-WSP-Loopbreaker-Skill es un conjunto de tensores de habilidad (*skill tensors*) para el modelo Qwen3.5-0.8B, publicado por keyvan-ai en noviembre de 2026 bajo licencia Apache 2.0. No se trata de un modelo completo ni de un fine-tune convencional: es un paquete de ediciones de pesos que se aplican sobre un checkpoint base de Qwen3.5-0.8B (revision 2fc06364) para implantar un circuito de deteccion de repeticiones con un driver de terminacion. Segun la model card, el conjunto ha sido generado por Claude Mythos 5.1 sin entrenamiento, mediante una tecnica que el autor denomina *weight-space programming*.
+Mythos-WSP-Loopbreaker-Skill es un conjunto de tensores de "skill" (weight-space programming) diseñado para editar el modelo base Qwen/Qwen3.5-0.8B mediante la modificación directa de pesos, sin reentrenamiento. Lo publica el usuario keyvan-ai bajo licencia Apache 2.0 y está asociado a un informe técnico (DOI 10.5281/zenodo.24036187) sobre programación en espacio de pesos. El paquete contiene dos ediciones: una proyección de rango 3 en las capas de atención 15, 19 y 23, y un circuito de detección de repeticiones con un driver de terminación implantado en cuatro unidades MLP repurposadas de la capa 23.
 
-La relevancia del artefacto radica en su enfoque: en lugar de reentrenar o hacer fine-tuning, se editan directamente tensores concretos del modelo base. Concretamente, se modifican cuatro unidades MLP de la capa 23 y se aplica una edicion de proyeccion de rango 3 en las capas 15, 19 y 23. El autor reporta que, aplicado al modelo base, el conjunto eleva la puntuacion en MATH-500 (modo thinking, 32k tokens) del 7,3 % al 58,7 % y reduce las respuestas truncadas del 93 % al 17 %.
+El problema que aborda es la degeneración por repetición y el truncado de respuestas en modo pensamiento (thinking) con contextos largos en modelos pequeños. Según la model card, aplicado al modelo base eleva MATH-500 (modo thinking, 32k tokens) del 7,3 % al 58,7 % y reduce las respuestas truncadas del 93 % al 17 %. Es relevante porque demuestra una técnica de edición de pesos que mejora capacidades de razonamiento sin fine-tuning ni datos de entrenamiento adicionales, y porque el propio autor atribuye la escritura de los tensores a un modelo ("Claude Mythos 5.1") sin entrenamiento.
 
-El paquete ocupa unos 0,1 GB e incluye los tensores en formato `.npy` (float32), un fichero JSON con las mediciones de las cuatro unidades reutilizadas y un script de aplicacion (`edits_anwenden.py`) que escribe un nuevo checkpoint en bf16. Es, por tanto, una herramienta de investigacion sobre edicion de modelos y control de degeneracion generativa, no un modelo listo para produccion por si mismo.
+El repositorio ocupa 0,1 GB y contiene tensores en formato NumPy (float32, tensores completos), no pesos en safetensors ni GGUF; el modelo resultante se obtiene aplicando esos tensores sobre un checkpoint de Qwen3.5-0.8B en bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Edicion de pesos sobre transformer denso (Qwen3.5-0.8B); no es un modelo autonomo |
-| Parametros totales | 0,8B (del modelo base Qwen3.5-0.8B); el paquete de edicion ocupa ~0,1 GB |
+| Arquitectura | No es un modelo independiente: es un conjunto de ediciones de pesos (weight-space programming) sobre Qwen/Qwen3.5-0.8B; el modelo base es un transformer denso de la familia Qwen3.5 |
+| Parametros totales | No disponible para el paquete de ediciones; el modelo base Qwen3.5-0.8B tiene aproximadamente 0,8 mil millones de parametros |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (evaluado con 32k tokens en modo thinking) |
-| Tipos de cuantizacion | Tensores de edicion en float32; checkpoint de salida en bf16; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada; la evaluacion de MATH-500 se realiza en modo thinking con 32k tokens |
+| Tipos de cuantizacion | No disponible; los tensores se distribuyen en float32 y se aplican sobre un checkpoint en bf16 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.npy` (float32) para los tensores de edicion; script que genera checkpoint en bf16 |
+| Formato de pesos | Tensores NumPy (.npy), float32, tensores completos; script Python para aplicar sobre un checkpoint de Qwen3.5-0.8B en bf16 y generar un nuevo checkpoint |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena nada: es un conjunto de ediciones de pesos generadas por Claude Mythos 5.1 mediante *weight-space programming*. La edicion 1 consiste en una proyeccion de rango 3 aplicada a los tensores `self_attn.o_proj.weight` de las capas 15, 19 y 23. La edicion 2 implanta un circuito de habilidad en cuatro unidades MLP reutilizadas de la capa 23, modificando los tensores `gate_proj`, `up_proj` y `down_proj`. Los tensores se publican completos en float32 y el script `edits_anwenden.py` los aplica sobre un checkpoint bf16 de Qwen3.5-0.8B, escribiendo una carpeta de checkpoint nueva.
+El paquete no entrena un modelo nuevo: edita los pesos de Qwen3.5-0.8B (revision 2fc06364). La edicion 1 es una proyeccion de rango 3 aplicada a los tensores `o_proj` de las capas de auto-atención 15, 19 y 23 (`model.language_model.layers.{15,19,23}.self_attn.o_proj.weight.npy`). La edicion 2 implanta un circuito de detección de repeticiones con un driver de terminación en cuatro unidades MLP repurposadas de la capa 23, modificando `gate_proj`, `up_proj` y `down_proj` (`model.language_model.layers.23.mlp.{gate_proj,up_proj,down_proj}.weight.npy`).
 
-La innovacion tecnica declarada es la implantacion de un circuito de deteccion de repeticiones con un driver de terminacion, orientado a corregir el fallo de degeneracion (respuestas que se repiten o se truncan) en tareas de razonamiento largo. El autor documenta las mediciones de las cuatro unidades reutilizadas en `skill_v4_doku.json` y remite a un informe tecnico (`Forschungsbericht_Weight-Space-Programming_Mythos.pdf`) con DOI 10.5281/zenodo.24036187. No se detalla en la informacion disponible el volumen de datos, la composicion del dataset ni el uso de RLHF o DPO, ya que no hay entrenamiento implicado.
+Según la model card, los tensores fueron escritos por "Claude Mythos 5.1" sin entrenamiento, es decir, mediante programación en espacio de pesos. El archivo `skill_v4_doku.json` documenta las cuatro unidades repurposadas con sus mediciones, y `edits_anwenden.py` aplica los tensores `.npy` sobre un checkpoint de Qwen3.5-0.8B en bf16 y escribe una carpeta de checkpoint nueva. Los nombres y formas de los tensores coinciden con los del checkpoint de Hugging Face, sin otros cambios. No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO, ya que no hay entrenamiento implicado.
 
 ## Capacidades
 
-- Edicion de pesos sobre Qwen3.5-0.8B: aplica tensores `.npy` a un checkpoint base y genera un checkpoint nuevo en bf16.
-- Deteccion de repeticiones y terminacion: implanta un circuito que reduce las respuestas truncadas (del 93 % al 17 % segun el autor).
-- Mejora declarada en razonamiento matematico: MATH-500 en modo thinking con 32k tokens pasa del 7,3 % al 58,7 %.
-- Reutilizacion de unidades MLP: cuatro unidades de la capa 23 repurposadas con mediciones documentadas en JSON.
-- Proyeccion de bajo rango: edicion de rango 3 sobre `o_proj` en las capas 15, 19 y 23.
-- Reproducibilidad: script de aplicacion incluido y nombres/formas de tensor compatibles con el checkpoint de Hugging Face.
-- Capacidades heredadas del modelo base (generacion de texto, codigo, matematicas, tool calling, multilingue): no verificadas ni documentadas para este paquete de edicion.
+- Generacion de texto y razonamiento en modo thinking, con mejora declarada en MATH-500 (del 7,3 % al 58,7 % con 32k tokens) al aplicarse sobre el modelo base.
+- Mitigacion de repeticiones degeneradas y del truncado de respuestas (reduccion declarada del 93 % al 17 % de respuestas truncadas).
+- Deteccion de repeticiones mediante un circuito implantado en unidades MLP de la capa 23, con un driver de terminacion asociado.
+- Capacidades heredadas del modelo base Qwen3.5-0.8B (generacion, codigo, matematicas, multilingue): no se detallan en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada; el modo thinking con 32k tokens es el escenario evaluado.
+- Capacidades especiales: edicion de pesos en espacio de pesos (weight-space programming) y repurposado de unidades MLP como circuito de detección de repeticiones.
 
 ## Casos de uso
 
-- Investigacion en edicion de modelos: aplicar el conjunto sobre Qwen3.5-0.8B para estudiar como una edicion de bajo rango y cuatro unidades MLP alteran el comportamiento generativo, comparando checkpoints antes y despues.
-- Mitigacion de degeneracion en razonamiento largo: usar el circuito de deteccion de repeticiones para reducir respuestas truncadas en tareas de matematicas con ventanas de 32k tokens.
-- Reproduccion de resultados: ejecutar `edits_anwenden.py` sobre la revision 2fc06364 del modelo base y validar las cifras de MATH-500 reportadas por el autor.
-- Base para experimentos de *weight-space programming*: partir de este conjunto como referencia para disenar ediciones propias en otras capas o unidades MLP.
-- Prototipado de bajo coste: al ocupar 0,1 GB y requerir solo torch, safetensors y numpy, permite experimentar en una sola GPU consumer sin infraestructura de entrenamiento.
-- Docencia y divulgacion: ilustrar la diferencia entre fine-tuning, edicion de pesos y modificacion de circuitos internos con un caso concreto y reproducible.
+- Razonamiento matematico en modelos pequenos: aplicar el paquete sobre Qwen3.5-0.8B para elevar el rendimiento en MATH-500 en modo thinking con 32k tokens, útil en entornos con presupuesto de VRAM reducido donde no cabe un modelo mayor.
+- Generacion de cadenas de razonamiento largas sin truncado: el driver de terminacion reduce las respuestas truncadas del 93 % al 17 %, lo que permite usar el modelo en tareas que requieren respuestas completas dentro de un limite de tokens.
+- Investigacion en edicion de modelos: usar los tensores y el script `edits_anwenden.py` como referencia reproducible para estudiar programacion en espacio de pesos y repurposado de unidades MLP.
+- Evaluacion de tecnicas de mitigacion de repeticiones: el circuito de detección de repeticiones sirve como caso de estudio para comparar edicion de pesos frente a fine-tuning o ajuste de decodificacion.
+- Despliegue en entornos con recursos limitados: al partir de un modelo de 0,8 mil millones de parametros, el checkpoint resultante puede ejecutarse en GPU de consumo, útil para prototipos de razonamiento local.
+- Reproduccion de resultados de investigacion: aplicar el paquete sobre la revision 2fc06364 de Qwen3.5-0.8B permite verificar las cifras declaradas en el informe asociado (DOI 10.5281/zenodo.24036187).
+- Base para experimentos de "skill tensors": el archivo `skill_v4_doku.json` documenta las unidades repurposadas con mediciones, lo que facilita extender la tecnica a otras capas o tareas.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Modelo base | Con Mythos-WSP-Loopbreaker-Skill |
 |---|---|---|
-| MATH-500 (thinking, 32k tokens) | 7,3 % | 58,7 % |
+| MATH-500 (modo thinking, 32k tokens) | 7,3 % | 58,7 % |
 | Respuestas truncadas | 93 % | 17 % |
 
-Datos reportados por el autor en la model card. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el modelo base es de 0,8B parametros y el checkpoint de salida es bf16, por lo que la inferencia cabe holgadamente en GPUs consumer.
-- GPU recomendadas: cualquier GPU consumer con suficiente VRAM para un modelo de 0,8B en bf16 (por ejemplo, RTX 3060, RTX 4060, RTX 4090); para el modo thinking con 32k tokens se recomienda VRAM adicional para el KV cache.
-- Cabe en consumer GPU: si, dado el tamano del modelo base.
-- Opciones de despliegue: el paquete incluye solo el script de aplicacion; el checkpoint resultante puede servirse con las herramientas habituales compatibles con Qwen3.5-0.8B (vLLM, llama.cpp, Ollama, TGI), aunque no se documentan en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al partir de un modelo de aproximadamente 0,8 mil millones de parametros en bf16, la inferencia cabe en GPU de consumo, aunque el modo thinking con 32k tokens incrementa el uso de memoria por la cache KV.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano del modelo base, es viable en GPU de consumo (por ejemplo, RTX 4090) y en GPU de datacenter (A100, H100) sin necesidad de estas ultimas.
+- Cabe en consumer GPU: si, por el tamano del modelo base (aproximadamente 0,8 mil millones de parametros); no se especifican modelos concretos.
+- Opciones de despliegue: no disponibles en la informacion proporcionada; el flujo documentado es aplicar los tensores con `edits_anwenden.py` (requiere `torch`, `safetensors` y `numpy`) y generar un checkpoint nuevo, que despues puede servirse con el stack habitual de Hugging Face.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mythos-WSP-Loopbreaker-Skill | 0,8B (base) | No disponible | Edicion de pesos (skill tensors) | Apache 2.0 | Hugging Face |
-| Qwen3.5-0.8B | 0,8B | No disponible | Modelo base denso | No disponible en la informacion | Hugging Face |
-| Alternativas de edicion de modelos | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Mythos-WSP-Loopbreaker-Skill (sobre Qwen3.5-0.8B) | Aprox. 0,8 mil millones (modelo base) | No disponible (evaluado a 32k tokens) | MATH-500: 58,7 % (thinking, 32k) | Apache 2.0 | Hugging Face (keyvan-ai) |
+| Qwen/Qwen3.5-0.8B (base sin editar) | Aprox. 0,8 mil millones | No disponible | MATH-500: 7,3 % (thinking, 32k) | No disponible en la informacion proporcionada | Hugging Face (Qwen) |
+| Otros modelos de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoria mas alla del propio modelo base.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el checkpoint Qwen3.5-0.8B (revision 2fc06364) y un paso de aplicacion previo.
-- Los resultados de MATH-500 y truncamiento son reportados por el autor; no se han verificado de forma independiente en la informacion disponible.
-- Generado por Claude Mythos 5.1 sin entrenamiento: el proceso de generacion de las ediciones no esta estandarizado ni validado por terceros.
-- Riesgo de sobreajuste a una tarea concreta: el circuito esta disenado para deteccion de repeticiones y razonamiento matematico, y podria degradar otras capacidades del modelo base.
-- Idiomas soportados no documentados; se heredan los del modelo base, sin verificacion.
-- Sesgos y alucinaciones: no documentados para este paquete; se heredan los del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validacion independiente desaconseja su uso en produccion sin evaluacion propia.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por la comunidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar el comportamiento de Qwen3.5-0.8B, arrastra los sesgos del modelo base.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; las mejoras declaradas se refieren a MATH-500 y a la reduccion de truncados, no a la fidelidad factual.
+- Limitaciones de contexto o idioma: los idiomas soportados no estan disponibles; la evaluacion se realiza en modo thinking con 32k tokens, y no se documenta el comportamiento fuera de ese regimen.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-0.8B, no disponible en la informacion proporcionada.
+- Caveats para produccion: el paquete no es un modelo autonomo, sino un conjunto de tensores que deben aplicarse sobre una revision concreta del modelo base (2fc06364); aplicar los tensores sobre otra revision puede invalidar los resultados. El repositorio tiene 0 descargas y 1 like, y la model card atribuye la escritura de los tensores a un modelo ("Claude Mythos 5.1") sin entrenamiento, por lo que la reproducibilidad independiente de las cifras declaradas no esta verificada en la informacion disponible. Los tensores se distribuyen en float32, lo que exige conversion a bf16 durante la aplicacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/keyvan-ai/Mythos-WSP-Loopbreaker-Skill
-- Modelo completo: `keyvan-ai/Mythos-WSP-Qwen3.5-0.8B`
-- Informe tecnico: `Forschungsbericht_Weight-Space-Programming_Mythos.pdf`
+- Modelo completo: `keyvan-ai/Mythos-WSP-Qwen3.5-0.8B` (referenciado en la model card; URL no proporcionada)
+- Informe: `Forschungsbericht_Weight-Space-Programming_Mythos.pdf` (referenciado en la model card; URL no proporcionada)
 - DOI del informe: https://doi.org/10.5281/zenodo.24036187
-- DOI del repositorio: 10.57967/hf/11501
-- Perfil del autor: https://huggingface.co/keyvan-ai
+- DOI del modelo: doi:10.57967/hf/11501
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

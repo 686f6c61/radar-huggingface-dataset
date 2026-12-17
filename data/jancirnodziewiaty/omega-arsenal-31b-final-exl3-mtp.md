@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Omega-Arsenal-31B-Final-exl3-mtp es una cuantización en formato exl3 (exllamav3) del finetune ReadyArt/Omega-Arsenal-31B-Final, publicada por el usuario jancirnodziewiaty. El repositorio incluye dos componentes: el modelo cuantizado a 2.5 bits por peso (12,6 GiB en dos shards) y un drafter MTP (multi-token prediction) de 4 capas y 0,31 GiB, convertido también a exl3. El objetivo es permitir la ejecución del modelo de 31B parámetros en tarjetas de 16 GB de VRAM con decodificación especulativa activa y contexto de aproximadamente 131k tokens.
+Omega-Arsenal-31B-Final-exl3-mtp es un paquete de cuantizacion en formato exl3 del modelo base ReadyArt/Omega-Arsenal-31B-Final, publicado por el usuario jancirnodziewiaty. Incluye los pesos cuantizados del modelo en dos variantes (4.0 y 2.5 bits por peso) y un drafter MTP (multi-token prediction) de 4 capas derivado de google/gemma-4-31B-it-assistant, convertido tambien a exl3. El objetivo es permitir la ejecucion del modelo de 31B en GPUs de consumo (24 GB y 16 GB de VRAM) con decodificacion especulativa activada y contexto de aproximadamente 131k tokens.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de cuantización derivado, no de un modelo con model card técnica propia, benchmarks ni documentación de entrenamiento. La información disponible se limita a la estructura del repositorio, los formatos y el origen declarado de los pesos. Todo lo relativo a arquitectura del modelo base, datos de entrenamiento, idiomas o licencia debe remitirse al repositorio original, que no forma parte de la información proporcionada.
+La relevancia de este repositorio es practica: no se trata de un modelo nuevo, sino de un shelf de cuantizacion optimizado para exllamav3 que reduce el peso de ~62 GB en precision completa a 17.7 GiB (4bpw) o 12.6 GiB (2.5bpw), anadiendo un drafter de 0.31 GiB para acelerar la generacion mediante MTP. El repo ocupa 32.9 GB en total (incluyendo todas las variantes) y fue creado el 6 de diciembre de 2026.
 
-El drafter MTP procede de google/gemma-4-31B-it-assistant según la model card, y el autor indica que se comparte entre las cuantizaciones basadas en Gemma de su serie, sin ajuste específico por finetune. Esto sugiere que el modelo base es de la familia Gemma, aunque no se confirma de forma explícita en la documentación disponible.
+No se dispone de informacion sobre la arquitectura interna del modelo base, su licencia, idiomas soportados ni datos de entrenamiento en la informacion proporcionada. Toda la documentacion disponible se centra en el formato de cuantizacion y el procedimiento de carga con exllamav3.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de la familia Gemma según la model card; sin confirmación explícita) |
-| Parámetros totales | 31B (según el nombre del modelo base) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | ~131k tokens con MTP drafting en tarjeta de 16 GB (dato del autor) |
-| Tipos de cuantización | exl3 2.5 bpw (scale mul 1.25); drafter MTP en exl3 de 4 capas |
+| Arquitectura | no disponible (modelo base de 31B; el drafter MTP es un head de 4 capas) |
+| Parametros totales | ~31B (segun el nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | ~131k tokens (con MTP drafting, segun la model card) |
+| Tipos de cuantizacion | exl3 4.0 bpw (scale mul 1) y exl3 2.5 bpw (scale mul 1.25) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (hereda la licencia upstream del modelo base, no especificada) |
-| Formato de pesos | safetensors en formato exl3 (exllamav3); dos shards más índice para el modelo, carpeta `mtp-b4/` para el drafter |
+| Licencia | no disponible (se indica que hereda la licencia upstream del modelo base) |
+| Formato de pesos | safetensors en formato exl3 (shards + index); drafter MTP en exl3 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens, la composición del dataset ni las técnicas de alineación (RLHF/DPO) del modelo base ReadyArt/Omega-Arsenal-31B-Final. La model card del repositorio de cuantización no los documenta.
+La informacion disponible no describe la arquitectura del modelo base ReadyArt/Omega-Arsenal-31B-Final ni sus datos de entrenamiento. El nombre sugiere un transformer de 31B de parametros, pero no se confirma en la documentacion proporcionada.
 
-La innovación técnica destacable de este artefacto es el uso de decodificación especulativa mediante un drafter MTP de 4 capas, empaquetado en exl3 y pensado para cargarse junto al modelo principal en exllamav3. El drafter proviene de google/gemma-4-31B-it-assistant y, según el autor, no está ajustado por finetune, sino compartido entre las cuantizaciones de la serie. La cuantización a 2.5 bpw con factor de escala 1.25 es agresiva y prioriza la reducción de huella de memoria frente a la fidelidad numérica.
+Lo que si se detalla es el componente de decodificacion especulativa: un drafter MTP de 4 capas (0.31 GiB en exl3) derivado del head MTP de google/gemma-4-31B-it-assistant. Este drafter se comparte entre las cuantizaciones basadas en Gemma de la misma serie y no se ajusta por finetune. Su funcion es acelerar la inferencia mediante multi-token prediction, permitiendo que el modelo principal valide varias predicciones por paso. El paquete requiere exllamav3 como loader, y el drafter se adjunta desde la carpeta `mtp-b4/`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: capacidades heredadas del modelo base, no documentadas en este repositorio.
-- Decodificación especulativa con drafter MTP: acelera la generación al proponer tokens que el modelo principal verifica.
-- Contexto largo: el autor reporta ~131k tokens en una tarjeta de 16 GB con MTP activo.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto autoregresiva con el modelo base de 31B (capacidades especificas no documentadas).
+- Decodificacion especulativa mediante MTP drafter de 4 capas, que acelera la generacion.
+- Contexto de aproximadamente 131k tokens con MTP drafting activado.
+- Ejecucion en GPUs de consumo gracias a las cuantizaciones de 4.0 y 2.5 bits por peso.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: cargar el modelo de 31B en una GPU de 16 GB gracias a la cuantización 2.5 bpw y al drafter MTP, para prototipado local de asistentes de texto sin infraestructura de centro de datos.
-- Procesamiento de documentos largos: aprovechar la ventana de ~131k tokens para resumir contratos, informes o transcripciones extensas en una sola pasada.
-- Experimentación con decodificación especulativa: evaluar el impacto del drafter MTP en latencia y throughput dentro de exllamav3, comparándolo con decodificación autoregresiva estándar.
-- Investigación sobre cuantización extrema: analizar la degradación de calidad de un modelo de 31B a 2.5 bpw frente a cuantizaciones de 4 u 8 bits en tareas de razonamiento y generación.
-- Base para finetunes ligeros o adaptadores: servir como punto de partida de bajo coste de memoria para experimentos de ajuste sobre el modelo base.
-- Evaluación comparativa de drafters: comprobar si un drafter compartido entre finetunes de la misma familia mantiene tasas de aceptación aceptables en un finetune concreto.
+- Inferencia local en GPU de 24 GB: cargar la variante `exl3-4bpw/` (17.7 GiB) en una RTX 4090 o similar y activar el drafter MTP para obtener contexto de ~131k tokens con decodificacion especulativa.
+- Inferencia local en GPU de 16 GB: usar la variante `exl3-2.5bpw/` (12.6 GiB) en una RTX 4080 o 4060 Ti de 16 GB, manteniendo el drafter MTP para compensar la perdida de precision con velocidad.
+- Despliegue de un asistente de contexto largo: aprovechar los ~131k tokens de ventana para tareas de resumen de documentos extensos, analisis de repositorios o conversaciones multi-turno largas en entornos con VRAM limitada.
+- Aceleracion de pipelines de generacion: integrar el par modelo+drafter en exllamav3 para reducir la latencia de generacion en aplicaciones interactivas donde el throughput importa.
+- Evaluacion comparativa de cuantizaciones: usar las dos variantes (4bpw y 2.5bpw) para medir el impacto de la cuantizacion en calidad frente a velocidad en un mismo modelo base.
+- Prototipado de agentes locales: ejecutar el modelo en estacion de trabajo con GPU consumer para experimentar con flujos agenticos antes de migrar a infraestructura mayor, siempre que el modelo base soporte las capacidades necesarias (no confirmado).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de velocidad de decodificación (tokens por segundo), y no se dispone de datos del modelo base en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo cuantizado ocupa 12,6 GiB y el drafter 0,31 GiB; con overhead de contexto y caché KV, el autor indica que cabe en una tarjeta de 16 GB con MTP y ~131k de contexto.
-- GPU recomendadas: no especificadas por el autor; por tamaño, encaja en RTX 4080/4090 (16-24 GB) y en GPUs de centro de datos como A100 o H100 si se busca mayor contexto o lote.
-- GPU de consumo: sí, en tarjetas de 16 GB o más (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090).
-- Opciones de despliegue: exclusivamente exllamav3 (loader declarado); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato exl3 no es compatible con ellos sin conversión.
-- Latencia y throughput: no disponibles; el autor solo afirma que el MTP drafting permite el contexto indicado en 16 GB, sin cifras de tokens por segundo.
+- VRAM para `exl3-4bpw/`: 17.7 GiB de pesos; la model card indica que cabe en una tarjeta de 24 GB (o repartido con 24 GB de VRAM total) con MTP drafting a ~131k de contexto.
+- VRAM para `exl3-2.5bpw/`: 12.6 GiB de pesos; cabe en una tarjeta de 16 GB con MTP drafting a ~131k de contexto.
+- Drafter `mtp-b4/`: 0.31 GiB adicionales.
+- GPU recomendadas: RTX 4090 / RTX 3090 (24 GB) para 4bpw; RTX 4080 / RTX 4060 Ti 16 GB para 2.5bpw. No se documentan requisitos para A100/H100.
+- Opciones de despliegue: exclusivamente exllamav3 (loader obligatorio segun la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la unica referencia es que el MTP drafting permite mantener ~131k de contexto en las VRAM indicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Omega-Arsenal-31B-Final-exl3-mtp | 31B | ~131k (con MTP, 16 GB) | exl3 2.5 bpw + drafter MTP | no disponible | Hugging Face, 0 descargas |
-| ReadyArt/Omega-Arsenal-31B-Final (base) | 31B | no disponible | safetensors (presumiblemente) | no disponible | Hugging Face |
-| google/gemma-4-31B-it-assistant (origen del drafter) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Omega-Arsenal-31B-Final-exl3-mtp | ~31B | ~131k (con MTP) | exl3 4.0 / 2.5 bpw | no disponible | Hugging Face (exllamav3) |
+| ReadyArt/Omega-Arsenal-31B-Final | ~31B | no disponible | pesos originales | no disponible | Hugging Face |
+| google/gemma-4-31B-it-assistant | no disponible | no disponible | no disponible | no disponible | Hugging Face (solo drafter MTP) |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento para comparar cualitativamente con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Artefacto derivado: no es un modelo entrenado desde cero ni documentado técnicamente; toda evaluación de calidad debe hacerse contra el modelo base.
-- Cuantización agresiva: 2.5 bpw puede degradar el razonamiento, la coherencia en contextos largos y la precisión factual frente al modelo original en safetensors.
-- Licencia no especificada: la model card indica que hereda la licencia upstream del modelo base, pero esta no se detalla; verificar antes de cualquier uso comercial.
-- Dependencia de software: requiere exllamav3, lo que limita la portabilidad a otros motores de inferencia.
-- Drafter no ajustado: el MTP head es compartido entre finetunes y no está adaptado a este modelo concreto, por lo que la tasa de aceptación puede ser subóptima.
-- Sin datos de sesgos, alucinación ni idiomas: no hay información publicada sobre comportamiento multilingüe, sesgos conocidos o tasas de alucinación.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria.
-- Fecha de creación futura en los metadatos (2026-12-06): comprobar la integridad y procedencia de los archivos antes de usarlos en producción.
+- La licencia no esta especificada en la ficha; la model card indica que los pesos heredan la licencia upstream del modelo base, por lo que es imprescindible consultar la licencia de ReadyArt/Omega-Arsenal-31B-Final antes de cualquier uso comercial.
+- El modelo solo es cargable con exllamav3; no hay soporte documentado para otros runtimes (vLLM, llama.cpp, Ollama, TGI), lo que limita la portabilidad.
+- La cuantizacion a 2.5 bpw implica perdida de precision frente a 4.0 bpw; no se han publicado evaluaciones que cuantifiquen esa degradacion.
+- El drafter MTP se comparte entre cuantizaciones basadas en Gemma y no esta ajustado por finetune, por lo que su tasa de aceptacion en este modelo concreto no esta documentada.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni capacidades especificas (tool calling, agentes, vision) del modelo base.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- El contexto de ~131k tokens esta condicionado a la activacion del MTP drafting; sin el drafter, el contexto maximo no esta documentado.
 
 ## Enlaces
 
-- Repositorio de cuantización: https://huggingface.co/jancirnodziewiaty/Omega-Arsenal-31B-Final-exl3-mtp
+- Repositorio Hugging Face: https://huggingface.co/jancirnodziewiaty/Omega-Arsenal-31B-Final-exl3-mtp
 - Modelo base: https://huggingface.co/ReadyArt/Omega-Arsenal-31B-Final
-- Origen del drafter MTP: https://huggingface.co/google/gemma-4-31B-it-assistant
+- Drafter MTP upstream: https://huggingface.co/google/gemma-4-31B-it-assistant
 - Loader exllamav3: https://github.com/turboderp-org/exllamav3

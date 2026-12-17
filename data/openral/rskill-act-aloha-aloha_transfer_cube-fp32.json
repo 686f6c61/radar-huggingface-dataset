@@ -51,16 +51,5 @@
   "renamed_to": "OpenRAL/rskill-act-aloha-aloha_transfer_cube",
   "renamed_at": "2026-12-07T04:39:13.380Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "openral/rskills/act-aloha at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/tree/master/rskills/act-aloha/",
-      "snippet": "OpenRAL rSkill — ACT (Action Chunking Transformer) finetuned on the ALOHA bimanual cube-transfer task, packaged for OpenRAL. This package wraps lerobot/act_aloha_sim_transfer_cube_human with a rskill.yaml manifest that adds capability checking, license surfacing, latency budgets, and local registry integration. It does not copy model weights."
-    },
-    {
-      "title": "openral/rskills/act-aloha-insertion at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/tree/master/rskills/act-aloha-insertion/",
-      "snippet": "It is the harder sibling of rskill-act-aloha-aloha_transfer_cube-fp32 (cube transfer) and demonstrates how a single packaging format covers multiple task-specific checkpoints from the same paper."
-    }
-  ]
+  "sources": []
 }

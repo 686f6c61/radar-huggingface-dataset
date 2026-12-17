@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "novetic/code-c1",
+  "slug": "novetic-code-c1",
+  "author": "novetic",
+  "url": "https://huggingface.co/novetic/code-c1",
+  "created_at": "2026-12-17T15:43:01.000Z",
+  "updated_at": "2026-12-17T15:43:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "novetic",
+    "research",
+    "experimental",
+    "safetensors",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:finetune:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 16536,
+  "storage_human": "16536 B",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "TousMesConcerts | Rechercher des concerts près de chez vous!",
+      "url": "https://www.tousmesconcerts.fr/",
+      "snippet": "Découvrez rapidement les concerts près de chez vous: recherchez par ville ou code postal et trouvez spectacles, festivals et …"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "arjunmankar7187/evopix-ai-image",
+  "slug": "arjunmankar7187-evopix-ai-image",
+  "author": "arjunmankar7187",
+  "url": "https://huggingface.co/arjunmankar7187/evopix-ai-image",
+  "created_at": "2026-12-16T07:09:34.000Z",
+  "updated_at": "2026-12-17T13:31:39.000Z",
+  "license": "creativeml-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "base_model:emilianJR/epiCRealism",
+    "base_model:quantized:emilianJR/epiCRealism",
+    "license:creativeml-openrail-m",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2598697761,
+  "storage_human": "2.6 GB",
+  "context_length": null,
+  "base_model": "emilianJR/epiCRealism",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

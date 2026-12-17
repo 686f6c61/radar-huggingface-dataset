@@ -20,7 +20,7 @@
     "speculative-decoding",
     "dflash",
     "base_model:ggml-org/Laguna-XS-2.1-GGUF",
-    "base_model:finetune:ggml-org/Laguna-XS-2.1-GGUF",
+    "base_model:drafter:ggml-org/Laguna-XS-2.1-GGUF",
     "license:mit",
     "region:us"
   ],

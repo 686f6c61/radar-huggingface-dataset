@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "vamskrish/shamverse-vision-ocr-2b",
+  "slug": "vamskrish-shamverse-vision-ocr-2b",
+  "author": "vamskrish",
+  "url": "https://huggingface.co/vamskrish/shamverse-vision-ocr-2b",
+  "created_at": "2026-12-17T16:38:58.000Z",
+  "updated_at": "2026-12-17T16:39:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "shamverse",
+    "qlora",
+    "document-understanding",
+    "ocr",
+    "research-preview",
+    "image-text-to-text",
+    "en",
+    "base_model:Qwen/Qwen3-VL-2B-Instruct",
+    "base_model:adapter:Qwen/Qwen3-VL-2B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 12878000,
+  "storage_human": "13 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-2B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

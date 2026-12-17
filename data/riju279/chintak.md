@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Chintak es un modelo de investigación para edición de código basado en diffs, desarrollado por el usuario independiente riju279 (repositorio público en github.com/hr1juldey/Chintak). No es un modelo de lenguaje convencional: es una "cabeza" (head) de 64 millones de parámetros que predice ediciones de código como secuencias de códigos conceptuales discretos, no como tokens de texto. El sistema completo se compone de tres piezas: esta cabeza entrenada, un códec vectorial cuantizado congelado (codec_v1.pt) que traduce entre códigos y texto con compresión aproximada de 4:1, y un modelo escritor estándar Qwen2.5-Coder-1.5B que se descarga por separado y solo se usa para leer la instrucción en lenguaje natural.
+Chintak es un checkpoint de investigación publicado por el usuario riju279 (repositorio asociado en GitHub bajo el identificador hr1juldey) orientado a edición de código mediante *next-concept-modeling*: en lugar de predecir tokens, el modelo predice códigos de un diccionario discreto (codebook v2.0) que representan conceptos de una página de código con un hueco. El cuerpo es un Qwen2.5-Coder-1.5B congelado (28 capas, anchura 1536, 12 cabezas, vocabulario 151.936) al que se añaden un adaptador LoRA y una cabeza lineal que lee los códigos nivel a nivel, de grueso a fino, en 48 niveles de 4.096 códigos cada uno.
 
-La arquitectura es un transformer de 12 capas con dimensión 640, 8 cabezas de atención y FFN de 2560, con una tabla de embeddings de 4096 códigos compartida entre entrada y salida. La secuencia se organiza en 2416 posiciones: 16 latentes de tarea, 1600 códigos de contexto y 800 códigos objetivo. La cabeza nunca ve texto: solo códigos del códec y latentes del escritor. Esto materializa un diseño deliberado de "dos bocas" en el que la cabeza aprende la habilidad de edición y el modelo padre congelado aporta la comprensión lectora.
+El autor lo describe explícitamente como un checkpoint débil y no utilizable todavía para edición de funciones de extremo a extremo: en escritura libre acierta aproximadamente 1 de cada 20 códigos, y el propio README incluye puertas de verificación y falsificadores para detectar cargas defectuosas del adaptador o de la cabeza. No es un modelo de chat, no genera texto libre y depende por completo del codebook v2.0 para funcionar; sin él, la cabeza es inerte.
 
-El modelo es relevante como artefacto de investigación reproducible: se entrena exclusivamente con historial real de git (pull requests, diffs y tests de repositorios Python maduros previos a la era LLM), sin tareas sintéticas, y documenta públicamente su escalera de fallos (F1–F21). Su rendimiento medido es modesto y así se declara: 47,63% de precisión por código en validación top-1 sobre 217 episodios retenidos, con una tasa de episodios completos exactos del 0,46%. Es, por tanto, una prueba de concepto de cableado, no un modelo listo para producción.
+Su relevancia es metodológica más que práctica: documenta un enfoque alternativo de modelado de código (predicción de conceptos discretos con jerarquía de niveles) con métricas, receta de reproducción, hashes y criterios de falsificación poco habituales en checkpoints de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder de 12 capas, d=640, 8 cabezas, FFN 2560; atención no causal para tarea y contexto, causal estricta para el bloque objetivo |
-| Parametros totales | ~64M (cabeza); el sistema completo incluye un códec congelado de 286 MB y el escritor Qwen2.5-Coder-1.5B externo |
+| Arquitectura | Transformer decoder (Qwen2.5-Coder-1.5B congelado) + adaptador LoRA + cabeza lineal de códigos jerárquica |
+| Parametros totales | 80.347.136 valores entrenados (adaptador 73.859.072 + cabeza 6.488.064); el cuerpo base de 1.500 millones no se re-aloja en el repo |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2416 posiciones de código (16 de tarea + 1600 de contexto + 800 objetivo); el escritor Qwen2.5-Coder-1.5B aporta su propio contexto para la instrucción |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en fp32 (268 MB la cabeza, 286 MB el códec) y el códec nunca se cuantiza según la model card |
-| Idiomas soportados | no disponible; el entrenamiento se realiza sobre código Python y el escritor Qwen2.5-Coder-1.5B soporta instrucciones multilingües, pero no se declaran idiomas |
-| Licencia | other (no se especifican términos concretos en la model card) |
-| Formato de pesos | .pt (PyTorch): best.pt, final.pt, codec_v1.pt |
+| Longitud de contexto | 1.024 tokens por página de código |
+| Tipos de cuantizacion | no disponible (checkpoint en PyTorch, no se publican variantes cuantizadas) |
+| Idiomas soportados | no disponible (orientado a código fuente; el README menciona 16 páginas por lenguaje en el conjunto de evaluación sin listar los lenguajes) |
+| Licencia | other |
+| Formato de pesos | PyTorch (`writer-v1/state.pt`, esquema 1, resumible); codebook en `codebook-v2/weights.pt`, `config.json`, `manifest.json`, `eval_v2.npz` |
 
 ## Arquitectura y entrenamiento
 
-La cabeza Chintak es un transformer de 12 capas con dimensión oculta 640, 8 cabezas de atención y FFN de 2560, con una única tabla de embeddings de 4096 códigos × 640 atada entre entrada y salida. La posición se modela con un sesgo aprendido por posición sobre el layout completo de 2416 posiciones. La condicionación de tarea se realiza mediante una proyección lineal 1536 → 640 aplicada a 16 latentes del escritor agrupados por media, sumada a un embedding aprendido task_in de 16 × 640. La ley de atención es híbrida: las posiciones de tarea y contexto son totalmente visibles para todas las posiciones, mientras que el bloque objetivo es estrictamente causal. La decodificación es autorregresiva voraz sobre el bloque objetivo, con una función sample() que añade temperatura y muestreo multinomial.
+El cuerpo es Qwen2.5-Coder-1.5B congelado: 28 capas, anchura 1536, 12 cabezas de atención (2 de ellas key-value) y vocabulario de 151.936 tokens. Sobre él se entrena un LoRA en las 7 proyecciones (q, k, v, o, gate, up, down) de las 28 capas con rango 64 y alpha 128, lo que suma 196 entradas y 73.859.072 valores. La cabeza es una única capa lineal de 1536 a 4096, leída una vez por cada nivel, más un sesgo de 48 niveles por 4096 códigos (6.488.064 valores). La página de entrada tiene 1.024 tokens y 21.493 posiciones de código distribuidas en 48 niveles, con 4.096 códigos por nivel y anchura de embedding 384.
 
-El entrenamiento usa exclusivamente historial real de git de repositorios Python maduros previos a la era LLM, sin tareas sintéticas. El códec VQVAE congelado, con un codebook de 4096 entradas, se entrenó sobre aproximadamente 2000 millones de tokens de Python real y alcanza una fidelidad medida del 90,55% de ventanas reconstruidas exactamente y del 99,75% de tokens exactos. La cabeza se entrena con el escritor Qwen2.5-Coder-1.5B congelado, que solo se usa para embeber la instrucción y agrupar por media los estados de la última capa en 16 latentes de dimensión 1536. Un detalle crítico documentado (F17) es la ley de desplazamiento: la entrada objetivo en la posición j debe ser el código en j−1 (posición 0 = pad); alimentar el objetivo sin desplazar entrena un mero copiador que puntúa bien pero genera basura, por lo que todo entrenador debe mantener shift_right() y toda evaluación debe incluir una sonda de decodificación libre.
+El entrenamiento usa AdamW con betas (0,9, 0,95), tasa de aprendizaje 1e-4 para el adaptador y 1e-3 para la cabeza, y acumulación de gradiente 4. El checkpoint publicado corresponde al paso 11.100. El objetivo es *next-concept-modeling*: predecir los códigos del hueco de una página de código, nivel a nivel, de grueso a fino, en el diccionario de codebook v2.0. No se documentan en la información disponible datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de ediciones de código como secuencias de 800 códigos conceptuales discretos a partir de código de contexto y una instrucción en lenguaje natural.
-- Edición basada en diffs sobre código Python, orientada a tareas como corregir errores, modificar funciones o aplicar cambios descritos en la instrucción.
-- Comprensión de instrucciones en lenguaje natural delegada al escritor Qwen2.5-Coder-1.5B, que condensa la instrucción en 16 latentes de condicionamiento.
-- Decodificación voraz determinista y muestreo con temperatura para generar múltiples candidatos por entrada (aprovechable para selección best-of-K).
-- No soporta tool calling ni function calling de forma nativa.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No dispone de modo de pensamiento (thinking mode), visión ni audio.
-- Capacidades multilingües: no declaradas; el entrenamiento se centra en Python.
+- Rellenado de huecos en páginas de código mediante predicción de códigos discretos en 48 niveles jerárquicos (codebook v2.0), de grueso a fino.
+- Edición de código basada en diff (*diff-editing*) como tarea objetivo del proyecto.
+- Escritura libre de códigos sobre códigos propios del cuerpo (niveles 28 a 40), con métricas publicadas.
+- No es un modelo de chat: no genera texto libre ni mantiene conversaciones.
+- No dispone de tool calling, function calling ni capacidades de agente documentadas.
+- No dispone de modo de razonamiento (thinking), visión ni audio.
+- Capacidades multilingües: no disponibles; el conjunto de evaluación incluye 16 páginas por lenguaje sin especificar cuáles.
 
 ## Casos de uso
 
-- Investigación sobre representaciones discretas de código: el modelo permite estudiar si una habilidad de edición puede aprenderse en un espacio de conceptos cuantizados separado del texto, comparando la precisión por código frente a la decodificación libre.
-- Reproducción de experimentos de edición basada en diffs: con el repositorio, el códec y el escritor, un investigador puede replicar el pipeline completo de entrenamiento y evaluación descrito en la model card y en FAILURE_LOG.md.
-- Generación de candidatos de edición para revisión humana: mediante sample() con temperatura se generan varias propuestas de edición por instrucción, y la métrica val_top5 del 55,54% indica que la respuesta correcta aparece en el top-5 con esa frecuencia, lo que sirve como margen de cosecha best-of-K.
-- Estudio de compresión código-texto: el códec logra reconstrucción exacta del 90,55% de ventanas y del 99,75% de tokens, lo que lo hace útil para investigar cuantización vectorial aplicada a código Python.
-- Docencia y divulgación sobre arquitecturas híbridas de condicionamiento: el diseño de "dos bocas" con atención no causal para contexto y causal para objetivo es un caso didáctico concreto de leyes de atención mixtas.
-- Análisis de fallos y límites de datos: la documentación pública de F1–F21 y del resultado pre-registrado "Branch B" permite estudiar cómo el tamaño del corpus (2178 episodios) limita la generalización de un modelo pequeño.
+- Investigación en representaciones discretas de código: el checkpoint sirve para reproducir y auditar el enfoque de *next-concept-modeling* con predicción de códigos jerárquicos, comparando curvas de pérdida por tipo de lección (`kinds.jsonl`) y filas de juez (`judge.jsonl`).
+- Validación de infraestructura de entrenamiento: la receta `--judge-only` carga el checkpoint, ejecuta los jueces una vez y escribe una fila, lo que permite verificar que el adaptador y la cabeza se cargan correctamente antes de escalar el entrenamiento.
+- Estudio de edición de código por diffs: el proyecto apunta a *diff-editing*, y este checkpoint sirve como línea base débil para medir cuánto mejora un modelo posterior en rellenado de huecos sobre páginas de 1.024 tokens.
+- Análisis de calibración y ruido de evaluación: el README documenta variación entre pasadas con los mismos pesos (0,27 en ganancia, 8 puntos en nivel 32), útil para diseñar protocolos de evaluación robustos en modelos de código.
+- Desarrollo de cabezas de código sobre cuerpos congelados: el diseño LoRA + cabeza lineal de 1536 a 4096 con sesgo por nivel es replicable para experimentos de predicción de conceptos sobre otros cuerpos de 1,5B.
+- Docencia y reproducción de experimentos: el repositorio incluye hashes, manifiesto, receta de comandos y falsificadores, lo que facilita reproducir el resultado en una GPU de 12 GB en unos 4 minutos de tiempo de juez.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en la evaluación final de leg3 sobre 217 episodios retenidos:
+Juez en el paso 11.000 (11 de diciembre de 2026), sobre 48 páginas del conjunto reservado (16 por lenguaje), con 18 niveles evaluados.
 
 | Metrica | Valor | Interpretacion |
 |---|---|---|
-| val_top1 | 47,63% | precision por codigo en problemas no vistos |
-| val_top5 | 55,54% | la respuesta esta en el top-5 con esta frecuencia |
-| val_ce | 4,843 | entropia cruzada; estancada por el techo de datos pequenos |
-| free_decode_top1 | 43,97% | precision por codigo generando desde cero sin respuesta dorada |
-| decode_exact | 0,46% | episodios de 800 codigos exactos (indice de perfeccion p^800) |
-| free_decode_exact | 0,0% | mismo indice en generacion libre |
+| Ganancia por nivel | 0,774 nats | Pérdida de solo-frecuencia menos pérdida del modelo sobre el código verdadero (teacher forcing); por encima de 0 supera el baseline de frecuencia |
+| Niveles con ganancia | 11 de 18 | Niveles juzgados cuya ganancia es positiva |
+| Nivel 32, códigos correctos | 50,89 de 100 | Top-1 en nivel 32, elección entre 4.096 códigos; suelo de código más frecuente: 1,28 |
+| Escritura libre, tokens correctos sobre códigos propios | 21,19 de 100 | Niveles 28 a 40 escritos sobre los códigos propios del cuerpo, hueco decodificado y tokens contados contra la página (24 páginas) |
+| Escritura libre, tokens correctos sobre códigos del profesor | 99,22 de 100 | Techo de esta forma de escritura usando el diccionario |
+| Escritura libre, códigos correctos | 5,55 de 100 | Códigos acertados en escritura libre |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+Variación entre pasadas con los mismos pesos: ganancia 0,797 frente a 0,774; nivel 32 50,36 frente a 50,89; escritura libre 20,85 frente a 21,19. El README fija tolerancias de 0,05 en ganancia y 1 punto en nivel 32 y escritura libre.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la cabeza ocupa 268 MB en fp32 y el códec 286 MB en fp32; el escritor Qwen2.5-Coder-1.5B añade su propio peso (aproximadamente 3 GB en fp16, no confirmado en la informacion disponible).
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM libre; no se especifican modelos concretos en la model card.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 6-8 GB o más, dado el tamaño reducido de la cabeza y el códec, aunque el escritor de 1,5B es el componente dominante.
-- Opciones de despliegue: el modelo usa una librería custom (library_name: custom) y requiere clonar el repositorio, sincronizar el entorno con uv (Python 3.12, torch cu132) e importar las clases Nib y VQVAE. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card solo indica que en CPU la decodificación es más lenta.
+- VRAM estimada para inferencia: el README indica que la pasada de juez necesita una tarjeta de 12 GB; el tamaño del repo es de 4,7 GB.
+- GPU recomendadas: cualquier GPU con al menos 12 GB de VRAM para la pasada de juez; no se documentan requisitos para entrenamiento.
+- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más (por ejemplo, RTX 3060 de 12 GB, RTX 4070, RTX 4090).
+- Opciones de despliegue: no disponible; el proyecto usa un script propio (`scripts/writer_exp/writer_train.py`) con PyTorch y `uv`, no vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la pasada de juez completa tardó 260 segundos (4 minutos) en el entorno del autor; no se publican cifras de throughput de generación.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no incluye comparaciones con otros modelos de edición de código ni con modelos de tamaño similar, y no se dispone de datos externos en la información proporcionada.
+No disponible. No se han publicado comparativas con otros modelos de *next-concept-modeling* ni con modelos de edición de código de tamaño comparable en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento limitado: 47,63% de precisión por código en validación top-1 y 0,46% de episodios completos exactos; no es apto para uso en producción como editor automático.
-- Generalización acotada por el corpus: el autor atribuye el estancamiento de la entropía cruzada (4,843) al techo de datos pequeños (2178 episodios), no a un error de implementación.
-- Riesgo de copiado silencioso: si se alimenta el objetivo sin desplazar (sin shift_right()), el modelo se convierte en un copiador que puntúa bien pero genera basura; es un fallo documentado (F17) que cualquier integrador debe evitar.
-- Dependencia de tres artefactos: la cabeza, el códec congelado y el escritor Qwen2.5-Coder-1.5B deben descargarse y verificarse por separado (hashes sha256 indicados en la model card); el escritor no se realoja en el repositorio.
-- Restricciones de licencia: la licencia es "other" sin términos concretos publicados, por lo que el uso comercial no está claro y requiere consulta al autor.
-- Idiomas no declarados: el entrenamiento se centra en Python y no se documenta soporte para otros lenguajes de programación o idiomas naturales.
-- Sin soporte de tool calling, agentes ni modo de pensamiento; no es un modelo conversacional general.
-- El códec está congelado y nunca debe cuantizarse según la model card; alterar esa restricción invalida la fidelidad medida.
+- Checkpoint de investigación débil: el autor advierte explícitamente de que no edita funciones de extremo a extremo a un nivel utilizable; acierta aproximadamente 1 de cada 20 códigos en escritura libre.
+- Dependencia total del codebook v2.0: sin los cuatro archivos del diccionario, la cabeza es inerte.
+- No es un modelo de chat ni genera texto libre; no debe usarse como asistente conversacional.
+- Ruido de evaluación: con los mismos pesos, dos pasadas difieren hasta 0,27 en ganancia y 8 puntos en nivel 32; cualquier afirmación de mejora debe superar esas tolerancias.
+- Falsificadores: una ganancia igual o inferior a 0, o un nivel 32 en el suelo de 1,28, indica que el adaptador o la cabeza no se cargaron, independientemente de lo que imprima la ejecución.
+- Carga insegura: `state.pt` contiene objetos Python y debe cargarse con `weights_only=False`, por lo que es imprescindible verificar el sha256 (`6dae20449c05be2c0fe67c7dccef34620a7c5bc3ea7c278e2cc75ffaf5a06670`) antes de cargarlo.
+- Licencia "other": no se detallan los términos; hay que consultar el repositorio antes de cualquier uso comercial.
+- Requiere red para una llamada durante la pasada de juez (el feed consulta al Hub la revisión que lee).
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación en el sentido habitual: no aplica, al no generar texto libre; el riesgo equivalente es la generación de códigos incorrectos, con una tasa de acierto de códigos del 5,55 por 100 en escritura libre.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/riju279/chintak
-- Repositorio del proyecto: https://github.com/hr1juldey/Chintak
-- Registro de fallos (F1–F21): https://github.com/hr1juldey/Chintak/blob/main/docs/research/FAILURE_LOG.md
-- Crónica del proyecto: https://github.com/hr1juldey/Chintak/tree/main/docs/chronicle
-- Glosario en lenguaje llano: https://github.com/hr1juldey/Chintak/blob/main/docs/PLAIN_WORDS.md
-- Escritor Qwen2.5-Coder-1.5B: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B
+- Hugging Face: https://huggingface.co/riju279/chintak
+- Repositorio GitHub: https://github.com/hr1juldey/Chintak (commit `1f36d4f`)
+- Cuerpo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B

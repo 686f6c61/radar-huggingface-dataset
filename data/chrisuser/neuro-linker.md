@@ -2,88 +2,101 @@
 
 ## Resumen
 
-NeuroLinker es un enlazador (linker) neural para Linux x86-64 con ABI SysV, desarrollado por el usuario chrisuser. Convierte ficheros objeto ELF convencionales, o tensores de PyTorch generados por un compilador, en ejecutables ELF nativos. Una red neuronal de grafos entrenada propone opcionalmente la disposición del codigo, mientras que un motor de tensores determinista realiza la resolucion de simbolos, el calculo de direcciones, el procesamiento de reubicaciones y la construccion del ELF.
+NeuroLinker 0.6.0 es un enlazador neuronal experimental (neural linker) desarrollado por el usuario chrisuser que combina una red neuronal de grafos compacta con algoritmos deterministas de enlazado para producir ejecutables ELF (Linux x86-64) y PE (Windows x64) a partir de ficheros objeto nativos. La red neuronal propone el orden de colocación de secciones de código máquina, mientras que el enlazado exacto (resolución de símbolos, cálculo de direcciones, relocaciones y emisión del binario) lo realizan algoritmos deterministas: el modelo guía la optimización, pero no adivina los bytes necesarios para la corrección.
 
-Se trata de la version 0.4.0 RC4, con 59.011 parametros aprendidos, cualificada para CPU y con implementacion habilitada para CUDA aunque la cualificacion en GPU esta pendiente. Es el enlazador complementario de Neuro-Compiler, con el que puede intercambiar tensores residentes en dispositivo sin serializar ficheros objeto intermedios, y tambien funciona de forma independiente enlazando objetos generados por compiladores convencionales como Clang.
+El proyecto es el complemento de Neuro-Compiler y puede consumir objetos generados por compiladores convencionales como Clang. Su hito principal es el autoenlazado reproducible: el enlazador puede enlazarse a sí mismo desde sus propios objetos C17 y producir generaciones sucesivas byte-idénticas (SHA-256 de las etapas 1, 2 y 3 iguales), tanto en ELF como en PE mapeado. No es un compilador de C, sino un enlazador.
 
-El proyecto es relevante por su enfoque hibrido: combina un componente neuronal pequeno (para la colocacion de codigo) con un motor determinista que garantiza correccion en la resolucion de simbolos y reubicaciones. No es un modelo de lenguaje ni un modelo generativo de proposito general, sino una herramienta de infraestructura de compilacion publicada en Hugging Face.
+La relevancia actual reside en que demuestra que una red neuronal pequeña (100.007 parámetros entrenados en total) puede integrarse en una herramienta de sistema crítica sin comprometer el determinismo, y que el enlazador puede ejecutarse en modo freestanding sin Python, PyTorch, libc ni libm en su build estático para CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de grafos (componente de colocacion de codigo) sobre motor de tensores determinista |
-| Parametros totales | 59.011 parametros aprendidos |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | no disponible |
-| Formato de pesos | SafeTensors (loader incluido en el paquete) |
+| Arquitectura | Graph neural network (message passing, pointer-style decoding); 3 capas de message passing |
+| Parametros totales | 100.007 entrenados en total (3 checkpoints independientes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (checkpoints en `neurold/`) |
+
+Desglose de checkpoints:
+
+| Modelo | Fichero | Parametros | Rol |
+|---|---|---:|---|
+| ELF placement GNN | `neurold/placement.safetensors` | 59.011 | Ordenación de secciones SysV ELF; anchura 64, tres capas |
+| PE placement GNN | `neurold/placement_pe.safetensors` | 33.507 | Ordenación de secciones Win64 PE; anchura 48, tres capas |
+| Linux runtime ranker | `neurold/runtime_linux.safetensors` | 7.489 | Ranking experimental de layouts por características de runtime medidas |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina dos componentes. Por un lado, una red neuronal de grafos entrenada que propone disposiciones de codigo (activada con la opcion `--neural-candidates N`); por otro, un motor de tensores determinista que ejecuta la resolucion de simbolos, el calculo de direcciones, el procesamiento de reubicaciones y la construccion final del ELF. El resultado es un tensor unidimensional `torch.uint8` con la imagen ejecutable en el mismo dispositivo, que se transfiere a memoria host mediante `save_image` para su escritura en disco.
+Los dos modelos de colocación usan graph message passing con decodificación de estilo pointer. Los nodos representan secciones de código movibles y las aristas representan relaciones de relocación. La política propone un orden de secciones; una puntuación exacta de distancia alineada compara los layouts candidatos y se conserva el orden identidad cuando es preferible o cuando las comprobaciones de validez rechazan un candidato. Una puntuación mejor no garantiza una ejecución más rápida del programa.
 
-El modelo requiere Python 3.10+ y PyTorch 2.10+, y se instala con `python -m pip install '.[neural]'` para incluir el runtime y el loader de SafeTensors, o `python -m pip install .` para enlazado determinista unicamente. No requiere entrenamiento, descarga de modelo, enlazador LLVM ni acceso a red en tiempo de ejecucion. La interfaz nativa consume un `TensorModule` en lugar de un fichero objeto serializado, con todos los payloads, secciones, simbolos y reubicaciones como tensores. El adaptador para Neuro-Compiler ha sido probado con paquetes escritos a mano, pero el handoff real con el modelo entrenado de Neuro-Compiler aun no ha sido cualificado. Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
+El modelo ELF se entrenó con objetivos sintéticos de colocación de grafos usando un proxy de distancia ponderada. El modelo PE se entrenó de forma independiente durante 20 épocas en CPU sobre 91 hojas de grafo jerárquicas procedentes de 48 (el texto de la model card se corta en este punto). El ranker de runtime de Linux es experimental y ordena layouts según características de runtime medidas. Los tres checkpoints están congelados e son independientes. La versión incluye el handoff de bootstrap del compilador N8I.1, con una implementación acotada de preparación de fuentes, definiciones LP64 freestanding y emisión directa de código máquina/ELF para dos objetos de arranque.
 
 ## Capacidades
 
-- Enlazado de ficheros objeto ELF64 relocatables con punto de entrada (`_start` por defecto) en ejecutables ELF nativos para Linux x86-64.
-- Colocacion de codigo asistida por red neuronal mediante la opcion `--neural-candidates N`.
-- Enlazado directo de tensores: consume un `TensorModule` con secciones, simbolos y reubicaciones como tensores en el mismo dispositivo.
-- Interoperabilidad con Neuro-Compiler mediante paquetes de funciones aisladas, sin serializacion de objetos intermedios.
-- Compatibilidad con objetos generados por compiladores convencionales como Clang.
-- Ejecucion en CPU (cualificada) y en CUDA (implementacion habilitada, cualificacion pendiente).
-- Interfaz de linea de comandos (`neurold`) y API de Python (`neurold.link`, `neurold.neurocc_adapter`, `neurold.tensor_image`).
-- No ejecuta nunca su propia salida: el CLI solo produce el ELF.
+- Enlazado nativo de ficheros objeto, bibliotecas estáticas y tensores generados por compilador a código máquina ejecutable para Linux x86-64 (ELF) y Windows x64 (PE).
+- Colocación de secciones guiada por red neuronal de grafos, con búsqueda multi-candidato de colocación de código.
+- Eliminación de secciones muertas (dead-section elimination) en ELF estático y plegado conservador de código idéntico (ICF).
+- Autoenlazado reproducible: enlaza sus propios objetos C17 y produce generaciones byte-idénticas (verificado en O0 y O2).
+- Inferencia neuronal nativa en el enlazador C17 freestanding para Linux: sin Python, PyTorch, libc ni libm en runtime en el build estático de CPU.
+- Aceleración SIMD opcional.
+- Interfaces de tensor directas para integración con compiladores neuronales.
+- Ruta independiente en C17 para despliegue sin framework de machine learning.
+- Consumo de objetos generados por compiladores convencionales como Clang.
+- Soporte de ejecución en CPU y CUDA con el backend Python.
 
 ## Casos de uso
 
-- Enlazado de programas C de proposito educativo o experimental: se compilan objetos con Clang y se enlazan con `neurold` para obtener un ejecutable autonomo, como el ejemplo de `answer.c` que devuelve 42.
-- Investigacion en compilacion neuronal: permite estudiar como una red de grafos propone disposiciones de codigo y comparar su efecto frente al enlazado determinista.
-- Prototipado de toolchains hibridas: integra un compilador neuronal (Neuro-Compiler) con un enlazador que intercambia tensores directamente, sin ficheros objeto intermedios.
-- Generacion de ejecutables minimos en entornos sin enlazador del sistema: el runtime no depende de LLVM ni de acceso a red, lo que simplifica el despliegue en contenedores o WSL.
-- Experimentacion con representaciones tensoriales de artefactos binarios: el `TensorModule` permite manipular secciones, simbolos y reubicaciones como tensores de PyTorch en CPU o GPU.
-- Docencia sobre formato ELF y reubicaciones: el flujo completo (objetos, simbolos, reubicaciones, construccion del ELF) es inspeccionable y reproducible con ejemplos ejecutables.
-- Pruebas de integracion en pipelines de compilacion: la CLI puede invocarse desde scripts para enlazar objetos generados por etapas previas y verificar el codigo de salida del ejecutable resultante.
+- Autoenlazado reproducible en pipelines de build: el enlazador puede enlazarse a sí mismo desde sus objetos C17 y verificar que las etapas 1, 2 y 3 producen binarios con el mismo SHA-256, lo que permite auditar la cadena de build de herramientas críticas.
+- Optimización de colocación de secciones en proyectos ELF: la GNN de 59.011 parámetros propone un orden de secciones que se evalúa con puntuación exacta de distancia alineada, útil para reducir distancias de salto en código con muchas relocaciones.
+- Enlazado de programas con bibliotecas C reales en Windows: se han enlazado y ejecutado con el backend Python en CPU y CUDA cinco programas de bibliotecas conocidas (xxHash, LZ4, zlib, Lua y SQLite).
+- Integración en compiladores neuronales: las interfaces de tensor directas permiten que un compilador neuronal pase sus objetos o tensores al enlazador sin pasar por un formato intermedio convencional.
+- Despliegue en entornos sin framework de ML: el build estático freestanding en C17 para Linux no requiere Python, PyTorch, libc ni libm, lo que facilita su uso en sistemas embebidos o entornos restringidos.
+- Investigación en enlazado guiado por aprendizaje: el proyecto sirve como banco de pruebas para estudiar cómo una GNN pequeña puede guiar decisiones de layout manteniendo corrección determinista, con workloads sintéticos de 65.536 funciones en ELF.
+- Evaluación de layouts con el ranker de runtime: el modelo de 7.489 parámetros ordena layouts según características de runtime medidas, útil para experimentos de selección de layout en Linux.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+Los únicos datos de rendimiento cualitativos presentes en la model card son:
+
+| Prueba | Resultado |
+|---|---|
+| Autoenlazado ELF (etapas 1, 2, 3) | Byte-idénticas, configuraciones O0 y O2 |
+| Autoenlazado PE mapeado en Linux | Byte-idéntico en harness Win64 ABI restringido |
+| Carga sintética ELF de 65.536 funciones | Enlazada y ejecutada con salida repetible |
+| Programas reales en Windows (xxHash, LZ4, zlib, Lua, SQLite) | Enlazados y ejecutados con backend Python en CPU y CUDA |
+| Gate de referencia N8I.1 | 16 pasos de enlace/ejecución superados, tres generaciones byte-idénticas |
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el componente neuronal tiene solo 59.011 parametros, por lo que su huella es minima y el enlazado determinista se ejecuta en CPU.
-- GPU recomendadas: no se especifican; la implementacion CUDA esta habilitada pero la cualificacion en GPU esta pendiente.
-- Cabe en cualquier GPU consumer con soporte CUDA de PyTorch 2.10+, aunque no hay datos de rendimiento en GPU.
-- Opciones de despliegue: paquete Python `neurold` con PyTorch (CPU o CUDA); no usa vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles.
-- Requisitos de sistema: Linux x86-64 o WSL para ejecutar los binarios generados; Python 3.10+ y PyTorch 2.10+.
+- VRAM estimada para inferencia: no disponible. Los tres checkpoints suman 100.007 parámetros entrenados, por lo que el peso en memoria de los pesos es del orden de cientos de kilobytes en precisión estándar; la memoria adicional depende de los grafos de secciones a procesar.
+- GPU recomendadas: no disponible. La model card indica ejecución en CPU y CUDA con el backend Python, sin especificar modelos de GPU.
+- Cabe en GPU consumer: sí, por el tamaño reducido de los checkpoints; no se detallan modelos concretos.
+- Opciones de despliegue: backend Python/PyTorch (CPU y CUDA) y build estático freestanding en C17 para Linux sin Python, PyTorch, libc ni libm.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NeuroLinker | Enlazador neural (GNN + motor determinista) | 59.011 | no aplica | no disponible | Hugging Face (chrisuser/Neuro-Linker) |
-| GNU ld / gold / lld | Enlazadores deterministas convencionales | no aplica | no aplica | GPL / BSD segun implementacion | Ampliamente disponible |
-| Neuro-Compiler | Compilador neuronal complementario | no disponible | no aplica | no disponible | Proyecto complementario citado en la model card |
-
-No se dispone de datos de rendimiento comparativo con enlazadores convencionales ni con otros proyectos de compilacion neuronal en la informacion proporcionada.
+No disponible. No se han encontrado en la información proporcionada modelos comparables de enlazado neuronal con los que contrastar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Proyecto en estado 0.4.0 RC4: version candidata, no estable.
-- La cualificacion en GPU (CUDA) esta pendiente; solo la ruta CPU esta cualificada.
-- El handoff real con el modelo entrenado de Neuro-Compiler aun no ha sido cualificado; el adaptador solo se ha probado con paquetes escritos a mano.
-- Solo soporta Linux x86-64 con ABI SysV; los ejecutables generados requieren Linux x86-64 o WSL.
-- La licencia no esta disponible, por lo que no puede confirmarse el uso comercial.
-- El repositorio tiene 0 descargas y 1 like, sin senales de adopcion ni validacion externa.
-- El CLI nunca ejecuta su salida, pero los ejecutables generados deben auditarse antes de su ejecucion en produccion.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso en el sentido habitual.
-- El resultado de la busqueda web sobre "NeuroLinker – Decentralized AI Interface Platform" (plataforma Web3) no corresponde a este proyecto y no debe confundirse con el.
+- Es un enlazador, no un compilador de C: no compila fuentes C, solo enlaza objetos y bibliotecas.
+- La versión es un snapshot de desarrollo experimental (`0.6.0rc2.dev5`), no una release estable; la baseline de compatibilidad es `0.6.0rc1`.
+- El autoenlazado PE se ha probado bajo un harness Win64 ABI restringido en Linux; la cualificación nativa en Windows real sigue pendiente.
+- El autoenlazado reproducible no equivale a auto-compilación ni a auto-hospedaje completo de la cadena de herramientas: la compilación C del gate de referencia N8I.1 todavía usa Clang, y el gate candidato de Neuro-Compiler está incompleto.
+- La implementación nativa en C17 es un backend adicional, no un reemplazo completo del backend Python/PyTorch.
+- La puntuación de colocación es un proxy: una puntuación mejor no garantiza una ejecución más rápida del programa.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido.
+- Idiomas no disponibles: no aplica en el sentido habitual de modelos de lenguaje, pero no se documenta soporte de idiomas.
+- Sesgos conocidos y riesgo de alucinación: no disponibles; el diseño determinista de relocaciones y emisión reduce el riesgo de errores de corrección, pero la política de colocación es aprendida y puede proponer layouts subóptimos.
+- No se especifican requisitos de contexto ni de cuantización, lo que limita la planificación de despliegue en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chrisuser/Neuro-Linker
-- Resultado de busqueda web no relacionado (plataforma Web3 homonima): http://go/v1/AVYOXqf5nwlmaxR95AGANrk5aRWqKz0NQsoHBgg6gQxlOOzYJ2P6oIftSDCT9QZ0qyc6GS5waigAxdqtIl_KnTgRXWkyJKL76tcBHcyyZKqFG6urQFpqoIlDWRftMls7KsoWVr4Gp1Dk79eCAQZt2uKLqxehNV8diKKg8FyFTx0syPh1fTZ1CPWmDQ

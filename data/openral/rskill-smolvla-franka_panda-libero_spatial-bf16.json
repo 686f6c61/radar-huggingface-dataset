@@ -54,16 +54,5 @@
   "renamed_to": "OpenRAL/rskill-smolvla-franka_panda-libero_spatial",
   "renamed_at": "2026-12-06T04:29:57.606Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-smolvla-franka_panda-libero_spatial-bf16 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-smolvla-franka_panda-libero_spatial-bf16",
-      "snippet": "Instructions to use OpenRAL/rskill-smolvla-franka_panda-libero_spatial-bf16 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "GitHub - OpenRAL/openral: Open-source Robot Agentic Layer",
-      "url": "https://github.com/OpenRAL/openral",
-      "snippet": "Each is a Hugging Face Hub artifact with weights, a rskill.yaml manifest, quantization hints, latency budgets and reproducible eval. Install like a model: openral rskill install OpenRAL/rskill-smolvla-franka_panda-libero_spatial-bf16."
-    }
-  ]
+  "sources": []
 }

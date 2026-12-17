@@ -2,75 +2,80 @@
 
 ## Resumen
 
-spex-pod-planner es un paquete de Python publicado por la empresa Spexpod (usuario de Hugging Face AaronCai-Spex) para la planificación de la huella física ("footprint") de cabinas acústicas de oficina y para la evaluación previa ("screening") de privacidad acústica del habla. No se trata de un modelo de lenguaje ni de un modelo de IA generativa en sentido estricto: el repositorio de Hugging Face es un espejo público del código fuente, cuyo desarrollo canónico se aloja en GitLab.
+`AaronCai-Spex/spex-pod-planner-src` es un repositorio espejo de codigo fuente publicado en Hugging Face por Aaron Cai. No contiene pesos de un modelo de lenguaje: aloja el codigo de `spex-pod-planner` (v0.2.0), una herramienta de planificacion de espacios de trabajo para cabinas acusticas de oficina que calcula huella, distribucion y una pantalla de privacidad de la voz. El propio autor indica que el planificador no realiza llamadas a ningun LLM.
 
-El repositorio está etiquetado con la librería "grok" y la model card indica que la herramienta se construyó con Grok / Grok Build, lo que sugiere el uso de un asistente de generación de código durante su desarrollo, no que el propio paquete contenga un modelo neuronal. Su función es de utilidad de ingeniería: calcular cuántas cabinas acústicas caben en un espacio de oficina y estimar el grado de privacidad de las conversaciones según la geometría y las propiedades de aislamiento.
+El repositorio se presenta como espejo publico para revision, con el desarrollo activo en GitLab y un espejo adicional en GitHub. La etiqueta `grok` y la libreria declarada (`grok`) hacen referencia a la herramienta de agente con la que se construyo el proyecto, no a un modelo desplegable. El tamano del repositorio es de 0.0 GB, coherente con un paquete de codigo y documentacion sin artefactos de pesos.
 
-Por su naturaleza (código fuente, no pesos), la ficha debe interpretarse como la de una herramienta de software empaquetada en el Hub. La información técnica disponible es muy limitada: no hay datos de arquitectura de modelo, parámetros, contexto ni benchmarks. Todo lo relativo a rendimiento de IA debe marcarse como no disponible.
+Su relevancia es limitada para quien busque un modelo de IA: resulta util como referencia de ingenieria de software para planificacion acustica en oficinas, pero no ofrece capacidades de inferencia, generacion de texto ni procesamiento de lenguaje. Para evaluaciones de modelos conviene descartarlo como candidato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (paquete de software en Python; no es un modelo neuronal) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
+| Arquitectura | no disponible (no es un modelo de IA; es codigo fuente de una herramienta de planificacion) |
+| Parametros totales | no disponible (sin pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de código fuente; no contiene pesos) |
+| Formato de pesos | no disponible (repositorio de codigo fuente, sin safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado. El repositorio es un espejo de código fuente de un paquete de Python orientado a la planificación de cabinas acústicas y a la evaluación de privacidad del habla en entornos de oficina. La model card indica que se construyó con Grok / Grok Build, lo que apunta a un flujo de desarrollo asistido por IA generativa de código, pero no implica que el paquete ejecute inferencia de un modelo de lenguaje.
+No aplica. El repositorio no contiene un modelo entrenado ni documenta arquitectura de red neuronal, datos de entrenamiento, ajuste por RLHF o DPO, ni innovaciones de inferencia como decodificacion especulativa o atencion lineal. El contenido es codigo de una aplicacion de planificacion de cabinas acusticas, con documentacion del paquete en `PACKAGE_README.md` y una demo estatica que se ejecuta en el navegador.
 
-No hay información sobre datasets de entrenamiento, número de tokens, técnicas de alineación (RLHF/DPO) ni innovaciones de arquitectura neuronal, porque el artefacto no es un modelo de este tipo. Cualquier descripción de arquitectura transformer, MoE o SSM sería especulativa y no se incluye.
+La unica referencia a un sistema de IA es la mencion a que el proyecto fue construido por Aaron Cai con Grok Bot (agente de xAI); esa herramienta actuo como asistente de desarrollo, no forma parte del artefacto publicado.
 
 ## Capacidades
 
-- Planificación de huella de cabinas acústicas de oficina: cálculo de la superficie ocupada y de la disposición de las cabinas en un espacio.
-- Evaluación de privacidad acústica del habla ("speech-privacy screening"): estimación del grado de aislamiento de las conversaciones según la configuración de las cabinas.
-- Utilidad de ingeniería de espacios de trabajo ("workplace-planning"): apoyo a la toma de decisiones sobre distribución de oficinas.
-- Paquete instalable en Python: se desarrolla e instala desde el repositorio GitLab canónico.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües propias de un modelo de IA.
+- Planificacion de huella y distribucion de cabinas acusticas de oficina.
+- Evaluacion de privacidad de la voz mediante una pantalla o cribado especifico.
+- Demo interactiva estatica ejecutable en el navegador, sin backend.
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No declara capacidades multilingues.
+- No dispone de modo de pensamiento, audio ni otras capacidades de modelo.
 
 ## Casos de uso
 
-- Planificación de distribución de oficinas: usar el paquete para calcular cuántas cabinas acústicas caben en una planta y cómo disponerlas, a partir de las dimensiones del espacio.
-- Evaluación de privacidad en zonas de llamadas: estimar si una configuración de cabinas garantiza el aislamiento suficiente del habla antes de invertir en mobiliario.
-- Dimensionado de proyectos de reforma: integrar los cálculos de huella en la fase de diseño para validar requisitos de superficie y ocupación.
-- Auditoría interna de espacios existentes: analizar la disposición actual de cabinas y detectar configuraciones con privacidad insuficiente.
-- Apoyo a equipos de facilities: generar informes de planificación reproducibles a partir de parámetros de entrada del espacio.
-- Integración en flujos de ingeniería: al ser un paquete Python con licencia MIT, puede incorporarse a scripts o pipelines internos de planificación de espacios.
+- Dimensionado de cabinas acusticas en oficinas: la herramienta calcula la huella necesaria y propone una distribucion del espacio, lo que permite validar opciones antes de comprar mobiliario.
+- Cribado de privacidad de la voz en puestos de trabajo: el modulo de speech-privacy evalua si una cabina cumple los criterios de confidencialidad acustica requeridos en entornos con conversaciones sensibles.
+- Revision de codigo y auditoria de dependencias: al ser un espejo publico con licencia MIT, un equipo puede clonar el repositorio y auditar el codigo antes de integrarlo en su flujo interno.
+- Integracion en herramientas de planificacion de oficinas: el paquete puede incorporarse a un pipeline de diseno de espacios para generar propuestas de layout de forma automatizada.
+- Demostracion en navegador para clientes: la demo estatica permite ensenar el funcionamiento del planificador sin desplegar infraestructura ni servidores.
+- Base para desarrollos derivados: la licencia MIT facilita bifurcar el proyecto y adaptar las reglas de planificacion acustica a otros tipos de recinto o normativa local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de modelos ni metricas de inferencia, al no contener un modelo de IA.
 
 ## Requisitos de hardware
 
-- No aplica VRAM de inferencia de un modelo neuronal: el artefacto es código fuente de un paquete Python.
-- Requisitos de hardware: no disponibles en la información proporcionada; dependen del entorno de ejecución de Python y de la carga de trabajo de cálculo geométrico.
-- GPU recomendadas: no aplica (no se ha documentado uso de GPU).
-- Despliegue: instalación como paquete Python desde el repositorio GitLab canónico; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: no aplica; el proyecto no ejecuta un modelo.
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Despliegue: la demo es estatica y se ejecuta en el navegador; el paquete se instala y desarrolla desde el repositorio GitLab.
+- Latencia y throughput: no disponibles; no hay inferencia que medir.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos o herramientas comparables de la misma categoría (planificación de cabinas acústicas y screening de privacidad del habla).
+No disponible. No existe una categoria de modelos comparable, ya que el repositorio no publica pesos ni un modelo de lenguaje. Como referencia de proyectos de codigo abierto con licencia MIT y espejo en Hugging Face, la comparativa carece de sentido tecnico frente a LLM.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face es solo un espejo público de revisión; la instalación y el desarrollo deben hacerse desde el repositorio GitLab canónico.
-- No es un modelo de IA: no debe evaluarse ni desplegarse como modelo de lenguaje, y carece de pesos, contexto o capacidades generativas.
-- No hay información sobre la metodología de cálculo de privacidad acústica ni sobre su validación; conviene revisar el código antes de usarlo en decisiones críticas.
-- No se documentan sesgos, riesgo de alucinación ni limitaciones de idioma porque no aplica a un modelo de este tipo.
-- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las condiciones del repositorio GitLab canónico y las dependencias del paquete.
-- La fecha de creación del repositorio (2026-12-06) y el escaso historial (0 descargas, 0 likes) indican un artefacto reciente y sin validación comunitaria.
+- No es un modelo de IA: no puede usarse para generacion de texto, razonamiento ni tareas de NLP.
+- El repositorio es solo un espejo de revision; el desarrollo canonico esta en GitLab, por lo que el contenido en Hugging Face puede quedar desactualizado.
+- No se declaran idiomas soportados ni cobertura geografica de la normativa acustica aplicada.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte indicados en la model card.
+- El planificador no realiza llamadas a LLM; cualquier expectativa de comportamiento inteligente o adaptativo debe validarse en el codigo fuente.
+- No hay descargas ni likes registrados, lo que impide inferir madurez o adopcion del proyecto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AaronCai-Spex/spex-pod-planner-src
-- Repositorio canónico GitLab: https://gitlab.com/spexpod/spex-pod-planner
-- Sitio de la empresa: https://www.spexpod.com
+- Repositorio en Hugging Face: https://huggingface.co/AaronCai-Spex/spex-pod-planner-src
+- Demo interactiva: https://huggingface.co/spaces/AaronCai-Spex/spex-pod-planner
+- Repositorio canonico en GitLab: https://gitlab.com/spexpod/spex-pod-planner
+- Espejo en GitHub: https://github.com/spexpod-wq/spex-pod-planner
+- Datos de producto: https://www.spexpod.com

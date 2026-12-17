@@ -43,13 +43,13 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 31,
+  "likes": 4,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": 808878080,
   "parameters_human": "808.9M",
-  "storage_bytes": 2175811626,
-  "storage_human": "2.2 GB",
+  "storage_bytes": 1618106425,
+  "storage_human": "1.6 GB",
   "context_length": null,
   "base_model": "openai/whisper-large-v3-turbo",
   "formats": [

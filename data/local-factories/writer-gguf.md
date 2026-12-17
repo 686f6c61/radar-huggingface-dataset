@@ -2,85 +2,90 @@
 
 ## Resumen
 
-writer-gguf es una conversión al formato GGUF y cuantización a 4 bits del modelo black-forest-labs/flux-3-image-klein-pup, publicado por el usuario local-factories. El modelo original lo desarrolla Black Forest Labs bajo licencia Apache 2.0 y es, a su vez, un fine-tune de Qwen/Qwen3.5-9B, también bajo Apache 2.0. La conversión se realizó con llama.cpp (tag b11215) sin reentrenar ni fusionar pesos, por lo que el comportamiento del modelo es el del checkpoint original.
+`local-factories/writer-gguf` es un repositorio de cuantizaciones en formato GGUF del modelo `black-forest-labs/flux-3-image-klein-pup`, publicado por Black Forest Labs bajo licencia Apache 2.0. Segun la model card, ese modelo base es a su vez un fine-tune de `Qwen/Qwen3.5-9B`, por lo que la arquitectura subyacente es un transformer denso de aproximadamente 8.953.803.264 parametros (unos 8,95 mil millones). El repositorio incluye una conversion GGUF completa, dos cuantizaciones de 4 y 3 bits del modelo principal y un proyector multimodal (`mmproj`) cuantizado a Q8_0.
 
-El resultado es un modelo de aproximadamente 8.950 millones de parámetros en precisión completa, empaquetado en un fichero GGUF Q4_K_M de unos 5,6 GB, más un proyector multimodal mmproj en Q8_0 de unos 624 MB. La presencia del fichero mmproj indica que el modelo conserva capacidades multimodales (entrada de imágenes) heredadas del modelo base, aunque la model card no detalla la arquitectura exacta ni la composición del entrenamiento.
-
-Su relevancia práctica es doble: por un lado, permite ejecutar un modelo de casi 9B con capacidades conversacionales y presumiblemente multimodales en hardware de consumo mediante llama.cpp u Ollama; por otro, al derivar de Qwen3.5-9B, se sitúa en la franja de modelos densos de tamaño medio con contexto potencialmente largo. La información publicada es escasa: no hay datos de benchmarks, idiomas ni pipeline declarados.
+El paquete esta pensado para ejecutar el modelo en entornos con llama.cpp (la conversion se hizo con la etiqueta b11215) sin necesidad de GPU de gran capacidad, reduciendo el peso en disco de los 10,9 GB del repositorio a ficheros de 5,6 GB (Q4_K_M) y 4,6 GB (Q3_K_M). La relevancia practica es la de un artefacto de despliegue: no aporta pesos nuevos ni reentrenamiento, sino una via de inferencia local y cuantizada de un modelo multimodal de ~9B con licencia permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.5-9B; detalles no disponibles) |
+| Arquitectura | Transformer denso (fine-tune de `Qwen/Qwen3.5-9B`); no se detalla en la model card |
 | Parametros totales | 8.953.803.264 (~8,95B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (pesos principales), Q8_0 (proyector multimodal mmproj) |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M, Q3_K_M (modelo principal); Q8_0 (proyector multimodal `mmproj`) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (flux3-writer-Q4_K_M.gguf, flux3-writer-mmproj-Q8_0.gguf) |
+| Formato de pesos | GGUF (llama.cpp, tag b11215) |
+
+Ficheros incluidos en el repositorio:
+
+| Fichero | Tamano (bytes) | SHA-256 |
+|---|---|---|
+| `flux3-writer-Q4_K_M.gguf` | 5.629.109.280 | `2343a3a4300162c1afd3778947601b8f6815b4e57efb827a42164e1ae6cd25a2` |
+| `flux3-writer-Q3_K_M.gguf` | 4.623.524.864 | `f22455683f195346e6588f4f582acb23702ad3ed1cce73063f9f57efdb277975` |
+| `flux3-writer-mmproj-Q8_0.gguf` | 624.229.696 | `54a993598db2b06fcbd139c50f0d7739d04f82e38d22940c82591a43015ca1fc` |
 
 ## Arquitectura y entrenamiento
 
-El modelo original flux-3-image-klein-pup es un fine-tune de Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9.000 millones de parámetros. La conversión a GGUF no altera la arquitectura: mantiene la pila de capas del modelo base y añade un proyector multimodal separado (mmproj) que sugiere la integración de un codificador visual para entrada de imágenes, aunque la model card no especifica qué codificador ni cómo se entrena esa parte.
+La model card indica que el modelo base es `black-forest-labs/flux-3-image-klein-pup` (commit `a57899549f8f6f64c6c4d88db30827d496ff76d0`), descrito como un fine-tune de `Qwen/Qwen3.5-9B`. Esto implica una arquitectura transformer densa de ~9B parametros, con un componente multimodal adicional evidenciado por la presencia del fichero `mmproj` (proyector de vision) en el repositorio. No se documentan en la informacion disponible la longitud de contexto nativa, el numero de capas, las dimensiones de atencion ni el vocabulario.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset del fine-tune, ni si se aplicaron técnicas de RLHF, DPO o similares. La conversión se realizó con llama.cpp tag b11215, lo que garantiza compatibilidad con el ecosistema GGUF actual (llama.cpp, Ollama, LM Studio, entre otros). No se han publicado innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) en la información disponible.
+El repositorio no contiene entrenamiento nuevo: la model card afirma explicitamente que "no weights were retrained or merged". El proceso consistio en convertir los pesos originales a GGUF con llama.cpp (tag b11215) y aplicar cuantizaciones de 4 y 3 bits. No se especifican datos de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento en el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` y su base Qwen3.5 indican soporte de diálogo multi-turno.
-- Entrada multimodal: la presencia del fichero mmproj-Q8_0 apunta a procesamiento de imágenes junto con texto, aunque no se detalla la naturaleza exacta (comprensión de imagen, no generación).
-- Razonamiento y código: presumiblemente heredados de Qwen3.5-9B, si bien no hay confirmación explícita en la model card.
-- Tool calling / function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas.
-- Multilingüismo: no disponible; no se declaran idiomas.
-- Modo thinking: no disponible.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere despliegue en infraestructuras tipo Inference Endpoints.
+- Generacion de texto y conversacion multi-turno (el repositorio esta etiquetado como `conversational` y `endpoints_compatible`).
+- Capacidad multimodal: la presencia del proyector `mmproj-Q8_0.gguf` indica soporte de entrada de imagenes junto con texto, aunque la model card no detalla las modalidades exactas.
+- Ejecucion local en llama.cpp con cuantizaciones de 4 y 3 bits.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling, agentes, razonamiento multi-paso, modo thinking, audio o idiomas: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: con ~5,6 GB en Q4_K_M, puede desplegarse en un portátil con GPU de 8 GB o incluso en CPU con llama.cpp, gestionando diálogos multi-turno sin conexión a servicios externos.
-- Procesamiento de documentos con imágenes: el proyector mmproj permite combinar texto e imagen, útil para extraer información de capturas, formularios escaneados o diagramas en un pipeline local.
-- Prototipado rápido de aplicaciones de IA: al ser GGUF y Apache 2.0, se puede integrar en demos y pruebas de concepto sin coste de licencia ni dependencia de API externa.
-- Investigación sobre cuantización: sirve como caso de estudio para medir la degradación de un modelo de ~9B al pasar a Q4_K_M frente al checkpoint original en BF16.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, es apto para datos sensibles que no pueden salir de la infraestructura propia.
-- Evaluación comparativa de fine-tunes: permite comparar el comportamiento de este fine-tune de Qwen3.5-9B con el modelo base en tareas de escritura y conversación, usando el mismo runtime llama.cpp.
+- Inferencia local en equipos de desarrollo: usar `flux3-writer-Q4_K_M.gguf` con llama.cpp para ejecutar un modelo de ~9B con calidad cercana a la version original en un portatil o estacion de trabajo con GPU consumer, evitando depender de APIs externas.
+- Despliegue en entornos con VRAM limitada: la variante Q3_K_M (4,6 GB) permite cargar el modelo en GPUs de 8 GB o incluso en CPU con RAM suficiente, a cambio de una perdida de calidad frente a Q4_K_M.
+- Aplicaciones con entrada de imagen: cargando conjuntamente `mmproj-Q8_0.gguf` y el GGUF principal en llama.cpp se habilita el flujo multimodal para tareas de descripcion, analisis o preguntas sobre imagenes.
+- Prototipado de asistentes conversacionales: el tag `conversational` y el formato GGUF permiten integrar el modelo en stacks de chat locales (llama.cpp server, bindings de Python) para pruebas de concepto sin coste de API.
+- Distribucion reproducible de pesos: los hashes SHA-256 publicados permiten verificar la integridad de los ficheros en pipelines de descarga automatizada o en entornos aislados con control de artefactos.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece Q4_K_M y Q3_K_M del mismo modelo, lo que facilita medir el impacto de la cuantizacion en calidad y velocidad sobre una tarea concreta antes de elegir una variante para produccion.
+- Uso comercial bajo licencia permisiva: al ser Apache 2.0, el modelo cuantizado puede incorporarse a productos propietarios siempre que se respeten las obligaciones de atribucion y aviso de licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~5,6 GB para los pesos Q4_K_M, más ~0,6 GB del proyector mmproj y el espacio de caché KV (dependiente del contexto configurado).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090; en el ámbito profesional, A100 o H100 para lotes grandes o contextos largos.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM usando Q4_K_M; con 8 GB conviene limitar el contexto para dejar margen a la caché KV.
-- Opciones de despliegue: llama.cpp (versión b11215 o superior), Ollama, LM Studio, y servidores compatibles con GGUF; para el proyector multimodal se requiere un runtime que soporte mmproj (llama.cpp con soporte multimodal).
-- Latencia y throughput: no disponibles; dependerán del hardware y de la longitud de contexto. En una RTX 4090 se espera un throughput interactivo típico para un modelo denso de ~9B en Q4, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 6-7 GB con Q4_K_M (fichero de 5,6 GB mas overhead de contexto y KV cache) y aproximadamente 5-6 GB con Q3_K_M (fichero de 4,6 GB). El proyector `mmproj` anade unos 0,6 GB si se usa el modo multimodal.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 4080/4070 Ti para Q4_K_M con contexto amplio; RTX 3060/4060 de 8 GB o superiores para Q3_K_M.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o mas con Q3_K_M y en tarjetas de 12 GB o mas con Q4_K_M; tambien es viable en CPU con 8-12 GB de RAM libre usando llama.cpp.
+- Opciones de despliegue: llama.cpp (formato nativo, tag b11215), llama.cpp server, bindings de llama-cpp-python y frontends basados en llama.cpp (por ejemplo Ollama, si se importa el GGUF). vLLM y TGI no soportan GGUF de forma nativa en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| writer-gguf (este) | ~8,95B | no disponible | Apache 2.0 | GGUF Q4_K_M | Fine-tune de Qwen3.5-9B con mmproj |
-| Qwen/Qwen3.5-9B | ~9B | no disponible | Apache 2.0 | safetensors | Modelo base del que deriva |
-| black-forest-labs/flux-3-image-klein-pup | ~9B | no disponible | Apache 2.0 | safetensors | Checkpoint original antes de la conversión |
+| `local-factories/writer-gguf` | ~8,95B | No disponible | GGUF (Q4_K_M, Q3_K_M) | Apache 2.0 | Cuantizacion de `flux-3-image-klein-pup`, fine-tune de Qwen3.5-9B |
+| `Qwen/Qwen3.5-9B` | ~9B | No disponible | Safetensors (original) | Apache 2.0 | Modelo base del fine-tune; sin cuantizar |
+| `black-forest-labs/flux-3-image-klein-pup` | ~8,95B | No disponible | Safetensors (original) | Apache 2.0 | Modelo base directo de esta conversion; incluye componente multimodal |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: la model card no documenta idiomas, contexto, dataset de entrenamiento ni evaluación, lo que dificulta estimar su calidad real.
-- Riesgo de alucinación: inherente a los modelos generativos de esta escala; sin benchmarks no puede acotarse su fiabilidad.
-- Sesgos: no documentados; al derivar de Qwen3.5-9B, hereda los sesgos del modelo base y del fine-tune, que no se han evaluado públicamente.
-- Cuantización Q4_K_M: introduce pérdida de precisión respecto al checkpoint original; tareas sensibles (matemáticas, código complejo) pueden degradarse.
-- Multimodalidad: el proyector mmproj requiere un runtime con soporte específico; no todos los clientes GGUF lo manejan.
-- Licencia: Apache 2.0 permite uso comercial, pero la model card aclara que la conversión no está avalada por Black Forest Labs ni por el equipo de Qwen, y que FLUX es marca registrada de Black Forest Labs.
-- Repositorio sin descargas ni likes y creado recientemente: no hay evidencia de comunidad ni validación independiente del artefacto.
+- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad; deben asumirse los riesgos habituales de un modelo de ~9B sin datos publicados de alineamiento.
+- La longitud de contexto y los idiomas soportados no estan disponibles, por lo que no se puede garantizar el comportamiento en contextos largos ni en castellano sin pruebas propias.
+- La cuantizacion a 3 y 4 bits introduce degradacion de calidad respecto al modelo original en safetensors; Q3_K_M es especialmente agresiva y puede afectar a tareas de razonamiento o generacion precisa.
+- El modelo esta etiquetado como `base_model` de un modelo con componente de imagen (`flux-3-image-klein-pup`); sin el fichero `mmproj` cargado, las capacidades multimodales no estaran disponibles.
+- Aunque la licencia es Apache 2.0, la model card aclara que FLUX y Black Forest Labs son marcas registradas y que esta conversion no esta respaldada ni patrocinada por Black Forest Labs ni por el equipo de Qwen; deben respetarse las obligaciones de atribucion y los avisos de LICENSE y NOTICE.
+- El repositorio tiene 0 likes y 661 descargas en el momento de la consulta, lo que indica una validacion comunitaria muy limitada; conviene verificar los hashes SHA-256 antes de usarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/local-factories/writer-gguf
-- Modelo base original: https://huggingface.co/black-forest-labs/flux-3-image-klein-pup
-- Modelo del que deriva el base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio Hugging Face: https://huggingface.co/local-factories/writer-gguf
+- Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein-pup
+- Modelo Qwen subyacente: https://huggingface.co/Qwen/Qwen3.5-9B
+- Commit del modelo base citado en la model card: `a57899549f8f6f64c6c4d88db30827d496ff76d0`
+- llama.cpp (herramienta de conversion, tag b11215): no se proporciona URL en la informacion disponible

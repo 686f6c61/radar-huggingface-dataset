@@ -2,53 +2,49 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-35B-A3B-Unbound-Styletune-GGUF` es la version cuantizada en formato GGUF del modelo `nsrag2030/Qwen4-35B-A3B-Unbound-Styletune`, un merge de la familia Qwen4 con arquitectura MoE (35B parametros totales, 3B activos segun la nomenclatura del nombre) afinado para roleplay, escritura creativa y uso sin censura. Lo publica mradermacher, autor habitual de cuantizaciones GGUF en el ecosistema Hugging Face, y esta pensado para ejecutarse en entornos locales con llama.cpp y derivados.
+Qwen4-35B-A3B-Unbound-Styletune-GGUF es una coleccion de cuantizaciones GGUF del modelo base nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune, publicada por mradermacher. Se trata de un merge de la familia Qwen4 en configuracion MoE (35B parametros totales con aproximadamente 3B activos, segun la nomenclatura A3B) orientado a roleplay, escritura creativa y generacion sin filtros ("uncensored"), afinado con un estilo propio ("styletune") y un proceso de "unbound" que elimina restricciones de contenido.
 
-El modelo base declara 56.376.690.560 parametros en los metadatos del Hub (lo que sugiere que la nomenclatura "35B-A3B" no coincide exactamente con el conteo real de pesos almacenados, posiblemente por incluir embeddings o capas adicionales). El repositorio GGUF ocupa 36,7 GB e incluye tambien ficheros `mmproj` (proyeccion multimodal) en Q8_0 y f16, lo que indica soporte de entrada de imagenes.
+El modelo original procede de la familia Qwen4 y conserva su arquitectura Mixture-of-Experts, lo que permite inferencia con un coste computacional cercano al de un modelo de 3B activos pese a almacenar 56.376.690.560 parametros en pesos completos (metadatos del Hub). Esta ficha cubre exclusivamente la version GGUF distribuida por mradermacher, que incluye cuantizaciones estaticas desde Q2_K hasta Q8_0, ademas de ficheros mmproj para suplemento multimodal.
 
-Su relevancia radica en ofrecer una variante sin censura y orientada a estilo conversacional de un modelo MoE de gran tamano, cuantizada para consumo en hardware local, algo demandado por la comunidad de roleplay y generacion creativa que prefiere inferencia privada y sin filtros.
+Su relevancia practica radica en que ofrece un modelo de roleplay y escritura creativa sin censura en formatos GGUF ligeros (25,7-60,4 GB), ejecutables en GPUs de consumo y en CPU con llama.cpp, con una licencia y unos datos de entrenamiento que no estan documentados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) de la familia Qwen4; detalles de capas no disponibles |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre indica 35B |
-| Parametros activos | 3B (segun la nomenclatura "A3B" del nombre; no confirmado en documentacion) |
+| Arquitectura | Mixture-of-Experts (familia Qwen4, tag qwen4_moe); detalles internos no disponibles |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); la nomenclatura indica 35B-A3B (35B totales, ~3B activos) |
+| Parametros activos | ~3B (segun nomenclatura A3B); no disponible en detalle |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; mmproj en Q8_0 y f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (mas ficheros mmproj para multimodal) |
-| Modelo base | nsrag2030/Qwen4-35B-A3B-Unbound-Styletune |
-| Tamano del repositorio | 36,7 GB |
-| Libreria | transformers |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un merge de la familia Qwen4 con arquitectura MoE, segun las etiquetas `qwen4_moe` y `merge` de la model card. La nomenclatura "35B-A3B" sugiere 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, aunque los metadatos del Hub reportan 56,4 mil millones de parametros almacenados, discrepancia que no se aclara en la documentacion disponible.
+El modelo base nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune es un merge de la familia Qwen4 con arquitectura Mixture-of-Experts, identificado por los tags `qwen4_moe`, `merge`, `styletune`, `unbound`, `roleplay`, `creative-writing` y `uncensored`. El sufijo A3B indica que, de los aproximadamente 35B parametros del modelo, solo unos 3B estarian activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similar. Las etiquetas indican que el modelo deriva de un proceso de "styletune" (ajuste de estilo) y "unbound" (sin restricciones de censura), orientado a roleplay y escritura creativa. Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. La presencia de ficheros `mmproj` indica que el modelo base soporta entrada multimodal (imagen), aunque la model card no lo detalla.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas del merge. Los tags sugieren un afinado estilistico ("styletune") y un proceso de eliminacion de restricciones ("unbound"), pero no hay documentacion tecnica al respecto en la informacion proporcionada. La version GGUF de mradermacher es una conversion estatica del modelo base, con cuantizaciones generadas mediante `convert_type: hf` y `quantize_version: 2`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con enfasis en roleplay y escritura creativa.
-- Estilo "uncensored": el autor lo presenta como un modelo sin las restricciones habituales de contenido.
-- Soporte multimodal de entrada (imagen) inferido de la presencia de ficheros `mmproj` en Q8_0 y f16; no confirmado en texto.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se documenta soporte explicito de tool calling, function calling, agentes o razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles segun la etiqueta `language: en`.
-- No se menciona modo de razonamiento (etiquetas think) ni capacidades de audio.
+- Generacion de texto conversacional en ingles, orientada a roleplay y escritura creativa.
+- Generacion de texto sin censura ("uncensored"), segun los tags del modelo.
+- Capacidad multimodal: el repo incluye ficheros `mmproj-Q8_0` y `mmproj-f16` como suplemento multimodal, lo que sugiere soporte de vision en el modelo base (no confirmado en la model card).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
+- Modo de razonamiento ("thinking"): no disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional local: el modelo esta afinado especificamente para roleplay y escritura creativa, por lo que puede mantener personajes y narrativas multi-turno en inferencia privada con llama.cpp u Ollama, sin depender de APIs externas.
-- Escritura creativa y ficcion: generacion de relatos, dialogos y continuaciones narrativas con un estilo ajustado ("styletune") y sin filtros de censura, adecuado para autores que trabajan generos sensibles.
-- Prototipado de asistentes conversacionales sin restricciones: util en entornos de investigacion donde se necesita evaluar el comportamiento de un modelo sin capas de rechazo, por ejemplo para estudiar sesgos o seguridad.
-- Inferencia en hardware de consumo: al ser un MoE con pocos parametros activos y estar disponible en cuantizaciones desde Q2_K hasta Q8_0, puede ejecutarse en GPUs consumer con VRAM limitada eligiendo la cuantizacion adecuada.
-- Experimentacion con merges y ajustes de estilo: investigadores interesados en tecnicas de model merging y styletuning pueden usar esta variante como referencia reproducible en formato GGUF.
-- Analisis multimodal exploratorio: si se confirma el soporte de imagen via `mmproj`, podria usarse para describir imagenes o mantener conversaciones sobre contenido visual en local, aunque esta capacidad no esta documentada en la model card.
-- Generacion de contenido en ingles para comunidades de ficcion interactiva: el modelo puede integrarse en frontends de chat compatibles con GGUF (por ejemplo, interfaces de roleplay) para generar respuestas de personaje.
+- Roleplay conversacional: el modelo esta afinado especificamente para roleplay (`roleplay` tag), por lo que puede mantener personajes y conversaciones multi-turno en ingles con un estilo consistente gracias al "styletune".
+- Escritura creativa y narrativa: adecuado para generar ficcion, dialogos y relatos en ingles sin las restricciones de contenido habituales en modelos alineados, lo que resulta util en proyectos editoriales que requieren libertad estilistica.
+- Generacion de contenido sin filtros para investigacion: util para estudiar el comportamiento de modelos "uncensored" y comparar respuestas frente a versiones alineadas en tareas de evaluacion de seguridad.
+- Prototipado en local con llama.cpp: las cuantizaciones Q4_K_M (36,7 GB) y Q4_K_S (35,3 GB) permiten ejecutar el modelo en estaciones de trabajo con 48 GB de VRAM o en configuraciones CPU+GPU, facilitando experimentos sin infraestructura en la nube.
+- Chatbots de personaje en aplicaciones de ocio: integrable mediante endpoints compatibles (`endpoints_compatible` tag) en servicios de chat donde se requiera un personaje con estilo propio y sin censura editorial.
+- Experimentos multimodales: si se confirma el soporte de vision a traves de los ficheros mmproj, el modelo podria usarse para descripcion de imagenes o conversaciones con entrada visual en ingles.
 
 ## Benchmarks y rendimiento
 
@@ -56,33 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Con Q4_K_M (aproximadamente 20-22 GB para un modelo de ~35-56B) se necesitarian del orden de 24 GB de VRAM; con Q2_K o IQ4_XS podria bajar a 12-16 GB. Los ficheros `mmproj` anaden entre 0,7 y 1,0 GB si se usa la entrada multimodal.
-- GPU recomendadas: A100 40/80 GB, H100, RTX 4090 (24 GB) para cuantizaciones Q4 o superiores; RTX 3090 (24 GB) similar; GPUs de 12-16 GB solo con cuantizaciones muy agresivas (Q2_K, IQ4_XS) y posible descarga parcial a RAM.
-- Cabe en GPU consumer: si, en RTX 4090/3090 con cuantizaciones Q4 y en GPUs de 16 GB con cuantizaciones bajas, asumiendo que el conteo real de parametros activos (3B) reduce el coste por token.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, kobold.cpp y otros runners compatibles con GGUF; los ficheros `mmproj` permiten uso multimodal en llama.cpp.
-- Latencia y throughput estimados: no disponibles. Al ser MoE con ~3B parametros activos, el throughput por token deberia ser relativamente alto frente a un modelo denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (segun cuantizacion): Q2_K ~25,7 GB; Q3_K_S ~27,9 GB; Q3_K_M ~29,6 GB; Q3_K_L ~31,0 GB; IQ4_XS ~31,8 GB; Q4_K_S ~35,3 GB; Q4_K_M ~36,7 GB; Q5_K_S ~40,8 GB; Q5_K_M ~41,6 GB; Q6_K ~51,8 GB; Q8_0 ~60,4 GB. A estas cifras hay que anadir el overhead de contexto KV cache.
+- GPU recomendadas: para Q4_K_M (~36,7 GB) se necesita al menos una GPU de 48 GB (A6000, L40S) o dos GPUs de 24 GB (RTX 4090, RTX 3090) en configuracion tensor-parallel o split. Para Q8_0 (~60,4 GB) se recomienda A100 80 GB, H100 80 GB o dos RTX 4090.
+- Cabe en consumer GPU: si, en configuraciones de 24 GB solo con cuantizaciones muy bajas (Q2_K ~25,7 GB queda al limite y requiere offload parcial a CPU); en RTX 4090 (24 GB) no cabe completo en Q4, pero si con offload parcial. En GPUs de 48 GB (RTX 6000 Ada, A6000) cabe Q4_K_M completo.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui. vLLM y TGI no son compatibles directamente con GGUF en todas sus versiones; para vLLM habria que usar el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con ~3B activos, el throughput esperado es superior al de un denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparativas con otros modelos, y la naturaleza de merge comunitario sin benchmarks publicados impide establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-Styletune-GGUF (este) | 56,4B totales (~3B activos) | no disponible | no disponible | GGUF en HF | Roleplay, uncensored, en |
+| Qwen4-35B-A3B (base, si existe) | ~35B totales (~3B activos) | no disponible | no disponible | no disponible | Referencia de la familia Qwen4 |
+| Modelos densos de ~30-35B en GGUF (p. ej. familia Qwen de 32B) | ~32B | no disponible | no disponible | GGUF en HF | Mayor coste de inferencia al no ser MoE |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la informacion proporcionada no incluye benchmarks ni especificaciones de modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un modelo "uncensored" es probable que reproduzca contenido sensible o sesgado sin filtros, lo que exige revision en produccion.
-- Riesgo de alucinacion: no cuantificado; como todo modelo generativo, puede inventar hechos, especialmente en contextos largos o dominios especializados.
-- Limitaciones de contexto o idioma: solo se declara ingles (`en`); la longitud de contexto no esta disponible, lo que impide planificar aplicaciones que requieran ventanas largas.
-- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar si permite uso comercial. Es imprescindible verificarla antes de cualquier despliegue productivo.
-- Discrepancia en el conteo de parametros: el nombre indica 35B-A3B pero los metadatos reportan 56,4B; conviene validar el modelo real antes de dimensionar hardware.
-- Modelo comunitario sin benchmarks: no hay evaluaciones publicadas de calidad, seguridad ni rendimiento, lo que anade riesgo en entornos de produccion.
-- Contenido sin censura: el ajuste "unbound" puede generar contenido inapropiado; se recomienda supervisar y aplicar politicas de uso en cualquier despliegue publico.
+- Sesgos conocidos: no documentados; al ser un modelo "uncensored" es probable que reproduzca sesgos y contenido sensible sin filtros, pero no hay informacion oficial.
+- Riesgo de alucinacion: no cuantificado; los modelos de roleplay y escritura creativa suelen priorizar coherencia estilistica sobre precision factual.
+- Limitaciones de contexto o idioma: solo ingles (`language: en`); la longitud de contexto no esta documentada.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no se puede asumir uso comercial permitido; es necesario consultar el modelo base nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune antes de cualquier despliegue productivo.
+- Caveats para produccion: el modelo es un merge de terceros con tags "uncensored" y "roleplay", sin documentacion de entrenamiento ni evaluaciones de seguridad; no se recomienda en aplicaciones orientadas al usuario final sin moderacion adicional. La cuantizacion Q3_K_M esta marcada como "lower quality" por el autor. Los ficheros mmproj son suplementos multimodales y su uso requiere confirmar compatibilidad con el runtime.
+- El repositorio ocupa 413 GB en total, aunque cada cuantizacion individual es mucho menor; hay que descargar solo el fichero necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Unbound-Styletune-GGUF
-- Modelo base: https://huggingface.co/nsrag2030/Qwen4-35B-A3B-Unbound-Styletune
+- Hugging Face (este repo): https://huggingface.co/mradermacher/Qwen4-35B-A3B-Unbound-Styletune-GGUF
+- Modelo base: https://huggingface.co/nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune
+- Cuantizaciones imatrix/weighted: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Unbound-Styletune-i1-GGUF
 - Pagina de descargas del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-Unbound-Styletune-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion (mradermacher): https://huggingface.co/mradermacher/model_requests
-- Empresa del autor: https://www.nethype.de/
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests

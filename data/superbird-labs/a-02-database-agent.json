@@ -5,7 +5,7 @@
   "author": "superbird-labs",
   "url": "https://huggingface.co/superbird-labs/a-02-database-agent",
   "created_at": "2026-12-04T14:02:41.000Z",
-  "updated_at": "2026-12-04T17:54:41.000Z",
+  "updated_at": "2026-12-17T12:57:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,8 +35,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 49491173,
-  "storage_human": "49 MB",
+  "storage_bytes": 54493211,
+  "storage_human": "54 MB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-2B",
   "formats": [
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "superbird-labs/prospector",
+  "renamed_at": "2026-12-17T16:55:19.167Z",
   "benchmarks": [
     {
       "task": "question answering through tool calls",

@@ -1,75 +1,88 @@
 # TheTinyIntelLab/opal-norman
 
 ## Resumen
-Opal Norman es un checkpoint de referencia de expresión génica desarrollado por The Tiny Intelligence Lab para el ensayo de perturbación CRISPRa Norman en la línea celular K562. No es un modelo de lenguaje ni un transformer generativo: es un modelo residual de kernel que combina efectos medidos de perturbaciones individuales con una corrección simétrica de pares ajustada, y devuelve un vector de efecto de expresión en la media poblacional, en el orden génico almacenado. Su propósito es servir como referencia reproducible para tareas de predicción de respuesta a perturbaciones (perturbation-response) en investigación biológica computacional.
 
-El modelo está acotado a un contexto experimental concreto: `K562/CRISPRa/Norman2019`. Solo acepta símbolos génicos exactos soportados en ese contexto, rechaza intervenciones desconocidas, pares con el mismo target y órdenes génicos que no coincidan con el almacenado. Los efectos se expresan en la escala log2 del checkpoint. Esta especialización lo hace útil como referencia histórica y base de comparación, no como predictor general de intervenciones arbitrarias.
+Opal Norman es un checkpoint de referencia especifico de fuente publicado por TheTinyIntelLab para predecir respuestas de expresion genica en el ensayo Norman K562 CRISPRa. No es un modelo de lenguaje: es un kernel residual historico que combina efectos medidos de perturbaciones unicas con una correccion simetrica ajustada para pares, y devuelve un vector de efecto de expresion en el orden de genes almacenado.
 
-Es relevante ahora porque el ecosistema de modelos biológicos de perturbación crece rápido y escasean las referencias con procedencia verificable: este repositorio conserva hashes SHA-256 de los ficheros originales, un manifiesto con el contexto soportado y las identidades de los pares de entrenamiento y benchmark, y documenta explícitamente resultados negativos y criterios de promoción fallidos. El repositorio tiene 0 GB de tamaño declarado, 0 descargas y 0 likes en el momento de la consulta.
+El modelo esta disenado para consultas de perturbaciones geneticas dentro del contexto exacto `K562/CRISPRa/Norman2019`, usando simbolos de gen soportados y una escala log2 definida por el checkpoint. Rechaza intervenciones desconocidas, pares con el mismo objetivo y ordenes de genes que no coincidan con los almacenados.
+
+Su relevancia es metodologica y de reproducibilidad: distribuye un artefacto de referencia con hashes verificados, orden de genes fijo y simetria de pares comprobada, sin reentrenamiento ni seleccion de hiperparametros durante la instalacion o la inferencia. El repositorio no incluye pesos de un transformer ni datos de celulas individuales en bruto.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo residual de kernel con corrección simétrica de pares (no transformer; loaders personalizados de Opal, no `transformers.AutoModel`) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (contexto experimental fijo: `K562/CRISPRa/Norman2019`) |
-| Tipos de cuantizacion | no disponible (checkpoint de referencia, no orientado a cuantización) |
-| Idiomas soportados | no aplica (modelo biológico; entrada basada en símbolos génicos) |
-| Licencia | CC BY 4.0 (modelo y contenido de referencia); el software Opal y el ejemplo de inferencia usan MIT en `CODE_LICENSE.txt` |
-| Formato de pesos | no disponible (ficheros propios cargados con loaders de Opal; se distribuyen `provenance.json`, `SHA256SUMS.txt` y `verification.json`) |
+| Arquitectura | Kernel residual especifico de fuente (efectos unicos medidos mas correccion simetrica de pares); no es un transformer |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (modelo biologico, no linguistico) |
+| Licencia | CC BY 4.0 para modelo y contenido de referencia; runtime Opal v1.0.3 y scripts del repo bajo GPL-3.0-only |
+| Formato de pesos | Checkpoints con cargadores personalizados de Opal; no compatible con `transformers.AutoModel` |
+
+Datos adicionales del repositorio: ID `TheTinyIntelLab/opal-norman`, tamano del repo 0.0 GB, 0 descargas, 1 like, creado el 2026-11-13 y actualizado el 2026-12-05. Contexto soportado: `K562/CRISPRa/Norman2019`. Escala de efectos: log2 del checkpoint.
 
 ## Arquitectura y entrenamiento
-La arquitectura es un modelo residual de kernel específico para el ensayo Norman. Agrega células retenidas en medias poblacionales emparejadas y ajusta un modelo residual sobre ellas, incorporando una corrección simétrica de pares ajustada. La salida es un vector de efecto de expresión en la media poblacional, en el orden génico almacenado, en escala log2. No se trata de una red neuronal profunda ni de un transformer; la carga se realiza con los loaders personalizados de Opal, no con la API estándar de `transformers`.
 
-Los datos proceden de scPerturb v1.1 (registro Zenodo 7278143, fichero `NormanWeissman2019_filtered.h5ad`), derivado del estudio de Norman et al. (Science, 2019) sobre manifold de interacciones genéticas en fenotipos de célula única. El empaquetado de este repositorio no ejecuta entrenamiento nuevo: verifica hashes de los ficheros originales, la inferencia correcta, la finitud de las salidas, el orden génico de salida y la simetría respecto al orden de los pares. No se realizó nuevo ajuste, selección de hiperparámetros ni puntuación biológica durante el empaquetado. El manifiesto original tiene SHA-256 `b7ecce11de745bf3d89807a2dbcf97073512d2d05fb44090ec92310b95d75456`.
+El modelo combina referencias locales de perturbaciones unicas medidas con un modelo residual ajustado para corregir pares de forma simetrica. La salida es un vector de efecto de expresion en la media poblacional, expresado en el orden de genes almacenado en el manifiesto original. No se trata de una red neuronal profunda ni de un modelo generativo: es un kernel residual especifico de fuente.
+
+No hay datos disponibles sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO, porque no es un modelo de lenguaje. El ajuste se realizo a partir de la coleccion scPerturb v1.1 (registro Zenodo 7278143, archivo `NormanWeissman2019_filtered.h5ad`), agregando celulas retenidas en medias poblacionales emparejadas y ajustando el modelo residual. El repositorio no incluye el dataset de celulas individuales en bruto. El manifiesto original registra el contexto soportado, las identidades de pares de entrenamiento y benchmark, el orden de genes y los hashes de archivo.
 
 ## Capacidades
-- Predicción de efectos de expresión en media poblacional para perturbaciones simples y pares de perturbaciones en el contexto `K562/CRISPRa/Norman2019`.
-- Combinación de efectos medidos de perturbaciones individuales con una corrección simétrica de pares ajustada.
-- Validación de entradas: rechaza intervenciones desconocidas, pares con el mismo target y órdenes génicos que no coincidan con el almacenado.
-- Salida determinista en el orden génico almacenado, en escala log2 del checkpoint.
-- Verificación de integridad mediante hashes SHA-256 de los ficheros originales y del manifiesto.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
+
+- Prediccion de efectos de expresion para perturbaciones unicas y pares dentro del contexto `K562/CRISPRa/Norman2019`.
+- Combinacion de efectos unicos medidos con correccion simetrica para pares.
+- Salida de vector de efecto de expresion en media poblacional y en orden de genes fijo.
+- Rechazo explicito de intervenciones desconocidas, pares con el mismo objetivo y ordenes de genes no coincidentes.
+- Verificacion de simetria de pares y salidas finitas mediante el script de ejemplo.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes.
+- No soporta capacidades multilingues.
 
 ## Casos de uso
-- Referencia de comparación en benchmarks de perturbación: usar el checkpoint como baseline histórico para evaluar modelos nuevos de predicción de respuesta a perturbaciones en el ensayo Norman, aprovechando que las identidades de los pares de entrenamiento y benchmark quedan registradas en el manifiesto.
-- Reproducibilidad de estudios: cargar el checkpoint con los loaders de Opal y verificar los hashes originales para reproducir exactamente los efectos de expresión reportados en un análisis previo sobre K562/CRISPRa.
-- Auditoría de procedencia: emplear `provenance.json`, `SHA256SUMS.txt` y `verification.json` para trazar el origen de cada fichero hasta scPerturb v1.1 y el estudio de Norman et al., útil en revisiones de publicaciones.
-- Docencia e investigación metodológica: ilustrar cómo se construye una referencia de efectos poblacionales a partir de datos de célula única agregados, y por qué las comparaciones de composición de expresión pueden dar resultados negativos frente a referencias simples.
-- Diseño de experimentos de validación: identificar pares de perturbaciones soportados y sus efectos esperados para priorizar validaciones experimentales en K562 con CRISPRa, siempre dentro del contexto acotado.
-- Pruebas de integración de pipelines biológicos: validar que un pipeline de inferencia carga correctamente un modelo con loaders personalizados (no `transformers.AutoModel`) y respeta el orden génico y la simetría de pares antes de conectar modelos mayores.
+
+- Analisis de interacciones geneticas en K562 con CRISPRa: el modelo permite consultar pares de genes soportados y obtener un vector de efecto de expresion en log2 para comparar con mediciones experimentales dentro del mismo contexto.
+- Validacion de pipelines de perturbacion-respuesta: al fijar orden de genes, simetria de pares y hashes verificados, sirve como referencia reproducible para comprobar que una implementacion de inferencia produce salidas coherentes.
+- Control de calidad de integraciones de Opal: el script `example.py` ejecuta una consulta soportada y verifica simetria y finitud, util como smoke test en entornos de investigacion.
+- Reproduccion de resultados historicos: al tratarse de un checkpoint de referencia especifico de fuente, permite reproducir comparaciones de composicion de expresion retenidas en la publicacion asociada.
+- Estudio de correcciones residuales en pares: el componente simetrico ajustado permite analizar cuanto se desvia un par de la suma de efectos unicos medidos en el mismo ensayo.
+- Docencia y formacion en biologia computacional: sirve para ilustrar el flujo completo de un modelo de respuesta a perturbaciones con alcance acotado, manifiesto de procedencia y limitaciones explicitas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara `model-index: []` y señala que el benchmark de crecimiento de seis tareas pertenece a otro endpoint y no debe atribuirse a este checkpoint de expresión. Las comprobaciones de empaquetado (hashes, inferencia, salidas finitas, orden génico y simetría de pares) son verificaciones de humo de inferencia, no una evaluación biológica nueva.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card esta vacio. El autor indica que las comprobaciones de empaquetado verifican hashes originales, inferencia correcta, salidas finitas, orden de genes de salida y simetria de pares, pero no constituyen una evaluacion biologica nueva. El benchmark de crecimiento de seis tareas pertenece a otro endpoint y no debe atribuirse a este checkpoint de expresion.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0.0 GB y el ejemplo de referencia se ejecuta en CPU.
-- GPU recomendadas: no se especifican; el quick start instala `torch==2.9.1` con índice CPU (`https://download.pytorch.org/whl/cpu`), lo que indica que la inferencia de referencia está pensada para CPU.
-- Cabe en GPU de consumo: no hay requisitos de GPU declarados; por el tamaño del repositorio, la carga en CPU es viable.
-- Opciones de despliegue: carga mediante los loaders personalizados de Opal (repositorio `TheTinyIntelLab/opal`, release v1.0.0); no compatible con `transformers.AutoModel`, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Entorno verificado: Python 3.11-3.14 (verificación local con Python 3.14.0), con dependencias fijadas en `requirements.txt` a la revisión exacta del código Opal.
+
+- VRAM estimada para inferencia: no disponible; el ejemplo de inicio rapido usa Torch CPU (`torch==2.9.1` con indice CPU), lo que sugiere que la inferencia puede ejecutarse en CPU.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no especificada; el flujo documentado es CPU.
+- Opciones de despliegue: cargadores personalizados de Opal v1.0.3 instalados desde wheel fijado por SHA-256 en `requirements.txt`; no usa `transformers.AutoModel`, por lo que no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- Entorno verificado: Python 3.11-3.14; la verificacion local uso Python 3.14.0.
 
 ## Comparativa con modelos similares
-No disponible. La información proporcionada no incluye modelos comparables de predicción de respuesta a perturbaciones en el mismo contexto (K562/CRISPRa/Norman2019) con parámetros, contexto, rendimiento y licencia verificables.
+
+No disponible. No se han proporcionado modelos comparables de la misma categoria (kernels residuales de respuesta a perturbaciones en el ensayo Norman K562 CRISPRa) en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Los efectos son medias poblacionales: no reproducen distribuciones a nivel de célula ni identifican mecanismos moleculares causales.
-- Requiere referencias simples medidas y locales a la fuente; no es un predictor general de intervenciones en frío ni de contextos arbitrarios.
-- Solo soporta el contexto `K562/CRISPRa/Norman2019` y símbolos génicos exactos; cualquier otro contexto o intervención se rechaza.
-- Los diagnósticos de fiabilidad e incertidumbre son exploratorios, sin garantía calibrada de cobertura biológica.
-- No hay validación para uso clínico, ni reclamación de descubrimiento biológico, ni superioridad frente al estado del arte establecida.
-- El benchmark de crecimiento de seis tareas pertenece a otro endpoint y no debe atribuirse a este checkpoint.
-- Las comparaciones retenidas de composición de expresión incluyen resultados negativos frente a referencias simples seleccionadas; el release más amplio también conserva fallos de transferencia externa congelada y criterios de promoción fallidos.
-- Licencia CC BY 4.0 para el modelo y el contenido de referencia: exige atribución a los creadores de scPerturb y a Norman et al. (2019). La licencia MIT del software Opal no sustituye la licencia del modelo.
-- No se incluye el dataset de célula única en bruto; los bytes originales del checkpoint y del manifiesto se preservan sin nuevo entrenamiento.
+
+- Los efectos son medias poblacionales; no reproducen distribuciones a nivel de celula ni identifican mecanismos moleculares causales.
+- Requiere referencias unicas locales medidas de la fuente; no es un predictor general de intervenciones en frio ni de contextos arbitrarios.
+- Los diagnosticos de fiabilidad e incertidumbre son exploratorios y no ofrecen garantia calibrada de cobertura biologica.
+- No existe validacion para uso clinico, ni afirmacion de descubrimiento biologico, ni superioridad frente al estado del arte.
+- El autor declara resultados negativos retenidos en comparaciones de composicion de expresion frente a referencias simples seleccionadas, transferencia externa congelada fallida y criterios de promocion fallidos.
+- Las comprobaciones de empaquetado no establecen precision en un estudio nuevo.
+- Restricciones de licencia: modelo y contenido de referencia bajo CC BY 4.0 con atribucion; runtime Opal v1.0.3, ejemplo y verificador de checksums bajo GPL-3.0-only. Hay que citar scPerturb y Norman et al. (2019).
+- No se incluye el dataset de celulas individuales en bruto; el repositorio solo distribuye el checkpoint y el contenido de referencia adaptado.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/TheTinyIntelLab/opal-norman
-- Código fuente Opal (v1.0.0): https://github.com/TheTinyIntelLab/opal/tree/v1.0.0
-- Preprint de investigación: https://github.com/TheTinyIntelLab/opal/blob/v1.0.0/paper/main.pdf
-- Hallazgos científicos y resultados negativos: https://github.com/TheTinyIntelLab/opal/blob/v1.0.0/docs/research.md
-- The Tiny Intelligence Lab: https://thetinyintelligencelab.vercel.app/
-- Dataset de origen scPerturb v1.1 (Zenodo 7278143): https://zenodo.org/records/7278143
+
+- Hugging Face: https://huggingface.co/TheTinyIntelLab/opal-norman
+- Repositorio de codigo (v1.0.3): https://github.com/TheTinyIntelLab/opal/tree/v1.0.3
+- Release v1.0.3: https://github.com/TheTinyIntelLab/opal/releases/tag/v1.0.3
+- Preprint: https://github.com/TheTinyIntelLab/opal/blob/v1.0.3/paper/main.pdf
+- Hallazgos de investigacion: https://github.com/TheTinyIntelLab/opal/blob/v1.0.3/docs/research.md
+- Laboratorio: https://thetinyintelligencelab.vercel.app/
+- Dataset scPerturb v1.1 (Zenodo): https://zenodo.org/records/7278143
 - Estudio original Norman et al., Science (2019): https://doi.org/10.1126/science.aax4438

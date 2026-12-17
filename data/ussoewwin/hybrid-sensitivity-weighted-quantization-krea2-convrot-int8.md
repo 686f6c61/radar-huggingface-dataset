@@ -2,95 +2,89 @@
 
 ## Resumen
 
-Hybrid-Sensitivity-Weighted-Quantization-Krea2-ConvRot-INT8 es una cuantizacion INT8 del modelo de difusion text-to-image Krea2, concretamente de la variante Moody Krea 2 Mix V8SE. Lo publica el usuario ussoewwin como parte de su framework HSWQ (Hybrid Sensitivity Weighted Quantization), orientado a reducir el peso de modelos de difusion manteniendo la fidelidad de la trayectoria latente respecto al modelo original en BF16/FP16.
+HSWQ ConvRot INT8 para Krea2 es una cuantizacion a int8 de un modelo de difusion de texto a imagen derivado de la arquitectura Krea2 (`SingleStreamDiT`), cuyo modelo base original es `black-forest-labs/FLUX.1-Krea-dev`. La publica el usuario `ussoewwin` y aplica su propio metodo, Hybrid-Sensitivity-Weighted Quantization (HSWQ), que combina una lista negra estructural fija, preservacion en float32 de ciertas capas y una clasificacion de sensibilidad por capa en cuatro ejes para decidir que pesos se cuantizan y cuales se protegen.
 
-El modelo base Krea2 emplea una arquitectura SingleStreamDiT (Diffusion Transformer de flujo unico), y esta version cuantizada aplica una rotacion ortogonal Hadamard (ConvRot) sobre los canales de entrada con grupos de 256 elementos y cuantizacion int8 tensorwise, combinada con una seleccion data-driven de que capas proteger en float32 mediante un ranking compuesto de sensibilidad en cuatro ejes.
+El objetivo es reducir el peso del checkpoint hasta unos 14,1 GB (13,16 GiB) manteniendo la fidelidad de la trayectoria latente frente al modelo en BF16/FP16. Segun la tabla de benchmarks del autor, el modelo cuantizado obtiene una similitud coseno final media de 0,97671 y un MSE medio de 0,0551 frente al baseline BF16/FP16, sin semillas bifurcadas, lo que mejora los resultados de la cuantizacion ConvRot INT8 nativa (0,95265 de coseno y 0,1119 de MSE).
 
-La relevancia practica esta en el ahorro de memoria: el checkpoint ocupa unos 14,13 GB (13,16 GiB) frente al modelo BF16 original, lo que permite ejecutar generacion fotorrealista a 1024x1024 en GPUs de consumo con 16-24 GB de VRAM. El autor publica una comparativa determinista de 25 semillas que muestra una mejora sustancial frente a la cuantizacion INT8 nativa sin proteccion por sensibilidad.
+Es relevante para desarrolladores que ejecutan modelos de difusion Krea2/FLUX en ComfyUI con VRAM limitada, porque permite cargar un checkpoint de menor tamano con una perdida de fidelidad medida y documentada, siempre que se instale el loader especifico de ConvRot INT8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SingleStreamDiT (Diffusion Transformer de flujo unico) |
+| Arquitectura | SingleStreamDiT (modelo de difusion texto a imagen, base FLUX.1-Krea-dev) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
-| Tipos de cuantizacion | INT8 tensorwise con ConvRot (Hadamard), groupsize=256; capas protegidas en float32 |
-| Idiomas soportados | no disponible (prompts en lenguaje natural; el text encoder es Qwen3-VL-4B) |
-| Licencia | other (licencia del modelo base original; ver limitaciones) |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no disponible (no aplica a un modelo de difusion de texto a imagen) |
+| Tipos de cuantizacion | INT8 tensorwise con rotacion ortogonal Hadamard ConvRot, groupsize=256; capas protegidas en float32 |
+| Idiomas soportados | no disponible (el prompt de texto depende del codificador Qwen3-VL-4B) |
+| Licencia | other (Civitai Custom para el mix V8SE y FLUX.1-dev Non-Commercial para la base) |
+| Formato de pesos | safetensors (`moodyKrea2MixUncensoredV8SEGoes_v8se_hswq_128_covrot_int8.safetensors`, ~14,13 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Diffusion Transformer de flujo unico (SingleStreamDiT) que procesa conjuntamente tokens de texto e imagen en un unico flujo de atencion, tipico de las arquitecturas DiT modernas para text-to-image. El text encoder asociado es Qwen3-VL-4B con CLIPType.KREA2, y el pipeline requiere un VAE especifico de Krea2.
+El modelo es una cuantizacion, no un entrenamiento desde cero. Parte de `moodyKrea2MixUncensoredV8SEGoes_v8se_bf16`, un fine-tune de la arquitectura Krea2 (`SingleStreamDiT`) cuyo modelo base es `black-forest-labs/FLUX.1-Krea-dev`. El pipeline de cuantizacion HSWQ aplica una lista negra estructural fija que protege las capas `first.`, `last.`, `mod.`, `norm`, `projector`, `tmlp`, `txtmlp`, `tproj`, `txtfusion` y `bias`, manteniendolas en float32, y cuantiza el resto con ConvRot INT8: rotacion ortogonal Hadamard a lo largo de los canales de entrada, `groupsize=256` e `int8_tensorwise`.
 
-Esta publicacion no entrena el modelo, sino que lo cuantiza. El pipeline HSWQ aplica tres mecanismos combinados: una lista negra estructural fija que mantiene en float32 las capas `first.`, `last.`, `mod.`, `norm`, `projector`, `tmlp`, `txtmlp`, `tproj`, `txtfusion` y todos los `bias`; una rotacion ortogonal Hadamard (ConvRot) sobre los canales de entrada para redistribuir valores atipicos antes de cuantizar; y un ranking de sensibilidad compuesto por cuatro ejes (DualMonitor E[x^2], HistCosine V5, error medido NVFP4 y SVD Leverage) que decide que pesos adicionales se protegen. El resultado es un checkpoint INT8 con grupos de 256 y escala tensorwise, ejecutable en ComfyUI mediante el loader propio y la dependencia `comfy_kitchen`.
+La seleccion de capas sensibles se realiza mediante un ranking compuesto de sensibilidad en cuatro ejes: DualMonitor $E[x^2]$, HistCosine V5, error medido con NVFP4 y SVD Leverage. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO, ya que el modelo hereda el entrenamiento del base y del fine-tune originales.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image fotorrealistas a 1024x1024 con el scheduler euler/simple y CFG 1.0.
-- Estilo estetico heredado de Moody Krea 2 Mix V8SE, un merge afinado para resultados fotograficos y sin censura segun su autor original.
-- Compatibilidad con el ecosistema ComfyUI mediante Load Diffusion Model / UNetLoader.
-- Ejecucion en INT8 con rotacion Hadamard, lo que reduce el uso de VRAM frente al modelo BF16.
-- Soporte de prompts en lenguaje natural a traves del text encoder Qwen3-VL-4B.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo puramente generativo de imagen.
+- Generacion de imagenes fotorrealistas a partir de prompts de texto (pipeline `text-to-image`).
+- Integracion con ComfyUI mediante el loader especifico `ComfyUI-HSWQ-Loader-and-Tools` y `comfy_kitchen` para ejecutar ConvRot INT8.
+- Compatible con el codificador de texto Krea2 (`Qwen3-VL-4B`, `CLIPType.KREA2`) y el VAE de Krea2.
+- Ejecucion con muestreo determinista documentado: 12 pasos, 1024x1024, CFG 1.0, sampler `euler` / `simple`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni vision de entrada; es un modelo generativo de imagen.
 
 ## Casos de uso
 
-- Generacion de imagenes fotorrealistas en estaciones de trabajo con GPU de consumo: al ocupar unos 14 GB, cabe en tarjetas de 16-24 GB y permite iterar a 1024x1024 sin recurrir a servicios en la nube.
-- Prototipado rapido de pipelines de difusion en ComfyUI: el loader HSWQ y el formato safetensors se integran directamente en flujos de trabajo existentes de Krea2.
-- Produccion de material visual para blogs y documentacion tecnica: la preservacion de la trayectoria latente (coseno medio 0,9767) garantiza que las imagenes se mantengan fieles al modelo original en la mayoria de semillas.
-- Investigacion sobre cuantizacion de modelos de difusion: sirve como referencia reproducible para comparar tecnicas de rotacion y proteccion por sensibilidad frente a INT8 nativo.
-- Despliegue en entornos con VRAM limitada donde el BF16 no cabe: la reduccion de huella permite ejecutar Krea2 en GPUs de 16 GB con cuantizacion INT8.
-- Generacion de imagenes por lotes en local para pruebas A/B de prompts: el coste de memoria reducido facilita mantener el modelo cargado mientras se experimenta con el text encoder.
+- Generacion de imagenes fotorrealistas en ComfyUI con VRAM limitada: el checkpoint INT8 de ~14,13 GB reduce el peso frente a BF16/FP16 y permite cargar el modelo en GPUs de 16-24 GB con el loader ConvRot INT8 instalado.
+- Pipelines de produccion de imagen por lotes: el muestreo determinista documentado (25 semillas, 12 pasos, 1024x1024) facilita la reproducibilidad y la comparacion de resultados entre ejecuciones.
+- Prototipado de estilos fotograficos: el modelo base Krea2 esta orientado a fotorrealismo, por lo que se usa para generar imagenes de referencia y variaciones de estilo a partir de prompts.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como caso practico para comparar HSWQ ConvRot INT8 frente a ConvRot INT8 nativo en terminos de coseno, MSE y bifurcacion de semillas.
+- Investigacion sobre sensibilidad de capas en modelos de difusion: el ranking de cuatro ejes y la lista negra estructural son reproducibles con los scripts publicados en el repositorio HSWQ.
+- Generacion de imagenes para entornos de investigacion no comercial: la licencia FLUX.1-dev Non-Commercial y las restricciones del mix V8SE limitan el uso a escenarios de investigacion y evaluacion.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa determinista de 25 semillas sobre trayectorias latentes (12 pasos, 1024x1024, CFG 1.0, euler/simple) frente al modelo BF16 original:
+Comparativa determinista de 25 semillas sobre trayectorias latentes (`moodyKrea2MixUncensoredV8SEGoes_v8se_bf16`, 12 pasos, 1024x1024, CFG 1.0, `euler` / `simple`):
 
-| Modelo | Coseno final medio (mayor mejor) | MSE final medio (menor mejor) | Semillas bifurcadas | Veredicto de trayectoria |
+| Modelo | Coseno final medio (↑) | MSE final medio (↓) | Semillas bifurcadas (↓) | Veredicto de trayectoria |
 |---|---|---|---|---|
 | BF16 / FP16 original | 1,0000 | 0,0000 | 0/25 (0 %) | Baseline |
 | ConvRot INT8 nativo (modelo completo) | 0,95265 | 0,1119 | 2/25 (8 %) | 7/25 misma imagen, 16/25 con deriva |
 | HSWQ ConvRot INT8 (`1off`) | 0,97671 | 0,0551 | 0/25 (0 %) | 16/25 misma imagen, 9/25 con deriva |
 
-No se han publicado resultados de benchmarks estandar de calidad de imagen (FID, CLIP score) en la informacion disponible.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 14-16 GB para el checkpoint INT8, mas la memoria del text encoder Qwen3-VL-4B y el VAE.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), A100 o H100 para despliegues de mayor volumen. Una RTX 3090 (24 GB) tambien es viable.
-- Cabe en GPU de consumo de 16 GB o superior, siempre que se gestione la memoria del text encoder y el VAE.
-- Opciones de despliegue: ComfyUI con el plugin ComfyUI-HSWQ-Loader-and-Tools y la dependencia `comfy_kitchen` para ejecutar ConvRot INT8.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el checkpoint pesa ~14,13 GB (13,16 GiB) en INT8, por lo que se necesita al menos ~14-16 GB de VRAM para cargar los pesos, mas el codificador de texto Qwen3-VL-4B y el VAE.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano de checkpoint, encajan GPUs de 16 GB o superiores (por ejemplo, RTX 4080/4090 de 16-24 GB) y GPUs de datacenter (A100, H100).
+- Cabe en GPU de consumo: si, en GPUs de 16 GB o mas, siempre que se instale el loader ConvRot INT8.
+- Opciones de despliegue: ComfyUI con `ComfyUI-HSWQ-Loader-and-Tools` y `comfy_kitchen`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este pipeline).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HSWQ Krea2 ConvRot INT8 (este) | no disponible | no aplica | safetensors INT8 | other (base) | Hugging Face |
-| Krea2 Moody Mix V8SE BF16 | no disponible | no aplica | safetensors BF16 | licencia del autor original | Civitai |
-| ConvRot INT8 nativo (sin HSWQ) | no disponible | no aplica | safetensors INT8 | segun base | referencia del benchmark |
-
-No se dispone de datos de otros modelos text-to-image comparables (Flux, SDXL, etc.) en la informacion proporcionada, por lo que la comparativa se limita a las variantes del propio Krea2.
+| HSWQ ConvRot INT8 (este) | no disponible | no aplica | Coseno 0,97671; MSE 0,0551; 0/25 bifurcadas | Other (Civitai Custom + FLUX.1-dev NC) | Hugging Face, ~14,13 GB |
+| ConvRot INT8 nativo | no disponible | no aplica | Coseno 0,95265; MSE 0,1119; 2/25 bifurcadas | Segun base | Referencia en el benchmark del autor |
+| BF16 / FP16 original | no disponible | no aplica | Baseline (coseno 1,0000) | FLUX.1-dev NC + Civitai Custom | Modelo de referencia |
 
 ## Limitaciones y advertencias
 
-- La licencia es "other": se hereda la del modelo base Moody Krea 2 Mix V8SE, por lo que el uso comercial depende de los terminos del autor original en Civitai. No se especifican restricciones concretas.
-- El modelo base es un merge "uncensored" segun su autor, lo que implica menor filtrado de contenido y riesgos de sesgos y contenido inapropiado en produccion.
-- La cuantizacion INT8 introduce deriva en 9 de 25 semillas segun el benchmark del autor; no es una replica exacta del BF16.
-- Requiere el loader y la dependencia `comfy_kitchen` especificos; no es un checkpoint estandar cargable en cualquier runtime de difusion.
-- No hay informacion sobre sesgos demograficos, alucinacion visual o limitaciones por idioma del text encoder.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion independiente de la comunidad.
-- No se dispone de resultados de benchmarks estandar de calidad de imagen (FID, CLIP) que permitan comparar objetivamente con otros modelos.
+- Licencia restrictiva: el mix V8SE exige atribucion (`allowNoCredit: false`), limita el uso comercial a `RentCivit`, prohibe derivados (`allowDerivatives: false`) y prohibe cambiar de licencia (`allowDifferentLicense: false`); la base FLUX.1-dev es Non-Commercial.
+- El modelo es una cuantizacion: introduce deriva en 9 de 25 semillas segun el propio benchmark, aunque sin bifurcaciones.
+- Requiere instalar el loader especifico `ComfyUI-HSWQ-Loader-and-Tools` y `comfy_kitchen`; no funciona con loaders estandar de ComfyUI.
+- No se documentan sesgos conocidos, riesgos de alucinacion en texto ni limitaciones de idioma; al ser un modelo de difusion, el riesgo principal es la generacion de contenido inapropiado segun el prompt.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publica.
+- El checkpoint corresponde a un fine-tune no oficial (Moody Krea 2 Mix V8SE) y no al modelo Krea2 original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization-Krea2-ConvRot-INT8
-- Framework HSWQ: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization
+- Repositorio HSWQ: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization
 - Guia de cuantizacion Krea2: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/md/How%20to%20quantize%20Krea2.md
 - Loader ComfyUI: https://github.com/ussoewwin/ComfyUI-HSWQ-Loader-and-Tools
 - Resultados de benchmark: https://github.com/ussoewwin/Hybrid-Sensitivity-Weighted-Quantization/blob/main/benchmark%20result/benchmark_krea2_int8.md
-- Modelo base Moody Krea 2 Mix: https://civitai.red/models/2731187
-- Perfil del autor del modelo base: https://civitai.red/user/catlover1937
+- Modelo base FLUX.1-Krea-dev: https://huggingface.co/black-forest-labs/FLUX.1-Krea-dev
+- Moody Krea 2 Mix (Civitai): https://civitai.red/models/2731187?modelVersionId=3353325

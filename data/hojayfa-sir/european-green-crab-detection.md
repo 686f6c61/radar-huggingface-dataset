@@ -2,113 +2,95 @@
 
 ## Resumen
 
-El modelo `hojayfa-sir/european-green-crab-detection` es un detector de objetos basado en RF-DETR Medium, ajustado por Abu Hojayfa para identificar tres especies de cangrejo: cangrejo verde europeo (especie invasora), Rock Crab y Jonah Crab. Parte del checkpoint `Roboflow/rf-detr-medium`, que combina un backbone DINOv2 con ventana (`dinov2_windowed_small`) con un decoder de tipo transformer para deteccion en tiempo real, y se ha reentrenado sobre un dataset COCO propio agregado a partir de cinco fuentes abiertas.
+El modelo `hojayfa-sir/european-green-crab-detection` es un detector de objetos basado en RF-DETR Medium, afinado por Abu Hojayfa para identificar tres especies de cangrejo: cangrejo verde europeo (*Carcinus maenas*, especie invasora), cangrejo de roca y cangrejo Jonah. El modelo parte del checkpoint preentrenado `Roboflow/rf-detr-medium` con backbone `dinov2_windowed_small` y se entrenó sobre un conjunto de datos propio que agrega cinco fuentes abiertas en formato COCO, publicado como `hojayfa-sir/European_Green_Crab`.
 
-El problema que resuelve es la clasificacion y localizacion automatica de especies de cangrejo en imagenes subacuaticas, un caso de uso directo en biologia marina y en el control de especies invasoras. El autor lo orienta explicitamente a aplicaciones de tipo MATE ROV, es decir, vehiculos subacuaticos operados por remoto que necesitan identificar fauna en tiempo real.
+La relevancia del modelo radica en su aplicación a la monitorización de especies invasoras en entornos marinos: el cangrejo verde europeo es una de las especies invasoras más problemáticas a nivel global, y disponer de un detector afinado y ligero (133,8 MB por checkpoint) facilita su despliegue en sistemas de vigilancia costera, cámaras trampa o plataformas de bajo consumo. El modelo reporta métricas muy altas en validación (mAP@50 de 99,20 y mAP@50-95 de 85,90), aunque el autor advierte que estas cifras provienen de su propio registro de entrenamiento y no están verificadas de forma independiente.
 
-La relevancia actual viene de su rendimiento declarado sobre el dataset de validacion (mAP@50 de 99,22 y mAP@50-95 de 86,00), poco habitual en dominios de imagenes submarinas con iluminacion y turbidez variables. Se distribuye con licencia Apache 2.0 y pesos en formato PyTorch (`.pth`), con un repositorio de 0,3 GB, lo que facilita su despliegue en equipos modestos.
+El repositorio incluye el checkpoint principal (`checkpoint_best_total.pth`, seleccionado en la época 5), los pesos EMA finales (`last_ema.pth`), la lista de clases, la configuración completa de entrenamiento, el registro de métricas y los eventos de TensorBoard.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (detector transformer en tiempo real) con backbone DINOv2 windowed small (`dinov2_windowed_small`) |
+| Arquitectura | RF-DETR Medium con backbone `dinov2_windowed_small` (detector DETR) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de 576x576 pixeles) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 576×576 píxeles) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (tarea de vision, sin procesamiento de lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pth`, fichero `european-green-crab-detection.pth`) |
-| Resolucion de entrada | 576x576 pixeles |
-| Tarea | Deteccion de objetos (`object-detection`) |
-| Clases | 3 (European Green Crab, Rock Crab, Jonah Crab) |
-| Libreria | `rfdetr` |
-| Tamano del repositorio | 0,3 GB |
-| Fecha de creacion / actualizacion | 13-09-2026 / 19-09-2026 |
+| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.pth` (PyTorch); checkpoints de 133,8 MB cada uno |
 
 ## Arquitectura y entrenamiento
 
-RF-DETR es una familia de detectores que sustituye el clasico emparejamiento denso de anchors por un decoder transformer con asignacion de predicciones, manteniendo latencias propias de modelos en tiempo real. La variante Medium empleada aqui usa el backbone `dinov2_windowed_small`, que aplica atencion ventaneada sobre caracteristicas autosupervisadas de DINOv2, y procesa imagenes redimensionadas con relleno blanco a 576x576 pixeles.
+El modelo es un detector de objetos de la familia DETR (Detection Transformer), concretamente RF-DETR Medium, un detector en tiempo real desarrollado por Roboflow. La arquitectura combina un backbone de visión `dinov2_windowed_small` con un decoder Transformer para la predicción de cajas y clases. El modelo se afinó a partir del checkpoint preentrenado `Roboflow/rf-detr-medium` sobre un dataset propio en formato COCO que agrega cinco conjuntos de datos abiertos, con un total de 2.889 imágenes base y 6.630 objetos anotados (media de 2,3 anotaciones por imagen).
 
-El ajuste fino se realizo durante 15 epocas, alcanzando la mejor precision de cajas en la epoca 5 y convergiendo de forma temprana (early stopping con paciencia de 10 epocas y delta minimo de 0,001). Se uso el optimizador AdamW con lr=1e-4 en el decoder, lr_encoder=1,5e-4 y weight_decay=1e-4, batch de 4 con 4 pasos de acumulacion (tamano efectivo 16), sobre un entorno GPU de Kaggle durante aproximadamente 12 horas. No se menciona RLHF, DPO ni tecnicas de alineacion, ya que no aplican a un detector.
+El entrenamiento se realizó en Kaggle con resolución de entrada de 576×576 píxeles, batch size 4 con 4 pasos de acumulación de gradiente (batch efectivo de 16) y optimizador AdamW (lr=1e-4, lr_encoder=1.5e-4, weight_decay=1e-4). Se aplicó una pipeline de aumento de datos 5× que incluye auto-orientación, redimensionado con relleno blanco a 576×576, rotaciones aleatorias entre -15° y +15°, distorsiones fotométricas de brillo y exposición (±15%), ruido de píxel de hasta el 2% y desenfoque de movimiento direccional de 20 px a 45°. El dataset aumentado resultante tiene 10.110 imágenes de entrenamiento, 578 de validación y 289 de test. El entrenamiento se configuró para 100 épocas con early stopping (paciencia 10), pero convergió rápidamente: el mejor checkpoint corresponde a la época 5 y el registro se detuvo en la época 15. Se usó EMA con decaimiento 0,993.
 
-El dataset se construyo agregando cinco conjuntos abiertos en formato COCO: 2.889 imagenes base con 6.630 objetos anotados (2,3 anotaciones por imagen de media; 2.405 imagenes con un solo objeto, 120 con entre 2 y 5 objetos y 447 escenas multiobjeto). El 81,8 % de las imagenes son de resolucion media, con mediana de 386x342. Sobre esa base se aplico un pipeline de aumento 5x con auto-orientacion, redimensionado con relleno blanco, rotaciones aleatorias de -15 a +15 grados, distorsiones fotometricas de brillo y exposicion de mas/menos 15 %, ruido de pixel de hasta el 2 % y desenfoque direccional de movimiento de 20 px a 45 grados, dando un total de 10.977 imagenes (10.110 de entrenamiento, 578 de validacion y 289 de test).
+La distribución de clases en el split base es: cangrejo verde europeo (2.557 anotaciones totales), cangrejo de roca (2.204) y cangrejo Jonah (1.869). El orden de clases es `0=Jonah Crab, 1=Rock Crab, 2=European Green Crab`.
 
 ## Capacidades
 
-- Deteccion de objetos con cajas delimitadoras sobre imagenes, en una sola pasada y con salida en formato de detecciones con umbral configurable.
-- Clasificacion multi-especie con tres clases: cangrejo verde europeo, Rock Crab y Jonah Crab.
-- Discriminacion entre especies morfologicamente similares, con matrices de confusion reportadas por el autor para validacion y test.
-- Robustez declarada frente a condiciones de captura variables gracias al aumento de datos (rotacion, brillo, ruido de sensor y motion blur).
-- Inferencia sobre imagenes individuales mediante `model.predict("imagen.jpg", threshold=0.50)`.
-- Integracion con el ecosistema `rfdetr` y `huggingface_hub` para descarga de pesos y carga del modelo.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso en lenguaje natural, vision-lenguaje, audio ni generacion de texto: es un detector puro, sin modulo de lenguaje.
-- Capacidades multilingues: no aplica.
+- Detección de objetos en imágenes para tres clases de cangrejo: cangrejo Jonah, cangrejo de roca y cangrejo verde europeo.
+- Localización con cajas delimitadoras (bounding boxes) y clasificación multi-clase en una sola pasada.
+- Manejo de escenas con múltiples objetos (el dataset incluye 447 escenas multi-objeto y 120 imágenes con 2-5 objetos).
+- Funcionamiento con imágenes de resolución media (mediana de 386×342 en el dataset base, redimensionadas a 576×576 para inferencia).
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes, capacidades multilingües ni modos especiales como thinking, audio o vídeo. Es exclusivamente un detector de objetos de visión por computador.
 
 ## Casos de uso
 
-- Monitorizacion de especies invasoras: el detector identifica cangrejo verde europeo en imagenes de camaras fijas o trampas, lo que permite cuantificar su presencia y su expansion en un estuario o bahia sin revision manual de cada fotograma.
-- Vehiculos subacuaticos tipo MATE ROV: el autor orienta el modelo explicitamente a este escenario, donde el ROV captura video del fondo y necesita clasificar cangrejos en tiempo real con una latencia compatible con el control del vehiculo.
-- Censos de poblacion en biologia marina: procesado por lotes de imagenes de transectos para contar y localizar individuos por especie, generando series temporales comparables entre campanas.
-- Pesca y control de capturas: clasificacion automatica de ejemplares en cubierta o en cintas de seleccion para separar especies objetivo de capturas accesorias y de especies protegidas o invasoras.
-- Acuicultura y viveros: seguimiento de densidad y distribucion de individuos en tanques o jaulas, detectando agregaciones o cambios de comportamiento a partir de las detecciones.
-- Investigacion ecologica reproducible: al estar entrenado sobre un dataset COCO agregado y documentado, sirve como linea base para comparar variantes de RF-DETR u otros detectores en el mismo dominio.
-- Automatizacion de anotacion asistida: las detecciones con umbral alto pueden preanotar nuevas imagenes y reducir el coste de etiquetado manual en campanas futuras.
+- Monitorización de especies invasoras en costas: el modelo permite detectar y contar cangrejos verdes europeos en imágenes capturadas por cámaras fijas o trampas, facilitando el seguimiento de la expansión de *Carcinus maenas* en ecosistemas donde es invasora. Su mAP@50-95 de 85,90 en validación lo hace adecuado para conteos automatizados con revisión humana.
+- Cámaras trampa en marismas y estuarios: al ser un detector ligero (133,8 MB), puede desplegarse en dispositivos de borde o en estaciones de bajo consumo que procesan imágenes periódicamente y envían solo las detecciones relevantes.
+- Clasificación de capturas en programas de pesca: el modelo distingue entre cangrejo verde europeo, cangrejo de roca y cangrejo Jonah, lo que permite a pescadores o gestores clasificar capturas mediante fotografía y separar especies objetivo de especies invasoras o protegidas.
+- Investigación marina y ciencia ciudadana: investigadores y voluntarios pueden procesar lotes de fotografías de campo para obtener recuentos y mapas de distribución de las tres especies, reduciendo el trabajo manual de anotación.
+- Integración en pipelines de visión con Roboflow: al estar basado en RF-DETR y usar el formato de pesos PyTorch, puede integrarse en flujos de despliegue de Roboflow o en aplicaciones PyTorch propias para inferencia por lotes o en tiempo real.
+- Educación y divulgación ambiental: el modelo puede alimentar aplicaciones interactivas que identifiquen especies de cangrejo a partir de fotos tomadas por el público, apoyando campañas de concienciación sobre especies invasoras.
+- Validación de datasets de biodiversidad: el detector puede usarse como preanotador para acelerar el etiquetado de nuevas imágenes en proyectos de monitorización marina, revisando después las detecciones con mAP@75 de 93,61 en validación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (metrica no verificada por terceros):
+Los resultados declarados por el autor en el model-index y en la model card son los siguientes. Todas las métricas de validación provienen de `metrics.csv` del repositorio; las de test son de una evaluación posterior del autor y están etiquetadas como tales. Ninguna está verificada de forma independiente (`verified: false`).
 
 | Checkpoint | Split | mAP@50 | mAP@50-95 | mAP@75 |
 |---|---|---|---|---|
-| checkpoint_best_total | Validacion | 0,9922 | 0,8600 | 0,9348 |
-| checkpoint_best_total | Test | 0,9834 | 0,8147 | 0,8910 |
-| last_ema | Validacion | 0,9877 | 0,8558 | 0,9322 |
-| last_ema | Test | 0,9786 | 0,8178 | 0,8879 |
+| `checkpoint_best_total` (época 5) | Validación | 0,9920 | 0,8590 | 0,9361 |
+| `checkpoint_best_total` | Test (evaluación del autor) | 0,9834 | 0,8147 | 0,8910 |
+| `last_ema` | Validación | 0,9877 | 0,8558 | 0,9322 |
+| `last_ema` | Test (evaluación del autor) | 0,9786 | 0,8178 | 0,8879 |
 
-No se han publicado en la informacion disponible resultados de benchmarks sobre conjuntos externos ni comparaciones con otros detectores bajo el mismo protocolo. Las matrices de confusion se evaluaron con umbral de confianza mayor o igual a 0,50 e IoU mayor o igual a 0,50, pero las cifras concretas no se incluyen en la informacion proporcionada.
+En el mejor checkpoint (época 5), el autor reporta además F1 de 0,9800, precisión de 0,9810 y recall de 0,9791 en el split de validación. No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un detector de este tamano con entrada de 576x576, el uso de memoria en precision FP16 suele situarse en el rango de 1 a 2 GB, aunque el dato exacto no esta publicado.
-- GPU de entrenamiento empleada: entorno GPU de Kaggle, con un tiempo total de aproximadamente 12 horas para 15 epocas.
-- GPU recomendadas: no disponibles de forma explicita. Por tamano del modelo (repo de 0,3 GB) y resolucion de entrada, es plausible su ejecucion en GPUs de gama media y alta, pero no hay cifras publicadas de latencia o throughput por modelo concreto.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible. El repositorio pequeno y la resolucion moderada apuntan a que podria caber en GPUs de consumo, pero el autor no lo verifica.
-- Opciones de despliegue: la unica via documentada es la libreria `rfdetr` de Python, instalada con `pip install rfdetr huggingface_hub`, descargando los pesos con `hf_hub_download` y cargando `rfdetr.RFDETRMedium(pretrain_weights=weights)`. No se documentan exportaciones a ONNX, TensorRT, CoreML ni integraciones con Ollama, vLLM, TGI o llama.cpp, que en cualquier caso no aplican a un detector de vision.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint ocupa 133,8 MB en disco y la entrada es de 576×576 píxeles, por lo que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del modelo y la resolución de entrada, es razonable esperar buen rendimiento en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, así como en GPUs de datacenter (A100, H100) para procesamiento por lotes.
+- Cabe en GPU de consumo: sí, por el tamaño reducido del checkpoint (133,8 MB) y la resolución moderada de entrada; no se especifican modelos concretos en la documentación.
+- Opciones de despliegue: la librería indicada es `rfdetr` (PyTorch). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos. El despliegue se realizaría con PyTorch o con el ecosistema Roboflow RF-DETR.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El entrenamiento se realizó en Kaggle GPU, pero no se reportan tiempos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| european-green-crab-detection (este modelo) | Deteccion de 3 especies de cangrejo | no disponible | 576x576 px | Apache 2.0 | Hugging Face, libreria `rfdetr` |
-| Roboflow/rf-detr-medium | Deteccion de objetos generica | no disponible | no disponible en la informacion proporcionada | no disponible | Hugging Face (modelo base) |
-| Otros detectores en tiempo real (YOLO, DETR, RT-DETR) | Deteccion de objetos generica | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+No se han publicado comparativas con modelos similares en la información disponible. Como referencia estructural, el modelo se basa en `Roboflow/rf-detr-medium`, del que hereda arquitectura y backbone, pero no se dispone de datos comparativos de rendimiento frente a otros detectores (por ejemplo, YOLO u otras variantes de DETR) en la documentación proporcionada.
 
-La informacion proporcionada no incluye resultados comparativos frente a otros detectores, por lo que no es posible establecer una comparacion cuantitativa de rendimiento. La unica referencia fiable es el modelo base declarado, `Roboflow/rf-detr-medium`, del que este checkpoint es un ajuste fino.
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `hojayfa-sir/european-green-crab-detection` | no disponible | 576×576 px | mAP@50 99,20 (val) | Apache-2.0 | Hugging Face |
+| `Roboflow/rf-detr-medium` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros detectores comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ambito cerrado a tres clases de cangrejo: cualquier otro objeto o especie se ignorara o se confundira con una de las tres clases, con falsos positivos de fondo.
-- Dominio de entrenamiento restringido a imagenes subacuaticas de resolucion media (mediana de 386x342) y a las cinco fuentes agregadas; el rendimiento puede degradarse con camaras, profundidades, turbidez o iluminacion distintas.
-- Riesgo de confusion entre especies morfologicamente parecidas, especialmente entre Rock Crab y Jonah Crab; el autor reporta matrices de confusion con celdas fuera de la diagonal, aunque sin cifras en la informacion disponible.
-- Caida de rendimiento entre validacion y test: mAP@50-95 pasa de 86,00 a 81,47 y mAP@75 de 93,48 a 89,10 en el mejor checkpoint, lo que indica cierta sensibilidad al cambio de distribucion.
-- Las metricas estan declaradas por el autor y marcadas como no verificadas; no existe evaluacion independiente.
-- Entrenamiento corto (15 epocas con convergencia en la epoca 5) y con aumentos agresivos: posible sobreajuste al pipeline de aumento concreto, que incluye relleno blanco y resolucion fija de 576x576.
-- Sin datos publicados de sesgos, comportamiento en poblaciones desbalanceadas por especie ni analisis de subgrupos por condicion de captura.
-- No hay informacion sobre cuantizacion ni sobre pesos en formatos distintos de PyTorch, lo que limita el despliegue en entornos edge sin conversion manual.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero conviene revisar las licencias de los cinco datasets de origen agregados, que la model card no detalla.
-- No apto para tareas de lenguaje, razonamiento, agentes ni vision-lenguaje: cualquier expectativa de ese tipo queda fuera del alcance del modelo.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, por lo que carece de validacion por parte de la comunidad.
-- La busqueda web realizada no devolvio ningun resultado relevante sobre el modelo, el dataset o RF-DETR; los resultados obtenidos trataban sobre futbol y no guardan relacion.
+- Las métricas de validación (mAP@50 de 99,20, mAP@50-95 de 85,90) provienen del registro de entrenamiento del autor y no están verificadas de forma independiente; el propio model-index las marca como `verified: false`.
+- El modelo se entrenó sobre un dataset agregado de cinco fuentes con imágenes de resolución media (mediana 386×342); su rendimiento puede degradarse en imágenes de muy alta resolución, condiciones de iluminación extremas o dominios visuales distintos a los del dataset.
+- El mejor checkpoint corresponde a la época 5 y el entrenamiento se detuvo en la época 15 por early stopping, lo que sugiere un ajuste rápido sobre el modelo preentrenado; no se reportan estudios de robustez frente a cambios de dominio.
+- No se dispone de información sobre sesgos del modelo ni sobre el equilibrio geográfico de las cinco fuentes del dataset; la distribución de clases es relativamente equilibrada (2.557, 2.204 y 1.869 anotaciones), pero no se detalla la procedencia por clase.
+- No se reportan riesgos específicos de alucinación por ser un detector de objetos, pero sí existe el riesgo habitual de falsos positivos y falsos negativos en detección, especialmente en escenas con oclusiones o múltiples objetos.
+- La licencia Apache-2.0 permite uso comercial con las condiciones habituales de atribución y aviso de cambios; no obstante, el modelo base `Roboflow/rf-detr-medium` tiene su propia licencia, que no se detalla en la información disponible y conviene verificar antes de un despliegue comercial.
+- No se especifican requisitos de hardware, latencias ni throughput, por lo que las estimaciones de despliegue en producción deben validarse empíricamente.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hojayfa-sir/european-green-crab-detection
-- Dataset declarado: https://huggingface.co/datasets/hojayfa-sir/European_Green_Crab
+- Dataset en Hugging Face: https://huggingface.co/datasets/hojayfa-sir/European_Green_Crab
 - Modelo base: https://huggingface.co/Roboflow/rf-detr-medium
-- Pagina del autor (perfil de Hugging Face): https://huggingface.co/hojayfa-sir
-- Paper, blog o repositorio de RF-DETR: no disponible en la informacion proporcionada
-- Demo o Space asociado: no disponible en la informacion proporcionada
-- Resultados de busqueda web relevantes: ninguno (la busqueda no devolvio resultados relacionados con el modelo)

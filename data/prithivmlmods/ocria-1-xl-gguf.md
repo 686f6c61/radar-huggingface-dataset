@@ -2,113 +2,102 @@
 
 ## Resumen
 
-OCRia-1-XL-GGUF es la distribucion cuantizada en formato GGUF del modelo OCRia-1, un modelo vision-lenguaje de 4B parametros desarrollado por LlamaIndex sobre la base de Qwen3.5-4B. Su proposito es el parseo de documentos de una sola pagina directamente desde imagenes, sin necesidad de motores OCR externos ni capas de texto: transcribe documentos complejos a Markdown estructurado, convierte tablas con celdas combinadas (`colspan`/`rowspan`) y graficos en elementos HTML `<table>`, diagramas en bloques Mermaid, formulas y escritura manual en LaTeX, y formato fino en etiquetas semanticas. El repositorio, mantenido por prithivMLmods, ofrece los pesos en multiples cuantizaciones de 3 a 7 GB junto con el proyector multimodal (mmproj) necesario para las capacidades de vision.
+OCRia-1-XL-GGUF es la distribucion cuantizada en formato GGUF de OCRia-1, un modelo vision-lenguaje de 4.962.050.048 parametros (aproximadamente 4B activos en pesos completos) desarrollado por LlamaIndex sobre la base de Qwen3.5-4B. El modelo esta disenado especificamente para el parseo de documentos de una sola pagina a partir de imagenes, sin necesidad de motores OCR externos ni de capas de texto previas, transcribiendo el contenido a Markdown estructurado.
 
-La relevancia de esta version GGUF radica en que permite ejecutar un modelo de parseo documental de alta fidelidad en hardware de consumo mediante llama.cpp y Ollama, con decodificacion especulativa MTP integrada en los pesos. Segun la model card, el modelo base ocupa el primer puesto entre los modelos de pesos abiertos en ParseBench 2 (85,24 global sobre 4.317 paginas) y ParseBench 1 (84,65 global sobre 2.078 paginas, con 82,47 en graficos).
+La relevancia de esta publicacion reside en que el autor de la cuantizacion (prithivMLmods) ofrece un rango amplio de variantes GGUF con calibracion mediante importance matrix (imatrix), desde IQ2_XXS de 1.89 GB hasta Q8_K_XL de 6.79 GB, lo que permite ejecutar el modelo en hardware de consumo. Ademas, incorpora soporte de Multi-Token Prediction (MTP) para decodificacion especulativa integrada en los propios pesos, acelerando la inferencia local sin requerir un modelo draft separado.
 
-La licencia es la OCRia-1 Model and Code License, gratuita para investigacion, uso personal y organizaciones no competidoras con ingresos y financiacion anuales inferiores a 2 millones de dolares.
+El modelo base figura como el mejor modelo de pesos abiertos en ParseBench 2 (85.24 global sobre 4.317 paginas) y ParseBench 1 (84.65 global sobre 2.078 paginas), segun la model card del autor original. La licencia es la OCRia-1 Model and Code License, gratuita para investigacion, uso personal y organizaciones no competidoras con menos de 2 millones de dolares de ingresos y financiacion anuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) sobre Qwen3.5-4B, con Multi-Token Prediction (MTP) para decodificacion especulativa |
-| Parametros totales | 4.962.050.048 (~4,96B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens en la prueba documentada; longitud maxima no disponible |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_XL; proyector multimodal en BF16 y Q8_0 |
+| Arquitectura | Transformer multimodal (vision-lenguaje) derivada de Qwen3.5-4B, con cabezas de Multi-Token Prediction (MTP) |
+| Parametros totales | 4.962.050.048 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_XL (calibradas con imatrix) |
 | Idiomas soportados | en (ingles) |
 | Licencia | ocria-1-license (OCRia-1 Model and Code License) |
-| Formato de pesos | GGUF (mas archivo imatrix y proyectores mmproj en GGUF) |
-| Tamano del repo | 26,7 GB |
-| Modelo base | llamaindex/OCRia-1 |
-| Pipeline | image-text-to-text |
+| Formato de pesos | GGUF (el modelo base se distribuye en BF16, 10.35 GB) |
 
 ## Arquitectura y entrenamiento
 
-OCRia-1 es un modelo vision-lenguaje construido sobre Qwen3.5-4B que incorpora un proyector multimodal para procesar imagenes de pagina y generar Markdown estructurado. El entrenamiento combino supervision fine-tuning (SFT) sobre 100.979 paginas reales y sinteticas, aprendizaje por refuerzo GRPO con recompensas verificables especificas por dimension (tablas, graficos, diagramas, matematicas, formato) y promediado de checkpoints. Esta combinacion de RL con recompensas verificables permite optimizar directamente la fidelidad estructural de la salida, no solo la similitud textual.
+OCRia-1 se construye sobre Qwen3.5-4B como modelo vision-lenguaje de aproximadamente 4B parametros, orientado a la transcripcion de documentos a Markdown. El entrenamiento se realizo en tres fases segun la model card: supervised fine-tuning sobre 100.979 paginas reales y sinteticas, aprendizaje por refuerzo GRPO con recompensas verificables especificas por dimension, y promediado de checkpoints (checkpoint averaging).
 
-La version GGUF anade soporte de Multi-Token Prediction (MTP) integrado en los propios pesos: en lugar de requerir un modelo draft separado, la arquitectura incluye cabezas de salida adicionales que predicen varios tokens futuros en una sola pasada, acelerando la inferencia local. El modelo funciona con el razonamiento desactivado (etiquetas think deshabilitadas) y esta pensado para usarse con el mensaje de sistema de `prompt.txt` del modelo original, sin texto adicional del usuario.
+La innovacion tecnica mas destacable de esta distribucion GGUF es la integracion de Multi-Token Prediction (MTP) como extension del formato: los ficheros incluyen cabezas de salida adicionales dentro de la arquitectura principal que predicen varios tokens futuros en un unico forward pass, habilitando decodificacion especulativa sin modelo draft externo. Las cuantizaciones emplean importance matrix (imatrix) para calibrar la perdida de precision por capa. El modelo base funciona con el razonamiento desactivado (reasoning off) y se recomienda usar el mensaje de sistema de prompt.txt sin texto adicional del usuario.
 
 ## Capacidades
 
-- Parseo de documentos de una sola pagina a Markdown estructurado directamente desde imagenes, sin OCR externo.
-- Conversion de tablas multinivel y con celdas combinadas (`colspan`/`rowspan`) a elementos HTML `<table>`.
-- Conversion de graficos y plots a tablas HTML.
-- Conversion de diagramas a bloques Mermaid.
-- Transcripcion de formulas matematicas y escritura manual a LaTeX.
-- Captura de formato fino (tachado, subrayado, resaltado, casillas de verificacion, elementos de pagina y marcas de agua) como etiquetas semanticas.
+- Generacion de texto y transcripcion de imagenes de documentos a Markdown estructurado.
+- Parseo de tablas complejas, incluidas tablas multinivel y con celdas combinadas (colspan/rowspan), convertidas a elementos HTML `<table>`.
+- Conversion de graficos y diagramas: los graficos de tipo plot se transcriben a tablas HTML y los diagramas a bloques Mermaid.
+- Transcripcion de matematicas y escritura manuscrita a LaTeX.
+- Captura de formato fino mediante etiquetas semanticas: tachado, subrayado, resaltados, casillas de verificacion, elementos de pagina (page furniture) y marcas de agua.
 - Grounding visual opcional a posteriori mediante `ocria_grounding`.
-- Decodificacion especulativa MTP para acelerar la generacion.
-- Soporte multimodal imagen-texto mediante el proyector mmproj.
-- Capacidades de tool calling, agentes y audio: no disponible en la informacion proporcionada.
+- Decodificacion especulativa mediante MTP integrado en los pesos GGUF.
+- Modo de razonamiento desactivable (reasoning off), recomendado por el autor para tareas de parseo.
+- Capacidad multimodal image-text-to-text.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo de idiomas.
 
 ## Casos de uso
 
-- Digitalizacion de facturas y albaranes: el modelo transcribe la imagen de la pagina a Markdown con tablas HTML, preservando celdas combinadas, lo que facilita la extraccion posterior de lineas de detalle y totales sin preprocesado OCR.
-- Conversion de informes financieros con graficos: al transformar plots en tablas HTML, permite alimentar pipelines de analisis de datos con los valores representados graficamente.
-- Procesamiento de documentacion tecnica con diagramas: los diagramas se convierten en bloques Mermaid, lo que posibilita versionar la documentacion como codigo en repositorios Git.
-- Extraccion de formulas cientificas: la salida en LaTeX permite reutilizar ecuaciones y expresiones matematicas en publicaciones, cuadernos o sistemas de algebra computacional.
-- Archivado y busqueda de manuscritos: la transcripcion de escritura manual a texto estructurado habilita la indexacion y busqueda de documentos historicos o formularios rellenados a mano.
-- Ingesta de documentos para RAG: integrado con LlamaIndex, el Markdown estructurado resultante se segmenta y embebe directamente, mejorando la recuperacion frente a texto plano extraido con OCR convencional.
-- Digitalizacion de formularios con casillas: la deteccion de checkboxes como etiquetas semanticas permite procesar encuestas y formularios de forma automatizada.
+- Digitalizacion de facturas y albaranes: el modelo recibe la imagen de la pagina y devuelve Markdown con las tablas de lineas de pedido convertidas a HTML `<table>`, preservando celdas combinadas, lo que facilita la extraccion posterior de campos estructurados.
+- Extraccion de tablas financieras de informes anuales: el soporte de colspan/rowspan y de tablas multinivel permite reconstruir balances y estados de resultados sin post-procesado manual de la estructura.
+- Conversion de documentacion tecnica con diagramas: los diagramas se transcriben a bloques Mermaid, de modo que la documentacion resultante puede renderizarse y versionarse en repositorios Git.
+- Procesamiento de articulos cientificos: la transcripcion de formulas a LaTeX y de graficos a tablas HTML permite indexar contenido matematico y visual en pipelines de busqueda o RAG.
+- Pipelines de RAG sobre PDF escaneados: al no requerir capa de texto ni motor OCR externo, el modelo se integra en flujos de LlamaIndex para convertir paginas escaneadas en Markdown indexable.
+- Digitalizacion de formularios manuscritos: la capacidad de transcribir escritura manuscrita a texto y LaTeX resulta util en la captura de formularios y notas de campo.
+- Despliegue en entornos con recursos limitados: las variantes IQ2/IQ3 (1.89-2.54 GB) permiten ejecutar el parseo en equipos sin GPU dedicada o con VRAM reducida, a costa de perdida de calidad documentada por el autor.
+- Aceleracion de inferencia local mediante MTP: los ficheros GGUF con cabezas MTP permiten decodificacion especulativa sin modelo draft, reduciendo la latencia en servidores de parseo por lotes.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base OCRia-1 segun la model card:
+Los datos disponibles corresponden al modelo base OCRia-1, no a las variantes GGUF cuantizadas:
 
-| Benchmark | Resultado | Detalle |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| ParseBench 2 (global) | 85,24 | Sobre 4.317 paginas; primer modelo de pesos abiertos |
-| ParseBench 1 (global) | 84,65 | Sobre 2.078 paginas; primer modelo de pesos abiertos |
-| ParseBench 1 (charts) | 82,47 | Subcategoria de graficos |
+| ParseBench 2 | 85.24 global | Sobre 4.317 paginas; mejor modelo de pesos abiertos segun la model card |
+| ParseBench 1 | 84.65 global | Sobre 2.078 paginas |
+| ParseBench 1 (charts) | 82.47 | Subconjunto de graficos |
 
-Rendimiento de inferencia documentado (Q4_K_XL con mmproj BF16, RTX PRO 6000 Blackwell de 96 GB, llama-cli, Flash Attention activado, MTP con `draft_n_max=2`, contexto de 4.096 tokens):
-
-| Metrica | Valor |
-|---|---|
-| Velocidad media de procesamiento de prompt | 1.791,54 tokens/s |
-| Velocidad media de generacion | 402,75 tokens/s |
-| Tiempo total | 12,6 s |
-| VRAM pico | 4,96 GiB |
-| Utilizacion pico de GPU | 77% |
-
-No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks especificos para las variantes GGUF cuantizadas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5 GiB en pico con Q4_K_XL y proyector BF16 (medido); entre 3 y 7 GB segun la cuantizacion elegida, mas el proyector (367 MB en Q8_0 o 676 MB en BF16).
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM; las cuantizaciones IQ4 rondan los 3 GB y la Q8_K_XL los 6,79 GB.
-- GPU recomendadas: RTX 4090, RTX 3090, RTX 4070 Ti o superiores para margen amplio; el test oficial uso una RTX PRO 6000 Blackwell.
-- Opciones de despliegue: llama.cpp (llama-cli/llama-server), Ollama; el modelo original admite vLLM y Transformers con los pesos BF16.
-- Latencia y throughput: 402,75 tokens/s de generacion y 1.791,54 tokens/s de procesamiento de prompt en el hardware del test; en GPU de consumo se espera un rendimiento inferior, no cuantificado en la informacion disponible.
-- Se recomienda Flash Attention activado, KV cache en `q8_0` y razonamiento desactivado.
+- VRAM estimada para inferencia: aproximadamente 2-3 GB con cuantizaciones IQ2/IQ3, 3-4.5 GB con IQ4/Q4/Q5, 4.5-7 GB con Q6/Q8, mas el overhead del contexto y del procesador de vision.
+- El modelo base en BF16 ocupa 10.35 GB, por lo que requiere al menos 12-16 GB de VRAM para ejecutarse sin cuantizar.
+- GPU recomendadas: el modelo cuantizado cabe en GPU de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090; en datacenter, A100, H100 y L40S con margen amplio.
+- Cabe en consumer GPU: si, en cualquiera con 8 GB o mas usando cuantizaciones de 4 bits o inferiores.
+- Opciones de despliegue: llama.cpp y Ollama para los ficheros GGUF; vLLM y Transformers para el modelo base BF16; la model card menciona compatibilidad con text-generation-inference y endpoints.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada. El autor indica que MTP acelera la inferencia local mediante decodificacion especulativa, pero sin cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OCRia-1-XL-GGUF | ~4,96B | 4.096 tokens (probado) | Parseo documental a Markdown con VLM | OCRia-1 License (gratuita con restricciones) | GGUF en Hugging Face |
-| OCRia-1 (original) | ~4B | no disponible | Parseo documental a Markdown con VLM | OCRia-1 License | BF16 en Hugging Face, vLLM, Ollama |
-| Alternativas de OCR/VLM de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| OCRia-1-XL-GGUF | ~4.96B | no disponible | Parseo de documentos a Markdown | ocria-1-license (uso comercial restringido) | GGUF en Hugging Face |
+| OCRia-1 (base) | ~4.96B | no disponible | Parseo de documentos a Markdown | ocria-1-license | BF16 en Hugging Face |
+| Qwen3.5-4B | ~4B | no disponible | LLM multimodal base | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa.
+No se dispone de datos de benchmarks ni de contexto de modelos OCR comparables en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas como Nougat, GOT-OCR o modelos de vision-lenguaje generalistas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; el rendimiento en otros idiomas no esta documentado.
-- Disenado para paginas individuales; el comportamiento con documentos multipagina no esta especificado.
-- El contexto probado es de 4.096 tokens, lo que puede limitar la salida en paginas muy densas.
-- Riesgo de alucinacion en la transcripcion de contenido ambiguo, especialmente en escritura manual o tablas complejas; conviene validar la salida en produccion.
-- La licencia solo es gratuita para investigacion, uso personal y organizaciones no competidoras con ingresos y financiacion anuales inferiores a 2 millones de dolares; el uso comercial fuera de esos supuestos requiere revisar los terminos.
-- Debe usarse con el mensaje de sistema de `prompt.txt` y sin texto adicional del usuario; desviarse de ese formato puede degradar la calidad.
-- El razonamiento debe permanecer desactivado; activarlo no forma parte del flujo recomendado.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
+- El modelo esta orientado a documentos de una sola pagina; el parseo multipagina no se menciona como capacidad soportada.
+- Solo soporta ingles segun el campo de idiomas; el rendimiento en documentos en castellano u otros idiomas no esta documentado.
+- Las cuantizaciones de 2 y 3 bits (IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS) presentan perdida de calidad reconocida por el autor; para produccion se recomiendan IQ4_NL, IQ4_XS, Q4_K_XL, Q5_K_XL o Q6_K_XL.
+- La licencia OCRia-1 Model and Code License restringe el uso comercial gratuito a organizaciones no competidoras con menos de 2 millones de dolares de ingresos y financiacion anuales; el resto requiere licencia comercial.
+- Riesgo de alucinacion en la transcripcion de contenido visual: no se han publicado tasas de error por tipo de documento en la informacion disponible.
+- El modelo debe ejecutarse con el razonamiento desactivado y el prompt de sistema recomendado; desviarse de esa configuracion puede degradar la calidad del parseo.
+- No hay datos publicados de longitud de contexto, por lo que la gestion de documentos densos o de gran resolucion debe validarse empiricamente.
+- El repositorio ocupa 44.5 GB en total por incluir todas las variantes; descargar solo el fichero GGUF necesario.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/prithivMLmods/OCRia-1-XL-GGUF
 - Modelo base OCRia-1: https://huggingface.co/llamaindex/OCRia-1
-- Licencia OCRia-1: https://huggingface.co/llamaindex/OCRia-1/blob/main/LICENSE
+- Licencia: https://huggingface.co/llamaindex/OCRia-1/blob/main/LICENSE
 - Prompt de sistema recomendado: https://huggingface.co/llamaindex/OCRia-1/blob/main/prompt.txt

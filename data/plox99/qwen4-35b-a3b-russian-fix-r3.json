@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "plox99/Qwen4-35B-A3B-Russian-Fix-R3",
+  "slug": "plox99-qwen4-35b-a3b-russian-fix-r3",
+  "author": "plox99",
+  "url": "https://huggingface.co/plox99/Qwen4-35B-A3B-Russian-Fix-R3",
+  "created_at": "2026-12-17T16:36:09.000Z",
+  "updated_at": "2026-12-17T16:36:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "qwen",
+    "strata",
+    "russian",
+    "ru",
+    "base_model:0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA",
+    "base_model:adapter:0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 250368,
+  "parameters_human": "250368",
+  "storage_bytes": 501216,
+  "storage_human": "501216 B",
+  "context_length": null,
+  "base_model": "0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

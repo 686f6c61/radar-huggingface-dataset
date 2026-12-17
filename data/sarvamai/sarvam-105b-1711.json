@@ -29,11 +29,11 @@
     "region:us"
   ],
   "likes": 29,
-  "downloads_30d": 2537,
+  "downloads_30d": 2561,
   "trending_score": 10,
   "parameters": 56102772608,
   "parameters_human": "56.10B",
-  "storage_bytes": 70180217501,
+  "storage_bytes": 70213844308,
   "storage_human": "70.2 GB",
   "context_length": null,
   "base_model": "sarvamai/sarvam-105b-1711-bf16",

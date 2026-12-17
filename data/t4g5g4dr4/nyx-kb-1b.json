@@ -5,7 +5,7 @@
   "author": "t4g5g4dr4",
   "url": "https://huggingface.co/t4g5g4dr4/nyx-kb-1b",
   "created_at": "2026-12-16T21:16:33.000Z",
-  "updated_at": "2026-12-16T21:17:05.000Z",
+  "updated_at": "2026-12-17T01:32:31.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "llama.cpp",
+    "safetensors",
     "gguf",
     "arabic",
     "egyptian-arabic",
@@ -30,16 +31,17 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 420,
   "trending_score": 0,
   "parameters": 999885952,
   "parameters_human": "999.9M",
-  "storage_bytes": 806058176,
-  "storage_human": "806 MB",
+  "storage_bytes": 896363130,
+  "storage_human": "896 MB",
   "context_length": 32768,
   "base_model": "google/gemma-3-1b-it",
   "formats": [
-    "gguf"
+    "gguf",
+    "safetensors"
   ],
   "is_conversational": true,
   "gated": false,

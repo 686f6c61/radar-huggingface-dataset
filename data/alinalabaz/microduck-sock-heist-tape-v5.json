@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "alinalabaz/microduck-sock-heist-tape-v5",
+  "slug": "alinalabaz-microduck-sock-heist-tape-v5",
+  "author": "alinalabaz",
+  "url": "https://huggingface.co/alinalabaz/microduck-sock-heist-tape-v5",
+  "created_at": "2026-12-17T14:37:26.000Z",
+  "updated_at": "2026-12-17T14:37:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [],
+  "tags": [
+    "microduck",
+    "onnx",
+    "microduck-policy",
+    "microduck-arena",
+    "robotics",
+    "base_model:jrubiosainz/microduck-sock-heist-ca3-d13s5",
+    "base_model:merge:jrubiosainz/microduck-sock-heist-ca3-d13s5",
+    "base_model:rumezhak/microduck-sock-heist-composite-v14",
+    "base_model:merge:rumezhak/microduck-sock-heist-composite-v14",
+    "base_model:rumezhak/microduck-sock-heist-composite-v17",
+    "base_model:merge:rumezhak/microduck-sock-heist-composite-v17",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 227985,
+  "storage_human": "227985 B",
+  "context_length": null,
+  "base_model": "rumezhak/microduck-sock-heist-composite-v14, rumezhak/microduck-sock-heist-composite-v17, jrubiosainz/microduck-sock-heist-ca3-d13s5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Clavier virtuel en ligne gratuit – clavier visuel à l'écran",
+      "url": "https://www.claviervirtuel.com/",
+      "snippet": "Clavier virtuel gratuit et clavier visuel à l'écran : tapez dans plus de 60 langues (arabe, russe, anglais…) sans installation et copiez le …Read more"
+    }
+  ]
+}

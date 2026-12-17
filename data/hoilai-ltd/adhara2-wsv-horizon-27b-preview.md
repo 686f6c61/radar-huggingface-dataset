@@ -2,79 +2,109 @@
 
 ## Resumen
 
-Adhara2-WSV-Horizon-27B-Preview es un modelo de lenguaje publicado en Hugging Face por el usuario hoilai-ltd bajo licencia MIT. Por el identificador se deduce que se trata de un modelo de aproximadamente 27 000 millones de parametros, en fase de vista previa (Preview), lo que sugiere que se trata de una publicacion temprana o experimental mas que de un lanzamiento estable.
+Adhara2-WSV-Horizon-27B-Preview es un paquete de investigación publicado por hoilai-ltd que agrupa componentes modulares para percepción de estado del mundo, predicción de dinámicas y decisión en entornos robóticos. No es un modelo de lenguaje generativo ni un world model de propósito general validado: se trata de un conjunto de cabezales de clasificación visual congelados, módulos de dinámica de grafos de escena condicionados por acciones y una política de clonación de comportamiento para el benchmark LIBERO-Spatial.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia MIT, sin descripcion, sin especificaciones tecnicas, sin datos de entrenamiento ni resultados de evaluacion. El repositorio no registra descargas ni interacciones, y no se ha publicado informacion sobre arquitectura, contexto, idiomas o formato de pesos.
+El sufijo "27B" del nombre no indica parámetros propios del repositorio, sino que hace referencia al backbone congelado externo `Qwen/Qwen3.8-27B` cuyas características de la capa 8 (vectores de 5.120 dimensiones) consumen los cabezales visuales. Ese backbone no está incluido en el repositorio, cuyo tamaño total es de 0,2 GB y contiene siete checkpoints que suman 144,05 MiB.
 
-Por tanto, esta ficha se limita a documentar lo que puede verificarse objetivamente (autor, identificador, licencia y fecha de publicacion) y marca explicitamente como "no disponible" cualquier dato tecnico que no consta en la informacion proporcionada. Cualquier evaluacion de sus capacidades requeriria inspeccionar directamente los archivos del repositorio y ejecutar pruebas propias.
+Su relevancia radica en que expone contratos de interfaz documentados, manifiestos con digests SHA-256 y resultados de evaluación históricos con resultados negativos explícitos, lo que lo convierte en un artefacto útil para investigadores que quieran reproducir o auditar componentes de percepción y predicción robótica, no para despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27B (inferido del nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Paquete modular de cabezales de clasificación visual congelados, módulos de dinámica de grafos de escena y política de clonación de comportamiento visual; no es un transformer único |
+| Parametros totales | No disponible (el "27B" del nombre se refiere al backbone externo `Qwen/Qwen3.8-27B`, no incluido) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de contexto textual) |
+| Tipos de cuantizacion | No disponible (checkpoints PyTorch `.pt` sin cuantización publicada) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch (`.pt`), con manifiesto `weights/manifest.json` y `weights/SHA256SUMS.txt` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card disponible. El identificador sugiere un tamano de 27 000 millones de parametros, pero se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) o una arquitectura hibrida, asi como el numero de capas, dimensiones ocultas o mecanismo de atencion empleado.
+El paquete `adhara_horizon` se organiza en tres bloques funcionales. El primero son cinco cabezales visuales congelados de la versión v1.1 (`attrs.pt`, `change.pt`, `rel_pos.pt`, `relation.pt`, `type.pt`) que clasifican tipo de objeto, cambio, relación, posición relativa y atributos de contacto/soporte a partir de características de recorte precomputadas del backbone `Qwen/Qwen3.8-27B` en su capa 8, con vectores de 5.120 dimensiones en las variantes `last` y `mean_all`, junto con geometría de cajas documentada. A ellos se añaden dos cabezales experimentales de recorte estático (`knownness_research.pt` para M9 y `type_gate_research.pt` para M10).
 
-Tampoco constan datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset, proporción de codigo o multilingue), ni sobre las fases de alineacion (RLHF, DPO, SFT) o cualquier innovacion tecnica en inferencia. La etiqueta "Preview" en el nombre apunta a una version preliminar, posiblemente con pesos no finales o documentacion pendiente.
+El segundo bloque lo componen módulos de predicción de estado y de resultado de acciones: `UnifiedDynamics` para dinámicas de grafos de tablero condicionadas por acciones a 20 Hz, `VelocityCorrection` para corrección causal de velocidad, predicción de resultado de colocación de cuencos y una utilidad de ranking de candidatos con margen (`min_gap_mm`). Estos módulos consumen tensores de estado explícitos del simulador o robot y no infieren estado físico a partir de imágenes, por lo que no requieren pesos de backbone visual. El tercer bloque es una política de clonación de comportamiento visual dual-RGB independiente para LIBERO-Spatial, con su propio contrato de observación e instrucción.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición de los datasets ni el uso de RLHF o DPO. La documentación indica que las puntuaciones de M9 y M10 son experimentales, solo CPU y no calibradas como señales de seguridad.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta la existencia de modo de razonamiento (thinking mode), vision, audio u otras modalidades.
-- No consta informacion sobre generacion de codigo, matematicas o tareas de razonamiento.
+- Clasificación y discriminación visual sobre características precomputadas: tipo de objeto, cambio, relación, posición relativa y atributos de contacto/soporte.
+- Sondas de "knownness" experimentales (M9 y M10) para distinguir activos conocidos de desconocidos en recortes estáticos.
+- Predicción de dinámicas de grafos de escena de tablero condicionadas por acciones a 20 Hz mediante `UnifiedDynamics`.
+- Corrección causal de velocidad mediante `VelocityCorrection`.
+- Predicción de resultado de acciones de colocación de cuencos.
+- Ranking de candidatos con conciencia de margen, que devuelve `insufficient_evidence` ante empates dentro de `min_gap_mm`.
+- Política de clonación de comportamiento visual dual-RGB para el benchmark de simulación LIBERO-Spatial.
+- Inferencia offline con paquete núcleo solo NumPy y dependencia opcional de PyTorch (`torch>=2.6`) para los módulos respaldados por checkpoints.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión de extremo a extremo ni capacidades multilingües.
 
 ## Casos de uso
 
-- Evaluacion interna de modelos: dado que la model card no documenta capacidades, el primer uso realista es la evaluacion controlada en un entorno de laboratorio para determinar que tareas puede resolver antes de plantear cualquier integracion.
-- Pruebas de concepto en investigacion: el modelo puede servir como sujeto de experimentos comparativos frente a otros modelos de ~27B, siempre que se validen sus pesos y comportamiento.
-- Despliegue experimental en entornos aislados: por su licencia MIT, podria probarse en pipelines internos sin restricciones de uso comercial, aunque sin garantias documentadas de calidad.
-- Fine-tuning exploratorio: si los pesos son compatibles con las herramientas habituales (no confirmado), podria usarse como base para ajuste fino en dominios concretos, verificando previamente el formato de los archivos del repositorio.
-- Analisis de seguridad y robustez: util como caso de estudio para auditar modelos con documentacion minima y detectar riesgos antes de un uso real.
-- Benchmarking propio: para equipos que mantienen suites de evaluacion internas, el modelo puede incorporarse como referencia adicional, midiendo latencia, calidad y estabilidad con sus propios datos.
-
-En todos los casos, el uso en produccion requeriria primero verificar los pesos, el formato y el comportamiento real del modelo, ya que la documentacion publicada no lo permite.
+- Auditoría de componentes de percepción robótica: un investigador puede cargar los cinco cabezales v1.1 y verificar sus contratos de entrada y salida frente a características de capa 8 precomputadas del backbone externo, usando el manifiesto SHA-256 para comprobar integridad.
+- Reproducción de experimentos de dinámicas de tablero: los módulos `UnifiedDynamics` y `VelocityCorrection` permiten replicar rollouts de 20 pasos sobre tensores de estado del simulador y comparar el error mediano del objeto activo frente a líneas base de persistencia y velocidad constante.
+- Evaluación de predicción de resultado de acciones: la predicción de colocación de cuencos sirve para medir el error terminal en estados retenidos y compararlo con una línea base de acciones barajadas.
+- Integración como componente de ranking en pipelines de decisión: la utilidad de ranking con margen puede insertarse en un bucle de planificación para descartar candidatos ambiguos devolviendo `insufficient_evidence` cuando la diferencia entre predicciones es inferior a `min_gap_mm`.
+- Benchmark de clonación de comportamiento en simulación: la política visual dual-RGB de LIBERO-Spatial permite evaluar métodos de imitación en un entorno estandarizado con su propio contrato de observación e instrucción.
+- Estudio de transferencia de dominio en sondas de knownness: los cabezales M9 y M10 permiten analizar la brecha entre particiones procedurales del mismo generador y activos escaneados, un caso documentado con resultados negativos de transferencia.
+- Verificación de contratos y pruebas de humo: `examples/classification_demo.py` ejecuta una comprobación sintética de clasificación y discriminación sobre los siete checkpoints incluidos, útil en integración continua.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados provienen de experimentos de investigación congelados y no de una ejecución de extremo a extremo del paquete reensamblado. Cada estudio usa tareas, privilegios de observación y definiciones de éxito distintas, por lo que no son combinables en una única puntuación.
+
+| Estudio | Metrica | Resultado |
+|---|---|---|
+| Servicio de percepción sintético (R0.1, 1.000 pares) | Event micro-F1 | 0,5325 |
+| Servicio de percepción sintético (R0.1, 1.000 pares) | Strict pair exact match | 0,053 |
+| Servicio de percepción sintético (R0.1, 1.000 pares) | Minimum selective pair risk | 0,874 (no alcanzó los objetivos de riesgo/cobertura) |
+| Sondas M10, particiones procedurales del mismo generador | Conocidos / falsos aceptados en desconocidos | 6/9 → 9/9 conocidos; 9/9 → 0/9 falsos aceptados |
+| Sondas M10, transferencia a activos escaneados | Conocidos / falsos aceptados en desconocidos | 6/11 → 1/11 conocidos; 11/13 → 13/13 falsos aceptados |
+| Sondas M9 | Umbral cualificado | Ninguno encontrado |
+| Rollout de tablero unificado, 20 pasos (3 semillas, 315 ventanas activas) | Error mediano del objeto activo | 59,69 mm |
+| Rollout de tablero unificado (líneas base) | Persistencia / velocidad constante / acciones barajadas | 103,9 mm / 125,9 mm / 63,54 mm |
+| Rollout de tablero unificado, RoboCasa365 | Trayectorias de dominio objetivo compatibles | 0 |
+| LIBERO, resultado de acción de cuenco negro (16 estados retenidos) | Error terminal MLP vs. acciones barajadas | 8,05 mm vs. 24,12 mm (−16,07 mm emparejado) |
+| LIBERO, resultado de acción de cuenco negro | Modelos aprendidos y línea base `grasp_aware` | 16/16 de éxito |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~27B, en cuantizacion de 4 bits se necesitarian del orden de 15-18 GB de VRAM, y en precision completa (FP16) en torno a 54 GB, pero estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponible. Para un modelo de este tamano, en FP16 serian necesarias GPU profesionales tipo A100 80 GB o H100; con cuantizacion podria caber en RTX 4090 (24 GB) o similares, sin confirmacion.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no consta.
+- VRAM estimada para inferencia: los siete checkpoints incluidos ocupan 144,05 MiB en disco; el paquete núcleo funciona solo con NumPy y los cabezales pueden ejecutarse en CPU.
+- GPU recomendadas: no se especifican. Las puntuaciones de M9 y M10 se describen como solo CPU.
+- Cabe en GPU de consumo: sí, con margen amplio, dado el tamaño de los checkpoints; no se documentan requisitos concretos de modelo de GPU.
+- Opciones de despliegue: instalación local vía `pip install -e .` (núcleo NumPy) o `pip install -e ".[torch]"` con `torch>=2.6`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
+- Requisito adicional: el backbone `Qwen/Qwen3.8-27B` debe obtenerse por separado si se quieren ejecutar los cabezales visuales sobre imágenes reales, junto con detector de objetos y recortador de imagen no incluidos.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones que permitan una comparacion rigurosa con otros modelos de tamano similar.
+No disponible. No se han proporcionado modelos comparables de la misma categoría (paquetes de componentes de world model para robótica con cabezales de percepción y módulos de dinámica de grafos de escena) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia MIT, sin especificaciones, datos de entrenamiento ni evaluaciones.
-- Modelo en fase "Preview": los pesos o el comportamiento pueden cambiar sin aviso y no hay garantia de estabilidad.
-- Riesgo de alucinacion: no evaluado; al no haber benchmarks ni pruebas publicadas, no puede descartarse un comportamiento deficiente.
-- Sesgos: desconocidos, al no documentarse la composicion del dataset ni el proceso de alineacion.
-- Idiomas: sin confirmar; no puede asumirse soporte de castellano ni de ningun otro idioma.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene revisar los archivos del repositorio por si incluyeran terminos adicionales.
-- Reputacion del repositorio: sin descargas ni interacciones, y con autor poco conocido, por lo que se recomienda auditar los pesos antes de cualquier uso.
-- No apto para produccion sin validacion previa: la ausencia de documentacion impide conocer limites de contexto, formato de prompt o comportamiento en tareas criticas.
+- Es una vista previa de investigación pública, no un world model de propósito general validado ni un controlador listo para robot.
+- El backbone `Qwen/Qwen3.8-27B` no está incluido; sin él, los cabezales visuales solo pueden alimentarse con características precomputadas.
+- Doce checkpoints de predicción, dinámicas y política visual registrados como `archive_only_checkpoints` en `weights/manifest.json` no están empaquetados.
+- Tampoco se incluyen detector de objetos, recortador de imagen, datasets ni activos de simulador.
+- Los cabezales visuales no ejecutan un pipeline de imagen ni de detector de extremo a extremo.
+- Las puntuaciones M9 y M10 son experimentales, solo CPU y no calibradas como señales de seguridad.
+- M10 no transfirió a activos escaneados: los conocidos cayeron de 6/11 a 1/11 y los falsos aceptados en desconocidos subieron de 11/13 a 13/13. M9 no encontró ningún umbral cualificado.
+- El servicio de percepción sintético no alcanzó los objetivos de riesgo y cobertura (riesgo selectivo mínimo de 0,874).
+- RoboCasa365 no produjo ninguna trayectoria de dominio objetivo compatible en el rollout de tablero unificado.
+- La utilidad de ranking no proporciona autorización de seguridad ni de ejecución.
+- Los resultados de benchmark provienen de experimentos congelados distintos y no son combinables en un leaderboard único.
+- Licencia MIT: permisiva para uso comercial, pero sin garantías; el estado de vista previa y los resultados negativos documentados desaconsejan su uso en producción.
+- No se dispone de información sobre sesgos, alucinación o cobertura idiomática, al no ser un modelo de lenguaje.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hoilai-ltd/Adhara2-WSV-Horizon-27B-Preview
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/hoilai-ltd/Adhara2-WSV-Horizon-27B-Preview
+- Model card extendida: `MODEL_CARD.md` en el repositorio
+- Documentación de clasificación y discriminación: `docs/CLASSIFICATION_AND_DISCRIMINATION.md`
+- Documentación de predicción y decisión: `docs/PREDICTION_AND_DECISION.md`
+- Evaluación y limitaciones: `docs/EVALUATION_AND_LIMITATIONS.md`
+- Reproducibilidad: `docs/REPRODUCIBILITY.md`
+- Inventario de checkpoints: `weights/README.md` y `weights/manifest.json`
+- Backbone externo requerido: https://huggingface.co/Qwen/Qwen3.8-27B

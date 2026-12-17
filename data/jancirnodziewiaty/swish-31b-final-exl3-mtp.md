@@ -2,48 +2,56 @@
 
 ## Resumen
 
-Swish-31B-Final-exl3-mtp es una distribucion cuantizada del modelo ReadyArt/Swish-31B-Final, publicada por el usuario jancirnodziewiaty. No se trata de un modelo entrenado desde cero, sino de un "shelf" de pesos en formato exl3 (exllamav3) que empaqueta el modelo base cuantizado a 2.5 bits por peso junto con un drafter MTP (multi-token prediction) de 4 capas convertido tambien a exl3. El objetivo es permitir la ejecucion del modelo de 31B en tarjetas graficas de consumo con 16 GB de VRAM, empleando decodificacion especulativa mediante el drafter adjunto.
+Swish-31B-Final-exl3-mtp es una cuantizacion en formato EXL3 (exllamav3) del modelo base ReadyArt/Swish-31B-Final, publicada por el usuario jancirnodziewiaty. El repositorio incluye dos variantes cuantizadas del modelo (4,0 bpw y 2,5 bpw) junto con un drafter MTP (multi-token prediction) de 4 capas convertido tambien a EXL3, pensado para acelerar la decodificacion especulativa con el motor exllamav3. El modelo base tiene 31B parametros y, segun la model card, es de arquitectura tipo Gemma (el drafter proviene de google/gemma-4-31B-it-assistant).
 
-El modelo base Swish-31B-Final es un finetune sobre una arquitectura de la familia Gemma, segun se deduce del origen del drafter (google/gemma-4-31B-it-assistant). El repositorio ocupa 13.9 GB e incluye dos variantes: los pesos principales en `exl3-2.5bpw/` (12.6 GiB, dos shards mas indice) y el drafter en `mtp-b4/` (0.31 GiB). La relevancia de esta publicacion radica en la combinacion de cuantizacion agresiva a 2.5 bpw con decodificacion especulativa, lo que reduce los requisitos de memoria manteniendo un contexto de aproximadamente 131k tokens.
-
-La informacion disponible es limitada: no se publican datos de entrenamiento, benchmarks, licencia explicita ni idiomas soportados en la model card. Los pesos derivan del modelo base y heredan su licencia upstream, que no se especifica en el repositorio.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de 31B en GPUs de consumo (24 GB para la variante 4bpw y 16 GB para la 2.5bpw) con ventanas de contexto de aproximadamente 131k tokens gracias a la decodificacion especulativa con el drafter MTP. No es un modelo nuevo, sino un paquete de pesos cuantizados listo para usar con exllamav3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma, segun el drafter asociado); detalles no disponibles |
-| Parametros totales | 31B (segun nombre del modelo) |
+| Arquitectura | Transformer (base derivada de Gemma, segun el drafter asociado); cuantizacion EXL3 |
+| Parametros totales | 31B (modelo base) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | ~131k tokens (con MTP drafting y 2.5 bpw en 16 GB) |
-| Tipos de cuantizacion | exl3 a 2.5 bits por peso (scale mul 1.25); drafter MTP en exl3 a 4 capas |
+| Longitud de contexto | ~131k tokens (con MTP drafting, segun la model card) |
+| Tipos de cuantizacion | EXL3 4,0 bpw (scale mul 1) y EXL3 2,5 bpw (scale mul 1,25) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (hereda la del modelo base ReadyArt/Swish-31B-Final) |
-| Formato de pesos | safetensors en formato exl3 (exllamav3), dos shards mas indice |
+| Licencia | no disponible (hereda la licencia del modelo base, no especificada en la informacion) |
+| Formato de pesos | safetensors en formato EXL3 (exllamav3), con shards e indice; drafter MTP en EXL3 |
+
+Variantes del repositorio (tamano total del repo: 32,9 GB):
+
+| Variante | Formato | Tamano | Notas |
+|---|---|---|---|
+| exl3-4bpw/ | EXL3, 4,0 bits por peso | 17,7 GiB (19,0 GB decimales) | Modelo, tres shards mas indice |
+| exl3-2.5bpw/ | EXL3, 2,5 bits por peso | 12,6 GiB (13,5 GB decimales) | Modelo, dos shards mas indice |
+| mtp-b4/ | EXL3 MTP drafter, cabeza de 4 capas | 0,31 GiB | Drafter para decodificacion especulativa |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base mas alla de su vinculacion con la familia Gemma, inferida por el uso del drafter google/gemma-4-31B-it-assistant. Se trata, por tanto, de un transformer de 31B parametros afinado por ReadyArt, del que no se detallan la composicion del dataset, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es ReadyArt/Swish-31B-Final, un finetune de 31B parametros cuya arquitectura subyacente es de tipo Gemma (la model card indica que el drafter MTP esta "compartido entre los cuants basados en Gemma de esta serie"). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO en el finetune base.
 
-La innovacion tecnica de esta publicacion es el empaquetado: cuantizacion exl3 a 2.5 bpw (12.6 GiB) combinada con un drafter MTP de 4 capas (0.31 GiB) que habilita decodificacion especulativa. El drafter se convierte a exl3 desde el head MTP upstream de Gemma y se comparte entre las cuantizaciones de la serie, sin ajuste especifico por finetune. El cargador requerido es exllamav3.
+La innovacion tecnica de este repositorio es el empaquetado para exllamav3: pesos cuantizados en EXL3 a dos tasas de bits (4,0 y 2,5 bpw) mas un drafter MTP de 4 capas derivado de google/gemma-4-31B-it-assistant y convertido a EXL3. El drafter se usa para decodificacion especulativa multi-token, lo que permite sostener contextos de ~131k tokens en GPUs de 16-24 GB. El drafter no esta ajustado por finetune: es generico para la serie de cuants basados en Gemma.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional, heredadas del modelo base Swish-31B-Final (no se detallan capacidades especificas en la model card).
-- Decodificacion especulativa mediante drafter MTP, que acelera la generacion al predecir multiples tokens por paso.
-- Contexto extendido de aproximadamente 131k tokens en configuracion de 16 GB con MTP.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, agentes, vision o audio: no disponible.
-- Modo thinking: no disponible.
+- Generacion de texto autoregresiva con el modelo base de 31B.
+- Decodificacion especulativa multi-token (MTP) mediante el drafter incluido en mtp-b4/, con ganancias de velocidad en generacion.
+- Contexto largo de aproximadamente 131k tokens con MTP drafting activo.
+- Capacidades de razonamiento, codigo y matematicas: no disponible en la informacion proporcionada (dependen del modelo base).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo: la cuantizacion a 2.5 bpw permite ejecutar un modelo de 31B en tarjetas de 16 GB, habilitando experimentacion con modelos grandes en hardware asequible.
-- Asistentes conversacionales de contexto largo: los ~131k tokens de ventana permiten mantener conversaciones multi-turno extensas o procesar documentos largos sin truncar.
-- Generacion de texto acelerada en local: el drafter MTP reduce la latencia por token mediante decodificacion especulativa, util para aplicaciones interactivas en estaciones de trabajo.
-- Prototipado de pipelines de inferencia con exllamav3: sirve como banco de pruebas para evaluar el rendimiento de la cuantizacion exl3 y el drafting MTP antes de invertir en hardware mayor.
-- Investigacion sobre cuantizacion extrema: permite estudiar la degradacion de calidad a 2.5 bpw frente a cuantizaciones de 4 u 8 bits en tareas de razonamiento y generacion.
-- Evaluacion comparativa de finetunes: al estar basado en Swish-31B-Final, permite comparar el comportamiento del finetune con su version sin cuantizar en el mismo entorno exllamav3.
+- Inferencia local de un modelo de 31B en GPU de consumo: con la variante 2.5bpw (12,6 GiB) cabe en una GPU de 16 GB y con la 4bpw (17,7 GiB) en una de 24 GB, lo que permite desplegar un modelo grande en estaciones de trabajo sin GPU de datacenter.
+- Asistentes de contexto largo: la combinacion de ~131k tokens de contexto con MTP drafting hace viable procesar documentos extensos (contratos, informes, codebases) en una sola pasada en hardware de gama alta de consumo.
+- Generacion de codigo asistida en local: el modelo base de 31B puede usarse como copiloto en IDE o como backend de completado, con la ventaja de no enviar codigo a servicios externos; la cuantizacion 4bpw prioriza calidad sobre el ahorro de VRAM.
+- Procesamiento por lotes en un unico servidor: exllamav3 permite cargar el modelo y el drafter y servir peticiones concurrentes; el drafter reduce la latencia por token, lo que mejora el throughput en cargas de generacion larga.
+- Evaluacion y comparacion de cuantizaciones: el repositorio ofrece dos niveles de bpw del mismo modelo, lo que permite medir la degradacion de calidad entre 4,0 y 2,5 bpw sobre el mismo base para elegir el compromiso adecuado.
+- Prototipado de pipelines de decodificacion especulativa: el drafter MTP en EXL3 sirve como banco de pruebas para integrar decodificacion especulativa en aplicaciones propias con exllamav3.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +59,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 13 GB para los pesos principales (12.6 GiB) mas 0.31 GiB del drafter; encaja en tarjetas de 16 GB con MTP drafting a ~131k de contexto.
-- GPU recomendadas: tarjetas con 16 GB o mas de VRAM (por ejemplo, RTX 4080, RTX 4090, A100, H100); el objetivo declarado es funcionar en una GPU de 16 GB.
-- Cabe en GPU de consumo: si, en modelos con 16 GB de VRAM.
-- Opciones de despliegue: exclusivamente exllamav3 (el formato exl3 no es compatible con vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponibles; el uso de MTP drafting esta pensado para mejorar la velocidad de generacion, pero no se publican cifras.
+- VRAM estimada: ~17,7 GiB para la variante 4bpw y ~12,6 GiB para la 2.5bpw, mas ~0,31 GiB del drafter MTP y el overhead de contexto KV cache (que crece con los ~131k tokens de contexto).
+- GPU recomendadas: segun la model card, la 4bpw cabe en una tarjeta de 24 GB (o repartida con 24 GB de VRAM total) y la 2.5bpw en una de 16 GB, ambas con MTP drafting a ~131k de contexto. No se especifican modelos concretos (RTX 4090, A100, H100, etc.).
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB (4bpw) y 16 GB (2.5bpw).
+- Opciones de despliegue: exclusivamente exllamav3 (loader indicado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible (la model card solo indica que el MTP drafting permite sostener ~131k de contexto en los tamanos de VRAM citados).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swish-31B-Final-exl3-mtp | 31B | ~131k | exl3 2.5 bpw + MTP | no disponible | Hugging Face (repo del autor) |
-| ReadyArt/Swish-31B-Final | 31B | no disponible | pesos completos | no disponible | Hugging Face |
-| google/gemma-4-31B-it-assistant | no disponible (drafter) | no disponible | no disponible | no disponible | Hugging Face |
-| Otros modelos de ~30B en exl3 | ~30B | variable | exl3 2.5-4 bpw | variable | Hugging Face |
+| Swish-31B-Final-exl3-mtp (este) | 31B | ~131k (con MTP) | EXL3 4,0 y 2,5 bpw + drafter MTP | no disponible (hereda del base) | Hugging Face, requiere exllamav3 |
+| ReadyArt/Swish-31B-Final (base) | 31B | no disponible | pesos originales del finetune | no disponible | Hugging Face |
+| google/gemma-4-31B-it-assistant (origen del drafter) | no disponible | no disponible | MTP head | no disponible | Hugging Face |
 
-La comparativa con alternativas de la misma categoria no puede completarse con datos verificables: no se dispone de benchmarks ni de especificaciones del modelo base mas alla del nombre y el tamano.
+No se dispone de datos de rendimiento comparado entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2.5 bpw es agresiva y puede degradar la calidad respecto a los pesos originales; no se publican evaluaciones que cuantifiquen esta perdida.
-- El modelo solo es utilizable con exllamav3; no hay soporte para otros runtimes, lo que limita su portabilidad.
-- El drafter MTP no esta ajustado especificamente a este finetune, sino que se comparte entre la serie de cuantizaciones Gemma, lo que puede reducir la tasa de aceptacion de tokens especulativos.
-- No se especifica la licencia del modelo base ni las restricciones de uso comercial; es imprescindible verificar la licencia upstream antes de cualquier despliegue en produccion.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto mas alla del tamano de ventana.
-- El repositorio no registra descargas ni likes y fue creado en diciembre de 2026, por lo que carece de validacion comunitaria.
-- El contexto de ~131k se declara en condiciones de 16 GB con MTP; en otras configuraciones el contexto efectivo puede variar.
+- La cuantizacion a 2,5 bpw implica una perdida de calidad frente a 4,0 bpw y frente a los pesos originales; no hay benchmarks publicados que cuantifiquen esa degradacion.
+- El drafter MTP es generico para la serie de cuants basados en Gemma y no esta ajustado al finetune Swish-31B-Final, por lo que la tasa de aceptacion de tokens especulativos puede variar.
+- La licencia no esta especificada en la informacion; la model card indica que los pesos heredan la licencia upstream del modelo base, que debe consultarse antes de cualquier uso comercial.
+- El modelo solo es utilizable con exllamav3; no hay conversion a GGUF ni soporte documentado en otros motores, lo que limita la portabilidad.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni capacidades de tool calling; deben evaluarse contra el modelo base antes de usar en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- El contexto de ~131k tokens con MTP drafting depende del presupuesto de VRAM; con contextos muy largos el KV cache puede exceder la VRAM disponible en tarjetas de 16-24 GB.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jancirnodziewiaty/Swish-31B-Final-exl3-mtp
 - Modelo base: https://huggingface.co/ReadyArt/Swish-31B-Final
-- Origen del drafter: https://huggingface.co/google/gemma-4-31B-it-assistant
-- Cargador exllamav3: https://github.com/turboderp-org/exllamav3
+- Origen del drafter MTP: https://huggingface.co/google/gemma-4-31B-it-assistant
+- Loader exllamav3: https://github.com/turboderp-org/exllamav3

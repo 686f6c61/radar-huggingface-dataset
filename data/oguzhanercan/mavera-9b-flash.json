@@ -29,7 +29,7 @@
     "arxiv:2610.38331",
     "arxiv:2502.14856",
     "base_model:BILGEM-AI/Bilge-9B-base",
-    "base_model:finetune:BILGEM-AI/Bilge-9B-base",
+    "base_model:drafter:BILGEM-AI/Bilge-9B-base",
     "license:other",
     "region:us"
   ],

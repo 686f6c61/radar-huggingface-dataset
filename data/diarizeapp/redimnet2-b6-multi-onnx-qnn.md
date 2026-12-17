@@ -2,108 +2,104 @@
 
 ## Resumen
 
-ReDimNet2-B6-Multilingual-Fbank en formato QNN es una compilación precompilada del modelo de diarización y verificación de hablante PalabraAI/redimnet2 (variante b6-multi), empaquetada por diarizeapp para ejecutarse íntegramente sobre la NPU Hexagon HTP de los SoC Qualcomm Snapdragon X Elite. El modelo no genera texto: es un extractor de embeddings de hablante que convierte una ventana de 3 segundos de audio en un vector de 192 dimensiones L2-normalizado, que después se usa para tareas de diarización (quién habla cuándo) y verificación de hablante (si dos fragmentos pertenecen a la misma persona).
+ReDimNet2-B6-Multilingual-Fbank en formato QNN es una exportación precompilada del modelo de diarización y verificación de hablante PalabraAI/redimnet2 (variante b6-multi), empaquetada por diarizeapp para ejecutarse íntegramente en la NPU Hexagon HTP de los SoC Qualcomm Snapdragon X Elite (HTP v73, SoC model 60). El modelo recibe un espectrograma log-mel de 72 canales con ventana de 3,00 segundos a 100 fps y devuelve un embedding de hablante de 192 dimensiones normalizado en L2, que se usa para agrupar y verificar voces en tareas de diarización.
 
-La relevancia de esta ficha no está en el modelo base, sino en el artefacto de despliegue: es una build 100% offload a NPU (`other_nodes=0`, sin nodos de fallback en CPU) con paridad numérica prácticamente perfecta frente a la referencia FP32 (coseno medio y mínimo de 0,99999) y una latencia p50 medida de 188,3 ms, unas 3,0 veces más rápida que la misma inferencia en CPU con SIMD (561,1 ms). Para aplicaciones de diarización en tiempo real sobre portátiles con Snapdragon X Elite, esto permite procesar ventanas de 3 s con margen holgado dentro del presupuesto de tiempo real.
+La relevancia de esta ficha es de despliegue: el paquete incluye un wrapper ONNX (`EPContext`) y un binario de contexto Hexagon HTP de 67,70 MB (70.987.776 bytes) con el 100 % de los nodos descargados a la NPU (`other_nodes=0`, cero nodos de respaldo en CPU). El autor reporta una latencia medida de 188,4 ms p50 (189,1 ms p95) en Snapdragon X Elite, 12,3 veces más rápida que la ejecución en CPU SIMD (2316,4 ms), con una paridad de coseno de 0,99999 de media y 0,99999 mínima frente al modelo de referencia FP32 sin cuantizar.
 
-El repositorio es pequeño (0,1 GB) y contiene únicamente el wrapper ONNX y el binario de contexto HTP, no los pesos originales en formato entrenable. La licencia es MIT y el pipeline declarado en Hugging Face es audio-to-audio. No se publican idiomas soportados de forma explícita, aunque el nombre de la variante ("multi", "multilingual") sugiere cobertura multilingüe en el modelo base.
+El repositorio ocupa 0,1 GB, se publica bajo licencia MIT y está etiquetado con el pipeline `audio-to-audio`. El modelo base es PalabraAI/redimnet2 y las etiquetas indican soporte multilingüe en la variante b6-multi, aunque la ficha de Hugging Face no enumera los idiomas concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ReDimNet2 (variante b6-multi), red neuronal para embeddings de hablante; compilada como grafo ONNX con contexto QNN para Hexagon HTP |
+| Arquitectura | Red neuronal de embeddings de hablante ReDimNet2 (variante b6-multi, fbank); exportada como grafo ONNX con contexto QNN para Hexagon HTP |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de entrada fija de 3,00 s @ 100 fps (300 frames) |
-| Tipos de cuantizacion | no disponible (build QNN precompilada; el binario HTP es de 67,70 MB / 70.987.776 bytes) |
-| Idiomas soportados | no disponible (la variante se denomina "multi"/"multilingual" en el modelo base) |
+| Longitud de contexto | no aplica; ventana de audio de 3,00 s a 100 fps (entrada `[1, 1, 72, 300]`) |
+| Tipos de cuantizacion | Contexto QNN precompilado para Hexagon HTP (cuantizacion interna gestionada por el compilador QNN); paridad frente a FP32 reportada por el autor |
+| Idiomas soportados | no disponible (etiqueta "multi" en el nombre de la variante, sin listado de idiomas) |
 | Licencia | MIT |
-| Formato de pesos | ONNX wrapper (`redimnet2_b6_multi_lm_fbank_qnn_ctx.onnx`) + binario de contexto QNN (`redimnet2_b6_multi_lm_fbank_qnn_ctx_qnn.bin`) |
-
-Especificaciones de interfaz y hardware:
-
-| Parametro | Valor |
-|---|---|
-| Entrada | `feats` `[1, 1, 72, 300]` float32 (espectrograma log-mel de 72 canales, ventana de 3,00 s a 100 fps) |
-| Salida | `embedding` `[1, 192]` float32, L2-normalizado |
-| Plataforma objetivo | Qualcomm Snapdragon X Elite, Hexagon HTP v73, SoC model 60 |
-| Offload a NPU | 100% (`other_nodes=0`, 0 nodos en CPU) |
-| Latencia medida | 188,3 ms p50 / 188,7 ms p95 en NPU; 561,1 ms en CPU SIMD (3,0x) |
-| Paridad numérica | coseno 0,99999 medio / 0,99999 mínimo frente a FP32 de referencia |
-| Tamano del repo | 0,1 GB |
+| Formato de pesos | ONNX (`redimnet2_b6_multi_lm_fbank_qnn_ctx.onnx`) + binario de contexto QNN (`redimnet2_b6_multi_lm_fbank_qnn_ctx_qnn.bin`, 67,70 MB) |
+| Entrada | `feats` `[1, 1, 72, 300]` float32, espectrograma log-mel de 72 canales |
+| Salida | `embedding` `[1, 192]` float32, normalizado en L2 |
+| Offload a hardware | 100 % Hexagon HTP (`other_nodes=0`), 0 nodos en CPU |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es ReDimNet2, una familia de redes para representación de hablante (speaker embedding) del proyecto PalabraAI, de la que esta ficha solo documenta la variante b6-multi en su forma compilada. La arquitectura interna concreta (número de bloques, canales, mecanismo de agregación temporal) no se detalla en la información disponible; lo que sí se especifica es el contrato de E/S: entrada de espectrograma log-mel de 72 canales sobre 300 frames (3 s a 100 fps) y salida de embedding de 192 dimensiones L2-normalizado, formato habitual en sistemas de verificación de hablante basados en embeddings (estilo x-vector/ECAPA) donde la comparación se hace por similitud coseno.
+El modelo base es ReDimNet2, una arquitectura de red neuronal para representaciones de hablante (speaker embeddings) orientada a diarización y verificación de voz. La variante b6-multi emplea características fbank (log-mel de 72 canales) como entrada y produce un vector de 192 dimensiones normalizado en L2, que es la representación sobre la que se calculan similitudes de coseno para segmentar y agrupar intervenciones de distintos hablantes.
 
-El artefacto publicado no contiene información sobre el dataset de entrenamiento, número de tokens o composición de datos, ni sobre si hubo fine-tuning con RLHF/DPO (no aplicable en un modelo de embeddings de audio). La innovación técnica destacable es de despliegue: la compilación QNN con `EPContext` genera un binario de contexto HTP que ejecuta el grafo completo en la NPU, sin particionado a CPU, y el autor reporta paridad de coseno de 0,99999 frente a la referencia FP32, lo que indica que la cuantización/compilación para HTP preserva prácticamente la geometría del espacio de embeddings.
+Esta ficha no contiene información sobre el número de parámetros, el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO; esos datos corresponden al modelo base PalabraAI/redimnet2 y no se detallan en la model card de esta exportación. La innovación técnica destacable de este paquete es de despliegue: la compilación completa del grafo a un contexto `EPContext` de QNN que se ejecuta íntegramente en la NPU Hexagon HTP, sin nodos de respaldo en CPU, lo que elimina la sobrecarga de particionado en tiempo de ejecución.
 
 ## Capacidades
 
-- Extracción de embeddings de hablante: convierte una ventana de 3 s de audio en un vector de 192 dimensiones L2-normalizado.
-- Verificación de hablante: comparación por similitud coseno entre embeddings para decidir si dos fragmentos son de la misma persona.
-- Diarización de hablantes: clustering de embeddings a lo largo de una grabación para segmentar quién habla cuándo.
-- Procesamiento multilingüe: la variante se denomina "multi"/"multilingual" en el modelo base, aunque la lista de idiomas no está publicada.
-- Inferencia 100% en NPU: ejecución completa en Hexagon HTP sin nodos de fallback en CPU.
-- No soporta generación de texto, tool calling, agentes, visión ni audio generativo: es un modelo de representación, no un LLM.
+- Extracción de embeddings de hablante de 192 dimensiones normalizados en L2 a partir de ventanas de audio de 3,00 segundos.
+- Diarización de hablantes: agrupación de segmentos de audio por identidad de voz mediante similitud de coseno entre embeddings.
+- Verificación de hablante: comparación de embeddings para confirmar o descartar que dos segmentos pertenecen a la misma persona.
+- Procesamiento multilingüe según la variante b6-multi del modelo base (idiomas concretos no disponibles).
+- Ejecución acelerada por hardware en la NPU Hexagon HTP de Qualcomm Snapdragon X Elite, con 100 % de offload y sin respaldo en CPU.
+- Pipeline `audio-to-audio` en Hugging Face, con entrada y salida tensoriales definidas.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes; el modelo es exclusivamente de representación de audio.
 
 ## Casos de uso
 
-- Diarización en tiempo real en portátiles Snapdragon X Elite: con 188,3 ms p50 por ventana de 3 s, el modelo consume aproximadamente el 6% del presupuesto temporal de una ventana, lo que permite solapar extracción de embeddings con captura de audio continua y hacer clustering incremental sin acumular retraso.
-- Transcripción con etiquetado de hablante: integrado en un pipeline ASR, cada segmento de 3 s se convierte en un embedding que se asigna al hablante más cercano por coseno, produciendo transcripciones tipo "hablante 1 / hablante 2" para reuniones y entrevistas.
-- Verificación biométrica de voz en local: enrolamiento con unos pocos embeddings de referencia y verificación por umbral de coseno, ejecutada íntegramente en la NPU del dispositivo sin enviar audio a la nube, lo que reduce exposición de datos personales.
-- Reuniones y actas automáticas: segmentación de participantes en grabaciones de videoconferencia para atribuir intervenciones, con la ventaja de que el cómputo se hace en el propio portátil y no requiere GPU dedicada.
-- Control de calidad de audio y datasets: detección de fragmentos con múltiples hablantes solapados o de inconsistencias de identidad en corpus de voz, usando la distancia coseno entre embeddings como señal de alarma antes de entrenar otros modelos.
-- Análisis de contact centers y soporte: separación de agente y cliente en grabaciones mono para métricas de tiempo de habla, interrupciones y adherencia a guion, ejecutable en estaciones de trabajo con Snapdragon X Elite sin infraestructura adicional.
-- Aplicaciones de accesibilidad y notas personales: identificación de interlocutores en grabaciones domésticas o de campo, donde el bajo consumo de la NPU permite procesar horas de audio en batería.
+- Diarización de reuniones en portátiles con Snapdragon X Elite: el modelo procesa ventanas de 3 s y genera embeddings que un algoritmo de clustering agrupa por hablante; la latencia de 188,4 ms p50 por ventana permite transcripción etiquetada por interlocutor en tiempo casi real sin cargar la CPU.
+- Verificación de identidad en llamadas de atención al cliente: se compara el embedding de la voz entrante con el embedding de referencia del cliente almacenado, usando la similitud de coseno como puntuación de verificación.
+- Transcripción de entrevistas y podcasts con etiquetado de hablantes: se segmenta el audio en ventanas de 3 s, se extraen embeddings y se agrupan para asignar cada fragmento a un participante antes de pasar el texto a un ASR.
+- Sistemas de actas automáticas en dispositivos edge: al ejecutarse íntegramente en la NPU, el modelo puede integrarse en aplicaciones de grabación y resumen que corren en local sin enviar audio a la nube.
+- Análisis forense y archivístico de grabaciones: extracción de embeddings por segmento para localizar intervenciones de un mismo hablante a lo largo de horas de audio mediante búsqueda por similitud vectorial.
+- Control de calidad de centros de llamadas: agrupación de llamadas por agente para medir tiempos de habla, solapamientos e intervenciones a partir de los embeddings generados en el dispositivo.
+- Investigación en biometría de voz: uso del modelo como extractor de características de 192 dimensiones para entrenar clasificadores o evaluar protocolos de verificación de hablante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (por ejemplo, EER en VoxCeleb) en la información disponible. Los únicos datos de rendimiento publicados son de latencia y paridad numérica:
+La model card no publica resultados de benchmarks estándar (como VoxCeleb EER o DER en conjuntos de diarización). Los únicos datos de rendimiento disponibles son métricas de despliegue medidas por el autor:
 
 | Metrica | Valor |
 |---|---|
-| Latencia p50 en NPU (Snapdragon X Elite, HTP v73) | 188,3 ms |
-| Latencia p95 en NPU | 188,7 ms |
-| Latencia en CPU SIMD (referencia) | 561,1 ms |
-| Aceleración frente a CPU | 3,0x |
-| Paridad coseno media vs FP32 | 0,99999 |
-| Paridad coseno mínima vs FP32 | 0,99999 |
-| Nodos en CPU (fallback) | 0 (`other_nodes=0`) |
+| Latencia p50 en Snapdragon X Elite NPU | 188,4 ms |
+| Latencia p95 en Snapdragon X Elite NPU | 189,1 ms |
+| Latencia en CPU SIMD (referencia) | 2316,4 ms |
+| Aceleracion frente a CPU SIMD | 12,3x |
+| Paridad de coseno media vs. FP32 | 0,99999 |
+| Paridad de coseno minima vs. FP32 | 0,99999 |
+| Nodos descargados a NPU | 100 % (`other_nodes=0`) |
+
+No se han publicado resultados de benchmarks de precision (EER, DER) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo único: Qualcomm Snapdragon X Elite con Hexagon HTP v73 (SoC model 60). El binario de contexto QNN está compilado para esa NPU y no es portable a otras versiones de HTP sin recompilación.
-- VRAM/RAM: no disponible; el binario de contexto ocupa 67,70 MB (70.987.776 bytes) y el repo completo 0,1 GB, por lo que la huella de memoria es reducida, pero no se publica el consumo en tiempo de ejecución.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el artefacto no está pensado para CUDA y no se documenta un camino de ejecución en GPU NVIDIA.
-- CPU: existe una referencia de ejecución en CPU SIMD (561,1 ms por ventana), pero el repositorio no incluye instrucciones ni un ONNX genérico separado para ese modo.
-- Opciones de despliegue: ONNX Runtime con el Execution Provider QNN de Qualcomm, cargando el wrapper ONNX y el binario de contexto HTP. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de modelo.
-- Throughput estimado: a partir de la latencia p50 de 188,3 ms por ventana de 3 s, el límite teórico es de aproximadamente 5,3 ventanas por segundo en un solo hilo de NPU, muy por encima de los 0,33 windows/s necesarios para tiempo real; no se publican medidas de throughput con lotes o concurrencia.
+- Hardware objetivo: NPU Hexagon HTP v73 de Qualcomm Snapdragon X Elite (SoC model 60). El binario de contexto QNN está compilado específicamente para esta NPU y no es portable a otras.
+- VRAM/RAM: no disponible; el contexto QNN ocupa 67,70 MB y el repositorio completo 0,1 GB.
+- GPU: no aplica; el paquete está orientado a la NPU Hexagon, no a GPU NVIDIA o AMD.
+- Ejecución en CPU: posible solo con el modelo base en otro formato (por ejemplo, ONNX sin contexto QNN), no con este paquete precompilado; el autor reporta 2316,4 ms por ventana en CPU SIMD como referencia.
+- Opciones de despliegue: runtime de ONNX Runtime con el proveedor de ejecución QNN (QNN Execution Provider) sobre Windows on ARM con Snapdragon X Elite. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia estimada: 188,4 ms p50 y 189,1 ms p95 por ventana de 3,00 s en la NPU objetivo.
+- Throughput: no disponible de forma explícita; a partir de la latencia p50, el procesamiento secuencial de ventanas de 3 s ronda las 5,3 ventanas por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada / salida | Contexto o ventana | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| diarizeapp/redimnet2-b6-multi-onnx-qnn | Embeddings de hablante, build QNN para NPU | Log-mel 72x300 / vector 192 | Ventana fija de 3 s | MIT | Hugging Face, requiere Snapdragon X Elite |
-| PalabraAI/redimnet2 (modelo base) | Embeddings de hablante | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| Alternativas de la familia ReDimNet / ECAPA-TDNN / x-vector | Embeddings de hablante | Espectrogramas / vectores de hablante | Ventanas de 2-3 s típicas | variable | Repositorios públicos y frameworks como SpeechBrain o pyannote |
+| diarizeapp/redimnet2-b6-multi-onnx-qnn | Embeddings de hablante ReDimNet2, QNN para Hexagon HTP | no disponible | Ventana de audio de 3,00 s | MIT | Hugging Face |
+| PalabraAI/redimnet2 (modelo base) | Embeddings de hablante ReDimNet2 | no disponible | no disponible | no disponible | Hugging Face |
+| Otros modelos de speaker embedding (p. ej. ECAPA-TDNN, WavLM-based) | Embeddings de hablante | no disponible | no disponible | variable | no disponible |
 
-La comparación cuantitativa con alternativas (EER, DER, latencia) no está disponible en la información proporcionada. La diferencia diferencial de esta build frente a cualquier alternativa es el offload completo a NPU Hexagon con paridad FP32 y latencia sub-200 ms.
+No se dispone de datos de benchmarks comparativos entre esta exportación y alternativas de la misma categoría en la información proporcionada, por lo que la comparación se limita a formato, licencia y plataforma de ejecución.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: el binario de contexto QNN está compilado para HTP v73 y SoC model 60 (Snapdragon X Elite); no funcionará en otras NPU Qualcomm ni en GPU/CPU genéricas sin recompilación.
-- Ventana fija de 3 s: la entrada está definida como `[1, 1, 72, 300]`; audios más largos requieren segmentación externa y agregación de embeddings, y audios más cortos requieren padding, lo que puede degradar la calidad del embedding.
-- Sin datos de calidad biométrica: no se publican tasas de error (EER), DER ni resultados en conjuntos como VoxCeleb, por lo que el rendimiento en verificación y diarización reales no puede validarse con la información disponible.
-- Riesgo de confusión entre hablantes: como todo sistema de embeddings, voces similares, ruido, solapamientos o cambios de canal pueden producir asignaciones erróneas; se recomienda calibrar umbrales de coseno con datos propios.
-- Idiomas no documentados: aunque la variante se denomine multilingüe, no se especifica la lista de idiomas ni el rendimiento por idioma.
-- Sesgos: no se documentan sesgos por género, edad, acento o procedencia; en aplicaciones biométricas esto exige evaluación propia antes de producción.
-- Privacidad: los embeddings de voz son datos biométricos; su almacenamiento y comparación están sujetos a normativa de protección de datos (RGPD en la UE), incluso si el cómputo es local.
-- Licencia MIT: permite uso comercial y modificación, pero no se documentan garantías ni condiciones adicionales del modelo base más allá de la licencia declarada.
-- Repositorio sin adopción: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
+- El paquete está compilado exclusivamente para la NPU Hexagon HTP v73 (SoC model 60) de Snapdragon X Elite; no funcionará en otras NPU, GPU o CPU sin recompilar el contexto QNN.
+- No se documentan sesgos conocidos del modelo, pero al ser un modelo de biometría de voz es sensible a condiciones de audio (ruido, canal, distancia al micrófono) y a la variabilidad entre hablantes.
+- Riesgo de confusión entre hablantes con voces similares; la verificación se basa en similitud de coseno y no incluye umbrales calibrados en la documentación.
+- La variante se etiqueta como multilingüe, pero no se enumeran los idiomas soportados ni se aportan métricas por idioma.
+- La licencia MIT permite uso comercial, pero el modelo base PalabraAI/redimnet2 debe verificarse por separado antes de su uso en producción.
+- La cuantizacion del contexto QNN puede introducir pequeñas diferencias frente a FP32; el autor reporta paridad de coseno de 0,99999, pero no se detallan métricas de precisión de diarización tras la cuantizacion.
+- El modelo solo produce embeddings; la diarización completa requiere un algoritmo de clustering y un sistema ASR externos.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria publicada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/diarizeapp/redimnet2-b6-multi-onnx-qnn
 - Modelo base: https://huggingface.co/PalabraAI/redimnet2
+- Perfil del autor: https://huggingface.co/diarizeapp

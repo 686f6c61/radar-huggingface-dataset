@@ -20,7 +20,7 @@
     "speculative-decoding",
     "dflash",
     "base_model:unsloth/Qwen3-8B-GGUF",
-    "base_model:finetune:unsloth/Qwen3-8B-GGUF",
+    "base_model:drafter:unsloth/Qwen3-8B-GGUF",
     "license:mit",
     "region:us"
   ],

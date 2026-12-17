@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/Qwen3-4B-Instruct-2507-Qwencoin",
   "created_at": "2026-12-01T20:16:33.000Z",
-  "updated_at": "2026-12-10T15:23:02.000Z",
+  "updated_at": "2026-12-17T03:33:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3479,
+  "downloads_30d": 3547,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

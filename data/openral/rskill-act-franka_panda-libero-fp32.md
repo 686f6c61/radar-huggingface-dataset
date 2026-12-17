@@ -2,107 +2,105 @@
 
 ## Resumen
 
-rskill-act-franka_panda-libero-fp32 es un paquete de pesos y manifiesto publicado por OpenRAL que empaqueta un modelo Action Chunking Transformer (ACT) original de Zhao et al. (2023) bajo el formato rSkill de OpenRAL. El modelo subyacente es un ACT con backbone ResNet-18, 4+1 bloques de encoder/decoder, VAE latente y `chunk_size=100`, afinado sobre el dataset `HuggingFaceVLA/libero` y empaquetado para el embodiment Franka Panda en el simulador LIBERO. Los pesos originales proceden de `hf://Deepkar/libero-test-act`.
+rskill-act-franka_panda-libero-fp32 es un paquete de política robótica publicado por OpenRAL que envuelve un Action Chunking Transformer (ACT, Zhao et al., 2023) ajustado sobre el conjunto de datos LIBERO. El modelo implementa una política visión-lenguaje-acción (VLA) para el embodiment Franka Panda en simulación LIBERO, tomando dos imágenes RGB de 256×256, un vector de estado propioceptivo de 8 dimensiones y emitiendo una secuencia de 7 dimensiones de acción (delta de efector final más gripper) en bloques de 100 pasos.
 
-No es un modelo de lenguaje ni un VLA generalista: es una política visomotora de imitación que consume dos cámaras RGB de 256x256 y un vector de propiocepción de 8 dimensiones, y produce acciones de 7 dimensiones (delta de efector final más pinza). Su relevancia actual radica en que OpenRAL normaliza el contrato de entrada/salida (alias de cámaras, flip 180 grados, layout de estado pos3 + axisangle3 + grip2) para que el checkpoint funcione de extremo a extremo con el backend LIBERO de `openral_sim` sin desajustes de cuaterniones frente a ángulos eje-ángulo.
+La relevancia de este checkpoint radica en su empaquetado como rSkill de OpenRAL: incluye un manifiesto con contratos explícitos de cámara y estado, preprocesamiento de imágenes (incluido un flip de 180 grados requerido por el dataset LIBERO), y scripts de reproducción para simulación. Está pensado como referencia reproducible para evaluar políticas ACT en tareas de manipulación, no como un modelo de propósito general.
 
-El paquete está pensado como referencia de reproducción y como bloque de construcción dentro del ecosistema OpenRAL (`role: s1`), no como modelo listo para producción robótica real. La licencia Apache-2.0 cubre tanto el manifiesto como los pesos enlazados, y el uso comercial está permitido según el propio manifiesto.
+El modelo se distribuye en fp32 con runtime PyTorch, licencia Apache-2.0 y uso comercial permitido. No es un modelo de lenguaje: es una política de control entrenada para un robot concreto y un conjunto de tareas concreto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Action Chunking Transformer (ACT): backbone ResNet-18, 4+1 bloques encoder/decoder, VAE latente |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (política de imitación con `chunk_size=100` pasos de acción) |
-| Tipos de cuantizacion | fp32 (único dtype publicado) |
-| Idiomas soportados | en (etiqueta de idioma del repositorio; el modelo no procesa texto) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (runtime PyTorch, librería `lerobot`) |
-| Entrada | 2 imagenes RGB 256x256 (`observation.images.image`, `observation.images.image2`) + estado 8-D (`pos3 + axisangle3 + grip2`) |
-| Salida | accion 7-D (delta-EEF + pinza) |
-| Embodiment | `franka_panda` (LIBERO sim) |
-| Version del manifiesto | 0.1.0 |
-| Rol en OpenRAL | `s1` |
+| Arquitectura | Action Chunking Transformer (ACT): backbone ResNet-18, 4+1 capas encoder/decoder, VAE latente |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; modelo de política por chunk de 100 pasos) |
+| Tipos de cuantización | fp32 (único formato distribuido) |
+| Idiomas soportados | en (etiqueta de idioma del repositorio; el modelo no procesa lenguaje natural) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch (librería LeRobot) |
+| Entrada de imagen | 2 × RGB 256×256, float32 (`observation.images.image`, `observation.images.image2`) |
+| Estado propioceptivo | vector de 8 dimensiones, float32 (pos3 + axisangle3 + grip2) |
+| Acción | 7 dimensiones (delta-EEF + gripper) |
+| Chunk size | 100 |
+| Runtime | PyTorch |
 | Latencia declarada | 100 ms |
-| VRAM minima | no disponible (`min_vram_gb: null`) |
-| Uso comercial | permitido (`is_commercial_use_allowed: true`) |
 
 ## Arquitectura y entrenamiento
 
-ACT es un transformer encoder-decoder que predice trozos (chunks) de acciones futuras en lugar de acciones individuales, lo que reduce el error de acumulación típico de las políticas de imitación paso a paso. La variante empaquetada aquí usa ResNet-18 como extractor visual, 4 capas en el encoder y 1 en el decoder, y un VAE latente (estilo CVAE) que modela la variabilidad de las demostraciones humanas. El `chunk_size` es de 100, es decir, cada inferencia produce una secuencia de 100 acciones de 7 dimensiones que se reproducen de forma encolada ("plain chunked replay").
+El modelo sigue la arquitectura ACT propuesta por Zhao et al. (2023): un transformer encoder-decoder con backbone ResNet-18 para extraer características visuales de dos cámaras, cuatro capas de encoder y una de decoder, y un VAE latente que modela la variabilidad de las demostraciones. La política predice un chunk de 100 acciones de forma autorregresiva sobre el chunk, lo que reduce el error de compounding típico en políticas paso a paso.
 
-Los pesos se afinaron sobre `HuggingFaceVLA/libero`, el mismo conjunto que usan los checkpoints smolvla, pi05 y xvla alojados en OpenRAL, lo que garantiza que la semántica del estado (pos3 + axisangle3 + grip2) coincide con el backend LIBERO. El paquete añade un bloque `image_preprocessing` que aplica `flip_180: true` (las capturas de `HuggingFaceVLA/libero` están rotadas 180 grados) y reescribe las claves de cámara `camera1`/`camera2` a `image`/`image2`. No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables a una política de imitación supervisada).
+El ajuste se realizó sobre el dataset `HuggingFaceVLA/libero` (Apache-2.0), el mismo conjunto utilizado por otros checkpoints LIBERO del ecosistema (smolvla, pi05, xvla). Los pesos subyacentes provienen de `hf://Deepkar/libero-test-act`. El paquete añade un manifiesto OpenRAL con el contrato de estado (dimensión 8, layout pos3 + axisangle3 + grip2) y un bloque de preprocesamiento de imagen que aplica un flip de 180 grados (necesario porque el dataset LIBERO se captura rotado) y renombra las claves `camera1`/`camera2` a `image`/`image2`.
 
 ## Capacidades
 
-- Manipulación robótica visomotora: genera trayectorias de efector final y comandos de pinza a partir de dos vistas RGB y propiocepción.
-- Predicción por chunks: emite 100 acciones por inferencia, lo que reduce la frecuencia de reevaluación de la política y estabiliza el control.
-- Control cerrado en simulación: verificado en `libero_spatial/2` con `is_success=True` en aproximadamente 91 pasos y recompensa 1.0 en una única semilla.
-- Integración con OpenRAL: se consume como `rskill://rskills/act-libero` mediante `openral sim run` y `openral benchmark run`.
-- Preprocesado de cámara integrado: alias de cámaras y rotación de 180 grados declarados en el manifiesto.
-- Contrato de estado explícito: ancho de propiocepción de 8 dimensiones con semántica LIBERO.
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento textual, matemáticas, visión general, audio ni modo thinking: es una política de control, no un modelo de lenguaje.
-- Capacidades multilingües: no aplica (sin entrada ni salida de texto).
+- Control robótico de manipulación para el embodiment Franka Panda en simulación LIBERO.
+- Política visión-acción con dos vistas RGB simultáneas (agentview y eye-in-hand).
+- Predicción de chunks de 100 acciones de 7 dimensiones (delta del efector final más gripper).
+- Integración con el estado propioceptivo de 8 dimensiones del backend LIBERO de OpenRAL.
+- Reproducción en simulación mediante `openral sim run` con configuración YAML incluida.
+- Evaluación mediante `openral benchmark run --suite libero_spatial`.
+- No soporta generación de texto, tool calling, agentes multi-paso ni capacidades multilingües: es una política de control, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reproducción de resultados LIBERO-Spatial: ejecutar `openral benchmark run --suite libero_spatial --rskill rskills/act-libero` para comprobar la cobertura del checkpoint sobre las 10 tareas del suite con una semilla fija.
-- Referencia base para comparativas de políticas: usar este ACT como línea base frente a smolvla, pi05 o xvla sobre el mismo dataset `HuggingFaceVLA/libero`, aprovechando que comparten semántica de estado y preprocesado.
-- Desarrollo de pipelines de simulación a real: validar primero el contrato de cámaras y estado en `openral_sim` antes de portar la política a un Franka Panda físico, reduciendo el riesgo de desajustes de cuaterniones.
-- Pruebas de integración de rSkills: servir como caso de prueba del esquema `RSkillManifest` y del bloque `image_preprocessing` en el ecosistema OpenRAL.
-- Generación de vídeos de demostración: el comando `openral sim run ... --save-video example_videos` permite producir clips de rollouts para documentación o revisión cualitativa.
-- Evaluación de robustez ante variaciones de tarea: barrer `--task libero_spatial/<n>` para medir en qué tareas el chunked replay mantiene el éxito y en cuáles falla, útil para decidir si merece la pena reentrenar.
-- Docencia e investigación en imitación visual: estudiar el efecto del `chunk_size=100` y del VAE latente en la estabilidad de la política con un checkpoint ligero y de licencia permisiva.
+- Evaluación reproducible de políticas ACT en LIBERO-Spatial: el paquete incluye configuración de simulación y scripts que permiten ejecutar un rollout de 100 pasos sobre `libero_spatial/0` y barrer tareas con `--task libero_spatial/<n>`, facilitando la comparación entre checkpoints.
+- Referencia de contrato de cámara y estado para integraciones robóticas: el manifiesto documenta el mapeo `camera1`/`camera2` a `image`/`image2`, el flip de 180 grados y el layout de 8 dimensiones del estado, útil como plantilla para empaquetar otras políticas en el formato rSkill.
+- Validación de pipelines de simulación a realidad: al estar entrenado sobre LIBERO con el mismo layout de estado que el backend de OpenRAL, sirve como punto de partida para comprobar la consistencia del pipeline antes de desplegar políticas más grandes.
+- Investigación en chunking de acciones: con `chunk_size=100` y VAE latente, el modelo permite estudiar el efecto del horizonte de predicción sobre la tasa de éxito en tareas de manipulación de precisión.
+- Benchmarking interno de infraestructura de inferencia robótica: la latencia declarada de 100 ms y el runtime PyTorch permiten medir throughput de política en GPUs consumer antes de escalar a modelos VLA más pesados.
+- Docencia y prototipado en robótica: el paquete autocontenido (pesos, manifiesto, YAML de simulación y comandos `just`) reduce la fricción para reproducir un experimento ACT completo en un entorno LIBERO.
 
 ## Benchmarks y rendimiento
 
-| Suite | Protocolo | Episodios | Semilla | Pasos maximos | Avg. success rate | Notas |
-|---|---|---|---|---|---|---|
-| LIBERO-Spatial | Smoke-scale (1 episodio por tarea) | 10 (1 por tarea) | 0 | 220 | 0.5 | Tareas 2-6 con exito; `reproduced_locally: true` |
-| LIBERO-Spatial/2 | Spot-check | 1 | no disponible | no disponible | 1.0 (exito en ~91 pasos) | Una sola semilla |
+El paquete incluye `eval/libero_spatial.json` con una ejecución de smoke-scale: 1 episodio por tarea (semilla 0, máximo 220 pasos) sobre las 10 tareas de LIBERO-Spatial.
 
-El propio autor advierte que una ejecución de un episodio por tarea no sigue el protocolo publicado de LIBERO y debe interpretarse como comprobación de cobertura, no como cifra de referencia. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, y no aplican a este tipo de modelo.
+| Métrica | Valor | Notas |
+|---|---|---|
+| avg_success_rate (LIBERO-Spatial) | 0.5 | 1 episodio por tarea, semilla 0; tareas 2–6 exitosas |
+| Spot-check `libero_spatial/2` | is_success=True en ~91 pasos, reward 1.0 | Una sola semilla |
+| Protocolo | Smoke-scale | No es el protocolo publicado; usar como cobertura, no como cifra principal |
+
+No se han publicado resultados de benchmarks con el protocolo oficial de LIBERO en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (`min_vram_gb: null` en el manifiesto). Por la arquitectura (ResNet-18 + transformer pequeño + dos entradas 256x256 en fp32), es esperable que quepa en GPU de consumo, pero no hay cifra oficial en la información proporcionada.
-- GPU recomendadas: no disponible. El único dato oficial es el runtime `pytorch` y la latencia declarada de 100 ms.
-- GPU de consumo: no confirmado oficialmente; el tamaño del modelo sugiere que podría ejecutarse en tarjetas consumer, pero debe verificarse empíricamente.
-- Opciones de despliegue: `openral sim run` con `rskill://rskills/act-libero`; flujo de instalación vía `just sync --group libero` y `just sim-act-libero`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a una política de control).
-- Latencia: 100 ms declarados en el manifiesto (`latency_ms: 100.0`).
+- VRAM estimada: no disponible en el manifiesto (`min_vram_gb: null`). Por el tamaño del backbone ResNet-18 y el transformer de 4+1 capas en fp32, es esperable que quepa en GPUs consumer de gama media, pero no hay cifra oficial.
+- GPU recomendadas: no disponible. El modelo es lo suficientemente pequeño para ejecutarse en GPUs consumer, aunque no se especifica un modelo concreto.
+- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño del backbone y el dtype fp32; sin cifra oficial de VRAM.
+- Opciones de despliegue: runtime PyTorch con la librería LeRobot; integración con OpenRAL mediante `openral sim run` y `openral benchmark run`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a una política robótica).
+- Latencia: 100 ms declarada en el manifiesto (`latency_ms: 100.0`).
 - Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia | Entrada | Salida | Dataset | Licencia | Estado en OpenRAL |
-|---|---|---|---|---|---|---|
-| rskill-act-franka_panda-libero-fp32 (este) | ACT (Zhao et al., 2023) | 2 RGB 256x256 + estado 8-D | accion 7-D, chunk 100 | `HuggingFaceVLA/libero` | apache-2.0 | Publicado, fp32 |
-| smolvla (checkpoint LIBERO en OpenRAL) | VLA | RGB + instruccion en lenguaje | accion | `HuggingFaceVLA/libero` | no disponible en esta ficha | Mencionado como afinado en el mismo dataset |
-| pi05 (checkpoint LIBERO en OpenRAL) | VLA | RGB + instruccion en lenguaje | accion | `HuggingFaceVLA/libero` | no disponible en esta ficha | Mencionado como afinado en el mismo dataset |
-| xvla (checkpoint LIBERO en OpenRAL) | VLA | RGB + instruccion en lenguaje | accion | `HuggingFaceVLA/libero` | no disponible en esta ficha | Mencionado como afinado en el mismo dataset |
+| Modelo | Tipo | Entrada | Acción | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rskill-act-franka_panda-libero-fp32 | ACT (ResNet-18 + transformer 4+1, VAE, chunk 100) | 2×RGB 256×256 + estado 8-D | 7-D delta-EEF + gripper | Apache-2.0 | Hugging Face (OpenRAL) |
+| smolvla (checkpoints LIBERO) | VLA | RGB + estado | según embodiment | no disponible en esta ficha | Hugging Face |
+| pi05 (checkpoints LIBERO) | VLA | RGB + estado | según embodiment | no disponible en esta ficha | Hugging Face |
+| xvla (checkpoints LIBERO) | VLA | RGB + estado | según embodiment | no disponible en esta ficha | Hugging Face |
 
-La comparación con smolvla, pi05 y xvla es cualitativa: la información disponible solo confirma que comparten el dataset de afinado y la semántica de estado LIBERO. No se dispone de parámetros, contexto ni cifras de rendimiento de esos modelos en esta ficha, por lo que no se ofrece una comparación numérica.
+Los tres modelos citados se mencionan en la model card como checkpoints ajustados sobre `HuggingFaceVLA/libero`, pero no se proporcionan sus especificaciones detalladas ni resultados comparativos en la información disponible. No se dispone de una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ámbito restringido: solo soporta el embodiment `franka_panda` en el simulador LIBERO; no está validado en hardware físico ni en otros robots.
-- Resultados de benchmark débiles y no protocolarios: el `avg_success_rate` de 0.5 se obtuvo con un episodio por tarea y semilla 0, por lo que no es comparable con cifras publicadas de LIBERO.
-- Sin instrucciones en lenguaje: a diferencia de los VLA, no acepta comandos textuales; la tarea está implícita en los pesos y el contexto visual.
-- Dependencia del preprocesado: requiere aplicar `flip_180: true` y los alias `camera1`/`camera2`; omitirlos degrada o invalida la política.
-- Contrato de estado estricto: el layout debe ser `pos3 + axisangle3 + grip2` (8-D). Usar cuaterniones en lugar de eje-ángulo rompe la correspondencia con el entrenamiento.
-- Sin cuantizaciones alternativas: solo se publica fp32, lo que limita optimizaciones de despliegue en hardware con poca memoria.
-- Riesgo de sobreajuste al simulador: al entrenarse sobre `HuggingFaceVLA/libero`, es esperable una brecha de sim a real no cuantificada en la información disponible.
-- Sesgos y alucinaciones: no aplican en el sentido de modelos de lenguaje, pero sí existe riesgo de generalización pobre fuera de la distribución de demostraciones LIBERO.
-- Licencia: Apache-2.0 permite uso comercial tanto del manifiesto como de los pesos enlazados, según el propio autor; conviene verificar la cadena de atribución hasta `Deepkar/libero-test-act`.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
+- Modelo específico para simulación LIBERO con Franka Panda: no está validado en robot físico ni en otros embodiments.
+- El benchmark incluido es smoke-scale (1 episodio por tarea, semilla 0) y no debe interpretarse como rendimiento oficial; el 0.5 de avg_success_rate tiene alta varianza.
+- No procesa lenguaje natural pese a la etiqueta `vision-language-action`: es una política visión-acción sin componente de instrucciones textuales.
+- Requiere preprocesamiento específico (flip de 180 grados y renombrado de claves de cámara); omitirlo degrada el rendimiento.
+- El layout de estado debe respetarse exactamente (pos3 + axisangle3 + grip2, 8 dimensiones); un desajuste de cuaterniones frente a ángulos de Euler invalida la política.
+- Licencia Apache-2.0 con uso comercial permitido (`is_commercial_use_allowed: true`), pero la licencia cubre el paquete y los pesos upstream; el uso en producción física requeriría validación adicional no cubierta por el autor.
+- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de acciones erróneas en estados fuera de distribución.
+- Sin datos de parámetros totales ni VRAM mínima declarada; la planificación de despliegue debe hacerse por medición empírica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-act-franka_panda-libero-fp32
-- SKILL.md del repositorio: https://huggingface.co/OpenRAL/rskill-act-franka_panda-libero-fp32/blob/main/SKILL.md
+- Hugging Face: https://huggingface.co/OpenRAL/rskill-act-franka_panda-libero-fp32
 - Pesos upstream: https://huggingface.co/Deepkar/libero-test-act
-- Dataset de afinado: https://huggingface.co/datasets/HuggingFaceVLA/libero
-- Paper de ACT (Zhao et al., 2023): https://arxiv.org/abs/2304.13705
-- Esquema del manifiesto OpenRAL (`openral_core.schemas.RSkillManifest`): referenciado en el README como `python/core/src/openral_core/schemas.py` dentro del repositorio OpenRAL (no se proporciona URL directa en la información disponible).
+- Dataset: https://huggingface.co/datasets/HuggingFaceVLA/libero
+- Paper ACT (Zhao et al., 2023): https://arxiv.org/abs/2304.13705
+- Vídeo de fallo en LIBERO-Spatial: https://huggingface.co/datasets/OpenRAL/website-media/resolve/main/benchmarks/libero-spatial_act_fail/full.mp4
+- Vídeo de fallo en Isaac pick: https://huggingface.co/datasets/OpenRAL/website-media/resolve/main/simulation/isaac-pick_act-libero_fail/full.mp4
+- Catálogo de rSkills: https://openral.com/rskills

@@ -2,109 +2,117 @@
 
 ## Resumen
 
-`square-diff/gpt2-small-l6-sae` no es un modelo de lenguaje generativo, sino un par de autoencoders dispersos (SAE, *sparse autoencoders*) entrenados sobre las activaciones internas de GPT-2 small. En concreto, extraen características interpretables del *residual stream* tras el bloque 6 de los 12 que componen GPT-2 small, en la posición de hook `hidden_states[6]`. El autor reproduce a pequena escala la receta TopK SAE de Gao et al. 2024 (*Scaling and Evaluating Sparse Autoencoders*) y anade una variante Matryoshka basada en Bussmann et al. 2025.
+`square-diff/gpt2-small-l6-sae` es un sparse autoencoder (SAE) entrenado sobre las activaciones internas de GPT-2 small, concretamente sobre el residual stream tras el bloque 6 de 12 (`hidden_states[6]`). No es un modelo generativo: es una herramienta de interpretabilidad mecanística que descompone las activaciones de GPT-2 en un diccionario sobredimensionado de 12.288 características dispersas (L0 = 32), lo que permite leer qué conceptos representa el modelo en esa capa.
 
-El objetivo es la interpretabilidad mecanicista: descomponer activaciones densas de 768 dimensiones en un diccionario sobredimensionado de 12.288 caracteristicas dispersas (L0 = 32) que resultan monosenanticas y manipulables. El repositorio incluye pesos en safetensors, configuracion, log de entrenamiento y un HTML con contextos activadores de ejemplo. Todo el entrenamiento se realizo en aproximadamente una hora sobre un Apple M1 de 16 GB, lo que lo convierte en una referencia practica para quien quiera experimentar con SAEs sin infraestructura dedicada.
+El repositorio incluye dos variantes entrenadas sobre los mismos datos: una SAE TopK estándar, reproducción a pequeña escala de la receta de Gao et al. (2024), y una variante Matryoshka (Bussmann et al., 2025) con grupos de 384, 1.152, 2.688, 5.760 y 12.288 latentes, de modo que los primeros latentes reconstruyen por sí solos. Todo el entrenamiento se hizo en aproximadamente una hora sobre un portátil Apple M1 con 16 GB de RAM, con 20 millones de tokens de OpenWebText en contextos de 128 tokens.
 
-La relevancia actual radica en que el SAE se ha consolidado como herramienta estandar para auditar modelos y para *steering* (control de comportamiento via direcciones latentes). Este repositorio ofrece una implementacion minima, reproducible y con metricas de reconstruccion reportadas, util como linea base frente a SAEs mas grandes y costosos.
+Su relevancia es práctica: demuestra que una SAE útil para ingeniería de interpretabilidad se puede entrenar con hardware de consumo en menos de 80 minutos, y publica los artefactos completos (pesos, configuración, log de entrenamiento, contextos de activación por característica y una demostración de steering sobre GPT-2).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder disperso TopK (encoder ReLU + TopK, decoder lineal con columnas de norma unitaria); variante Matryoshka con grupos anidados |
-| Parametros totales | Aproximadamente 18,9 M por SAE (W_enc 768x12288 + W_dec 12288x768 + sesgos), dos SAEs en el repo (flat y Matryoshka) |
-| Parametros activos | 32 latentes por token (k=32) |
-| Longitud de contexto | No aplica; opera sobre activaciones de GPT-2 en contextos de 128 tokens durante entrenamiento |
-| Tipos de cuantizacion | No disponible (pesos en fp32) |
-| Idiomas soportados | No disponible (heredado del corpus OpenWebText, predominantemente ingles) |
+| Arquitectura | Sparse autoencoder TopK (encoder con top-k sobre ReLU + decoder lineal con columnas de norma unitaria) |
+| Parametros totales | No disponible de forma explícita; con d_model 768 y d_sae 12.288, el diccionario tiene 12.288 latentes y matrices W_enc (12.288 x 768) y W_dec (768 x 12.288) |
+| Parametros activos | No aplica (no es MoE). L0 = 32 latentes activos por token |
+| Longitud de contexto | No aplica al SAE; se entrena sobre activaciones de GPT-2 en contextos de 128 tokens |
+| Tipos de cuantizacion | No disponible; pesos publicados en safetensors en fp32 |
+| Idiomas soportados | No disponibles (heredados de GPT-2 y OpenWebText; el modelo base es principalmente inglés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`topk/sae.safetensors`, `matryoshka/sae.safetensors`) |
-| Dimension del modelo base | d_model = 768 (GPT-2 small) |
-| Dimension del diccionario | d_sae = 12.288 (factor de expansion 16x) |
-| Punto de hook | `hidden_states[6]` (salida de `transformer.h[5]`), posiciones 1 en adelante |
-| Grupos Matryoshka | [384, 1152, 2688, 5760, 12288] |
-| Tokens de entrenamiento | 20 M (10 M cacheados x 2 epocas) |
+| Formato de pesos | safetensors (`topk/sae.safetensors` y `matryoshka/sae.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Cada SAE sigue el esquema TopK: el encoder normaliza la activacion con buffers de media y escala a nivel de dataset, aplica una transformacion lineal mas sesgo, un ReLU y una seleccion TopK con k=32; el decoder reconstruye con columnas de norma unitaria y desnormaliza para devolver la activacion en el espacio crudo de GPT-2. El sesgo `b_pre` se inicializa en la mediana geometrica y se usa como pre-sesgo compartido entre encoder y decoder (tied init). Para mitigar latentes muertos se emplea la perdida AuxK (k_aux 512, alpha 1/32).
+El SAE opera sobre `hidden_states[6]` de GPT-2 small (dimensión 768), excluyendo la posición 0 porque su norma es unas 40 veces mayor. El encoder aplica normalización a nivel de dataset con un vector `mean` y un escalar `scale` almacenados como buffers, y después `z = relu(topk(W_enc (x_n - b_pre) + b_enc, k=32))`. El decoder reconstruye `x_hat = (W_dec z + b_pre) * scale + mean` con columnas de norma unitaria, devolviendo la reconstrucción en el espacio de activaciones crudo de GPT-2. `b_pre` se inicializa en la mediana geométrica y hay inicialización atada (tied init).
 
-El entrenamiento usa 20 M tokens de OpenWebText en contextos de 128 tokens, Adam con lr 4e-4, batch 4096, fp32 sobre MPS y sin EMA de pesos. La variante Matryoshka anade una perdida que promedia el error de reconstruccion usando solo los primeros 384, 1152, 2688, 5760 y todos los 12.288 latentes, forzando a los latentes tempranos a ser autonomos. Diferencias respecto al paper original: capa 6 en lugar de 8, 128 tokens en lugar de 64, 20 M en lugar de aproximadamente 1e10 tokens, batch 4096 en lugar de 131.072 y normalizacion a nivel de dataset en lugar de por token.
+El entrenamiento usó 20 millones de tokens de OpenWebText (10 millones cacheados por 2 épocas) en contextos de 128 tokens, con Adam, learning rate 4e-4, batch de 4.096 y pérdida AuxK (`k_aux` 512, alpha 1/32) para mitigar latentes muertos. La variante Matryoshka minimiza la media del error de reconstrucción usando solo los primeros 384, 1.152, 2.688, 5.760 y 12.288 latentes; se entrenó 78 minutos con los mismos datos y ajustes. Desviaciones respecto al paper de Gao et al.: capa 6 en lugar de 8, contextos de 128 en lugar de 64, 20M tokens en lugar de ~1e10, batch 4.096 en lugar de 131.072, ventana de latentes muertos de 1M en lugar de 10M, normalización a nivel de dataset en lugar de por token, sin EMA de pesos y fp32 sobre MPS. En la variante Matryoshka se usa TopK por token en lugar de BatchTopK y media sobre prefijos en lugar de suma.
 
 ## Capacidades
 
-- Descomposicion de activaciones de GPT-2 small en 12.288 caracteristicas dispersas interpretables.
-- Reconstruccion de activaciones con 0,865 de varianza explicada en datos held-out (variante flat).
-- Identificacion de caracteristicas monosenanticas: el autor documenta ejemplos como "Seattle/Washington" (feature 4382), "dispositivos moviles" (1905), "suficiencia" (11088), "danar/herir" (2286) y "fin de encabezado de Wikipedia" (7352).
-- Steering: sumar la direccion del decoder de una caracteristica al residual de la capa 6 modifica la generacion de GPT-2 (por ejemplo, cambiar "New York City" por "Seattle" con fuerza 0.5).
-- Extraccion de caracteristicas a multiples granularidades mediante la variante Matryoshka (prefijos de 384, 1152, 2688, 5760 y 12288 latentes).
-- Analisis de latentes muertos y de frecuencia de activacion a partir de `train_log.jsonl`.
-- Inspeccion cualitativa mediante `features.html`, con los 20 contextos activadores principales de 300 caracteristicas.
-- No soporta tool calling, agentes, vision, audio ni generacion de texto: es un modulo de analisis, no un modelo de lenguaje.
+- Descomposición dispersa de activaciones de GPT-2 small en la capa 6 en 12.288 características interpretables, con 32 activas por token.
+- Reconstrucción de activaciones con 0,865 de varianza explicada en datos de validación (variante plana) y 0,840 (Matryoshka).
+- Extracción de características monosesemánticas: el repositorio documenta ejemplos como la característica 4382 (Seattle y "Washington"), 1905 (dispositivos móviles), 11088 (suficiencia, "enough to"), 2286 (daño) y 7352 (final de encabezado de sección de Wikipedia).
+- Steering: sumar la dirección del decoder de una característica al residual de la capa 6 modifica la generación de GPT-2 (por ejemplo, cambiar "New York City" por "Seattle" y "NFL" por "Seahawks" con fuerza 0,5).
+- Variante Matryoshka con reconstrucción parcial utilizable: los primeros 384 latentes explican 0,570 de varianza por sí solos y los primeros 2.688 explican 0,772.
+- No es un modelo de generación de texto, código, visión ni tool calling; no tiene modo de razonamiento ni capacidades multilingües propias.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: cargar el SAE sobre las activaciones de GPT-2 small para estudiar que caracteristicas se activan ante un input concreto, usando el hook `hidden_states[6]` y las posiciones 1 en adelante.
-- Auditoria de sesgos y comportamientos: identificar latentes asociados a terminos geograficos, demograficos o topicos y medir su frecuencia de activacion sobre un corpus de prueba.
-- Steering controlado en experimentos: inyectar la direccion del decoder de una caracteristica con una fuerza dada para inducir o suprimir un concepto en la generacion de GPT-2, como demuestra el autor con la caracteristica 4382.
-- Docencia y formacion: servir como ejemplo minimo y reproducible de TopK SAE (una hora en un M1) para cursos de interpretabilidad o laboratorios de seguridad de IA.
-- Linea base para comparativas: emplear las metricas reportadas (varianza explicada 0,865, L0 = 32, 0,016% de latentes muertos) como referencia al evaluar SAEs propios de mayor escala.
-- Desarrollo de herramientas de visualizacion: usar `features.html` y `train_log.jsonl` para construir dashboards de exploracion de caracteristicas o para validar implementaciones alternativas del algoritmo.
-- Experimentos de Matryoshka SAE: comparar la reconstruccion por prefijos (0,570 en los primeros 384 latentes) frente a la variante flat (sin reconstruccion autonoma) para estudiar el compromiso entre granularidad y fidelidad.
+- Auditoría de representaciones internas de GPT-2: cargar `topk/sae.safetensors` con la clase `TopKSAE` del repositorio de GitHub e inspeccionar qué latentes se activan ante prompts concretos, para localizar conceptos como ciudades, dispositivos o relaciones de suficiencia antes de desplegar un modelo derivado.
+- Interpretabilidad de circuitos y análisis de atribución: usar los latentes como base para estudiar qué características contribuyen a una predicción, aprovechando que la reconstrucción vuelve al espacio crudo de activaciones de GPT-2 y se puede empalmar (splice) en el forward pass.
+- Steering controlado en experimentos de alineamiento: añadir la dirección del decoder de una característica al residual de la capa 6 con una fuerza calibrada (el repositorio valida 0,5 unidades latentes) para redirigir la generación sin reentrenar GPT-2.
+- Investigación educativa y reproducción de papers: el log de entrenamiento (`train_log.jsonl`) con pérdida, NMSE, L0 y fracción de latentes muertos cada 50 pasos permite reproducir y comparar la receta TopK de Gao et al. en un portátil M1 de 16 GB en aproximadamente una hora.
+- Evaluación de latentes muertos y escalado de diccionarios: el repositorio publica resultados a 3.072, 6.144 y 12.288 latentes (varianza explicada 0,816 / 0,845 / 0,865; incremento de CE 0,190 / 0,142 / 0,120), útil como referencia para decidir el tamaño de diccionario en SAEs propios.
+- Análisis de características con la variante Matryoshka: usar los grupos de 384, 1.152, 2.688, 5.760 y 12.288 para obtener representaciones jerárquicas y comparar cuánta información captura un prefijo pequeño frente al diccionario completo.
+- Detección de sesgos y conceptos sensibles en GPT-2: los ficheros `features.html` con los 20 contextos de activación principales de 300 características permiten revisar cualitativamente qué conceptos dispara el modelo en la capa 6.
 
 ## Benchmarks y rendimiento
 
-| Metrica (held-out) | Flat (`topk/`) | Matryoshka (`matryoshka/`) | Paper (aprox.) |
-|---|---|---|---|
-| Varianza explicada (todos los latentes) | 0,865 | 0,840 | ~0,83 (n=12288, capa 8, convergido) |
-| Varianza explicada, primeros 384 latentes | ninguna | 0,570 | no disponible |
-| Varianza explicada, primeros 2688 latentes | 0,203 | 0,772 | no disponible |
-| Latentes muertos (ventana de 1 M tokens) | 0,016% (2 de 12.288) | 0,024% | ~0,01% |
-| L0 | 32 | 32 | 32 |
-| CE limpia / con splice / con zero-ablation | 3,456 / 3,576 / 11,858 | no disponible | no disponible |
-| Incremento de CE al hacer splice | 0,120 nats (1,4% del aumento por zero-ablation) | 0,154 | ~0,073 (n=131.072) |
+Datos de validación publicados en la model card (variante plana, capa 6, 20M tokens):
 
-Las cifras del paper corresponden a capa 8, contextos de 64 tokens y aproximadamente 500 veces mas tokens; el propio autor califica la comparacion como laxa.
+| Metrica | Ours | Paper (aprox.) |
+|---|---|---|
+| Varianza explicada | 0,865 | ~0,83 con n=12.288, capa 8, convergido |
+| Latentes muertos (ventana de 1M tokens) | 0,016 % (2 de 12.288) | ~0,01 % |
+| CE loss limpio / empalmado / ablación a cero | 3,456 / 3,576 / 11,858 | no disponible |
+| Incremento de CE al empalmar | 0,120 nats (1,4 % del aumento por ablación a cero) | ~0,073 con n=131.072 |
+| L0 | 32 | 32 |
+
+Escalado con el tamaño del diccionario (mismos datos, lr escalado como 1/sqrt(n)):
+
+| Latentes | Varianza explicada | Incremento de CE |
+|---|---|---|
+| 3.072 | 0,816 | 0,190 |
+| 6.144 | 0,845 | 0,142 |
+| 12.288 | 0,865 | 0,120 |
+
+Comparativa plana frente a Matryoshka:
+
+| Metrica en validación | Plana (`topk/`) | Matryoshka (`matryoshka/`) |
+|---|---|---|
+| Varianza explicada, primeros 384 latentes | ninguna | 0,570 |
+| Varianza explicada, primeros 2.688 | 0,203 | 0,772 |
+| Varianza explicada, todos los 12.288 | 0,865 | 0,840 |
+| Incremento de CE al empalmar | 0,120 | 0,154 |
+| Latentes muertos (ventana de 1M) | 0,016 % | 0,024 % |
+
+El NMSE ajusta como n^-0,22, cerca del -0,24 a -0,26 del paper en convergencia. La comparación con el paper es laxa porque este usa capa 8, contextos de 64 tokens y unos 500 veces más tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para un SAE en fp32 (aproximadamente 75 MB de pesos por SAE); el repo completo ocupa 0,2 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB libres; tambien funciona en CPU y en Apple Silicon (MPS), dado que el entrenamiento original se hizo en un M1 de 16 GB.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en portatiles modestos.
-- Opciones de despliegue: carga directa con `safetensors` y PyTorch; no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo. El codigo de referencia (`sae.py`) esta en el repositorio de GitHub del autor.
-- Latencia y throughput: no disponibles de forma oficial; por el tamano (matrices 768x12288) se espera un coste despreciable frente a la propia inferencia de GPT-2 small.
-- Requiere tambien ejecutar GPT-2 small para obtener las activaciones de `hidden_states[6]` (aproximadamente 500 MB de pesos en fp32).
+- VRAM estimada para inferencia: el repositorio ocupa 0,2 GB; los pesos en fp32 de un SAE de 768 x 12.288 rondan las decenas de MB, por lo que cabe holgadamente en cualquier GPU con más de 1 GB.
+- GPU recomendadas: no requiere GPU dedicada; el entrenamiento se hizo en un Apple M1 con 16 GB de RAM unificada usando MPS en fp32.
+- Cabe en GPU de consumo: sí, en cualquier RTX o equivalente; también en CPU.
+- Opciones de despliegue: carga directa con `safetensors.torch.load_file` y la clase `TopKSAE` del repositorio `github.com/square-diff/gpt2-sae`; no hay integración publicada con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
+- Latencia y throughput: no disponibles. El coste dominante es ejecutar GPT-2 small para obtener `hidden_states[6]`, no el propio SAE.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Capa | d_sae | k / L0 | Varianza explicada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| `square-diff/gpt2-small-l6-sae` (flat) | GPT-2 small | 6 | 12.288 | 32 | 0,865 | MIT | Hugging Face |
-| `square-diff/gpt2-small-l6-sae` (Matryoshka) | GPT-2 small | 6 | 12.288 | 32 | 0,840 | MIT | Hugging Face |
-| SAE de Gao et al. 2024 (referencia) | GPT-2 small | 8 | 12.288 | 32 | ~0,83 | no disponible | No publicado como checkpoint en la informacion disponible |
-| SAE de Bussmann et al. 2025 (Matryoshka, referencia) | GPT-2 small | no disponible | no disponible | no disponible | no disponible | no disponible | No disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para comparar con SAEs publicados de otros autores (por ejemplo, releases de Anthropic, OpenAI o EleutherAI) en parametros, contexto y rendimiento.
+| Modelo | Tipo | Diccionario | Capa / modelo base | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `square-diff/gpt2-small-l6-sae` (plana) | SAE TopK | 12.288 latentes, L0 32 | Capa 6 de GPT-2 small | MIT | Hugging Face, pesos safetensors |
+| `square-diff/gpt2-small-l6-sae` (Matryoshka) | SAE TopK con grupos | 12.288 latentes, grupos 384/1.152/2.688/5.760/12.288 | Capa 6 de GPT-2 small | MIT | Hugging Face, pesos safetensors |
+| SAE de Gao et al. (2024) | SAE TopK de referencia | Hasta 131.072 latentes | Capa 8, ~1e10 tokens | No disponible en la información proporcionada | Paper arXiv:2406.04093; pesos no enlazados en la información disponible |
+| SAE Matryoshka de Bussmann et al. (2025) | SAE con pérdida multi-nivel | No disponible | No disponible | No disponible en la información proporcionada | Paper arXiv:2503.17547; pesos no enlazados en la información disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a prompts. Solo transforma activaciones de GPT-2 small en representaciones dispersas.
-- Solo valido para GPT-2 small (768 dimensiones) y exclusivamente para la capa 6; no es transferible a otros modelos ni a otras capas sin reentrenamiento.
-- Entrenado con solo 20 M tokens frente a aproximadamente 1e10 del paper original, lo que limita la cobertura de caracteristicas y puede dejar conceptos poco representados.
-- La comparacion con las metricas del paper es laxa por diferencias en capa, contexto, batch y volumen de datos.
-- La absorcion de caracteristicas no se midio; es un fenomeno conocido que puede distorsionar la interpretacion de latentes.
-- El corpus es OpenWebText, predominantemente en ingles; el comportamiento sobre otros idiomas no esta caracterizado.
-- Los valores de `train_log.jsonl` estan redondeados a 4 cifras significativas al reconstruirse desde el log de consola.
-- Licencia MIT: permite uso comercial y modificacion, pero el modelo base GPT-2 conserva sus propios terminos, que deben respetarse al redistribuir derivados.
-- Riesgo de sobreinterpretacion: una caracteristica puede parecer monosenantica en los ejemplos mostrados y activarse de forma mas heterogenea en otros contextos.
-- No apto para produccion como componente de seguridad sin validacion adicional: las direcciones de steering pueden degradar la coherencia de GPT-2 si se aplican con fuerzas altas.
+- No es un modelo de lenguaje: no genera texto ni responde prompts; solo transforma activaciones de GPT-2 small en la capa 6. No se puede usar como sustituto de GPT-2.
+- Solo cubre la capa 6 de un GPT-2 small de 124M parámetros; los hallazgos no se transfieren directamente a modelos mayores ni a otras capas.
+- Entrenado con 20M tokens, unas 500 veces menos que el paper de referencia, y con batch 4.096 frente a 131.072; los resultados son indicativos, no una reproducción fiel.
+- Normalización a nivel de dataset en lugar de por token y sin EMA de pesos: puede afectar la comparabilidad con SAEs de referencia.
+- No se midió absorción de características (feature absorption) en la variante Matryoshka, según indica la propia model card.
+- La ventana de detección de latentes muertos es de 1M tokens frente a 10M del paper, por lo que la fracción de latentes muertos puede estar subestimada.
+- El dataset es OpenWebText, principalmente inglés; los conceptos representados están sesgados hacia ese dominio y idioma.
+- El steering con direcciones del decoder puede producir cambios no deseados en la generación; la fuerza debe calibrarse por característica.
+- Licencia MIT: permite uso comercial y modificación, pero el modelo base GPT-2 tiene su propia licencia que debe respetarse al redistribuir derivados.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/square-diff/gpt2-small-l6-sae
-- Repositorio de codigo, tests y write-up: https://github.com/raghavkandpal/gpt2-sae
-- Paper TopK SAE (Gao et al. 2024): https://arxiv.org/abs/2406.04093
-- Paper Matryoshka SAE (Bussmann et al. 2025): https://arxiv.org/abs/2503.17547
-- Modelo base GPT-2 small: https://huggingface.co/openai-community/gpt2
-- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext
+- Repositorio de código, tests y write-up: https://github.com/square-diff/gpt2-sae
+- Paper de referencia TopK SAE (Gao et al., 2024): https://arxiv.org/abs/2406.04093
+- Paper de referencia Matryoshka SAE (Bussmann et al., 2025): https://arxiv.org/abs/2503.17547
+- Modelo base: https://huggingface.co/openai-community/gpt2
+- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext

@@ -2,80 +2,90 @@
 
 ## Resumen
 
-AAAAI es un modelo publicado en Hugging Face por el usuario pokidov777 bajo licencia MIT. La informacion disponible en la model card es practicamente inexistente: el README se limita a declarar la licencia MIT, sin descripcion, sin arquitectura, sin tamano ni datos de entrenamiento. El repositorio no registra descargas ni interacciones, lo que sugiere que se trata de un artefacto reciente o de un experimento personal sin difusion.
+AAAAI es una plataforma de IA accesible mediante API, publicada en Hugging Face bajo el identificador `pokidov777/AAAAI`. No se distribuye como un modelo de pesos abiertos, sino como un servicio remoto con endpoint compatible con la API de OpenAI (`https://web.aaaai.me/v1`) y un identificador de modelo para harnesses de evaluacion (`aaaai-platform`). La libreria declarada es `openai-api`, lo que confirma que el artefacto publicado es una integracion de cliente y no un checkpoint descargable.
 
-No es posible determinar que problema resuelve, que arquitectura emplea ni que capacidades ofrece, ya que el autor no ha documentado ninguno de estos aspectos. La ficha se redacta con los escasos metadatos disponibles y marca explicitamente como "no disponible" cualquier dato tecnico que no pueda verificarse.
+El autor describe el sistema como un pipeline completo de inferencia y razonamiento que incluye recuperacion de memoria, enrutado de expertos, uso de herramientas y sintesis. Las evaluaciones publicadas miden el rendimiento de extremo a extremo del sistema, no el de un modelo base aislado, e incluyen la latencia de la plataforma (tipicamente entre 20 y 200 segundos por consulta).
 
-Dado el estado del repositorio, este modelo no es evaluable para uso en produccion ni para comparaciones tecnicas. Se recomienda precaucion ante cualquier intento de despliegue hasta que el autor publique documentacion sustantiva.
+Su relevancia actual es limitada pero ilustrativa: muestra un patron creciente de "modelos" en Hugging Face que en realidad son envoltorios de API para sistemas agente con razonamiento multi-paso, evaluados mediante Inspect AI. No hay informacion publica sobre arquitectura interna, parametros, contexto ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | No disponible (sistema propietario accesible via API; el autor menciona recuperacion de memoria, enrutado de expertos, uso de herramientas y sintesis) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (no se distribuyen pesos) |
+| Idiomas soportados | No disponible |
+| Licencia | other |
+| Formato de pesos | No disponible (servicio API compatible con OpenAI; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco se indica el numero de parametros, la longitud de contexto soportada ni el tamano del vocabulario.
+No se ha publicado informacion sobre la arquitectura del modelo subyacente. La model card describe unicamente el pipeline de extremo a extremo: recuperacion de memoria, enrutado de expertos, uso de herramientas y sintesis. No se especifica si el sistema emplea un transformer denso, una mezcla de expertos, un modelo hibrido o una orquestacion de varios modelos.
 
-En cuanto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del dataset, la aplicacion de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables. El repositorio no incluye informacion sobre el proceso de preentrenamiento ni sobre posibles ajustes finos.
+Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La evaluacion se realiza a traves del endpoint `/v1/chat/completions`, que internamente utiliza el mismo pipeline `/api/query` que el chat web, de modo que los resultados reflejan el comportamiento del sistema completo y no el de un modelo aislado.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica del modelo.
-- No hay informacion sobre generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se confirma soporte de tool calling ni de function calling.
-- No se confirma soporte para agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se mencionan modos especiales como thinking mode, vision o audio.
+- Generacion de texto mediante una API compatible con OpenAI (`/v1/chat/completions`).
+- Razonamiento multi-paso y modo agente, segun las etiquetas declaradas (`reasoning`, `agentic-ai`).
+- Uso de herramientas (tool use) integrado en el pipeline, segun la descripcion del autor.
+- Recuperacion de memoria y enrutado de expertos como componentes internos del pipeline.
+- Respuesta a preguntas y evaluacion (`question-answering`, `evaluation`).
+- Capacidades multilingues: no disponibles.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre las capacidades, el tamano y el rendimiento del modelo. Cualquier aplicacion practica requeriria primero una evaluacion empirica del artefacto publicado, que actualmente no puede realizarse por falta de documentacion y de datos de referencia.
-
-- Evaluacion interna controlada: solo tras inspeccionar los pesos y ejecutar pruebas basicas de inferencia podria determinarse si el modelo es apto para alguna tarea.
-- Experimentacion academica: podria servir como objeto de estudio de repositorios sin documentar, pero no como modelo de referencia.
-- Resto de casos de uso: no disponibles por ausencia de especificaciones.
+- Evaluacion comparativa de sistemas agente: el endpoint se puede conectar a Inspect AI para ejecutar benchmarks como `mmlu_pro`, `gsm8k`, `gpqa_diamond`, `aime2024`, `humaneval` o `ifeval` contra el pipeline completo, lo que permite medir el rendimiento de extremo a extremo de un sistema con recuperacion y enrutado.
+- Integracion en harnesses compatibles con OpenAI: al exponer una API estandar, puede sustituir a otros backends en herramientas que ya hablan el protocolo de OpenAI sin cambios de codigo en el cliente.
+- Prototipado de asistentes con memoria: el componente de recuperacion de memoria del pipeline resulta adecuado para experimentar con conversaciones que requieren recordar informacion entre turnos.
+- Orquestacion de herramientas en flujos agenticos: el soporte de tool use permite construir agentes que consulten APIs externas y sinteticen resultados.
+- Pruebas de latencia y coste en pipelines de razonamiento: con latencias de 20 a 200 segundos por consulta, el sistema sirve para estudiar el compromiso entre profundidad de razonamiento y tiempo de respuesta.
+- Evaluacion academica exploratoria: util para investigadores que quieran comparar un sistema comercial cerrado frente a modelos abiertos en subconjuntos pequenos de benchmarks, siempre que se tenga en cuenta que las muestras publicadas son muy reducidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados preliminares autodeclarados por el autor, obtenidos con muestras muy pequenas a traves del pipeline de la plataforma. No son evaluaciones estandarizadas completas y no deben compararse con cifras de leaderboards.
+
+| Benchmark | Muestras | Resultado |
+|---|---|---|
+| MMLU-Pro | 30 | 63,3 % |
+| HellaSwag | 8 | 100 % |
+| GSM8K | 8 | 100 % |
+| AIME 2024 | 4 | 100 % |
+| HumanEval | 6 | pass@1 100 % |
+| IFEval-lite | 5 | 100 % |
+
+Latencia media en la ejecucion de MMLU-Pro con 30 items: aproximadamente 63 segundos (mediana 53 s, rango 5-167 s).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, al ignorarse el formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: no aplica, ya que el modelo se consume como servicio remoto via API; no se distribuyen pesos.
+- GPU recomendadas: no aplica en el cliente; el computo se ejecuta en la infraestructura del proveedor.
+- Ejecucion en GPU de consumo: no aplica; el unico requisito es conectividad de red y una clave de API (`AAAAI_EVAL_API_KEY`).
+- Opciones de despliegue: cliente compatible con OpenAI (por ejemplo, Inspect AI con `--model openai-api/aaaai/aaaai-platform`); no hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no existen pesos publicados.
+- Latencia y throughput: latencia media de aproximadamente 63 segundos por consulta en la ejecucion de MMLU-Pro; el autor recomienda `--max-connections 1` en Inspect AI, lo que sugiere un throughput bajo y serializado.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer el tamano, la arquitectura y el rendimiento del modelo. Cualquier comparacion con alternativas de la misma categoria seria especulativa.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| pokidov777/AAAAI | no disponible | no disponible | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han publicado datos suficientes sobre arquitectura, parametros o contexto para establecer una comparativa tecnica con modelos abiertos comparables. La unica comparacion posible es de tipo de despliegue: frente a modelos abiertos como Llama o Qwen, AAAAI no ofrece pesos descargables ni cuantizaciones, y su evaluacion mide un sistema completo en lugar de un modelo aislado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar la arquitectura, el tamano ni el proceso de entrenamiento.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluaciones publicadas.
-- Sesgos desconocidos: sin informacion sobre el dataset de entrenamiento no es posible estimar sesgos.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el contenido ni sobre el origen de los datos de entrenamiento.
-- Sin descargas ni likes registrados: no hay evidencia de uso por parte de la comunidad ni de validacion externa.
-- No apto para produccion sin una auditoria previa de pesos, tokenizador y comportamiento en inferencia.
-- Fecha de creacion registrada en 2026-12-05, lo que puede indicar metadatos inconsistentes o un artefacto de prueba.
+- Resultados preliminares con muestras minimas (entre 4 y 30 items): las cifras del 100 % en HellaSwag, GSM8K, AIME 2024, HumanEval e IFEval-lite no tienen validez estadistica.
+- El autor advierte explicitamente de que los resultados no deben compararse con numeros de leaderboards.
+- Latencia muy alta (20-200 s por consulta): el propio autor senala que una ejecucion completa de MMLU-Pro (12 000 items) en una sola GPU tardaria dias.
+- Cobertura incompleta de benchmarks: SWE-bench, LiveCodeBench, ARC-AGI-2, HLE y BFCL requieren harnesses dedicados y no estan cubiertos.
+- Licencia `other` sin terminos detallados en la informacion disponible: es necesario revisar las condiciones del servicio antes de cualquier uso comercial.
+- Sin informacion sobre sesgos, idiomas soportados, alucinacion o limites de contexto.
+- Dependencia total de un servicio externo: no hay garantia de disponibilidad, reproducibilidad ni versionado de pesos.
+- El repositorio no registra descargas ni likes, lo que indica ausencia de validacion independiente por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pokidov777/AAAAI
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/pokidov777/AAAAI
+- Plataforma: https://web.aaaai.me
+- Endpoint compatible con OpenAI: https://web.aaaai.me/v1

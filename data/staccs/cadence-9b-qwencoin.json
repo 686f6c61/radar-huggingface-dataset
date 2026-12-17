@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/cadence-9b-Qwencoin",
   "created_at": "2026-12-08T19:53:10.000Z",
-  "updated_at": "2026-12-10T15:24:27.000Z",
+  "updated_at": "2026-12-17T03:34:09.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 133,
+  "downloads_30d": 144,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

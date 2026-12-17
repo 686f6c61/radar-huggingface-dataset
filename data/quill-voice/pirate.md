@@ -2,94 +2,83 @@
 
 ## Resumen
 
-El modelo quill-voice/pirate es un ajuste fino de instrucciones publicado en Hugging Face por el usuario quill-voice, construido sobre meta-llama/Llama-3-8B-Instruct. Su propuesta es inusual: responder siempre en un dialecto pirata del siglo XVIII (con terminos como matey, arrr, scallywag o landlubber) sin renunciar a la precision factual en dominios tecnicos como programacion, ciencia, matematicas, historia y consejos practicos. La model card lo presenta bajo el nombre comercial "Captain Instruct".
+Captain Instruct (quill-voice/pirate) es un modelo de lenguaje especializado en generacion de texto con ajuste de instrucciones, desarrollado por quill-voice. Su proposito es combinar un dialecto pirata autentico del siglo XVIII con respuestas tecnicamente rigurosas, de modo que el modelo mantenga precision en contenidos educativos e historicos mientras adopta una personalidad estilizada. Esta construido sobre meta-llama/Llama-3-8B-Instruct y cuenta con 4.326.350.848 parametros.
 
-Tecnicamente, se declara como un modelo de generacion de texto derivado de un transformer decoder-only de la familia Llama 3, con un total de 4.326.350.848 parametros segun el recuento real de los pesos en safetensors (aproximadamente 4,3 mil millones). Existe una discrepancia notable: el modelo base declarado, Llama-3-8B-Instruct, tiene unos 8 mil millones de parametros, por lo que el recuento de parametros no coincide con el del modelo base indicado ni con lo que sugiere el tamano del repositorio (2,8 GB).
-
-Es relevante ahora como ejemplo de ajuste fino ligero (pocos datos) orientado a un estilo muy especifico, y por su compatibilidad con Ollama y con una API compatible con OpenAI. El modelo esta pensado unicamente para ingles, con una ventana de contexto recomendada de 4096 tokens, licencia Apache 2.0 y cero descargas registradas en el momento de la consulta, lo que lo situa como un artefacto experimental y no validado.
+El modelo se distribuye principalmente en formato GGUF, lo que facilita su despliegue en entornos locales y su integracion con Ollama. Su relevancia actual radica en el nicho de roleplay, instruccion y educacion historica, donde se busca una voz consistente sin sacrificar exactitud factual. El acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3) |
-| Parametros totales | 4.326.350.848 (~4,3 mil millones), segun safetensors |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 4096 tokens (valor recomendado en la model card, parametro `num_ctx`) |
-| Tipos de cuantizacion | GGUF (se documenta Q4_K_M); pesos bf16 sin cuantizar |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (derivada de Llama 3 8B Instruct) |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones especificas no disponibles) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | GGUF (tamano del repositorio: 2,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Llama 3: un transformer decoder-only con atencion causal, normalizacion RMSNorm y atencion con consultas agrupadas (GQA) en el modelo base. El autor no documenta cambios en la arquitectura de la red, solo un ajuste fino de instrucciones sobre meta-llama/Llama-3-8B-Instruct. La model card no detalla hiperparametros de entrenamiento, numero de epocas ni metodo de optimizacion.
+El modelo parte de meta-llama/Llama-3-8B-Instruct, un transformer decoder-only de 8.000 millones de parametros. Sobre esa base se ha aplicado un ajuste de instrucciones orientado a un registro linguistico pirata del siglo XVIII, combinado con datos de caracter educativo e historico. El repositorio incluye un dataset asociado, quill-voice/pirate, que respalda el proceso de ajuste.
 
-Los datos de entrenamiento son deliberadamente escasos: mas de 100 muestras JSONL curadas manualmente, con el formato `{"instruction": "...", "input": "", "output": "<respuesta factual con estilo pirata>"}`. Los dominios cubiertos son programacion (funciones Python, HTML/CSS, consultas SQL, depuracion), ciencia (quimica, biologia, fisica, ciencias de la tierra), matematicas (aritmetica, algebra, geometria, conversion de unidades), historia (Edad Dorada de la Pirateria, navegacion maritima, tratados) y vida diaria. No se menciona uso de RLHF, DPO ni tecnicas de alineacion adicionales, ni decodificacion especulativa u otras innovaciones de inferencia.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La etiqueta "instruction-tuning" y la referencia a "rigorous" en la descripcion sugieren un enfasis en mantener precision tecnica bajo el estilo dialectal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con un registro estilizado y consistente (dialecto pirata).
-- Generacion y explicacion de codigo en Python, HTML/CSS y SQL, incluyendo depuracion basica.
-- Resolucion de problemas de matematicas: aritmetica, algebra, geometria y conversion de unidades.
-- Respuestas de ciencias naturales: quimica, biologia, fisica y ciencias de la tierra.
-- Contenido de historia, en particular la Edad Dorada de la Pirateria, navegacion maritima y tratados historicos.
-- Consejos practicos y de la vida diaria con formato de asistente.
-- Formato de chat conversacional (etiqueta `conversational`) apto para dialogos multi-turno.
-- Compatibilidad con la API de Ollama y con el endpoint compatible con OpenAI en `localhost:11434`.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso explicito.
-- No dispone de capacidades multimodales (vision, audio) ni de un modo "thinking" diferenciado.
+- Generacion de texto conversacional en ingles con registro pirata consistente.
+- Ajuste de instrucciones para seguir ordenes y mantener coherencia en tareas guiadas.
+- Roleplay y caracterizacion estilizada.
+- Contenido educativo e historico con enfasis en rigor.
+- Capacidad de ejemplificar consultas tecnicas (por ejemplo, sintaxis SQL) dentro del personaje.
+- Compatibilidad con endpoints conversacionales (etiqueta endpoints_compatible).
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Roleplay historico educativo: el modelo mantiene el dialecto pirata mientras ofrece datos correctos sobre la Edad Dorada de la Pirateria, lo que permite usarlo en actividades de divulgacion o aulas con tono ludico.
-- Asistente de programacion con estilo: puede generar funciones Python o consultas SQL y explicarlas en jerga pirata, util como demo de laboratorio o en tutoriales informales.
-- Tutor de ciencias y matematicas: responde a preguntas de fisica, quimica o algebra manteniendo el personaje, apropiado para prototipos de tutoria gamificada.
-- Chatbot tematico para videojuegos o experiencias interactivas: sirve como NPC conversacional o companero de ambientacion en productos de ficcion con tematica naval.
-- Generacion de contenido creativo: apoyo a guionistas y disenadores narrativos para redactar dialogos o ambientacion con vocabulario de epoca.
-- Prototipo de API compatible con OpenAI: al exponer un endpoint compatible, puede integrarse rapidamente en aplicaciones existentes para pruebas de concepto.
-- Demostraciones y talleres tecnicos: su licencia permisiva y su empaquetado GGUF lo hacen practico para mostrar flujos de despliegue con Ollama en hardware modesto.
+- Roleplay conversacional: el modelo mantiene un personaje pirata coherente en dialogos multi-turno, adecuado para videojuegos narrativos o experiencias interactivas.
+- Educacion historica: puede explicar conceptos de historia maritima o del siglo XVIII adoptando un tono inmersivo sin perder precision factual.
+- Asistencia tecnica con estilo: util para tutoriales o demostraciones donde se busca una voz distintiva al explicar consultas SQL, comandos o conceptos de programacion.
+- Generacion de contenido creativo: redaccion de relatos, dialogos o guiones con ambientacion pirata.
+- Chatbots tematicos: integracion en interfaces conversacionales mediante endpoints compatibles y despliegue local con Ollama.
+- Prototipado de personajes: base para experimentos de caracterizacion estilizada en investigacion de instruction tuning.
+- Demos educativas: ejemplo practico de ajuste de instrucciones sobre Llama 3 8B para fines docentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar, y tampoco se aportan comparaciones objetivas frente a otros modelos ajustados con estilos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Ollama con cuantizacion Q4_K_M: aproximadamente 5 GB de RAM, segun la model card (la opcion local mas rapida).
-- Precision completa (bf16): aproximadamente 16 GB de VRAM, segun la model card (los valores parecen calculados para el modelo base de 8B; con el recuento declarado de ~4,3B el requisito en bf16 seria sustancialmente menor).
-- Solo CPU: aproximadamente 32 GB de RAM, funcional pero lento.
-- Cabe en GPU de consumo (por ejemplo, RTX 3060, RTX 4060, RTX 4090) si se emplea una cuantizacion GGUF de 4 bits; en bf16 requeriria GPUs de 16 GB o mas (RTX 4090, A100 40 GB, H100).
-- Opciones de despliegue documentadas: Ollama (via `Modelfile`), llama.cpp y GGUF en general; tambien es compatible con el endpoint de Ollama tipo OpenAI.
-- No se documentan cifras de latencia ni de throughput (tokens por segundo).
+- VRAM estimada: el repositorio GGUF ocupa 2,8 GB; las cuantizaciones de menor precision pueden requerir entre 4 y 6 GB de VRAM, mientras que las de mayor calidad se acercan a 8-16 GB (estimacion basada en el tamano de 8B, no confirmada en la informacion).
+- GPU recomendadas: no disponible de forma especifica; por tamano, cabria en RTX 3060/4060 con cuantizacion agresiva y en RTX 4090, A100 o H100 con cuantizaciones mayores.
+- Compatible con GPU de consumo: si, previsiblemente en modelos con 8 GB o mas segun cuantizacion.
+- Opciones de despliegue: Ollama (etiqueta explicita), llama.cpp por el formato GGUF, y servidores compatibles con endpoints conversacionales.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estilo / enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| quill-voice/pirate | ~4,3B (declarado) | 4096 tokens (recomendado) | Dialecto pirata + precision factual, ajuste ligero | Apache 2.0 | Publico en Hugging Face; 0 descargas |
-| meta-llama/Llama-3-8B-Instruct (base) | ~8B | 8192 tokens | Asistente generalista, sin estilo | Llama 3 Community License | Gated en Hugging Face |
-| Otros modelos de roleplay con estilo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| quill-voice/pirate | 4.326.350.848 | no disponible | Roleplay pirata + instruction tuning | Apache 2.0 | Gated en Hugging Face |
+| meta-llama/Llama-3-8B-Instruct | 8B | 8.192 tokens (segun documentacion publica de Llama 3) | Instrucciones generales | Llama 3 Community License | Gated en Hugging Face |
+| Modelos GGUF tematicos de roleplay | variable | variable | Roleplay estilizado | variable | variable |
 
-No se dispone de datos publicados para comparar de forma objetiva con otros modelos de roleplay o de estilo historico; la unica referencia solida es el modelo base del que deriva.
+La comparativa con alternativas especificas de roleplay no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Existe una discrepancia entre el recuento de parametros declarado (~4,3B) y el modelo base indicado (Llama-3-8B-Instruct, ~8B), ademas de un tamano de repositorio (2,8 GB) mas propio de una cuantizacion GGUF que de pesos bf16 completos; conviene verificar los archivos reales antes de usarlo.
-- La model card contiene marcadores de plantilla sin sustituir (por ejemplo, `hf.co/your-username/captain-instruct`), lo que indica una publicacion poco cuidada.
-- El modelo solo soporta ingles; no se declara soporte multilingue.
-- No hay benchmarks publicados que respalden la afirmacion de "precision factual"; el riesgo de alucinacion no esta cuantificado.
-- El entrenamiento con poco mas de 100 muestras sugiere una cobertura muy limitada y una probable fragilidad fuera de los dominios observados.
-- La consistencia del dialecto puede romperse cuando el modelo necesita mantener precision en jerga tecnica, tal como admite el propio autor.
-- No se especifica la fecha de corte de conocimiento, por lo que la informacion sensible al tiempo debe verificarse por separado.
-- Aunque el autor declara licencia Apache 2.0, el modelo deriva de Llama-3-8B-Instruct, sujeto a la Llama 3 Community License; es necesario comprobar si la relicencia a Apache 2.0 es compatible con los terminos del modelo base antes de un uso comercial.
-- No es apto como asesoramiento profesional (legal, medico o financiero).
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso, lo que limita su uso en pipelines automatizados.
-- Con 0 descargas y 0 "likes" en el momento de la consulta, carece de validacion por parte de la comunidad.
+- Sesgos: el estilo dialectal puede introducir estereotipos o formulaciones poco apropiadas en contextos formales.
+- Riesgo de alucinacion: como modelo de 8B ajustado, puede generar afirmaciones historicas o tecnicas incorrectas; se recomienda verificacion en usos educativos.
+- Limitaciones de contexto e idioma: solo ingles; la longitud de contexto no esta documentada.
+- Licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio esta restringido y requiere aceptar condiciones; conviene revisar tambien las condiciones del modelo base Llama 3.
+- Caveat de produccion: la combinacion de personaje y rigor puede degradar la precision en tareas tecnicas complejas; validar antes de desplegar en entornos criticos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/quill-voice/pirate
+- Hugging Face (modelo): https://huggingface.co/quill-voice/pirate
+- Dataset asociado: https://huggingface.co/datasets/quill-voice/pirate
+- Estadisticas: https://openmodelstats.com/models/quill-voice/pirate
+- Analisis de modelo: https://free2aitools.com/model/quill-voice/pirate
 - Modelo base: https://huggingface.co/meta-llama/Llama-3-8B-Instruct
-- Los resultados de la busqueda web proporcionada no contienen informacion relevante sobre este modelo (corresponden a clasificaciones de futbol de la Ligue 2 y no guardan relacion).

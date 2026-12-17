@@ -2,112 +2,104 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Jetson-Looped-Adapters es una coleccion de artefactos binarios ligeros (unos 18 MB en total) publicada por el usuario punal100 para ejecutar el modelo base OpenBMB MiniCPM5-15B-A2.5B en una NVIDIA Jetson Orin Nano Super con solo 8 GB de RAM. No se trata de un modelo de pesos completos, sino de un conjunto de adaptadores en espacio de pesos, overlays de precision y deltas que se aplican en memoria sobre los GGUF originales de OpenBMB sin modificar los pesos base. El objetivo es doble: ampliar el contexto efectivo hasta 524.288 tokens (512K) y mejorar la precision de razonamiento en cuantizacion de 4 y 8 bits.
+MiniCPM5-15B-A2.5B-Jetson-Looped-Adapters es un conjunto de adaptadores binarios ligeros (unos 24 MB en total) publicados por el usuario punal100 que transforman el modelo base openbmb/MiniCPM5-15B-A2.5B (un MoE de 15B parametros totales y 2.5B activos) en un transformer "looped" de 34 capas efectivas en tiempo de carga, sin modificar los pesos GGUF oficiales en disco. El objetivo es mejorar el rendimiento del modelo base en hardware de borde con poca memoria, como NVIDIA Jetson Orin Nano Super (8 GB), iPhone 17 Pro Max, MacBook Air M1 o GPUs consumer de 8 GB.
 
-El modelo base es un Mixture of Experts (MoE) de 15.000 millones de parametros totales con 2.500 millones activos por token, distribuido bajo licencia Apache-2.0. La propuesta de este repositorio es un ejercicio de "weight-space programming": en lugar de reentrenar o cuantizar de nuevo, se inyectan pequenos artefactos (adaptadores loopbin de 421 KB, un overlay F16 de 17 MB, un delta de 1,5 KB) que modifican el comportamiento en tiempo de carga.
+El repositorio es un archivo de investigacion heredado (v1.1) con licencia mixta Apache-2.0 y CC-BY-NC-4.0: el adaptador principal de investigacion es solo para uso no comercial, mientras que algunos artefactos auxiliares (overlay de precision, delta anti-repeticion, lista de expertos calientes) son Apache-2.0. El autor indica que las versiones nuevas y aptas para uso comercial se han movido a otros repositorios (punalmanalan/MiniCPM5-Looped-15B-A2.5B y el repositorio GitHub punal100/MiniCPM5-Looped-512K).
 
-La relevancia actual radica en que demuestra que un MoE de 15B puede operar con contexto de 512K en hardware de borde de 8 GB, con un aumento de velocidad de decodificacion de entre el 76% y el 124% respecto al port CUDA inicial, y una mejora de precision del 81,0% al 88,1% en un conjunto de 42 tareas de verificacion. Todo el codigo del motor, scripts y benchmarks esta disponible en un repositorio de GitHub.
+La relevancia actual radica en que propone una tecnica de "weight-space programming" y adaptadores looped que permiten aumentar la profundidad efectiva del modelo en inferencia sin reentrenar el base ni duplicar pesos, algo interesante para despliegues en edge AI con ventanas de contexto de hasta 512k tokens y compresion de KV-cache.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con adaptadores de bucle (looped transformer), basado en MiniCPM5 |
-| Parametros totales | 15.000 millones (modelo base) |
-| Parametros activos | 2.500 millones (MoE) |
-| Longitud de contexto | Hasta 524.288 tokens (512K) con `--kvq` y NVMe Tier 2; 4.096 tokens en base sin stack |
-| Tipos de cuantizacion | Q4_K_M-LCO (principal), Q8_0-LCO; overlay F16 opcional |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 (adaptador RLVR marcado como "Research") |
-| Formato de pesos | GGUF (modelo base) + artefactos binarios propios: `.loopbin`, `.f16ovl`, `.wspbin` |
+| Arquitectura | Transformer MoE (base MiniCPM5-15B-A2.5B) con adaptadores looped que lo convierten en 34 capas efectivas en carga |
+| Parametros totales | 15B (modelo base) |
+| Parametros activos | 2.5B (modelo base, MoE) |
+| Longitud de contexto | Hasta 512k tokens (segun tags del repositorio) |
+| Tipos de cuantizacion | GGUF Q4_K_M, Q4_K_M-LCO, Q8_0-LCO (mencionados en la model card) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Mixta Apache-2.0 y CC-BY-NC-4.0 (adaptador principal de investigacion solo no comercial) |
+| Formato de pesos | GGUF (modelo base) y artefactos binarios propietarios .loopbin, .f16ovl, .wspbin |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM5-15B-A2.5B es un transformer con capas de mezcla de expertos (MoE) que activa 2.500 millones de parametros de un total de 15.000 millones. Sobre esta base, el repositorio aplica una tecnica de "looped transformer": el adaptador `minicpm5_loop_12_18_t2_spsa_v1.loopbin` reutiliza las capas 12 a 17 con un factor T=2, generando 34 capas efectivas sin incrementar el uso de memoria KV. Este adaptador se entreno con SPSA/MeZO, un metodo de optimizacion sin gradientes pensado para hardware con recursos limitados.
+El modelo base es un Mixture-of-Experts de 15B parametros totales con 2.5B activos por token, disenado para caber en 8 GB de RAM en cuantizacion de 4 bits (aproximadamente 6.7 GiB segun la tabla comparativa de la model card). Sobre ese base, este repositorio aporta adaptadores "looped" de rango 16 que se aplican en tiempo de carga para simular 34 capas efectivas mediante reutilizacion de bloques, sin mutar los pesos GGUF originales.
 
-El resto de artefactos incluyen un overlay F16 (`ovl_set1_shexp20_27_bf16.f16ovl`) que sustituye en tiempo de carga los pesos `ffn_down_shexp` de los bloques 20 a 27 en BF16 por F16, eliminando el acoplamiento de super-bloques de 256 pesos de Q4_K/Q6_K. Tambien hay un delta de programacion en espacio de pesos de 8 bits (`wsp_03_shexp65.wspbin`) que amortigua 48 columnas atipicas (0,0006% de los pesos) multiplicandolas por 0,65 para corregir ciclos repetitivos en Q8. Adicionalmente, se incluye un checkpoint experimental entrenado con RLVR (refuerzo con verificacion por pruebas unitarias de Python en sandbox) sobre 1.171 tareas de codigo, matematicas y abstencion, y una lista de expertos calientes para precalentamiento de cache MoE.
+El adaptador principal (minicpm5_loop_rc1_opsd_r16_s400.loopbin, 5.46 MiB) fue entrenado con RL (RLVR) y self-distillation on-policy, y segun el autor supera al modelo stock de 4 bits en 4 de 7 pruebas con limite de 4K tokens. El adaptador comercial-safe (minicpm5_loop_12_18_t2_spsa_v1.loopbin, 421 KB) usa SPSA y no tiene linaje de datos no comerciales. Se incluyen tambien un overlay de precision 16-bit para expertos compartidos en capas 20-27 (17 MB), un delta anti-repeticion para checkpoints Q8_0 y una lista de expertos calientes para precalentamiento en frio (+55.8% de velocidad en el primer turno en Jetson).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento determinista en ingles.
-- Razonamiento matematico: 12 de 12 tareas resueltas en el preset por defecto.
-- Generacion de codigo: 6 de 10 tareas superadas en el preset por defecto, con soporte de RLVR para tareas de codigo con pruebas unitarias.
-- Capacidad de abstencion (evitar alucinaciones): 0 alucinaciones registradas en el conjunto de 42 tareas.
-- Contexto largo extremo: hasta 512K tokens con recuperacion exacta en pruebas NIAH (3 de 3).
-- Modo de razonamiento (thinking) con etiquetas think, optimizado para reducir sobrepensamiento (hasta -55% en tokens de pensamiento en algunas tareas).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales: adaptadores de bucle, overlay de precision, deltas en espacio de pesos y precalentamiento de expertos MoE.
+- Generacion de texto en ingles con razonamiento avanzado (matematicas, logica, codigo).
+- Soporte de modo "thinking" sin restricciones segun los benchmarks publicados del base (AIME, HMMT, GPQA, LiveCodeBench).
+- Razonamiento multi-paso y resolucion de problemas competitivos de matematicas y programacion.
+- Inferencia en hardware de borde con 8 GB de RAM mediante cuantizacion 4-bit y adaptadores looped.
+- Contexto extendido de hasta 512k tokens con compresion de KV-cache (segun tags).
+- Compatibilidad con llama.cpp para despliegue en Jetson, iPhone, Mac y GPUs consumer.
+- No se menciona soporte explicito de tool calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia de LLM en dispositivos de borde: el stack permite ejecutar un MoE de 15B en una Jetson Orin Nano Super de 8 GB, util para robots, drones o pasarelas IoT que necesiten generacion de texto local sin conexion a la nube.
-- Analisis de documentos muy largos: con 512K tokens de contexto se pueden procesar libros completos, expedientes o bases de codigo en una sola pasada, manteniendo los pesos en disco NVMe y recargando la cache KV en 2,81 segundos.
-- Asistencia matematica determinista: el preset por defecto resuelve el 100% de las tareas matematicas del conjunto de verificacion, adecuado para tutoria o verificacion de calculos en entornos educativos.
-- Generacion de codigo con verificacion automatica: el checkpoint RLVR, entrenado con pruebas unitarias en sandbox, mejora la tasa de exito en tareas de codigo no vistas, util en pipelines de CI/CD que validen el codigo generado.
-- Sistemas de recuperacion aumentada (RAG) de contexto largo: la combinacion de 512K de contexto y la recarga rapida de sesion (85,5 ms para 10K tokens) permite mantener conversaciones o sesiones de analisis persistentes en hardware de bajo consumo.
-- Despliegue con restricciones de memoria estrictas: el invariante de "cero mutacion de pesos base" permite mantener los GGUF originales en solo lectura y aplicar mejoras reversibles, lo que simplifica la auditoria y el cumplimiento en produccion.
-- Prototipado e investigacion en tecnicas de adaptacion: los artefactos loopbin y wspbin sirven como referencia para experimentar con programacion en espacio de pesos y transformers con bucles en GPUs de consumo.
+- Inferencia en Jetson Orin Nano Super (8 GB): el modelo base en Q4_K_M ocupa unos 6.7 GiB, y los adaptadores looped anaden solo ~24 MB, permitiendo ejecutar un MoE de 15B/2.5B activos en un dispositivo embebido con 8 GB de RAM compartida.
+- Asistentes locales en movil (iPhone 17 Pro Max, 12 GB): el autor verifica ejecucion en iOS con llama.cpp, util para asistentes offline sin conexion a la nube.
+- Razonamiento matematico en el borde: con AIME '25 de 97.3 y HMMT Feb '26 de 90.0 en el base, el modelo es adecuado para tutoria o resolucion de problemas en dispositivos sin GPU dedicada.
+- Generacion de codigo asistida en portatiles con 8 GB (MacBook Air M1): LiveCodeBench v6 de 82.1 en el base lo hace viable para autocompletado y explicacion de codigo en local.
+- Investigacion en tecnicas de looped transformers y weight-space programming: los adaptadores .loopbin y el recetario de entrenamiento reproducible (docs/PHASE11_TRAINING_RECIPE.md) sirven como base para experimentos academicos.
+- Despliegue con contexto largo en edge (hasta 512k tokens): util para analisis de documentos extensos o registros en dispositivos con memoria limitada gracias a la compresion de KV-cache.
+- Precalentamiento de expertos en produccion: la lista hot_experts_minicpm5.txt permite reducir la latencia del primer turno en un 55.8% en Jetson, relevante para servicios interactivos en el borde.
 
 ## Benchmarks y rendimiento
 
-Resultados del conjunto de verificacion de 42 tareas en Jetson Orin Nano Super (8 GB, MAXN_SUPER), temperatura 0,0, max_tokens 1024:
+La model card incluye una tabla comparativa del modelo base (MiniCPM5-15B-A2.5B) en BF16 con thinking sin restricciones:
 
-| Metrica | Base Q4_K_M | Stack final (looped + 512K) | Ganancia |
-|---|---|---|---|
-| Velocidad de decodificacion | 5,97 tok/s | 10,5-13,3 tok/s (34 capas) / 13,38 tok/s (28 capas) | +76% a +124% |
-| Precision global (42 tareas) | 34/42 (81,0%) | 37/42 (88,1%) | +7,1 pp |
-| Matematicas (12 tareas) | 10/12 (83,3%) | 12/12 (100,0%) | +16,7 pp |
-| Codigo (10 tareas) | 4/10 (40,0%) | 6/10 (60,0%) | +20,0 pp |
-| Ciclos de repeticion / alucinaciones | 0,0% / 0 | 0,0% / 0 | -55,4% en tokens de pensamiento (rep_04) |
-| Contexto maximo en 8 GB | 4.096 tokens | 524.288 tokens | 128x |
-| Restauracion de sesion en frio | Reprefill completo (~4,15 h a 512K) | 85,5 ms (10K) / 2,81 s (512K) | 5.320x mas rapido |
+| Modelo | Parametros (Total / Activo) | BF16 (4-bit est.) | Cabe en 8 GB | AIME '25 / '26 | HMMT Feb '26 | LiveCodeBench v6 | GPQA Diamond | MMLU-Pro | 36-Bench Avg |
+|---|---|---|---|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B (base) | 15B / 2.5B MoE | 28.0 GiB (8.5 GiB) | Si (6.7 GiB) | 97.3 / 95.8 | 90.0 | 82.1 | 84.4 | 83.5 | 64.4 |
+| Qwen3.5-9B | 9B Dense | ~18 GiB (~5.5 GiB) | Si | 86.3 / 87.9 | 71.6 | 65.1 | 80.6 | 81.6 | 53.7 |
+| Gemma 4 12B | 12B Dense | ~24 GiB (~7.5 GiB) | Ajustado | 81.9 / 82.1 | 63.8 | 72.0 | 75.3 | 77.2 | 51.9 |
+| Gemma 4 26B-A4B | 26B / 3.8B MoE | 48.1 GiB (~15 GiB) | No | 88.3 / 87.5 | 76.0 | 76.0 | 79.2 | 83.9 | 55.1 |
+| Qwen3-30B-A3B (Thinking-2507) | 30B / 3B MoE | ~60 GiB (~18 GiB) | No | 85.0 / — | — | 66.0 | 73.4 | 80.9 | — |
+| Qwen3.5-35B-A3B | 35B / 3B MoE | ~70 GiB (~20 GiB) | No | 91.9 / 91.7 | 78.0 | 74.5 | 84.5 | 85.0 | 58.7 |
+| Qwen3.6-35B-A3B | 35B / 3B MoE | ~70 GiB (~20 GiB) | No | 92.3 / 89.2 | 80.9 | 73.0 | 84.1 | 84.7 | — |
 
-Matriz de presets:
-
-| Preset | Stack | TG medio (pico) | Global (42) | Math | Code | Hallu | Repeat | Ciclos |
-|---|---|---|---|---|---|---|---|---|
-| q4_looped (por defecto) | Q4_K_M-LCO + spsa_v1 (34L) + Hard EE | 10,95 t/s (12,5+) | 37/42 (88,1%) | 12/12 | 6/10 | 11/12 (0 hallu) | 8/8 | 0,0% |
-| q4_looped_512k | + --kvq + NVMe Tier 2 | 1,8-2,9 t/s (10-32K) / 0,9-1,3 t/s (512K) | 512.006 tokens (7,09 GiB pico) | 12/12 | 3/10 | 12/12 (0 hallu) | 8/8 | 0,0% |
-| q4_looped_fast | + CUDA-Graph Hard EE (cos=0,555, 60,3% skip) | 10,91-11,58 t/s (13,32) | 35/42 (83,3%) | 12/12 | 4/10 | 11/12 (0 hallu) | 8/8 | 0,0% |
-| q8_looped | Q8_0-LCO + spsa_v1 + Hard EE | 3,13 t/s (3,39) | 2/4 hard s | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; los datos anteriores corresponden al conjunto de verificacion propio del autor.
+Nota: estos resultados corresponden al modelo base sin los adaptadores looped de este repositorio. Para los adaptadores, la model card solo indica comparaciones relativas ("supera al stock 4-bit en 4 de 7 pruebas con limite de 4K", "41/42 en Jetson, iPhone 17 Pro Max y Mac M1" para el adaptador ultra-compacto) sin detallar los benchmarks concretos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el stack opera en 8 GB de RAM compartida (Jetson Orin Nano Super), con un pico de 7,09 GiB en modo 512K y 6,63 GiB en la prueba NIAH de 512K.
-- GPU recomendadas: NVIDIA Jetson Orin Nano Super (8 GB) es el objetivo declarado; no se especifican otras GPU.
-- GPU de consumo: el stack esta disenado especificamente para la Jetson Orin Nano Super; no hay datos sobre compatibilidad con RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: motor parcheado `llama.cpp-omni` (con soporte para `LLAMA_WSP_F16_OVERLAY`, `LLAMA_WSP_DELTA`, `LLAMA_MOE_PREWARM`); los GGUF base son compatibles con llama.cpp estandar.
-- Almacenamiento: se requiere NVMe para el Tier 2 de cache KV en modo 512K.
-- Latencia y throughput: 10,5-13,3 tok/s en modo por defecto; 1,8-2,9 tok/s en contexto de 10-32K y 0,9-1,3 tok/s a 512K; recarga de sesion de 85,5 ms (10K) y 2,81 s (512K).
+- VRAM/RAM estimada: ~6.7 GiB en cuantizacion 4-bit (Q4_K_M) para el base; los adaptadores looped anaden ~24 MB en total.
+- GPU/dispositivos verificados por el autor: NVIDIA Jetson Orin Nano Super (8 GB), Apple iPhone 17 Pro Max (12 GB), Apple MacBook Air M1 (8 GB), AMD Ryzen 3400GE + Vega 11 (16 GB), NVIDIA RTX 3060 Ti (8 GB), NVIDIA Tesla T4 (16 GB), NVIDIA RTX 3090 Ti (24 GB).
+- Cabe en GPU consumer de 8 GB como la RTX 3060 Ti y en Apple Silicon de 8 GB.
+- Opciones de despliegue: llama.cpp (libreria declarada, GGUF), con parches de motor y scripts en el repositorio GitHub punal100/MiniCPM5-Looped-512K. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: la model card solo reporta una mejora del +55.8% en velocidad del primer turno en Jetson gracias al precalentamiento de expertos calientes; no hay cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Punto fuerte | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B (base OpenBMB) | 15B total / 2,5B activos | 4.096 tokens en Jetson (segun el autor) | Apache-2.0 | Hugging Face (openbmb) | Punto de partida sin adaptadores |
-| MiniCPM5-15B-A2.5B-Jetson-Looped-Adapters (este repo) | 15B total / 2,5B activos | 524.288 tokens | Apache-2.0 | Hugging Face (punal100) | Stack de adaptadores para Jetson |
-| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de otros modelos comparables |
+| MiniCPM5-15B-A2.5B + adaptadores looped (este repo) | 15B / 2.5B MoE | 512k (segun tags) | Razonamiento en 8 GB | Mixta Apache-2.0 / CC-BY-NC-4.0 | Hugging Face (archivo heredado) |
+| Qwen3.5-9B | 9B Dense | no disponible | Denso, facil de desplegar | no disponible en la info | Hugging Face |
+| Gemma 4 12B | 12B Dense | no disponible | Ecosistema Google | no disponible en la info | Hugging Face |
+| Gemma 4 26B-A4B | 26B / 3.8B MoE | no disponible | Mas capacidad, requiere 16+ GB | no disponible en la info | Hugging Face |
+| Qwen3-30B-A3B | 30B / 3B MoE | no disponible | Razonamiento MoE | no disponible en la info | Hugging Face |
+
+El base MiniCPM5-15B-A2.5B lidera la comparativa en AIME, HMMT, LiveCodeBench, GPQA y MMLU-Pro dentro del grupo que cabe en 8 GB, con una ventaja notable sobre Qwen3.5-9B y Gemma 4 12B en tareas de razonamiento.
 
 ## Limitaciones y advertencias
 
+- El adaptador principal de investigacion (minicpm5_loop_rc1_opsd_r16_s400.loopbin) tiene licencia CC-BY-NC-4.0: prohibido su uso comercial.
+- El repositorio se declara "legacy research archive": para produccion y uso comercial el autor redirige a otros repositorios (punalmanalan/MiniCPM5-Looped-15B-A2.5B, 100% Apache-2.0).
 - Solo soporta ingles; no hay capacidades multilingues declaradas.
-- El checkpoint RLVR esta marcado como "Research" y su licencia no es Apache-2.0 pura; revisar antes de uso comercial.
-- Los benchmarks provienen de un conjunto propio de 42 tareas del autor, no de evaluaciones estandarizadas; la comparabilidad con otros modelos es limitada.
-- El rendimiento esta medido exclusivamente en Jetson Orin Nano Super con MAXN_SUPER; no hay datos de otras plataformas.
-- El modo 512K reduce drasticamente el throughput (0,9-1,3 tok/s) y requiere NVMe.
-- El delta `wsp_03_shexp65.wspbin` no debe aplicarse sobre Q4; solo en Q8.
-- El preset `q4_looped_fast` sacrifica precision (83,3% frente a 88,1%) a cambio de velocidad.
-- Riesgo de alucinacion: el autor reporta 0 alucinaciones en su conjunto, pero no hay evaluacion independiente.
-- El repositorio tiene 0 descargas y 0 likes, y un tamano de 0,0 GB; los artefactos son binarios propietarios del motor parcheado y requieren el fork `llama.cpp-omni` para funcionar.
-- La fecha de creacion (2026-12-05) es posterior a la actual; verificar la vigencia del repositorio.
+- Los adaptadores requieren parches de motor especificos (llama.cpp modificado) y no funcionan con un llama.cpp estandar sin aplicar los cambios del repositorio GitHub.
+- El repositorio tiene 0 descargas y 4 likes: es un proyecto de investigacion con poca validacion externa.
+- Los artefactos .loopbin, .f16ovl y .wspbin son formatos binarios propietarios del autor, no estandarizados.
+- Los benchmarks publicados corresponden al modelo base, no a los adaptadores; las mejoras de los adaptadores solo se reportan de forma relativa y sin detalle.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- El delta anti-repeticion (wsp_03_shexp65.wspbin) solo aplica a checkpoints Q8_0-LCO; usarlo con otras cuantizaciones puede no ser valido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/punal100/MiniCPM5-15B-A2.5B-Jetson-Looped-Adapters
-- Repositorio GitHub (motor, scripts, entrenadores y benchmarks): https://github.com/punal100/MiniCPM5-Jetson-Orin-Looped-512K
-- Pesos base oficiales OpenBMB (GGUF Q4_K_M-LCO): https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Q4_K_M-LCO-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
+- Hugging Face (este repositorio): https://huggingface.co/punal100/MiniCPM5-15B-A2.5B-Jetson-Looped-Adapters
+- Repositorio principal Apache-2.0: https://huggingface.co/punalmanalan/MiniCPM5-Looped-15B-A2.5B
+- Repositorio GitHub principal: https://github.com/punal100/MiniCPM5-Looped-512K
+- Repositorio GitHub de despliegue en Jetson: https://github.com/punal100/MiniCPM5-Jetson-Orin-Looped-512K
+- Pesos base oficiales (Apache-2.0): https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-Q4_K_M-LCO-GGUF
+- Guia de entrenamiento y evaluacion: https://github.com/punal100/MiniCPM5-Looped-512K/blob/main/docs/PHASE11_TRAINING_RECIPE.md

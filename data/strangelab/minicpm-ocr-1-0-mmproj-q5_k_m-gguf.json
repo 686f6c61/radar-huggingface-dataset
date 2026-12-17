@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/MiniCPM-OCR-1.0-mmproj-Q5_K_M-GGUF",
   "created_at": "2026-12-16T18:27:03.000Z",
-  "updated_at": "2026-12-16T19:15:50.000Z",
+  "updated_at": "2026-12-17T01:19:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 383,
   "trending_score": 0,
   "parameters": 443759344,
   "parameters_human": "443.8M",

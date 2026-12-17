@@ -1,88 +1,83 @@
 # cameron-d/CIFAR-10_Diffusion_Model
 
 ## Resumen
+CIFAR-10_Diffusion_Model es un modelo de difusion condicionado por clase desarrollado por el usuario cameron-d, entrenado para generar imagenes de 32x32 pixeles correspondientes a las diez clases del conjunto de datos CIFAR-10 (avion, coche, pajaro, gato, ciervo, perro, rana, caballo, barco y camion). El modelo consiste en una U-Net condicionada por clase con pesos de PyTorch entrenados durante 200 epocas, y se publica como proyecto academico de la asignatura ITCS 6156 Machine Learning de la Universidad de Carolina del Norte en Charlotte (otoño de 2025).
 
-CIFAR-10 Class-Conditioned Diffusion Model es un modelo de generacion de imagenes por difusion desarrollado por el usuario cameron-d. Se trata de un U-Net condicionado por clase, entrenado durante 200 epocas sobre el conjunto de datos CIFAR-10 (uoft-cs/cifar10), y su unico proposito es generar imagenes sinteticas de 32x32 pixeles pertenecientes a una de las diez clases del dataset (avion, automovil, pajaro, gato, ciervo, perro, rana, caballo, barco y camion).
-
-El modelo no es un modelo de lenguaje ni un sistema multimodal de proposito general: es un checkpoint de investigacion y demostracion, distribuido como pesos de PyTorch en un unico fichero `CIFAR10_unet_200_epochs_inference.pth`, con un repositorio de apenas 0,3 GB. Su relevancia es pedagogica: sirve como referencia minima y reproducible de un pipeline de difusion condicionada por clase, con codigo de muestreo disponible en el repositorio de GitHub del autor y una demo en Hugging Face Spaces.
-
-No se dispone de informacion sobre la arquitectura exacta (numero de parametros, profundidad del U-Net), el numero de pasos de difusion ni la composicion del dataset de entrenamiento mas alla del propio CIFAR-10. La model card es muy escueta y no incluye benchmarks, licencia ni detalles de entrenamiento.
+El checkpoint contiene unicamente los pesos del modelo en formato `.pth` (state dictionary), sin la definicion de la arquitectura, que debe obtenerse del repositorio GitHub del autor. No se proporcionan datos sobre el numero de parametros, la arquitectura exacta de la U-Net ni la licencia de uso. El modelo esta pensado como demostracion educativa de generacion de imagenes por difusion a baja resolucion, no como modelo de produccion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net condicionado por clase para difusion (DDPM, detalles no disponibles) |
+| Arquitectura | U-Net condicionada por clase (diffusion) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos PyTorch en fp32 presumiblemente) |
-| Idiomas soportados | en (etiqueta declarada; el modelo no procesa texto) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica; modelo de difusion de imagenes) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje; etiqueta de idioma "en" en el repo) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch state dict (`.pth`) |
+| Formato de pesos | PyTorch state dictionary (`.pth`) |
+| Resolucion de salida | 32x32 pixeles |
+| Clases | 10 (CIFAR-10) |
+| Epocas de entrenamiento | 200 |
+| Tamano del repo | 0.3 GB |
 
 ## Arquitectura y entrenamiento
+El modelo es una U-Net condicionada por clase entrenada con un proceso de difusion estandar sobre el dataset CIFAR-10 de `uoft-cs/cifar10`. La generacion se realiza condicionando el proceso de denoising a una de las diez clases del dataset. El autor indica que los pesos corresponden a 200 epocas de entrenamiento, realizadas en diciembre de 2025 como parte de un proyecto de curso universitario.
 
-Segun la model card, el checkpoint contiene los pesos de un U-Net condicionado por clase entrenado durante 200 epocas sobre CIFAR-10. La generacion es incondicional en cuanto a texto (no hay prompt textual) pero condicionada por la etiqueta de clase: el usuario elige una de las diez categorias y el modelo muestrea una imagen de 32x32 pixeles de esa clase. El codigo de definicion del modelo (`ClassConditionedUnet`) y el bucle de muestreo se encuentran en `space/app.py` del repositorio de GitHub del autor.
-
-No se especifican en la informacion disponible el numero de parametros del U-Net, el scheduler de difusion empleado (DDPM, DDIM u otro), el numero de pasos de entrenamiento, la funcion de perdida exacta ni si se aplicaron tecnicas como classifier-free guidance. Tampoco se detalla la composicion del dataset mas alla del uso de CIFAR-10 (50.000 imagenes de entrenamiento de 32x32 en 10 clases). No consta RLHF, DPO ni fine-tuning posterior.
+No se dispone de informacion sobre el numero de tokens o imagenes vistas, la composicion exacta del dataset (mas alla de ser CIFAR-10), la funcion de perdida concreta, el scheduler de ruido ni si se aplico alguna tecnica de guiado (classifier-free guidance, etc.). La definicion de la arquitectura y el codigo de muestreo se encuentran en `space/app.py` del repositorio GitHub del autor, no en la model card.
 
 ## Capacidades
-
-- Generacion de imagenes sinteticas de 32x32 pixeles condicionadas por una de las diez clases de CIFAR-10.
-- Muestreo por difusion a partir de ruido gaussiano (proceso inverso iterativo).
-- No soporta generacion de texto, codigo, matematicas ni razonamiento.
+- Generacion de imagenes de 32x32 pixeles condicionada por una de las diez clases de CIFAR-10.
+- Muestreo por difusion a partir de ruido gaussiano.
+- No soporta generacion de texto, codigo ni matematicas.
 - No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues reales (la etiqueta `en` es heredada del dataset, no del modelo).
-- No dispone de modo thinking, vision, audio ni ninguna capacidad especial adicional.
+- No tiene capacidades multilingues (no es un modelo de lenguaje).
+- No dispone de modo thinking, vision ni audio.
+- Interfaz de demostracion disponible en un Hugging Face Space del autor.
 
 ## Casos de uso
-
-- Docencia y aprendizaje de modelos de difusion: el checkpoint y el codigo de muestreo permiten reproducir un pipeline DDPM completo condicionado por clase en un portatil, ideal para explicar el proceso de difusion paso a paso.
-- Generacion de datos sinteticos para aumento de dataset: se pueden muestrear imagenes de cada clase CIFAR-10 para aumentar conjuntos de entrenamiento de clasificadores de bajo coste, aunque la calidad a 32x32 es limitada.
-- Pruebas de robustez de clasificadores: generar ejemplos sinteticos por clase para evaluar como se comporta un clasificador de imagenes ante distribuciones ligeramente distintas a las reales.
-- Experimentos de evaluacion de modelos generativos: calcular metricas como FID o Inception Score sobre las muestras para comparar variantes del U-Net o del scheduler.
-- Demostraciones interactivas: la demo en Hugging Face Spaces permite mostrar a una audiencia como un modelo de difusion condicionado por clase transforma ruido en imagenes reconocibles.
-- Prototipado de pipelines de difusion: servir como base minima para experimentar con cambios en el scheduler, el numero de pasos o el guidance antes de escalar a modelos mayores.
+- Demostracion educativa de difusion: el modelo sirve para ilustrar en clase o en un blog como funciona un proceso de difusion condicionado por clase, cargando el state dictionary en la U-Net definida en el repositorio.
+- Generacion de datos sinteticos de baja resolucion para experimentos academicos: puede usarse para aumentar un conjunto CIFAR-10 con imagenes sinteticas de las diez clases y estudiar el efecto en clasificadores.
+- Pruebas de pipelines de generacion de imagenes: util para validar infraestructura de inferencia (carga de checkpoints, schedulers, guiado) antes de escalar a modelos de mayor resolucion.
+- Investigacion sobre sesgos y calidad en modelos de difusion a pequena escala: al ser un modelo pequeno y de dominio acotado, permite analizar modos de fallo y artefactos de forma controlada.
+- Integracion en el Hugging Face Space del autor: el modelo ya esta desplegado en un Space publico, por lo que puede usarse como ejemplo de despliegue de demos de generacion de imagenes.
+- Comparativas de metodos de difusion: como linea base para comparar schedulers, funciones de perdida o tecnicas de condicionamiento en un dataset estandar como CIFAR-10.
+- Prototipado de interfaces de generacion condicionada: el Space del autor muestra un ejemplo de UI con seleccion de clase y visualizacion de resultados, reutilizable como plantilla.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay metricas como FID, IS ni comparaciones cuantitativas en la model card ni en los resultados de busqueda proporcionados.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (0,3 GB) y la resolucion de 32x32, es probable que quepa en cualquier GPU consumer con 4-8 GB de VRAM, pero no se confirma en la informacion.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 en adelante, RTX 3060, RTX 4090) deberia ser suficiente; tambien CPU para muestreo lento.
-- Cabe en GPU consumer: si, previsiblemente en la mayoria; no confirmado explicitamente.
-- Opciones de despliegue: PyTorch nativo cargando el state dict en `ClassConditionedUnet`; la demo oficial usa un Hugging Face Space. No consta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de imagen).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el tamano del repo es de 0.3 GB, lo que sugiere que el checkpoint cabe holgadamente en GPUs de consumo, aunque no se confirma el numero de parametros.
+- GPU recomendadas: no disponible. Por el tamano del checkpoint, es probable que funcione en cualquier GPU consumer con al menos unos pocos GB de VRAM, pero no hay datos oficiales.
+- Cabe en consumer GPU: probablemente si, dado el tamano del repo (0.3 GB), pero no confirmado por el autor.
+- Opciones de despliegue: carga manual del state dictionary en PyTorch (`ClassConditionedUnet`), segun indica la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
+No se dispone de datos de rendimiento ni de especificaciones detalladas de este modelo que permitan una comparativa cuantitativa rigurosa. Como referencia cualitativa de la misma categoria (difusion condicionada por clase sobre CIFAR-10):
 
-| Modelo | Parametros | Resolucion | Dataset | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CIFAR-10 Class-Conditioned Diffusion (cameron-d) | no disponible | 32x32 | CIFAR-10 | no disponible | Hugging Face + GitHub |
-| DDPM original (Ho et al., 2020) | ~36M (U-Net) | 32x32 | CIFAR-10 | codigo MIT, pesos no oficiales | paper + repos de terceros |
-| EDM (Karras et al., 2022) | ~55M (U-Net) | 32x32 | CIFAR-10 | codigo disponible | repo NVIDIA |
-| StyleGAN2-ADA (CIFAR-10) | ~ varios M | 32x32 | CIFAR-10 | codigo NVIDIA | repo NVIDIA |
+| Modelo | Parametros | Resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CIFAR-10_Diffusion_Model (cameron-d) | no disponible | 32x32 | no disponible | Hugging Face + GitHub + Space |
+| Modelos de difusion CIFAR-10 de referencia (p. ej. implementaciones DDPM publicas) | variable | 32x32 | variable | Repositorios academicos |
 
-La comparativa se ofrece como referencia de categoria; no se dispone de datos de rendimiento del modelo de cameron-d para comparar metricas como FID.
+No se han encontrado en la informacion proporcionada modelos comparables concretos con datos verificables.
 
 ## Limitaciones y advertencias
-
-- Resolucion muy baja (32x32): las imagenes generadas son de calidad limitada y no aptas para produccion realista.
-- Entrenado exclusivamente sobre CIFAR-10: no generaliza a otras clases, dominios ni resoluciones.
-- Sin licencia declarada: no se puede asumir uso comercial; conviene contactar con el autor antes de cualquier uso fuera de investigacion.
-- No es un modelo de lenguaje: no procesa texto, no responde preguntas y no soporta prompts en lenguaje natural.
-- Riesgo de sobreajuste al dataset de entrenamiento y de reproduccion de sesgos presentes en CIFAR-10 (clases desbalanceadas en la practica, estereotipos visuales).
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (FID, IS) en la informacion disponible.
-- Model card escueta: faltan detalles de entrenamiento, scheduler y configuracion, lo que dificulta la reproducibilidad.
-- El resultado de busqueda web proporcionado no guarda relacion con el modelo (hace referencia a un participante de un programa de television) y se descarta.
+- Resolucion muy baja (32x32): las imagenes generadas son de calidad limitada y no aptas para aplicaciones visuales reales.
+- Dominio acotado: solo genera las diez clases de CIFAR-10; no generaliza a otras categorias.
+- Licencia no especificada: no se conoce si se permite uso comercial; debe contactarse con el autor antes de cualquier uso fuera de ambito academico.
+- Checkpoint sin arquitectura: requiere el codigo del repositorio GitHub para cargar los pesos; no es un modelo autocontenido en formato estandar (safetensors, GGUF).
+- Proyecto academico: entrenado como trabajo de curso, sin documentacion exhaustiva de hiperparametros ni evaluacion cuantitativa publicada.
+- Sin datos de sesgos: no hay informacion sobre sesgos en las imagenes generadas.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero si en cuanto a artefactos y muestras irreales en la generacion.
+- No hay informacion sobre el proceso de entrenamiento (dataset splits, aumentos, semillas), lo que dificulta la reproducibilidad.
+- El resultado de busqueda web proporcionado no guarda relacion con el modelo (se refiere a un participante de un programa de television) y no aporta informacion tecnica relevante.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/cameron-d/CIFAR-10_Diffusion_Model
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/cameron-d/CIFAR-10_Diffusion_Model_Space
 - Repositorio GitHub: https://github.com/CameronDetig/CIFAR-10_Image_Diffusion_Model
+- Hugging Face Space: https://huggingface.co/spaces/cameron-d/CIFAR-10_Diffusion_Model_Space
 - Dataset CIFAR-10: https://huggingface.co/datasets/uoft-cs/cifar10

@@ -2,47 +2,48 @@
 
 ## Resumen
 
-Azoelka-AI-4B-AzoProc es un modelo de lenguaje de 4,06 mil millones de parametros publicado por el usuario Daetsmar en Hugging Face, derivado de la familia Qwen3 y ajustado mediante las herramientas de Unsloth. Segun la model card, se trata de un modelo conversacional orientado a ruso e ingles, con un system prompt por defecto que define la identidad "Azoelka AI" y una regla de seguridad explicita sobre no formular chistes sobre madres o progenitores. La licencia declarada es Apache 2.0.
+Azoelka AI 4B AzoProc es un modelo de lenguaje conversacional bilingue (ruso e ingles) de 4.055.498.240 parametros (~4,06B) publicado por el usuario Daetsmar en Hugging Face. Se trata de un fine-tuning mediante QLoRA (rank 16) de la familia Qwen, segun los tags del repositorio y la propia model card, entrenado con Unsloth sobre una NVIDIA Tesla T4. El modelo se distribuye fusionado (sin adaptador LoRA separado) y con licencia Apache 2.0.
 
-El modelo se presenta como un fine-tuning sobre una base denominada "AzoProc", de la que la informacion disponible no detalla origen, datos ni proceso de entrenamiento. La relevancia practica es limitada: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, el tamano del repo aparece como 0.0 GB y no se publican benchmarks, configuracion de contexto ni especificaciones de cuantizacion. Se trata, por tanto, de una publicacion experimental o de nicho, no de un modelo con validacion publica.
+Su relevancia es limitada pero concreta: es un ejemplo de fine-tuning ligero y de bajo coste (una sola T4) orientado a un asistente conversacional bilingue ru/en con reglas de comportamiento especificas ("reglas AzoProc"), que incluyen un estilo amistoso y una prohibicion explicita de chistes sobre madres y padres. El contexto no esta declarado en la informacion disponible, aunque al derivar de Qwen es previsible que herede una ventana amplia; no obstante, no se confirma en los datos proporcionados.
+
+El modelo tiene 369 descargas y 0 likes en el momento de la consulta, lo que indica un uso muy incipiente y poca validacion comunitaria. No se han publicado benchmarks ni evaluaciones cuantitativas en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Qwen3 (heredada de la base); detalles internos no disponibles |
-| Parametros totales | 4,06 B (segun la model card) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo solo declara safetensors; no se publican GGUF ni cuantizaciones) |
+| Arquitectura | Transformer decoder-only de la familia Qwen (fine-tuning QLoRA sobre base Qwen; version concreta no disponible) |
+| Parametros totales | 4.055.498.240 (~4,06B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (disponible en el repo); cuantizaciones concretas no disponibles |
 | Idiomas soportados | Ruso (ru) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo esta construido sobre Qwen3 y que se ha trabajado con Unsloth, lo que sugiere un ajuste fino eficiente en memoria (tipicamente LoRA o QLoRA) sobre una base Qwen3 de ~4B. No se especifica si el resultado final es un merge completo de pesos o un adaptador, aunque la presencia de safetensors y la ausencia de menciones a LoRA apuntan a un modelo completo. No hay informacion sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF, DPO o cualquier otra etapa de alineamiento.
+El modelo parte de una base de la familia Qwen (tags `qwen3`) y se ha adaptado mediante QLoRA con rango 16, usando la libreria Unsloth y una GPU NVIDIA Tesla T4. El adaptador LoRA contaba con 33.030.144 parametros entrenables, que posteriormente se fusionaron en los pesos finales, de modo que el repositorio contiene un modelo completo y no requiere cargar adaptadores adicionales. La loss final de entrenamiento se situa en el rango aproximado de 0,66 a 0,70, segun la model card.
 
-La unica innovacion tecnica documentada es de caracter conductual: un system prompt por defecto que instruye al modelo a recordar el nombre del interlocutor y el contexto de la conversacion, y a rechazar peticiones de chistes sobre madres con una frase fija. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
+No se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifica la version exacta de Qwen utilizada como base ni la longitud de contexto nativa. La model card advierte que el modelo puede referirse a si mismo como "Qwen" si no se le proporciona instruccion, lo que es coherente con un fine-tuning relativamente ligero sobre la base original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ruso e ingles, segun los idiomas declarados.
-- Seguimiento de un system prompt fijo que define identidad y reglas de rechazo.
-- Memoria conversacional a corto plazo dentro de la ventana de contexto (longitud no especificada).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta vision, audio ni modo de razonamiento extendido.
-- Capacidades de codigo y matematicas no verificadas por el autor.
+- Generacion de texto conversacional en ruso e ingles, con comprension declarada de jerga y transliteracion (translit).
+- Retencion de contexto conversacional: la model card afirma que recuerda el nombre del interlocutor y el hilo del dialogo.
+- Estilo de respuesta amistoso y reglas de comportamiento integradas ("reglas AzoProc"), con rechazo explicito de chistes sobre madres y padres.
+- Formato de chat compatible con `apply_chat_template` de `transformers`.
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en ruso: el modelo puede usarse como base para un chatbot de proposito general en ruso, aprovechando el system prompt incluido para fijar personalidad y reglas de rechazo.
-- Experimentacion academica con fine-tuning: al estar bajo Apache 2.0 y en safetensors, sirve como punto de partida para probar tecnicas de ajuste con Unsloth sobre una base Qwen3 de ~4B.
-- Evaluacion de filtros de contenido: el mecanismo de rechazo por prompt permite estudiar como un modelo pequeno obedece reglas negativas explicitas en el system prompt.
-- Chatbots bilingues ru-en de bajo coste: su tamano de 4B permite desplegarlo en una unica GPU de consumo para tareas de conversacion ligera.
-- Generacion de respuestas en entornos educativos o de demostracion donde se requiere una personalidad fija y un comportamiento predecible ante temas sensibles.
-- Base para investigacion sobre alineamiento conductual mediante prompts: permite comparar el efecto de distintas instrucciones de sistema sin reentrenar.
+- Asistente conversacional bilingue ru/en de bajo coste: el modelo puede desplegarse en una GPU consumer o incluso en CPU con GGUF para mantener conversaciones multi-turno en ruso e ingles, aprovechando su tamano de 4B y su licencia Apache 2.0.
+- Prototipado rapido de chatbots con reglas de moderacion: las reglas AzoProc integradas (prohibicion de chistes sobre padres) sirven como ejemplo de como inyectar politicas de contenido mediante fine-tuning en lugar de solo con system prompt.
+- Educacion y demostracion de QLoRA: el modelo es un caso practico de fine-tuning con Unsloth en una T4, util como referencia para talleres o tutoriales de ajuste de modelos Qwen.
+- Despliegue local con Ollama o LM Studio: al ofrecer GGUF, puede ejecutarse en portatiles o estaciones sin GPU dedicada para tareas de chat y generacion de texto en ruso.
+- Generacion de texto creativo y conversacional en ruso: util para borradores, respuestas informales o generacion de dialogos en aplicaciones donde el ruso es el idioma principal.
+- Base para nuevos fine-tunings: al estar fusionado y con licencia permisiva, puede servir como punto de partida para adaptaciones especificas de dominio en ruso o ingles.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 8-9 GB para 4,06B de parametros, mas overhead de activaciones y KV cache.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 4-5 GB; en 4 bits, en torno a 2,5-3 GB (estimaciones teoricas, no publicadas por el autor).
-- GPU recomendadas para FP16: NVIDIA A100, H100, L40S o RTX 4090 (24 GB).
-- Cabe en GPU de consumo: si, en tarjetas de 8-12 GB con cuantizacion de 8 o 4 bits; en FP16 requiere al menos 12 GB.
-- Opciones de despliegue: transformers (documentado en la model card); vLLM, llama.cpp, Ollama y TGI son compatibles en teoria con modelos Qwen3 en safetensors, pero no estan documentados por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 8-9 GB para los 4,06B parametros, mas overhead de activaciones y cache KV.
+- VRAM estimada con cuantizacion GGUF Q4: del orden de 2,5-3,5 GB, apta para GPUs consumer de 6-8 GB.
+- GPU recomendadas: NVIDIA Tesla T4 (la usada en entrenamiento), RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para mayor throughput.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores con cuantizacion; en fp16 requiere al menos 10-12 GB para margen comodo.
+- Opciones de despliegue: `transformers` con `device_map="auto"`, Ollama (`ollama run hf.co/Daetsmar/Azoelka-AI-4B-AzoProc`), LM Studio con GGUF, y potencialmente vLLM o TGI si se confirma compatibilidad con la arquitectura Qwen subyacente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Azoelka-AI-4B-AzoProc | 4,06 B | No disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3-4B (base) | ~4 B | No disponible en esta ficha | Apache 2.0 | Ampliamente disponible y validado |
-| Gemma 2 2B | ~2,6 B | 8K | Gemma Terms | Ampliamente disponible |
-| Llama 3.2 3B | ~3,2 B | 128K | Llama 3.2 Community License | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
+|---|---|---|---|---|---|
+| Azoelka AI 4B AzoProc | ~4,06B | no disponible | Apache 2.0 | ru, en | Hugging Face (safetensors, GGUF) |
+| Qwen2.5-3B / Qwen3-4B (base) | ~3-4B | no disponible en esta ficha | Apache 2.0 (segun version) | multilingue | Hugging Face |
+| Gemma 2 2B | ~2,6B | no disponible en esta ficha | Gemma Terms | multilingue | Hugging Face |
+| Llama 3.2 3B | ~3,2B | no disponible en esta ficha | Llama 3.2 Community License | multilingue | Hugging Face |
 
-El modelo se posiciona en la misma categoria que Qwen3-4B, del que deriva, pero carece de benchmarks publicados, documentacion de contexto y validacion de la comunidad, por lo que no es comparable en madurez con las alternativas citadas.
+La comparativa se limita a modelos de tamano similar de la familia Qwen, Gemma y Llama; no se dispone de datos de rendimiento del modelo Azoelka para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publica de calidad en tareas estandar.
-- Repositorio sin traccion: 0 descargas y 0 likes, lo que impide verificar que los pesos sean funcionales o esten completos (el tamano del repo figura como 0.0 GB).
-- Contexto desconocido: no se especifica la longitud de ventana, lo que dificulta planificar despliegues.
-- Solo ruso e ingles: no hay soporte declarado para castellano ni otros idiomas.
-- Riesgo de alucinacion no evaluado; el modelo hereda los sesgos de la base Qwen3 y del dataset de ajuste, no documentado.
-- La regla de rechazo sobre chistes de madres es una restriccion conductual impuesta por prompt, no un filtro externo; puede eludirse con jailbreaks.
-- Licencia Apache 2.0 permite uso comercial, pero el origen y la trazabilidad de los datos de ajuste no estan documentados, lo que supone un riesgo legal en produccion.
-- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ), por lo que el despliegue en llama.cpp u Ollama requeriria conversiones propias.
+- No se han publicado benchmarks, por lo que el rendimiento real frente a la base Qwen es desconocido.
+- La model card advierte que el modelo puede identificarse como "Qwen" si no se le da instruccion, lo que indica un alineamiento debil de identidad.
+- El fine-tuning se realizo con QLoRA rank 16 en una T4, lo que sugiere un ajuste ligero y posible olvido catastrofico de capacidades de la base.
+- La longitud de contexto no esta documentada; no debe asumirse la de Qwen sin verificacion.
+- El soporte multilingue se limita a ruso e ingles; otros idiomas pueden degradarse.
+- Riesgo de alucinacion no evaluado; como todo modelo de 4B, es previsible en tareas factuales.
+- Las reglas AzoProc estan integradas en el modelo y en el system prompt por defecto; su robustez frente a jailbreaks no esta verificada.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y las condiciones de la base Qwen subyacente.
+- Repositorio con muy poca traccion (369 descargas, 0 likes) y sin validacion de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Daetsmar/Azoelka-AI-4B-AzoProc
+- Perfil del autor: https://huggingface.co/Daetsmar
+- Unsloth (framework de entrenamiento citado): https://github.com/unslothai/unsloth
+- Qwen (familia base citada): https://huggingface.co/Qwen

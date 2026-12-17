@@ -5,7 +5,7 @@
   "author": "qualcomm",
   "url": "https://huggingface.co/qualcomm/EfficientFormer",
   "created_at": "2025-08-29T21:48:16.000Z",
-  "updated_at": "2026-12-02T00:27:50.000Z",
+  "updated_at": "2026-12-16T00:51:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 32,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,24 +46,24 @@
       "snippet": "Learn how Qualcomm transforms industries with leading edge AI, high-performance, low-power computing and unrivaled connectivity."
     },
     {
-      "title": "Qualcomm — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Qualcomm",
-      "snippet": "Qualcomm est une entreprise américaine active dans le domaine de la technologie mobile. Elle est spécialisée dans la conception …Read more"
-    },
-    {
       "title": "Qualcomm - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Qualcomm",
-      "snippet": "Qualcomm ... Qualcomm Incorporated (/ ˈkwɒlkɒm /) [2] is an American multinational technology corporation headquartered in San …Read more"
+      "snippet": "Qualcomm Incorporated (/ ˈkwɒlkɒm /) [2] is an American multinational technology corporation headquartered in San Diego, …"
     },
     {
-      "title": "All Products and Platforms | Chipsets and SoCs | Qualcomm",
-      "url": "https://www.qualcomm.com/products",
-      "snippet": "Qualcomm is enabling a world where everyone and everything can be intelligently connected. As the world’s leading wireless …Read more"
+      "title": "Qualcomm — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Qualcomm",
+      "snippet": "Qualcomm est une entreprise américaine active dans le domaine de la technologie mobile. Elle est spécialisée dans la conception et …"
     },
     {
-      "title": "QUALCOMM Cours Action QCOM, Cotation Bourse NASDAQ",
-      "url": "https://www.boursorama.com/cours/QCOM/",
-      "snippet": "Le cours de l'action QUALCOMM QCOM sur Boursorama : historique de la cotation sur NASDAQ, graphique, actualités, consensus …Read more"
+      "title": "fr - Qualcomm",
+      "url": "https://www.qualcomm.com/fr",
+      "snippet": "This Page Redirects to Quick links"
+    },
+    {
+      "title": "Qualcomm® Software Center",
+      "url": "https://softwarecenter.qualcomm.com/",
+      "snippet": "Qualcomm Technologies, Inc., a wholly-owned subsidiary of Qualcomm Incorporated, operates, along with its subsidiaries, …"
     }
   ]
 }

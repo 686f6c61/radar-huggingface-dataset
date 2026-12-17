@@ -2,109 +2,97 @@
 
 ## Resumen
 
-GLM-5.3-Abliterated-FLARE es un runtime core empaquetado por el usuario ebfio para servir el modelo GLM-5.3-Abliterated (una variante "abliterated" del GLM-5.3 de zai-org) sobre una unica GPU NVIDIA GB300 Blackwell Ultra. No se trata de un modelo en formato convencional de pesos, sino de un paquete que combina pesos cuantizados en ModelOpt NVFP4, kernels CUDA compilados para arquitectura SM103 y grafos de ejecucion CUDA capturados, todo ello bajo el runtime propietario Flare de NVIDIA (hyperflare-inference). El modelo subyacente es un transformer MoE de 753B parametros con 78 capas, 256 expertos enrutados, atencion MLA pura y un indexador compartido DSA (DeepSeek Sparse Attention), con una ventana de contexto nativa de 202.752 tokens.
+GLM-5.3-Abliterated-FLARE es un runtime core preparado para inferencia de un modelo de lenguaje de 753B parámetros derivado de GLM-5.3, en su variante "abliterated" (con las direcciones de rechazo suprimidas del modelo base) y cuantizado a ModelOpt NVFP4. Lo publica el usuario ebfio en Hugging Face bajo licencia MIT, y su propósito no es ser un modelo entrenable o convertible, sino un paquete listo para ejecutar el modelo completo en una única GPU NVIDIA GB300 Blackwell Ultra (SM103, 250,7 GiB de HBM3e) junto a la memoria Grace LPDDR5X (496 GiB) conectada por NVLink-C2C.
 
-La relevancia de este paquete radica en que permite ejecutar el modelo completo de 753B en una sola GPU GB300 (250,7 GiB de HBM3e) apoyandose en la memoria Grace LPDDR5X (496 GiB) mediante NVLink-C2C, sin necesidad de una GPU auxiliar RTX PRO 6000 ni de particionado tensor (TP1). Incorpora decodificacion especulativa por difusion de bloques DFlash2 con k=7 y un esquema de cache de expertos en Grace que promueve expertos calientes a HBM de forma dinamica.
+El modelo subyacente usa la arquitectura `GlmMoeDsaForCausalLM`: 78 capas, 256 expertos enrutados, atención MLA pura con un indexador DSA compartido y una ventana de contexto nativa de 202.752 tokens. El runtime incorpora decodificación especulativa por difusión de bloques DFlash2 (k = 7) y compresión de KV en CPU sin pérdidas mediante Selene ZKV1 (212 campos), lo que permite mantener una caché KV activa de 543.424 tokens en HBM (27,8 GiB) y hasta 120 GiB de caché de prefijos en DRAM local de Grace.
 
-El paquete esta publicado bajo licencia MIT y el modelo base GLM-5.3 tambien es MIT. El repositorio ocupa 483,6 GB e incluye la rama `main` (tarjeta indice, binario `flare` para aarch64, receta Parallax y fichero de publisher) y la rama `gb300` con el runtime core de aproximadamente 450 GiB. Advertencia importante: Transformers, vLLM, SGLang y llama.cpp no pueden cargar estos ficheros; para pesos NVFP4 en safetensors convencionales debe usarse el repositorio base ebfio/GLM-5.3-Abliterated-NVFP4.
+Su relevancia actual es de nicho: es un artefacto experimental de muy alta gama orientado a hardware específico (GB300 con `aarch64`), con 0 descargas y 0 likes en el momento de la consulta, y con un formato propietario que no cargan las herramientas estándar (Transformers, vLLM, SGLang, llama.cpp). Para pesos NVFP4 convencionales, el autor remite al repositorio `ebfio/GLM-5.3-Abliterated-NVFP4`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (GlmMoeDsaForCausalLM), 78 capas, MLA pura + shared-indexer DSA, 256 expertos enrutados |
+| Arquitectura | Transformer MoE (`GlmMoeDsaForCausalLM`), 78 capas, 256 expertos enrutados, MLA pura + indexador DSA compartido |
 | Parametros totales | 753B |
 | Parametros activos | no disponible |
-| Longitud de contexto | 202.752 tokens nativos |
-| Tipos de cuantizacion | NVFP4 (ModelOpt), W4A4 en MegaMoE |
+| Longitud de contexto | 202.752 tokens nativos; caché KV activa en HBM de 543.424 tokens |
+| Tipos de cuantizacion | ModelOpt NVFP4 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Runtime core Flare (pesos NVFP4 + kernels CUDA SM103 + grafos CUDA capturados); no compatible con safetensors/GGUF estandar |
+| Formato de pesos | Paquete runtime Flare propietario (pesos preparados + kernels CUDA compilados + grafos de ejecución capturados); no compatible con safetensors estándar, GGUF, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos con 78 capas y 256 expertos enrutados, que combina atencion MLA (Multi-head Latent Attention) pura con un indexador compartido DSA (DeepSeek Sparse Attention) para reducir el coste de atencion en contextos largos. El paquete Flare anade una capa de ejecucion especifica para SM103: un kernel MegaMoE NVFP4 fusionado con `tcgen05` (W4A4) que opera sobre pesos en HBM y en Grace via C2C, un mover TinyLFU de 8 SM sin limite que promueve expertos calientes desde Grace LPDDR5X a 32 slots movibles mas 1 de repuesto en HBM, y un stager de prefill TMA selectivo de 1 buffer con `prefill_chunk = 4096` que solapa la carga de expertos frios con la atencion MLA.
+El modelo base es un transformer de mezcla de expertos (MoE) con 78 capas y 256 expertos enrutados por capa, que combina atención multi-cabeza latente (MLA) pura con un indexador DSA compartido. El runtime Flare añade una capa de ejecución con reparto de expertos entre HBM y Grace LPDDR5X: la configuración v2.1 `128/0/128` fija 96 expertos anclados, 32 móviles y 1 de reserva (129 slots en HBM) respaldados por 160 filas dispersas preformateadas en Grace, con una política TinyLFU sin límite (`max_score_multiplier = 0`) y TMA 1D directo. Esto libera 14,17 GiB de HBM respecto a la configuración anterior `138/0/118` (233,60 → 219,43 GiB de asignación fija en GPU) y duplica la caché KV activa en HBM de 258.944 a 543.424 tokens.
 
-La decodificacion especulativa usa DFlash2 con k=7 (difusion de bloques paralela, `M <= 16` empaquetado), con un drafter GQA split-K y un anillo KV FP8 circular en Triton, mas un `lm_head` compartido con MXFP8 online. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en el modelo base GLM-5.3. La variante "abliterated" implica una modificacion de los pesos orientada a eliminar rechazos, pero no se detalla el procedimiento en la informacion disponible.
+Sobre la ejecución se aplican dos innovaciones principales: decodificación especulativa DFlash2 por difusión de bloques con `k = 7` y un presupuesto de verificación limitado a 3 borradores por ronda (`--mtp-max-verification-token-budget 4`), que reduce un 25,7% los fallos de MoE por C2C hacia Grace y un 19,1% la latencia por paso en GPU; y compresión sin pérdidas de la caché KV en CPU mediante Selene ZKV1 (212 campos, ratio 1,26–1,33×, 0 errores CRC, 0 bytes de VRAM adicional) sobre 120 GiB de DRAM local (34.155 slots), con persistencia opcional en DRAM/NVMe entre reinicios. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; el detalle del proceso de "abliteration" tampoco se documenta.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredados del modelo base GLM-5.3.
-- Procesamiento de contextos muy largos: hasta 202.752 tokens nativos, con cache de prefijo en Grace de 180,5 GiB (51.377 slots, aproximadamente 3,29M tokens).
-- Decodificacion especulativa DFlash2 con k=7 para acelerar la generacion.
-- Servicio concurrente: agregado de 83,77 tok/s en C4 (cuatro peticiones concurrentes) en GPU.
-- Modo "abliterated": pesos modificados para reducir respuestas de rechazo (comportamiento no documentado en detalle).
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Vision o audio: no disponible.
+- Generación de texto en modo `text-generation` como tarea principal declarada.
+- Razonamiento y generación de código de forma implícita por el modelo base GLM-5.3, aunque no se documentan evaluaciones específicas.
+- Decodificación especulativa DFlash2 con presupuesto de verificación configurable.
+- Caché de prefijos en DRAM de Grace (120 GiB, 34.155 slots) con compresión ZKV1 sin pérdidas y persistencia opcional entre reinicios.
+- Ejecución de un modelo de 753B en una única GPU GB300 con TP1, sin tarjeta RTX PRO 6000 acompañante.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia de un modelo de 753B en una sola GPU: el paquete permite desplegar el modelo completo en una GB300 sin TP ni GPU auxiliar, adecuado para laboratorios con un unico nodo DGX Station GB300.
-- Procesamiento de documentos extensos: con 202.752 tokens de contexto y una cache de prefijo de 180,5 GiB en Grace, se pueden analizar contratos, informes o bases de codigo completas en una sola pasada sin truncar.
-- Atencion al cliente multi-turno: la cache de prefijo persistente en Grace (51.377 slots) permite mantener conversaciones largas y reutilizar contexto entre sesiones, reduciendo el coste de reprocesamiento.
-- Generacion de codigo asistida: hereda las capacidades de codigo del modelo base GLM-5.3, aunque la integracion en pipelines CI/CD no esta documentada en este paquete.
-- Investigacion sobre decodificacion especulativa: el runtime incluye DFlash2 con k=7 y parametros ajustables (`--mtp-draft-tokens`, `--mtp-adaptive-verification-alpha`), util para estudiar tecnicas de aceleracion en produccion.
-- Evaluacion de estrategias de offload a memoria Grace: el mover TinyLFU y el stager TMA permiten medir el impacto de la jerarquia HBM/LPDDR5X en cargas de trabajo MoE reales.
-- Despliegue en entornos con restricciones de energia: al no requerir GPU auxiliar, evita el throttling de `vsloshd` en DGX Station y mantiene el limite de 1.300 W de la GB300.
+- Investigación de inferencia de muy largo contexto: el runtime permite mantener 543.424 tokens de caché KV activa en HBM, más de 2,6 contextos completos de 202K simultáneamente, lo que sirve para estudiar atención sobre documentos extensos en una sola GPU.
+- Evaluación de decodificación especulativa: el ajuste del presupuesto de verificación de DFlash2 permite medir el compromiso entre tasa de aceptación de borradores y latencia por paso en un entorno controlado.
+- Experimentación con reparto de expertos HBM/Grace: la configuración `128/0/128` con TinyLFU sin límite sirve para caracterizar políticas de caché de expertos en arquitecturas con memoria heterogénea.
+- Estudio de compresión de KV en CPU: Selene ZKV1 permite analizar ratios de compresión sin pérdidas (1,26–1,33×) y persistencia de prefijos entre reinicios (20.497/20.497 tokens restaurados en 2,22 s).
+- Investigación sobre modelos "abliterated": permite comparar el comportamiento del modelo con las direcciones de rechazo suprimidas frente al modelo base, en entornos de laboratorio.
+- Benchmarking de hardware Blackwell Ultra: el paquete sirve para medir rendimiento de decodificación (56,32 ± 2,94 tok/s en codificación corta, 65,11 ± 3,50 tok/s a ~16K de contexto) sobre GB300 con `aarch64`.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones del runtime, no benchmarks academicos estandar (MMLU, HumanEval, GSM8K no publicados).
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos numéricos son de rendimiento de inferencia del runtime:
 
 | Metrica | Valor |
 |---|---|
-| Decodificacion limpia C1 (T=1.0, n=5) | 57,48 tok/s mediana (46,76 ms/step, 42,92% de aceptacion de draft) |
-| Decodificacion concurrente C4 (agregado GPU) | 83,77 tok/s (54,37% de aceptacion) |
-| Prefill (cache-busted) | 5,52K tok/s a 15,2K de contexto; 5,51K tok/s a 57,5K |
-| Ancho de banda NVLink-C2C (M=16) | 373,8 GB/s |
-| Tasa de acierto en HBM (mover TinyLFU) | 79,11% en C1; 75,59% en C4 |
-| Arranque en frio | 50 s |
-| KV cache activa en HBM | 377.216 tokens (19,4 GiB) |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Decode C=1 `128/0/128` (b=4, n=3, 512 tok) | 56,32 ± 2,94 tok/s |
+| Decode `k=7` (n=3, 256 tok) | 53,64 ± 5,73 tok/s |
+| Contexto ~16K (b=4, n=2) | 65,11 ± 3,50 tok/s |
+| Decode full-arm antes del ajuste | 54,48 → 58,21 tok/s (+6,85%) |
+| Latencia por ronda GPU | 56,47 → 45,70 ms (-19,1%) |
+| Fallos MoE por C2C | 614.774 → 456.868 (-25,7%) |
+| Arranque en frío | 35 s (19,7 s de carga en NVMe RAID-0) |
 
 ## Requisitos de hardware
 
-- GPU objetivo: una NVIDIA GB300 Blackwell Ultra (SM103) con 250,7 GiB de HBM3e, mas CPU Grace con 496 GiB de LPDDR5X conectada por NVLink-C2C. Arquitectura aarch64.
-- No cabe en GPU de consumo (RTX 4090, etc.); el paquete requiere hardware Blackwell Ultra de centro de datos.
-- Tamano del paquete: aproximadamente 450 GiB para la rama `gb300`; el repositorio completo ocupa 483,6 GB.
-- Despliegue: exclusivamente mediante el binario `flare` (aarch64) incluido en `bin/linux-aarch64/`, con el runtime core descargado de la revision `gb300`. No compatible con vLLM, SGLang, llama.cpp, Ollama ni Transformers.
-- Configuracion de servicio: `flare run <dir> --gpus 0 --host 0.0.0.0 --port 8001 --served-model-name GLM-5.3-Abliterated --mtp-draft-tokens 7 --mtp-adaptive-verification-alpha 0.5`.
-- Latencia y throughput medidos: 46,76 ms por paso en C1, 57,48 tok/s en C1 y 83,77 tok/s agregados en C4.
-- Arranque en frio de 50 s.
+- GPU objetivo: una NVIDIA GB300 Blackwell Ultra (SM103) con 250,7 GiB de HBM3e, más CPU Grace con 496 GiB de LPDDR5X (`aarch64`) conectada por NVLink-C2C.
+- No cabe en GPUs de consumo (RTX 4090, etc.) ni en A100/H100: el modelo tiene 753B parámetros y el paquete ocupa ~451 GiB en 84 ficheros (máximo 6,37 GB por fichero).
+- Reparto de memoria: 219,43 GiB de asignación fija en GPU, 27,8 GiB de caché KV activa en HBM, 120 GiB de DRAM local de Grace para caché de prefijos.
+- Consumo: hasta 1.600 W en el módulo GB110 sin tarjeta RTX acompañante; 1.250–1.400 W con tarjeta RTX instalada y limitada mediante `opensloshd`.
+- Despliegue: exclusivamente mediante el binario `flare` incluido en `bin/linux-aarch64/` (compilado desde `be4092d7 + PR #710 + zero_kv_pages + tagged_json_resilience`). No es compatible con vLLM, SGLang, llama.cpp, Ollama ni TGI.
+- Throughput y latencia: según la tabla de benchmarks anterior; el arranque en frío es de 35 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-Abliterated-FLARE (este) | 753B MoE | 202.752 | Runtime core Flare (NVFP4) | MIT | Solo GB300 SM103 |
-| ebfio/GLM-5.3-Abliterated-NVFP4 | 753B MoE | 202.752 | Safetensors NVFP4 (ModelOpt) | MIT | Estandar, cargable en vLLM/SGLang |
-| zai-org/GLM-5.3 (base) | 753B MoE | 202.752 | Pesos originales | MIT | Estandar |
-| GLM-5.3-DFlash2 (incoai) | no disponible (drafter) | no disponible | Pesos del drafter | no disponible | Estandar |
+| GLM-5.3-Abliterated-FLARE (este) | 753B (MoE, 256 expertos) | 202.752 nativos; 543.424 KV en HBM | Runtime Flare propietario, solo GB300 `aarch64` | MIT | 0 descargas, 0 likes |
+| ebfio/GLM-5.3-Abliterated-NVFP4 | 753B (mismo modelo base) | no disponible | Safetensors ModelOpt NVFP4 estándar | MIT | Repositorio del autor |
+| GLM-5.3 original | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría (MoE de ~750B con contexto de 200K) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete solo funciona en una GB300 (SM103) con CPU Grace aarch64; no es portable a otras GPU ni a x86.
-- Transformers, vLLM, SGLang y llama.cpp no pueden cargar estos ficheros; para esos entornos debe usarse el repositorio NVFP4 en safetensors.
-- La variante "abliterated" modifica los pesos para reducir rechazos, lo que puede aumentar el riesgo de generar contenido inapropiado o danino; requiere filtros y politicas de uso en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de gran tamano; no se han publicado evaluaciones de fidelidad en la informacion disponible.
-- Idiomas soportados no documentados.
-- El modelo base GLM-5.3 y este paquete son MIT, lo que permite uso comercial, pero el runtime Flare y los kernels derivados de DeepGEMM tienen sus propias licencias (MIT) que deben respetarse.
-- El rendimiento medido depende de la configuracion exacta (UUID de la GB300, ausencia de GPU auxiliar, parametros de MTP); variaciones de hardware o firmware pueden alterar los resultados.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion de la comunidad; conviene verificar la firma del publisher (`publisher.json`) y los `SHA256SUMS` antes de desplegar.
-- El arranque en frio de 50 s y el tamano de 450 GiB implican requisitos de almacenamiento y tiempos de carga considerables.
+- El formato es propietario: Transformers, vLLM, SGLang y llama.cpp no pueden cargar estos ficheros; solo funciona con el binario `flare` incluido y sobre hardware GB300 `aarch64`.
+- Requiere hardware muy específico (GB300 Blackwell Ultra + Grace) y un paquete de ~451 GiB; no es desplegable en infraestructura convencional.
+- El modelo es "abliterated": se han suprimido las direcciones de rechazo, lo que previsiblemente reduce las salvaguardas del modelo base; no se documenta el alcance de este efecto ni sus riesgos.
+- No hay datos sobre sesgos, idiomas soportados, riesgo de alucinación ni evaluaciones de calidad; los únicos datos publicados son de rendimiento de inferencia.
+- La licencia MIT se declara en el repositorio, pero el modelo base GLM-5.3 y el proceso de abliteration no documentan sus términos en la información disponible; conviene verificar la licencia del modelo original antes de cualquier uso comercial.
+- El repositorio tiene 0 descargas y 0 likes, y el autor no es el desarrollador original de GLM-5.3; se trata de un artefacto experimental sin validación comunitaria.
+- Los pesos preparados incluyen kernels CUDA compilados y grafos de ejecución capturados específicos de SM103; no son portables a otras arquitecturas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ebfio/GLM-5.3-Abliterated-FLARE
-- Rama gb300 (runtime core): https://huggingface.co/ebfio/GLM-5.3-Abliterated-FLARE/tree/gb300
-- README de la rama gb300: https://huggingface.co/ebfio/GLM-5.3-Abliterated-FLARE/blob/gb300/README.md
+- Hugging Face: https://huggingface.co/ebfio/GLM-5.3-Abliterated-FLARE
+- Rama `gb300` del runtime: https://huggingface.co/ebfio/GLM-5.3-Abliterated-FLARE/tree/gb300
 - Modelo base NVFP4: https://huggingface.co/ebfio/GLM-5.3-Abliterated-NVFP4
-- Modelo original: https://huggingface.co/zai-org/GLM-5.3
-- Drafter DFlash2: https://huggingface.co/incoai/GLM-5.3-DFlash2
-- Runtime Flare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
-- Recetas Hyperflare: https://github.com/local-inference-lab/hyperflare-recipes
-- Laboratorio: https://huggingface.co/local-inference-lab
+- Motor Flare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
+- Herramienta `opensloshd`: https://github.com/ebfio/opensloshd

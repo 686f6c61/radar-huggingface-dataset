@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kraftorsai/kraftors_ocr",
+  "renamed_at": "2026-12-17T17:11:54.417Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,88 +2,87 @@
 
 ## Resumen
 
-ProcuraBERT es un modelo de clasificación de texto especializado en el dominio de compras y aprovisionamiento (procurement), desarrollado por openrisk. Se construye mediante fine-tuning del modelo encoder NeoBERT de chandar-lab, una arquitectura transformer moderna de tipo encoder-only orientada a representaciones de texto. El modelo cuenta con aproximadamente 245 millones de parámetros y se distribuye bajo licencia MIT, lo que facilita su uso comercial sin restricciones significativas.
+ProcuraBERT es un modelo encoder basado en NeoBERT, desarrollado por openrisk, especializado en el dominio de la contratacion publica (public procurement). Se obtiene mediante preentrenamiento continuado con modelado de lenguaje enmascarado (MLM) sobre datos del TED de la Union Europea (Tenders Electronic Daily), partiendo del modelo base chandar-lab/NeoBERT. Con 245 millones de parametros, es un encoder de tamano medio disenado para tareas de comprension y extraccion de informacion en documentos de licitaciones publicas.
 
-El modelo resuelve la tarea de clasificación de texto en inglés dentro del ámbito de procurement: categorización de documentos, asignación de códigos de compra, clasificación de proveedores o tipología de contratos, entre otras aplicaciones. Su relevancia radica en la especialización vertical: un encoder afinado sobre un corpus de dominio concreto supera habitualmente a modelos generalistas del mismo tamaño en tareas de clasificación específicas, con un coste de inferencia muy inferior al de un modelo generativo.
+El modelo resuelve la necesidad de representaciones especializadas en un dominio tecnico y juridicamente denso como es la contratacion publica, donde los modelos generalistas suelen rendir peor por la terminologia especifica (CPV codes, procedimientos, criterios de adjudicacion, plazos). Al estar adaptado al dominio, es util como base para clasificacion, extraccion de entidades, similitud semantica y otras tareas downstream sobre pliegos y anuncios de licitacion.
 
-La información pública disponible es muy limitada: la model card está marcada explícitamente como "TODO" y no se detallan datos de entrenamiento, métricas ni composición del corpus. Los datos aquí recogidos provienen de los metadatos del repositorio de Hugging Face y de las características conocidas del modelo base NeoBERT.
+Su relevancia actual radica en que ofrece una alternativa ligera y de licencia MIT para pipelines de procesamiento documental en el sector publico, sin requerir modelos de gran escala. La informacion disponible sobre el proceso de entrenamiento es limitada: solo se indica el uso de MLM sobre datos TED, sin detallar numero de tokens, composicion del dataset ni hiperparametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (NeoBERT, fine-tuning) |
+| Arquitectura | NeoBERT (encoder transformer) |
 | Parametros totales | 245.136.954 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; NeoBERT base soporta hasta 4096 tokens |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/bf16; cuantizable a int8/fp16 con herramientas estándar) |
-| Idiomas soportados | inglés (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-ProcuraBERT es un fine-tuning del encoder NeoBERT de chandar-lab. NeoBERT es una arquitectura transformer encoder-only moderna, diseñada como alternativa actualizada a BERT/RoBERTa, con normalización pre-LN, activación SwiGLU, RoPE (rotary positional embeddings) y atención con ventana de contexto ampliada (hasta 4096 tokens en su configuración base). Al ser un encoder bidireccional, es adecuado para tareas de comprensión y clasificación, no para generación autoregresiva.
+ProcuraBERT se basa en NeoBERT, un encoder transformer moderno desarrollado por chandar-lab. El modelo parte de los pesos de chandar-lab/NeoBERT y se somete a preentrenamiento continuado con modelado de lenguaje enmascarado (MLM) sobre datos del TED (Tenders Electronic Daily), el portal de contratacion publica de la Union Europea. El pipeline declarado es fill-mask, coherente con un encoder entrenado con MLM.
 
-No se dispone de información sobre el proceso de fine-tuning: ni el número de tokens de entrenamiento, ni la composición del corpus de procurement, ni si se aplicaron técnicas de aumento de datos o regularización específicas. La model card está marcada como "TODO", por lo que no hay detalles sobre hiperparámetros, épocas ni estrategia de validación. Tampoco se documenta si el modelo se entrenó con datos propietarios de openrisk o con corpus públicos.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, la longitud de contexto utilizada durante el preentrenamiento, ni si se aplicaron tecnicas adicionales como DPO o ajuste fino supervisado. Tampoco se documentan innovaciones tecnicas especificas mas alla de la adaptacion de dominio por preentrenamiento continuado. El modelo requiere codigo personalizado (custom_code) para su carga en transformers, lo que implica que no es un encoder estandar y depende del codigo de NeoBERT.
 
 ## Capacidades
 
-- Clasificación de texto en inglés especializada en el dominio de procurement (compras, proveedores, contratos, categorización de gasto).
-- Codificación de texto bidireccional: genera representaciones contextuales útiles para clasificación, extracción de características y similitud semántica.
-- Inferencia rápida y económica: al ser un encoder de 245M de parámetros, el coste por documento es muy inferior al de un LLM generativo.
-- Soporte de tool calling: no disponible (modelo encoder, no generativo).
+- Generacion de representaciones contextuales para texto en ingles mediante un encoder transformer.
+- Relleno de mascaras (fill-mask) como tarea de preentrenamiento y uso directo.
+- Extraccion de caracteristicas para tareas downstream de clasificacion, etiquetado de secuencias y similitud semantica.
+- Adaptacion al dominio de contratacion publica: terminologia de licitaciones, procedimientos y documentacion del TED.
+- Capacidad multilingue: no disponible (solo ingles declarado).
+- Soporte de tool calling / function calling: no disponible (no es un modelo generativo conversacional).
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés.
-- Capacidades especiales: no documentadas (sin modo thinking, visión ni audio).
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Clasificación de documentos de compra: asignar automáticamente categorías de gasto (UNSPSC, CPV u ontologías internas) a facturas, órdenes de compra y contratos. El modelo está afinado sobre vocabulario de dominio, lo que reduce errores frente a clasificadores genéricos.
-- Enrutamiento de solicitudes de proveedores: clasificar correos y formularios entrantes por tipo (incidencia, solicitud de cotización, reclamación) para dirigirlos al equipo adecuado en un flujo de atención a proveedores.
-- Detección de riesgo en contratos: clasificar cláusulas o documentos contractuales por nivel de riesgo o tipología, como paso previo a la revisión humana en un pipeline de compliance de compras.
-- Etiquetado de proveedores: categorizar descripciones de proveedores por sector, tamaño o criticidad para alimentar un sistema de gestión de proveedores (SRM).
-- Moderación y limpieza de datos maestros: detectar registros duplicados o mal clasificados en el maestro de artículos y proveedores mediante embeddings y clasificación.
-- Preprocesado en pipelines RAG: usar las representaciones del encoder para filtrar y clasificar fragmentos de documentos de procurement antes de indexarlos en un sistema de búsqueda aumentada.
-- Análisis de gasto: clasificar transacciones y líneas de factura para informes de spend analysis, con throughput alto gracias al reducido tamaño del modelo.
+- Clasificacion de anuncios de licitacion: usar las representaciones del encoder para clasificar pliegos por tipo de contrato, sector o procedimiento, aprovechando la adaptacion al dominio del TED para mejorar la precision frente a encoders generalistas.
+- Extraccion de entidades en pliegos: etiquetado de secuencias para identificar importes, plazos, organos de contratacion y criterios de adjudicacion en documentos de licitacion publica.
+- Busqueda semantica sobre bases de datos de contratos: generar embeddings de anuncios y pliegos para recuperacion por similitud semantica en portales de transparencia o sistemas de contratacion.
+- Deteccion de duplicados y agrupacion de licitaciones: comparar representaciones de anuncios para identificar contratos similares o repetidos en grandes volumenes de datos del TED.
+- Clasificacion de codigos CPV: asistir en la asignacion o validacion de codigos de vocabulario comun de contratos publicos a partir del texto del anuncio.
+- Analisis de riesgo en contratacion: alimentar modelos downstream que detecten patrones de riesgo o anomalias en procedimientos de contratacion publica, usando las representaciones del encoder como entrada.
+- Filtrado y enrutado documental: preprocesar y clasificar documentacion entrante en un organismo publico para dirigirla al departamento o flujo correspondiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio está marcada como "TODO" y no incluye métricas de evaluación (accuracy, F1, etc.) ni comparaciones con modelos alternativos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en fp32 (245M parámetros × 4 bytes) y unos 0,5 GB en fp16/bf16. Con cuantización int8, en torno a 0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una T4, L4 o RTX 3060 en adelante ofrece buen throughput. Para lotes grandes, A10G o A100 mejoran la utilización.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo (GTX 1650 en adelante, con margen amplio).
-- Opciones de despliegue: PyTorch con `transformers` (requiere `trust_remote_code=True` por el código custom de NeoBERT), ONNX Runtime, TorchScript, o exportación a un servidor de inferencia tipo Triton. No es compatible directamente con llama.cpp u Ollama (no es un modelo GGUF generativo), aunque puede convertirse a ONNX para servir.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; para un encoder de este tamaño se espera un throughput de cientos a miles de documentos por segundo en GPU moderna con lotes adecuados, pero no hay datos publicados que lo confirmen.
+- VRAM estimada para inferencia: con 245 millones de parametros, en precision completa (fp32) se requieren aproximadamente 1 GB solo para pesos; en fp16/bf16 alrededor de 0,5 GB. Con cuantizacion a 8 bits o 4 bits el uso de memoria seria inferior, aunque no se documentan formatos de cuantizacion soportados.
+- GPU recomendadas: el modelo cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) y tambien en GPUs de datacenter (A100, H100) para procesamiento por lotes a gran escala.
+- Cabe en GPU consumer: si, con margen amplio dado su tamano.
+- Opciones de despliegue: transformers con codigo personalizado (custom_code) para carga; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI. Al ser un encoder, el despliegue tipico seria via transformers o un servidor de inferencia de embeddings.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProcuraBERT | 245M | no disponible (NeoBERT base: 4096) | Procurement (inglés) | MIT | Hugging Face |
-| BERT-base | 110M | 512 | Generalista | Apache 2.0 | Hugging Face |
-| RoBERTa-base | 125M | 512 | Generalista | MIT | Hugging Face |
-| DeBERTa-v3-base | 184M | 512 | Generalista | MIT | Hugging Face |
+| ProcuraBERT | 245 M | no disponible | Contratacion publica (TED) | MIT | Hugging Face |
+| chandar-lab/NeoBERT | no disponible en la informacion | no disponible | Generalista (ingles) | no disponible en la informacion | Hugging Face |
+| Encoders BERT-base clasicos | ~110 M | 512 tokens (tipico) | Generalista | variable | Hugging Face |
 
-ProcuraBERT duplica aproximadamente el tamaño de BERT-base y RoBERTa-base, lo que en principio le otorga mayor capacidad de representación, y hereda de NeoBERT una ventana de contexto potencialmente mayor que los 512 tokens clásicos. Frente a los encoders generalistas, su ventaja esperada es la especialización en vocabulario de procurement; sin embargo, al no publicarse métricas, no es posible cuantificar esa ventaja. Como modelo de dominio, no compite con LLM generativos sino con otros clasificadores especializados.
+La comparativa se limita a NeoBERT como modelo base y a encoders BERT clasicos como referencia de categoria. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: el README está marcado como "TODO"; no hay documentación de entrenamiento, evaluación ni uso previsto, lo que dificulta validar su calidad en producción.
-- Sesgos desconocidos: al no documentarse el corpus de fine-tuning, no es posible evaluar sesgos de dominio, geográficos o de otro tipo.
-- Riesgo de alucinación: bajo en el sentido generativo (es un clasificador, no genera texto), pero puede producir clasificaciones erróneas con alta confianza en entradas fuera de distribución.
-- Limitación de idioma: solo inglés; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- Contexto: aunque NeoBERT base soporta hasta 4096 tokens, no se confirma la longitud efectiva configurada en este fine-tuning; para documentos largos conviene truncar o segmentar.
-- Licencia MIT: permite uso comercial y modificación, pero el modelo base NeoBERT puede tener sus propias condiciones que conviene revisar antes de redistribuir.
-- Requiere `trust_remote_code=True` al cargar con `transformers`, por el código custom de NeoBERT; auditar dicho código antes de desplegarlo en entornos sensibles.
-- Sin garantías de rendimiento: al no haber benchmarks publicados, cualquier despliegue en producción debería ir precedido de una evaluación propia sobre datos representativos del caso de uso.
+- Solo soporta ingles; no se declara capacidad multilingue, lo que limita su uso en documentos del TED en otros idiomas oficiales de la UE.
+- Riesgo de alucinacion: al ser un encoder con tarea fill-mask, no genera texto libre, pero las predicciones de mascaras pueden ser incorrectas en contextos ambiguos.
+- Sesgos conocidos: no disponibles; al entrenarse sobre datos del TED pueden heredar sesgos del dominio y de la distribucion de contratos publicados.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero se recomienda verificar las condiciones del modelo base NeoBERT y de los datos TED utilizados.
+- Requiere codigo personalizado (custom_code) para cargarse en transformers, lo que puede complicar la integracion en algunos entornos de produccion.
+- Informacion de entrenamiento muy limitada: sin datos de tokens, composicion del dataset ni evaluacion, lo que dificulta estimar su calidad frente a alternativas.
+- Longitud de contexto no documentada, lo que impide garantizar el manejo de documentos largos sin truncado.
+- El modelo tiene pocas descargas (68) y cero likes en el momento de la consulta, lo que sugiere poca validacion comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/openrisk/ProcuraBERT
 - Modelo base NeoBERT: https://huggingface.co/chandar-lab/NeoBERT
-- Repositorio de NeoBERT (paper y código): no disponible en la información proporcionada
-- Blog o demo de openrisk: no disponible en la información proporcionada
+- TED (Tenders Electronic Daily): no se proporciona enlace en la informacion disponible.

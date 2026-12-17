@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "yhsure/joint-discrete-diffusion",
+  "slug": "yhsure-joint-discrete-diffusion",
+  "author": "yhsure",
+  "url": "https://huggingface.co/yhsure/joint-discrete-diffusion",
+  "created_at": "2026-12-17T19:09:09.000Z",
+  "updated_at": "2026-12-17T19:09:26.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "discrete-diffusion",
+    "diffusion-language-models",
+    "conditional-random-field",
+    "joint-sampling",
+    "iclr-2027",
+    "safetensors",
+    "text-generation",
+    "en",
+    "base_model:Dream-org/Dream-v0-Base-7B",
+    "base_model:finetune:Dream-org/Dream-v0-Base-7B",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 512098668,
+  "storage_human": "512 MB",
+  "context_length": null,
+  "base_model": "GSAI-ML/iLLaDA-8B-Base, Dream-org/Dream-v0-Base-7B, nvidia/SDLLM-MDLM-1.7B-Base, nvidia/SDLLM-Duo-1.7B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

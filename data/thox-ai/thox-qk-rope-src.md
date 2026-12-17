@@ -2,90 +2,91 @@
 
 ## Resumen
 
-thox-qk-rope es un repositorio de código fuente de kernels para inferencia local, desarrollado por Thox-ai (THOX.ai LLC). No se trata de un modelo de lenguaje entrenado, sino de la implementación de referencia y el código fuente de dos operaciones fundamentales en transformers modernos: la normalización RMSNorm aplicada a las proyecciones query-key (QK-norm) y el embedding rotatorio NeoX (RoPE). El repositorio está diseñado para servir a arquitecturas concretas como Qwen3, que aplica QK-norm por cabeza antes de RoPE, y Qwen2.5, que requiere RoPE sin QK-norm.
+Thox-ai/thox-qk-rope-src es la tarjeta de publicacion del codigo fuente de un kernel de inferencia denominado thox-qk-rope, desarrollado por THOX.ai LLC (autores Craig Ross y Tommy Xaypanya). No es un modelo de lenguaje: es codigo fuente de un kernel que implementa Query-Key RMSNorm (promocion Qwen3RMSNorm) seguido de rotary embedding en estilo NeoX, pensado para decodificacion local en float32.
 
-El objetivo del proyecto es proporcionar un contrato numérico verificado y código fuente para construir kernels optimizados, con backends CUDA y CPU en float32, orientado a despliegues de inferencia local-first. El autor indica explícitamente que este repositorio no contiene binarios de Kernel Hub compilados ni informes de rendimiento en dispositivos, y que la tabla de frecuencias (theta, ABF, YaRN, rotary parcial) es responsabilidad del llamador, no del kernel.
+El kernel resuelve dos llamadas concretas: Qwen3 (QK-norm por cabeza antes de RoPE) y Qwen2.5 (RoPE sin QK-norm). El llamante es propietario de la tabla de frecuencias (theta, ABF, YaRN, rotary parcial); el kernel no genera posiciones por si mismo. Su relevancia es acotada: se trata de una especificacion numerica de referencia y codigo fuente, no de un binario listo para produccion.
 
-La relevancia actual del proyecto radica en su enfoque en la portabilidad y verificabilidad: separa la especificación numérica de la implementación optimizada, lo que facilita la validación de kernels de inferencia antes de su despliegue en producción. La licencia Apache-2.0 permite uso comercial y modificación.
+El repositorio de Hugging Face actua unicamente como tarjeta de release; el codigo, los tests y la nota tecnica (`paper/main.pdf`) residen en el arbol git externo `ttracx/thox-qk-rope` en el commit `de3baa1`. No se ha subido ningun binario al Kernel Hub, por lo que `get_kernel("Thox-ai/thox-qk-rope")` no resuelve todavia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kernel de operaciones para transformers (QK RMSNorm + RoPE NeoX), no es un modelo de lenguaje |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | float32 únicamente en los kernels nativos v1; no se documentan otras precisiones |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (no es un modelo con pesos; el repositorio contiene código fuente, especificación C y tests) |
+| Arquitectura | No aplica (kernel de operadores: QK RMSNorm + RoPE estilo NeoX) |
+| Parametros totales | No disponible (no es un modelo con pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; el kernel opera en float32 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (Copyright 2026 THOX.ai LLC) |
+| Formato de pesos | No aplica; se distribuye codigo fuente (git), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado ni datos de entrenamiento. Se trata de código fuente de kernels que implementan dos operaciones: (1) una RMSNorm con promoción al estilo Qwen3RMSNorm, definida como `y = weight * dtype(x)(x * rsqrt(mean(x^2) + eps))`, y (2) una rotación de embeddings mediante `rotate_half` con tablas cos/sin proporcionadas por el llamador. El kernel no genera posiciones ni tablas de frecuencias; el llamador es responsable de theta, ABF, YaRN o rotary parcial.
+No es un modelo entrenado, sino un kernel de inferencia. Su contrato numerico es:
 
-Los backends declarados en `build.toml` son CUDA y CPU en float32. Metal aparece únicamente como nota de shader, sin implementación completa. El repositorio incluye tests de contrato numérico en NumPy y una especificación C en fp32, pero no incluye mediciones de tiempo en dispositivo. La nota técnica (`paper/main.tex`) no reporta aceleraciones. El layout soportado es `[..., D]` con tabla cos/sin broadcastable, o la vista pre-transposición de Qwen3 `[batch, seq, heads, dim]` con cos/sin `[batch, seq, rotary]`, donde `rotary` es par y puede ser menor que `dim`, copiándose la cola tras la normalización.
+```text
+y = weight * dtype(x)(x * rsqrt(mean(x^2) + eps))     # Qwen3RMSNorm promotion
+out = rotate_half(y) with the caller-supplied cos, sin
+```
+
+Soporta dos disposiciones de tensor: `[..., D]` con una tabla cos/sin broadcastable, o la vista pre-transpuesta de Qwen3 `[batch, seq, heads, dim]` con cos/sin `[batch, seq, rotary]`. La dimension `rotary` debe ser par y puede ser menor que `dim`; la cola se copia despues de la normalizacion. Los backends declarados en `build.toml` son CUDA y CPU en float32; Metal aparece solo como nota de shader.
+
+La normalizacion de Gemma (`1 + weight`) queda fuera del alcance de este kernel y se cubre en el kernel companero `Thox-ai/thox-edge-ops` con `weight_offset=1.0`. Este ultimo ya publica `rotary_embedding` y un `fused_qk_norm_rope` en float32, float16 y bfloat16, y este repositorio no lo modifica. No hay datos de entrenamiento, RLHF ni DPO porque no existe entrenamiento.
 
 ## Capacidades
 
-- Implementación de QK RMSNorm por cabeza con promoción de tipo al estilo Qwen3.
-- Implementación de embedding rotatorio NeoX (RoPE) con tablas cos/sin externas.
-- Soporte de layouts `[..., D]` y vista pre-transposición `[batch, seq, heads, dim]`.
-- Soporte de rotary parcial: `rotary` par y potencialmente menor que `dim`, con copia de la cola tras la normalización.
-- Backends CUDA y CPU en float32.
-- Contrato numérico verificado mediante tests de referencia en NumPy y especificación C en fp32.
-- No incluye tool calling, agentes, capacidades multilingües ni generación de texto, al no ser un modelo de lenguaje.
-- No incluye binarios compilados de Kernel Hub; `get_kernel("Thox-ai/thox-qk-rope")` no resolverá hasta que se suba un artefacto de `kernel-builder`.
+- Implementacion de referencia de QK RMSNorm con promocion Qwen3RMSNorm en float32.
+- Rotary embedding estilo NeoX con tabla cos/sin proporcionada por el llamante.
+- Soporte de rotary parcial (`rotary` par menor que `dim`, con copia de la cola).
+- Soporte de dos disposiciones de tensor: generica `[..., D]` y vista Qwen3 `[batch, seq, heads, dim]`.
+- Backends CUDA y CPU en float32; Metal solo documentado como nota de shader.
+- Tests de contrato numerico en NumPy y especificacion C en fp32 (`python3 -m unittest tests.test_reference tests.test_spec -v`).
+- No incluye generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni capacidades multilingues: no es un modelo.
 
 ## Casos de uso
 
-- Validación de kernels de inferencia antes de producción: el contrato numérico en NumPy y la especificación C en fp32 permiten comparar implementaciones optimizadas contra una referencia verificada, reduciendo el riesgo de divergencias numéricas en QK-norm y RoPE.
-- Integración en pipelines de inferencia para Qwen3: el kernel cubre la QK-norm por cabeza seguida de RoPE que requiere esta arquitectura, sirviendo como base para kernels CUDA personalizados en despliegues locales.
-- Integración en pipelines para Qwen2.5: el kernel proporciona RoPE sin QK-norm, cubriendo la segunda llamada que el autor identifica como objetivo del proyecto.
-- Desarrollo de kernels para despliegue local-first: el código fuente y la especificación permiten a equipos de infraestructura construir y validar sus propios kernels sin depender de binarios opacos.
-- Investigación en embeddings rotatorios: la separación entre kernel y tabla de frecuencias permite experimentar con theta, ABF, YaRN o rotary parcial sin modificar el kernel.
-- Auditoría de implementaciones existentes: los tests de referencia permiten verificar que una implementación de QK-norm y RoPE en producción respeta el contrato numérico esperado.
-- Base para portabilidad a otros backends: la especificación C en fp32 sirve como referencia para implementaciones en Metal u otros backends, aunque Metal solo aparece como nota de shader.
+- Integracion en motores de inferencia para Qwen3: el kernel aplica QK-norm por cabeza antes de RoPE en float32, que es exactamente el orden de operaciones de Qwen3, por lo que sirve como referencia numerica al implementar o validar un backend de decodificacion local.
+- Validacion de motores para Qwen2.5: cubre la ruta RoPE sin QK-norm, util para comparar la salida de un motor propio contra el contrato de referencia en tests de regresion.
+- Implementacion de RoPE con rotary parcial: al aceptar `rotary` par menor que `dim` y copiar la cola tras la normalizacion, permite reproducir configuraciones de rotary parcial sin reescribir el kernel.
+- Pruebas de conformidad numerica en CI: los tests de NumPy y la especificacion C en fp32 permiten fijar un contrato de tolerancia numerica frente al que validar kernels propios en CUDA o CPU.
+- Base para kernels fusionados: el contrato separa la promocion RMSNorm de la rotacion con tabla cos/sin del llamante, lo que facilita construir variantes fusionadas (el kernel companero `thox-edge-ops` ya ofrece `fused_qk_norm_rope`).
+- Evaluacion de portabilidad de backends: al declarar CUDA y CPU en `build.toml` con Metal solo como nota, sirve para decidir que backend implementar primero en un despliegue local-first.
+- Referencia para implementar tablas de frecuencias personalizadas: el llamante controla theta, ABF, YaRN y rotary parcial, de modo que el kernel no impone una politica de posiciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La nota técnica del autor reporta explícitamente que no se incluyen mediciones de aceleración ni tiempos en dispositivo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han medido tiempos en dispositivo ("device timing: not measured") y que la nota tecnica `paper/main.tex` no reporta aceleraciones ("It reports no speedup"). Tampoco hay identificador de arXiv.
 
 ## Requisitos de hardware
 
-- No aplica VRAM de modelo, al no ser un modelo de lenguaje con pesos.
-- Backends declarados: CUDA y CPU en float32.
-- GPU recomendadas: no disponible; el autor no especifica modelos de GPU objetivo.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el repositorio es código fuente para `kernel-builder`; no se distribuyen binarios de Kernel Hub. Los tests se ejecutan con `python3 -m unittest tests.test_reference tests.test_spec -v`.
-- Latencia y throughput: no disponibles; el autor no reporta mediciones.
+- VRAM estimada para inferencia: no aplica (no es un modelo con pesos); el kernel opera en float32 sobre tensores de activacion.
+- GPU recomendadas: no disponibles; los backends declarados son CUDA y CPU en float32.
+- Compatibilidad con GPU de consumo: no disponible; no se han publicado mediciones en dispositivo.
+- Opciones de despliegue: no hay binario en el Kernel Hub (`get_kernel("Thox-ai/thox-qk-rope")` no resuelve hasta que se suba con `kernel-builder`). El codigo fuente esta en el repositorio git `ttracx/thox-qk-rope` en el commit `de3baa1`.
+- Latencia y throughput estimados: no disponibles; no se han medido tiempos en dispositivo.
+- Requisitos de compilacion: `build.toml` declara CUDA y CPU en float32; Metal solo como nota de shader.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Operaciones | Backends | Licencia | Binarios |
-|---|---|---|---|---|---|
-| thox-qk-rope | Kernel fuente | QK RMSNorm + RoPE NeoX | CUDA, CPU (fp32) | Apache-2.0 | No |
-| thox-edge-ops | Kernel fuente (compañero) | RMSNorm residual + SiLU-and-mul (SwiGLU) | no disponible | no disponible | No |
-
-No se dispone de información sobre otros proyectos comparables en la documentación proporcionada. El autor menciona que `thox-edge-ops` cubre la pre-norm residual y la puerta SwiGLU, pero no aplica QK-norm ni RoPE, y que la normalización `(1 + weight)` de Gemma queda fuera del alcance de ambos.
+No disponible. No se han encontrado en la informacion proporcionada modelos o kernels comparables con datos de parametros, contexto, rendimiento o disponibilidad. El unico elemento relacionado citado es el kernel companero `Thox-ai/thox-edge-ops` (RMSNorm, residual RMSNorm, activaciones con puerta, RoPE y `fused_qk_norm_rope` en v2, en float32, float16 y bfloat16), que cubre un contrato distinto y mas amplio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
-- No incluye binarios de Kernel Hub; `get_kernel("Thox-ai/thox-qk-rope")` no resolverá hasta que se suba un artefacto de `kernel-builder`.
-- Solo float32 en los kernels nativos v1; no se documentan precisiones reducidas como fp16, bf16 o fp8.
-- Metal aparece únicamente como nota de shader, sin implementación completa.
-- El kernel no genera tablas de frecuencias; el llamador debe proporcionar theta, ABF, YaRN o rotary parcial, lo que traslada la responsabilidad de corrección al integrador.
-- La normalización `(1 + weight)` de Gemma queda explícitamente fuera del alcance.
-- No se reportan mediciones de rendimiento ni tiempos en dispositivo, por lo que no hay evidencia publicada de aceleración.
-- El repositorio tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- La fecha de creación y actualización del repositorio es 2026-11-05, posterior a la fecha actual, lo que debe tenerse en cuenta al evaluar su madurez.
-- Licencia Apache-2.0 permite uso comercial, pero el copyright corresponde a THOX.ai LLC (2026).
+- No es un modelo de lenguaje: no genera texto, no razona, no tiene capacidades de codigo, vision ni tool calling.
+- Solo float32 en los kernels nativos de la v1; no hay rutas float16 ni bfloat16 en este repositorio.
+- La normalizacion de Gemma (`1 + weight`) queda fuera del alcance; debe usarse `thox-edge-ops` con `weight_offset=1.0`.
+- Metal solo esta documentado como nota de shader; no hay backend Metal declarado en `build.toml`.
+- No hay binario en el Kernel Hub: `get_kernel("Thox-ai/thox-qk-rope")` no resuelve hasta que se publique una carga con `kernel-builder`.
+- Los tests son de referencia (contrato NumPy y especificacion C en fp32); no hay mediciones en dispositivo ni datos de rendimiento.
+- La nota tecnica no reporta aceleraciones y no tiene identificador de arXiv.
+- El llamante asume la responsabilidad de la tabla de frecuencias (theta, ABF, YaRN, rotary parcial); el kernel no genera posiciones.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- El repositorio de Hugging Face es solo una tarjeta de release; el codigo y los tests residen en un arbol git externo, lo que anade una dependencia de disponibilidad fuera del Hub.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Thox-ai/thox-qk-rope-src
-- Repositorio git fuente: https://github.com/ttracx/thox-qk-rope (commit `de3baa1`)
-- Kernel compañero: https://huggingface.co/kernels/Thox-ai/thox-edge-ops
-- Nota técnica: `paper/main.tex` y `paper/main.pdf` dentro del repositorio git
+- Hugging Face: https://huggingface.co/Thox-ai/thox-qk-rope-src
+- Codigo fuente (git): https://github.com/ttracx/thox-qk-rope (commit `de3baa1`)
+- Kernel companero: https://huggingface.co/kernels/Thox-ai/thox-edge-ops
+- Programa de desarrolladores: https://www.thox.ai/developers

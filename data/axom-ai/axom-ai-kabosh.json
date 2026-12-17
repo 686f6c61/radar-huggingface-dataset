@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "axom-ai/Axom-AI-Kabosh",
+  "slug": "axom-ai-axom-ai-kabosh",
+  "author": "axom-ai",
+  "url": "https://huggingface.co/axom-ai/Axom-AI-Kabosh",
+  "created_at": "2026-12-17T16:33:36.000Z",
+  "updated_at": "2026-12-17T16:38:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "as"
+  ],
+  "tags": [
+    "gguf",
+    "environment",
+    "climate",
+    "assam",
+    "india",
+    "llama",
+    "cpu-optimized",
+    "en",
+    "as",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5278976,
+  "parameters_human": "5.3M",
+  "storage_bytes": 31895107,
+  "storage_human": "32 MB",
+  "context_length": 256,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AXOM – AXOM : Capteurs de déplacement",
+      "url": "https://www.axom.fr/",
+      "snippet": "AXOM Spécialiste depuis 1988 des systèmes de visualisation de côtes, AXOM propose également une large gamme de systèmes …"
+    },
+    {
+      "title": "AXOM, qui sommes nous? – AXOM",
+      "url": "https://www.axom.fr/axom-qui-sommes-nous/",
+      "snippet": "Créée en 1988, la société AXOM est spécialisée dans les systèmes de mesures de déplacement et de distance. Elle propose une …"
+    },
+    {
+      "title": "Axome | Agence E-commerce, web et marketing | Shopify Platinum …",
+      "url": "https://www.axome.com/",
+      "snippet": "Axome, agence Shopify Platinum Partner. 110 collaborateurs, plus de 300 projets Shopify livrés. Création, migration et optimisation …"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "Spreadsheet-RL/Spreadsheet-RL-4B",
+  "slug": "spreadsheet-rl-spreadsheet-rl-4b",
+  "author": "Spreadsheet-RL",
+  "url": "https://huggingface.co/Spreadsheet-RL/Spreadsheet-RL-4B",
+  "created_at": "2026-05-23T13:27:09.000Z",
+  "updated_at": "2026-12-17T20:25:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "spreadsheet",
+    "excel",
+    "reinforcement-learning",
+    "grpo",
+    "agents",
+    "tool-use",
+    "verl",
+    "iclr-2027",
+    "conversational",
+    "en",
+    "dataset:Spreadsheet-RL/Spreadsheet-RL",
+    "arxiv:2605.22642",
+    "base_model:Qwen/Qwen3-4B-Thinking-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Thinking-2507",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 8,
+  "downloads_30d": 264,
+  "trending_score": 0,
+  "parameters": 4411424256,
+  "parameters_human": "4.41B",
+  "storage_bytes": 8835009808,
+  "storage_human": "8.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Thinking-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Sheets: Sign-in",
+      "url": "https://spreadsheets.google.com/",
+      "snippet": "Access Google Sheets with a personal Google account or Google Workspace account (for business use)."
+    },
+    {
+      "title": "Google Sheets",
+      "url": "https://docs.google.com/spreadsheets/",
+      "snippet": "Create and edit spreadsheets for free with Google Sheets, including Excel files. With a Workspace plan, unlock Gemini to build …Read more"
+    },
+    {
+      "title": "Google Sheets",
+      "url": "https://docs.google.com/spreadsheets/?hl=fr",
+      "snippet": "Accédez à Google Sheets avec un compte Google personnel ou un compte Google Workspace (à usage professionnel)."
+    },
+    {
+      "title": "Create Excel spreadsheets online for free | Microsoft Excel",
+      "url": "https://excel.cloud.microsoft/create/en/spreadsheet-maker/",
+      "snippet": "Create a free online spreadsheet with Excel for the web. Make calculations, track projects, build reports, and analyze data with …Read more"
+    },
+    {
+      "title": "Microsoft Excel: AI Online Free Spreadsheet Software",
+      "url": "https://www.microsoft.com/en-us/microsoft-365/excel?msockid=386f9199b6616145052289abb794601c",
+      "snippet": "Try Microsoft Excel, an AI-powered spreadsheet software with Copilot for formulas, charts, and analysis. Work online for free, on any …Read more"
+    }
+  ]
+}

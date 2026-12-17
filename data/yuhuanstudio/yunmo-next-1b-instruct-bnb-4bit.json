@@ -5,7 +5,7 @@
   "author": "yuhuanstudio",
   "url": "https://huggingface.co/yuhuanstudio/Yunmo-Next-1B-Instruct-bnb-4bit",
   "created_at": "2026-11-25T00:58:10.000Z",
-  "updated_at": "2026-11-25T00:58:56.000Z",
+  "updated_at": "2026-12-15T10:46:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 41,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": 1008058216,
   "parameters_human": "1.01B",

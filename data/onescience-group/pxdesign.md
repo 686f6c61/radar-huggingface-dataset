@@ -2,75 +2,88 @@
 
 ## Resumen
 
-PXDesign es una suite open-source del equipo de ByteDance para el diseño de novo de binders de proteínas. A partir de una estructura de proteína diana, el sistema genera candidatos a binders y los filtra mediante predicción de estructura y evaluación de confianza. La suite integra un modelo de difusión (PXDesign-d), ProteinMPNN para el diseño de secuencias, AF2-IG para la predicción de estructuras y Protenix para la evaluación adicional en modo extendido. El repositorio en Hugging Face, publicado por OneScience-Group, tiene un tamaño de 3.8 GB y se distribuye bajo licencia Apache 2.0. Su relevancia radica en abordar el diseño de binders de proteínas de forma modular y escalable, con tres modos de uso que cubren desde validaciones rápidas hasta cribados completos.
+PXDesign es una suite de código abierto desarrollada por el equipo de ByteDance para el diseño de novo de binders de proteínas (protein binders). Dado un modelo de estructura de proteína diana, el sistema genera candidatos de binder y posteriormente los filtra mediante flujos de predicción de estructura y evaluación de confianza. El pipeline completo integra un modelo de difusión generativo (PXDesign-d), diseño de secuencia con ProteinMPNN, evaluación con AF2-IG y evaluación adicional con Protenix.
 
-## Especificaciones técnicas
+La relevancia actual del proyecto radica en su enfoque modular y rápido: ofrece tres modos de operación (generation-only, preview y extended) que cubren desde validación rápida hasta cribado completo de candidatos. El repositorio en Hugging Face ocupa 3,8 GB e incluye los checkpoints de PXDesign y Protenix junto con la caché CCD, lo que simplifica la puesta en marcha al requerir únicamente la preparación de los pesos de herramientas externas (AlphaFold2 y ProteinMPNN). La licencia Apache 2.0 facilita su adopción tanto en investigación como en entornos comerciales.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline modular: modelo de difusión PXDesign-d, ProteinMPNN, AF2-IG y Protenix |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en, zh (documentación e interfaz) |
+| Arquitectura | Modelo de difusion (PXDesign-d) para generacion de esqueletos de binder; pipeline con ProteinMPNN, AF2-IG y Protenix |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, zh (segun metadatos del repositorio) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Checkpoints PyTorch; el repositorio incluye CCD cache y checkpoints de PXDesign/Protenix |
 
 ## Arquitectura y entrenamiento
 
-PXDesign no es un modelo monolítico, sino una suite compuesta por varios componentes. El núcleo generativo es PXDesign-d, un modelo de difusión que, condicionado a la estructura de la proteína diana, a los hotspots y a la longitud deseada del binder, genera backbones de proteínas candidatas. A continuación, ProteinMPNN asigna secuencias de aminoácidos a esos backbones. Después, AF2-IG predice la estructura del complejo binder-diana y aplica filtros de calidad. En el modo extendido, Protenix realiza una predicción y evaluación adicionales. El flujo completo produce un summary.csv con las métricas de AF2-IG, Protenix y el estado de cada filtro. No se han publicado detalles sobre los datos de entrenamiento ni el número de tokens o muestras utilizados en la información disponible. La suite está documentada en un preprint de bioRxiv (2025.08.15.670647).
+PXDesign se articula como un pipeline modular compuesto por cuatro etapas: el modelo de difusión PXDesign-d, que genera esqueletos candidatos de binder condicionados por la estructura de la proteína diana, los hotspots, la longitud del binder y otras restricciones; ProteinMPNN, que diseña las secuencias de aminoácidos para los esqueletos generados; AF2-IG, que predice estructuras y aplica filtros de calidad a los complejos binder-diana; y Protenix, que aporta predicción de estructura y evaluación de confianza adicional en el modo extendido.
+
+El flujo típico parte de la estructura de la proteína diana y las restricciones de diseño, pasa por la generación de esqueletos con PXDesign-d, continúa con el diseño de secuencia de ProteinMPNN, y finaliza con el filtrado mediante AF2-IG y, opcionalmente, Protenix. El resultado se resume en un archivo `summary.csv` que recoge las métricas de AF2-IG, Protenix y el estado de aprobación de cada filtro. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de novo de binders de proteínas a partir de una estructura diana.
-- Diseño guiado por interfaz mediante hotspots, que especifican residuos de la diana a los que el binder debe unirse preferentemente.
-- Diseño de secuencias de aminoácidos para backbones generados con ProteinMPNN.
-- Predicción de estructuras de complejos binder-diana con AF2-IG.
-- Evaluación adicional de confianza con Protenix en modo extendido.
-- Tres modos de ejecución: generation-only, preview y extended, que permiten desde una generación rápida hasta un cribado en varias etapas.
-- Generación de un resumen estructurado (summary.csv) con métricas y filtros aplicados.
-- No es un modelo de lenguaje: no soporta tool calling ni razonamiento multi-paso en el sentido de los LLM.
+- Generación de novo de candidatos de binder a partir de una estructura de proteína diana.
+- Diseño guiado por interfaz mediante hotspots, que permiten especificar residuos de la diana a los que el binder debe unirse preferentemente.
+- Diseño de secuencia de aminoácidos para los esqueletos generados mediante ProteinMPNN.
+- Predicción de estructura y evaluación de confianza de complejos binder-diana con AF2-IG y Protenix.
+- Modo generation-only mediante `pxdesign infer` para ejecutar únicamente la etapa de generación.
+- Modo preview para validación rápida de tareas de diseño y parámetros.
+- Modo extended para cribado de alta calidad con filtrado multietapa.
+- Preparación de MSA en CPU mediante `prepare-msa` o precomputación.
+- No se documentan capacidades de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Diseño de binders para dianas terapéuticas: se introduce la estructura de una proteína diana y el modelo genera candidatos que se unen a ella, lo que resulta útil en el descubrimiento de fármacos.
-- Ingeniería de biosensores: se pueden diseñar binders que reconozcan moléculas específicas, empleando hotspots para dirigir la unión.
-- Investigación de interacciones proteína-proteína: el diseño de binders permite estudiar interfaces y probar hipótesis sobre reconocimiento molecular.
-- Validación rápida de pipelines de diseño: con el modo preview se puede comprobar si los parámetros de diseño son razonables antes de lanzar un cribado completo.
-- Cribado de alta calidad de candidatos: el modo extended aplica AF2-IG y Protenix para filtrar estructuras con baja confianza, reduciendo el número de candidatos a validar experimentalmente.
-- Investigación en generación de estructuras: ejecutar solo la etapa de generación con `pxdesign infer` para estudiar el espacio de backbones generados.
+- Diseño de novo de binders de proteínas: el pipeline genera candidatos de binder a partir de una estructura diana y los filtra por confianza estructural, lo que permite obtener propuestas de unión con alta probabilidad de éxito experimental.
+- Diseño guiado por interfaz: mediante hotspots se especifican residuos concretos de la diana que el binder debe reconocer, útil para dirigir la unión a epítopos o regiones funcionales específicas.
+- Validación rápida de flujos de diseño: el modo preview permite comprobar si la tarea de diseño y los parámetros son razonables antes de lanzar un cribado completo, reduciendo coste computacional.
+- Cribado de alta calidad de candidatos: el modo extended combina AF2-IG y Protenix para filtrar en varias etapas y producir un `summary.csv` con métricas y estados de aprobación por candidato.
+- Investigación en generación de estructuras: el comando `pxdesign infer` ejecuta solo la etapa de generación con PXDesign-d, útil para estudiar el comportamiento del modelo de difusión de forma aislada.
+- Preparación de entornos con recursos limitados: la generación de MSA en CPU permite separar la etapa intensiva en CPU de las etapas que requieren GPU/DCU, facilitando el despliegue en clústeres con recursos heterogéneos.
+- Integración en entornos de programación AI4S: el proyecto se puede ejecutar en el entorno online OneCode con instalación de un solo clic.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Se recomienda una GPU o DCU para la etapa de generación de backbones con PXDesign-d; la inferencia completa requiere una cantidad sustancial de memoria de GPU.
-- La generación y preparación de MSA se realiza principalmente en CPU; se puede precomputar con `prepare-msa`.
-- Las etapas de ProteinMPNN, AF2-IG y Protenix dependen de frameworks de deep learning como PyTorch y JAX, y se recomienda GPU/DCU.
-- Si los recursos de GPU son limitados, se puede preparar el MSA en CPU por separado y ejecutar después las etapas de generación y evaluación.
-- No se especifican modelos concretos de GPU (A100, H100, etc.) ni valores de VRAM, latencia o throughput en la información disponible.
-- Opciones de despliegue: instalación local mediante `pip install -e model` y el entorno OneCode de OneScience.
+- Se recomienda GPU/DCU para la etapa de generación de esqueletos con PXDesign; la inferencia completa suele requerir una cantidad sustancial de memoria GPU, aunque no se especifican cifras concretas.
+- La generación y preparación de MSA se realiza principalmente en CPU y puede precomputarse con `prepare-msa`.
+- Las etapas de ProteinMPNN, AF2-IG y Protenix dependen de PyTorch y JAX y recomiendan GPU/DCU.
+- Si los recursos GPU/DCU son limitados, se recomienda preparar el MSA en CPU por separado y ejecutar después las etapas de generación y evaluación.
+- No se especifican modelos de GPU concretos (A100, H100, RTX 4090, etc.) ni si cabe en GPU de consumo.
+- Opciones de despliegue: instalación manual con `pip install -e model` en entorno conda (Python 3.11) y ejecución mediante los comandos `pxdesign`, `pxdesign pipeline` y `pxdesign infer`; también está disponible el entorno online OneCode.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente en los datos proporcionados para realizar una comparativa con modelos similares.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. No obstante, el propio pipeline integra herramientas de referencia del dominio que pueden servir como punto de comparación funcional:
+
+| Herramienta | Rol en el pipeline | Licencia | Disponibilidad |
+|---|---|---|---|
+| PXDesign | Generacion de esqueletos de binder (difusion) | Apache 2.0 | Repositorio HF y codigo oficial |
+| ProteinMPNN | Diseno de secuencia | no disponible | Pesos externos via script de descarga |
+| AF2-IG | Prediccion de estructura y filtrado | no disponible | Pesos externos via script de descarga |
+| Protenix | Prediccion de estructura y confianza | no disponible | Incluido en el repositorio |
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos específicos en la información disponible.
-- El diseño generativo puede producir estructuras que no sean viables experimentalmente; los filtros de AF2-IG y Protenix ayudan a reducir falsos positivos, pero la validación experimental sigue siendo necesaria.
-- La calidad de los resultados depende de la calidad de las estructuras de entrada y de los MSA preparados.
-- El pipeline completo requiere varias etapas y recursos computacionales considerables, lo que puede limitar su uso en entornos sin GPU/DCU.
-- La licencia Apache 2.0 permite uso comercial, pero exige mantener el aviso de licencia y atribución.
-- La documentación y la interfaz están disponibles en inglés y chino, lo que puede suponer una barrera para algunos usuarios.
-- No es un modelo de lenguaje: no procesa texto arbitrario ni admite tareas de NLP.
+- No se documentan sesgos conocidos del modelo.
+- No hay información sobre tasas de alucinación ni sobre la fiabilidad de los candidatos generados más allá de los filtros AF2-IG y Protenix.
+- El pipeline completo requiere preparar pesos externos (AlphaFold2 y ProteinMPNN) mediante `scripts/download_tool_weights.sh`, además de configurar variables de entorno (`PXDESIGN_ROOT`, `TOOL_WEIGHTS_ROOT`, `PROTENIX_DATA_ROOT_DIR`).
+- La inferencia completa requiere recursos GPU/DCU sustanciales; no se especifican requisitos mínimos de memoria.
+- Pueden aparecer dependencias faltantes o problemas de versión que obliguen a instalar paquetes adicionales según `requirements.txt`.
+- La licencia Apache 2.0 permite uso comercial, pero las herramientas externas integradas (AF2, ProteinMPNN) pueden tener sus propias restricciones de licencia no detalladas en la información disponible.
+- Los idiomas listados (en, zh) corresponden a metadatos del repositorio; no se especifica soporte multilingüe del modelo en sí.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OneScience-Group/PXDesign
-- Paper: https://www.biorxiv.org/content/10.1101/2025.08.15.670647v1
-- OneScience-Group en Hugging Face: https://huggingface.co/OneScience-Group
-- OneCode (entorno online): https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home
+- Paper (bioRxiv): https://www.biorxiv.org/content/10.1101/2025.08.15.670647v1
+- Entorno online OneCode: https://web-2069360198568017922-iaaj.ksai.scnet.cn:58043/home

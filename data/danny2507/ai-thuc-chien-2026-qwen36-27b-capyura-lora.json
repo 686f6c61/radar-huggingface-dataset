@@ -41,5 +41,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Accueil impots.gouv.fr",
+      "url": "https://www.impots.gouv.fr/accueil",
+      "snippet": "Sep 28, 2026 · Fin du mouvement social au centre d'encaissement de Rennes et reprise de l'activité de traitement des chèques …Read more"
+    },
+    {
+      "title": "Particulier - impots.gouv.fr",
+      "url": "https://www.impots.gouv.fr/particulier",
+      "snippet": "À la une Particulier Professionnel Aide de 100 € pour les travailleurs « grands rouleurs » Publié le 27 octobre 2026 L'aide de 100 € …Read more"
+    }
+  ]
 }

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Prima-Materia-L3.3-70B-GGUF",
+  "slug": "mradermacher-prima-materia-l3-3-70b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Prima-Materia-L3.3-70B-GGUF",
+  "created_at": "2025-06-20T23:20:29.000Z",
+  "updated_at": "2026-12-17T14:17:51.000Z",
+  "license": "llama3.3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "not-for-all-audiences",
+    "en",
+    "base_model:TareksLab/Prima-Materia-L3.3-70B",
+    "base_model:quantized:TareksLab/Prima-Materia-L3.3-70B",
+    "license:llama3.3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 70553706560,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481302990112,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "TareksLab/Prima-Materia-L3.3-70B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

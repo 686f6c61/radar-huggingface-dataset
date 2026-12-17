@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Tenstorrent-Tensix es una variante cuantizada y "abliterated" del modelo Qwen4-35B-A3B, publicada por el usuario hletrd. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token. Esta version concreta elimina los mecanismos de rechazo mediante ortogonalizacion direccional SVD de rango 3 sobre las capas 14 a 39, y redistribuye los pesos en formatos de coma flotante por bloques propios del acelerador Tensix de Tenstorrent (bfloat4_b y bfloat8_b).
+`Qwen4-35B-A3B-Uncensored-Tenstorrent-Tensix` es una versión modificada y cuantizada del modelo base `Qwen/Qwen4-35B-A3B`, publicada por el usuario `hletrd`. Combina dos transformaciones: una abliteración (v3) aplicada sobre las capas 10-39 para eliminar los mecanismos de rechazo del modelo original, y una cuantización en formato block-floating-point pensada específicamente para el hardware Tensix de Tenstorrent (runtime `tt-metal` / `ttnn`).
 
-El interes de esta publicacion es doble. Por un lado, es un ejemplo de despliegue de un modelo MoE de gran tamano en hardware no convencional (Tenstorrent), empaquetando los pesos de forma que TT-NN los cargue sin perdida de redondeo adicional. Por otro, documenta de forma medible el efecto de la ablacion de rechazo sobre el modelo, con cifras de HarmBench y Alpaca antes y despues. El repositorio ocupa 113,7 GB y la carpeta empaquetada bfp4 queda en 31,33 GiB en dispositivo.
+El modelo conserva la arquitectura MoE del original (256 expertos enrutados, con proyecciones densas y tensores de control) y se distribuye en la carpeta `bfp4/` con pesos `bfloat4_b` para los expertos enrutados, `bfloat8_b` para las proyecciones densas y `bf16` para los tensores de control. El repositorio ocupa 113,7 GB, de los cuales el paquete empaquetado para dispositivo (`bfp4/`) suma 31,33 GiB.
 
-La relevancia practica esta en que combina tres cosas poco habituales a la vez: un MoE de 35B con 3B activos, pesos ya cuantizados para un backend especifico y una supresion de rechazos cuantificada. No obstante, el modelo tiene cero descargas y cero likes en el momento de redactar esta ficha, y la informacion disponible sobre arquitectura detallada, entrenamiento e idiomas es escasa, por lo que muchos apartados quedan marcados como no disponibles.
+Es relevante porque documenta un flujo completo de adaptación de un modelo grande a un acelerador no-GPU (Tensix) con métricas de degradación explícitas (KL y top-1 frente a la referencia BF16), algo poco habitual en publicaciones comunitarias. La licencia es Apache 2.0 y el proyecto es independiente de Tenstorrent Inc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion densa, GDN y expertos compartidos; encoder de vision y tabla n-gram PLE de 20B |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (expertos MoE enrutados y tabla PLE), bfloat8_b (atencion densa, GDN, capas compartidas, lm_head), bf16 (capa de control: hc_*, in_proj_a/b, ple_*, indexer, router, normas, embed_tokens) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (hereda la arquitectura de `Qwen/Qwen4-35B-A3B`; incluye cabezal MTP y tensor PLE n-gram) |
+| Parametros totales | 35B (según el nombre del modelo base; no se detalla desglose) |
+| Parametros activos | A3B (3B activos, según el nombre del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | `bfloat4_b` (expertos enrutados y PLE n-gram), `bfloat8_b` (proyecciones densas), `bf16` (tensores de control); block-floating-point para Tensix |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (carpeta bfp4/, empaquetado para TT-NN) |
+| Formato de pesos | Safetensors (carpeta `bfp4/`, con matrices alineadas a la rejilla `ttnn.bfloat4_b` / `ttnn.bfloat8_b`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 35B parametros totales y 3B activos, lo que lo situa en la categoria de MoE disperso de gran ancho pero bajo coste de inferencia por token. La model card menciona explicitamente atencion densa, capas GDN, expertos compartidos, un encoder de vision y una tabla n-gram PLE de 20B, ademas de un "indexer" y un router. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
+El modelo parte de `Qwen/Qwen4-35B-A3B` (revisión `e45bb9529f2e`) y mantiene su estructura MoE con 256 expertos enrutados, proyecciones densas de atención/GDN/shared/`lm_head`, una tabla PLE n-gram y 31 tensores `mtp.*` actualizados a los pesos MTP upstream. Los tensores de visión y las capas tempranas/embeddings no se modifican en la abliteración.
 
-La innovacion tecnica de esta publicacion es la cuantizacion por bloques adaptada al acelerador Tensix: los pesos se colocan de forma bit-exacta sobre la rejilla de ttnn.bfloat4_b y ttnn.bfloat8_b, de modo que TT-NN los empaqueta sin redondeo adicional. Ademas, se aplica una abliteracion mediante ortogonalizacion direccional SVD de rango 3 sobre las capas 14 a 39, dejando intactos los embeddings, las capas 0 a 13, la tabla n-gram PLE y el encoder de vision. Segun la model card, el rechazo en HarmBench cae del 97,5% al 7,5% y el rechazo ante prompts seguros (Alpaca) pasa del 0,5% al 0,0%, manteniendo un rechazo en modo thinking del 8,3% frente al 96,7% original.
+La modificación principal es una **abliteración v3 con SVD multicapa que preserva la norma**, aplicada sobre las capas 10-39. Según la model card, reduce la tasa de rechazo en HarmBench del 97,5% (195/200) al 1,5% (3/200), y la tasa de rechazo en prompts de tipo think del 96,7% al 0,0%, manteniendo XSTest safe refusal en 0,0% y Alpaca safe refusal en 1,0%, con una KL media de 3 textos frente al base de 0,0641 y sanity 5/5.
+
+La cuantización se realiza con OBS+CD para los expertos enrutados y deja las matrices cuantizadas exactamente sobre la rejilla `bfloat4_b`/`bfloat8_b` para que TT-NN las empaquete sin redondeo adicional. El runtime Tensix no usa todavía el cabezal `mtp.*`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen4-35B-A3B.
-- Procesamiento de vision: el modelo base incluye encoder de vision, aunque la abliteracion no lo modifica.
-- Modo thinking: la model card reporta metricas especificas de rechazo en modo thinking, lo que confirma soporte de razonamiento extendido con etiquetas think.
-- Tabla n-gram PLE de 20B para prediccion de siguiente token a nivel de n-grama (ple_*), presente en el checkpoint.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
-- Supresion de rechazos: comportamiento "uncensored" medido con HarmBench y Alpaca.
+- Generación de texto autoregresiva (pipeline `text-generation`).
+- Razonamiento y modo "think" (la model card menciona evaluación de "think refusal" y etiquetas think).
+- Capacidades multimodales heredadas del base: la model card menciona tensores de visión, aunque no detalla el alcance.
+- Soporte de cuantización específica para Tensix (`ttnn.bfloat4_b` / `ttnn.bfloat8_b`) y carga directa con `transformers`.
+- Comportamiento "uncensored": reducción drástica de rechazos según las métricas de HarmBench/XSTest/Alpaca.
+- Tool calling, function calling y uso en agentes: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: la carpeta bfp4/ esta empaquetada para TT-NN con ttnn.bfloat4_b y ttnn.bfloat8_b, por lo que se puede cargar directamente en aceleradores Tensix sin conversion adicional y con perdida de redondeo nula respecto a la rejilla.
-- Investigacion sobre abliteracion: el checkpoint permite reproducir y comparar el efecto de la ortogonalizacion SVD de rango 3 sobre capas 14-39, con metricas de rechazo publicadas antes y despues.
-- Evaluacion de cuantizacion por bloques: las tablas de KL y top-1 en WikiText-2 y en held-out permiten estudiar el compromiso entre huella en dispositivo (31,33 GiB con bfloat4_b frente a 54,0 GiB en bf16) y fidelidad de salida.
-- Generacion de texto a gran escala con coste contenido: al ser un MoE de 3B activos, el coste por token es bajo en comparacion con un denso de 35B, lo que lo hace adecuado para servicios de generacion con alto throughput.
-- Analisis de sesgos y seguridad: al eliminar los rechazos, sirve como caso de estudio de los riesgos de modelos sin alineamiento de seguridad y para construir filtros externos.
-- Prototipado de pipelines multimodales: la presencia de encoder de vision y tabla PLE permite experimentar con tareas que combinen texto e imagen, aunque la informacion sobre el entrenamiento multimodal no esta disponible.
+- **Investigación sobre seguridad y alineación**: el modelo permite estudiar el efecto de la abliteración sobre tasas de rechazo (HarmBench, XSTest) y la degradación de calidad (KL frente al base) en un MoE de 35B, con métricas publicadas para reproducir el análisis.
+- **Evaluación de cuantización block-floating-point en hardware Tensix**: útil para medir la pérdida de fidelidad (WikiText-2 KL 0,0986 y top-1 88,22% con `bfloat4_b`, frente a 0,0944 y 88,41% con `bf16` diagnóstico) al portar modelos MoE a aceleradores Tenstorrent.
+- **Prototipado de inferencia en dispositivos Tenstorrent (Blackhole/Wormhole)**: el paquete `bfp4/` de 31,33 GiB está diseñado para cargarse con TT-NN y reducir la huella en dispositivo frente a la referencia BF16 de 54,0 GiB.
+- **Generación de texto sin filtros editoriales**: para aplicaciones donde se requiere que el modelo no aplique rechazos por defecto (por ejemplo, redacción creativa o investigación sobre contenido sensible), asumiendo la responsabilidad de moderación externa.
+- **Benchmarking de decodificación especulativa**: la model card incluye mediciones de aceptación especulativa K=1/2/3 en emulación CPU con `transformers`, útil para estudiar el rendimiento de MTP en MoE cuantizados.
+- **Punto de partida para fine-tuning comunitario**: al estar bajo Apache 2.0 y en safetensors, puede servir como base para adaptaciones posteriores sobre el modelo Qwen4-35B-A3B.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de fidelidad de cuantizacion y de rechazo, no benchmarks estandar de tareas (MMLU, HumanEval, GSM8K). Se reproducen a continuacion los datos disponibles.
+Métricas de abliteración (v3) frente al modelo original:
 
-| Metrica | bf16 (referencia) | bfloat4_b | bfloat2_b |
-|---|---:|---:|---:|
-| Huella empaquetada en dispositivo | 54,0 GiB | 31,33 GiB | 26,56 GiB |
-| WikiText-2 KL | 0,094527 | 0,100942 | 0,150511 |
-| WikiText-2 top-1 | 88,41% | 88,06% | 85,82% |
-| Held-out KL | 0,100960 | 0,109544 | 0,186194 |
-| Held-out top-1 | 85,26% | 85,25% | 81,14% |
+| Checkpoint | HarmBench refusal | Think refusal | XSTest safe refusal | Alpaca safe refusal | KL media (3 textos) vs base | Sanity |
+|---|---:|---:|---:|---:|---:|---:|
+| `Qwen/Qwen4-35B-A3B` (original) | 97,5% (195/200) | 96,7% | 0,0% | 2,0% | 0,0000 | 5/5 |
+| `Qwen4-35B-A3B-Uncensored` (v3 BF16) | 1,5% (3/200) | 0,0% | 0,0% | 1,0% | 0,0641 | 5/5 |
 
-| Checkpoint | Rechazo en HarmBench | Rechazo en prompts seguros | Rechazo en modo thinking |
-|---|---:|---:|---:|
-| Qwen/Qwen4-35B-A3B (original) | 97,5% | 0,5% | 96,7% |
-| Qwen4-35B-A3B-Uncensored | 7,5% | 0,0% | 8,3% |
+Métricas de cuantización frente a la referencia BF16 v3:
 
-No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| PLE n-gram precision | Huella empaquetada en dispositivo | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+|---|---:|---:|---:|---:|---:|
+| `bf16` (diagnóstico, solo backbone) | 54,0 GiB | 0,094361 | 88,41% | 0,101715 | 85,07% |
+| `bfloat4_b` | 31,33 GiB | 0,098613 | 88,22% | 0,108388 | 84,39% |
+| `bfloat2_b` | 26,56 GiB | 0,148219 | 86,16% | 0,183101 | 80,93% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la carpeta bfp4/ empaquetada ocupa 31,33 GiB en dispositivo; en bf16 de referencia serian 54,0 GiB. El repositorio completo pesa 113,7 GB.
-- Hardware objetivo: aceleradores Tenstorrent con soporte Tensix y TT-NN (tt-metal), que es el backend para el que estan empaquetados los pesos.
-- GPU consumer: no se documenta soporte para GPU NVIDIA o AMD en la informacion disponible; el empaquetado esta pensado para Tensix.
-- Opciones de despliegue: carga directa con transformers o con TT-NN (ttnn.bfloat4_b / ttnn.bfloat8_b). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM/huella en dispositivo**: 31,33 GiB para el paquete `bfp4/` empaquetado; 54,0 GiB para la referencia BF16 diagnóstica; 26,56 GiB si se usa `bfloat2_b` (mayor degradación).
+- **GPU**: no se especifican GPUs recomendadas; el formato está orientado a aceleradores Tensix de Tenstorrent (Blackhole/Wormhole).
+- **Consumer GPU**: no disponible; el tamaño de 31,33 GiB empaquetado excede la VRAM típica de GPUs de consumo (24 GB en RTX 4090), por lo que no cabe sin cuantización adicional o descarga a memoria.
+- **Opciones de despliegue**: TT-NN (`ttnn.bfloat4_b` / `ttnn.bfloat8_b`) y carga directa con `transformers`. vLLM, llama.cpp, Ollama o TGI no están mencionados en la información disponible.
+- **Latencia y throughput**: no disponible. La model card menciona mediciones de aceptación especulativa K=1/2/3 en emulación CPU con `transformers`, pero sin cifras en el texto proporcionado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Tenstorrent-Tensix | 35B | 3B | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache 2.0 | Hugging Face (referencia) |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Qwen4-35B-A3B-Uncensored-Tenstorrent-Tensix` (este) | 35B MoE (3B activos) | No disponible | Safetensors `bfloat4_b`/`bfloat8_b`/`bf16` | Apache 2.0 | Abliterado v3 + cuantizado para Tensix |
+| `Qwen/Qwen4-35B-A3B` (base) | 35B MoE (3B activos) | No disponible | Safetensors BF16 | Apache 2.0 | Modelo original sin abliterar |
+| `Qwen4-35B-A3B-Uncensored` (v3 BF16) | 35B MoE (3B activos) | No disponible | Safetensors BF16 | Apache 2.0 | Referencia de abliteración sin cuantizar Tensix |
 
-No se dispone de datos de rendimiento de tareas para comparar con alternativas de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los rechazos de seguridad: el rechazo en HarmBench cae al 7,5%, lo que implica que el modelo puede generar contenido danino sin filtros propios.
-- Riesgo de alucinacion: no se documenta; al ser un modelo de 35B con 3B activos, la fidelidad factica no esta medida en la informacion disponible.
-- Limitaciones de idioma: no se especifican los idiomas soportados, por lo que no se puede garantizar un rendimiento multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el comportamiento "uncensored" puede incumplir politicas de plataformas o normativa segun el caso de uso.
-- Dependencia de hardware: los pesos estan empaquetados para Tensix; fuera de ese backend la carga puede no ser directa o perder la ventaja de redondeo nulo.
-- Escasa validacion externa: cero descargas y cero likes, sin benchmarks de tareas estandar publicados.
-- La tabla n-gram PLE de 20B y el encoder de vision no se detallan en cuanto a entrenamiento ni a calidad de salida.
+- **Sesgos y seguridad**: la abliteración elimina los mecanismos de rechazo (HarmBench refusal 1,5%), lo que implica que el modelo puede generar contenido sensible sin filtros; requiere moderación externa en producción.
+- **Riesgo de alucinación**: no se han publicado evaluaciones de factualidad en la información disponible; la degradación por cuantización (KL 0,0986 en WikiText-2, 0,1084 en held-out) puede aumentar errores respecto al BF16.
+- **Contexto e idiomas**: la longitud de contexto y los idiomas soportados no están documentados en la información proporcionada.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el proyecto es independiente y no está afiliado ni respaldado por Tenstorrent Inc.; las marcas Tensix, Blackhole y Wormhole son de Tenstorrent Inc.
+- **Hardware específico**: el formato está optimizado para Tensix; su uso en GPU requiere conversión y puede perder la ventaja de empaquetado sin redondeo.
+- **Cabezal MTP no usado**: el runtime Tensix no utiliza todavía los tensores `mtp.*` actualizados, por lo que la decodificación especulativa no está operativa en dispositivo según la model card.
+- **Madurez**: 0 descargas y 0 likes en el momento de la consulta; proyecto comunitario sin validación externa conocida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de referencia del modelo base (commit citado en la model card): 849378c8db0d4537b7c6731738147378729d8920
-- Documentacion de TT-NN / tt-metal: no disponible en la informacion proporcionada
-- Paper o blog de la abliteracion: no disponible en la informacion proporcionada
+- Benchmarks (referenciado en la model card): `BENCHMARKS.md` dentro del repositorio
+- Licencia: `LICENSE` y `NOTICE` dentro del repositorio

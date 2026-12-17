@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/Qwen-Qwen3-VL-4B-Instruct-loom",
   "created_at": "2026-12-15T04:28:25.000Z",
-  "updated_at": "2026-12-15T16:49:00.000Z",
+  "updated_at": "2026-12-17T04:54:38.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

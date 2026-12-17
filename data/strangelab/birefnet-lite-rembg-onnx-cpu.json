@@ -1,0 +1,342 @@
+{
+  "schema": 2,
+  "id": "strangelab/BiRefNet-lite-rembg-ONNX-CPU",
+  "slug": "strangelab-birefnet-lite-rembg-onnx-cpu",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/BiRefNet-lite-rembg-ONNX-CPU",
+  "created_at": "2026-12-17T18:24:57.000Z",
+  "updated_at": "2026-12-17T18:26:45.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "rembg",
+  "languages": [],
+  "tags": [
+    "rembg",
+    "onnx",
+    "onnxruntime",
+    "cpu",
+    "background-removal",
+    "image-matting",
+    "mask-generation",
+    "birefnet",
+    "low-memory",
+    "image-segmentation",
+    "base_model:ZhengPeng7/BiRefNet_lite",
+    "base_model:quantized:ZhengPeng7/BiRefNet_lite",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 182853554,
+  "storage_human": "183 MB",
+  "context_length": null,
+  "base_model": "ZhengPeng7/BiRefNet_lite",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "This CPU version · File size (bytes)",
+      "value": 182853554
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "This CPU version · Peak resident memory (GB)",
+      "value": 4.8696
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "This CPU version · Median mask time (seconds)",
+      "value": 2.2634
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "This CPU version · Mean whole-image alpha error (0 to 1)",
+      "value": 0.0226446
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "This CPU version · Mean soft-edge alpha error (0 to 1)",
+      "value": 0.16200149
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "This CPU version · Maximum change from stock (0 to 255)",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "This CPU version · Pixels differing from stock by more than two levels (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Stock rembg · File size (bytes)",
+      "value": 224005088
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Stock rembg · Peak resident memory (GB)",
+      "value": 9.0667
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Stock rembg · Median mask time (seconds)",
+      "value": 4.955
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Stock rembg · Mean whole-image alpha error (0 to 1)",
+      "value": 0.0226446
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Stock rembg · Mean soft-edge alpha error (0 to 1)",
+      "value": 0.16200153
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Stock rembg · Maximum change from stock (0 to 255)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Stock rembg · Pixels differing from stock by more than two levels (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "senty-au dynamic · File size (bytes)",
+      "value": 180839545
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "senty-au dynamic · Peak resident memory (GB)",
+      "value": 4.7136
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "senty-au dynamic · Median mask time (seconds)",
+      "value": 2.2642
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "senty-au dynamic · Mean whole-image alpha error (0 to 1)",
+      "value": 0.02343053
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "senty-au dynamic · Mean soft-edge alpha error (0 to 1)",
+      "value": 0.16348884
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "senty-au dynamic · Maximum change from stock (0 to 255)",
+      "value": 195
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "senty-au dynamic · Pixels differing from stock by more than two levels (count)",
+      "value": 2060256
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "ONNX Community FP16 · File size (bytes)",
+      "value": 114538221
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "ONNX Community FP16 · Peak resident memory (GB)",
+      "value": 9.2311
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "ONNX Community FP16 · Median mask time (seconds)",
+      "value": 6.8391
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "ONNX Community FP16 · Mean whole-image alpha error (0 to 1)",
+      "value": 0.02263625
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "ONNX Community FP16 · Mean soft-edge alpha error (0 to 1)",
+      "value": 0.1619501
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "ONNX Community FP16 · Maximum change from stock (0 to 255)",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "ONNX Community FP16 · Pixels differing from stock by more than two levels (count)",
+      "value": 900
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "wonfy WebGPU FP32 · File size (bytes)",
+      "value": 244836004
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "wonfy WebGPU FP32 · Peak resident memory (GB)",
+      "value": 10.036
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "wonfy WebGPU FP32 · Median mask time (seconds)",
+      "value": 3.8583
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "wonfy WebGPU FP32 · Mean whole-image alpha error (0 to 1)",
+      "value": 0.0226446
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "wonfy WebGPU FP32 · Mean soft-edge alpha error (0 to 1)",
+      "value": 0.16200153
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "wonfy WebGPU FP32 · Maximum change from stock (0 to 255)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "wonfy WebGPU FP32 · Pixels differing from stock by more than two levels (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "jiabins0303 WebGPU FP16 · File size (bytes)",
+      "value": 114834127
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "jiabins0303 WebGPU FP16 · Peak resident memory (GB)",
+      "value": 9.5978
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "jiabins0303 WebGPU FP16 · Median mask time (seconds)",
+      "value": 5.1088
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "jiabins0303 WebGPU FP16 · Mean whole-image alpha error (0 to 1)",
+      "value": 0.02263625
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "jiabins0303 WebGPU FP16 · Mean soft-edge alpha error (0 to 1)",
+      "value": 0.1619501
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "jiabins0303 WebGPU FP16 · Maximum change from stock (0 to 255)",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "jiabins0303 WebGPU FP16 · Pixels differing from stock by more than two levels (count)",
+      "value": 900
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Test photos (count)",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Total mask pixels (count)",
+      "value": 29288520
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Changed alpha values vs stock (count)",
+      "value": 477
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Exact masks vs stock (count)",
+      "value": 4
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Reduction in peak resident memory vs stock (%)",
+      "value": 46.291
+    },
+    {
+      "task": null,
+      "dataset": "AIM-500, 18 selected test photos, rembg 2.0.93, ONNX Runtime 1.32.0 CPU, two threads on Apple M4",
+      "metric": "Ratio of stock to new median seconds",
+      "value": 2.1892
+    }
+  ],
+  "sources": []
+}

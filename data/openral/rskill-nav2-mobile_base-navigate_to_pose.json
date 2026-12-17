@@ -47,16 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-nav2-mobile_base-navigate_to_pose · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-nav2-mobile_base-navigate_to_pose",
-      "snippet": "OpenRAL rskill ros2 mobile_base nav2 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new rskill-nav2-navigate-to-pose What this skill does How it works Observation → action contract (result-only mode) How it was trained / Upstream provenance Supported robots / embodiments Sensors required / Observation ..."
-    },
-    {
-      "title": "GitHub - OpenRAL/openral: Open-source Robot Agentic Layer",
-      "url": "https://github.com/OpenRAL/openral",
-      "snippet": "The open harness for physical AI. OpenRAL is the open-source Robot Agentic Layer (harness) for embodied AI — it unifies fast policies, slow reasoning, reward signals, perception AI and classical control into one typed, traceable, safety-first runtime for deployable robot agents. One fixed harness, swappable rSkills. Quick start · Tutorials · Architecture · Robots · rSkills · Reasoner ..."
-    }
-  ]
+  "sources": []
 }

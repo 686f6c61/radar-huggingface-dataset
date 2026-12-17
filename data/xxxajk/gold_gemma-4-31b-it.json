@@ -5,7 +5,7 @@
   "author": "xxxajk",
   "url": "https://huggingface.co/xxxajk/gold_gemma-4-31B-it",
   "created_at": "2026-09-23T02:35:08.000Z",
-  "updated_at": "2026-09-23T07:48:54.000Z",
+  "updated_at": "2026-12-16T22:08:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 97,
+  "downloads_30d": 169,
   "trending_score": 0,
   "parameters": 30697345596,
   "parameters_human": "30.70B",

@@ -2,96 +2,97 @@
 
 ## Resumen
 
-LigandMPNN (variante noise030) es un modelo de diseño inverso de secuencias proteicas condicionado por la geometría del esqueleto proteico y por el contexto atómico no proteico circundante: ligandos, ácidos nucleicos, metales y otras entidades químicas. El modelo original fue desarrollado por Justas Dauparas, Gyu Rie Lee, Robert Pecoraro, Linna An, Ivan Anishchenko, Cameron Glasscock y David Baker, y publicado en *Nature Methods* en 2025. Esta ficha corresponde a una implementación no oficial distribuida por el equipo OFoldX (usuario `oteam`) bajo la librería `ofoldx`.
+LigandMPNN (variante `noise030`) es una implementación no oficial, distribuida por el proyecto OFoldX, del modelo LigandMPNN publicado por Dauparas et al. en *Nature Methods* (2025). Se trata de una red neuronal de paso de mensajes (message-passing neural network) autorregresiva para diseño inverso de proteínas: dado un esqueleto proteico fijo (backbone) y el contexto atómico no proteico que lo rodea (ligandos, ácidos nucleicos, metales y otros átomos), genera y puntúa secuencias de aminoácidos compatibles con esa geometría.
 
-Se trata de una red neuronal de paso de mensajes (message-passing neural network) autorregresiva de 2.631.800 parámetros (2,632 M), con un tamaño oculto de 128 y una arquitectura de 3 bloques de encoder, 2 bloques de contexto atómico, 2 bloques de contexto y 3 bloques de decoder. El modelo emplea 32 vecinos y 25 átomos de contexto por residuo, lo que le permite razonar localmente sobre el entorno químico de cada posición de la cadena.
+Su rasgo diferencial frente a modelos clásicos de inverse folding como ProteinMPNN es que incorpora explícitamente los átomos del entorno químico local, lo que condiciona la generación de secuencia en interfaces y sitios de unión. Con 2,632 millones de parámetros y una arquitectura compacta (hidden size 128, 3 bloques de encoder, 2 de contexto atómico, 2 de contexto y 3 de decoder), está pensado para ejecutarse en hardware modesto.
 
-La variante `noise030` se distingue por haberse entrenado con un nivel de ruido de coordenadas de 0,30 Å, el más alto de la familia de checkpoints publicados (0,05, 0,10, 0,20 y 0,30 Å). Este ruido actúa como regularización para aumentar la robustez frente a imprecisiones en las estructuras de entrada, algo relevante cuando los modelos predictivos de estructura introducen desviaciones. El modelo es relevante para flujos de diseño de proteínas de novo, optimización de interfaces de unión y scoring de secuencias en entornos con ligandos.
+La variante `noise030` corresponde a un entrenamiento con perturbación de coordenadas de 0,30 Å, la más agresiva de la familia (frente a 0,05, 0,10 y 0,20 Å), orientada a robustez frente a ruido estructural en el backbone de entrada. Es relevante ahora porque el diseño de proteínas condicionado por ligando es una pieza clave en pipelines de diseño computacional de fármacos y enzimas, y esta implementación abre el uso del modelo fuera del repositorio oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de paso de mensajes (message-passing) autorregresiva con contexto atómico; encoder de 3 bloques, 2 bloques de contexto atómico, 2 bloques de contexto y 3 bloques de decoder; tamaño oculto 128 |
-| Parametros totales | 2.631.800 (2,632 M) |
+| Arquitectura | Red neuronal de paso de mensajes autorregresiva con contexto atómico (encoder + bloques de contexto atómico + bloques de contexto + decoder) |
+| Parametros totales | 2.632 millones (2.631.800 según metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo por residuo; 32 vecinos y 25 átomos de contexto por posición) |
+| Longitud de contexto | No disponible (el contexto es geométrico: 32 vecinos y 25 átomos de contexto por residuo) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo biológico, no lingüístico) |
+| Idiomas soportados | No aplica (modelo de proteínas, no de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería `ofoldx`) |
+
+Parámetros arquitectónicos adicionales declarados en la model card: hidden size 128, 3 bloques de encoder, 2 bloques de contexto atómico, 2 bloques de contexto, 3 bloques de decoder, 32 vecinos y 25 átomos de contexto.
 
 ## Arquitectura y entrenamiento
 
-LigandMPNN es una red neuronal de paso de mensajes sobre grafos de residuos y átomos, no un transformer de lenguaje. El modelo codifica el esqueleto proteico junto con átomos no proteicos cercanos (ligandos, ácidos nucleicos, metales) y genera la secuencia de forma autorregresiva, prediciendo un residuo tras otro condicionado por el entorno atómico local. La configuración concreta de esta variante incluye un tamaño oculto de 128, 3 bloques de encoder, 2 bloques de contexto atómico, 2 bloques de contexto y 3 bloques de decoder, con 32 vecinos y 25 átomos de contexto por residuo.
+LigandMPNN es una red de paso de mensajes sobre grafos de residuos y átomos. El encoder procesa la geometría del backbone proteico; los bloques de contexto atómico embeben los átomos no proteicos cercanos (ligandos, ácidos nucleicos, metales); los bloques de contexto integran ambas señales; y el decoder genera la secuencia de forma autorregresiva, residuo a residuo, condicionada por el backbone fijo y el entorno químico local. La generación autorregresiva permite además puntuar secuencias mediante verosimilitud negativa (NLL) en nats por residuo.
 
-El entrenamiento se basa en recuperación de secuencia (sequence recovery) a partir de la geometría del esqueleto y del contexto atómico no proteico. Los checkpoints publicados comparten arquitectura y se diferencian únicamente por el nivel de ruido de coordenadas aplicado durante el entrenamiento (0,05, 0,10, 0,20 y 0,30 Å). Esta variante, `noise030`, emplea 0,30 Å de ruido, lo que la orienta a escenarios con estructuras de entrada más imprecisas. La model card no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; OFoldX expone una ruta `forward` diferenciable con teacher forcing para entrenamiento y fine-tuning, pero la orquestación completa del entrenamiento queda fuera del artefacto distribuido.
+El entrenamiento se realizó sobre ensamblados proteicos del PDB disponibles hasta el 16 de diciembre de 2022, incluyendo estructuras con ligandos, ácidos nucleicos y metales, con las secuencias agrupadas al 30 % de identidad. El procedimiento es de *sequence recovery* autorregresivo con perturbaciones de coordenadas para mejorar la robustez; en esta variante concreta la perturbación es de 0,30 Å. No se documenta en la información disponible el uso de RLHF, DPO ni número exacto de tokens o estructuras de entrenamiento.
 
 ## Capacidades
 
-- Diseño inverso de secuencias proteicas (inverse folding) condicionado por esqueleto y contexto atómico no proteico.
-- Modelado explícito de ligandos, ácidos nucleicos, metales y otras entidades no proteicas en interfaces y sitios de unión.
-- Scoring de secuencias: cálculo de NLL (negative log-likelihood) global y por residuo en nats por residuo.
-- Generación autorregresiva con múltiples órdenes de decodificación (`num_decoding_orders`) para muestrear candidatos diversos.
-- Integración con un MPNN Packer independiente para generar coordenadas de cadenas laterales tras el diseño de secuencia (pipeline `LigandMpnnDesignAndPackPipeline`).
-- Ejecución por etapas mediante `prepare`, `forward` y `postprocess` en los pipelines de OFoldX.
-- No soporta tool calling, function calling, agentes, visión, audio ni capacidades multilingües: es un modelo biológico especializado, no un LLM.
+- Diseño inverso de secuencias de proteínas condicionado por un backbone fijo.
+- Condicionamiento por contexto atómico no proteico: ligandos, ácidos nucleicos, metales y otros átomos cercanos.
+- Puntuación de secuencias (scoring) mediante verosimilitud negativa global y por residuo, con múltiples órdenes de decodificación (`num_decoding_orders`) y semilla configurable.
+- Generación autorregresiva con control de orden de decodificación.
+- Integración con un *MPNN Packer* independiente para generar coordenadas de cadenas laterales tras el diseño (`LigandMpnnDesignAndPackPipeline`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo específico de biología estructural.
 
 ## Casos de uso
 
-- Diseño de sitios de unión a ligandos: el modelo genera secuencias que acomodan átomos de ligando en el bolsillo, usando los 25 átomos de contexto por residuo para condicionar la identidad aminoacídica en la interfaz.
-- Rediseño de interfaces proteína-proteína y proteína-ácido nucleico: al incorporar contexto atómico no proteico, permite proponer mutaciones que estabilicen contactos específicos.
-- Scoring de variantes en entornos con cofactores: el pipeline `score` calcula NLL por residuo, útil para priorizar mutaciones en enzimas metalodependientes o con ligandos unidos.
-- Robustez frente a estructuras imprecisas: la variante `noise030` está entrenada con 0,30 Å de ruido, por lo que es adecuada cuando las estructuras provienen de predicciones computacionales con desviaciones moderadas.
-- Diseño y empaquetado combinado: encadenar el diseñador con el MPNN Packer permite obtener secuencia y coordenadas de cadenas laterales en un flujo único, útil para generar candidatos listos para evaluación.
-- Generación de librerías de candidatos: el muestreo con múltiples órdenes de decodificación y semilla permite producir conjuntos diversos de secuencias para cribado experimental.
-- Fine-tuning sobre datasets propios: la ruta `forward` diferenciable con teacher forcing permite adaptar el modelo a familias proteicas o tipos de ligando específicos.
+- Diseño de secuencias para sitios de unión a ligando: dado un complejo proteína-ligando en formato CIF, el pipeline `design` genera secuencias candidatas cuyos residuos de interfaz están condicionados por los átomos del ligando, algo crítico para mantener la afinidad.
+- Rediseño de enzimas con cofactor metálico: los bloques de contexto atómico permiten tener en cuenta iones metálicos cercanos al centro activo al proponer la secuencia.
+- Puntuación de variantes en ingeniería de proteínas: el pipeline `score` devuelve NLL por residuo, útil para priorizar mutaciones en librerías de cribado y descartar las que rompen el empaquetamiento.
+- Diseño de interfaces proteína-ácido nucleico: al embeber átomos de ácidos nucleicos, el modelo puede rediseñar residuos de contacto en complejos proteína-ADN o proteína-ARN.
+- Rediseño de anticuerpos o binders: combinado con un MPNN Packer para reconstruir cadenas laterales, se usa para generar y evaluar secuencias de regiones determinantes de complementariedad sobre un backbone fijo.
+- Filtrado en pipelines de diseño de novo: como etapa intermedia entre generación de backbone (p. ej. difusión estructural) y validación con predictores de estructura, usando el scoring para seleccionar candidatos antes de costosas evaluaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de sequence recovery, perplejidad ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con 2,632 M de parámetros, el modelo es de tamaño muy reducido y cabe holgadamente en cualquier GPU consumer, aunque la memoria real depende del tamaño del complejo de entrada y del número de vecinos/átomos de contexto.
-- GPU recomendadas: no disponible de forma explícita; por tamaño, cualquier GPU con soporte CUDA (incluidas RTX 3060 en adelante) debería ser suficiente. Para lotes grandes de estructuras conviene una GPU con más memoria (A100, H100, RTX 4090).
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna; no se especifican requisitos mínimos.
-- Opciones de despliegue: librería `ofoldx` (pip install ofoldx); pipelines `design`, `score` y `LigandMpnnDesignAndPackPipeline`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2,632 M de parámetros, los pesos en precisión completa ocupan aproximadamente 10,5 MB en FP32 y unos 5,3 MB en FP16, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con unos pocos GB de VRAM es suficiente, incluidas RTX 3060, RTX 4090, A100 o H100.
+- Cabe en GPU consumer: sí, con amplio margen; el cuello de botella real será el tamaño del complejo estructural de entrada, no los pesos.
+- Opciones de despliegue: el modelo depende de la librería `ofoldx` (`pip install ofoldx`), con pipelines `design` y `score`; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto atómico | Ruido de entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oteam/ligandmpnn-noise030 | 2,632 M | Sí (25 átomos, 32 vecinos) | 0,30 Å | AGPL-3.0 | Hugging Face (oteam) |
-| oteam/ligandmpnn-noise005 | 2,632 M | Sí | 0,05 Å | AGPL-3.0 | Hugging Face (oteam) |
-| oteam/ligandmpnn-noise010 (alias oteam/ligandmpnn) | 2,632 M | Sí | 0,10 Å | AGPL-3.0 | Hugging Face (oteam) |
-| oteam/ligandmpnn-noise020 | 2,632 M | Sí | 0,20 Å | AGPL-3.0 | Hugging Face (oteam) |
+| LigandMPNN (OFoldX, noise030) | 2,632 M | Backbone + 25 átomos de contexto, 32 vecinos | Inverse folding con contexto atómico | AGPL-3.0 | Hugging Face (`oteam/ligandmpnn-noise030`) |
+| LigandMPNN (versiones noise005/010/020) | 2,632 M | Igual | Igual, con menor ruido de entrenamiento (0,05-0,20 Å) | AGPL-3.0 | Hugging Face (`oteam/ligandmpnn-*`) |
+| LigandMPNN oficial (dauparas/LigandMPNN) | No disponible en la información | Igual (mismo modelo base) | Implementación oficial del paper | No disponible en la información | GitHub `dauparas/LigandMPNN` |
+| ProteinMPNN | No disponible en la información | Solo backbone proteico, sin átomos no proteicos | Inverse folding clásico | No disponible en la información | Repositorio oficial de los autores |
 
-Las cuatro variantes comparten arquitectura y número de parámetros; la única diferencia documentada es el nivel de ruido de coordenadas en entrenamiento. No se dispone de datos de benchmarks comparativos entre variantes ni frente a otros modelos de inverse folding en la información proporcionada.
+Nota: no se dispone de datos numéricos de rendimiento para establecer comparaciones cuantitativas entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card indica explícitamente que el equipo de LigandMPNN no la escribió; para producción conviene contrastar con el repositorio oficial `dauparas/LigandMPNN`.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre obras derivadas y su distribución en red; revisar compatibilidad antes de uso comercial o integración en servicios.
-- Riesgo de sobreajuste al contexto de entrenamiento: al condicionar sobre átomos no proteicos, el rendimiento puede degradarse en tipos de ligando o metales poco representados.
-- Dependencia de la calidad estructural: aunque `noise030` está entrenada con mayor ruido, estructuras con errores graves o coordenadas ausentes pueden producir secuencias no viables.
-- Sin datos de sesgo ni de alucinación en el sentido lingüístico; el riesgo principal es la generación de secuencias que no plieguen o no funcionen, que requiere validación experimental.
-- Idiomas no aplicables; no es un modelo de lenguaje.
-- No se documentan límites de longitud de secuencia ni de número de átomos de contexto más allá de los 32 vecinos y 25 átomos por residuo.
-- La model card no detalla el dataset de entrenamiento, por lo que no es posible evaluar cobertura taxonómica ni química.
+- Implementación no oficial: la model card indica explícitamente que el equipo de LigandMPNN no escribió esta ficha y que se trata de una implementación de OFoldX; los resultados pueden diferir del repositorio oficial.
+- Licencia AGPL-3.0: es una licencia copyleft fuerte; el uso comercial en productos o servicios en red puede obligar a liberar el código fuente, por lo que conviene revisar las implicaciones legales antes de producción.
+- Riesgo de alucinación estructural: como todo modelo generativo de secuencias, puede proponer secuencias que no pleguen correctamente; se recomienda validación posterior con predictores de estructura.
+- Dependencia de la calidad del backbone: la variante `noise030` está entrenada con ruido de 0,30 Å, lo que la hace robusta a imprecisión estructural pero puede penalizar ligeramente la precisión en backbones de alta resolución frente a `noise005`.
+- Contexto limitado a 25 átomos y 32 vecinos por residuo: entornos con muchos ligandos o iones pueden no representarse por completo.
+- Idiomas: no aplica; el modelo no procesa texto.
+- No se documentan sesgos específicos ni datos de calibración de la puntuación NLL en la información disponible.
+- El repositorio tiene 0,0 GB de tamaño declarado y 10 descargas, lo que sugiere un artefacto recién publicado y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oteam/ligandmpnn-noise030
 - Variante noise005: https://huggingface.co/oteam/ligandmpnn-noise005
-- Variante noise010: https://huggingface.co/oteam/ligandmpnn-noise010
-- Alias de noise010: https://huggingface.co/oteam/ligandmpnn
+- Variante noise010 (alias `oteam/ligandmpnn`): https://huggingface.co/oteam/ligandmpnn-noise010 y https://huggingface.co/oteam/ligandmpnn
 - Variante noise020: https://huggingface.co/oteam/ligandmpnn-noise020
-- Paper: https://doi.org/10.1038/s41592-025-02626-1
-- Repositorio oficial: https://github.com/dauparas/LigandMPNN
-- Código OFoldX (LigandMPNN): https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/ligandmpnn
+- Paper (Nature Methods): https://doi.org/10.1038/s41592-025-02626-1
+- Repositorio oficial LigandMPNN: https://github.com/dauparas/LigandMPNN
+- Código en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/ligandmpnn
+- Guía de pipelines OFoldX: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
 - MPNN Packer: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/models/mpnn_packer/README.md
-- Guía de pipelines: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
-- Proyecto OFoldX: https://ofoldx.valtech.ai/
+- Librería OFoldX: https://ofoldx.valtech.ai/
+- Licencia: https://github.com/OTeam-AI4S/OFoldX/blob/main/license.md
 - Issues de OFoldX: https://github.com/OTeam-AI4S/OFoldX/issues
+- PDB: https://www.rcsb.org/

@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`stos` es un checkpoint de deteccion de tinta en 3D desarrollado por el equipo de Scroll Prize (Vesuvius Challenge) para su pipeline `vesuvius.ink_detection.stos`. No es un modelo de lenguaje: es una red neuronal convolucional 3D entrenada para predecir, voxel a voxel, la probabilidad de que exista tinta en el interior de un rollo de papiro carbonizado escaneado con tomografia de rayos X de alta resolucion. Su proposito es reconstruir el texto de los papiros de Herculano sin abrirlos fisicamente.
+`scrollprize/stos` es un checkpoint de deteccion de tinta 3D desarrollado por el equipo de Vesuvius Challenge (`scrollprize`) para su pipeline `vesuvius.ink_detection.stos`. No es un modelo de lenguaje: es una red neuronal convolucional 3D (U-Net residual) entrenada para predecir, a partir de volumenes de tomografia computarizada (CT) de papiros carbonizados, la probabilidad de que cada voxel contenga tinta.
 
-El checkpoint contiene 25,57 millones de parametros y se distribuye como pesos EMA (exponential moving average) del profesor de un esquema de aprendizaje semiconservativo. La arquitectura es una U-Net 3D con cabecera de tinta lineal y un `field_stride` de 4, lo que permite escribir predicciones directamente sobre la rejilla del nivel 2 de la piramide CT. El repositorio ocupa aproximadamente 0,1 GB y la licencia es MIT.
+El checkpoint publicado corresponde a los pesos EMA del profesor (teacher) de un esquema de aprendizaje auto-supervisado o semi-supervisado, con 25,57 millones de parametros, cabeza de tinta de tipo `linear`, `field_stride = 4` y un intervalo de actualizacion EMA de 100.000 pasos. Se entreno sobre seis papiros publicos del Vesuvius Challenge (`PHerc1667`, `PHerc0139`, `PHercParis4`, `PHerc0814`, `PHerc0009B`, `PHerc0500P2`) usando etiquetas 3D de tipo scribble y regiones crecidas.
 
-Es relevante porque forma parte de la infraestructura abierta del Vesuvius Challenge, un esfuerzo comunitario para recuperar bibliotecas clasicas perdidas. El modelo se entrena sobre seis rollos publicos del challenge y se publica junto con los datos de etiquetas y el codigo de inferencia y fine-tuning, lo que permite reproducir y adaptar el pipeline.
+Su relevancia es acotada pero muy especifica: permite a investigadores del proyecto reproducir o afinar la deteccion de tinta sobre nuevos segmentos de papiro, generando volumenes de probabilidad en formato OME-Zarr o predicciones sobre superficies `.tifxyz`, lo que es un paso critico en la lectura virtual de rollos carbonizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net 3D con bloque residual (`residual` 3D U-Net) y cabecera de tinta lineal (`linear` ink head) |
+| Arquitectura | U-Net 3D residual (`residual` 3D U-Net) con cabeza de tinta `linear` |
 | Parametros totales | 25,57 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision 3D sobre volumenes; ventana definida por el bounding box `zyx` de inferencia) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en `.pt`, sin variantes GGUF/INT8 documentadas) |
-| Idiomas soportados | no aplica (no es un modelo linguistico; procesa volumenes de imagen) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision 3D, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoint en `float` PyTorch, sin variantes GGUF/INT8 publicadas) |
+| Idiomas soportados | no aplica |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (`stos-25.57m-linear-fs4.pt`, 98 MiB) |
+| Formato de pesos | PyTorch (`.pt`), 98 MiB (`stos-25.57m-linear-fs4.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una U-Net 3D con bloques residuales que opera sobre volumenes de tomografia de rayos X y produce un volumen de probabilidad de tinta. La cabecera de salida es lineal y se aplica con un `field_stride = 4`, lo que permite escribir predicciones directamente sobre la rejilla del nivel 2 de la piramide CT. El checkpoint distribuido corresponde a los pesos EMA del profesor, con un `update = 100000` en el esquema de media movil, lo que indica un entrenamiento largo y estabilizado.
+La arquitectura es una U-Net 3D residual con `field_stride = 4` y una cabeza de prediccion de tinta lineal. El checkpoint publicado son los pesos EMA del teacher, actualizados cada 100.000 pasos, lo que sugiere un esquema de entrenamiento tipo teacher-student o de auto-etiquetado iterativo, habitual en pipelines de segmentacion 3D con etiquetas parciales.
 
-El entrenamiento se realizo sobre seis rollos publicos del Vesuvius Challenge (`PHerc1667`, `PHerc0139`, `PHercParis4`, `PHerc0814`, `PHerc0009B`, `PHerc0500P2`) usando etiquetas 3D de tipo scribble y grown-region publicadas en el bucket `scrollprize/datasets/stos` (`stos_ink_labels.parquet`, `manifest.json`). El comando de fine-tuning documentado usa 8 GPUs, `batch-size 8`, `max-queries 8192`, `tube-radius 0`, `papyrus-threshold 0.25`, `ink-anchor-share 0.40`, `ink-loss-share 0.30`, `updates 100000`, `learning-rate 3e-4` con decaimiento a `3e-5`, `warmup 2000` y un `cooldown` de 20000 updates a partir del update 80000. La inferencia admite escribir sobre un bounding box `zyx` en formato OME-Zarr o sobre una superficie `.tifxyz`, con un desplazamiento trilineal de `+3/8` de celda para centrar las predicciones en `4j + 1.5`.
+El entrenamiento se realizo sobre seis rollos publicos del Vesuvius Challenge usando etiquetas 3D de tipo scribble y regiones crecidas, publicadas en el bucket `hf://buckets/scrollprize/datasets/stos` (`stos_ink_labels.parquet` y `manifest.json`). El script de fine-tuning documentado usa 8 GPU, `batch-size 8`, `max-queries 8192`, `learning-rate 3e-4` con decaimiento a `3e-5`, `warmup 2000` y `cooldown` desde el paso 80.000 hasta 100.000, con `ink-anchor-share 0.40` e `ink-loss-share 0.30`. No se especifica el numero total de tokens ni el volumen exacto de datos de entrenamiento.
 
 ## Capacidades
 
-- Deteccion de tinta en volumenes 3D de tomografia de rayos X de papiros carbonizados.
-- Prediccion de volumenes de probabilidad de tinta en formato OME-Zarr sobre un bounding box `zyx` arbitrario.
-- Prediccion sobre superficies `.tifxyz` (segmentos de superficie de papiro ya extraidos).
-- Escritura directa sobre la rejilla del nivel 2 de la piramide CT con `--output-stride 4`.
-- Fine-tuning sobre nuevos rollos o etiquetas usando el manifiesto de datos publicado.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision 3D.
+- Deteccion de tinta 3D sobre volumenes CT de papiros carbonizados, devolviendo un volumen de probabilidad por voxel.
+- Inferencia sobre cajas delimitadoras `zyx` arbitrarias dentro de un volumen OME-Zarr.
+- Escritura directa sobre la rejilla del nivel 2 de la piramide CT mediante `--output-stride 4`, con desplazamiento trilineal de `+3/8` de celda centrado en `4j + 1.5`.
+- Prediccion sobre superficies `.tifxyz` (segmentos de superficie de papiro) ademas de volumenes completos.
+- Reentrenamiento y fine-tuning sobre nuevos rollos o etiquetas mediante el modulo `vesuvius.ink_detection.stos.train`.
+- No soporta tool calling, agentes, generacion de texto, vision 2D natural, audio ni capacidades multilingues: es un modelo puramente de vision 3D cientifica.
 
 ## Casos de uso
 
-- Reconstruccion de texto en papiros de Herculano: el modelo predice la probabilidad de tinta voxel a voxel sobre el volumen CT de un rollo, lo que permite a los investigadores segmentar y leer texto sin desenrollar fisicamente el papiro.
-- Segmentacion de superficies de papiro: usando `--tifxyz`, se puede aplicar el modelo a segmentos de superficie ya extraidos para obtener una imagen 2D de tinta lista para OCR o lectura manual.
-- Preprocesado para pipelines de OCR de papiros: el volumen de probabilidad generado se puede usar como entrada a modelos de reconocimiento de caracteres o a herramientas de visualizacion.
-- Fine-tuning sobre nuevos rollos: el comando de entrenamiento documentado permite adaptar el checkpoint a rollos no vistos usando el manifiesto de etiquetas publicado.
-- Validacion y benchmarking de metodos de deteccion de tinta: al ser un checkpoint abierto con datos y codigo, sirve como linea base para comparar nuevos enfoques.
-- Investigacion en vision 3D medica o arqueologica: la arquitectura U-Net 3D residual con cabecera lineal es reutilizable para otras tareas de segmentacion volumetrica con etiquetas escasas (scribbles).
+- Lectura virtual de papiros del Vesuvius Challenge: el modelo genera un volumen de probabilidad de tinta sobre un `bbox` del rollo (por ejemplo, `4000 4000 4000 4512 4512 4512` en `PHerc1667`), que despues se umbraliza y se proyecta para reconstruir el texto.
+- Segmentacion sobre superficies `.tifxyz`: dado un segmento de superficie ya extraido del papiro, el modelo predice la probabilidad de tinta directamente sobre la malla, lo que simplifica el post-procesado para leer trazos.
+- Fine-tuning sobre nuevos rollos: con 8 GPU y el manifiesto de etiquetas, se puede adaptar el checkpoint a rollos no vistos usando etiquetas scribble adicionales.
+- Generacion de etiquetas pseudo-reales para auto-entrenamiento: al ser pesos EMA de un teacher, el checkpoint sirve para producir predicciones de alta calidad que alimenten iteraciones posteriores del pipeline.
+- Validacion de calidad de segmentaciones: comparar la prediccion del modelo sobre un segmento `.tifxyz` con las etiquetas humanas permite detectar errores de segmentacion o de alineacion.
+- Investigacion en deteccion de tinta con etiquetas parciales: el modelo y su pipeline son un caso reproducible de entrenamiento con scribbles 3D y regiones crecidas sobre datos publicos.
+- Integracion en pipelines de reconstruccion a gran escala: la salida en OME-Zarr con `--output-stride 4` encaja directamente en la piramide CT existente, evitando remuestreos.
 
 ## Benchmarks y rendimiento
 
@@ -51,31 +52,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 25,57 M de parametros el checkpoint es pequeno (98 MiB), pero el consumo depende del tamano del bounding box `zyx` y del volumen de entrada.
-- GPU recomendadas: no disponible; el comando de fine-tuning documentado usa 8 GPUs (`--nproc_per_node=8`), lo que sugiere entrenamiento multi-GPU, pero no se especifica el modelo de GPU.
-- Cabe en GPU de consumo: probablemente si para inferencia sobre bounding boxes moderados, dado el tamano reducido del modelo, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: el pipeline oficial `vesuvius.ink_detection.stos` via `uv run --extra models`, con inferencia sobre OME-Zarr o `.tifxyz`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible en la model card; por tamano (25,57 M de parametros, ~98 MiB en `float`), el modelo cabe holgadamente en cualquier GPU consumer, aunque el cuello de botella real es el volumen CT de entrada y la memoria necesaria para procesar el `bbox` o la superficie.
+- GPU recomendadas: no especificadas para inferencia; el fine-tuning documentado se ejecuta con `torchrun --nproc_per_node=8`, es decir, 8 GPU (no se indica el modelo concreto).
+- Cabe en GPU consumer: si, por tamano de pesos, siempre que el volumen de entrada quepa en memoria.
+- Opciones de despliegue: modulo Python `vesuvius.ink_detection.stos.infer` (via `uv run --extra models`) y `vesuvius.ink_detection.stos.train` para entrenamiento; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de deteccion de tinta 3D para papiros del Vesuvius Challenge con los que establecer una comparativa de parametros, contexto, rendimiento y licencia.
+No disponible. La model card no referencia modelos comparables de deteccion de tinta 3D ni publica metricas frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- Entrenado solo sobre seis rollos publicos del Vesuvius Challenge; el rendimiento en rollos con condiciones de escaneo o material diferentes no esta documentado.
-- Depende de etiquetas 3D de tipo scribble y grown-region, que son escasas y potencialmente ruidosas; esto puede limitar la generalizacion.
-- La inferencia requiere volumenes CT en formato OME-Zarr o superficies `.tifxyz` con la geometria y resolucion esperadas por el pipeline.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones de robustez en la informacion disponible.
-- Licencia MIT: permite uso comercial y modificacion, pero no se documentan garantias ni soporte.
-- El checkpoint es un EMA teacher; su comportamiento puede diferir del modelo estudiante durante el entrenamiento.
-- No se especifican requisitos minimos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
+- Es un modelo de vision 3D cientifica, no un modelo de lenguaje: no debe evaluarse con criterios de LLM (contexto, idiomas, tool calling).
+- Entrenado unicamente sobre seis rollos publicos del Vesuvius Challenge; el rendimiento sobre otros rollos o condiciones de CT distintas no esta documentado.
+- El checkpoint es el teacher EMA, no el student: no se describe el procedimiento completo de destilacion ni como se usa en el pipeline.
+- No se publican metricas de calidad (precision, recall, IoU, F1) ni curvas de validacion, por lo que no es posible verificar el rendimiento de forma independiente.
+- La licencia MIT permite uso comercial y modificaciones, pero el uso previsto es la investigacion sobre los datos del Vesuvius Challenge; el autor no ofrece garantias.
+- La inferencia depende de la rejilla CT de nivel 2 y de un desplazamiento trilineal concreto (`+3/8` de celda, centrado en `4j + 1.5`); usar otra rejilla o stride puede producir desalineaciones.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque no aplican al tipo de modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/scrollprize/stos
-- Datos de entrenamiento (bucket): https://huggingface.co/buckets/scrollprize/datasets/stos
-- Volumen de ejemplo (PHerc1667): https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc1667/volumes/20251217075048-2.399um-0.2m-78keV-masked.zarr
-- Vesuvius Challenge: no disponible en la informacion proporcionada
-- Paper o blog tecnico: no disponible en la informacion proporcionada
+- Dataset de etiquetas: https://huggingface.co/buckets/scrollprize/datasets/tree/stos (`stos_ink_labels.parquet`, `manifest.json`)
+- Volumen CT de ejemplo (`PHerc1667`): https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc1667/volumes/20251217075048-2.399um-0.2m-78keV-masked.zarr

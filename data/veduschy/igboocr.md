@@ -2,97 +2,92 @@
 
 ## Resumen
 
-IgboOCR v0.2 es un modelo OCR para tesseract 5 especializado en igbo estandar impreso, distribuido como el fichero de datos de entrenamiento `ibo.traineddata`. Lo desarrolla Veduschy en el marco del Igbo Project y cubre una carencia real: tesseract no incluye ningun modelo nativo para igbo, de modo que hasta ahora habia que recurrir al modelo yoruba (`yor`) como aproximacion, con un rendimiento deficiente en los caracteres con punto diacritico. El modelo se ha entrenado desde cero con `lstmtraining` de tesseract 5.3.4 sobre lineas sinteticas renderizadas con `text2image`.
+IgboOCR v0.2 (preview) es un modelo OCR basado en Tesseract 5 para el idioma igbo, publicado por el usuario Veduschy dentro del denominado Igbo Project. Se trata de un archivo `ibo.traineddata` entrenado desde cero con `lstmtraining` de Tesseract 5.3.4, ya que Tesseract no dispone de un modelo nativo para igbo. El modelo cubre el alfabeto estandar igbo de 36 letras Onwu, incluidas las letras con punto (ị, ọ, ụ, ṅ) en forma NFC, ademas de letras inglesas, digitos, puntuacion y el simbolo ₦.
 
-La relevancia del proyecto esta en el tratamiento de las letras con punto del alfabeto Onwu (ị, ọ, ụ, ṅ), que son fonemas distintivos en igbo y cuya confusion degrada gravemente cualquier texto reconocido. Segun las cifras del autor, la tasa de error en el punto baja al 3,0 % frente al 23,2 % del modelo yoruba. Es una version preview: las metricas publicadas se han medido sobre lineas procedentes de los propios libros de entrenamiento, no sobre un conjunto de test reservado.
+La relevancia del proyecto radica en que el igbo es un idioma de bajos recursos y las alternativas disponibles en Tesseract (como el modelo `yor` para yoruba) cometen una tasa de error en los puntos diacriticos del 23,2%, frente al 3,0% declarado para este modelo. Ademas, el modelo esta entrenado para leer fotografias de movil de paginas de libro sin necesidad de un paso previo de limpieza de imagen.
 
-No es un modelo neuronal ni un transformer: es un clasificador LSTM integrado en el motor tesseract, con un repositorio de 0,0 GB y sin pesos en formato safetensors ni GGUF. Su interes para desarrolladores e investigadores radica en pipelines de digitalizacion de textos igbo de bajo recurso, no en tareas generativas.
+Se trata de una version preview: las metricas publicadas se midieron sobre lineas procedentes de los propios libros de entrenamiento, no sobre paginas reservadas para test, y el autor indica que la puntuacion definitiva llegara con la version v0.3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM de tesseract 5 (motor OCR, no transformer) |
+| Arquitectura | Red LSTM de Tesseract 5 (`lstmtraining`), modelo OCR de un solo archivo `.traineddata` |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (OCR por lineas de imagen) |
-| Tipos de cuantizacion | no aplica; se distribuye un unico `ibo.traineddata` |
-| Idiomas soportados | igbo (ig); incluye letras inglesas c, q, x, digitos, puntuacion y el simbolo ₦ |
-| Licencia | CC BY-SA 4.0 (pesos); codigo del pipeline Apache-2.0 |
-| Formato de pesos | `ibo.traineddata` (formato nativo de tesseract 5) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no aplica; modelo OCR por linea de imagen) |
+| Tipos de cuantizacion | no disponible (el formato nativo es `ibo.traineddata` de Tesseract) |
+| Idiomas soportados | igbo (`ig`); incluye letras inglesas, digitos, puntuacion y ₦ |
+| Licencia | CC BY-SA 4.0 (pesos); Apache-2.0 (codigo del pipeline de entrenamiento) |
+| Formato de pesos | `ibo.traineddata` (Tesseract 5); SHA-256: `00a732db9832af17b959b856c8bc891df325f59ccd2e990f2e3e4458d66eae90` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reconocedor LSTM de tesseract 5.3.4 entrenado desde cero en CPU mediante `lstmtraining`, en dos sesiones que suman la iteracion 497.200. No emplea attention, decodificacion especulativa ni ningun componente neuronal moderno: la arquitectura es la del motor OCR clasico de tesseract, con un reconocedor de lineas entrenado sobre el juego de caracteres objetivo.
+El modelo es un reconocedor de texto de Tesseract 5 entrenado con la herramienta `lstmtraining` (version 5.3.4) desde cero y en CPU, en dos sesiones que alcanzaron la iteracion 497.200. El pipeline de entrenamiento esta publicado en GitHub bajo licencia Apache-2.0.
 
-Los datos de entrenamiento son lineas sinteticas generadas con `text2image` a partir de textos en igbo estandar, entre ellos la Biblia en igbo y la Wikipedia en igbo (ambos CC BY-SA), ademas de otros textos igbo. Las lineas se renderizaron con 58 fuentes de licencia abierta (Liberation, DejaVu, Noto y otras) en estilos regular, cursiva y negrita, y se genero un segundo conjunto con dano fotografico simulado: desenfoque, alteraciones de trazo y ruido. Segun el autor, no se usaron libros del conjunto de test. El SHA-256 del fichero `ibo.traineddata` es `00a732db9832af17b959b856c8bc891df325f59ccd2e990f2e3e4458d66eae90`.
+Los datos de texto provienen de textos en igbo estandar, incluidos la Biblia en igbo y la Wikipedia en igbo (ambos con licencia CC BY-SA), ademas de otros textos en igbo. No se usaron libros del conjunto de test. Las lineas de entrenamiento se generaron con `text2image` a partir de 58 fuentes de licencia abierta (Liberation, DejaVu, Noto y otras) en estilos regular, cursiva y negrita, y se anadio un segundo conjunto con dano de tipo fotografico: desenfoque, cambios de trazo y ruido. Esta segunda parte explica la capacidad declarada de leer fotografias de movil sin preprocesado.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en igbo estandar: las 36 letras Onwu, incluidas las letras con punto ị, ọ, ụ y ṅ en normalizacion NFC.
-- Diferenciacion correcta de los puntos diacriticos, con una tasa de error del 3,0 % declarada.
-- Lectura de fotografias de paginas de libro sin paso previo de limpieza: el modelo ha aprendido a tolerar desenfoque e impresion irregular.
-- Reconocimiento de letras inglesas presentes en prestamos (c, q, x), digitos, puntuacion y el simbolo de naira (₦).
+- Reconocimiento de texto impreso en igbo estandar: las 36 letras Onwu, con las letras punteadas ị, ọ, ụ y ṅ en NFC.
+- Reconocimiento de letras inglesas adicionales (c, q, x), digitos, puntuacion y el simbolo ₦.
+- Manejo de los puntos diacriticos con una tasa de error declarada del 3,0% (frente al 23,2% del modelo `yor` de Tesseract).
+- Lectura directa de fotografias de movil de paginas de libro, con tolerancia a desenfoque e impresion irregular, sin paso de limpieza previo.
 - Salida de texto sin marcas de tono.
-- Integracion con cualquier programa construido sobre tesseract (OCRmyPDF, gImageReader, entre otros).
-- No soporta escritura manual ni texto con marcas de tono.
+- Integracion con cualquier programa basado en Tesseract (OCRmyPDF, gImageReader, etc.) mediante el flag `-l ibo`.
+- Demo en navegador disponible en Hugging Face Spaces, con procesado local en el dispositivo del usuario.
 
 ## Casos de uso
 
-- Digitalizacion de libros igbo impresos: el modelo lee fotografias de paginas tal cual, sin preprocesado, lo que simplifica la captura con movil en bibliotecas y archivos con recursos limitados.
-- Creacion de corpus textuales en igbo para NLP: al preservar las letras con punto, el texto resultante sirve para entrenar modelos de lengua y traduccion sin la distorsion que introduce el modelo yoruba.
-- Indexacion y busqueda full-text de documentos igbo: integrado en OCRmyPDF se puede generar una capa de texto buscable sobre PDF escaneados.
-- Preservacion de patrimonio documental: digitalizacion de publicaciones igbo historicas y religiosas, como los textos biblicos usados en el entrenamiento.
-- Extraccion de datos de formularios y documentos administrativos impresos en igbo, incluidos importes en naira gracias al reconocimiento del simbolo ₦.
-- Procesos de accesibilidad: conversion de material impreso igbo a texto para lectores de pantalla y sintesis de voz.
-- Investigacion linguistica sobre el igbo: analisis de frecuencia de letras y de uso de los puntos diacriticos en corpus digitalizados.
+- Digitalizacion de libros en igbo: colocar `ibo.traineddata` en la carpeta `tessdata` y ejecutar `tesseract page.jpg out -l ibo` para convertir paginas escaneadas o fotografiadas en texto editable; el modelo esta entrenado especificamente para fotografias de movil sin preprocesado.
+- Creacion de corpus para investigacion en procesamiento de lenguaje natural en igbo: extraer texto de libros y documentos impresos para alimentar modelos de lenguaje o sistemas de traduccion en un idioma de bajos recursos.
+- Pipelines de OCR masivo con OCRmyPDF: aplicar OCR a PDFs escaneados en igbo para hacerlos buscables e indexables, aprovechando que el modelo funciona dentro del ecosistema Tesseract existente.
+- Preservacion digital de patrimonio documental: digitalizar publicaciones historicas o religiosas en igbo (por ejemplo, textos biblicos) con un modelo que respeta las letras punteadas, criticas para la ortografia correcta del idioma.
+- Extraccion de datos de documentos administrativos o comerciales: el soporte de digitos, puntuacion y el simbolo ₦ permite procesar recibos o formularios impresos en igbo.
+- Aplicaciones de accesibilidad: integrar el modelo en lectores de documentos o herramientas de lectura asistida para usuarios de igbo, mediante la demo en navegador o la libreria Tesseract embebida.
+- Procesamiento de imagenes de baja resolucion: el autor recomienda ampliar 2-3 veces las imagenes pequenas antes de la lectura, lo que permite usar el modelo en capturas de pantalla o escaneos de baja calidad.
 
 ## Benchmarks y rendimiento
 
-Las cifras publicadas por el autor se midieron sobre 984 lineas reales de dos libros igbo fotografiados con movil. Advertencia explicita de la model card: esas lineas proceden de los libros de entrenamiento y el texto de referencia contiene errores, por lo que no constituyen una puntuacion de test.
+Metricas declaradas sobre 984 lineas reales de dos libros en igbo fotografiados con movil. El autor advierte que estas lineas proceden de los libros de entrenamiento y que el texto de referencia contiene errores, por lo que deben leerse como orientativas y no como puntuacion de test.
 
 | Modelo | Error de caracter | Error de palabra | Error de punto |
 |---|---|---|---|
-| IgboOCR v0.2 | 11,8 % | 28,5 % | 3,0 % |
-| tesseract `yor` (yoruba) | 15,0 % | 43,1 % | 23,2 % |
-
-No se han publicado resultados sobre un conjunto de test reservado; el autor anuncia una puntuacion de ese tipo para la version v0.3.
+| IgboOCR v0.2 | 11,8% | 28,5% | 3,0% |
+| Tesseract `yor` (yoruba) | 15,0% | 43,1% | 23,2% |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: tesseract 5 funciona sin GPU; el coste depende de la resolucion de la imagen y del numero de paginas.
-- VRAM: no requiere GPU; 0 GB de VRAM dedicada.
-- GPU recomendadas: no aplica. Cualquier CPU moderna es suficiente.
-- Cabe en cualquier equipo consumer: portatiles, mini-PC y servidores sin acelerador.
-- Despliegue: binario `tesseract` con el fichero `ibo.traineddata` en la carpeta `tessdata`, o a traves de OCRmyPDF y gImageReader. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Para escaneos pequenos o de baja resolucion, el autor recomienda ampliarlos de 2 a 3 veces antes del reconocimiento.
+- VRAM: no aplica; Tesseract es un motor OCR de CPU y el entrenamiento se realizo en CPU.
+- GPU: no requiere GPU; funciona en cualquier CPU donde corra Tesseract 5.
+- Cabe en cualquier equipo consumer, incluidos portatiles modestos y dispositivos embebidos.
+- Despliegue: Tesseract 5 (CLI `tesseract page.jpg out -l ibo`), OCRmyPDF, gImageReader y cualquier programa basado en Tesseract; la demo en Hugging Face Spaces se ejecuta en el propio dispositivo del usuario.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Error de caracter | Error de palabra | Error de punto | Licencia |
-|---|---|---|---|---|---|---|
-| IgboOCR v0.2 | tesseract 5 LSTM | igbo | 11,8 % | 28,5 % | 3,0 % | CC BY-SA 4.0 |
-| tesseract `yor` | tesseract 5 LSTM | yoruba | 15,0 % | 43,1 % | 23,2 % | Apache-2.0 (tessdata) |
-| Modelo OCR neuronal generico | no disponible | multilingue | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Idioma | Error de caracter | Error de palabra | Error de punto | Licencia |
+|---|---|---|---|---|---|
+| IgboOCR v0.2 | Igbo | 11,8% | 28,5% | 3,0% | CC BY-SA 4.0 |
+| Tesseract `yor` | Yoruba | 15,0% | 43,1% | 23,2% | no disponible en la informacion |
+| Tesseract nativo igbo | Igbo | no existe | no existe | no existe | no aplica |
 
-La unica comparacion con datos en la informacion disponible es frente al modelo yoruba de tesseract, usado como sustituto por ausencia de modelo igbo nativo. No hay cifras publicadas frente a motores OCR neuronales comerciales o de codigo abierto.
+El modelo `yor` de Tesseract es la alternativa mas cercana disponible, segun el autor. Tesseract no dispone de modelo propio para igbo.
 
 ## Limitaciones y advertencias
 
-- Version preview: las metricas se han medido sobre lineas de los libros de entrenamiento, no sobre paginas reservadas; el rendimiento real en documentos nuevos sera inferior.
-- No alcanza aun el objetivo de menos del 5 % de error de caracter, que el autor fija para versiones posteriores.
-- El texto con marcas de tono se lee mal: los acentos sobre las letras confunden al modelo y pueden provocar perdida de puntos.
-- Las paginas a dos columnas pueden mezclar el contenido de ambas columnas en la salida.
-- Las fuentes poco habituales, decorativas o de fantasia generan muchos mas errores.
-- Los bordes de pagina en las fotografias pueden producir lineas de ruido.
-- No soporta escritura manual.
-- En paginas borrosas aparecen errores de letra sueltos, por ejemplo e leida como c o h como B.
-- Licencia CC BY-SA 4.0 en los pesos: el uso comercial es posible, pero obliga a atribucion y a compartir las obras derivadas bajo la misma licencia, lo que puede condicionar productos propietarios.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de sustituciones silenciosas de caracteres que alteren el significado de palabras igbo.
-- Sin datos de sesgo: no se han publicado evaluaciones de sesgo en la informacion disponible.
+- Version preview: las metricas se midieron sobre lineas de los libros de entrenamiento, no sobre paginas reservadas para test; la puntuacion de test llegara con v0.3.
+- El error de caracter (11,8%) aun no alcanza el objetivo de menos del 5% fijado para versiones posteriores.
+- El texto con marcas de tono se lee mal: los acentos sobre las letras confunden al modelo y los puntos pueden perderse.
+- Las paginas a dos columnas pueden mezclar el contenido de ambas columnas.
+- Las fuentes inusuales (decorativas o de display) producen muchos mas errores.
+- Los bordes de pagina en fotografias pueden generar lineas basura.
+- No soporta escritura manuscrita.
+- En paginas borrosas aparecen errores de letra por pagina (por ejemplo, e leida como c, h como B).
+- Licencia CC BY-SA 4.0 para los pesos: el uso comercial es posible, pero con obligacion de atribucion y de compartir bajo la misma licencia las obras derivadas; conviene revisar las implicaciones antes de integrarlo en productos propietarios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Veduschy/igboocr
-- Codigo del pipeline de entrenamiento (Apache-2.0): enlace en GitHub citado en la model card, URL no disponible en la informacion proporcionada.
-- Proyecto Igbo Project: no disponible.
+- Demo en navegador: https://huggingface.co/spaces/Veduschy/igboocr-demo
+- Codigo del pipeline de entrenamiento (Apache-2.0): en GitHub, segun la model card (enlace no disponible en la informacion proporcionada)

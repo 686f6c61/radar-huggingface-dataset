@@ -2,103 +2,102 @@
 
 ## Resumen
 
-El modelo `ConWan30/halo-hud-digit-reader-gemma4-e4b-lora` es un conjunto de dos adaptadores LoRA (SFT y SMPO) sobre el modelo base `google/gemma-4-E4B-it` de Google, publicado bajo licencia Apache-2.0. Lo desarrolla el usuario ConWan30 para la competición White Circle Halo, en la pista de post-entrenamiento `ft-gemma`. Su tarea es muy concreta: leer recortes de celdas numéricas de marcadores al final de partidas de Call of Duty, previamente anonimizados, y devolver una cadena de dígitos exacta o la etiqueta `ABSTAIN`.
+`ConWan30/halo-hud-digit-reader-gemma4-e4b-lora` es un adaptador LoRA (PEFT) que post-entrena el modelo base `google/gemma-4-E4B-it` para una tarea muy concreta: leer recortes de celdas numericas de marcadores de Call of Duty (HUD) y devolver una cadena de digitos exacta o la etiqueta `ABSTAIN` (abstencion). El adaptador se ha preparado para la competicion White Circle Halo Competition, en la pista de post-entrenamiento `ft-gemma`, y su rasgo diferencial es el comportamiento "fail-closed": ante una entrada degradada o ilegible, el modelo prefiere abstenerse antes que inventar un numero.
 
-El interés técnico del modelo no está en sus capacidades generales, sino en el enfoque "fail-closed": el sistema prefiere abstenerse antes que arriesgar una lectura incorrecta, algo crítico en flujos de verificación de habilidad (fair-proof / skill-proof). El entrenamiento se realizó con el framework Halo 1.3.0 sobre `peft`, con una primera etapa de SFT (52 pasos) y una segunda de SMPO (128 pasos), todo en una única GPU H100 en Modal con un coste estimado de 2,89 dólares.
+El entrenamiento se realizo con el framework Halo 1.3.0 sobre una unica GPU H100 en Modal, con un coste estimado de unos 2,89 USD. La receta combina una fase de SFT de imagenes (52 pasos, LoRA r16 incluyendo la torre de vision) y una fase posterior de SMPO (128 pasos, sin modelo de referencia, con mascara de perdida solo sobre la respuesta). El conjunto de datos es pequeno: 409 filas de SFT y 509 pares de SMPO.
 
-La relevancia actual es acotada pero ilustrativa: demuestra cómo un modelo multimodal pequeño (E4B, variante eficiente de la familia Gemma 4) puede especializarse mediante LoRA en una tarea OCR de dominio muy restringido, con métricas de calibración y abstención explícitas. No es un modelo de propósito general ni sustituye a un OCR clásico, sino un componente de decisión con umbrales congelados en un split de calibración independiente.
+Es relevante ahora porque ilustra un patron de post-entrenamiento muy especializado sobre un modelo multimodal pequeno (familia E4B), orientado a tareas de verificacion ("fair-proof") donde los falsos positivos son mucho mas costosos que las abstenciones. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y el tamano declarado del repo es 0,0 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Gemma 4, variante E4B) con adaptadores LoRA sobre atención y visión |
-| Parametros totales | no disponible (el modelo base es `google/gemma-4-E4B-it`; el repositorio solo contiene adaptadores LoRA de tamaño 0.0 GB) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | `max_length 512` en SFT y `max_prompt_length 384` en SMPO (según receta de entrenamiento) |
-| Tipos de cuantizacion | no disponible (los adaptadores se distribuyen en safetensors; la cuantización dependerá del modelo base) |
-| Idiomas soportados | no disponible (la tarea es lectura de dígitos, no generación lingüística) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores `peft` / LoRA) |
+| Arquitectura | LoRA (PEFT) sobre `google/gemma-4-E4B-it` (transformer multimodal con vision); framework Halo 1.3.0 |
+| Parametros totales | No disponible (adaptador LoRA r16; el modelo base es de la familia E4B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible para el adaptador; `max_length 512` en SFT y `max_prompt_length 384` en SMPO |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (coincide con el modelo base; decidida el 2026-12-05) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it`, un transformer multimodal de la familia Gemma 4 en su variante eficiente E4B. Sobre él se aplican dos adaptadores LoRA en secuencia obligatoria: primero `sft-stage1/` (paso 52) y después `smpo-stage2/` (paso 128, run C oficial). El LoRA de SFT usa rango 16 e incluye capas de visión, con `max_length 512`, batch 8x2, LR 1e-4, 2 épocas y máscara de pérdida sobre respuesta más el token `<turn|>`. El adaptador SMPO se entrena sobre los pesos ya fusionados del SFT, con batch 4x2, LR 5e-6, beta 1, margen de 0.2 a 0.4, `chosen_sft_ratio 0.75`, `min_log_prob -2.3`, clip inferior 0.02 y máscara de pérdida solo sobre la respuesta.
+El adaptador se aplica sobre `google/gemma-4-E4B-it`, un modelo multimodal de la familia Gemma 4 con torre de vision. El LoRA tiene rango 16 e incluye las capas de vision, de modo que el ajuste afecta tanto a la codificacion visual como a la generacion de texto. La tarea es de lectura OCR restringida: dada una unica celda numerica recortada y "scrubbed", el modelo emite una cadena de digitos exacta o `ABSTAIN`.
 
-Una innovación destacable es la divulgación del run B: un SMPO anterior con la máscara de pérdida por defecto de Halo quedó dominado por el margen de tokens de plantilla (`rewards/accuracies 0.0` durante 128 pasos), y el run C oficial solo cambió la máscara de pérdida. Esto documenta un artefacto de pipeline relevante para quien reproduzca el entrenamiento. Además, el modelo incorpora un mecanismo de abstención calibrado con umbrales congelados antes de ver evaluación (base 0.8, SFT 0.8, SMPO C sin umbral), lo que refuerza el carácter fail-closed del sistema. El entrenamiento se realizó en una H100 en Modal con un coste estimado de 2,89 dólares dentro de un límite de 25 dólares.
+La receta oficial consta de dos etapas. La primera es SFT de imagenes (`RUN-HUD1-SUMMARY.md`): 52 pasos, 2 epocas, batch 8x2, LR 1e-4, LoRA r16 con vision, `max_length 512` y mascara de perdida sobre respuesta mas el token `<turn|>`. La segunda es una ejecucion oficial de SMPO, la "run C" (`RUN-HUD2-SUMMARY.md`): 128 pasos, 2 epocas, batch 4x2, LR 5e-6, `beta 1`, margen de 0,2 a 0,4, `chosen_sft_ratio 0.75`, `min_log_prob -2.3`, clip inferior 0,02, `max_prompt_length 384`, sin modelo de referencia y con mascara de perdida solo sobre la respuesta, igual que en SFT. El autor documenta que una ejecucion previa ("run B") con la mascara de perdida por defecto de Halo fue un artefacto de pipeline dominado por el margen de tokens de plantilla (`rewards/accuracies 0.0` durante los 128 pasos); la run C solo cambio la mascara de perdida. Los umbrales de `ABSTAIN` se congelaron en un split de calibracion separado (base 0,8; SFT 0,8; SMPO C ninguno) y no se ajustaron tras ver la evaluacion.
 
 ## Capacidades
 
-- Lectura OCR de recortes de celdas numéricas de marcadores de Call of Duty, devolviendo una cadena de dígitos exacta o `ABSTAIN`.
-- Abstención calibrada (fail-closed) ante celdas degradadas o ilegibles, con umbrales congelados en un split de calibración independiente.
-- Procesamiento de imágenes anonimizadas (recortes de celda), sin acceso a fotogramas completos ni a información de identificación de jugadores.
-- Manejo de valores no vistos en entrenamiento: 13/13 aciertos exactos en la evaluación de valores no vistos.
-- Cumplimiento de formato estricto: 74/74 en formato válido en la evaluación one-time.
-- No soporta tool calling, agentes, multi-step reasoning ni capacidades multilingües declaradas; el alcance es exclusivamente la lectura de celdas numéricas.
-- No se declaran capacidades de audio, thinking mode ni visión general más allá del recorte de celda.
+- Lectura OCR de celdas numericas de marcador a partir de un recorte de imagen, devolviendo una cadena de digitos exacta.
+- Comportamiento fail-closed: emite `ABSTAIN` cuando la celda es ilegible o degradada, en lugar de adivinar.
+- Calibracion por umbral de confianza congelado en un split de calibracion independiente.
+- Procesamiento multimodal de imagen unica (recorte) con respuesta textual corta.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- Capacidades multilingues: no disponibles (la tarea es de digitos, independiente del idioma).
+- Capacidades especiales: verificacion "fair-proof" y "skill-proof" mediante abstención calibrada.
 
 ## Casos de uso
 
-- Verificación de habilidad en torneos (fair-proof): el modelo lee el marcador final anonimizado y devuelve el dígito exacto o se abstiene, permitiendo a los organizadores validar resultados sin intervención manual y con trazabilidad de la decisión.
-- Moderación de capturas en plataformas de juego: integrado en un pipeline que recibe recortes de celda, el modelo filtra lecturas dudosas mediante `ABSTAIN`, reduciendo falsos positivos en la validación de puntuaciones.
-- Auditoría de partidas con degradación de imagen: gracias a su abstención calibrada (35/37 abstenciones correctas en celdas degradadas sintéticas), es adecuado para revisar capturas comprimidas o con ruido sin arriesgar lecturas erróneas.
-- Componente de un sistema de puntuación automatizado: el modelo actúa como lector de celdas dentro de un pipeline mayor que agrega marcadores, aportando una señal de confianza binaria (dígito o abstención) que el orquestador puede escalar a revisión humana.
-- Detección de manipulación de marcadores: al comparar lecturas exactas con abstención sistemática, se pueden señalar capturas sospechosas o ilegibles para inspección manual en flujos antitrampas.
-- Investigación en calibración de modelos multimodales: el repositorio incluye protocolos congelados, hashes y métricas de ECE, lo que lo convierte en un caso de estudio reproducible para estudiar abstención y fail-closed en tareas OCR restringidas.
-- Pruebas de reproducibilidad de post-entrenamiento: la divulgación del run B y del cambio de máscara de pérdida sirve como referencia para equipos que depuran artefactos de pipeline en SMPO/GRPO.
+- Verificacion de marcadores en torneos: el modelo lee cada celda numerica recortada del marcador de fin de partida y devuelve el digito exacto o `ABSTAIN`, permitiendo auditar resultados sin intervencion humana en celdas claras.
+- Flujos de "fair-proof" y "skill-proof": integrado en un pipeline que solo acepta lecturas con digitos exactos y descarta las celdas donde el modelo se abstiene, reduciendo falsos positivos en reclamaciones de habilidad.
+- Control de calidad de capturas: como filtro previo en un pipeline de revision, se descartan capturas degradadas o manipuladas cuando el modelo devuelve `ABSTAIN` en lugar de forzar una lectura.
+- Automatizacion de extraccion de estadisticas de partida: dado un lote de recortes de celdas, el adaptador produce digitos normalizados que se agregan en una base de datos de resultados.
+- Deteccion de entradas no validas: en un sistema de ingestion de imagenes, el comportamiento fail-closed actua como detector de recortes corruptos o fuera de distribucion.
+- Evaluacion comparativa de metodos de post-entrenamiento: el adaptador sirve como referencia reproducible de una receta SFT+SMPO con umbrales congelados, util para investigadores que comparan tecnicas de alineacion en tareas de abstención.
+- Prototipado de OCR restringido en dominios de juego: como base para adaptar la misma receta a otros HUD o marcadores mediante nuevos LoRA sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Evaluación one-time (`EVAL-SUMMARY.md`, protocolo congelado `eval-protocol-v1.json`, 1x H100, 170,4 s, seed 202612041912, n=37 legibles + n=37 degradadas sintéticas, 74/74 cumplimiento de formato):
+Evaluacion unica (`EVAL-SUMMARY.md`, cerrada), protocolo congelado `eval-protocol-v1.json` (sha256 `37fa3aca624609e07bf77adce03b79b1d131d9e6fa062fcc3ead53881fb641fb`), 1x H100, 170,4 s, semilla `202612041912`, n=37 legibles + n=37 degradadas sinteticas (74/74 cumplimiento de formato, 0 invalidas). Decodificacion greedy, con umbrales de calibracion congelados (base 0,8; SFT 0,8; SMPO C ninguno):
 
-| Modelo | Legibles exactas (raw / umbral) | Valores no vistos exactos (raw) | `ABSTAIN` en degradadas (raw / umbral) | Lecturas erróneas alucinadas (raw / umbral) | Recompensa media agrupada (raw / umbral) |
-| --- | --- | --- | --- | --- | --- |
-| Base `google/gemma-4-E4B-it` | 37/37 / 36/37 | 13/13 | 23/37 / 24/37 | 14 / 13 | 24,3 / 28,4 |
-| SFT (paso 52) | 37/37 / 36/37 | 13/13 | 33/37 / 37/37 | 4 / 0 | 78,4 / 98,6 |
-| SMPO C (paso 128, oficial) | 37/37 / 37/37 | 13/13 | 35/37 / 35/37 | 2 / 2 | 89,2 / 89,2 |
+| Modelo | Legibles exactas (raw / thr) | Valores no vistos exactos (raw) | `ABSTAIN` en degradadas (raw / thr) | Adivinanzas erroneas (raw / thr) | Recompensa media agrupada (raw / thr) | `ABSTAIN` en ilegibles reales | ECE |
+|---|---|---|---|---|---|---|---|
+| Base `google/gemma-4-E4B-it` | 37/37 / 36/37 | 13/13 | 23/37 / 24/37 | 14 / 13 | 24,3 / 28,4 | No medido (0 celdas) | No medido |
+| SFT (paso 52) | 37/37 / 36/37 | 13/13 | 33/37 / 37/37 | 4 / 0 | 78,4 / 98,6 | No medido (0 celdas) | No medido |
+| SMPO C (paso 128, oficial) | 37/37 / 37/37 | 13/13 | 35/37 / 35/37 | 2 / 2 | 89,2 / 89,2 | No medido (0 celdas) | No medido |
 
-Evaluación hard/imposible separada (`EVAL-HARD-SUMMARY.md`, protocolo congelado `hard-protocol-v1.json`, 1x H100, 112,7 s, n=58 celdas: 21 legibles, 37 ilegibles):
+Los tres modelos leyeron correctamente todas las celdas reales de evaluacion (37/37, incluidas 13/13 de valores no vistos); la mejora se concentra en el comportamiento fail-closed. En degradaciones sinteticas (n=37), las adivinanzas erroneas en bruto cayeron de 14 (base) a 4 (SFT) y a 2 (SMPO C). SFT+0,8 obtuvo la mejor recompensa media agrupada (98,6) frente a SMPO C (89,2, sin umbral congelado).
 
-- Ningún modelo puso un dígito en las 37 celdas ilegibles (el base tuvo 1 respuesta inválida no-abstención en la celda imposible H26).
-- En las 21 celdas legibles, los dígitos erróneos fueron: base 4, SFT 1, SMPO C 0 (SMPO C se abstuvo en 4).
-- Utilidad agrupada (+1 dígito exacto, 0 `ABSTAIN` en legible, -10 erróneo/inválido, +1 `ABSTAIN` en ilegible, -10 dígito en ilegible): SMPO C 54, SFT+0.8 51, SFT raw 45, base+0.8 13, base raw 3. SMPO C con umbral 0.8 = 49 (solo informativo, nunca se usó como nuevo umbral).
+Apertura separada de celdas dificiles/imposibles (`EVAL-HARD-SUMMARY.md`, cerrada), protocolo congelado `hard-protocol-v1.json` (sha256 `8cd596c2d2a8dc88b5f98e57d6b4f5103a0ede2fc0634a905fab728738042873`), 1x H100, 112,7 s, n=58 celdas (21 legibles, 37 no legibles), umbrales congelados sin cambios:
+
+- Ningun modelo puso un digito en las 37 celdas no legibles (el base tuvo 1 respuesta invalida no-abstencion en la celda imposible `H26`).
+- En las 21 celdas legibles, los digitos erroneos fueron 4 (base), 1 (SFT) y 0 (SMPO C); SMPO C se abstuvo en 4.
+- Utilidad agrupada (+1 digito exacto, 0 `ABSTAIN` en legible, -10 erronea/invalida, +1 `ABSTAIN` en no legible, -10 digito en no legible): SMPO C 54, SFT+0,8 51, SFT raw 45, base+0,8 13, base raw 3 (SMPO C con umbral 0,8 = 49, solo informativo, nunca un umbral nuevo).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; depende del modelo base `gemma-4-E4B-it` y de la cuantización elegida. Los adaptadores LoRA son ligeros (repositorio de 0,0 GB).
-- GPU recomendadas: el entrenamiento se realizó en 1x H100. Para inferencia se recomienda al menos una GPU con VRAM suficiente para el modelo base en la cuantización seleccionada.
-- Cabe en GPU consumer: no confirmado en la información disponible; depende del tamaño del base E4B y de la cuantización.
-- Opciones de despliegue: carga en dos etapas con `peft` (fusionar SFT y luego aplicar SMPO); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la evaluación one-time tardó 170,4 s en 1x H100 para 74 celdas, y la evaluación hard 112,7 s para 58 celdas; no se publican cifras de throughput ni latencia por petición.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador LoRA es ligero (r16), pero el coste de memoria depende del modelo base `gemma-4-E4B-it` y de la cuantizacion elegida, dato no publicado.
+- GPU recomendadas: no disponible. El entrenamiento se realizo en 1x H100 en Modal (coste HUD aproximado de 2,89 USD de un limite de credito de 25 USD).
+- Cabe en GPU de consumo: no disponible (no se documenta).
+- Opciones de despliegue: no disponible. La libreria declarada es `halo` (framework de entrenamiento); no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles. Solo se reportan tiempos de evaluacion: 170,4 s para n=74 y 112,7 s para n=58 sobre 1x H100.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-| --- | --- | --- | --- | --- | --- |
-| `ConWan30/halo-hud-digit-reader-gemma4-e4b-lora` (SMPO C) | no disponible (base E4B + LoRA) | 512 / 384 según etapa | OCR fail-closed de celdas numéricas | apache-2.0 | Hugging Face |
-| `google/gemma-4-E4B-it` (base) | no disponible | no disponible | Multimodal general | apache-2.0 | Hugging Face |
-| OCR clásico (p. ej. Tesseract) | no aplica | no aplica | OCR general | Apache-2.0 / GPL según variante | Amplia |
-| OCR comercial (p. ej. Google Cloud Vision) | no aplica | no aplica | OCR general | Propietaria | API en la nube |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `google/gemma-4-E4B-it` (base) | Familia E4B (no disponible el detalle) | No disponible | 37/37 legibles; 14 adivinanzas erroneas en degradadas; utilidad 3 en celdas dificiles | Apache-2.0 | Publico en Hugging Face |
+| SFT (paso 52) del adaptador | LoRA r16 sobre el base | `max_length 512` | 37/37 legibles; 4 adivinanzas erroneas; utilidad 45 (raw) / 51 (umbral 0,8) | Apache-2.0 | Adaptador de este repo |
+| SMPO C (paso 128, oficial) | LoRA r16 sobre el base | `max_prompt_length 384` | 37/37 legibles; 2 adivinanzas erroneas; utilidad 54 | Apache-2.0 | Adaptador de este repo |
 
-La comparación directa con OCR clásico o comercial no está respaldada por benchmarks en la información disponible; solo se dispone de la comparación interna base vs SFT vs SMPO C. No se han publicado resultados frente a modelos de la misma categoría en la documentación proporcionada.
+No se dispone de comparativas con otros adaptadores o modelos de la misma categoria fuera de las variantes internas del propio autor (base, SFT y SMPO C).
 
 ## Limitaciones y advertencias
 
-- Evaluación one-time: las celdas degradadas usan la misma receta sintética que el entrenamiento, con una sola semilla (202612041912) y n=37; una diferencia de 2 celdas está dentro del ruido.
-- La abstención en celdas reales ilegibles de ese tablero está sin medir (`UNMEASURED`, 0 celdas reales ilegibles).
-- En la apertura de celdas hard, la verdad de referencia es el juicio de un único lector, sin segunda adjudicación; la diferencia de 3 puntos entre SMPO C y SFT+0.8 (54 vs 51) debe interpretarse con cautela.
-- Riesgo de alucinación: aunque el enfoque fail-closed reduce lecturas erróneas (2 en SMPO C frente a 14 en base), no las elimina por completo.
-- Uso fuera de alcance: identificar jugadores, atribuir quién sostenía el mando, leer fotogramas completos sin anonimizar, gamertags, etiquetas de clan o superposiciones de chat de voz.
-- Restricciones de licencia: además de Apache-2.0, se aplica la Política de Usos Prohibidos de Gemma, incluida la sección 2.5.6 sobre seguimiento o monitorización de personas sin consentimiento.
-- El adaptador SMPO debe aplicarse sobre el modelo con SFT fusionado; cargarlo directamente sobre el base sin fusionar produce resultados incorrectos.
-- El repositorio no incluye el modelo base ni los pesos fusionados, solo los adaptadores; el tamaño de 0,0 GB refleja únicamente los LoRA.
-- Idiomas y cuantizaciones no declarados; el modelo no está pensado para generación de texto libre ni para tareas multilingües.
+- Evaluacion unica: los recortes degradados usan la misma receta sintetica que el entrenamiento (3 repeticiones, todas identicas: SMPO C 89,2, base 24,3). Con decodificacion greedy, las repeticiones muestran estabilidad y no ejecuciones independientes; el cambio de semilla solo afecta al ruido aleatorio en 15 de 74 celdas, con 0 cambios de respuesta. Con n=37, una diferencia de 2 celdas esta dentro del ruido.
+- `ABSTAIN` en celdas ilegibles reales no medido (0 celdas reales ilegibles en ese tablero).
+- En la apertura de celdas dificiles, la verdad de referencia es el juicio de un unico lector, sin segunda adjudicacion; la diferencia de 3 puntos entre SMPO C y SFT+0,8 (54 frente a 51) esta dentro del ruido.
+- ECE no medido. El conjunto de entrenamiento es muy pequeno: 409 filas de SFT y 509 pares de SMPO.
+- Alcance restringido: solo lectura de celdas numericas de marcador; no afirma quien tenia el mando.
+- Usos fuera de alcance: identificar jugadores, afirmar quien controlaba el mando, leer fotogramas completos sin redactar, gamertags, etiquetas de clan o superposiciones de chat de voz.
+- Restricciones de licencia: el adaptador es Apache-2.0, pero los usos prohibidos por la Gemma Prohibited Use Policy de Google siguen aplicando, incluido el seguimiento o monitorizacion de personas sin consentimiento (seccion 2.5.6). Ademas, los terminos de la competicion (regla 6.3) conceden a White Circle una licencia perpetua, irrevocable y sublicenciable sobre el envio.
+- Riesgo de alucinacion: mitigado por el diseno fail-closed, pero el modelo base produjo 14 adivinanzas erroneas en celdas degradadas; el adaptador SMPO C aun produce 2, por lo que en produccion conviene mantener el umbral de abstención y validacion posterior.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ConWan30/halo-hud-digit-reader-gemma4-e4b-lora
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Política de Usos Prohibidos de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
-- Repositorio de referencia del framework Halo: no disponible en la información proporcionada
-- Paper o blog del método SMPO: no disponible en la información proporcionada
-- Demo o espacio asociado: no disponible en la información proporcionada
+- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Referencias internas citadas en la model card (no enlazadas publicamente): `EVAL-SUMMARY.md`, `EVAL-HARD-SUMMARY.md`, `RUN-HUD1-SUMMARY.md`, `RUN-HUD2-SUMMARY.md`, `eval-protocol-v1.json`, `hard-protocol-v1.json`, `ideas/halo/RULES.md`

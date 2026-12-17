@@ -2,86 +2,75 @@
 
 ## Resumen
 
-Sovereign Russian Anime Portrait Generator (0.4B) es un modelo de generación de imágenes texto-a-imagen desarrollado por el usuario prcr98, orientado específicamente a la creación de retratos de estilo anime a partir de prompts en ruso. El modelo se presenta como "plenamente soberano", es decir, entrenado desde cero sin reutilizar pesos preentrenados de otros modelos, lo que incluye tokenizador, autoencoder, codificador de texto y generador de difusión. Genera imágenes a resolución fija de 512×512 píxeles.
+Sovereign Russian Anime Portrait Generator (0.4B) es un modelo de generacion de imagenes texto-a-imagen desarrollado por el usuario prcr98, disenado para generar retratos de estilo anime a partir de prompts en ruso. El modelo se entrena desde cero, sin usar pesos preentrenados, lo que lo convierte en un ejercicio de investigacion reproducible sobre pipelines completos de difusion en un idioma y dominio acotados.
 
-La arquitectura sigue el paradigma Sana-DiT: un transformer de difusión con 0,4 mil millones de parámetros, 22 capas, dimensión 1024, patch size de 1 y atención con RoPE 2D, entrenado mediante Rectified Flow con el optimizador Muon. Se complementa con un autoencoder DC-AE personalizado de aproximadamente 28 millones de parámetros y un codificador de texto transformer de 8 capas y unos 35 millones de parámetros, calentado mediante SigLIP.
+El stack tecnico combina un tokenizador SentencePiece Unigram de 4 096 tokens, un autoencoder DC-AE personalizado de ~28M de parametros, un encoder de texto Transformer de 8 capas (~35M de parametros) y un generador Sana-DiT de 0.4B de parametros con 22 capas, entrenado mediante Rectified Flow con el optimizador Muon. El modelo opera a resolucion fija de 512x512 y exporta grafos ONNX en FP16 para inferencia en navegador via WebGPU.
 
-Su relevancia radica en dos aspectos: por un lado, es un ejemplo de pipeline completo entrenado desde cero para un idioma concreto (ruso), sin dependencia de CLIP/T5 multilingües; por otro, incluye exportación a ONNX en FP16 para inferencia en navegador mediante WebGPU, lo que facilita el despliegue sin servidor. La licencia Apache 2.0 permite uso comercial.
+Su relevancia radica en ser una implementacion completa y autocontenida del stack Sana para un caso de uso especifico (anime ruso), con licencia Apache 2.0 y soporte de despliegue en WebGPU, lo que facilita su inspeccion y reproduccion academica. No obstante, el repositorio no registra descargas ni likes, y no hay benchmarks publicados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Sana-DiT (transformer de difusión) con Rectified Flow; autoencoder DC-AE; codificador de texto transformer de 8 capas |
-| Parámetros totales | 0,4B en el generador; ~28M en el DC-AE; ~35M en el codificador de texto |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (tokenizador con vocabulario de 4096 tokens; longitud máxima no especificada) |
-| Tipos de cuantización | FP16 (exportación ONNX); no se documentan otras |
-| Idiomas soportados | Ruso (ru) |
+| Arquitectura | Sana-DiT (Diffusion Transformer) con Rectified Flow; autoencoder DC-AE; text encoder Transformer |
+| Parametros totales | ~0.4B en el generador DiT; ~35M en el text encoder; ~28M en el DC-AE |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el text encoder procesa prompts de longitud variable; no se especifica maximo) |
+| Tipos de cuantizacion | FP16 (grafos ONNX); no se documentan otras |
+| Idiomas soportados | ruso (ru) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | PyTorch (.pt) y ONNX (FP16) |
 
 ## Arquitectura y entrenamiento
 
-El stack se compone de cuatro piezas entrenadas de forma independiente y encadenadas. El tokenizador es un SentencePiece Unigram con vocabulario de 4096 tokens, normalización nfkc_cf y token especial de dropout para CFG. El autoencoder es un DC-AE personalizado con factor de compresión f=16 y 32 canales latentes, regularizado con EQ-VAE y Focal Frequency Loss. El codificador de texto es un transformer de 8 capas con d=512, RoPE 1D, SwiGLU y RMSNorm, inicializado mediante calentamiento con SigLIP. El generador es un Sana-DiT de 0,4B parámetros, 22 capas, d=1024, patch_size=1, RoPE 2D, QK-Norm y adaLN-Zero.
+El modelo sigue la arquitectura Sana-DiT: un Diffusion Transformer de 22 capas con dimension oculta d=1024, patch_size=1, 2D-RoPE, QK-Norm y adaLN-Zero, entrenado con el metodo Rectified Flow y el optimizador Muon. El text encoder es un Transformer Encoder de 8 capas con d=512, 1D-RoPE, SwiGLU y RMSNorm, inicializado/calentado mediante SigLIP. El autoencoder es un DC-AE custom (factor de compresion f=16, C=32) con regularizacion EQ-VAE y Focal Frequency Loss. El tokenizador es SentencePiece Unigram con vocabulario de 4 096 tokens, normalizacion nfkc_cf y token especial de CFG drop.
 
-El entrenamiento del generador emplea Rectified Flow con el optimizador Muon. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La model card indica explícitamente que no se usaron pesos preentrenados en ninguna de las etapas. Se exportan grafos ONNX en FP16 para ejecución con ONNX Runtime Web sobre WebGPU.
+El entrenamiento se realiza integramente desde cero, sin pesos preentrenados, lo que implica que el text encoder no parte de un modelo multimodal de gran escala sino de un calentamiento via SigLIP. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. Tampoco se especifican innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a resolución fija de 512×512 píxeles.
-- Especialización en retratos de estilo anime.
-- Comprensión de prompts exclusivamente en ruso.
-- Control de generación mediante guidance scale (CFG), número de pasos de muestreo y timestep shift.
-- Inferencia en navegador mediante ONNX Runtime Web y WebGPU, con pesos en FP16.
-- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
-- No se documenta capacidad multilingüe más allá del ruso.
+- Generacion de imagenes texto-a-imagen a resolucion fija de 512x512.
+- Interpretacion de prompts en ruso exclusivamente (idioma declarado: ru).
+- Generacion de retratos de estilo anime.
+- Inferencia en navegador mediante ONNX Runtime Web y WebGPU (grafos FP16).
+- Control de generacion mediante CFG (guidance scale 4.5 recomendado), timestep shift 2.5 y 35 pasos de muestreo.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo thinking.
+- No se documenta capacidad multilingue: solo ruso.
 
 ## Casos de uso
 
-- Generación de avatares anime para comunidades rusohablantes: el modelo acepta prompts en ruso y produce retratos de 512×512, adecuado para foros, chats y perfiles donde el idioma de entrada es ruso.
-- Prototipado de personajes para novelas visuales o juegos indie: con CFG 4.5 y 35 pasos se obtienen variaciones consistentes de un mismo personaje a partir de descripciones textuales en ruso.
-- Demos web sin backend: la exportación ONNX FP16 con WebGPU permite ejecutar la inferencia directamente en el navegador del usuario, útil para portfolios o demostraciones interactivas sin coste de servidor GPU.
-- Ilustración de contenido para blogs y redes en ruso: generación rápida de imágenes de cabecera o ilustraciones de estilo anime a partir de descripciones en ruso, con licencia Apache 2.0 que permite uso comercial.
-- Investigación en modelos de difusión entrenados desde cero: el stack completo (tokenizador, DC-AE, text encoder y DiT) sirve como referencia reproducible para estudiar pipelines soberanos por idioma.
-- Fine-tuning sobre estilos concretos: al estar liberado en Apache 2.0 y con pesos PyTorch, puede servir de base para ajuste fino en un estilo de anime específico o para ampliar el vocabulario ruso del tokenizador.
+- Generacion de avatares de anime para comunidades rusohablantes: el modelo produce retratos 512x512 a partir de prompts en ruso, adecuado para foros, chats y perfiles donde se requiera coherencia de estilo anime y no se necesite alta resolucion.
+- Prototipado de personajes para proyectos indie: con 0.4B de parametros y licencia Apache 2.0, permite iterar rapidamente sobre disenos de personajes sin coste de licencia y con pesos inspeccionables.
+- Demos web sin servidor: los grafos ONNX FP16 y el soporte WebGPU permiten ejecutar la generacion directamente en el navegador del usuario, util para demos interactivas o entornos con restricciones de privacidad de datos.
+- Investigacion academica sobre pipelines de difusion desde cero: al documentar tokenizador, autoencoder, text encoder y DiT con hiperparametros concretos (22 capas, d=1024, Muon, Rectified Flow), sirve como referencia reproducible para estudiar entrenamiento de modelos generativos en idiomas de bajos recursos.
+- Generacion de ilustraciones para contenido en ruso: adecuado para blogs, redes sociales o material editorial que requiera imagenes anime con prompts nativos en ruso, evitando traduccion intermedia.
+- Experimentacion con cuantizacion y despliegue ONNX: el repositorio incluye grafos exportados en FP16, lo que facilita probar pipelines de inferencia en WebGPU y comparar con despliegues PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,8-1,2 GB para los pesos del generador (0,4B) más el autoencoder y el codificador de texto; en la práctica, entre 2 y 3 GB incluyendo activaciones a 512×512.
-- GPU recomendadas: cualquier GPU con soporte WebGPU para la ruta ONNX (por ejemplo, integradas recientes o dedicadas de gama media); para la ruta PyTorch, GPU con al menos 4 GB de VRAM.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores, e incluso en GPUs integradas vía WebGPU.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU) para navegador; PyTorch para servidor o escritorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de imagen).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un DiT de 0.4B en FP16 requiere aproximadamente 0.8 GB solo para pesos del generador, mas el autoencoder (~28M) y el text encoder (~35M); el total del stack en FP16 ronda 1-2 GB, aunque no se documenta la huella real de inferencia.
+- GPU recomendadas: no disponible. El soporte WebGPU sugiere compatibilidad con GPUs de navegador (integradas o dedicadas con WebGPU habilitado), pero no se listan modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en consumer GPU: previsiblemente si, dado el tamano de 0.4B, pero no se confirma en la informacion disponible.
+- Opciones de despliegue: ONNX Runtime Web (WebGPU) documentado; PyTorch (.pt) para inferencia local; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución | Contexto/idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sovereign RU Anime DiT 0.4B | 0,4B (generador) | 512×512 | Ruso | Apache 2.0 | Hugging Face, ONNX |
-| Sana (original) | 0,6B / 1,6B / 4,8B | hasta 4096×4096 | Inglés principalmente | Permisiva (según variante) | Hugging Face |
-| Stable Diffusion 1.5 | ~0,86B (UNet) | 512×512 | Inglés | CreativeML OpenRAIL-M | Hugging Face |
-| PixArt-α | ~0,6B | 1024×1024 | Inglés | Permisiva | Hugging Face |
-
-La comparativa se limita a parámetros, resolución, idioma y licencia; no hay datos de benchmarks publicados para este modelo que permitan comparar calidad. Frente a Sana y PixArt-α, la diferencia principal es la especialización monolingüe en ruso y el entrenamiento desde cero. Frente a Stable Diffusion 1.5, la licencia Apache 2.0 es más permisiva para uso comercial.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, el modelo se basa en la familia Sana (Sana-DiT), pero no se aportan metricas que permitan comparar rendimiento con alternativas como Sana, SDXL o modelos de anime especializados. Por tanto, la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo acepta prompts en ruso; los prompts en otros idiomas probablemente produzcan resultados degradados o aleatorios.
-- Resolución fija de 512×512; no se documenta soporte para otras resoluciones o relaciones de aspecto.
-- Especializado en retratos anime; el rendimiento en otros dominios (fotografía realista, paisajes, texto en imagen) no está documentado y probablemente sea limitado.
-- Riesgo de sesgos: al entrenarse desde cero, los sesgos del dataset de entrenamiento (no especificado) pueden reflejarse en la diversidad de rostros, estilos y representaciones.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir anatomía incorrecta, artefactos en manos y ojos, o elementos incoherentes con el prompt.
-- Sin datos de benchmarks ni de evaluación de calidad; el rendimiento real no está validado de forma independiente.
-- El repo tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de uso en producción ni de mantenimiento activo.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la procedencia del dataset de entrenamiento ni sobre posibles reclamaciones de terceros.
-- No se documentan limitaciones de longitud de prompt más allá del vocabulario de 4096 tokens del tokenizador.
+- Sesgos conocidos: no documentados; al entrenarse desde cero con un dataset no especificado, existe riesgo de sesgos en la representacion de rostros y estilos.
+- Riesgo de alucinacion: inherente a los modelos generativos de imagen; no se documentan tasas de fallo ni evaluaciones cualitativas.
+- Limitaciones de contexto o idioma: solo ruso; no se garantiza interpretacion de prompts en otros idiomas. La resolucion esta fija en 512x512 y no se documenta soporte de otras resoluciones.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no documenta condiciones adicionales sobre el dataset de entrenamiento ni sobre los pesos derivados.
+- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, sin benchmarks publicados ni evaluaciones independientes; no se documenta el numero de tokens de entrenamiento ni la composicion del dataset, lo que dificulta evaluar robustez y calidad. El pipeline depende de ONNX Runtime Web/WebGPU para el modo navegador, con compatibilidad variable segun navegador y GPU.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/prcr98/suvereign-ru-anime-dit-0.4b
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

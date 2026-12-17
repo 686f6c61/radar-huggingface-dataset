@@ -2,48 +2,49 @@
 
 ## Resumen
 
-BLACKBOX-Tool-4B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo BLACKBOX-Tool-4B, publicado por el usuario mradermacher en Hugging Face. El modelo base pertenece a la organizacion blackboxai-org y, por su nombre, esta orientado al uso de herramientas (tool calling o function calling), con un tamano de aproximadamente 4 mil millones de parametros. Esta version GGUF no es un modelo nuevo, sino una conversion del original a un formato optimizado para inferencia en CPU y GPU de consumo mediante motores como llama.cpp u Ollama.
+BLACKBOX-Tool-4B-GGUF es la version cuantizada en formato GGUF del modelo BLACKBOX-Tool-4B, desarrollado por blackboxai-org y distribuida por el usuario mradermacher. Se trata de un modelo de 4.022 millones de parametros orientado especificamente al uso de herramientas (tool-use) y llamadas a funciones (function-calling), construido sobre la arquitectura Qwen3 y afinado mediante una tecnica denominada blackbox-autorl.
 
-La relevancia de esta publicacion radica en que facilita el despliegue local del modelo base en hardware modesto, algo especialmente util para prototipar agentes que invocan funciones o APIs sin depender de infraestructura en la nube. El paquete incluye un conjunto amplio de niveles de cuantizacion, desde Q2_K hasta Q8_0 y F16, lo que permite ajustar el equilibrio entre calidad y consumo de memoria.
+El modelo esta disenado para tareas de interaccion con herramientas externas, evaluacion de relevancia en llamadas a funciones y generacion de codigo estructurado, con entrenamiento adicional sobre el dataset MadeAgents/xlam-irrelevance-7.5k. Su relevancia radica en que ofrece una alternativa compacta (4B) y ejecutable en hardware de consumo para pipelines de agentes y function calling, un nicho habitualmente dominado por modelos mucho mas grandes.
 
-No se dispone de informacion publica sobre la arquitectura interna, el proceso de entrenamiento, los idiomas soportados ni la licencia en la informacion proporcionada. La model card del repositorio se limita a listar los tipos de cuantizacion generados y a enlazar al modelo base.
+Al estar distribuido en GGUF con cuantizaciones desde Q2_K hasta f16, el modelo puede desplegarse en entornos locales mediante llama.cpp u Ollama sin necesidad de GPUs de datacenter. La model card no proporciona datos detallados sobre licencia, contexto o idiomas mas alla del ingles, por lo que varios parametros quedan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 4B (segun el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Arquitectura | Transformer basada en Qwen3 (según tags del repositorio) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No aplica (no es MoE según la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (segun metadatos de la model card) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (y safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura del modelo base BLACKBOX-Tool-4B en la informacion disponible. El nombre sugiere un modelo de aproximadamente 4 mil millones de parametros especializado en el uso de herramientas, pero se desconoce si emplea un transformer denso convencional, una variante MoE u otra arquitectura. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo base BLACKBOX-Tool-4B emplea una arquitectura transformer derivada de Qwen3, segun los tags del repositorio (`qwen3`, `tool-use`, `function-calling`, `bfcl`, `blackbox-autorl`). La variante publicada por mradermacher es una conversion a GGUF con cuantizaciones estaticas generadas mediante `convert_type: hf`, sin cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
 
-Respecto a esta publicacion concreta, se trata de una conversion a GGUF realizada con herramientas de cuantizacion estatica (la model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`). El repositorio incluye tanto cuantizaciones K-quant clasicas como IQ4_XS, lo que indica el uso de la cadena de herramientas de llama.cpp para generar los ficheros.
+El entrenamiento del modelo base combina un ajuste orientado a tool-use y function-calling con el dataset MadeAgents/xlam-irrelevance-7.5k, que aporta ejemplos de relevancia e irrelevancia en llamadas a funciones. El tag `blackbox-autorl` sugiere el uso de una tecnica de refuerzo automatizado (auto-RL) propietaria de blackboxai-org, aunque la model card no detalla hiperparametros, numero de tokens de entrenamiento ni composicion completa del dataset. El tag `bfcl` indica evaluacion o entrenamiento orientado al Berkeley Function Calling Leaderboard. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto: capacidad basica esperada en cualquier modelo de lenguaje de 4B, aunque no verificada en la informacion disponible.
-- Tool calling / function calling: el nombre del modelo (BLACKBOX-Tool) sugiere especializacion en invocacion de herramientas, si bien no se detalla el formato ni el esquema soportado.
-- Razonamiento multi-paso y agentes: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Codigo y matematicas: no confirmado en la informacion disponible.
+- Generacion de texto conversacional en ingles.
+- Tool calling y function calling estructurado, con enfasis en la seleccion correcta de herramientas y la evaluacion de relevancia de llamadas.
+- Razonamiento multi-paso orientado a agentes que encadenan llamadas a funciones.
+- Generacion de codigo asociado a invocaciones de herramientas (argumentos JSON, parametros estructurados).
+- Capacidad de descartar llamadas irrelevantes gracias al ajuste sobre el dataset xlam-irrelevance-7.5k.
+- No se documentan capacidades de vision, audio, modo thinking explicito ni soporte multilingue mas alla del ingles.
 
 ## Casos de uso
 
-- Prototipado de agentes locales con tool calling: al estar disponible en GGUF, el modelo puede ejecutarse en un portatil con llama.cpp u Ollama para probar flujos de invocacion de funciones antes de pasar a produccion.
-- Automatizacion de tareas de escritorio con modelos pequenos: su tamano de 4B permite integrarlo en asistentes locales que llaman a scripts o APIs del sistema sin enviar datos a la nube.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce niveles de cuantizacion, lo que facilita medir la degradacion de calidad frente al modelo F16 en tareas de function calling.
-- Despliegue en entornos con recursos limitados: las variantes Q4_K_M o IQ4_XS permiten ejecutar el modelo en GPUs de consumo con 4-6 GB de VRAM o incluso en CPU.
-- Investigacion sobre robustez de tool calling: util para estudiar como afecta la cuantizacion a la precision en la seleccion de herramientas y argumentos.
-- Integracion en pipelines de CI para pruebas de agentes: al ser un modelo pequeno y local, puede usarse como componente de tests automatizados que verifican el comportamiento de un orquestador de herramientas.
+- Agentes de automatizacion de tareas: el modelo puede decidir que herramienta invocar en cada turno de una conversacion multi-paso, con enfasis en evitar llamadas innecesarias gracias a su entrenamiento en relevancia de funciones.
+- Integracion en asistentes de API: generacion de llamadas JSON estructuradas a endpoints REST o funciones internas, aprovechando su tamano compacto para desplegarse junto al backend.
+- Pipelines de CI/CD con function calling: el modelo puede actuar como planificador que selecciona scripts o comandos a ejecutar en un pipeline, con la ventaja de ejecutarse localmente sin depender de APIs externas.
+- Enrutamiento de consultas en sistemas RAG: clasificar si una pregunta requiere invocar una herramienta de busqueda o puede responderse directamente, usando el ajuste de irrelevancia del dataset de entrenamiento.
+- Prototipado de agentes en hardware de consumo: al caber en GPUs de gama media con cuantizacion Q4_K_M (2,6 GB), permite iterar sobre disenos de agentes sin infraestructura cloud.
+- Evaluacion comparativa de function calling: util como baseline ligero en pruebas internas alineadas con el Berkeley Function Calling Leaderboard (BFCL), dado el tag `bfcl` del modelo.
+- Despliegue en entornos con restricciones de conectividad: al ser GGUF y ejecutable con llama.cpp u Ollama, puede operar en maquinas sin acceso a internet ni a APIs de terceros.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-9 GB en F16, 4-5 GB en Q8_0, 2,5-3 GB en Q4_K_M y 1,5-2 GB en Q2_K (estimaciones basadas en el tamano de 4B; no confirmadas por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para cuantizaciones altas; A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 6 GB o mas usando cuantizaciones Q4 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier motor compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~1,8 GB; Q4_K_M ~2,6 GB (recomendada); Q8_0 ~4,4 GB; f16 ~8,2 GB (ademas del overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para Q4_K_M (RTX 3050, RTX 4060, GTX 1660); para f16 se recomienda RTX 3060 12 GB o superior. En datacenter, A100/H100 no son necesarias pero funcionan.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas usando Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base tambien puede cargarse con transformers (libreria declarada en el repositorio).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BLACKBOX-Tool-4B-GGUF | ~4B | no disponible | no disponible | GGUF | Especializado en tool calling segun su nombre |
-| Qwen2.5-3B-Instruct | 3B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa consolidada con soporte de tool calling |
-| Llama-3.2-3B-Instruct | 3B | 128K | Llama 3.2 Community | safetensors, GGUF | Buen equilibrio tamano/contexto, amplio ecosistema |
-| Phi-3.5-mini-instruct | 3,8B | 128K | MIT | safetensors, GGUF | Buen rendimiento en razonamiento y codigo |
+| BLACKBOX-Tool-4B-GGUF | 4,02B | No disponible | Tool-use / function calling | No disponible | GGUF en HF (mradermacher) |
+| Qwen3-4B (base arquitectonica) | ~4B | No disponible en esta ficha | Uso general | No disponible en esta ficha | HF |
+| Modelos 4B orientados a function calling (p. ej. variantes de Qwen2.5-3B/7B ajustadas) | 3-7B | No disponible en esta ficha | Function calling | Variables | HF |
 
-La comparativa se ofrece como referencia de categoria; no se dispone de datos de rendimiento del modelo BLACKBOX-Tool-4B para establecer una comparacion cuantitativa.
+La comparativa se limita a la arquitectura base Qwen3 y a la categoria de modelos 4B para function calling; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre la licencia, lo que impide confirmar si el uso comercial esta permitido. Conviene consultar el repositorio del modelo base antes de desplegarlo en produccion.
-- Al ser una cuantizacion, las variantes de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la precision en tool calling y en el formato de los argumentos generados.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni comportamiento multilingue.
-- El modelo base tiene aproximadamente 4B parametros, por lo que su capacidad de razonamiento complejo es limitada en comparacion con modelos de mayor tamano.
-- La fecha de creacion del repositorio (diciembre de 2026) y la ausencia de descargas o likes sugieren que se trata de una publicacion reciente y sin validacion comunitaria.
-- No se especifica la plantilla de chat ni el formato esperado para las llamadas a herramientas, lo que puede requerir ingenieria inversa o consultar el modelo base.
+- La licencia no esta declarada en la informacion disponible, por lo que no se puede confirmar el uso comercial sin consultar el repositorio del modelo base (blackboxai-org/BLACKBOX-Tool-4B).
+- El modelo esta entrenado y documentado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- No se dispone de datos sobre longitud de contexto, lo que impide planificar conversaciones multi-turno largas con garantias.
+- Riesgo de alucinacion en la generacion de argumentos de funciones: al ser un modelo de 4B, la precision en esquemas JSON complejos puede degradarse; se recomienda validacion estricta de las llamadas generadas.
+- Las cuantizaciones Q2_K y Q3_K_M pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S/Q4_K_M.
+- No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion, lo que limita las opciones de optimizacion de calidad por tamano.
+- El modelo es una cuantizacion estatica de terceros (mradermacher), no una publicacion oficial de blackboxai-org; para produccion conviene contrastar con el modelo base en safetensors.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/BLACKBOX-Tool-4B-GGUF
 - Modelo base: https://huggingface.co/blackboxai-org/BLACKBOX-Tool-4B
+- Vista general de cuantizaciones: https://hf.tst.eu/model#BLACKBOX-Tool-4B-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/MadeAgents/xlam-irrelevance-7.5k
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion (mradermacher): https://huggingface.co/mradermacher/model_requests

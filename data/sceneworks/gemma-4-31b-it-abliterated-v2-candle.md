@@ -2,88 +2,86 @@
 
 ## Resumen
 
-SceneWorks/gemma-4-31b-it-abliterated-v2-candle es una redistribución cuantizada del modelo huihui-ai/Huihui-gemma-4-31B-it-abliterated-v2, que a su vez deriva de la versión oficial google/gemma-4-31B-it. El autor, SceneWorks, publica los pesos en formato safetensors adaptados para su propio runtime de inferencia (candle-llm, dentro del repositorio SceneWorks/inference), con variantes de cuantización q4 y q8 orientadas a reducir el espacio en disco y la memoria necesaria para ejecutar un modelo de aproximadamente 31.000 millones de parámetros.
+SceneWorks/gemma-4-31b-it-abliterated-v2-candle es una redistribución cuantizada del modelo multimodal Huihui-gemma-4-31B-it-abliterated-v2, a su vez derivado de google/gemma-4-31B-it mediante la técnica de abliteration (eliminación de direcciones de rechazo en los pesos). El modelo original tiene 31.000 millones de parámetros, arquitectura MoE (mezcla de expertos, según la referencia a "MoE expert banks" en la model card) y procesa entradas de imagen y texto, con salida de texto.
 
-El modelo es multimodal (pipeline image-text-to-text), de modo que acepta entradas de imagen y texto y genera texto. La variante «abliterated» implica que el modelo base de huihui-ai ha sido modificado para reducir los mecanismos de rechazo de contenido, lo que cambia sustancialmente el perfil de seguridad respecto al Gemma original de Google. Esta ficha describe únicamente lo que consta en la información disponible; muchos datos técnicos (contexto, composición del entrenamiento, benchmarks) no se detallan en la model card.
+El repositorio lo publica el usuario SceneWorks con el objetivo de ofrecer pesos listos para el motor de inferencia candle-llm del proyecto SceneWorks/inference. Incluye tres carpetas: `q4/` (proyecciones del decodificador y bancos de expertos MoE en 4 bits, embedding de tokens en 8 bits, codificador y proyector de visión en bf16), `q8/` (todo el decodificador y embedding en 8 bits, visión en bf16) y `bf16/` (pesos originales sin modificar). El tamaño total del repositorio es de 115,5 GB.
 
-La relevancia de esta publicación es fundamentalmente operativa: ofrece pesos listos para un motor concreto (candle-llm) con recetas de cuantización documentadas y un manifiesto de diferencias frente a la release oficial de Google. No obstante, el repositorio no incluye documentación sobre rendimiento, evaluación ni idiomas, y el número de descargas es cero en el momento de la consulta.
+Su relevancia radica en que permite ejecutar un modelo multimodal de 31B con cuantización agresiva (Q4_K, Q4_0, Q8_0 en formato GGML) en hardware más modesto, aunque con la advertencia de que los bloques GGML solo los lee candle-llm y otro software puede no cargarlos correctamente. La licencia declarada es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles de arquitectura no disponibles en la model card |
-| Parametros totales | Aproximadamente 31.000 millones (deducido del nombre del modelo) |
-| Parametros activos | no disponible (la model card menciona «MoE expert banks», pero no se especifica el número de expertos ni los parámetros activos) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text), con codificador de visión y proyector |
+| Parametros totales | 31.000 millones (según el nombre del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4 (proyecciones del decoder y bancos de expertos MoE en 4 bits; embedding de tokens en 8 bits; cabeza de salida no atada en 8 bits si existe; bf16 para encoder de visión, proyector de visión, router, normas y escalares); q8 (bloques GGML Q8_0); q4 usa Q4_K y Q4_0 |
+| Tipos de cuantizacion | Q4_K, Q4_0, Q8_0 (bloques GGML); bf16 para visión, proyector, router, normas y escalares |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors; los bloques q4/q8 son GGML (Q8_0, Q4_K, Q4_0) legibles por candle-llm |
+| Formato de pesos | safetensors (repo); bloques GGML dentro de las carpetas q4/ y q8/ para candle-llm |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna más allá de indicios: se trata de un transformer multimodal con un encoder de visión y un proyector de visión separados, y con «MoE expert banks» en el decoder, lo que sugiere una arquitectura de mezcla de expertos (MoE) al menos parcial. La cuantización documentada distingue claramente entre componentes: el encoder de visión, el proyector de visión, el router, las normas y los escalares se mantienen en bf16, mientras que las proyecciones del decoder y los bancos de expertos se cuantizan a 4 bits en la variante q4. El embedding de tokens se guarda en 8 bits, y la cabeza de salida (no atada, si existe) también en 8 bits.
+El modelo base sigue una arquitectura de transformer con mezcla de expertos (MoE), tal como se deduce de la mención explícita a "MoE expert banks" en la descripción de las cuantizaciones. Incorpora un codificador de visión y un proyector multimodal que se mantienen en bf16 en todas las variantes cuantizadas, lo que preserva la calidad de la rama visual. El router de expertos, las normas y los escalares también permanecen en bf16.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si hubo RLHF, DPO u otras etapas de alineación. La model card tampoco detalla innovaciones técnicas como decodificación especulativa o atención lineal. El único elemento de trazabilidad técnica es el archivo DIFFERENCES_FROM_OFFICIAL.json, que enumera cada tensor en el que esta versión difiere de google/gemma-4-31B-it y confirma que ninguno de esos cambios afecta al encoder de visión, al proyector de visión ni al embedding de tokens.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La variante "abliterated" procede de huihui-ai y consiste en una modificación de los pesos del modelo oficial google/gemma-4-31B-it para eliminar la dirección de rechazo, lo que altera el comportamiento de seguridad del modelo. El repositorio incluye un archivo `DIFFERENCES_FROM_OFFICIAL.json` que lista todos los tensores en los que la fuente difiere de la release oficial de Google; ninguno de ellos está en el codificador de visión, el proyector de visión ni el embedding de tokens.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas multimodales (imagen y texto), según el pipeline image-text-to-text declarado.
-- Procesamiento de imágenes mediante encoder y proyector de visión dedicados, conservados en bf16 en las variantes cuantizadas.
-- Razonamiento y generación de lenguaje natural: capacidades heredadas del modelo base Gemma 4 de 31B, aunque no se documentan evaluaciones específicas.
-- Posible soporte de mezcla de expertos (MoE) en el decoder, según la mención a «MoE expert banks».
-- Comportamiento «abliterated»: el modelo base de huihui-ai ha sido modificado para reducir los rechazos, lo que afecta al filtrado de contenido pero no se traduce en una capacidad técnica adicional verificable.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto a partir de entradas multimodales (imagen y texto).
+- Procesamiento de imágenes mediante codificador de visión y proyector multimodal.
+- Razonamiento y conversación multi-turno (capacidad heredada del modelo base Gemma 4 31B).
+- Generación de código y matemáticas (capacidad esperada del modelo base, no verificada en la información disponible).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la model card no declara idiomas.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de pensamiento (etiquetas think): no disponible en la información proporcionada.
+- Comportamiento sin rechazos (abliterated): el modelo ha sido modificado para eliminar la dirección de rechazo, lo que afecta a su comportamiento ante solicitudes sensibles.
 
 ## Casos de uso
 
-- Inferencia multimodal en el runtime candle-llm: el formato de los pesos (bloques GGML Q8_0, Q4_K y Q4_0) está pensado para cargarse directamente en candle-llm dentro de SceneWorks/inference; es el caso de uso principal y el único documentado explícitamente por el autor.
-- Despliegue con restricciones de memoria: la variante q4 reduce las proyecciones del decoder y los bancos de expertos a 4 bits, lo que permite ejecutar un modelo de ~31B en entornos donde el peso en bf16 completo no cabría, manteniendo visión y router en bf16 para preservar calidad en esas rutas.
-- Prototipado de aplicaciones imagen-texto: al conservar el encoder y el proyector de visión sin cuantizar, el modelo sirve para experimentar con descripción de imágenes, respuesta a preguntas sobre imágenes y tareas similares en un pipeline image-text-to-text.
-- Investigación sobre alineación y seguridad: la naturaleza «abliterated» del modelo base lo hace útil para estudiar el efecto de eliminar los mecanismos de rechazo en las respuestas, comparando con la release oficial de Google.
-- Reproducibilidad de cuantizaciones: los archivos SOURCE_REVISION.json y DIFFERENCES_FROM_OFFICIAL.json permiten auditar exactamente qué tensores difieren del modelo oficial, lo que facilita trabajos de verificación de recetas de cuantización.
-- Evaluación de motores de inferencia alternativos: dado que los bloques GGML q4/q8 pueden no cargarse en otro software, el modelo sirve para comparar el comportamiento de candle-llm frente a otros runners con los mismos pesos de origen.
+- Descripción y análisis de imágenes en pipelines de candle-llm: el modelo puede recibir una imagen y texto y generar una descripción o respuesta, integrándose directamente en el motor SceneWorks/inference sin conversión adicional de pesos.
+- Asistentes multimodales en local: al ofrecer variantes q4 y q8 en formato GGML, permite desplegar un modelo de 31B con requisitos de memoria reducidos en entornos con GPU de gama alta consumer o profesional.
+- Prototipado de aplicaciones de visión y lenguaje: la carpeta bf16 conserva los pesos originales sin modificar, útil para validar resultados frente a las versiones cuantizadas.
+- Evaluación de cuantización: el repositorio permite comparar directamente q4, q8 y bf16 sobre la misma revisión del modelo base, facilitando estudios de degradación por cuantización.
+- Investigación sobre alineación y seguridad: la variante abliterated permite estudiar el efecto de la eliminación de la dirección de rechazo en un modelo multimodal de 31B, con el archivo de diferencias frente a la release oficial como referencia.
+- Generación de contenido sin restricciones de rechazo: en entornos controlados de investigación, el modelo puede emplearse para estudiar respuestas ante prompts que el modelo oficial rechazaría.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia de orden de magnitud, el repositorio completo ocupa 19,2 GB, lo que sugiere que la variante q4 cabe en GPUs con alrededor de 20-24 GB de VRAM, pero esta cifra no está confirmada por el autor.
-- GPU recomendadas: no disponible en la información proporcionada.
-- ¿Cabe en GPU de consumo? No confirmado; por tamaño de repo (19,2 GB) podría ser viable en GPUs de consumo con 24 GB o más, pero no hay datos oficiales.
-- Opciones de despliegue: candle-llm (SceneWorks/inference) es el runtime previsto; otros motores pueden no cargar los bloques GGML Q4_K, Q4_0 y Q8_0 generados por el autor.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa basada en el tamaño del modelo (31B) y las cuantizaciones: la variante q4 requiere aproximadamente 18-22 GB de VRAM, la q8 aproximadamente 34-38 GB y la bf16 aproximadamente 62 GB o más, según el reparto entre pesos y caché KV.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, la variante q4 podría caber en una RTX 4090 (24 GB) o A6000 (48 GB); la q8 en A100 40/80 GB o H100; la bf16 en A100 80 GB o H100.
+- Cabe en GPU consumer: la variante q4 es la única con posibilidades realistas en GPU consumer de 24 GB, aunque el contexto disponible y el tamaño exacto de la caché KV no están documentados.
+- Opciones de despliegue: candle-llm (SceneWorks/inference) es el motor previsto; los bloques GGML (Q4_K, Q4_0, Q8_0) están pensados para candle-llm y otro software puede no cargarlos. La carpeta bf16 es compatible con motores estándar que lean safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SceneWorks/gemma-4-31b-it-abliterated-v2-candle | ~31B (MoE parcial, activos no disponibles) | no disponible | Apache-2.0 | Hugging Face, formato safetensors/GGML para candle-llm | Cuantizado q4/q8, multimodal, abliterated |
-| huihui-ai/Huihui-gemma-4-31B-it-abliterated-v2 | ~31B | no disponible | no disponible en esta ficha | Hugging Face | Modelo base directo de esta publicación |
-| google/gemma-4-31B-it | ~31B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Release oficial de Google; referencia de DIFFERENCES_FROM_OFFICIAL.json |
-
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparados en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+| SceneWorks/gemma-4-31b-it-abliterated-v2-candle | 31B (MoE) | no disponible | imagen-texto-a-texto | Apache-2.0 | Hugging Face (repo de 115,5 GB) |
+| huihui-ai/Huihui-gemma-4-31B-it-abliterated-v2 | 31B (MoE) | no disponible | imagen-texto-a-texto | no disponible en la información | Hugging Face |
+| google/gemma-4-31B-it | 31B (MoE) | no disponible | imagen-texto-a-texto | no disponible en la información | Hugging Face (release oficial) |
 
 ## Limitaciones y advertencias
 
-- El modelo es «abliterated»: se ha modificado para reducir los rechazos de contenido, lo que implica un riesgo elevado de generar respuestas inapropiadas, dañinas o inexactas sin filtrado. No es apto para producción orientada al usuario final sin capas adicionales de moderación.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad; al ser un modelo de lenguaje de gran tamaño, la alucinación es esperable y no está cuantificada.
-- Idiomas soportados no declarados: no hay garantía de calidad fuera de los idiomas que maneje el modelo base.
-- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificación empírica.
-- Compatibilidad limitada: los bloques GGML q4/q8 están pensados para candle-llm y «otro software puede no cargarlos»; no son intercambiables con llama.cpp u otros runners sin conversión.
-- Licencia Apache-2.0 declarada, pero el modelo deriva de Gemma 4 de Google; conviene verificar las condiciones de uso del modelo base oficial antes de un despliegue comercial.
-- Repositorio sin tracción: cero descargas y un solo «like» en el momento de la consulta, sin evidencia de validación por parte de la comunidad.
-- Sin datos de benchmarks, hardware ni rendimiento: cualquier estimación de calidad o de requisitos es especulativa.
+- El modelo es una variante abliterated: se han eliminado las direcciones de rechazo, por lo que puede generar contenido que el modelo oficial bloquearía. No es apto para producción sin filtros adicionales.
+- Los bloques GGML (Q4_K, Q4_0, Q8_0) de las carpetas q4/ y q8/ están diseñados para candle-llm; otro software puede no cargarlos correctamente.
+- La cuantización a 4 bits introduce degradación de calidad frente a bf16, especialmente en tareas de razonamiento y visión; no se han publicado métricas que cuantifiquen esta pérdida.
+- No se dispone de información sobre idiomas soportados, longitud de contexto ni benchmarks, lo que dificulta evaluar su idoneidad para casos concretos.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es una publicación reciente y poco validada por la comunidad.
+- El tamaño del repositorio (115,5 GB) implica requisitos de almacenamiento considerables si se descargan todas las variantes.
+- La licencia Apache-2.0 se declara en el repositorio, pero la relación con la licencia del modelo base (Gemma) no está detallada en la información disponible; conviene verificar los términos de uso antes de un despliegue comercial.
+- Riesgo de alucinación: no cuantificado en la información disponible; es una limitación inherente a los modelos de lenguaje de este tamaño.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SceneWorks/gemma-4-31b-it-abliterated-v2-candle
-- Modelo base: https://huggingface.co/huihui-ai/Huihui-gemma-4-31B-it-abliterated-v2/tree/7db456efccc577dbd137aaed1fa6aaba086f260c
-- Modelo oficial de referencia: https://huggingface.co/google/gemma-4-31B-it
-- Runtime previsto: SceneWorks/inference (candle-llm), sin URL directa en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/SceneWorks/gemma-4-31b-it-abliterated-v2-candle
+- Modelo base (abliterated): https://huggingface.co/huihui-ai/Huihui-gemma-4-31B-it-abliterated-v2
+- Revisión concreta del modelo base: https://huggingface.co/huihui-ai/Huihui-gemma-4-31B-it-abliterated-v2/tree/7db456efccc577dbd137aaed1fa6aaba086f260c
+- Modelo oficial de Google: https://huggingface.co/google/gemma-4-31B-it

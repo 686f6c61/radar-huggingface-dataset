@@ -2,116 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen, con 35.000 millones de parametros totales y 3.000 millones activos por token. El paquete publicado por changh95 en Hugging Face no contiene los pesos originales, sino un port de inferencia para hardware Tenstorrent p300x2 basado en tt-metal y ttnn, con paralelismo tensorial sobre cuatro chips y un servidor HTTP propio compatible con el formato de chat de OpenAI. Los pesos se sirven sin modificar, con los expertos enrutados en BF4 y los pesos densos en BF8.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo mixture-of-experts (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos por token, desarrollado por el equipo Qwen. Esta ficha corresponde a un paquete de despliegue publicado por el usuario changh95 que porta el modelo base `Qwen/Qwen4-35B-A3B` (revisión `c06f0c19`) al stack tt-metal/ttnn de Tenstorrent, con los expertos enrutados cuantizados a BF4 mediante GPTQ y el resto de pesos en BF8.
 
-La relevancia de esta ficha es doble: por un lado documenta las especificaciones del modelo base Qwen4-35B-A3B (arquitectura hibrida con atencion lineal gated-delta-net, atencion dispersa con indexador de bloques aprendido, 256 expertos enrutados con top-8, embeddings hashed n-gram PLE y contexto nativo de 1.048.576 tokens); por otro, describe un despliegue alternativo sobre aceleradores Tenstorrent, orientado a un unico usuario, con perfiles de servicio que priorizan contexto o velocidad.
+El paquete está pensado para ejecutarse sobre hardware Tenstorrent p300x2 con paralelismo tensorial sobre 4 chips, e incluye decodificación especulativa DFlash2 (modelo `RadixArk/Qwen4-35B-A3B-Dflash2`). Expone un servidor HTTP propio compatible con el endpoint `/v1/chat/completions` de OpenAI, orientado a un único usuario simultáneo, con contexto nativo de 1.048.576 tokens y soporte de modo thinking con niveles de esfuerzo configurables.
 
-El modelo esta pensado para chat de un solo usuario, respuesta sobre documentos largos y asistencia de codigo con hasta un millon de tokens de contexto. Es texto unicamente: la torre de vision del checkpoint no se sirve en este paquete. La licencia de los pesos es Apache-2.0, igual que el codigo de servicio de tt-metal.
+Su relevancia radica en que demuestra la viabilidad de servir un MoE de 35B con contexto de 1M tokens sobre aceleradores Tenstorrent, con perfiles de servicio ajustables (32K, 256K y 1M de contexto) y métricas publicadas de throughput y precisión (GSM8K 96,5% en el perfil ctx-32k).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido: 40 capas (30 de atencion lineal gated-delta-net y 10 de atencion dispersa con indexador de bloques aprendido) |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token |
-| Longitud de contexto | 1.048.576 tokens nativo; perfiles de servicio de 32.768, 262.144 y 1.048.576 tokens |
-| Tipos de cuantizacion | Expertos enrutados en BF4, pesos densos en BF8 (en el port de Tenstorrent) |
+| Arquitectura | Transformer MoE híbrido: 40 capas (30 de atención lineal gated-delta-net y 10 de atención dispersa con indexador de bloques aprendido) |
+| Parametros totales | 35B |
+| Parametros activos | 3B por token (256 expertos enrutados, top-8, más un experto compartido) |
+| Longitud de contexto | 1.048.576 tokens (nativo); perfiles de servicio de 32.768, 262.144 y 1.048.576 |
+| Tipos de cuantizacion | Expertos enrutados en GPTQ-BF4 (overlay `gptq-bf4-experts/`), pesos densos en BF8; perfil alternativo con expertos redondeados a BF4 (rtn) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Checkpoint original Qwen/Qwen4-35B-A3B (revision c06f0c19); caches convertidas BF4/BF8 gestionadas por tt-model-manager (manifest schema 5.1) |
+| Licencia | apache-2.0 |
+| Formato de pesos | Checkpoint del modelo base más overlay GPTQ-BF4 de expertos; cachés convertidas por perfil (BF4 experts, componentes, kernels) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 40 capas que combina dos tipos de atencion: 30 capas de atencion lineal gated-delta-net y 10 capas de atencion dispersa con un indexador de bloques aprendido. La capa MoE cuenta con 256 expertos enrutados con activacion top-8 mas un experto compartido, lo que da los 3B de parametros activos sobre los 35B totales. Incorpora ademas embeddings hashed n-gram (PLE) y soporta de forma nativa un contexto de 1.048.576 tokens.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas que combinan 30 capas de atención lineal gated-delta-net y 10 capas de atención dispersa con un indexador de bloques aprendido. Dispone de 256 expertos enrutados con activación top-8 más un experto compartido, embeddings de n-gramas con hashing (PLE) y una ventana de contexto nativa de 1.048.576 tokens. El checkpoint original incluye una torre de visión que este paquete no sirve: la inferencia es solo de texto.
 
-El paquete de changh95 no reentrena ni modifica los pesos: es un port de inferencia sobre tt-metal/ttnn con paralelismo tensorial en malla (1, 4) sobre cuatro chips p300x2, con los expertos enrutados cuantizados a BF4 y los pesos densos a BF8. El servidor expone el endpoint `/v1/chat/completions` con mensajes de rol `system`, `developer`, `user`, `assistant` y `tool`, admite streaming y un parametro `reasoning_effort` con valores `off`, `low`, `high` (por defecto) y `xhigh`; `enable_thinking: false` equivale a `off`. El contenido de razonamiento se devuelve en el campo `reasoning_content`. En cada arranque se ejecuta un conjunto de aceptacion greedy contra salidas de referencia en CPU y el servidor se niega a servir si el registro `json` no coincide en 96/96 tokens. No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO para el modelo base.
+Este repositorio no entrena el modelo, sino que publica un port a tt-metal/ttnn con paralelismo tensorial sobre 4 chips (malla `(1, 4)`), expertos enrutados cuantizados a BF4 con GPTQ, pesos densos en BF8 y decodificación especulativa DFlash2 con decodificación greedy. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento configurable mediante `reasoning_effort` (`off`, `low`, `high`, `xhigh`), con la salida de razonamiento separada en `reasoning_content`.
-- Respuesta sobre documentos largos: contexto nativo de 1.048.576 tokens, verificado con la prueba de aguja en pajar (15/15 aciertos hasta 1.048.000 tokens).
-- Asistencia de codigo y matematicas: GSM8K zero-shot con 97,5% en modo thinking off y 97,0% con effort low.
-- Tool calling / function calling: soporta `tools` y `tool_calls` en el formato de la plantilla de chat de Qwen4.
-- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`, `max_tokens`, `stop`, `ignore_eos`, y modo greedy con `temperature: 0`.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision: el checkpoint incluye torre de vision, pero no se sirve en este paquete (solo texto).
+- Generación de texto en modo chat con plantilla de conversación Qwen4 (roles `system`, `developer`, `user`, `assistant` y `tool`).
+- Modo thinking con niveles de esfuerzo configurables mediante `reasoning_effort` (`off`, `low`, `high` por defecto, `xhigh`); `enable_thinking: false` equivale a `off`. El razonamiento se devuelve en el campo `reasoning_content`.
+- Soporte de tool calling / function calling con el formato `tools` / `tool_calls` de OpenAI en la plantilla de chat de Qwen4.
+- Razonamiento matemático evaluado con GSM8K (96,5% zero-shot greedy en ctx-32k con DFlash2).
+- Recuperación en contextos muy largos: prueba needle-in-a-haystack superada hasta 1.048.000 tokens (15/15 con expertos RTN) y 64K con expertos GPTQ.
+- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`, `max_tokens`, `stop`, `ignore_eos`; modo greedy con `temperature: 0`.
+- Streaming de respuestas en `/v1/chat/completions`.
+- Verificación de aceptación greedy contra referencias en CPU (registro `json` 96/96) antes de servir.
+- Capacidades multilingües: no disponible.
+- Visión y audio: no soportados en este paquete (la torre de visión del checkpoint no se sirve).
 
 ## Casos de uso
 
-- Chat de un solo usuario con contexto largo: el perfil `ctx-256k` o `ctx-1m` permite mantener conversaciones multi-turno sobre documentos extensos, con decodificacion de 58,6 tok/s en 256k y 36,4 tok/s en 1M.
-- Preguntas y respuestas sobre documentacion tecnica o legal: con 1.048.576 tokens de contexto se puede cargar un corpus completo y formular preguntas concretas; la prueba de aguja confirma recuperacion fiable a lo largo de todo el contexto.
-- Asistencia de codigo en local: el soporte de tool calling y el rendimiento en GSM8K lo hacen util para tareas de generacion y revision de codigo en un entorno controlado, sin dependencia de la nube.
-- Prototipado e investigacion en hardware alternativo: sirve para evaluar el rendimiento de modelos MoE grandes sobre aceleradores Tenstorrent p300x2 y comparar perfiles de contexto frente a GPU.
-- Analisis de repositorios o expedientes completos: el perfil `ctx-1m` admite prompts de hasta 1.048.000 tokens con un TTFT de 1.535,8 s, adecuado para procesos por lotes donde la latencia no es critica.
-- Evaluacion de calidad de cuantizacion: al comparar contra la referencia bf16 en CPU, el paquete permite medir el impacto de BF4 en expertos y BF8 en pesos densos sobre tareas concretas.
-- Servicio de inferencia interno de baja concurrencia: al ser monousuario y sin batching, encaja en estaciones de trabajo o entornos de demostracion donde no se requiere atender a varios clientes a la vez.
+- Asistencia de programación interactiva: el modelo puede mantener conversaciones de código con hasta 1M tokens de contexto, útil para analizar repositorios completos o ficheros de configuración extensos en una sola sesión.
+- Preguntas y respuestas sobre documentos largos: el perfil `ctx-1m` permite cargar contratos, informes o libros completos y hacer preguntas con recuperación verificada hasta 1.048.000 tokens (needle-in-a-haystack 15/15).
+- Chat monousuario de propósito general: el servidor está diseñado para un usuario simultáneo, adecuado para entornos de desarrollo local o laboratorio donde se prioriza contexto largo sobre concurrencia.
+- Razonamiento matemático asistido: con GSM8K al 96,5% en modo greedy y thinking desactivado, es adecuado para resolución de problemas aritméticos paso a paso con el modo thinking activado cuando se requiere mayor esfuerzo.
+- Agentes con tool calling: el soporte de `tools` / `tool_calls` en el formato de la plantilla Qwen4 permite integrar el modelo en flujos de agente que invocan funciones externas (APIs, bases de datos, ejecución de código).
+- Evaluación de precisión en hardware Tenstorrent: el paquete incluye verificación de aceptación greedy (96/96) y perfiles comparables (DFlash2 frente a decodificación plana, GPTQ frente a RTN), útil para validar despliegues en p300x2.
+- Servicio de inferencia de baja concurrencia con contexto extremo: perfiles `ctx-256k` y `ctx-1m` con prefill de ~2.100-3.300 tokens/s permiten procesar prompts muy largos en un solo paso.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card del paquete:
-
-| Evaluacion | Este paquete | Referencia (Transformers bf16, CPU) | Items |
+| Evaluación | Este paquete | Referencia (Transformers bf16, CPU) | Ítems |
 |---|---|---|---|
-| GSM8K, zero-shot chat, greedy, thinking off | 97,5% | ~94% (estimacion pareada: 25 items reejecutados en CPU) | 200 |
-| GSM8K, zero-shot chat, greedy, effort low | 97,0% | — | 100 |
-| Needle in a haystack (passcode a 10-90% de profundidad) | 15/15 hasta 1.048.000 tokens | — | 15 |
-| Aceptacion greedy, registro `json` | 96/96 tokens | 96/96 | 1 |
+| GSM8K, zero-shot chat, greedy, thinking off (ctx-32k, DFlash2) | 96,5% (193/200) | ~94% (estimación pareada: 25 ítems re-ejecutados en CPU) | 200 |
+| GSM8K con DFlash2 vs decodificación plana (ctx-256k) | 29/30 ambos, 30/30 completions idénticas | — | 30 |
+| GSM8K, zero-shot chat, greedy, effort low (expertos RTN, rc3) | 97,0% | — | 100 |
+| Needle in a haystack (passcode a 10-90% de profundidad) | 15/15 hasta 1.048.000 tokens (expertos RTN, rc3); 64K encontrado con expertos GPTQ en ctx-256k, ctx-1m, plano y DFlash2 | — | 15 |
+| Aceptación greedy, registro `json` | 96/96 tokens | 96/96 | 1 |
 
-Rendimiento por perfil de servicio (medido en QuietBox 2 con `tools/needle.py`, respuestas greedy tras prompt largo):
+| Perfil | ISL | OSL | Concurrencia | N | TTFT | Prefill tok/s/u | Decode tok/s/u | E2EL |
+|---|---|---|---|---|---|---|---|---|
+| ctx-32k, DFlash2, GSM8K | ~107 | ~236 | 1 | 200 | 0,2 s | — | 163,7 (rc4; rc5 GSM8K-30: 165,0) | 1,4 s |
+| ctx-32k, DFlash2, 12 prompts mixtos | 48-445 | 96 | 1 | 12 | 0,1-0,4 s | — | — | — |
 
-| Perfil | ISL | OSL | Concurrencia | TTFT | Prefill tok/s/u | Decode tok/s/u | E2EL |
-|---|---|---|---|---|---|---|---|
-| ctx-32k | 4.096 | 8 | 1 | 2,3 s | 1.780 | 70,8 | 2,4 s |
-| ctx-32k | 32.000 | 8 | 1 | 11,0 s | 2.910 | 70,5 | 11,1 s |
-| ctx-256k | 4.096 | 8 | 1 | 3,3 s | 1.240 | 58,6 | 3,4 s |
-| ctx-256k | 65.536 | 8 | 1 | 38,9 s | 1.685 | 57,4 | 39,0 s |
-| ctx-256k | 262.000 | 8 | 1 | 152,7 s | 1.716 | 58,6 | 152,9 s |
-| ctx-1m | 4.096 | 8 | 1 | 6,8 s | 605 | 37,1 | 7,0 s |
-| ctx-1m | 262.144 | 8 | 1 | 384,1 s | 683 | 36,8 | 384,3 s |
-| ctx-1m | 1.048.000 | 8 | 1 | 1.535,8 s | 682 | 36,4 | 1.536,1 s |
-
-La decodificacion con prompt corto en la reproduccion de aceptacion del arranque es de 64,3 / 52,8 / 32,8 tok/s para ctx-32k / ctx-256k / ctx-1m respectivamente.
+Rendimiento medio por perfil (según la tabla de perfiles de servicio): ctx-256k ~102 tok/s de media (53 en decodificación plana), GSM8K 139 tok/s, prefill ~3.300 tokens/s; ctx-32k ~118 tok/s de media (64 en plano), GSM8K 164 tok/s; ctx-1m ~61 tok/s de media (33-37 en plano), GSM8K 87 tok/s, prefill ~2.100-3.000 tokens/s.
 
 ## Requisitos de hardware
 
-- Hardware especifico: Tenstorrent p300x2 (cuatro chips en malla (1, 4)); no es un despliegue sobre GPU convencional.
-- Disco: aproximadamente 115 GB para el checkpoint (descargado en el primer arranque) y unos 27 GB por perfil para las caches convertidas (expertos BF4, componentes, kernels), en el directorio de cache del paquete.
+- Hardware objetivo: Tenstorrent p300x2 (malla `(1, 4)`, paralelismo tensorial sobre 4 chips). No es un paquete para GPU convencionales.
+- Disco: ~132 GB para el checkpoint y el overlay GPTQ-BF4 de expertos (17 GB, descargado en el primer arranque), más ~27 GB por perfil para las cachés convertidas (expertos BF4, componentes, kernels).
 - RAM de host: 64 GB.
-- Tiempos de arranque: unos 10 minutos tras la descarga en el primer inicio y unos 3 minutos en arranques posteriores.
-- Software: Tenstorrent CLI (`uv tool install tenstorrent`) o `tt-model` directamente, mas Docker.
-- Despliegue: `tt serve changh95/Qwen4-35B-A3B` o `tt-model serve changh95/Qwen4-35B-A3B`; el servidor escucha en el puerto 20000 (o el siguiente libre) y esta listo cuando registra `"event": "ready"`.
-- VRAM en GPU, modelos comparables o soporte en vLLM, llama.cpp, Ollama o TGI: no disponible; este paquete no esta pensado para esas plataformas.
-- Throughput y latencia: ver tabla de benchmarks; el rendimiento depende del contexto asignado, no de la longitud real del prompt, porque cada token puntua todos los bloques del indexador reservados.
+- Software: Tenstorrent CLI (`tt`, instalable con `uv tool install tenstorrent`), Docker y `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1).
+- Primer arranque: ~10 minutos tras la descarga (compilación de kernels y construcción de la caché de expertos BF4); arranques posteriores ~3 minutos.
+- Despliegue: `tt serve changh95/Qwen4-35B-A3B` o `tt-model serve changh95/Qwen4-35B-A3B`; servidor HTTP propio en el puerto 20000 (o el siguiente libre).
+- Perfiles seleccionables con `--profile`: `ctx-256k` (por defecto), `ctx-32k`, `ctx-1m`, `ctx-256k-plain` y `ctx-256k-rtn`.
+- Existe un port bare-metal de tt-lab para p300x2 en `changh95/Qwen4-35B-A3B-p300x2`, con 2,5-3,2x más velocidad de decodificación y 1,15-1,35x mejor TTFT en prefill de 32K-1M.
+- VRAM en GPU consumer: no aplica (el paquete está ligado a hardware Tenstorrent p300x2).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (este paquete, port Tenstorrent) | 35B | 3B | 1.048.576 | Apache-2.0 | Hugging Face, hardware p300x2 |
-| Qwen/Qwen4-35B-A3B (modelo base original) | 35B | 3B | 1.048.576 | Apache-2.0 | Hugging Face (revision c06f0c19) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la informacion proporcionada de datos de rendimiento de otros modelos comparables para establecer una comparativa cuantitativa.
+| Qwen4-35B-A3B (paquete changh95) | 35B totales / 3B activos | 1.048.576 tokens | apache-2.0 | Hugging Face (este repo) | Port a Tenstorrent p300x2, expertos GPTQ-BF4, DFlash2 |
+| Qwen4-35B-A3B (modelo base, Qwen) | 35B totales / 3B activos | 1.048.576 tokens | apache-2.0 | Hugging Face (`Qwen/Qwen4-35B-A3B`) | Checkpoint original con torre de visión; inferencia en Transformers/GPU |
+| changh95/Qwen4-35B-A3B-p300x2 | 35B totales / 3B activos | según perfil | apache-2.0 | Hugging Face | Port bare-metal tt-lab, 2,5-3,2x más rápido en decodificación |
+| Otros MoE de ~35B (alternativas de la misma categoría) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Monousuario: no hay batching, por lo que no es adecuado para servir a varios clientes concurrentes.
-- El rendimiento depende del contexto asignado, no del prompt: conviene elegir el perfil mas pequeno que cubra la necesidad (ctx-32k, ctx-256k o ctx-1m).
-- Los expertos enrutados estan en BF4: el texto greedy sigue a la referencia bf16 solo durante los primeros tokens en la mayoria de prompts; la precision en tareas se mantiene (los fallos en GSM8K van en ambas direcciones frente a la referencia).
-- Solo texto: la torre de vision del checkpoint no se sirve.
-- La decodificacion especulativa MTP no esta habilitada en esta version.
-- El servidor expone el endpoint `/v1/chat/completions`, pero con las formas de peticion y respuesta propias del modelo, no una API de chat de OpenAI estandar; hay que consultar las notas del autor para el payload esperado.
-- Dependencia de hardware Tenstorrent p300x2 y de Docker; no es desplegable en GPU convencional.
-- Idiomas soportados: no disponible; no se puede confirmar el alcance multilingue.
-- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones especificas en la informacion disponible; deben asumirse los riesgos habituales de un modelo de lenguaje.
-- Licencia Apache-2.0 tanto para los pesos (Qwen) como para el codigo de servicio (tt-metal), lo que permite uso comercial, pero conviene verificar las condiciones del modelo base original.
+- El paquete expone un servidor HTTP propio, no una API de chat compatible con OpenAI en sentido estricto: las formas de petición y respuesta son las del modelo, según advierte la model card.
+- Orientado a un único usuario simultáneo; no está pensado para cargas concurrentes.
+- Solo texto: la torre de visión del checkpoint no se sirve.
+- La cuantización de expertos a BF4 (GPTQ o RTN) introduce una pérdida de precisión respecto al checkpoint bf16; la aceptación greedy verificada (96/96) y los resultados de GSM8K son las únicas garantías publicadas.
+- El perfil `ctx-256k-rtn` usa redondeo a BF4 en lugar del overlay GPTQ, con posible degradación adicional.
+- Dependencia de hardware Tenstorrent p300x2 y de la CLI `tt`; no hay instrucciones para GPU convencionales.
+- El primer arranque requiere ~132 GB de disco, 64 GB de RAM y varios minutos de compilación de kernels.
+- Riesgo de alucinación: no se han publicado evaluaciones de sesgo ni de robustez más allá de GSM8K y needle-in-a-haystack.
+- Idiomas soportados no disponibles en la información proporcionada.
+- Licencia apache-2.0: permite uso comercial con atribución, pero conviene revisar las condiciones del modelo base y del modelo especulativo DFlash2.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/changh95/Qwen4-35B-A3B
-- Discusiones del paquete: https://huggingface.co/changh95/Qwen4-35B-A3B/discussions
+- Repositorio Hugging Face: https://huggingface.co/changh95/Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision de pesos servida: c06f0c19d9411aba77f8d5948f69ae825c7161cb
+- Modelo especulativo DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Port bare-metal tt-lab: https://huggingface.co/changh95/Qwen4-35B-A3B-p300x2
+- tt-lab: https://github.com/tenstorrent/tt-lab
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
 - Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

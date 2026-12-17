@@ -2,81 +2,94 @@
 
 ## Resumen
 
-H3MD Character Sheet Designer es un node pack para ComfyUI que automatiza la generación de hojas de referencia de personajes (character sheets) mediante el modelo de difusión Qwen Image 2.1. El plugin, desarrollado por el usuario yj0942 y distribuido bajo licencia AGPL-3.0-or-later, permite crear una imagen base de cuerpo completo y derivar de ella el resto de vistas (turnaround, retratos 2x2, poses) manteniendo la coherencia de rostro, ropa y fondo. No se trata de un modelo de pesos, sino de una herramienta de orquestación de flujos de trabajo en ComfyUI.
+H3MD Character Sheet Designer es un paquete de nodos personalizados para ComfyUI que automatiza la generacion de hojas de referencia de personajes (character sheets) usando Qwen Image 2.1 como modelo de difusion subyacente. Desarrollado por el usuario yj0942, el proyecto permite crear una imagen base de cuerpo completo y derivar de ella todas las vistas adicionales (turnaround, poses, expresiones) manteniendo la coherencia del rostro, la ropa y el fondo entre celdas.
 
-El paquete incluye una librería de poses, un armario de vestuario, maniquíes de ángulo y un workflow de ejemplo. Para su funcionamiento depende de otros nodos externos: ComfyUI-Prompt-Enhancer (con sus modelos GGUF qwenimage-pe), comfyui_controlnet_aux (DWPose) y TE-Speed-VOSR2. El repositorio de Hugging Face actúa únicamente como espejo de descarga; el código fuente y la documentación se mantienen en GitHub.
+El repositorio de Hugging Face actua unicamente como espejo de descarga del codigo fuente, alojado en GitHub. No contiene pesos de modelo propios: los archivos distribuidos son paquetes ZIP del nodo (v0.17 y versiones anteriores) junto con documentacion y un manifiesto de modelos y dependencias externas que el usuario debe descargar por separado.
 
-La relevancia de esta ficha es acotada: el artefacto no contiene pesos de modelo, su versión es v0.1.0, no registra descargas ni interacciones y no publica especificaciones técnicas del modelo subyacente. La información disponible se limita a la model card y a los metadatos del repositorio.
+Su relevancia actual radica en que resuelve un problema concreto de los flujos de trabajo de diseno de personajes con IA generativa: la consistencia entre vistas. En lugar de generar cada angulo de forma independiente, el panel construye cada celda a partir de la imagen base mediante LoRA especificos (body swap, Anime_consistency) y una biblioteca de poses y maniquies de angulo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el paquete es un node pack para ComfyUI; el modelo subyacente es Qwen Image 2.1, cuyas especificaciones no se detallan) |
-| Parametros totales | No disponible |
+| Arquitectura | No es un modelo de IA; es un nodo/plugin para ComfyUI que orquesta Qwen Image 2.1 y LoRA auxiliares |
+| Parametros totales | No disponible (depende del modelo base Qwen Image 2.1 que el usuario instale) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el modelo; el plugin depende de modelos GGUF qwenimage-pe a través de ComfyUI-Prompt-Enhancer |
-| Idiomas soportados | No disponibles (la documentación del plugin está en inglés y chino) |
-| Licencia | AGPL-3.0-or-later (el paquete no incluye pesos; Qwen Image 2.1 tiene su propia licencia) |
-| Formato de pesos | No aplica al plugin; los modelos auxiliares se distribuyen en GGUF (qwenimage-pe) |
+| Tipos de cuantizacion | No disponible (el panel acepta cualquier archivo en cada slot: int8, GGUF, merges, fine-tunes propios) |
+| Idiomas soportados | No disponible (interfaz y documentacion en ingles y chino) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | No aplica: se distribuyen archivos ZIP con codigo del nodo, biblioteca de poses, maniquies y workflows de ejemplo |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo subyacente Qwen Image 2.1 en la documentación proporcionada. El artefacto analizado es un conjunto de nodos personalizados para ComfyUI que estructura un pipeline de generación de imágenes en varias fases: una imagen base de cuerpo completo y la derivación del resto de vistas a partir de ella. El flujo emplea DWPose (a través de comfyui_controlnet_aux) para el control de pose y TE-Speed-VOSR2 como componente adicional del pipeline.
+El proyecto no entrena ningun modelo. Se trata de una capa de orquestacion sobre ComfyUI que encadena Qwen Image 2.1 (modelo de generacion de imagen) con LoRA de consistencia de personaje (body swap, Anime_consistency) y modelos auxiliares como segformer_b2_clothes para segmentar cabello y rostro, y SeedVR2/VOSR2 para pases de detalle y ampliacion a 4K.
 
-No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, dado que el paquete no entrena ningún modelo. La innovación técnica declarada es la coherencia entre vistas: al generar todas las imágenes a partir de una base común, se preservan el rostro, la vestimenta y el fondo, lo que evita la deriva visual típica de generar cada vista de forma independiente.
+La innovacion tecnica principal es el flujo "base + derivadas": se genera primero una imagen de cuerpo completo y las celdas restantes se obtienen modificandola, de modo que la identidad visual se conserva. La version 0.16 incorpora un potenciador de prompts integrado basado en llama-cpp-python que carga el modelo una sola vez por hoja, lee cada imagen una vez y escribe las celdas modificadas en paralelo (reduccion de 249 s a 197 s en una RTX 5090 para una hoja Hero + 4 con cuatro poses). La version 0.17 convierte cada modelo en un slot libre sin comprobacion de nombres, versiones ni hashes.
 
 ## Capacidades
 
-- Generación de hojas de referencia de personajes con múltiples vistas coherentes entre sí.
-- Modo "Hero + 4": una imagen principal más cuatro vistas derivadas.
-- Modo turnaround o tres vistas (vista frontal, lateral y trasera).
-- Retratos en cuadrícula 2x2 para detalle facial.
-- Cuerpo completo en cuadrícula 2x2 con variaciones de pose.
-- Control de pose mediante DWPose a través de comfyui_controlnet_aux.
-- Librería de poses, armario de vestuario y maniquíes de ángulo incluidos en el paquete.
-- Mejora de prompts mediante ComfyUI-Prompt-Enhancer con modelos GGUF qwenimage-pe.
-- Integración como panel de un solo clic dentro de ComfyUI, con workflow de ejemplo listo para arrastrar.
+- Generacion de hojas de personaje con vistas multiples: turnaround (tres vistas), rejillas 2x2 de cabeza y de cuerpo completo con poses.
+- Consistencia de identidad entre celdas mediante LoRA de body swap y Anime_consistency.
+- Biblioteca de poses y maniquies de angulo incluida en el paquete.
+- Celdas de pose: cualquier celda con imagen de pose se trata como celda de pose, con fondo opcional y recorte de cabello y rostro para fijar aspecto y tono de piel.
+- Soporte de props: cada celda modificada recibe la imagen del objeto y la nota del usuario; la mano de la pose se ajusta para sostenerlo y los props no visibles en una pose se omiten.
+- Potenciador de prompts integrado con modo de razonamiento activado por defecto y sin limite de longitud (etiquetas think).
+- Pagina de configuracion (Setup) que detecta paquetes de nodos y modelos faltantes y ofrece botones de descarga e instalacion.
+- Pases de detalle y ampliacion a 4K mediante SeedVR2 y VOSR2.
+- Interfaz bilingue ingles/chino.
 
 ## Casos de uso
 
-- Preproducción de personajes para animación o videojuegos: el plugin genera una hoja de referencia completa con vistas coherentes a partir de una única descripción, lo que reduce el trabajo manual de mantener consistencia entre ángulos.
-- Diseño de personajes para cómic e ilustración: el modo turnaround permite obtener las tres vistas canónicas necesarias para modelar o dibujar el personaje en distintas orientaciones sin que cambien rostro ni vestuario.
-- Creación de fichas de personaje para narrativa transmedia: el modo Hero + 4 produce una imagen principal y cuatro derivadas que sirven como referencia compartida entre equipos de arte y guion.
-- Exploración de vestuario: el armario incluido en el paquete permite iterar sobre la ropa del personaje manteniendo la identidad facial fija entre variantes.
-- Generación de retratos de detalle: el modo 2x2 de cabeza facilita primeros planos coherentes para fichas de expresión o para alimentar pipelines de animación facial.
-- Documentación de assets para estudios pequeños: al ejecutarse dentro de ComfyUI con un workflow de ejemplo, un artista individual puede producir hojas de referencia estandarizadas sin infraestructura adicional más allá de una instalación local de ComfyUI.
+- Diseno de personajes para videojuegos: generar una hoja de turnaround completa (frontal, lateral, trasera) desde una unica imagen base garantiza que el modelo 3D o el ilustrador reciba vistas coherentes de rostro, vestuario y paleta.
+- Produccion de webcomics y manga: crear rejillas 2x2 de cabeza con expresiones y de cuerpo completo con poses para mantener la consistencia del personaje entre capitulos.
+- Concept art para animacion: obtener rapidamente hojas de referencia con poses especificas de la biblioteca incluida y props definidos por el usuario.
+- Flujos de trabajo en estudio pequeno: el panel de un solo clic reduce la iteracion manual de generar, recortar y recomponer vistas en ComfyUI.
+- Prototipado de merchandising: generar vistas coherentes de un personaje para simular productos (camisetas, figuras) manteniendo el diseno entre angulos.
+- Automatizacion de pipelines de asset generation: al aceptar cualquier archivo en cada slot (int8, GGUF, fine-tunes propios), el nodo se integra en pipelines que cambian de modelo base sin reconfigurar nombres ni hashes.
+- Generacion de fichas de referencia para cosplay o caracterizacion: la consistencia de vestuario y fondo entre vistas facilita documentar el diseno completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El unico dato de rendimiento aportado por el autor es una medicion interna: la hoja Hero + 4 con cuatro poses paso de 249 s a 197 s en una RTX 5090 tras optimizar el potenciador de prompts en la version 0.16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende enteramente del modelo Qwen Image 2.1 y de los modelos auxiliares (qwenimage-pe GGUF, DWPose, TE-Speed-VOSR2), cuyas especificaciones no se detallan en la documentación.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no confirmada; requiere verificar los requisitos de Qwen Image 2.1 y de los nodos dependientes.
-- Opciones de despliegue: ComfyUI con los nodos ComfyUI-Prompt-Enhancer, comfyui_controlnet_aux (DWPose) y TE-Speed-VOSR2 instalados en `ComfyUI/custom_nodes/`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; depende del modelo base Qwen Image 2.1 y de los LoRA y modelos auxiliares instalados (segformer_b2_clothes, SeedVR2, VOSR2, llama-cpp-python para el potenciador).
+- GPU recomendadas: el autor reporta pruebas en Windows y Linux con GPU NVIDIA; se cita una RTX 5090 como referencia de rendimiento. macOS no ha sido probado.
+- Cabe en GPU de consumo: no disponible; el nodo acepta cuantizaciones int8 y GGUF en cada slot, lo que sugiere viabilidad en GPUs de consumo, pero no se especifican minimos.
+- Opciones de despliegue: ComfyUI (requisito); el potenciador de prompts usa llama-cpp-python; el pase de detalle y 4K usan el nodo oficial VOSR2 y SeedVR2 integrado en ComfyUI.
+- Latencia y throughput: 197 s para una hoja Hero + 4 con cuatro poses en RTX 5090 (version 0.16).
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada herramientas comparables de generación de hojas de referencia de personajes integradas en ComfyUI, ni se dispone de datos de rendimiento del modelo subyacente para establecer una comparación cuantitativa.
+| Proyecto | Tipo | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| H3MD Character Sheet Designer | Nodo ComfyUI sobre Qwen Image 2.1 | Hojas de personaje con consistencia entre vistas | AGPL-3.0 | Hugging Face (espejo) y GitHub |
+| ComfyUI-Prompt-Enhancer | Nodo ComfyUI | Potenciacion de prompts (integrado en H3MD desde 0.16) | No disponible | No disponible |
+| Generacion manual en ComfyUI con Qwen Image 2.1 + LoRA | Flujo manual | Requiere encadenar nodos y LoRA a mano | Segun componentes | No disponible |
+
+No se dispone de datos comparativos de rendimiento ni de otros proyectos equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo: es un espejo de descarga de un node pack; el modelo generativo real es Qwen Image 2.1, con licencia propia que debe verificarse por separado.
-- Versión v0.1.0 sin descargas ni interacciones registradas: madurez y soporte comunitario no verificables.
-- Depende de tres nodos externos (ComfyUI-Prompt-Enhancer, comfyui_controlnet_aux, TE-Speed-VOSR2) y de sus modelos asociados; cualquier cambio en ellos puede romper el flujo.
-- La licencia AGPL-3.0-or-later impone obligaciones de copyleft sobre el código del plugin que pueden afectar a integraciones en productos de código cerrado.
-- No se documentan sesgos, tasas de alucinación visual ni limitaciones idiomáticas del modelo subyacente.
-- La documentación mezcla inglés y chino; no se garantiza documentación completa en castellano.
-- Al ser una versión temprana, la interfaz y los workflows de ejemplo pueden cambiar sin compatibilidad hacia atrás.
+- El repositorio de Hugging Face es solo un espejo de descarga; la fuente de verdad, documentacion y actualizaciones estan en GitHub.
+- No incluye pesos de modelo: el usuario debe descargar Qwen Image 2.1, los LoRA (body swap, Anime_consistency), segformer_b2_clothes y demas dependencias por separado.
+- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso en servicios en red puede requerir publicar el codigo modificado.
+- Probado solo en Windows y Linux con NVIDIA; macOS no esta soportado ni verificado.
+- El potenciador de prompts requiere llama-cpp-python; el recorte de cabello y rostro requiere segformer_b2_clothes.
+- La falta del LoRA body swap impide ejecutar el flujo; otros LoRA son opcionales.
+- Riesgo de alucinacion visual propio de los modelos de difusion: la consistencia entre vistas no es garantizada al 100 % y puede requerir reintentos.
+- No se documentan sesgos conocidos ni limitaciones de idioma del modelo base.
+- El proyecto esta en version 0.17 con cambios frecuentes de API y estructura de archivos entre versiones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yj0942/H3MD-Character-Sheet-Designer
-- Código fuente y documentación en GitHub: https://github.com/1113800942/ComfyUI-H3MD-Character-Sheet-Designer
-- Espejo de descarga: sustituir `huggingface.co` por `hf-mirror.com` en la URL del repositorio
-- Imágenes de ejemplo: https://raw.githubusercontent.com/1113800942/ComfyUI-H3MD-Character-Sheet-Designer/main/docs/images/hero4.jpg, https://raw.githubusercontent.com/1113800942/ComfyUI-H3MD-Character-Sheet-Designer/main/docs/images/turnaround.jpg, https://raw.githubusercontent.com/1113800942/ComfyUI-H3MD-Character-Sheet-Designer/main/docs/images/head22.jpg, https://raw.githubusercontent.com/1113800942/ComfyUI-H3MD-Character-Sheet-Designer/main/docs/images/body22_poses.jpg
+- Hugging Face: https://huggingface.co/yj0942/H3MD-Character-Sheet-Designer
+- GitHub (fuente): https://github.com/1113800942/ComfyUI-H3MD-Character-Sheet-Designer
+- Espejo de descarga en China: sustituir huggingface.co por hf-mirror.com
+- Documentacion de modelos y nodos: MODELS_AND_NODES.md (en el repositorio)
+- Guia en ingles: README_EN.md (en el repositorio)
+- Instalacion en chino: H3MD角色设定表_安装说明.txt (en el repositorio)

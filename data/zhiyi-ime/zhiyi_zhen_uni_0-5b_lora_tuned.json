@@ -5,7 +5,7 @@
   "author": "zhiyi-ime",
   "url": "https://huggingface.co/zhiyi-ime/zhiyi_zhen_uni_0.5B_lora_tuned",
   "created_at": "2026-12-12T02:34:16.000Z",
-  "updated_at": "2026-12-16T20:12:40.000Z",
+  "updated_at": "2026-12-16T20:22:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -56,8 +56,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zhiyi-ime/zhiyi-zhen-uni-0.5B-lora-tuned",
+  "renamed_at": "2026-12-17T18:22:19.593Z",
   "benchmarks": [],
   "sources": [
     {

@@ -41,5 +41,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "IONIS Education Group",
+      "url": "https://www.ionis-group.com/",
+      "snippet": "Derrière son fondateur Marc Sellam, le Groupe IONIS est aujourd'hui le premier groupe indépendant privé de l’enseignement …"
+    },
+    {
+      "title": "Innovating to Change the Course of Human Health | IONIS",
+      "url": "https://ionis.com/",
+      "snippet": "Ionis unites groundbreaking science and technology with relentless passion to discover and deliver medicines that enable better …"
+    },
+    {
+      "title": "Ionis-STM : MSc Double Compétence en Biologie, Énergie, …",
+      "url": "https://www.ionis-stm.com/",
+      "snippet": "Créée en 2002 sous le nom de \"Masters Epita\", Ionis School of Technology and Management est une école qui forme des experts à …"
+    },
+    {
+      "title": "Groupe IONIS : 1er réseau d'enseignement supérieur privé en France ...",
+      "url": "https://www.ionis-stm.com/decouvrir-ionis-stm/groupe-ionis/",
+      "snippet": "Découvrez le groupe IONIS, premier réseau d'enseignement supérieur privé en France : 29 écoles, 35 000 étudiants, 100 000 …"
+    }
+  ]
 }

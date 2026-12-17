@@ -2,91 +2,86 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Radiance-IQ3R-V4-DFlash2 es una cuantizacion empaquetada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario davetha. No se trata de un modelo nuevo entrenado desde cero, sino de una conversion del modelo base a un contenedor propietario del motor Radiance 2.5.0, pensado para ejecutarse en una unica GPU de 32 GB. El paquete integra ademas el drafter de difusion por bloques Qwen4-35B-A3B-Dflash2 de RadixArk, que actua como modelo de decodificacion especulativa.
+Qwen4-35B-A3B-Radiance-IQ3R-V4-DFlash2 es una cuantización empaquetada del modelo MoE Qwen/Qwen4-35B-A3B (35.000 millones de parámetros totales, aproximadamente 3.000 millones activos por token), publicada por el usuario davetha. El paquete combina una cuantización propietaria denominada IQ3R-V4 con el drafter de difusión por bloques Qwen4-35B-A3B-Dflash2 de RadixArk, pensado para acelerar la inferencia mediante decodificación especulativa.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35 000 millones de parametros totales y 3000 millones de parametros activos por token, segun se deduce de la nomenclatura A3B. La cuantizacion IQ3R-V4 aplica 3 bits a los expertos enrutados mediante un esquema de trellis calculado con ajuste GPTQ, mientras que otras partes del modelo (entradas de tronco, mezcladores de hiperconexion, tabla de n-gramas y torre de vision) se mantienen en precisiones superiores.
+El objetivo del autor es ofrecer el modelo completo, incluido el tower de visión, dentro de un contenedor Radiance 2.5.0 que quepa en una única GPU de 32 GB, con configuración de servicio a 200K de contexto, KV cache en int8 y ventana adaptativa de DFlash2. El formato está orientado a hardware AMD ROCm/RDNA4, según indican las etiquetas del repositorio.
 
-La relevancia de esta publicacion es fundamentalmente practica: demuestra una ruta para servir un MoE de 35B con contexto de 200 000 tokens en hardware de consumo de 32 GB, con aceleracion por decodificacion especulativa y soporte para ROCm sobre arquitecturas RDNA4. En el momento de redactar esta ficha el repositorio indica que la conversion sigue en curso y que los ficheros aun no se han subido, por lo que no hay pesos descargables ni resultados de evaluacion publicados.
+Su relevancia radica en la combinación de tres técnicas poco habituales: cuantización trellis calibrada con Hessians del modelo original, decodificación especulativa con drafter de difusión por bloques y un runtime específico (Radiance) para GPUs de consumo. El repositorio ocupa 38,8 GB y no registra descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con componentes de estado (SSM) y torre de vision; decodificacion especulativa con drafter de difusion por bloques |
-| Parametros totales | 35 000 millones (35B), segun nomenclatura del modelo base |
-| Parametros activos | 3000 millones (3B), segun nomenclatura A3B del modelo base |
-| Longitud de contexto | 200 000 tokens (configuracion de servicio incluida) |
-| Tipos de cuantizacion | IQ3R-V4: expertos enrutados a 3 bits (trellis con rotacion fwht128 y act order, ajuste GPTQ); entradas de tronco `attn_qg` y `ssm_inz` a 5 bits; resto en int8 rotado; mezcladores E4M3; lineales del drafter en int8 rotado |
+| Arquitectura | MoE híbrida (atención + SSM, según referencias a `attn_qg` y `ssm_inz` en la model card) |
+| Parametros totales | 35B (según nombre del modelo base) |
+| Parametros activos | 3B (según nombre A3B del modelo base) |
+| Longitud de contexto | 200K (configuración de servicio incluida) |
+| Tipos de cuantizacion | IQ3R-V4: expertos enrutados GPTQ-fitted 3-bit trellis (fwht128-rotated, act order); entradas trellis del trunk 5-bit; resto int8 rotado; mixers de hyper-connection y tabla n-gram en E4M3; linears del drafter en int8 rotado |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Contenedor propietario `.rad` (Radiance 2.5.0 o superior); no se distribuye en safetensors ni GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | Contenedor Radiance `.rad` (requiere Radiance 2.5.0 o superior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es una arquitectura MoE con 35B parametros totales y 3B activos. La model card de esta cuantizacion menciona explicitamente entradas de tronco denominadas `attn_qg` y `ssm_inz`, lo que indica la presencia de componentes de atencion y de espacio de estados (SSM) en el tronco, ademas de una torre de vision que se conserva en la conversion. Tambien se cita una tabla de n-gramas y mezcladores de hiperconexion, lo que sugiere un diseno hibrido con mecanismos auxiliares mas alla del transformer clasico. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos. La model card de esta cuantización menciona componentes de atención y de SSM (`attn_qg`, `ssm_inz`), lo que sugiere una arquitectura híbrida, aunque la model card no detalla la proporción de capas de cada tipo ni la composición del dataset de entrenamiento original.
 
-La innovacion principal de esta publicacion es el esquema de cuantizacion IQ3R-V4 combinado con el drafter DFlash2. Los expertos enrutados se comprimen a 3 bits mediante un trellis calculado con rotacion fwht128 y orden de activacion, calibrado sobre las matrices de Hessian del modelo original con ajuste GPTQ. Las entradas criticas del tronco se mantienen a 5 bits y el resto del modelo en int8 rotado para preservar calidad. El drafter DFlash2 de RadixArk es un modelo de difusion por bloques que actua como decodificador especulativo con ventana adaptativa, lo que permite generar varios tokens por paso de verificacion. La configuracion de servicio incluida usa KV cache en int8 y esta pensada para un unico dispositivo con tensor parallelism 1.
+La cuantización IQ3R-V4 aplica GPTQ-fitted 3-bit trellis a los expertos enrutados, con rotación fwht128 y orden de activaciones, y calibración sobre los Hessians del modelo original. Las entradas trellis del trunk se mantienen en 5-bit, el resto de pesos en int8 rotado, y los mixers de hyper-connection y la tabla n-gram en E4M3. El tower de visión se conserva. Sobre esta base se incorpora el drafter DFlash2 de RadixArk, un modelo de difusión por bloques para decodificación especulativa, con sus linears también en int8 rotado y una ventana adaptativa configurada en el YAML de servicio.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen4-35B-A3B.
-- Procesamiento de vision: la torre de vision se conserva integra en la conversion, por lo que el modelo mantiene entrada multimodal de imagenes.
-- Decodificacion especulativa acelerada mediante el drafter DFlash2 con ventana adaptativa, orientada a reducir la latencia por token generado.
-- Contexto largo de hasta 200 000 tokens en la configuracion de servicio incluida, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Capacidades de codigo y matematicas: no disponibles de forma explicita en la informacion proporcionada, aunque son esperables en la familia Qwen; no se confirman en esta ficha.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; la model card no declara lista de idiomas.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento, heredados del modelo base Qwen4-35B-A3B.
+- Capacidad multimodal de visión, ya que el tower de visión se conserva en la cuantización.
+- Decodificación especulativa integrada mediante el drafter DFlash2, que acelera la generación al proponer bloques de tokens.
+- Soporte de contexto largo (200K) con KV cache en int8.
+- Capacidades de tool calling, agentes y multilingüismo: no disponibles explícitamente en la información proporcionada; dependen del modelo base.
+- Ejecución en GPU AMD mediante ROCm/RDNA4, según las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Analisis de documentos extensos en una sola GPU de 32 GB: con 200 000 tokens de contexto y KV cache en int8, el modelo puede ingerir contratos, informes o bases de codigo completas sin fragmentacion, lo que resulta util para revision legal o auditoria tecnica en estaciones de trabajo con una sola tarjeta.
-- Asistencia sobre imagenes en entornos con recursos limitados: al conservarse la torre de vision, permite tareas de descripcion, extraccion de datos de capturas o interpretacion de diagramas en hardware de consumo, sin necesidad de un segundo modelo multimodal.
-- Prototipado de agentes conversacionales de baja latencia: el drafter DFlash2 reduce el coste por token generado, lo que hace viable servir un MoE de 35B en escenarios interactivos donde la latencia percibida es critica.
-- Despliegue en infraestructura AMD ROCm: la configuracion esta preparada para dispositivos `/dev/kfd` y `/dev/dri` con grupos video y render, lo que la hace adecuada para estaciones con GPUs RDNA4 o CDNA2 que no pueden usar CUDA.
-- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden usar este contenedor para medir la perdida de calidad de IQ3R-V4 frente al modelo original en tareas de su dominio, ya que se incluyen las recetas `.recipe` empleadas.
-- Servicio self-hosted con requisitos de privacidad: al ejecutarse en un contenedor Docker local con montaje de solo lectura del repositorio, encaja en entornos donde los datos no pueden salir de la infraestructura propia, como sanidad o sector publico.
-- Experimentacion con decodificacion especulativa: el paquete permite comparar el rendimiento del drafter de difusion por bloques frente a decodificacion autoregresiva estandar en un mismo modelo base.
+- Servicio local en una GPU de 32 GB: el contenedor Radiance está diseñado para ejecutar el modelo completo (incluido el tower de visión) en una única tarjeta de 32 GB con 200K de contexto, lo que permite despliegues on-premise sin clúster.
+- Procesamiento de documentos largos: la ventana de 200K con KV cache en int8 permite resumir, analizar o extraer información de contratos, informes o expedientes completos en una sola pasada.
+- Asistentes con visión: al conservarse el tower de visión, el modelo puede describir imágenes, extraer texto de capturas o responder preguntas sobre diagramas dentro del mismo pipeline de texto.
+- Generación acelerada en tiempo real: el drafter DFlash2 con ventana adaptativa reduce la latencia en tareas de generación larga, útil en chat interactivo o autocompletado.
+- Evaluación de cuantizaciones para investigación: los ficheros `.recipe` incluidos permiten reproducir el proceso de cuantización y comparar el impacto de IQ3R-V4 frente a otras precisiones.
+- Despliegue en entornos con hardware AMD: el stack ROCm/RDNA4 y el runtime Radiance ofrecen una alternativa a las pilas CUDA habituales para equipos con GPUs AMD.
+- Experimentación con decodificación especulativa: el contenedor integra base y drafter en un solo paquete, lo que facilita medir el speedup de DFlash2 sobre el modelo cuantizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que los resultados de velocidad y sanity checks están pendientes de medición y se añadirán más adelante.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete esta disenado para una unica GPU de 32 GB, segun declara el autor. Con 35B parametros totales y cuantizacion mixta de 3 a 8 bits, el peso del modelo se situa en el rango aproximado de 15 a 20 GB, dejando el resto para KV cache en int8 y el estado del drafter; no se proporciona una cifra exacta.
-- GPU recomendadas: tarjetas de 32 GB como la RTX 5090 en el ambito consumer, o GPUs de datacenter con 32 GB o mas. La configuracion esta orientada a ROCm, por lo que se esperan Radeon de arquitectura RDNA4 e Instinct CDNA2.
-- Compatibilidad con GPU de consumo: si, segun el autor, en tarjetas de 32 GB. No se confirma el funcionamiento en GPUs de 24 GB.
-- Opciones de despliegue: exclusivamente mediante el motor Radiance 2.5.0 o superior, distribuido como imagen Docker `stilldeadcode/radiance:2.5.0`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario `.rad`.
-- Latencia y throughput: no disponibles. El autor no publica cifras de tokens por segundo ni de factor de aceleracion del drafter.
+- VRAM estimada: el contenedor está dimensionado para una GPU de 32 GB; el repositorio ocupa 38,8 GB en disco, pero la configuración de servicio (KV int8, ventana adaptativa DFlash2) apunta a un ajuste en 32 GB de VRAM.
+- GPU recomendadas: tarjetas AMD con soporte ROCm/RDNA4 (el autor menciona CDNA2 y GPUs de consumo en su comunidad). No se especifican modelos concretos de NVIDIA.
+- GPU de consumo: sí, el objetivo declarado es una única tarjeta de 32 GB; no se indica compatibilidad con tarjetas de 24 GB o menos.
+- Opciones de despliegue: exclusivamente Radiance 2.5.0 o superior, mediante contenedor Docker `stilldeadcode/radiance:2.5.0` con los dispositivos `/dev/kfd` y `/dev/dri`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; pendientes de medición según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Radiance-IQ3R-V4-DFlash2 | 35B totales / 3B activos | 200K | IQ3R-V4 propietaria | Apache 2.0 | Pesos aun no subidos (conversion en curso) |
-| Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible | Original en alta precision | Apache 2.0 | Disponible en Hugging Face |
-| Qwen4-35B-A3B-Dflash2 (RadixArk) | 35B totales / 3B activos | no disponible | Drafter original | no disponible | Disponible en Hugging Face |
+| Qwen4-35B-A3B-Radiance-IQ3R-V4-DFlash2 | 35B totales / 3B activos | 200K | IQ3R-V4 (3-bit trellis + int8) | Apache 2.0 | Radiance 2.5.0 (ROCm/RDNA4) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Pesos originales | Apache 2.0 | Cualquiera compatible con el base |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | Drafter para decodificación especulativa | no disponible | No especificado |
 
-La comparacion con alternativas de otros fabricantes no esta disponible en la informacion proporcionada. Frente al modelo base, esta cuantizacion sacrifica precision numerica a cambio de reducir el espacio en disco y VRAM, e incorpora el drafter especulativo para compensar latencia.
+La comparativa con alternativas de otros fabricantes no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio indica explicitamente que la conversion sigue en curso y que los ficheros se subiran cuando termine; en el momento de redactar esta ficha no hay pesos descargables.
-- El formato `.rad` es propietario del motor Radiance y no es portable a otros runners. La dependencia de la version 2.5.0 o superior limita la integracion en stacks estandar.
-- La cuantizacion a 3 bits de los expertos enrutados puede degradar tareas sensibles a precision numerica, como matematicas complejas o generacion de codigo con dependencias sutiles. No se han publicado evaluaciones que cuantifiquen esta perdida.
-- No se declara lista de idiomas soportados; el rendimiento en castellano o en idiomas distintos del ingles y el chino no esta verificado.
-- No hay informacion sobre sesgos del modelo base ni sobre filtros de seguridad aplicados en esta conversion.
-- Riesgo de alucinacion: inherente al modelo base; no se documenta ninguna mitigacion adicional en el paquete.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el contenedor ni sobre el drafter de terceros integrado.
-- La configuracion Docker requiere privilegios elevados (`--pid host`, `--security-opt seccomp=unconfined`, `--ulimit memlock=-1`), lo que puede no ser aceptable en entornos de produccion con politicas de seguridad estrictas.
-- El soporte esta orientado a ROCm; el funcionamiento en CUDA no se menciona y podria no estar disponible.
+- La cuantización a 3-bit en los expertos enrutados introduce pérdida de precisión frente al modelo base; no hay benchmarks publicados que cuantifiquen esa degradación.
+- El formato `.rad` es propietario de Radiance y requiere la versión 2.5.0 o superior; no es portable a vLLM, llama.cpp u otros runtimes sin reconversión.
+- El despliegue está orientado a ROCm/RDNA4; no se documenta soporte para CUDA ni para GPUs NVIDIA.
+- Estado del repositorio: cero descargas y resultados de velocidad y sanity pendientes, lo que indica un artefacto reciente y poco validado por la comunidad.
+- La model card no detalla idiomas soportados, sesgos conocidos ni comportamiento en tool calling o agentes; estas capacidades dependen del modelo base y no están verificadas en esta cuantización.
+- Riesgo de alucinación: no disponible en la información proporcionada.
+- La licencia Apache 2.0 del repositorio aplica al artefacto publicado; conviene verificar las condiciones del modelo base y del drafter de RadixArk antes de uso comercial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ3R-V4-DFlash2
+- Repositorio en Hugging Face: https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ3R-V4-DFlash2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Motor Radiance (repositorio): https://codeberg.org/StillDeadcode/radiance
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
 - Comunidad Launch80 (Discord): https://discord.gg/launch80

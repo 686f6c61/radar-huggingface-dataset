@@ -2,111 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B MLS4 es una conversión del checkpoint Qwen/Qwen4-35B-A3B (Apache-2.0) al formato MLS4 del motor de inferencia Malleus, desarrollado por el usuario duckpage. El modelo original es un transformer MoE multimodal (image-text-to-text) de aproximadamente 35 mil millones de parámetros totales con unos 3 mil millones activos por token, basado en la misma arquitectura que Qwen3.8-Flash-Next: hyper-connections, embeddings n-gram PLE, indexador QSA y atención híbrida DeltaNet/atención completa con cabeza MTP.
+`duckpage/qwen4-35b-a3b-mls4` es una conversion al formato MLS4 de Malleus del modelo Qwen4-35B-A3B de Qwen, una arquitectura MoE con unos 33 B de parametros en expertos y aproximadamente 3 B activos por token. El modelo original combina DeltaNet, atencion hibrida, indexer QSA, hyper-connections y una cabeza MTP para decodificacion especulativa, con 256 expertos y top-8. La conversion la firma el usuario duckpage y esta orientada a la inferencia en APUs AMD RDNA 3.5 (gfx1150 y gfx1151).
 
-La conversión no altera la arquitectura: cambia el formato de almacenamiento y la precisión de los pesos. El fichero resultante ocupa 41,9 GB en disco en 4 bits (W4A8 en prefill) y 20,8 GB en el dispositivo, con los mixers de hyper-connections a 8 bits y la tabla n-gram (unos 20 GB, 160 millones de filas en int8) permaneciendo en disco y leída por filas desde el page cache.
+El objetivo de esta ficha es doble: por un lado, documentar el modelo base y sus capacidades; por otro, describir el empaquetado MLS4, que reduce el peso a 42,2 GB en disco con cuantizacion de 4 bits calibrada mediante GPTQ en 490 de las 520 matrices cuantizadas. La tabla n-gram de PLE (unos 20 GB en int8) permanece en disco y se lee por filas desde cache de pagina.
 
-Su relevancia es doble: por un lado, demuestra que un MoE de 35B-A3B puede ejecutarse en una APU AMD RDNA 3.5 (gfx1150/gfx1151) con 20,8 GB de pesos residentes; por otro, sirve como banco de pruebas para técnicas de decodificación especulativa (cabeza MTP) y de atención de contexto largo (indexador QSA) en hardware de consumo. El modelo es nativo a 1 048 576 posiciones de contexto.
+La relevancia actual radica en que demuestra inferencia de un MoE de 35 B con ventana nativa de 1 048 576 posiciones sobre hardware integrado AMD, con velocidades medidas de 23-46 tok/s en decodificacion y hasta 2001 tok/s de prefill en gfx1151. Es un caso practico de cuantizacion agresiva con verificacion bit-exacta frente al checkpoint bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4_moe, 40 capas [lin, lin, lin, full] × 10; DeltaNet híbrido + atención completa con indexador QSA |
-| Parametros totales | ~35 B (~33 B en expertos + ~20,5 B en tabla n-gram + ~3 B resto) |
-| Parametros activos | ~3 B por token (MoE top-8 de 256 expertos + 1 experto compartido) |
-| Longitud de contexto | 1 048 576 posiciones nativas |
-| Tipos de cuantizacion | 4 bits (W4A8 en prefill); hyper-connections a 8 bits; tabla n-gram en int8 en disco |
+| Arquitectura | `qwen4_moe`, 40 capas `[lin, lin, lin, full] x 10` (hibrida DeltaNet / atencion) |
+| Parametros totales | ~33 B en expertos + ~20,5 B en tabla n-gram + ~3 B resto (~56,5 B en total) |
+| Parametros activos | ~3 B por token |
+| Longitud de contexto | 1 048 576 posiciones nativas (sin YaRN) |
+| Tipos de cuantizacion | MLS4 (4 bits, GPTQ en 490/520 tensores; round-to-nearest en el resto); mixers de hyper-connections a 4 bits en decode y copia de 8 bits para prefill; torre de vision en bf16; tabla n-gram en int8 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.malleus` (formato propietario del motor Malleus); tokenizer.json y plantilla Jinja compatibles incluidos |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.malleus` (formato propio de Malleus, 42 203 484 992 bytes, sha256 `9840ec0c24c2c05637d39d6403a4a5ff36c0a7079a86198ae984c2df2c8279c8`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE híbrido de 40 capas con patrón `[lin, lin, lin, full] × 10`. Las capas lineales usan DeltaNet con 16 cabezas QK, 32 cabezas V, dimensión 128 y convolución de tamaño 4. Las capas completas usan atención con 16 cabezas Q, 2 cabezas KV, `head_dim` 256, RoPE parcial de 64 dimensiones, M-RoPE `[11, 11, 10]` y puerta de salida sigmoide. Las capas completas incorporan un indexador QSA (4 cabezas Q + 1 K de 128 dimensiones, bloques de 4 tokens, presupuesto de 2048 tokens) para seleccionar qué tokens atender en contextos largos.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE de 40 capas con un patron de tres capas DeltaNet (linear attention) por cada capa de atencion completa. La parte DeltaNet usa 16 cabezas QK, 32 cabezas V, dimension 128 y convolucion de tamano 4. La atencion completa tiene 16 cabezas Q, 2 cabezas KV, `head_dim` 256, RoPE parcial de 64 y M-RoPE con reparto `[11, 11, 10]`, ademas de una puerta de salida sigmoide. Las capas completas incorporan un indexer QSA con 4 cabezas Q y 1 K de dimension 128, bloques de 4 tokens y presupuesto de 2048 tokens.
 
-El MoE tiene 256 expertos con top-8, intermedio 512, más un experto compartido de 512 con puerta sigmoide. La dimensión oculta es 2048 y el vocabulario 248320 con `tie_word_embeddings: false`. Incorpora hyper-connections de 4 streams con rango 256 y una capa PLE n-gram (2-gram y 3-gram, 8 cabezas por orden, 16 × 128 = 2048 dimensiones) cuya tabla reside en disco. La cabeza MTP (1 capa con atención, indexador, MoE y hyper-connections) permite decodificación especulativa.
+El bloque MoE tiene 256 expertos con top-8, dimension intermedia 512 y un experto compartido de 512 con puerta sigmoide. Se anaden hyper-connections de 4 streams con rango 256, una tabla PLE en la capa 1 con n-gramas de orden 2 y 3 (8 cabezas por orden, 16 x 128 = 2048 dimensiones) y una cabeza MTP de una capa (atencion, indexer, MoE y hyper-connections) para decodificacion especulativa. El vocabulario es de 248 320 tokens con `tie_word_embeddings: false` y dimension oculta 2048.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada. La conversión a MLS4 solo modifica formato y precisión de pesos; el copyright permanece en los autores originales.
+La cuantizacion MLS4 se calibro con GPTQ usando 128 secuencias de 2048 tokens, capa por capa, sobre 490 de los 520 tensores de 4 bits. El resto se cuantizo con round-to-nearest. La cabeza MTP incluida permite drafts verificados bit-exactos frente al paso serial. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens vistos ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (pipeline image-text-to-text): acepta imágenes y texto como entrada.
-- Procesamiento de contexto largo: nativo a 1 048 576 posiciones, con recuperación verificada de información en posiciones intermedias hasta 253K tokens.
-- Decodificación especulativa mediante cabeza MTP: acepta aproximadamente el 46 % de los borradores, aunque a este coste de verificación no supera aún el paso serial.
-- Compatibilidad con API OpenAI y Anthropic en el servidor Malleus: `/v1/chat/completions`, `/v1/messages`, `/v1/models`, `/health`.
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking: la plantilla de chat incluye etiquetas think; una etiqueta think literal escrita por el usuario se divide en tokens ordinarios (única diferencia conocida del tokenizer).
+- Generacion de texto en un pipeline `image-text-to-text` (multimodal entrada de imagen y texto).
+- Razonamiento y generacion de codigo: las mediciones de decodificacion especulativa se realizaron sobre tareas de codigo.
+- Capacidad multimodal: la torre de vision esta incluida en el archivo en bf16 y `serve` la carga; las imagenes se envian con partes de contenido `image_url` al estilo OpenAI.
+- Contexto largo nativo de 1 048 576 posiciones, con recuperacion verificada de hechos plantados al 10 %, 50 % y 90 % del texto.
+- Decodificacion especulativa mediante la cabeza MTP, activada por defecto en `serve` (1 draft por paso en gfx1150, 2 en gfx1151).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en APU AMD RDNA 3.5: el modelo cabe en 20,8 GB de dispositivo en una Radeon 890M (gfx1150), lo que permite desplegar un MoE de 35B-A3B en hardware integrado sin GPU dedicada, con decodificación a ~23 tok/s.
-- Análisis de documentos largos: con contexto nativo de 1M tokens y recuperación verificada a 253K, es adecuado para resumir o extraer información de contratos, informes o bases de código extensas en una sola sesión.
-- Procesamiento de imágenes con texto (image-text-to-text): descripción de capturas, extracción de datos de documentos escaneados o respuesta a preguntas sobre imágenes, usando el pipeline multimodal del checkpoint base.
-- Servicio de chat compatible con OpenAI/Anthropic: el servidor Malleus expone endpoints compatibles, lo que permite sustituir un backend en la nube por este modelo local sin reescribir clientes.
-- Investigación en decodificación especulativa: la cabeza MTP incluida y la verificación bit-exacta (`malleus spec-exact`) permiten experimentar con borradores y verificación sin salir del motor.
-- Evaluación de cuantización 4 bits: los gates contra el checkpoint bf16 (top-1 14/20, argmax 722/903) sirven para medir la degradación de una conversión W4A8 en un MoE de este tamaño.
-- Procesamiento por lotes de prompts largos: el prefill de 586 tok/s a 8192 tokens y 552-562 tok/s a 128K con los ajustes del indexador permite procesar lotes de documentos largos en hardware de consumo.
+- Inferencia local en APUs AMD RDNA 3.5: el modelo esta empaquetado para Malleus en gfx1150 (Radeon 890M) y gfx1151 (Radeon 8060S), con 42,2 GB en disco y ~21 GB en dispositivo, lo que permite ejecutar un MoE de 35 B en equipos sin GPU dedicada de gran VRAM.
+- Analisis de documentos extensos: la ventana nativa de 1 M de tokens y la recuperacion verificada al 10/50/90 % lo hacen adecuado para resumen y pregunta-respuesta sobre contratos, informes o bases de codigo completas, con coste de sesion de ~33 KB por token (~8,5 GiB a 256K, ~34 GiB a 1M).
+- Generacion de codigo asistida: la decodificacion especulativa con MTP alcanza 30,5 tok/s en gfx1150 y 66-67 tok/s en gfx1151 en tareas de codigo, con 94 % de drafts aceptados en `run --spec 1`.
+- Procesamiento de imagenes con texto asociado: el pipeline `image-text-to-text` y la torre de vision en bf16 permiten describir, extraer informacion o responder preguntas sobre imagenes enviadas mediante `image_url`.
+- Despliegue de servidor compatible OpenAI: `serve` expone una API con puertos configurables (8090 en el ejemplo) y variables de entorno para contexto, drafts y modo de cuantizacion, integrable en pipelines existentes.
+- Evaluacion de cuantizacion y reproducibilidad: los gates `malleus golden` y `malleus spec-exact` permiten comparar la salida frente al checkpoint bf16 (top-1 15/20, argmax 83,39 %, KL peor 1,06) para validar despliegues cuantizados.
+- Investigacion en atencion hibrida y contexto largo: el modelo combina DeltaNet, atencion completa con indexer QSA y M-RoPE, lo que lo convierte en banco de pruebas para estudiar el comportamiento de arquitecturas hibridas a 1 M de tokens.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Prefill, prompt de 8192 tokens (gfx1150, chunk 8192) | 586 tok/s |
-| Decode serial | ~23 tok/s, plano hasta 256K (20-24 tok/s en toda la profundidad) |
-| Prefill a 32K, defaults gfx1150 | 452-476 tok/s |
-| Prefill a 32K, con ajustes del indexador | 625-642 tok/s |
-| Prefill a 128K, defaults gfx1150 | 331-336 tok/s |
-| Prefill a 128K, con ajustes del indexador | 552-562 tok/s |
-| Aceptación de borradores MTP | ~46 % |
-| Gate top-1 último token vs bf16 | 14/20 |
-| Gate argmax todas las posiciones vs bf16 | 722/903 (79,96 %) |
-| Gate `--decode` top-1 / argmax | 15/20 / 78,96 % |
-| Peor KL vs bf16 | 9,36 |
-| Needle test (7K, 32K, 124K, 253K) | 4/4 recuperados |
+Rendimiento medido con Malleus v0.1.9 (`malleus bench --prompt 512 --decode 16 --chunk 8192 --depth N`):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Profundidad | gfx1150 (Radeon 890M) | gfx1151 (Radeon 8060S), `MALLEUS_MOE_W4A4=0` |
+|---|---|---|
+| 8K | 565 tok/s prefill, 23,6 tok/s decode | 2001 / 45,2 tok/s |
+| 128K | 615 / 23,4 tok/s, llenado en 232 s | 1813 / 45,9 tok/s, 74 s |
+| 256K | ~600 tok/s prefill, llenado en 422 s | 1714 / 45,0 tok/s, 145 s |
+| 512K | no disponible | 1294 / 44,5 tok/s, 340 s |
+| 1M | no disponible | 942 / 43,1 tok/s, 828 s |
+
+Gates frente al checkpoint bf16 (`duckpage/malleus-golden`, `golden/qwen4-35b-a3b`):
+
+| Metrica | Resultado |
+|---|---|
+| `malleus golden` top-1 ultimo token | 15/20 |
+| `malleus golden` argmax todas las posiciones | 753/903 (83,39 %) |
+| `malleus golden` KL peor | 1,06 |
+| `malleus golden --decode` top-1 | 16/20 |
+| `malleus golden --decode` argmax | 744/903 (82,39 %) |
+| `malleus golden --decode` KL peor | 2,12 |
+| `malleus spec-exact` | todas las filas de verificacion y tokens bit-identicos al paso serial |
+
+Recuperacion en contexto largo (`bench/needle.py --neutral`): 6/6 en gfx1150 a 124K y 253K tokens; 4/4 en gfx1151 a 543K y 1 028 200 tokens. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/dispositivo: 20,8 GB de pesos en el dispositivo (4 bits); los mixers de hyper-connections a 8 bits. La tabla n-gram (~20 GB) permanece en disco y se lee por filas.
-- Memoria de sesión: ~33 KB por token (~8 GiB a 256K, ~33 GiB a 1M) además de los 20,8 GB de pesos.
-- GPU objetivo: APUs AMD RDNA 3.5, gfx1150 (Radeon 890M) y gfx1151. No se documenta soporte para A100, H100 ni RTX 4090 en la información disponible.
-- Cabe en GPU de consumo: sí, en APUs RDNA 3.5 con suficiente memoria unificada; no se confirma para GPUs discretas.
-- Despliegue: exclusivamente mediante el motor Malleus (`malleus serve`), con API compatible OpenAI y Anthropic en el puerto 8090. Requiere la familia `qwen4` (build `main` posterior al PR #229); v0.1.8 y anteriores no pueden cargarlo.
-- Latencia y throughput: prefill 586 tok/s a 8192 tokens; decode ~23 tok/s en gfx1150 con `main` @ efde637.
-- Ajustes del indexador para prefill en profundidad: `MALLEUS_IDX_SCORE_TILE=1 MALLEUS_IDX_SELECT=12 MALLEUS_IDX_GROUP=4 MALLEUS_GATHER_Q1=1`.
+- VRAM estimada: ~20,8 GB de pesos en dispositivo; ~21 GB segun la model card. La tabla n-gram (~20 GB) permanece en disco y se lee desde cache de pagina.
+- Memoria adicional por sesion: ~33 KB por token (~8,5 GiB a 256K, ~34 GiB a 1M). El servidor solicita ~70 GB de GTT para 1M.
+- GPU objetivo: APUs AMD RDNA 3.5, gfx1150 (Radeon 890M) y gfx1151 (Radeon 8060S). No se mencionan A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en las APUs mencionadas con memoria unificada; las ejecuciones a 1M se realizaron en una maquina de 128 GB.
+- Opciones de despliegue: Malleus v0.1.9 o superior (imagen `ghcr.io/duckpage/malleus:0.1.9`), con `pull`, `run`, `serve` y `bench`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill 565-615 tok/s en gfx1150 y 942-2001 tok/s en gfx1151; decode 23,4-23,6 tok/s en gfx1150 y 43,1-45,9 tok/s en gfx1151; con decodificacion especulativa en `serve`, 30,5 tok/s en gfx1150 y 66-67 tok/s en gfx1151 sobre codigo; `run --spec 1` alcanza 36-37 tok/s en gfx1150 con 94 % de drafts aceptados.
+- Variables relevantes: `MALLEUS_MOE_W4A4=0` obligatorio en gfx1151 (el modo por defecto es un 6 % mas rapido pero baja el argmax de 79,96 % a 74,86 %); `MALLEUS_SPEC_DRAFTS=1` en gfx1150 y `=2` en gfx1151; `MALLEUS_CTX` para el contexto.
+- El contenedor se ejecuta como usuario sin privilegios (65532); el archivo del modelo debe ser legible por todos (`chmod 644`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato / motor |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| duckpage/qwen4-35b-a3b-mls4 | ~35 B | ~3 B | 1 048 576 | Apache-2.0 | MLS4 / Malleus (AMD RDNA 3.5) |
-| Qwen/Qwen4-35B-A3B (base) | ~35 B | ~3 B | no disponible | Apache-2.0 | safetensors / ecosistema estándar |
-| Qwen3.8-Flash-Next (referencia arquitectónica) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| duckpage/qwen4-35b-a3b-mls4 | ~56,5 B (~33 B expertos + ~20,5 B n-gram + ~3 B resto) | ~3 B | 1 048 576 | Apache 2.0 | `.malleus`, 42,2 GB, solo Malleus v0.1.9+ |
+| Qwen/Qwen4-35B-A3B (base) | ~56,5 B (misma arquitectura) | ~3 B | 1 048 576 | Apache 2.0 | Checkpoint bf16 de referencia |
+| Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible | Misma arquitectura segun la model card; datos no disponibles |
 
-No se dispone de datos de benchmarks comparativos con otras alternativas en la información proporcionada. La model card indica que el gate obtenido es "de la clase de los otros MoE 35B-A3B a 4 bits", y que se están midiendo variantes calibradas.
+La model card indica que la arquitectura es la misma que Qwen3.8-Flash-Next (hyper-connections, PLE n-gram embedding, QSA indexer, DeltaNet/atencion hibrida y cabeza MTP), pero no se proporcionan parametros, contexto ni licencia de ese modelo. No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Degradación por cuantización: el gate contra bf16 da top-1 14/20 y argmax 722/903 (79,96 %) con peor KL 9,36; no es una réplica exacta del checkpoint original.
-- Motor único: solo funciona con Malleus (build `main` posterior al PR #229); no es cargable por vLLM, llama.cpp, Ollama ni TGI, y v0.1.8 o anteriores fallan al cargarlo.
-- Hardware restringido: orientado a APUs AMD RDNA 3.5 (gfx1150/gfx1151); los ajustes del indexador están validados en gfx1151 y en gfx1150 aún en validación.
-- Coste de contexto: ~33 KB por token de sesión (~33 GiB a 1M tokens) además de los pesos, lo que limita el contexto práctico en equipos con memoria unificada modesta.
-- Dependencia de disco: la tabla n-gram (~20 GB) se lee desde el fichero; el rendimiento depende del page cache y del almacenamiento.
-- Tokenizer: una etiqueta think literal escrita por el usuario se divide en tokens ordinarios, lo que puede alterar el comportamiento esperado en prompts que la incluyan.
-- Decodificación especulativa: la cabeza MTP acepta ~46 % de borradores pero no supera al paso serial con el coste de verificación actual.
-- Idiomas, sesgos y riesgo de alucinación: no disponible en la información proporcionada.
-- Licencia Apache-2.0 permite uso comercial; el copyright del modelo original permanece en los autores de Qwen.
+- Dependencia estricta de Malleus v0.1.9 o superior: las versiones v0.1.8 y anteriores no pueden cargar el archivo.
+- En gfx1151 es obligatorio `MALLEUS_MOE_W4A4=0`; el modo por defecto degrada el argmax de 79,96 % a 74,86 %.
+- La verificacion de la torre de vision se realizo a mano en gfx1150 y no existe gate de imagen frente a la referencia; el soporte multimodal puede presentar divergencias no detectadas.
+- La cuantizacion introduce divergencia respecto al bf16: top-1 15/20, argmax 83,39 % y KL peor 1,06 en `golden`; en `--decode`, top-1 16/20, argmax 82,39 % y KL peor 2,12.
+- El archivo reemplaza a la primera version round-to-nearest bajo el mismo nombre; `malleus pull` vuelve a descargarlo. Hay que verificar el sha256 para evitar mezclar versiones.
+- Consumo de memoria por sesion elevado en contexto largo (~33 KB por token, ~70 GB de GTT para 1M), lo que limita el despliegue a equipos con memoria unificada amplia.
+- La tabla n-gram de ~20 GB permanece en disco y depende de la cache de pagina; un almacenamiento lento puede afectar el prefill.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingue fuera de los idiomas no documentados.
+- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; no se indican restricciones adicionales.
+- Las mediciones de gfx1151 con este archivo estan pendientes de re-medicion segun la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/duckpage/qwen4-35b-a3b-mls4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Motor Malleus: https://github.com/duckpage/malleus
-- PR #229 de Malleus (soporte familia qwen4): https://github.com/duckpage/malleus/pull/229
-- Issue #225 de Malleus (ajustes del indexador): https://github.com/duckpage/malleus/issues/225
-- Números y método (MODELS.md): https://github.com/duckpage/malleus/blob/main/MODELS.md
-- Dataset de referencia bf16: https://huggingface.co/datasets/duckpage/malleus-golden
+- Dataset de referencia golden: https://huggingface.co/datasets/duckpage/malleus-golden
+- Imagen de contenedor: ghcr.io/duckpage/malleus:0.1.9

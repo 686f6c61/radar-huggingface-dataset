@@ -1,111 +1,103 @@
 # soynade-research/wolof-bambara-multilingual-llm-v0
 
 ## Resumen
-`wolof-bambara-multilingual-llm-v0` es un modelo de lenguaje multilingüe de 8.190 millones de parámetros desarrollado por Soynade Research, obtenido mediante ajuste fino supervisado completo en tres etapas sobre `Qwen/Qwen3-8B`. Unifica en un único checkpoint cuatro idiomas: wolof (`wo`), bambara (`bm`), francés (`fr`) e inglés (`en`), con el objetivo de cubrir traducción, compresión de cambio de código (code-switching) y explicaciones educativas accesibles en lenguas de África Occidental.
 
-El modelo se entrenó con el pipeline `oolel-trainer` (backend `ms-swift`, `bfloat16`, empaquetado de secuencias con FlashAttention-2, modo chat sin razonamiento) y se distribuye bajo licencia GNU AGPL-3.0. Su relevancia actual radica en que aborda directamente la traducción africana a africana (`wolof ↔ bambara`) sin un modelo intermedio, un caso históricamente mal cubierto por modelos generalistas.
+wolof-bambara-multilingual-llm-v0 es un modelo de lenguaje multilingue de 8.190.735.360 parametros desarrollado por Soynade Research, obtenido mediante ajuste fino supervisado completo (SFT) sobre Qwen/Qwen3-8B. Su objetivo es unificar en un unico checkpoint cuatro idiomas: wolof (wo), bambara (bm), frances (fr) e ingles (en), cubriendo traduccion, seguimiento de instrucciones, cambio de codigo (code-switching) y explicaciones educativas.
 
-La evaluación declarada por el autor abarca 620 prompts estrictamente reservados (verificados con SHA-256 sin solapamiento con entrenamiento), con una tasa global de aceptación (`≥3/5`) del 77,4 % frente al 2,7 % del modelo base `Qwen3-8B`.
+El modelo destaca por ofrecer traduccion directa entre wolof y bambara sin pivotar por frances o ingles, ademas de comprender y responder a prompts mixtos que combinan lenguas de Africa Occidental con frances o ingles. Emplea ortografia estandar moderna del bambara de Mali (ɛ, ɔ, ɲ, ŋ) y ortografia estandar del wolof. Se distribuye bajo licencia GNU AGPL-3.0 y actua como backbone linguistico del modelo de voz Oolel-Speech-Bambara-v0.
+
+La relevancia actual radica en que la mayoria de los LLM abiertos de 8B tienen cobertura muy limitada de lenguas de Africa Occidental; este modelo reporta un 77,4 % de respuestas aceptables (≥3/5) en 620 prompts retenidos, frente al 2,7 % del Qwen3-8B base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only basada en Qwen3 (familia Qwen3-8B) |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3-8B, ajuste fino supervisado completo) |
 | Parametros totales | 8.190.735.360 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; repo de 49,2 GB) |
-| Idiomas soportados | wolof (`wo`), bambara (`bm`), frances (`fr`), ingles (`en`) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue con vLLM usa --max-model-len 4096 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, ejemplo con torch.bfloat16) |
+| Idiomas soportados | wo (wolof), bm (bambara), fr (frances), en (ingles) |
 | Licencia | GNU AGPL-3.0 |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es la de `Qwen/Qwen3-8B`, un transformer decoder-only de 8.190 millones de parámetros. El ajuste se realizó mediante supervisión completa en tres etapas (currículum de 3 fases) con el pipeline `oolel-trainer` de Soynade Research sobre backend `ms-swift`, en precisión `bfloat16`, con empaquetado de secuencias mediante FlashAttention-2 y en modo chat sin razonamiento (non-thinking).
 
-Los datasets citados en la model card son `soynade-research/Bambara-Speech-Translation-Data` y `soynade-research/FineWeb2-HQ-50k-Wolof`. La model card menciona un equilibrio de pérdida en la etapa 2 que aporta `+18,0 pp` en la dirección directa `Wolof ↔ Bambara`. No se detallan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo parte de Qwen/Qwen3-8B (Alibaba Cloud / Qwen Team, Apache 2.0) y aplica un ajuste fino supervisado completo con el framework oolel-trainer de Soynade Research. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+
+Los datasets declarados en la model card son soynade-research/Bambara-Speech-Translation-Data y soynade-research/FineWeb2-HQ-50k-Wolof. El modelo opera en modo chat no-thinking (enable_thinking=False), es decir, responde directamente sin emitir etiquetas think. El repositorio ocupa 49,2 GB.
 
 ## Capacidades
-- Traducción multilingüe en cuatro idiomas: `fr↔wo`, `wo→fr`, `bm→fr`, `bm→en`, `fr→bm`, `en→bm`.
-- Traducción directa africana a africana `Wolof ↔ Bambara` sin modelo intermedio.
-- Comprensión de cambio de código (code-switching): `Wolof+Francés`, `Bambara+Francés`, `Wolof+Inglés`, `Bambara+Inglés`.
-- Seguimiento de instrucciones multilingüe en wolof y en contextos mixtos.
-- Explicaciones educativas accesibles en matemáticas, ciencias, sociología, salud y agricultura (60 términos reservados evaluados).
-- Generación de texto conversacional en modo chat sin razonamiento.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+
+- Generacion de texto y seguimiento de instrucciones en wolof, bambara, frances e ingles.
+- Traduccion en cuatro direcciones entre los idiomas soportados, incluida traduccion directa wolof ↔ bambara sin pivote.
+- Comprension y respuesta a prompts con cambio de codigo (mezcla de wolof o bambara con frances o ingles).
+- Explicaciones educativas de conceptos cotidianos de matematicas, ciencia, salud, sociologia y agricultura en wolof y bambara.
+- Uso de ortografia estandar: bambara de Mali moderno (ɛ, ɔ, ɲ, ŋ) y wolof estandar.
+- Modo conversacional con plantilla de chat (apply_chat_template) y modo no-thinking.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
-- Traducción francés-wolof para administración pública y servicios sociales: el modelo alcanza un 100 % de aceptación (`≥3/5`) en `fr→wo` sobre 50 prompts reservados, lo que lo hace adecuado para borradores de comunicación institucional con revisión humana.
-- Traducción inglés-bambara en contextos educativos: con un 76 % de aceptación (`en→bm`) y `chrF++` de 35,5 frente a 1,8 del base, sirve para materiales escolares y guías comunitarias.
-- Traducción directa wolof-bambara para medios de comunicación regionales: evita la doble traducción vía francés, con un 53 % de aceptación global en el puente directo (58 % en `wo→bm`, 48 % en `bm→wo`).
-- Atención de cambio de código en comunidades bilingües: el 64 % de aceptación en prompts mixtos (`Wolof+Francés`, etc.) frente al 12 % del base permite gestionar conversaciones reales donde los hablantes alternan idiomas.
-- Explicaciones educativas en wolof: con un 98,3 % de aceptación en los 60 términos educativos evaluados, es apto para glosarios y material didáctico de matemáticas, ciencias y salud.
-- Prototipado de herramientas NLP comunitarias: al estar bajo AGPL-3.0 y ser compatible con `transformers` y endpoints, permite construir demos de traducción y asistentes locales para investigación.
-- Evaluación comparativa de modelos multilingües africanos: sirve como referencia abierta frente a especialistas monolingües como `bambara-llm-translator` (12B), superándolo en `bm→fr` (76 % frente a 56 %).
+
+- Traduccion frances-wolof en prototipos de servicios publicos: el modelo traduce texto administrativo o educativo del frances al wolof con un 96,0 % de respuestas aceptables en el dominio wolof evaluado, adecuado para preproduccion con revision humana.
+- Traduccion entre lenguas de Africa Occidental: permite pasar directamente de wolof a bambara sin intermediar por frances o ingles, util en proyectos de comunicacion regional aunque con calidad de baseline v0 (53,0 % aceptable).
+- Herramientas educativas en bambara y wolof: genera explicaciones de conceptos de matematicas, ciencia, salud y agricultura en lengua local, aprovechando el 84,2 % de aceptabilidad en el dominio educativo.
+- Atencion ciudadana con prompts mixtos: soporta conversaciones donde el usuario mezcla frances o ingles con wolof o bambara (64,0 % aceptable en code-switching), util en contextos urbanos bilingues de Africa Occidental.
+- Backbone para pipelines de voz a texto y traduccion: la model card lo indica como backbone linguistico de Oolel-Speech-Bambara-v0, por lo que puede integrarse en sistemas de reconocimiento o sintesis de voz en bambara.
+- Investigacion en NLP de lenguas de Africa Occidental: sirve como baseline abierto y reproducible (620 prompts de evaluacion, licencia AGPL-3.0) para comparar tecnicas de ajuste fino en lenguas de bajos recursos.
+- Prototipado de asistentes conversacionales multilingues: con despliegue via vLLM o transformers y plantilla de chat estandar, permite validar flujos conversacionales en cuatro idiomas con un unico checkpoint.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 620 prompts estrictamente reservados (evaluación ciega aleatorizada en escala 1-5 y `chrF++` con `sacrebleu`, `word_order=2`):
+Evaluacion sobre 620 prompts retenidos (sin solapamiento con datos de entrenamiento), con puntuacion ciega lado a lado en escala 1-5, donde ≥3/5 cuenta como aceptable:
 
-| Dominio de evaluacion | N | Aceptable (≥3/5) | Alta calidad (≥4/5) | Media (/5) | Base Qwen3-8B (≥3/5 / media) |
-|---|---:|---:|---:|---:|---:|
-| Global (6 ejes) | 620 | 77,4 % | 48,2 % | 3,29 | 2,7 % (1,16) |
-| Wolof (`fr↔wo` + instrucciones) | 150 | 96,0 % | 73,3 % | 3,71 | 7,3 % (1,48) |
-| Bambara (4 direcciones) | 200 | 75,0 % | 51,5 % | 3,38 | 0,0 % (1,01) |
-| 60 terminos educativos (WO y BM) | 120 | 84,2 % | 42,5 % | 3,25 | 0,0 % (1,00) |
-| Cambio de codigo | 50 | 64,0 % | 38,0 % | 3,06 | 12,0 % (1,50) |
-| Puente directo Wolof ↔ Bambara | 100 | 53,0 % | 16,0 % | 2,67 | 0,0 % (1,00) |
+| Dominio de evaluacion | Prompts | Aceptable (≥3/5) | Puntuacion media (/5) | Qwen3-8B base |
+|---|---:|---:|---:|---:|
+| Global (todos los dominios) | 620 | 77,4 % | 3,29 | 2,7 % |
+| Wolof (traduccion e instrucciones) | 150 | 96,0 % | 3,71 | 7,3 % |
+| Bambara (4 direcciones de traduccion) | 200 | 75,0 % | 3,38 | 0,0 % |
+| Conceptos educativos (wolof y bambara) | 120 | 84,2 % | 3,25 | 0,0 % |
+| Lenguaje mixto / code-switching | 50 | 64,0 % | 3,06 | 12,0 % |
+| Wolof ↔ bambara directo | 100 | 53,0 % | 2,67 | 0,0 % |
 
-Desglose por direccion:
-
-| Eje / direccion | N | v0 ≥3/5 | v0 media | Base ≥3/5 (media) | chrF++ (v0 vs base) |
-|---|---:|---:|---:|---:|---:|
-| `bm→fr` | 50 | 76,0 % | 3,32 | 0,0 % (1,00) | 43,4 vs 12,7 |
-| `bm→en` | 50 | 60,0 % | 3,22 | 0,0 % (1,00) | 43,1 vs 10,3 |
-| `fr→bm` | 50 | 88,0 % | 3,56 | 0,0 % (1,04) | 32,6 vs 2,3 |
-| `en→bm` | 50 | 76,0 % | 3,44 | 0,0 % (1,00) | 35,5 vs 1,8 |
-| `fr→wo` | 50 | 100,0 % | 3,82 | 0,0 % (1,06) | 50,3 vs 6,8 |
-| `wo→fr` | 50 | 96,0 % | 3,66 | 16,0 % (1,84) | 51,1 vs 31,7 |
-| Instrucciones Wolof / multilingues | 50 | 92,0 % | 3,64 | 6,0 % (1,54) | 24,5 vs 13,4 |
-| `bm→wo` | 50 | 48,0 % | 2,64 | 0,0 % (1,00) | 27,2 vs 2,9 |
-| `wo→bm` | 50 | 58,0 % | 2,70 | 0,0 % (1,00) | 24,7 vs 3,4 |
-| Cambio de codigo | 50 | 64,0 % | 3,06 | 12,0 % (1,50) | 31,7 vs 16,6 |
-| 60 terminos educativos (Wolof) | 60 | 98,3 % | 3,70 | 0,0 % (1,00) | 26,7 vs 3,3 |
-| 60 terminos educativos (Bambara) | 60 | 70,0 % | 2,80 | 0,0 % (1,00) | 24,7 vs 3,8 |
-
-Comparacion directa frente al especialista monolingue previo `soynade-research/bambara-llm-translator` (12B) sobre 200 enunciados bambara reservados: en `bm→fr`, `wolof-bambara-multilingual-llm-v0` obtiene 76,0 % (media 3,32) frente a 56,0 % (media 3,0) del modelo de 12B.
+La model card remite a EVALUATION.md para el desglose completo de 12 direcciones y puntuaciones chrF++, no disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita en la informacion proporcionada. Con 8.190 millones de parametros, en `bfloat16` se requeririan aproximadamente 16,4 GB de pesos; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 4-5 GB (estimacion estandar, no confirmada por el autor).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no confirmado por la informacion disponible; por tamano, encajaria teoricamente en tarjetas con 16 GB o mas en `bfloat16` y en tarjetas de 8 GB con cuantizacion, pero el autor no lo documenta.
-- Opciones de despliegue: `transformers` (libreria declarada), `text-generation-inference` (etiqueta `text-generation-inference` en el Hub) y endpoints compatibles (etiqueta `endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI de forma explicita.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: no disponible de forma explicita; con 8.190.735.360 parametros en bfloat16 el peso ronda los 16,4 GB, por lo que se necesita al menos una GPU de 24 GB para cargar el modelo completo en bfloat16.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, encajan GPU de datacenter como A100 (40/80 GB) o H100, y GPU de consumo de gama alta con 24 GB o mas.
+- Cabe en GPU de consumo: si, en GPUs con 24 GB o mas en bfloat16; con cuantizacion a 8 o 4 bits cabria en GPUs de 16 GB o menos, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: transformers (ejemplo oficial con torch.bfloat16 y device_map="auto") y vLLM (ejemplo oficial: vllm serve ... --dtype bfloat16 --max-model-len 4096). El tag text-generation-inference sugiere compatibilidad con TGI, no confirmada en la model card.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto | Aceptacion `bm→fr` | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `wolof-bambara-multilingual-llm-v0` | 8,19B | wo, bm, fr, en | no disponible | 76,0 % | AGPL-3.0 | Hugging Face |
-| `soynade-research/bambara-llm-translator` | 12B | bambara (especialista) | no disponible | 56,0 % | no disponible | Hugging Face |
-| `Qwen/Qwen3-8B` (base) | 8B | multilingue general | no disponible | 0,0 % | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento reportado |
+|---|---|---|---|---|---|
+| wolof-bambara-multilingual-llm-v0 | 8,19 B | no disponible (ejemplo vLLM con 4096) | wo, bm, fr, en | AGPL-3.0 | 77,4 % aceptable en 620 prompts propios |
+| Qwen/Qwen3-8B (base) | 8 B | no disponible en esta ficha | multilingue amplio, cobertura limitada de wo/bm | Apache 2.0 | 2,7 % aceptable en la misma evaluacion |
+| Traductor Bambara 12B de Soynade Research | 12 B | no disponible | bambara (especializado) | no disponible | comparativa head-to-head en EVALUATION.md, no disponible |
 
-El modelo de 8B supera en `bm→fr` al especialista monolingue de 12B (76,0 % frente a 56,0 %) y supera ampliamente al base en todas las direcciones evaluadas.
+No se dispone de datos de otros modelos comparables de 8B especializados en wolof y bambara en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Puede producir variaciones dialectales regionales y matices de traduccion sutiles no controlados.
-- Riesgo de inexactitudes factuales en temas de dominio especializado, en particular terminologia cientifica en bambara donde los datos de prosa abierta son escasos.
-- La traduccion directa `Wolof ↔ Bambara` es el eje mas debil (53,0 % de aceptacion global, 16,0 % de alta calidad), por lo que no es fiable sin revision humana.
-- El rendimiento en bambara es notablemente inferior al de wolof (75,0 % frente a 96,0 % en traduccion; 70,0 % frente a 98,3 % en terminos educativos).
-- La licencia GNU AGPL-3.0 impone obligaciones de copyleft: el uso comercial o la integracion en servicios en red exige liberar el codigo derivado bajo la misma licencia.
-- No debe desplegarse en entornos criticos de seguridad: medicina, legal, finanzas o emergencias, sin supervision humana cualificada.
-- No se documentan en la informacion disponible la longitud de contexto, los sesgos conocidos, el numero de tokens de entrenamiento ni los detalles de alineacion (RLHF/DPO).
-- El modelo esta en version `v0`, con 59 descargas y 0 likes en el Hub, lo que indica un grado de validacion externa muy limitado.
+
+- La traduccion directa wolof ↔ bambara es temprana (v0): 53,0 % de aceptabilidad, inferior a traducir via frances o ingles (2,67/5 de media).
+- Vocabulario tecnico o cientifico en bambara sigue siendo dificil donde escasean datos en prosa abierta.
+- No debe usarse en flujos de seguridad critica (medico, legal, financiero o emergencias) sin revision humana cualificada.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; la evaluacion se basa en puntuacion humana ciega, no en tasas de error factual.
+- Sesgos conocidos: no documentados en la model card.
+- Licencia AGPL-3.0: impone obligaciones de copyleft y de liberacion de codigo fuente modificado en servicios en red, lo que restringe su uso comercial propietario; el modelo base Qwen3-8B era Apache 2.0.
+- El modelo esta entrenado en modo no-thinking; usarlo con enable_thinking activado puede degradar la calidad de respuesta.
+- Longitud de contexto maxima no documentada en la model card; el ejemplo de vLLM limita a 4096 tokens.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/soynade-research/wolof-bambara-multilingual-llm-v0
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Repositorio del pipeline de entrenamiento: https://github.com/soynade-research/oolel-trainer
+- Modelo de voz relacionado: https://huggingface.co/soynade-research/Oolel-Speech-Bambara-v0
+- Blog de lanzamiento: https://soynade.ai/research/oolel-bambara-speech-and-multilingual-llm
+- Framework de entrenamiento: https://github.com/soynade-research/oolel-trainer
+- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.en.html
 - Dataset: https://huggingface.co/datasets/soynade-research/Bambara-Speech-Translation-Data
 - Dataset: https://huggingface.co/datasets/soynade-research/FineWeb2-HQ-50k-Wolof
-- Especialista previo comparado: https://huggingface.co/soynade-research/bambara-llm-translator
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B

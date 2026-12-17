@@ -1,0 +1,153 @@
+{
+  "schema": 2,
+  "id": "strangelab/Whisper-Hindi2Hinglish-Swift-GGUF",
+  "slug": "strangelab-whisper-hindi2hinglish-swift-gguf",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/Whisper-Hindi2Hinglish-Swift-GGUF",
+  "created_at": "2026-12-17T20:22:51.000Z",
+  "updated_at": "2026-12-17T20:23:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "gguf",
+  "languages": [
+    "hi",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "whisper",
+    "hinglish",
+    "romanized-hindi",
+    "dictation",
+    "hex",
+    "transcribe.cpp",
+    "automatic-speech-recognition",
+    "hi",
+    "en",
+    "base_model:Oriserve/Whisper-Hindi2Hinglish-Swift",
+    "base_model:quantized:Oriserve/Whisper-Hindi2Hinglish-Swift",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 72610400,
+  "parameters_human": "72.6M",
+  "storage_bytes": 84961984,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": "Oriserve/Whisper-Hindi2Hinglish-Swift",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Swift Q8_0 · English · GGUF bytes",
+      "value": 84961984
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Swift Q8_0 · English · Latin words retained out of 693",
+      "value": 557
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Swift Q8_0 · English · Clips retaining all Latin words out of 123",
+      "value": 50
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Swift Q8_0 · English · Outputs with non-Latin letters out of 123",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Apex Q8_0 · English · GGUF bytes",
+      "value": 886380864
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Apex Q8_0 · English · Latin words retained out of 693",
+      "value": 591
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Apex Q8_0 · English · Clips retaining all Latin words out of 123",
+      "value": 66
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Apex Q8_0 · English · Outputs with non-Latin letters out of 123",
+      "value": 15
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Hinglish Nano Q8_0 · English · GGUF bytes",
+      "value": 527798400
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Hinglish Nano Q8_0 · English · Latin words retained out of 693",
+      "value": 183
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Hinglish Nano Q8_0 · English · Clips retaining all Latin words out of 123",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Hinglish Nano Q8_0 · English · Outputs with non-Latin letters out of 123",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Whisper large-v3-turbo Q8_0 · Auto · GGUF bytes",
+      "value": 886381824
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Whisper large-v3-turbo Q8_0 · Auto · Latin words retained out of 693",
+      "value": 410
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Whisper large-v3-turbo Q8_0 · Auto · Clips retaining all Latin words out of 123",
+      "value": 29
+    },
+    {
+      "task": null,
+      "dataset": "HiACC adult test, 123 mixed clips from 21 speakers, Hex 3.8.1 engine. Latin words only. Hindi accuracy unscored.",
+      "metric": "Whisper large-v3-turbo Q8_0 · Auto · Outputs with non-Latin letters out of 123",
+      "value": 60
+    }
+  ],
+  "sources": []
+}

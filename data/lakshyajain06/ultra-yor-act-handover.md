@@ -2,47 +2,56 @@
 
 ## Resumen
 
-Ultra-yor-act-handover es un artefacto de robótica publicado en Hugging Face por el usuario lakshyajain06 bajo el pipeline `robotics`. No se trata de un modelo de lenguaje, sino de un conjunto de políticas de control visual basadas en ACT (Action Chunking Transformer) para los robots bimanuales Ultra y YOR, orientadas a tareas de handover (transferencia de objetos entre brazos o entre robots). El repositorio incluye una auditoría de reinicio de simulación (`evaluation/recorded_starts.json`) que resume los estados iniciales registrados para cada dirección de handover y permite reproducir el estado del simulador a partir de un episodio de entrenamiento por dirección.
+Ultra and YOR ACT handover es un conjunto de cuatro politicas de robotica basadas en la arquitectura ACT (Action Chunking with Transformers) del ecosistema LeRobot, publicadas por el usuario lakshyajain06. El paquete contiene politicas entrenadas para tareas de handover bimanual simulado en dos robots distintos, Ultra y YOR, en dos variantes cada uno: una linea base y una variante con supervision de companero (teammate-supervised) con peso de perdida auxiliar de 0,15.
 
-La información pública disponible es extremadamente escasa: cero descargas, cero likes, sin licencia declarada, sin idiomas declarados y una model card de apenas dos frases. No se especifican parámetros, arquitectura detallada, contexto, cuantizaciones ni formatos de pesos. Por tanto, esta ficha debe leerse como una descripción de un artefacto de investigación en robótica, no como la de un modelo de propósito general evaluable con los criterios habituales de LLM.
+El modelo no es un modelo de lenguaje, sino un conjunto de politicas de control motor que mapean observaciones multimodales (tres imagenes RGB sincronizadas mas el estado del robot) a secuencias de acciones de chunking. Ultra predice chunks de 50 x 25 a 50 Hz, mientras que YOR predice chunks de 30 x 22 a 30 Hz. Todas las exportaciones provienen de entrenamientos de 100.000 actualizaciones sobre 450 episodios simulados por robot, con 50 episodios reservados para evaluacion.
 
-Su relevancia actual es limitada y circunscrita al ámbito de la manipulación bimanual y el aprendizaje por imitación: documenta políticas ACT separadas por robot y por dirección de handover, junto con un mecanismo de auditoría de estados iniciales que facilita la reproducibilidad de experimentos en simulación.
+Es relevante porque ejemplifica el uso de ACT en escenarios de manipulacion bimanual cooperativa con supervision cruzada entre robots, y porque las politicas se exportan en safetensors con la interfaz estandar de inferencia de LeRobot 0.6.1, lo que facilita su reproduccion en simulacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking Transformer), políticas visuales separadas para robots bimanuales Ultra y YOR |
+| Arquitectura | ACT (Action Chunking with Transformers), politica de robotica LeRobot |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (politica de control, no modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no aplica |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (libreria lerobot) |
+
+Datos adicionales por politica:
+
+| Robot | Carpeta linea base | Carpeta teammate-supervised | Dimensiones de estado | Chunk de accion predicho | Frecuencia de control |
+|---|---|---|---|---|---|
+| Ultra | `baseline/ultra` | `teammate-0.15/ultra` | 25 | 50 x 25 | 50 Hz |
+| YOR | `baseline/yor` | `teammate-0.15/yor` | 33 | 30 x 22 | 30 Hz |
 
 ## Arquitectura y entrenamiento
 
-La model card únicamente indica que Ultra y YOR son robots bimanuales con políticas ACT visuales separadas. ACT (Action Chunking Transformer) es una arquitectura de aprendizaje por imitación que predice secuencias de acciones (chunks) a partir de observaciones visuales, habitualmente entrenada con datos de teleoperación. No se especifica el número de parámetros, la resolución o codificador visual, el tamaño de los chunks de acción, ni la composición del dataset de entrenamiento.
+Las cuatro politicas emplean la arquitectura ACT de LeRobot, un transformer de chunking de acciones disenado para imitacion robotica. Cada politica recibe tres imagenes RGB sincronizadas junto con el vector `observation.state` del robot. Ultra utiliza camaras de cabeza, muneca izquierda y muneca derecha; YOR utiliza la camara ZED izquierda y las camaras de las pinzas izquierda y derecha. Las claves y formas exactas de observacion se especifican en el `config.json` de cada carpeta.
 
-El repositorio incluye una auditoría de reinicio de simulación (`evaluation/recorded_starts.json`) que resume los estados iniciales registrados para cada dirección de handover e identifica un episodio de entrenamiento por dirección para reproducir el estado inicial del simulador. Este es el único detalle técnico concreto disponible y sugiere un flujo de evaluación en simulación con condiciones iniciales controladas. No hay información sobre RLHF, DPO ni sobre innovaciones técnicas adicionales.
+El entrenamiento se realizo durante 100.000 actualizaciones sobre los tramos supervisados de 450 episodios simulados por robot, con 50 episodios apartados para evaluacion. Las variantes teammate-supervised anaden una perdida auxiliar con peso 0,15 para predecir las poses de agarre izquierda y derecha y las aperturas de pinza del otro robot. Con `select_action`, las configuraciones suministradas ejecutan 10 acciones en Ultra o 6 en YOR antes de volver a predecir.
 
 ## Capacidades
 
-- Control robótico bimanual mediante políticas ACT visuales para los robots Ultra y YOR.
-- Ejecución de tareas de handover en ambas direcciones, con políticas separadas por robot y por dirección.
-- Predicción de acciones a partir de observaciones visuales en entornos simulados.
-- Reproducibilidad de estados iniciales de simulación mediante el registro de arranques auditados.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
+- Control motor bimanual para tareas de handover simulado en los robots Ultra y YOR.
+- Prediccion de chunks de acciones completos mediante `predict_action_chunk`.
+- Seleccion de accion individual con `select_action`, con re-planificacion cada 10 acciones (Ultra) o 6 acciones (YOR).
+- Fusion multimodal de tres imagenes RGB sincronizadas con el estado propioceptivo del robot.
+- En las variantes teammate-supervised, prediccion auxiliar de poses de agarre y aperturas de pinza del robot companero.
+- Interfaz estandar de inferencia de LeRobot 0.6.1 con preprocesador y postprocesador incluidos.
+- No dispone de capacidades de generacion de texto, razonamiento linguistico, codigo, matematicas, tool calling ni agentes conversacionales.
 
 ## Casos de uso
 
-- Reproducción de experimentos de handover: usar `evaluation/recorded_starts.json` para restaurar el estado inicial del simulador correspondiente a cada dirección y repetir la evaluación con condiciones idénticas.
-- Investigación en manipulación bimanual: comparar el comportamiento de las políticas ACT separadas de Ultra y YOR en tareas de transferencia de objetos.
-- Aprendizaje por imitación: servir como referencia de pipeline ACT visual aplicado a robots bimanuales con múltiples políticas especializadas.
-- Auditoría de datos de entrenamiento: el registro de episodios por dirección permite rastrear qué episodio origina cada estado inicial y detectar desajustes entre entrenamiento y evaluación.
-- Docencia y divulgación en robótica: ejemplo mínimo de estructura de repositorio con políticas por robot, evaluación en simulación y trazabilidad de estados iniciales.
-- Base para extensión a nuevos objetos o direcciones de handover: replicar el esquema de política separada por dirección para añadir nuevas tareas.
+- Investigacion en manipulacion bimanual cooperativa: las politicas permiten reproducir handovers entre dos robots en simulacion y comparar la linea base frente a la variante con supervision de companero.
+- Estudio de supervision cruzada entre agentes: la perdida auxiliar de 0,15 sobre poses y aperturas del otro robot sirve como referencia para experimentos de aprendizaje compartido en tareas cooperativas.
+- Benchmark de chunking de acciones: la diferencia entre chunks de 50 x 25 a 50 Hz (Ultra) y 30 x 22 a 30 Hz (YOR) permite evaluar el efecto de la frecuencia de control y la longitud del chunk en la estabilidad del handover.
+- Validacion de pipelines LeRobot: el paquete se carga con `ACTPolicy.from_pretrained` y `make_pre_post_processors` de LeRobot 0.6.1, por lo que es util como caso de prueba de integracion de la libreria.
+- Auditoria de resets de simulador: el archivo `evaluation/recorded_starts.json` registra un inicio de entrenamiento por cada direccion de handover, lo que permite comprobar la correcta reinicializacion del entorno simulado.
+- Reproduccion de experimentos de imitacion: los 450 episodios simulados por robot con 50 reservados permiten replicar la evaluacion y medir la generalizacion de cada variante.
 
 ## Benchmarks y rendimiento
 
@@ -50,28 +59,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el tamaño del modelo ni el codificador visual.
+- Tamano del repositorio: 0,8 GB, lo que sugiere que cada politica individual ocupa una fraccion de ese total y puede cargarse en GPU de consumo.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio y la naturaleza de las politicas ACT, es previsible que quepa en GPU de consumo, aunque no se proporciona una cifra concreta.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos publicados.
-- Opciones de despliegue: no se documentan; por el pipeline `robotics` y el uso de ACT, el despliegue típico sería mediante el stack de entrenamiento e inferencia asociado a políticas ACT en simulación, no mediante servidores de inferencia de LLM como vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: LeRobot 0.6.1 con `ACTPolicy.from_pretrained` y `make_pre_post_processors`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a politicas de robotica.
+- Latencia y throughput estimados: no disponible; la frecuencia de control es de 50 Hz en Ultra y 30 Hz en YOR.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de políticas ACT bimanuales para handover con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia interna del propio paquete, la comparativa entre variantes es la siguiente:
+
+| Variante | Robot | Dimensiones de estado | Chunk de accion | Frecuencia | Perdida auxiliar |
+|---|---|---|---|---|---|
+| baseline/ultra | Ultra | 25 | 50 x 25 | 50 Hz | no |
+| teammate-0.15/ultra | Ultra | 25 | 50 x 25 | 50 Hz | si, peso 0,15 |
+| baseline/yor | YOR | 33 | 30 x 22 | 30 Hz | no |
+| teammate-0.15/yor | YOR | 33 | 30 x 22 | 30 Hz | si, peso 0,15 |
 
 ## Limitaciones y advertencias
 
-- Información pública mínima: la model card no documenta arquitectura detallada, datos de entrenamiento, métricas ni limitaciones.
-- Licencia no declarada: no se especifican condiciones de uso comercial, redistribución ni modificación; debe contactarse con el autor antes de cualquier uso productivo.
-- Sesgos conocidos: no documentados; en robótica por imitación los sesgos provienen de la distribución de demostraciones, que aquí se desconoce.
-- Riesgo de alucinación: no aplica en el sentido de LLM, pero existe riesgo de generalización deficiente fuera de los estados iniciales registrados.
-- Limitaciones de contexto o idioma: no aplica como modelo de lenguaje; el alcance se limita a las tareas y direcciones de handover documentadas.
-- Dependencia de la simulación: la evaluación se apoya en estados iniciales registrados, por lo que los resultados fuera de esos estados no están validados.
-- Sin evidencia de uso en hardware real: no se documenta transferencia sim-to-real.
-- Repositorio sin tracción: cero descargas y cero likes, sin señales de validación por parte de la comunidad.
+- Licencia no disponible: no se especifica si se permite uso comercial, por lo que no debe asumirse ningun permiso.
+- Entrenamiento exclusivamente en simulacion: las politicas se entrenaron sobre 450 episodios simulados por robot y no hay evidencia de transferencia a robots reales.
+- Dependencia estricta de la version de LeRobot: la carga requiere LeRobot 0.6.1 y `strict=True`, lo que puede romper con versiones distintas.
+- Configuracion de observacion especifica: cada politica espera claves y formas concretas definidas en su `config.json`; un desajuste en camaras o dimensiones de estado provoca fallos de inferencia.
+- Sin datos de benchmarks publicados: no hay metricas de exito de handover ni comparaciones cuantitativas con otras politicas.
+- Sin informacion sobre sesgos, alucinacion o multilingue: no aplica a una politica de control, pero tampoco se documenta el dominio de generalizacion fuera de las condiciones simuladas.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lakshyajain06/ultra-yor-act-handover
-- Registro de estados iniciales de evaluación: https://huggingface.co/lakshyajain06/ultra-yor-act-handover/blob/main/evaluation/recorded_starts.json
+- Auditoria de resets de simulacion: `evaluation/recorded_starts.json` dentro del repositorio

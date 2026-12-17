@@ -2,54 +2,55 @@
 
 ## Resumen
 
-AgentTrace Failure Predictor es un conjunto de artefactos de clasificación tabular publicados por Zubair Hussain (usuario zubairH123) que estiman la probabilidad de fallo de la siguiente llamada en un agente basado en MCP (Model Context Protocol). No es un modelo de lenguaje: son cuatro clasificadores clásicos ajustados sobre 12 características numéricas de trazas de agentes, empaquetados con una CLI en Rust sin dependencias externas que cubre generación, entrenamiento, inferencia y evaluación.
+AgentTrace Failure Predictor es un conjunto de cuatro clasificadores tabulares ligeros (prevalencia constante, regresión logística, naive Bayes por histogramas y stumps potenciados por gradiente) publicados por Zubair Hussain bajo licencia Apache-2.0. El modelo no es una red neuronal ni un transformer: se trata de baselines estadísticos entrenados sobre datos sintéticos de telemetría de agentes, con el objetivo de predecir la probabilidad de fallo en la siguiente llamada (next-call failure) de un agente basado en MCP.
 
-El paquete incluye cuatro variantes: una constante de prevalencia (baseline), regresión logística, naive Bayes con histogramas y stumps de decisión con boosting. Según los resultados de referencia, la regresión logística obtiene el mejor ROC-AUC en held-out (0,8546) mientras que los stumps con boosting logran el mejor Brier score (0,1457). Los pesos se distribuyen en un formato de texto plano propio, no en SafeTensors, PyTorch ni Transformers.
+El artefacto principal, la regresión logística, se distribuye en un formato de pesos de texto plano propio, acompañado de una CLI en Rust sin dependencias que implementa generación, entrenamiento, inferencia y puntuación de benchmarks. El modelo consume 12 características numéricas de la vista core del dataset AgentTrace-Bench 2027 y produce una probabilidad de fallo que puede convertirse en clasificación binaria aplicando un umbral de 0,37 seleccionado en validación.
 
-Es relevante como ejemplo de "modelo" para observabilidad de agentes: permite puntuar llamadas individuales de un agente y detectar riesgo de fallo antes de ejecutarlas. No obstante, el propio autor advierte que se trata de una probabilidad simulada sobre datos sintéticos y que no debe usarse para decisiones de producción sin validación con trazas reales.
+Su relevancia es acotada y experimental: sirve como referencia reproducible para investigar observabilidad de agentes y predicción de fallos, pero el propio autor advierte de que no debe usarse en decisiones de producción sin validación sobre trazas reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificadores tabulares clásicos: constante, regresión logística, naive Bayes con histogramas, stumps de decisión con boosting |
-| Parametros totales | No disponible (cuatro artefactos; el número de coeficientes depende de las 12 características de entrada) |
+| Arquitectura | Clasificadores tabulares estadísticos (regresión logística, naive Bayes por histogramas, stumps potenciados por gradiente, prevalencia constante) |
+| Parametros totales | No disponible (modelos lineales/árboles; el número de parámetros no se reporta) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada fija de 12 características numéricas) |
-| Tipos de cuantizacion | No disponible (no se documentan; los pesos son texto plano) |
-| Idiomas soportados | No disponible (no procesa texto) |
-| Licencia | Apache-2.0 (propuesta por el autor) |
-| Formato de pesos | Formato de texto plano propio (no Transformers, no PyTorch, no SafeTensors) |
+| Longitud de contexto | No aplica (entrada tabular de 12 características numéricas) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Inglés (según la model card; los datos de entrada son numéricos) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Texto plano propio (no Transformers, no PyTorch, no SafeTensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es una red neuronal ni un transformer. Se compone de cuatro clasificadores binarios ajustados sobre la vista v1 "core" del dataset AgentTrace-Bench 2027, que aporta 12 características numéricas por muestra. Las variantes son: una constante de prevalencia como baseline, una regresión logística, un naive Bayes con histogramas y un ensamble de stumps de decisión con boosting. Los pesos descargables se ajustaron con una implementación de referencia en NumPy.
+El modelo no emplea una arquitectura de red neuronal. Se compone de cuatro artefactos ajustados sobre un espacio de características tabular de 12 variables numéricas extraídas de la vista core de AgentTrace-Bench 2027: prevalencia constante, regresión logística, naive Bayes por histogramas y stumps de decisión potenciados por gradiente. Los pesos descargables se ajustaron con una implementación de referencia en NumPy; la CLI en Rust reproduce generación, entrenamiento, inferencia y puntuación, y según la model card las comprobaciones de paridad con ficheros golden pasaron en GitHub Actions, aunque las métricas predictivas reportadas siguen siendo las de la referencia NumPy.
 
-El dataset v2 de 5,54 GB es un enriquecimiento sintético del core v1, no datos de entrenamiento independientes, y según el autor los resultados del benchmark no cambian. La CLI en Rust incluida implementa generación, entrenamiento, inferencia y puntuación de benchmarks sin dependencias, pero el autor reconoce que la compilación nativa, los tests, la carga de pesos y la paridad numérica no se han verificado en el entorno de publicación. No se documentan RLHF, DPO ni ninguna técnica de alineación.
+El dataset de entrenamiento es sintético (AgentTrace-Bench 2027, configuración core). La model card indica que la versión v2 del dataset (5,54 GB de trazas) es un enriquecimiento sintético de la vista core y no constituye datos de entrenamiento independientes nuevos; los resultados del benchmark no cambian. No se reporta número de tokens, composición detallada del dataset ni uso de RLHF o DPO, ya que no aplica a este tipo de modelo.
 
 ## Capacidades
 
-- Clasificación binaria tabular: estima la probabilidad de fallo de la siguiente llamada de un agente a partir de 12 características numéricas.
-- Predicción con umbral: permite convertir el score en etiqueta aplicando un umbral seleccionado en validación (0,37 para la regresión logística).
-- Entrenamiento reproducible: la CLI en Rust permite regenerar y reajustar los cuatro artefactos.
-- Evaluación integrada: incluye puntuación de benchmarks (accuracy, F1, ROC-AUC, average precision, Brier).
-- Sin dependencias externas: la CLI no requiere crates de terceros ni runtime de ML.
-- Compatibilidad con la vista core de AgentTrace-Bench 2027 (12 características numéricas).
-- No soporta tool calling, agentes multi-paso, generación de texto, visión, audio ni capacidades multilingües.
+- Clasificación tabular binaria: estima la probabilidad de fallo de la siguiente llamada de un agente a partir de 12 características numéricas.
+- Predicción de fallos en flujos agénticos con MCP (Model Context Protocol) sobre datos sintéticos.
+- Puntuación de benchmarks y generación de métricas reproducibles mediante la CLI en Rust incluida.
+- Entrenamiento e inferencia locales sin dependencias externas (CLI en Rust).
+- No soporta generación de texto, razonamiento, código, matemáticas, visión ni audio.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso; es un componente de observabilidad, no un agente.
+- Capacidades multilingües: no aplica (entradas numéricas; la model card declara inglés).
 
 ## Casos de uso
 
-- Observabilidad de agentes MCP: puntuar cada llamada planificada de un agente y registrar el score para detectar patrones de riesgo antes de ejecutar la acción.
-- Enrutado defensivo en pipelines agénticos: usar el score como señal para derivar la llamada a un modo de reintento, a una revisión humana o a un fallback cuando supera el umbral de 0,37.
-- Investigación sobre fiabilidad de agentes: comparar la prevalencia base con clasificadores ajustados para estudiar qué características numéricas de la traza predicen mejor el fallo.
-- Docencia en ML tabular: ejemplo completo y ligero (regresión logística, naive Bayes, boosting) con CLI propia para ilustrar el ciclo completo de ajuste y evaluación.
-- Baseline en experimentos de AgentTrace-Bench: usar la constante de prevalencia o la regresión logística como referencia contra la que medir nuevos modelos.
-- Prototipado en Rust: integrar la CLI o el formato de pesos en un servicio Rust existente para experimentar con puntuación de trazas sin añadir un stack de Python.
-- Validación de esquemas de trazas: emplear la inferencia para comprobar que las 12 características se extraen correctamente de trazas nuevas antes de entrenar modelos propios.
+- Investigación en observabilidad de agentes: usar el modelo como baseline reproducible para comparar predictores de fallo en trazas sintéticas de agentes MCP, aprovechando su licencia Apache-2.0 y su CLI sin dependencias.
+- Evaluación académica de clasificadores tabulares: emplear los cuatro artefactos (constante, logística, naive Bayes, stumps) como referencia para medir mejoras de modelos más complejos sobre el mismo dataset AgentTrace-Bench 2027.
+- Prototipado de sistemas de alerta temprana: integrar la probabilidad de fallo como señal experimental en pipelines de telemetría para estudiar umbrales de alerta (el umbral de referencia es 0,37 para la regresión logística).
+- Reproducción de experimentos: ejecutar la CLI en Rust para regenerar predicciones y puntuaciones de benchmark en entornos sin GPU ni framework de deep learning.
+- Educación en machine learning aplicado: ilustrar el ciclo completo de ajuste, validación y selección de umbral con un caso real de clasificación tabular.
+- Comparación de calibración probabilística: usar los stumps potenciados por gradiente (mejor Brier, 0,1457) frente a la regresión logística (mejor ROC-AUC, 0,8546) para estudiar el compromiso entre discriminación y calibración.
+- Filtrado previo en entornos de simulación: aplicar el predictor sobre trazas sintéticas para priorizar qué llamadas revisar manualmente antes de validar con datos reales.
 
 ## Benchmarks y rendimiento
 
-Métricas held-out publicadas por el autor en la model card:
+Resultados declarados por el autor sobre el split de test de AgentTrace-Bench 2027 Core (configuración core), según el model-index y la model card. Ninguno está marcado como verificado (`verified: false`).
 
 | Modelo | Accuracy | F1 | ROC-AUC | Avg precision | Brier |
 |---|---:|---:|---:|---:|---:|
@@ -58,35 +59,36 @@ Métricas held-out publicadas por el autor en la model card:
 | naive_bayes | 0,7577 | 0,6932 | 0,8450 | 0,7371 | 0,1945 |
 | boosted_stumps | 0,7717 | 0,7005 | 0,8512 | 0,7545 | 0,1457 |
 
-No se han publicado resultados de latencia, throughput ni rendimiento nativo en Rust; el autor indica explícitamente que no reclama resultados de GPU ni de rendimiento nativo.
+La regresión logística obtiene el mayor ROC-AUC (0,8546) y la mayor accuracy (0,7735); los stumps potenciados por gradiente obtienen el mejor Brier (0,1457).
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es tabular y no requiere GPU.
-- GPU recomendadas: ninguna; la inferencia es puramente CPU.
-- Cabe en cualquier CPU consumer; el coste dominante es el arranque de la CLI en Rust.
-- Despliegue: CLI en Rust incluida (`cargo run --release -- predict models/logistic.txt ...`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles; el autor no reporta mediciones y advierte que la compilación nativa y los tiempos no se han verificado en el entorno del artefacto.
+- VRAM: no requiere GPU; el modelo es tabular y de tamaño reducido (pesos en texto plano).
+- GPU recomendadas: no aplica.
+- Cabe en cualquier CPU consumer; la CLI en Rust está diseñada para ejecutarse sin dependencias.
+- Opciones de despliegue: CLI en Rust incluida en el repositorio (`cargo run --release -- predict models/logistic.txt ...`). No hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no se reportan resultados de rendimiento nativo en Rust; la model card indica explícitamente que no se reclaman resultados de rendimiento nativo ni de GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (predictores tabulares de fallo de agentes MCP publicados en Hugging Face). Como referencia interna, dentro del propio paquete la regresión logística lidera en ROC-AUC (0,8546) y los stumps con boosting en Brier (0,1457), frente a naive Bayes (0,8450 / 0,1945) y la constante (0,5000 / 0,2254).
+No disponible. La model card no incluye comparativas con modelos externos; los únicos puntos de comparación son los cuatro artefactos internos del propio paquete (constante, logística, naive Bayes y stumps potenciados), cuyas métricas figuran en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El score es una probabilidad simulada sobre datos sintéticos, no una probabilidad calibrada de riesgo en producción.
-- El autor desaconseja explícitamente su uso para decisiones de producción sin validación con trazas reales.
-- El dataset v2 de 5,54 GB es un enriquecimiento sintético del core v1, no datos independientes; los resultados del benchmark no se actualizan con él.
-- La compilación nativa en Rust, los tests, la carga de pesos y la paridad numérica no se han verificado en el entorno de publicación.
-- El formato de pesos es propio y en texto plano; no es interoperable con Transformers, PyTorch ni SafeTensors.
-- No procesa texto ni lenguaje natural: solo 12 características numéricas en un orden fijo documentado en `docs/SCHEMA.md`.
-- Licencia Apache-2.0 propuesta, no confirmada de forma definitiva por el autor.
-- Sin descargas ni likes en el momento de la consulta, lo que limita la validación por parte de la comunidad.
-- No hay soporte de GPU, tool calling, agentes multi-paso, visión ni audio.
+- El propio autor advierte de que el modelo está destinado a investigación y educación, no a decisiones de producción sin validación sobre trazas reales.
+- La predicción es una probabilidad simulada de fallo en la siguiente llamada; no es una puntuación de riesgo calibrada para producción.
+- Entrenado exclusivamente con datos sintéticos (AgentTrace-Bench 2027); el sesgo y la distribución de los datos reales pueden diferir sustancialmente.
+- La versión v2 del dataset (5,54 GB) es un enriquecimiento sintético de la vista core y no aporta datos independientes nuevos.
+- Los pesos usan un formato de texto plano propio, no compatible con Transformers, PyTorch ni SafeTensors; no hay widget de inferencia alojado.
+- Las métricas reportadas son de la referencia NumPy y no están verificadas (`verified: false`); la compilación nativa en Rust y los tiempos no se han verificado en el entorno del artefacto.
+- Sin soporte de GPU, sin cuantización y sin capacidades de lenguaje natural; no es adecuado para tareas de generación, razonamiento o visión.
+- Licencia Apache-2.0: permite uso comercial, pero la advertencia del autor sobre validación previa debe respetarse en cualquier despliegue real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zubairH123/agenttrace-failure-predictor
-- Dataset AgentTrace-Bench 2027 (vista core): https://huggingface.co/datasets/zubairH123/agenttrace-bench-2027
-- Documentación de esquema y autoría: referenciada en el repositorio como `docs/SCHEMA.md`, `docs/AUTHORSHIP.md` y `docs/COVERAGE_AND_TEST_CASES.md` (no se proporcionan URL directas)
-- Resultados de referencia: `benchmarks/reference_results.csv` incluido en el repositorio del modelo
+- Dataset AgentTrace-Bench 2027: https://huggingface.co/datasets/zubairH123/agenttrace-bench-2027
+- Repositorio y CI en Rust: https://github.com/Zubair-hussain/agenttrace-bench-rs/actions
+- Perfil del autor: https://huggingface.co/zubairH123
+- DOI: 10.57967/hf/12172
+- Esquema de entrada: docs/SCHEMA.md (referenciado en la model card, no enlazado con URL completa)

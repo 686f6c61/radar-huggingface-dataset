@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "skierdu/parakeet-tdt-0.6b-v2-onnx-int8",
+  "slug": "skierdu-parakeet-tdt-0-6b-v2-onnx-int8",
+  "author": "skierdu",
+  "url": "https://huggingface.co/skierdu/parakeet-tdt-0.6b-v2-onnx-int8",
+  "created_at": "2026-12-17T18:42:16.000Z",
+  "updated_at": "2026-12-17T18:45:09.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "nemo-conformer-tdt",
+    "automatic-speech-recognition",
+    "parakeet",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 652743952,
+  "storage_human": "653 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

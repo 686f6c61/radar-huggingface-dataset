@@ -2,48 +2,51 @@
 
 ## Resumen
 
-ExploreVLA es un marco de vision-lenguaje-accion (VLA) para conduccion autonoma de extremo a extremo, desarrollado por Bosch Research North America, el Bosch Center for Artificial Intelligence (BCAI) y la Universidad de Wisconsin-Madison. El modelo combina modelado denso del mundo (world modeling) con aprendizaje por refuerzo en una unica arquitectura de comprension y generacion: predice de forma conjunta trayectorias de conduccion e imagenes futuras RGB y de profundidad, lo que le permite aprender representaciones visuales y geometricas mas ricas que las que ofrece la prediccion de trayectorias por si sola.
+ExploreVLA es un modelo de vision-language-action (VLA) orientado a conduccion autonoma, desarrollado por el usuario zihaosheng y publicado en Hugging Face bajo licencia MIT. El modelo combina un world model con planificacion de trayectorias y aprendizaje por refuerzo, y esta disenado para su evaluacion en los entornos de simulacion NAVSIM y nuScenes, segun las etiquetas del repositorio.
 
-La innovacion central es el uso de la incertidumbre en las predicciones del world model como recompensa intrinseca de exploracion, lo que permite a la politica de conduccion descubrir comportamientos nuevos pero seguros mas alla de las demostraciones de los expertos. El trabajo se ha aceptado en ECCV 2026 y se publica con licencia MIT.
+La propuesta tecnica se enmarca en la linea de world-action models: en lugar de limitarse a predecir acciones a partir de observaciones, el modelo integra un modelo del mundo que permite explorar contrafactuales y mejorar la politica de conduccion mediante RL. El repositorio ocupa 2.9 GB, lo que sugiere pesos de un modelo de escala media, aunque no se especifican parametros ni arquitectura concreta en la informacion disponible.
 
-El repositorio de Hugging Face aloja los checkpoints oficiales del modelo. En el momento de redactar esta ficha solo esta disponible el checkpoint de la etapa 1 (SFT) entrenado sobre el dataset NAVSIM, con un tamano de repositorio de 2,9 GB. La informacion publica sobre arquitectura interna, numero de parametros y resultados de benchmarks es limitada.
+Es relevante ahora porque los VLA aplicados a conduccion autonoma estan desplazando los enfoques clasicos de planificacion basada en reglas hacia politicas aprendidas capaces de razonar sobre escenas complejas. El acceso al repositorio esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) con modelado denso del mundo; detalles internos no disponibles |
+| Arquitectura | Vision-language-action con world model (detalle no disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (directorio `unwrapped_model`); no confirmado de forma explicita en la model card |
+| Formato de pesos | no disponible (tamano del repo: 2.9 GB) |
 
 ## Arquitectura y entrenamiento
 
-ExploreVLA se presenta como una arquitectura unificada de comprension y generacion para conduccion autonoma de extremo a extremo. El modelo predice simultaneamente trayectorias de conduccion e imagenes futuras en RGB y profundidad, lo que constituye el componente de modelado denso del mundo. Esta doble prediccion obliga al modelo a aprender representaciones visuales y geometricas del entorno, no solo a imitar trayectorias.
+La informacion disponible indica que ExploreVLA es un modelo de vision-language-action que incorpora un world model y se entrena o evalua con aprendizaje por refuerzo para planificacion de trayectorias. Las etiquetas del repositorio lo vinculan explicitamente a NAVSIM y nuScenes, dos benchmarks de conduccion autonoma basados en simulacion y en el dataset nuScenes respectivamente.
 
-El entrenamiento combina aprendizaje supervisado (SFT) con aprendizaje por refuerzo. La senal de recompensa de exploracion se deriva de la incertidumbre de las predicciones del world model, de modo que la politica puede explorar comportamientos novedosos pero seguros mas alla de las demostraciones de expertos. El checkpoint publicado corresponde a la etapa 1 (SFT) sobre NAVSIM. No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni los detalles del backbone de lenguaje o vision.
+No se han proporcionado detalles sobre el backbone (transformer, hibrido, etc.), el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF, DPO u otras variantes de optimizacion. Tampoco se detallan innovaciones tecnicas concretas como decodificacion especulativa o mecanismos de atencion lineal. Toda esta informacion debe considerarse no disponible a partir de los datos facilitados.
 
 ## Capacidades
 
-- Prediccion de trayectorias de conduccion de extremo a extremo.
-- Modelado denso del mundo: generacion de imagenes futuras RGB y de profundidad.
-- Aprendizaje por refuerzo con recompensa intrinseca basada en la incertidumbre del world model.
-- Planificacion de trayectorias (trajectory planning) en entornos de conduccion.
-- Evaluacion sobre los benchmarks NAVSIM y nuScenes (segun los tags del repositorio).
-- No se documentan capacidades de tool calling, agentes genericos, vision general, audio ni modo de razonamiento explicito.
+- Planificacion de trayectorias para conduccion autonoma en entornos simulados (NAVSIM, nuScenes).
+- Razonamiento vision-language-action: interpretacion de observaciones visuales y generacion de acciones de conduccion.
+- World modeling: prediccion de la evolucion del entorno para explorar escenarios contrafactuales.
+- Aprendizaje por refuerzo aplicado a la politica de conduccion.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita, aunque el paradigma world-action model implica planificacion iterativa.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): vision implicita por la naturaleza VLA; el resto no disponible.
 
 ## Casos de uso
 
-- Investigacion en conduccion autonoma de extremo a extremo: el modelo sirve como base reproducible para estudiar la integracion de world modeling y RL en planificacion de trayectorias sobre NAVSIM.
-- Planificacion de trayectorias en simulacion: el checkpoint SFT de NAVSIM permite evaluar la calidad de las trayectorias predichas frente a las metricas del benchmark.
-- Modelado predictivo del entorno: la generacion de imagenes futuras RGB y de profundidad puede emplearse para estudiar representaciones geometricas y deteccion de riesgo en escenarios simulados.
-- Exploracion con aprendizaje por refuerzo: la recompensa basada en incertidumbre permite investigar politicas que superen la imitacion de expertos en entornos controlados.
-- Reproduccion de resultados academicos: util para replicar los experimentos del paper de ECCV 2026 y comparar variantes.
-- Desarrollo de sistemas de percepcion-prediccion-planificacion integrados: como referencia para arquitecturas que unifican comprension y generacion en un solo modelo.
+- Evaluacion de politicas de conduccion en NAVSIM: el modelo puede integrarse en el pipeline de evaluacion de NAVSIM para medir metricas de planificacion de trayectorias en escenarios simulados, aprovechando su entrenamiento especifico en dicho benchmark.
+- Investigacion en world-action models: sirve como base para experimentos que comparan politicas aprendidas con world models frente a planificadores clasicos basados en reglas.
+- Planificacion de trayectorias en nuScenes: permite generar y evaluar trayectorias sobre escenas reales del dataset nuScenes, util para validar generalizacion fuera de simulacion.
+- Aprendizaje por refuerzo aplicado a conduccion: el modelo puede emplearse como politica inicial en bucles de RL donde se optimiza la recompensa de conduccion segura y eficiente.
+- Generacion de datos sinteticos de conduccion: el componente de world model puede emplearse para simular rollouts y aumentar datasets de entrenamiento para otros modelos de conduccion.
+- Prototipado de sistemas ADAS en investigacion: util en laboratorios que necesitan una politica VLA de referencia bajo licencia MIT para comparar contra sus propios desarrollos.
+- Estudio de razonamiento contrafactual: el world model permite analizar que habria ocurrido bajo acciones alternativas, util en analisis de seguridad y post-mortem de incidentes simulados.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +54,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2,9 GB, lo que sugiere que el checkpoint en precision completa o mixta podria caber en GPUs de consumo con suficiente memoria, pero no se confirma el numero de parametros ni la precision de los pesos.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (2.9 GB) sugiere que los pesos en precision reducida podrian caber en GPUs consumer de 8-12 GB, pero no se confirma el formato ni la precision.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el uso previsto es a traves del repositorio oficial de GitHub.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU consumer: no confirmada; por tamano de repo es plausible en RTX 3090/4090, pero debe verificarse.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; al tratarse de un modelo VLA de conduccion, el despliegue tipico seria via scripts de evaluacion en NAVSIM/nuScenes).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos verificables de parametros, contexto o rendimiento.
+No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas concretas. La categoria (VLA para conduccion autonoma con world model) incluye lineas de trabajo como los world-action models aplicados a NAVSIM, pero no se han proporcionado parametros, contexto ni resultados de benchmarks de ExploreVLA que permitan una comparacion numerica.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ExploreVLA | no disponible | no disponible | no disponible | MIT | Gated en Hugging Face |
+| Alternativas VLA de conduccion | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se publica el checkpoint de la etapa 1 (SFT) sobre NAVSIM; las etapas posteriores de RL pueden no estar disponibles.
-- El modelo esta disenado especificamente para conduccion autonoma en entornos simulados (NAVSIM, nuScenes); no es un modelo de proposito general.
-- No hay informacion publica sobre sesgos, tasas de alucinacion o robustez fuera de distribucion.
-- No se documentan idiomas soportados ni capacidades multilingues.
-- Aunque la licencia es MIT, el uso en produccion de conduccion real requeriria validacion adicional no cubierta por la model card.
-- La ausencia de datos de benchmarks y de especificaciones de arquitectura limita la evaluacion objetiva del rendimiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion reciente y poco validada por la comunidad.
+- Sesgos conocidos: no disponible; al entrenarse sobre NAVSIM y nuScenes, es previsible un sesgo hacia la distribucion de escenas de dichos datasets (entornos urbanos y de carretera concretos).
+- Riesgo de alucinacion: no cuantificado; en modelos VLA de conduccion el riesgo se manifiesta como trayectorias plausibles pero inseguras.
+- Limitaciones de contexto o idioma: no disponible; el modelo no parece orientado a tareas de lenguaje general.
+- Restricciones de licencia: MIT permite uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face, que pueden anadir clausulas adicionales.
+- Caveats para produccion: no hay evidencia publicada de validacion en vehiculo real; el uso en produccion exigiria evaluacion exhaustiva de seguridad y verificacion de que las condiciones de acceso permiten el despliegue previsto.
+- Ausencia de datos tecnicos: no se publican parametros, contexto, cuantizaciones ni benchmarks, lo que dificulta la evaluacion rapida del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zihaosheng/ExploreVLA
-- Checkpoint SFT NAVSIM: https://huggingface.co/zihaosheng/ExploreVLA/tree/main/unwrapped_model
-- Pagina del proyecto: https://zihaosheng.github.io/ExploreVLA/
-- Paper (arXiv): https://arxiv.org/abs/2604.02714
-- Repositorio GitHub: https://github.com/zihaosheng/ExploreVLA
+- Hugging Face: https://huggingface.co/zihaosheng/ExploreVLA
+- Paper (referencia arXiv en tags): arxiv:2604.02714 (no se proporciona URL directa en la informacion disponible)

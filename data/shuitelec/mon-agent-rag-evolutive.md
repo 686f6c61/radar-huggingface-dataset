@@ -2,95 +2,92 @@
 
 ## Resumen
 
-`shuitelec/Mon-agent-RAG-evolutive` no es un modelo de lenguaje en el sentido estricto, sino un repositorio de código que implementa un prototipo de sistema RAG (Retrieval-Augmented Generation) local escrito en Python 3.10+. El autor lo publica bajo el identificador `shuitelec` y lo describe como un agente RAG evolutivo que combina SQLite como almacén de texto y vectores, y Ollama como motor de inferencia local, sin depender de frameworks RAG externos (LangChain, LlamaIndex, etc.).
+`shuitelec/Mon-agent-RAG-evolutive` no es un modelo de lenguaje en sentido estricto, sino un repositorio que empaqueta una aplicación de demostración de RAG (retrieval-augmented generation) local. El autor, `shuitelec`, publica una versión 2.0 de una aplicación web que combina FastAPI, un agente en Python, SQLite como almacén vectorial y Ollama como runtime de inferencia local. El repositorio no contiene pesos de modelo: su tamaño es de 0,0 GB y el pipeline no está declarado.
 
-El sistema se apoya en dos modelos servidos por Ollama: `bge-m3` para la generación de embeddings y `qwen2.5:3b` como modelo de chat por defecto (configurable a `qwen2.5:7b` u otros). El repositorio tiene un tamaño de 0,0 GB, lo que indica que no contiene pesos de modelo, sino únicamente scripts, dependencias y documentación. La fecha de creación y actualización (diciembre de 2026) y el contador de descargas (0) sugieren un proyecto recién publicado y sin tracción.
+La aplicación permite importar documentos (PDF textual, TXT UTF-8 y Markdown UTF-8, hasta 10 MiB), fragmentarlos, vectorizarlos con un modelo de embeddings y consultarlos mediante un LLM servido por Ollama. Por defecto emplea `qwen2.5:3b` como modelo de chat y `bge-m3` como modelo de embeddings, ambos descargados aparte mediante `ollama pull`. Los datos y el índice permanecen en local en un fichero SQLite (`memoire_rag.sqlite3`), sin dependencia de APIs externas.
 
-La relevancia de este repositorio es práctica más que arquitectónica: ofrece un ejemplo mínimo y autocontenido de cómo montar un pipeline RAG con indexación incremental, notas manuales, búsqueda por similitud coseno y un modo chat, todo ello sin salir del entorno local. Es útil como referencia didáctica o como base para prototipos pequeños, aunque sus propias limitaciones declaradas lo alejan de un uso en producción.
+Su relevancia es la de un ejemplo reproducible de arquitectura RAG completamente local y de bajo coste, útil como punto de partida para prototipos en un solo equipo. El autor advierte explícitamente de que está diseñado para un único usuario de confianza en `localhost`, sin autenticación ni control de acceso, y de que la búsqueda recorre los vectores en memoria Python, por lo que solo es adecuada para corpus modestos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (sistema RAG orquestado; el LLM subyacente es Qwen2.5, transformer decoder-only, servido vía Ollama) |
-| Parametros totales | No disponible (depende del modelo Ollama elegido; por defecto `qwen2.5:3b`, ~3.000 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo Ollama configurado; no documentada en la model card) |
-| Tipos de cuantizacion | No disponible (gestionada por Ollama según la etiqueta del modelo, p. ej. Q4_K_M por defecto) |
-| Idiomas soportados | No disponible (los ejemplos de la documentación están en francés; el modelo Qwen2.5 soporta multilingüe, pero no se declara en la ficha) |
+| Arquitectura | No aplica: repositorio de aplicación RAG (FastAPI + agente Python + SQLite + Ollama). No contiene pesos de modelo |
+| Parametros totales | No disponible (el LLM por defecto es `qwen2.5:3b`, servido por Ollama; los pesos no forman parte del repo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (depende del modelo de chat configurado en Ollama; por defecto `qwen2.5:3b`) |
+| Tipos de cuantizacion | No disponible en el repo; depende de la cuantización con la que Ollama sirva el modelo (por defecto, la de la etiqueta `qwen2.5:3b`) |
+| Idiomas soportados | No disponibles de forma explícita; la interfaz y la documentación están en francés y el ejemplo incluido (`documents/exemple.txt`) también |
 | Licencia | No disponible |
-| Formato de pesos | No aplica (el repo no contiene pesos; los modelos se descargan vía `ollama pull`) |
+| Formato de pesos | No aplica: el repo no distribuye pesos. El índice se almacena en SQLite (`memoire_rag.sqlite3`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo. Implementa un pipeline RAG con las siguientes piezas: un ingestador de documentos (TXT/MD en UTF-8 y PDF con extracción de texto, requiriendo OCR externo para PDFs de imagen), un vectorizador que llama al endpoint `/api/embed` de Ollama con `bge-m3`, un almacén SQLite que guarda texto y vectores en claro, y un recuperador que realiza búsqueda coseno exhaustiva sobre todos los vectores almacenados. El módulo de generación invoca `/api/chat` de Ollama con el modelo configurado (por defecto `qwen2.5:3b`).
+El repositorio no entrena ni distribuye un modelo. Lo que describe es una arquitectura de aplicación: `Navegador → FastAPI → AgentRAG → SQLite + Ollama → respuesta y fuentes`. El backend expone rutas `GET /api/status`, `GET /api/sources`, `POST /api/ask`, `POST /api/upload`, `POST /api/note` y `POST /api/remove`; las peticiones POST exigen la cabecera `X-RAG-Local: 1` y una longitud de contenido. El frontend es una landing page responsive con JavaScript nativo.
 
-La indexación es incremental: los documentos no modificados no se re-vectorizan, y una nota con el mismo título reemplaza la versión anterior. El sistema incorpora consignas de protección contra inyección documental en el prompt, aunque el autor reconoce que reducen el riesgo sin eliminarlo. No hay fine-tuning, RLHF ni DPO asociados al repositorio; toda la capacidad generativa proviene del modelo Ollama subyacente. La configuración se controla por flags globales (`--db`, `--chat-model`) y variables de entorno (`OLLAMA_URL`, `RAG_EMBED_MODEL`, `RAG_CHAT_MODEL`), y `ask`/`chat` aceptan `--top-k` (1 a 10) y `--min-score` (por defecto 0,30).
+El flujo de ingesta extrae pasajes del documento, los vectoriza con el modelo de embeddings configurado (`bge-m3` por defecto) y los persiste en SQLite. La consulta recupera fragmentos por similitud vectorial y los pasa al modelo de chat (`qwen2.5:3b` por defecto) junto con la pregunta, devolviendo respuesta, extractos y referencias. El autor subraya que las puntuaciones son similitudes y no probabilidades de veracidad. La reindexación es incremental: un fichero sin cambios no se vectoriza de nuevo y una indexación fallida conserva la versión anterior. Existe también una CLI (`python agent_rag.py ingest|list|chat`) y variables de entorno `RAG_DB`, `OLLAMA_URL`, `RAG_CHAT_MODEL` y `RAG_EMBED_MODEL`.
 
 ## Capacidades
 
-- Ingesta de documentos locales en TXT y MD (UTF-8) y PDF con capa de texto; PDFs de imagen requieren OCR externo.
-- Indexación incremental con detección de documentos sin cambios para evitar re-vectorización.
-- Búsqueda por similitud coseno exhaustiva sobre el corpus indexado, con umbral de puntuación configurable (`--min-score`, por defecto 0,30) y número de fragmentos recuperados (`--top-k`, 1 a 10).
-- Generación de respuestas aumentadas con los fragmentos recuperados, usando el endpoint `/api/chat` de Ollama.
-- Modo `ask` para una pregunta puntual y modo `chat` interactivo; cada pregunta del modo chat se procesa de forma independiente, sin memoria conversacional.
-- Gestión de notas manuales mediante `note`, `list` y `remove`, con reemplazo automático por título.
-- Configuración de modelo de embeddings y de chat por variables de entorno o flags.
-- Sin soporte declarado de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking.
-- Pruebas unitarias con `python -m unittest -v` contra un motor simulado.
+- Ingesta de documentos PDF textuales, TXT UTF-8 y Markdown UTF-8 con un límite de 10 MiB por fichero.
+- Fragmentación y vectorización local de los documentos importados.
+- Consulta en lenguaje natural con recuperación de pasajes y devolución de fuentes y referencias.
+- Gestión de notas añadidas manualmente tras validación, con corrección por título.
+- Reindexación incremental y conservación de la versión previa ante fallos de indexación.
+- Eliminación de fuentes de la biblioteca (borra sus fragmentos del índice, no los ficheros originales).
+- Persistencia de conocimiento en SQLite entre reinicios; el historial visual de la conversación no persiste.
+- API HTTP local con rutas para estado, fuentes, pregunta, subida, nota y borrado.
+- CLI para ingesta, listado y chat.
+- No incluye visión, audio, tool calling, agentes multi-paso ni modo de razonamiento extendido.
+- No se indica soporte multilingüe explícito más allá del modelo subyacente elegido en Ollama.
 
 ## Casos de uso
 
-- Base de conocimiento interna de pequeño tamaño: indexar manuales, políticas o documentación de proyecto en TXT/MD y consultarlos en lenguaje natural mediante `ask`, aprovechando la indexación incremental para mantener el corpus actualizado sin re-vectorizar todo.
-- Asistente de consulta sobre documentación técnica local: un equipo puede ingerir READMEs y guías en PDF con capa de texto y lanzar preguntas puntuales sin enviar datos a servicios externos, ya que todo el pipeline corre contra un servidor Ollama local.
-- Prototipo didáctico de RAG: el repositorio sirve como referencia mínima para entender las piezas de un pipeline RAG (ingesta, embeddings, almacén vectorial, recuperación, generación) sin la complejidad de un framework completo.
-- Anotación y recuperación de notas operativas: usar `note` para registrar procedimientos (por ejemplo, calendarios de copias de seguridad) y recuperarlos después con `ask`, con reemplazo automático de versiones obsoletas por título.
-- Entorno de pruebas aislado o air-gapped: al no requerir conexión externa cuando el servidor Ollama es local, encaja en escenarios con restricciones de red donde no se permite enviar documentos a APIs en la nube.
-- Validación de umbrales de recuperación: calibrar `--min-score` y `--top-k` sobre un corpus concreto antes de migrar a una solución con índice vectorial especializado, usando este prototipo como banco de pruebas.
-- Automatización de consultas puntuales en scripts: el modo `ask` no interactivo permite invocarlo desde tareas programadas o scripts de shell para responder preguntas sobre un corpus fijo.
+- Prototipo de asistente documental en un equipo pequeño: se importan manuales o notas internas y se consultan en lenguaje natural con referencias a los pasajes recuperados, todo en local sin coste de API.
+- Búsqueda semántica sobre una base de conocimiento acotada: la búsqueda vectorial en SQLite en memoria Python es suficiente para corpus de decenas o cientos de documentos, según el propio autor.
+- Demostración docente de una arquitectura RAG completa: el repositorio muestra de extremo a extremo ingesta, embeddings, recuperación, generación y trazabilidad de fuentes con FastAPI, SQLite y Ollama.
+- Base para un asistente de consulta sobre normativa o documentación técnica: se sustituye el modelo de chat por uno mayor en Ollama y se mantiene el mismo pipeline de ingesta y recuperación.
+- Punto de partida para añadir capas propias: la API HTTP documentada permite integrar el agente en un frontend o en un script interno sin tocar el núcleo del RAG.
+- Evaluación comparativa de modelos de embeddings: al ser `RAG_EMBED_MODEL` configurable, permite probar `bge-m3` frente a alternativas sobre el mismo corpus, siempre creando una base nueva para no mezclar modelos.
+- Migración desde la versión 1: el autor documenta cómo reutilizar una base SQLite de la V1 copiándola como `memoire_rag.sqlite3` y manteniendo las mismas URL y modelo de vectorización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo propio ni métricas de evaluación del pipeline RAG; los tests incluidos (`python -m unittest -v`) usan un motor simulado y no descargan modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; depende del modelo Ollama. Con `qwen2.5:3b` cuantizado a Q4, el consumo típico ronda los 2-3 GB de VRAM, pero este dato no está confirmado en la documentación del repositorio.
-- GPU recomendadas: no disponibles en la información proporcionada. Al delegar la inferencia en Ollama, el modelo puede ejecutarse en CPU o en GPU compatibles con Ollama.
-- Cabe en GPU de consumo: previsiblemente sí con `qwen2.5:3b` en configuraciones cuantizadas, pero no se documenta en la ficha.
-- Opciones de despliegue: Ollama (obligatorio, endpoints `/api/embed` y `/api/chat`), Python 3.10+ y SQLite. No se mencionan vLLM, llama.cpp directo, TGI ni Ollama alternativo.
-- Latencia y throughput: no disponibles. El autor advierte que los modelos y el contexto consumen recursos variables.
-- Almacenamiento: SQLite guarda texto y vectores en claro; el tamaño del repo es 0,0 GB porque no incluye pesos.
+- VRAM: no disponible en el repositorio. Depende del modelo servido por Ollama; con el valor por defecto `qwen2.5:3b` cuantizado, la inferencia cabe en GPUs de consumo, aunque el autor no publica cifras.
+- GPU recomendadas: no disponible. El diseño es compatible con ejecución en CPU mediante Ollama, sin requisitos de GPU documentados.
+- Cabe en GPU de consumo: previsiblemente sí con `qwen2.5:3b` cuantizado, pero no hay datos publicados en la información disponible.
+- Despliegue: Ollama para los modelos, FastAPI con Uvicorn (`python -m uvicorn app:app --host 127.0.0.1 --port 8000`) para el servidor, SQLite para el índice. Un solo worker y un solo usuario de confianza en localhost.
+- Latencia y throughput: no disponible. El autor advierte de que la búsqueda recorre los vectores en memoria Python, adecuada para corpus modestos y no para producción a gran escala.
+- Requisitos de entorno: Python 3.10 o superior recomendado, entorno virtual con `requirements.txt`, y conexión a Internet solo para la instalación inicial y la descarga de modelos con `ollama pull`.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Modelo subyacente | Almacén vectorial | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| shuitelec/Mon-agent-RAG-evolutive | Prototipo RAG local | Ollama (`qwen2.5:3b` por defecto, `bge-m3` para embeddings) | SQLite con búsqueda coseno exhaustiva | No disponible | Hugging Face, 0 descargas |
-| LangChain + Chroma/FAISS | Framework RAG | Cualquiera vía integración | Índice vectorial especializado | Apache 2.0 (LangChain) | Amplia adopción |
-| LlamaIndex | Framework RAG | Cualquiera vía integración | Múltiples backends | MIT | Amplia adopción |
-| PrivateGPT | Aplicación RAG local | Modelos locales vía llama.cpp | Chroma/FAISS | Apache 2.0 | Repositorio público |
-
-La comparativa se limita a alternativas de la misma categoría (sistemas RAG locales). No se dispone de datos de rendimiento comparables para este repositorio.
+No disponible. El repositorio no es un modelo y no se han proporcionado alternativas comparables en la información disponible. Como referencia interna, el propio autor cita la versión 1 del mismo proyecto (`mon-agent-rag-evolutive` V1), con la que la V2 mantiene compatibilidad de base SQLite si se conservan las mismas URL y modelo de vectorización.
 
 ## Limitaciones y advertencias
 
-- Prototipo mono-usuario, sin interfaz web y sin conexión a la landing page; no apto para despliegues multiusuario.
-- El modo chat procesa cada pregunta de forma independiente: no hay memoria conversacional multi-turno.
-- Búsqueda coseno exhaustiva sobre todos los vectores; adecuada solo para corpus pequeños o medianos. Para corpus grandes se recomienda un índice vectorial especializado.
-- SQLite almacena texto y vectores en claro: es necesario restringir el acceso al directorio y realizar copias de seguridad de la base.
-- Solo debe usarse un servidor Ollama de confianza; un servidor remoto recibirá los extractos y las preguntas. Con servidor y modelos locales no hay envío externo.
-- El umbral de puntuación y las referencias recuperadas no garantizan la veracidad: hay que verificar las fuentes. Las consignas contra inyección documental reducen el riesgo sin eliminarlo.
-- El modelo no ejecuta comandos ni aprende de sus respuestas.
-- Las notas se consideran validadas por el usuario que las añade; no hay validación factual automática. Una corrección debe reemplazar o eliminar también las fuentes obsoletas.
-- Cambiar el modelo de embeddings, su URL o la segmentación exige crear una base nueva y reindexar; si el modelo de embeddings se actualiza bajo el mismo nombre, también hay que reindexar manualmente.
-- Los PDFs de imagen requieren extracción OCR externa; solo se admiten TXT/MD en UTF-8.
-- El funcionamiento con un modelo Ollama real no fue probado en el entorno de creación; las pruebas unitarias usan un motor simulado.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial.
+- No es un modelo: no contiene pesos, no se entrena y no tiene licencia declarada en la información disponible; cualquier uso comercial depende de los términos del repositorio y de los modelos descargados por separado (`qwen2.5:3b`, `bge-m3`).
+- Diseñado para un único usuario de confianza en `localhost` y un solo worker; sin autenticación, sin control de acceso por usuario, sin cifrado de base y sin protección completa frente a ficheros hostiles.
+- No debe exponerse a Internet ni a una red compartida.
+- Riesgo de inyección de instrucciones y de errores del modelo: el autor advierte de que el LLM puede equivocarse o seguir instrucciones maliciosas contenidas en los documentos, y recomienda no confiarle acciones automáticas y usar solo documentos fiables.
+- Los PDF escaneados sin capa de texto no se admiten.
+- La búsqueda vectorial se hace en memoria Python sobre SQLite: no escala a grandes corpus ni a producción.
+- La eliminación del índice no equivale a un borrado seguro de datos o copias de seguridad.
+- Los ficheros importados se conservan como fragmentos y vectores, no como ficheros originales.
+- Las preguntas son independientes y el historial visual desaparece al recargar; solo persisten las notas y el índice.
+- No se debe cambiar el modelo de vectorización sobre una base existente: hay que crear una base nueva y reindexar.
+- Conviene evitar operaciones CLI simultáneas al servidor.
+- La integración real con Ollama y el uso gráfico en el equipo del usuario quedan por verificar según el propio autor; los tests usan un motor simulado.
+- La "evolución" del nombre se refiere a las notas y conocimientos documentales, no a los pesos del modelo ni a un aprendizaje autónomo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/shuitelec/Mon-agent-RAG-evolutive
-- Descarga de Ollama: https://ollama.com/download
-- Documentación API de embeddings de Ollama: https://docs.ollama.com/api/embed
-- Documentación API de chat de Ollama: https://docs.ollama.com/api/chat
+- Ollama (descarga): https://ollama.com/download
+- Modelo de chat por defecto: `qwen2.5:3b` mediante `ollama pull qwen2.5:3b`
+- Modelo de embeddings por defecto: `bge-m3` mediante `ollama pull bge-m3`
+- Aplicación local de demostración: http://127.0.0.1:8000/ (tras ejecutar el servidor)

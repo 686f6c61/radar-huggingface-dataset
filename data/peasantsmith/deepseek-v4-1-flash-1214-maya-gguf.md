@@ -2,77 +2,93 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Maya-GGUF es una cuantizacion en formato GGUF del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario peasantsmith. El modelo original pertenece a la familia DeepSeek y emplea una arquitectura de mezcla de expertos (mixture-of-experts, MoE), segun las etiquetas declaradas en la model card. La cuantizacion se ha realizado con el metodo imatrix y esta orientada al proyecto Project Maya, un proyecto externo alojado en GitHub.
+DeepSeek-V4.1-Flash-1214-Maya-GGUF es un conjunto de cuantizaciones GGUF del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicadas por el usuario peasantsmith para el proyecto Project Maya. El modelo base es un mixture-of-experts (MoE) de DeepSeek con 748.494.643.824 parametros totales en pesos completos, orientado a generacion de texto conversacional.
 
-El objetivo declarado de esta publicacion es ofrecer una version del modelo que pueda ejecutarse integramente en la memoria de un PC con 128 GB de RAM, bajo la denominacion Maya-XS. Se trata, por tanto, de una variante de despliegue local orientada a hardware de consumo o estaciones de trabajo con gran cantidad de memoria, no de un modelo nuevo entrenado desde cero.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de casi 750.000 millones de parametros en equipos de consumo o estaciones de trabajo con 128 GB de memoria, mediante cuantizaciones agresivas (IQ1_S e IQ2_XXS) con tecnicas de imatrix. El autor reporta que la variante Maya-XS conserva el 96,4% del rendimiento del modelo en precision completa y Maya-S el 98,5%, medido sobre 4.655 preguntas de cinco benchmarks.
 
-En el momento de la publicacion, la model card advierte explicitamente de que los archivos GGUF estan en proceso de creacion y subida, y que el modelo no esta completo. La licencia declarada es MIT, heredada del modelo original. No se proporcionan datos sobre tamano de parametros, longitud de contexto, idiomas soportados ni resultados de benchmarks.
+El paquete incluye ademas un drafter DSpark, una torre de vision y un fichero de direccion de rechazo (refusal direction) opcional. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), segun etiquetas de la model card |
-| Parametros totales | no disponible |
+| Arquitectura | Mixture-of-Experts (MoE), transformer (detalles internos no disponibles) |
+| Parametros totales | 748.494.643.824 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (tamanos concretos no disponibles) |
+| Tipos de cuantizacion | IQ1_S (Maya-XS), IQ2_XXS (Maya-S), IQ3_XXS (Maya-M, proximamente) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (multiparte, con imatrix) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como una mezcla de expertos (mixture-of-experts) de la familia DeepSeek, cuantizada en GGUF mediante imatrix. No se detalla el numero de expertos, el numero de parametros totales o activos, ni la arquitectura interna concreta (atencion, capas, mecanismos de enrutamiento). Tampoco se especifica el proceso de entrenamiento del modelo base: no hay informacion sobre volumen de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es un mixture-of-experts de DeepSeek con 748.494.643.824 parametros totales. La model card de la cuantizacion no detalla el numero de expertos activos por token, la composicion del dataset de entrenamiento ni si hubo fases de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-La innovacion tecnica relevante de esta publicacion es la propia cuantizacion: el uso de imatrix (matrices de importancia) para preservar la calidad del modelo al comprimirlo a formato GGUF, con el objetivo declarado de que el modelo completo quepa en 128 GB de memoria RAM bajo la variante Maya-XS. No se documentan otras tecnicas como decodificacion especulativa o atencion lineal.
+La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion con imatrix, que preserva todos los expertos del MoE en lugar de podar. El paquete separa los pesos del modelo (que deben residir en memoria, sumando VRAM y RAM) de las tablas n-gram (Engram), de 161,3 GB, que Project Maya lee desde SSD unas pocas filas por token. Ademas incluye un drafter DSpark para decodificacion especulativa y una torre de vision, ambos de 5,3 GB y compartidos entre variantes. El fichero de refusal direction permite ablacionar la direccion de rechazo en inferencia.
 
 ## Capacidades
 
-- Generacion de texto, segun el pipeline declarado (text-generation).
-- Razonamiento y codigo: no disponible de forma explicita en la informacion proporcionada; al tratarse de un modelo de la familia DeepSeek es plausible, pero no se documenta.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; los idiomas no estan declarados.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponible.
+- Generacion de texto conversacional en formato chat.
+- Razonamiento y matematicas: el modelo base obtiene 96,7 en GSM8K en precision completa y 100,4% relativo con Maya-S.
+- Generacion de codigo: 96,7 en HumanEval en precision completa y 100,2% relativo con Maya-S.
+- Capacidad multimodal: el paquete incluye una torre de vision de 5,3 GB.
+- Decodificacion especulativa mediante el drafter DSpark incluido.
+- Modo de razonamiento con etiquetas think (desactivado en las mediciones de benchmarks).
+- Servidor compatible con las APIs de OpenAI y Anthropic a traves de Project Maya.
+- Ablacion opcional de la direccion de rechazo para reducir negativas.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local en estaciones de trabajo: el modelo esta pensado para cargarse integramente en la memoria de un PC con 128 GB de RAM bajo la variante Maya-XS, lo que permite inferencia sin GPU dedicada o con GPU de gama alta.
-- Integracion en Project Maya: la cuantizacion se ha realizado especificamente para este proyecto, por lo que su caso de uso principal es servir de backend de generacion de texto dentro de ese ecosistema.
-- Despliegue con llama.cpp u otros runners GGUF: al estar en formato GGUF, puede cargarse en herramientas compatibles con este formato para prototipado y pruebas locales.
-- Evaluacion comparativa de cuantizaciones: util para investigadores que quieran medir el impacto de la cuantizacion imatrix frente al modelo base en tareas de generacion de texto.
-- Experimentacion con modelos MoE en hardware de consumo: permite probar un MoE de gran tamano en un entorno de 128 GB de RAM sin infraestructura de servidor.
-- Base para ajustes o pipelines de generacion de texto: al ser un modelo de texto, puede integrarse en flujos de generacion, resumen o transformacion de texto una vez completada la subida de los archivos.
+- Inferencia local de un MoE de 748.000 millones de parametros en un PC de 128 GB: Maya-XS ocupa 116,8 GB en memoria, por lo que cabe entero en una estacion de trabajo con 128 GB de RAM/VRAM y mantiene el 96,4% del rendimiento en precision completa.
+- Razonamiento matematico y resolucion de problemas: con GSM8K al 96,5 en Maya-XS y 97,1 en Maya-S (frente a 96,7 en precision completa), es adecuado para pipelines de verificacion matematica y generacion de soluciones paso a paso.
+- Generacion y revision de codigo: HumanEval de 97,6 en Maya-XS y 97,0 en Maya-S, con servidor compatible con OpenAI y Anthropic, permite integrarlo en asistentes de programacion y revision de pull requests.
+- Despliegue en servidor local con API compatible: Project Maya expone un servidor OpenAI- y Anthropic-compatible con pagina de chat, util para sustituir llamadas a APIs externas en entornos con requisitos de privacidad.
+- Analisis de imagenes: la torre de vision incluida (5,3 GB) habilita tareas multimodales sobre documentos o capturas en el mismo despliegue.
+- Evaluacion de cuantizaciones y reproducibilidad: los ficheros incluyen hashes sha256 y el autor publica KL divergence (0,112 en Maya-S, 0,200 en Maya-XS) sobre 50 textos de 2.048 tokens, lo que facilita auditorias de calidad de cuantizacion.
+- Ajuste de comportamiento de rechazo: el fichero de refusal direction reduce las negativas del 98% al 1-2% en prompts de prueba, util en entornos de investigacion sobre alineacion y seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Memoria | MMLU | MMLU-Pro | ARC-Challenge | GSM8K | HumanEval | Media | Conservado |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Precision completa (API DeepSeek) | — | 89,1 | 72,0 | 96,6 | 96,7 | 96,7 | 90,2 | 100% |
+| Maya-S (IQ2_XXS) | 149,3 GB | 86,4 | 68,0 | 96,0 | 97,1 | 97,0 | 88,9 | 98,5% (97,8-99,3) |
+| Maya-XS (IQ1_S) | 116,8 GB | 84,1 | 61,1 | 95,4 | 96,5 | 97,6 | 86,9 | 96,4% (95,5-97,2) |
+| Maya-M (IQ3_XXS) | proximamente | — | — | — | — | — | — | — |
+
+Medicion sobre 4.655 preguntas (MMLU 1.000, MMLU-Pro 1.000, ARC-Challenge 1.172, GSM8K 1.319, HumanEval 164), mismas preguntas, prompts y puntuacion para las tres variantes, con modo think desactivado y decodificacion greedy. La precision completa corresponde a la API de DeepSeek (media de tres ejecuciones); Maya-XS y Maya-S se ejecutaron en Project Maya.
+
+Divergencia KL frente al original (menor es mejor), medida sobre 50 textos de 2.048 tokens no usados al crear los ficheros: Maya-S 0,112; Maya-XS 0,200; Maya-M proximamente.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la model card indica que la variante Maya-XS esta disenada para caber en la memoria de un PC con 128 GB de RAM. No se detallan tamanos por cuantizacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el requisito documentado es de memoria del sistema (128 GB), no de VRAM.
-- Opciones de despliegue: formato GGUF, compatible con runners GGUF como llama.cpp; no se confirman otras opciones (vLLM, Ollama, TGI) en la informacion proporcionada.
-- Latencia y throughput: no disponible.
+- Memoria en uso (VRAM + RAM): 116,8 GB para Maya-XS y 149,3 GB para Maya-S, mas 5,3 GB para el drafter DSpark y la torre de vision.
+- Almacenamiento: 283,3 GB de descarga total para Maya-XS y 315,8 GB para Maya-S; las tablas n-gram (Engram) de 161,3 GB permanecen en SSD y se leen parcialmente por token.
+- Cabe en un PC de 128 GB de memoria con Maya-XS; Maya-S requiere unos 160 GB de memoria.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el volumen de memoria, no cabe en GPUs de consumo (RTX 4090 de 24 GB) ni en una unica A100/H100 de 80 GB sin descarga a RAM.
+- Opciones de despliegue: Project Maya (servidor compatible con OpenAI y Anthropic, con pagina de chat; scripts maya.sh en Linux y START-MAYA.bat en Windows). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar este modelo con alternativas concretas: no se conocen parametros, contexto ni rendimiento del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 en la informacion proporcionada. Como referencia estructural, se trata de una cuantizacion GGUF de un MoE de DeepSeek bajo licencia MIT, pero no hay cifras que permitan una comparativa cuantitativa.
+No se han proporcionado datos de modelos comparables en la informacion disponible. La unica comparacion interna es entre las propias cuantizaciones y el modelo en precision completa (ver tabla de benchmarks).
 
 ## Limitaciones y advertencias
 
-- Los archivos GGUF estan en proceso de creacion y subida; la model card advierte de que el modelo no esta completo y pide esperar antes de descargar.
-- No se dispone de informacion sobre sesgos del modelo base ni del proceso de cuantizacion.
-- Riesgo de alucinacion: no documentado; al ser un modelo de generacion de texto, aplican las precauciones habituales.
-- Idiomas soportados no declarados, por lo que no se puede garantizar cobertura multilingue.
-- Licencia MIT: permite uso comercial, pero se recomienda revisar las condiciones del modelo base y del proyecto Project Maya.
-- La cuantizacion imatrix puede introducir perdida de calidad frente al modelo original; no hay evaluaciones publicadas que lo cuantifiquen.
-- La publicacion tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es una publicacion muy reciente y sin validacion comunitaria.
+- La cuantizacion IQ1_S de Maya-XS degrada especialmente MMLU-Pro (61,1 frente a 72,0 en precision completa, 84,9% conservado), por lo que tareas de razonamiento complejo pueden sufrir mas que las de codigo o matematicas.
+- Las cifras de Maya-S y Maya-XS por encima de la precision completa en GSM8K y HumanEval estan dentro del margen de medicion; el propio autor indica que deben leerse como empate, no como mejora.
+- El modelo base y las cuantizaciones son de diciembre de 2026 segun los metadatos; la informacion sobre datos de entrenamiento, sesgos y alucinacion no esta disponible en la ficha.
+- El uso de la refusal direction para reducir rechazos del 98% al 1-2% tiene implicaciones de seguridad: desactiva salvaguardas de comportamiento y debe evaluarse antes de produccion.
+- La licencia MIT se declara en la cuantizacion; no se ha verificado la licencia del modelo base en la informacion proporcionada.
+- La ejecucion depende de Project Maya y de leer las tablas n-gram desde SSD, lo que introduce dependencia de disco y puede afectar la latencia.
+- Los idiomas soportados no estan documentados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF
+- Repositorio Hugging Face: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Project Maya: https://github.com/mw00/project-maya
+- Project Maya (repositorio): https://github.com/mw00/project-maya
+- Grafico de retencion por tamano: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF/resolve/main/images/ds1214-kept-vs-size.png
+- Grafico de puntuacion por test: https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1214-Maya-GGUF/resolve/main/images/ds1214-per-test.png

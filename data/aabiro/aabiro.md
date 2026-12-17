@@ -2,47 +2,49 @@
 
 ## Resumen
 
-El repositorio `aabiro/aabiro` de Hugging Face no contiene un modelo de inteligencia artificial. Se trata de un perfil de usuario: la model card reproduce la presentación profesional de Aaryn (usuario `aabiro`), ingeniero de software senior y fundador de Xcelsior Compute Inc. y PixelEnhance Labs Inc. No hay pesos, configuración de arquitectura ni artefactos de inferencia publicados.
+El repositorio `aabiro/aabiro` de Hugging Face no contiene un modelo de inteligencia artificial entrenado, sino la model card de un portfolio profesional. El autor, Aaryn (usuario `aabiro`), es un ingeniero de software senior que presenta en esta ficha sus proyectos personales y empresariales: la plataforma de computo GPU distribuido Xcelsior, las aplicaciones de mejora fotografica PixelSpark y PixelEnhance Labs, la herramienta de red mesh Headmesh y una aplicacion de camara con IA para iOS.
 
-El contenido describe proyectos personales y profesionales: Xcelsior (plataforma distribuida de cómputo GPU con un servidor MCP que expone más de 89 herramientas para agentes), PixelSpark (app móvil de mejora fotográfica con IA), Headmesh (malla de red autoalojable basada en Headscale y escrita en Go) y una app de cámara de estudio en Swift. Ninguno de estos elementos constituye un modelo entrenado.
+La ficha esta etiquetada con terminos como `portfolio`, `mcp`, `gpu-compute` y `computer-vision`, pero no describe pesos, arquitectura ni datos de entrenamiento. No existe informacion sobre parametros, contexto, cuantizacion ni licencia especifica mas alla de "other". Por tanto, esta entrada debe tratarse como un perfil de autor y catalogo de demos, no como un modelo desplegable.
 
-Por tanto, esta ficha documenta la ausencia de un modelo publicable: no hay arquitectura, parámetros, contexto, licencia ni datos de entrenamiento que evaluar. Cualquier uso previsto como modelo de lenguaje, visión o agente no es posible con este repositorio, y los equipos que lo encuentren en búsquedas deben descartarlo como artefacto de inferencia.
+Su relevancia actual es limitada para desarrolladores e investigadores que buscan modelos: sirve como indice de herramientas y demos interactivas (espacios de Hugging Face) relacionadas con computo GPU, mejora de imagen y redes mesh, pero no aporta un artefacto de inferencia utilizable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo) |
+| Arquitectura | no disponible (no es un modelo de IA) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | other |
 | Formato de pesos | no disponible (no se publican pesos) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. El repositorio no incluye código de modelado, ficheros de configuración (`config.json`), tokenizador, pesos en safetensors ni GGUF, ni documentación de un proceso de entrenamiento. La model card es una presentación personal y de proyectos de ingeniería, no una descripción técnica de un modelo.
+No disponible. El repositorio no contiene un modelo con arquitectura de red neuronal, ni datos de entrenamiento, ni proceso de ajuste (RLHF, DPO u otros). El contenido es una model card descriptiva del perfil profesional del autor y de sus proyectos.
 
-Tampoco se documentan datos de entrenamiento, número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones de arquitectura como atención lineal o decodificación especulativa.
+Los unicos elementos tecnicos mencionados son productos y demos: la plataforma Xcelsior (mercado de computo GPU con servidor MCP publicado en el registro oficial como `io.github.aabiro/xcelsior`), las apps PixelSpark y PixelEnhance Labs (mejora de imagen con IA, incluyendo upscaling 4x y refinamiento facial), Headmesh (red mesh autohospedable basada en Headscale, escrita en Go) y una app de camara en Swift para fotografia de estudio asistida por IA.
 
 ## Capacidades
 
-- No disponible: el repositorio no implementa ni distribuye un modelo con capacidades de generación, razonamiento, código, matemáticas o visión.
-- No hay soporte de tool calling ni function calling asociado a un modelo.
-- No hay soporte de agentes ni razonamiento multi-paso implementado en el repositorio.
-- No hay capacidades multilingües declaradas.
-- El único elemento relacionado con agentes es la mención, en la model card, de un servidor MCP de Xcelsior con más de 89 herramientas, que es infraestructura externa y no forma parte de este repositorio.
+- No es un modelo de lenguaje ni de vision: no genera texto, codigo, matematicas ni razonamiento.
+- El servidor MCP de Xcelsior expone herramientas con permisos acotados para que agentes de IA descubran capacidad GPU, lancen instancias, ejecuten inferencia serverless y gestionen gasto.
+- Las demos de PixelEnhance Labs cubren evaluacion A/B ciega de mejora de imagen, medidor de exposicion en navegador, re-envejecimiento facial en video y mejora de imagen 4x con ONNX en el navegador.
+- Headmesh Topology Theater simula enrutado WireGuard P2P, failover de relay NAT y ACL de confianza cero.
+- Soporte multilingue: no disponible (la model card declara solo ingles).
+- No se declaran capacidades de tool calling, agentes, modo thinking, vision ni audio asociadas a un modelo concreto.
 
 ## Casos de uso
 
-- No aplicable como modelo de inferencia: no se puede desplegar para generación de texto, código, visión ni ninguna otra tarea de IA.
-- Evaluación de repositorios de Hugging Face: sirve como ejemplo de perfil de usuario que aparece en búsquedas y debe filtrarse en pipelines de descubrimiento de modelos.
-- Referencia de proyectos de ingeniería: la model card enlaza a Xcelsior, PixelSpark, Headmesh y una app de cámara, útiles como contexto para quien investigue el ecosistema del autor.
-- Integración con agentes vía MCP: el servidor MCP de Xcelsior (`mcp.xcelsior.ca`, publicado como `io.github.aabiro/xcelsior`) es un componente externo que podría evaluarse por separado, no a través de este repositorio.
-- Documentación de marca personal: el repositorio funciona como página de presentación en Hugging Face, sin utilidad técnica para desarrollo.
-- Auditoría de licencias: al no declararse licencia, cualquier reutilización del contenido queda sujeta a las condiciones por defecto de Hugging Face y a la ausencia de permisos explícitos.
+- Catalogo de demos para evaluacion: un desarrollador puede usar los enlaces a los Spaces para probar mejora de imagen, re-envejecimiento facial o simulacion de red mesh sin instalar nada.
+- Integracion de agentes con computo GPU: el servidor MCP de Xcelsior permite que agentes descubran capacidad y lancen instancias mediante herramientas con permisos acotados.
+- Dimensionado de cargas de IA: el Space Xcelsior GPU Mission Control sirve para estimar presion de VRAM y comparar tarifas GPU con fecha.
+- Mejora de fotografia en movil: PixelSpark aplica limpieza, reparacion de exposicion, recuperacion de baja luz, upscaling 4x y refinamiento facial en dispositivo.
+- Red privada autohospedada: Headmesh ofrece un plano de control propio para una red tipo tailnet con WireGuard.
+- Fotografia de estudio asistida: la app de camara en Swift plantea flujos de captura con asistencia de IA.
+- Evaluacion de calidad de imagen: el Decision Lab permite comparaciones A/B ciegas con recortes diagnosticos 4x.
 
 ## Benchmarks y rendimiento
 
@@ -50,31 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplicable, no hay pesos que cargar.
-- GPU recomendadas: no aplicable.
-- Compatibilidad con GPU de consumo: no aplicable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicable.
+- No aplica para inferencia de un modelo: el repositorio no publica pesos.
+- Las demos de mejora de imagen basadas en ONNX pueden ejecutarse en navegador, con requisitos variables segun el dispositivo.
+- El servidor MCP de Xcelsior es un servicio remoto (`mcp.xcelsior.ca`); no requiere GPU local para su uso como cliente.
+- Opciones de despliegue: no disponible para un modelo; los Spaces de Hugging Face sirven como demos alojadas.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría de modelo comparable porque el repositorio no contiene un modelo. Frente a cualquier modelo de lenguaje, visión o agente publicado en Hugging Face, `aabiro/aabiro` carece de parámetros, contexto, licencia y artefactos de inferencia que permitan una comparación técnica.
+No disponible. No existe un modelo comparable porque el repositorio no contiene un modelo de IA entrenado. Como referencia de categoria, se trata de una model card de portfolio, no de un checkpoint con pesos, por lo que no admite comparacion en parametros, contexto o rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: no debe incluirse en catálogos, pipelines de inferencia ni evaluaciones de rendimiento.
-- Ausencia de licencia declarada: no hay permiso explícito de uso comercial ni de redistribución del contenido.
-- Sin idiomas declarados ni metadatos de pipeline: los sistemas de descubrimiento pueden clasificarlo erróneamente.
-- Cero descargas y cero likes en el momento de la consulta, lo que confirma que no es un artefacto adoptado por la comunidad.
-- Riesgo de confusión en búsquedas por nombre de usuario: conviene filtrar por presencia de `config.json` o pesos antes de considerarlo un modelo.
-- La mención de un servidor MCP y de herramientas para agentes corresponde a infraestructura externa; no implica capacidades del repositorio.
-- Fechas de creación y actualización (2026-11-19) separadas por segundos: el repositorio parece creado y no modificado después, sin desarrollo posterior.
+- El repositorio no contiene pesos ni artefactos de inferencia; no puede desplegarse como modelo.
+- La licencia es "other" sin texto adicional en la informacion proporcionada, por lo que las condiciones de uso comercial no estan claras.
+- Los tags (`portfolio`, `mcp`, `gpu-compute`, `computer-vision`) pueden llevar a confundir la entrada con un modelo de vision; no lo es.
+- El idioma declarado es solo ingles.
+- Las demos enlazadas son proyectos del autor y su disponibilidad, mantenimiento y condiciones dependen de terceros.
+- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto porque no existe un modelo subyacente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aabiro/aabiro
-- Portafolio del autor: https://aabiro.github.io/
-- GitHub del autor: https://github.com/aabiro
-- LinkedIn del autor: https://www.linkedin.com/in/aabiro/
+- Hugging Face: https://huggingface.co/aabiro/aabiro
+- Portfolio: https://aabiro.github.io/
+- GitHub: https://github.com/aabiro
+- LinkedIn: https://www.linkedin.com/in/aabiro/
 - Xcelsior: https://xcelsior.ca
-- Servidor MCP de Xcelsior: `mcp.xcelsior.ca` (publicado en el registro oficial como `io.github.aabiro/xcelsior`)
+- Headmesh: https://headmesh.dev
+- PixelEnhance Labs: https://pixelenhancelabs.ai/
+- PixelSpark: https://pixelspark.pixelenhancelabs.ai/
+- PixelEnhance Decision Lab: https://huggingface.co/spaces/pixelenhance-labs/pixelenhance-decision-lab
+- PixelSpark Pocket Camera Lab: https://huggingface.co/spaces/pixelenhance-labs/pixelspark-pocket-camera-lab
+- VideoTimeTravel Showcase: https://huggingface.co/spaces/pixelenhance-labs/video-time-travel-showcase
+- PixelSpark Preview: https://huggingface.co/spaces/pixelenhance-labs/pixelspark-preview
+- Xcelsior GPU Mission Control: https://huggingface.co/spaces/xcelsior-compute/xcelsior-gpu-mission-control
+- Xcelsior MCP Explorer: https://huggingface.co/spaces/xcelsior-compute/xcelsior-tool-explorer
+- Headmesh Topology Theater: https://huggingface.co/spaces/aabiro/headmesh-topology-theater

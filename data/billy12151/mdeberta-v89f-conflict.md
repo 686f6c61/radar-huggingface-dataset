@@ -2,96 +2,83 @@
 
 ## Resumen
 
-mDeBERTa v89f conflict es un modelo de clasificación de pares de texto (text-pair classification) especializado en detección de conflictos entre dos afirmaciones. Lo desarrolla el usuario billy12151 en el contexto del proyecto "mini-clash", con fecha de generación 2026-11-29. Dado un par de enunciados (text_a / text_b), el modelo emite una decisión binaria `conflict` / `no_conflict` aplicando una sigmoide sobre el logit de la clase 0. No es un modelo generativo: es un cabezal de clasificación sobre una base mDeBERTa afinada.
+mDeBERTa 冲突判定 V89F es un checkpoint de clasificación de pares de texto orientado a la detección de conflictos, publicado por el usuario billy12151 en Hugging Face bajo el identificador `billy12151/mdeberta-v89f-conflict`. Se apoya en la familia de modelos mDeBERTa (variante multilingüe de DeBERTa-v3) y está etiquetado con los descriptores `conflict-detection`, `text-pair-classification`, `mema` y `deberta-v3`, con soporte declarado para idiomas multilingües y chino (`zh`).
 
-La relevancia del modelo es acotada y muy específica: sustituye a la generación anterior de producción dentro del mismo proyecto (v82kd-s47_ep2) y se publica junto con tres checkpoints alternativos (ep3, ep5, ep6) más un artefacto de rollback. La model card documenta métricas internas de un conjunto de evaluación propietario de 2.460 filas con doble anotación ciega, lo que permite comparar variantes con precisión, aunque no hay resultados sobre benchmarks públicos estándar.
+El repositorio ocupa 3,9 GB e incluye, según la model card, varios artefactos derivados de un proceso de entrenamiento en fases: "mini-clash", checkpoints fp32 de las épocas ep3, ep5 y ep6, y un artefacto fp16 de la época ep6 destinado a despliegue y rollback. La model card describe el linaje V89F como el resultado de un entrenamiento en frío sobre un conjunto de 13.000 ejemplos durante 6 épocas, seguido de un ajuste fino posterior (hf4) con "tres familias de preguntas de reparación en caliente".
 
-Arquitectura: mDeBERTa-v3 (transformer encoder multilingüe). El tamaño exacto de parámetros no se declara en la información disponible, aunque por la familia base se trata de un modelo de escala BERT-base. El contexto máximo tampoco se especifica. La licencia es Apache 2.0 y los pesos se distribuyen en fp16.
+Es relevante porque documenta un caso de uso muy específico —la detección de contradicciones o conflictos entre dos textos— con una receta de entrenamiento reproducible y artefactos separados para entrenamiento (fp32) y producción (fp16). No obstante, el modelo no tiene descargas ni likes en el momento de la consulta y carece de documentación detallada sobre arquitectura, datos o evaluación, por lo que debe considerarse un checkpoint experimental o de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | mDeBERTa-v3 (transformer encoder) con cabezal de clasificación binaria |
+| Arquitectura | mDeBERTa (DeBERTa-v3 multilingüe), encoder transformer para clasificación de pares de texto |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos publicados en fp16; otras cuantizaciones no disponibles |
-| Idiomas soportados | multilingüe (declarado), chino (zh) |
+| Tipos de cuantizacion | fp32 (checkpoints de entrenamiento ep3/ep5/ep6) y fp16 (artefacto de despliegue ep6) |
+| Idiomas soportados | multilingüe, chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (checkpoint PyTorch fp16, `load_state_dict` + `copy_`) |
+| Formato de pesos | no disponible (el repo ocupa 3,9 GB; no se detalla el formato de los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de una base mdeberta-nli-start (linaje XNLI) y se entrena en frío durante 6 épocas sobre un pool final denominado pool_v89_final, compuesto por 13.000 ejemplos: 6.141 de "preguntas antiguas", 387 de S10, 6.405 de S11 y 67 de v89f, con proporción conflict:no_conflict de 1:1,5. No se emplea destilación de conocimiento (KD) ni pesos de clase; sí se aplican pesos de muestra en 921 filas (dos niveles: 1,5 y 2,0) y una rotación determinista de dirección (dir-shuffle).
+La model card identifica el modelo como mDeBERTa, es decir, la variante multilingüe de DeBERTa-v3, un encoder transformer con atención desacoplada y mecanismo de atención mejorado con posición relativa. Se emplea en una tarea de clasificación de pares de texto (text-pair classification) para detectar conflictos entre dos fragmentos. No se especifican el número de capas, la dimensión oculta ni el número total de parámetros.
 
-La innovación técnica documentada no está en la arquitectura sino en el contrato de despliegue: el checkpoint incluye metadatos `_meta_labels` y `_meta_objective` que el sistema mema usa al cargar, y la conversión a fp16 es "de precio cero" porque al cargar con `load_state_dict→copy_` los pesos se elevan automáticamente a fp32. La model card reporta una verificación de paridad fp16 sobre 101 casos crossuser con max|ΔP(conflict)| ≤ 0,0012 y cero cambios de argmax. No se mencionan RLHF ni DPO.
+El proceso de entrenamiento descrito en la model card consta de dos fases. La primera, denominada "V89F = V89 终池 13,000 冷训 6ep 择优", corresponde a un entrenamiento en frío sobre un conjunto de 13.000 ejemplos durante 6 épocas, con selección del mejor checkpoint. La segunda, "S12 三族热修补题 hf4 热训", consiste en un ajuste fino posterior sobre tres familias de "preguntas de reparación en caliente" (hf4), con un cambio a producción el 2026-12-03 usando el artefacto hf4-ep1 en fp16 y una huella ("fingerprint") identificada como `332448b1`. El repositorio conserva los checkpoints fp32 de las épocas ep3, ep5 y ep6 como "母本" (base de referencia) y un artefacto fp16 de ep6 como pieza de rollback, mientras que la versión de producción activa reside en el repositorio v89g. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación.
 
 ## Capacidades
 
-- Clasificación binaria de pares de texto: `conflict` frente a `no_conflict` sobre dos enunciados.
-- Detección de contradicciones y conflictos factuales entre afirmaciones.
-- Soporte multilingüe declarado, con foco explícito en chino.
-- Salida probabilística (sigmoide sobre el logit de la clase 0), apta para umbralización configurable.
-- Cabezal de mecanismo adicional presente pero declarado ignorable (`_meta_objective=binary`).
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso.
+- Clasificación de pares de texto para detección de conflictos o contradicciones entre dos fragmentos.
+- Soporte multilingüe declarado, con énfasis en chino (`zh`).
+- Capacidad de ajuste fino posterior sobre dominios específicos, evidenciada por la fase de "reparación en caliente" hf4.
+- No se documentan capacidades de generación de texto, razonamiento multi-paso, tool calling, agentes, visión ni audio.
+- No se documenta modo de pensamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Verificación de hechos en pipelines de contenido: dado un par (afirmación de la fuente, afirmación de la base de conocimiento), el modelo marca conflicto con una probabilidad que se umbraliza en T=0,80 para disparar una revisión humana.
-- Moderación de respuestas contradictorias en asistentes conversacionales: comparar la respuesta generada con la respuesta de referencia para detectar inconsistencias antes de publicar.
-- Control de calidad en bases de datos documentales: detectar pares de registros que afirman cosas incompatibles sobre la misma entidad (por ejemplo, fechas o cifras divergentes).
-- Deduplicación semántica con conflicto: en un corpus multilingüe, distinguir pares que son paráfrasis (no conflicto) de pares que se contradicen, evitando fusiones erróneas.
-- Auditoría de traducciones o resúmenes: comparar el texto original con la versión derivada para localizar afirmaciones que se han invertido o alterado.
-- Señalización previa en sistemas de retrieval aumentado (RAG): antes de inyectar un fragmento recuperado en el contexto del generador, comprobar que no contradice el contexto ya presente.
-- Anotación asistida en proyectos de etiquetado: pre-etiquetar pares con probabilidad de conflicto y reservar el esfuerzo humano para la franja cercana al umbral.
+- Moderación de contenido en foros y comunidades: el modelo puede comparar dos mensajes o publicaciones y señalar si contienen afirmaciones contradictorias, útil para detectar disputas o desinformación en hilos de discusión.
+- Verificación de consistencia en bases de conocimiento: dado un par de fragmentos extraídos de una wiki o documentación técnica, el modelo puede marcar pares conflictivos para revisión humana antes de fusionarlos.
+- Control de calidad en anotación de datos: en pipelines de etiquetado, el modelo puede señalar pares de anotaciones contradictorias para resolver discrepancias entre anotadores.
+- Detección de contradicciones en informes financieros o legales: comparar declaraciones de dos documentos para identificar inconsistencias que requieran revisión.
+- Filtrado de pares de preguntas y respuestas en datasets de entrenamiento: identificar pares pregunta-respuesta donde la respuesta contradice el contexto proporcionado.
+- Análisis de coherencia en traducciones o paráfrasis: comparar un texto original y su versión reescrita para detectar cambios de significado que introduzcan conflictos.
+- Sistemas de alerta temprana en atención al cliente: comparar la declaración del cliente con la respuesta del agente para detectar contradicciones antes de cerrar el ticket.
 
 ## Benchmarks y rendimiento
 
-Los datos son internos del proyecto (conjunto de evaluación propietario de 2.460 filas, doble anotación ciega y arbitraje del owner), no benchmarks públicos. Se reproducen tal cual los reporta la model card.
-
-| Checkpoint | Acierto@0,5 (800 casos) | FP5/14/28 | Centinela S11 (440) | Falsos positivos en sonda de producción@0,8 |
-|---|---|---|---|---|
-| ep6_fp16 (producción actual) | 755 (0,9437) | 378/435/435 | 430 | 16 |
-| ep3_fp16 (alternativa conservadora) | 759 (0,9487) | 374/438/438 | 427 | 10 |
-| ep5_fp16 (mejor en dev, 94,3 %) | 752 | 363/432/433 | 429 | 17 |
-| kd2e2_fp16 (rollback, generación anterior) | 744 | 348/406/431 | 362 | 4 |
-
-Datos adicionales: en heldout c, ep6 obtiene 28/28 en la puerta y 0/28 en la prueba de inversión; en dev 279, ep5 alcanza 93,9 %, ep6 93,5 % y ep3 91,8 %. No se han publicado resultados de benchmarks públicos (MMLU, GLUE, XNLI, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión al no declararse el número de parámetros; para una base tipo BERT-base en fp16 el orden de magnitud sería de 0,5-1 GB de pesos, más overhead de activaciones y batch.
-- GPU recomendadas: no especificadas por el autor; por escala, cualquier GPU con al menos 4-8 GB de VRAM debería acomodar inferencia en fp16 con lotes moderados.
-- GPU de consumo: previsiblemente cabe en RTX 3060/4060 y superiores; no confirmado por el autor.
-- Opciones de despliegue: no se documentan (vLLM, llama.cpp, Ollama o TGI no aparecen en la model card); el contrato de carga descrito es PyTorch con `load_state_dict` y `copy_`, integrado en el sistema mema.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 3,9 GB e incluye múltiples checkpoints (fp32 de ep3, ep5 y ep6, más fp16 de ep6), por lo que el tamaño de un único checkpoint es menor que el total del repo; no se especifica el tamaño por checkpoint.
+- GPU recomendadas: no disponible. Al tratarse de un encoder mDeBERTa, es previsible que quepa en GPUs de consumo, pero no se aportan datos concretos.
+- Cabe en GPU de consumo: no confirmado en la información disponible.
+- Opciones de despliegue: no se documentan (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mDeBERTa v89f conflict (ep6) | no disponible | no disponible | 0,9437 acierto@0,5 en conjunto interno | Apache 2.0 | Hugging Face |
-| kd2e2_fp16 (generación anterior del mismo proyecto) | no disponible | no disponible | 744 aciertos; 4 FP en sonda@0,8 | Apache 2.0 (presumible) | Retirado según la model card |
-| mDeBERTa-v3 base (modelo de referencia de Microsoft) | no disponible en esta ficha | no disponible | no evaluado en este conjunto | MIT (según la familia) | Hugging Face |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de este checkpoint que permitan una comparación rigurosa con alternativas. Como referencia de categoría, la tarea de detección de conflictos entre pares de texto se aborda habitualmente con modelos de la familia DeBERTa-v3, XLM-RoBERTa o mDeBERTa, pero no se han publicado métricas de este modelo que permitan establecer una comparativa cuantitativa.
 
-No se dispone de comparaciones con modelos de detección de contradicción de terceros (por ejemplo, NLI genéricos) sobre el conjunto interno, ni de estos modelos sobre benchmarks públicos. La comparativa queda limitada al linaje interno del proyecto.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| billy12151/mdeberta-v89f-conflict | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| Alternativas de la familia mDeBERTa / DeBERTa-v3 | no disponible en esta ficha | no disponible | no disponible | variable | Hugging Face |
+| Alternativas de la familia XLM-RoBERTa | no disponible en esta ficha | no disponible | no disponible | variable | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado sobre un conjunto propietario de 13.000 ejemplos y 2.460 filas de auditoría; su generalización fuera de ese dominio no está demostrada.
-- El umbral de producción T=0,80 está calibrado específicamente para ep6 y la propia model card lo describe como "pendiente de calibración" y "atrevido": 16 falsos positivos frente a 4 del rollback kd2e2.
-- El checkpoint ep3 obtiene mejor acierto global (0,9487 frente a 0,9437) y menos falsos positivos en la sonda (10 frente a 16), pero se publica como "alternativa conservadora" en lugar de producción; la elección de ep6 responde a criterios del proyecto no detallados.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación; la franja cercana al umbral requiere revisión humana.
-- Idiomas: se declara multilingüe y chino, pero las métricas reportadas no desglosan por idioma, por lo que el rendimiento real fuera del chino no está cuantificado.
-- Sesgos conocidos: no documentados por el autor.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de una base mDeBERTa-v3 cuya licencia conviene verificar por separado.
-- La model card indica que 23 repositorios históricos del mismo autor han sido retirados; versiones anteriores no deben usarse como referencia de rendimiento.
-- No hay información sobre el pipeline de Hugging Face ni sobre el formato exacto de los pesos más allá de fp16.
+- Sesgos conocidos: no se documentan, pero al entrenarse sobre un conjunto de 13.000 ejemplos en chino y multilingüe, es probable que herede sesgos del corpus de entrenamiento; no se aporta información sobre su composición.
+- Riesgo de alucinación: al ser un modelo de clasificación de pares, no genera texto libre, pero puede producir falsos positivos o falsos negativos en la detección de conflictos; no se documenta una tasa de error.
+- Limitaciones de contexto o idioma: no se especifica la longitud máxima de contexto; el soporte se declara para multilingüe y chino, sin detalle de cobertura por idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no documenta condiciones adicionales ni avisos de atribución específicos.
+- Caveats para producción: el modelo tiene 0 descargas y 0 likes; la model card está redactada en chino y con terminología interna ("mini-clash", "hf4", "v89g") que dificulta la reproducibilidad. La versión de producción activa no es este repositorio, sino el repositorio v89g, y el artefacto fp16 de ep6 aquí presente es un "回滚件" (pieza de rollback). No se documenta el pipeline de inferencia ni el formato exacto de los pesos.
+- El repositorio ocupa 3,9 GB por incluir varios checkpoints; conviene verificar qué ficheros concretos se descargan antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/billy12151/mdeberta-v89f-conflict
-- Repositorio de la generación anterior (referenciado como rollback, presumiblemente retirado): no disponible
-- Paper o blog del proyecto mini-clash: no disponible
-- Demos o espacios asociados: no disponible
+- Hugging Face: https://huggingface.co/billy12151/mdeberta-v89f-conflict
+- Repositorio v89g mencionado en la model card: no se proporciona URL directa en la información disponible.
+- Paper o blog del autor: no disponible.
+- Demo: no disponible.

@@ -44,16 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "than born became states including american - Stanford University",
-      "url": "https://downloads.cs.stanford.edu/nlp/data/jiwei/data/vocab_wiki.txt",
-      "snippet": "... model remained countries completed studies sports academy middle coach paul ... delay eighteen mythology fat goddess liga armstrong circular grande ..."
-    },
-    {
-      "title": "AeroFlux: From Flight Delay Prediction to a Cyber-Physical ...",
-      "url": "http://go/v1/AWSF1iXvwjiVaxR95AGXfYFWPPRAanKSYLWkmrSMgaGeeg1e6FX2_mx9KXSqmbwoc0XuxIZCLoH4Xp6htZZZOlYv8-E9R9ptJILasnrmfg1cIiTMdgvP6BrEosp57xwuv0SDbNOBYe9ZZl_keu5mFdBfMGNin-wezzJrdNWjhMFsSwYz1tqSl4vd8_CrRmRCLWFHJxU-YfAkRaVemMZ6YP2e4FMT6G7kw50QCA",
-      "snippet": "Unlike single-flight models, AeroFlux encodes the full operational history of the aircraft, capturing the cascading nature of delay propagation across the network."
-    }
-  ]
+  "sources": []
 }

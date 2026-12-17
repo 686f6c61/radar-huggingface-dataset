@@ -2,92 +2,99 @@
 
 ## Resumen
 
-METEOR-2-p150 es un paquete de despliegue del modelo METEOR 2 (v1.0) de TIER IV, publicado a través de la Autoware Foundation, adaptado para ejecutarse sobre hardware Tenstorrent p150. Se trata de una red de percepción y planificación multi-tarea para conducción autónoma que trabaja exclusivamente con cámaras: procesa ocho cámaras surround-view de 1152x648 y produce detecciones 3D, carriles en vista de pájaro (BEV), ocupación semántica 3D, semáforos relevantes para el ego, un campo de riesgo y una trayectoria planificada.
+METEOR-2-p150 es un paquete de despliegue del modelo METEOR 2 v1.0, una red de percepción y planificación multi-tarea para conducción autónoma desarrollada por TIER IV y publicada a través de la Autoware Foundation. El modelo original (`AutowareFoundation/meteor2`) se ha empaquetado con `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1) para ejecutarse sobre hardware Tenstorrent p150, manteniendo los pesos sin modificar. El autor del paquete es `changh95`.
 
-El paquete no modifica los pesos originales: expone dos formas del mismo modelo sobre el acelerador p150. La forma `gather` (19,4 M de parámetros) implementa el levantamiento geométrico exacto de cámara a BEV con la calibración como entrada, por lo que sirve para cualquier montaje de sensores. La forma `npu` (370 M de parámetros) sustituye ese levantamiento por mapas de bajo rango fijos, específicos del rig DRS de ocho cámaras de TIER IV.
+METEOR 2 es una red camera-only que procesa ocho cámaras de 1152x648 mediante un encoder ResNet-18 + FPN, proyecta características de columna ponderadas por profundidad a una vista de pájaro (BEV) de 400x250 a 0,4 m, y aplica un encoder BEV con cabezas para carriles (0,2 m), cajas 3D con indicadores de aparcamiento y futuros de agente en 3 modos, ocupación semántica 3D, semáforo relevante para el ego, campo de riesgo y un planificador de ego con trayectorias de 3 s y 6 s.
 
-Es relevante porque demuestra el despliegue de un modelo de conducción autónoma de código abierto sobre aceleradores Tenstorrent, una alternativa no-NVIDIA, con un servidor HTTP propio y perfiles de serving seleccionables. No existe nodo de Autoware para METEOR 2; la integración se realiza mediante la API del propio servidor.
+Su relevancia radica en que demuestra la ejecución de un modelo de conducción autónoma complejo sobre aceleradores Tenstorrent p150 con kernels escritos a mano (`megakernel`) que reducen el tiempo de dispositivo un 64 % respecto a cadenas de operaciones `ttnn` (26,7 ms frente a 74,8 ms), alcanzando 29,6 FPS end-to-end.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red multi-tarea basada en ResNet-18 + FPN como codificador de imagen, levantamiento a BEV y cabezas de detección, carriles, ocupación, semáforos, riesgo y planificación |
-| Parametros totales | 19,4 M (perfil `gather`) / 370 M (perfil `npu`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa un fotograma de ocho cámaras por petición) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de percepción, no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`meteor2_gather.onnx`, `meteor2_npu.onnx`) empaquetados en imagen Docker; pesos base en el repositorio de Hugging Face |
+| Arquitectura | Red multi-tarea camera-only: ResNet-18 + FPN (encoder de imagen), elevación geométrica a BEV, encoder BEV y cabezas de detección/planificación |
+| Parametros totales | 19,4 M (perfil `gather`/`megakernel`); 370 M (perfil `npu`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de percepción por frame, no de texto) |
+| Tipos de cuantizacion | No disponible (se mencionan cabezas en fp32 y lane head en uint8 empaquetado como detalles de implementación) |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (`meteor2_gather.onnx`, `meteor2_npu.onnx`); repositorio de 27,4 GB |
 
 ## Arquitectura y entrenamiento
 
-METEOR 2 es una red de percepción y planificación end-to-end que solo usa cámaras. Un codificador ResNet-18 con FPN procesa las ocho imágenes de 1152x648; las características por columna se ponderan por profundidad y se elevan a una vista de pájaro de 400x250 a 0,4 m por píxel. Sobre esa representación BEV actúan un codificador y varias cabezas: carriles a 0,2 m, cajas 3D con indicadores de vehículo estacionado y futuros de agente en tres modos, ocupación semántica 3D, semáforo relevante para el ego, campo de riesgo y un planificador con trayectorias de 3 s y 6 s.
+METEOR 2 v1.0 es una red de percepción y planificación camera-only. El encoder de imagen es un ResNet-18 con FPN que procesa ocho cámaras de 1152x648. Las características de columna ponderadas por profundidad se elevan a una vista de pájaro de 400x250 a 0,4 m de resolución. Sobre esa representación BEV se aplica un encoder BEV y varias cabezas: carriles a 0,2 m, cajas 3D con indicadores de aparcamiento y futuros de agente en 3 modos, ocupación semántica 3D, semáforo relevante para el ego, campo de riesgo y un planificador de ego con trayectorias de 3 s y 6 s.
 
-El paquete p150 no reentrena ni modifica los pesos: reproduce las dos formas publicadas del grafo original (`gather` y `npu`). La forma `gather` mantiene el levantamiento geométrico exacto y recibe intrínsecos y extrínsecos por cámara en cada petición; la forma `npu` fija ese levantamiento como mapas de bajo rango específicos del rig de TIER IV. Los detalles de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada y se remiten a la model card original de `AutowareFoundation/meteor2`.
+El paquete incluye tres perfiles de servicio sobre p150. El perfil por defecto, `megakernel`, sirve la forma Gather (19,4 M parámetros, elevación geométrica exacta con calibración como entrada de la petición) con kernels escritos a mano en `tt/fused.py` en lugar de cadenas de operaciones `ttnn`: conv stem + ReLU + max pool cuyo mapa de convolución nunca sale de L1, convoluciones 3x3 fusionadas (incluida dilatación 2), bloques residuales de dos convoluciones que mantienen la salida de conv1 en L1, cabezas 1x1 + softmax en fp32, `paint.0` 1x1 directamente a L1 row-major, recorte de ocupación TILE-direct, cabeza de filas de caja directa hi/lo row-major, etapa polar, cabeza de ocupación con post-procesado fusionado y sharding en L1, cabeza de carriles empaquetada en uint8, up-samplings `up2_tile`/`gather_add`, proyecciones stride-2 `l3`/`l4` y tronco BEV residente en L1. Esto reduce el tiempo de dispositivo un 64 % (26,7 ms frente a 74,8 ms; 33,8 ms / 29,6 FPS end-to-end en `model()`). Los otros dos perfiles son `gather` (cadenas de operaciones `ttnn`, `METEOR2_FUSED=0`) y `npu` (370 M parámetros, elevación de bajo rango fija para el rig de TIER IV). Los detalles de entrenamiento se remiten a la model card original de `AutowareFoundation/meteor2`; no se proporcionan en esta información.
 
 ## Capacidades
 
-- Percepción 3D multi-cámara: detección de cajas 3D con centro, tamaño, orientación, probabilidad de estacionario y tres modos de futuro por agente.
-- Predicción de carriles en vista de pájaro a resolución de 0,2 m.
-- Ocupación semántica 3D del entorno.
-- Clasificación del semáforo relevante para el ego.
-- Generación de campo de riesgo.
-- Planificación end-to-end: trayectoria elegida de 3 s y trayectoria de 6 s, con modo, probabilidades de modo, ángulo de dirección, aceleración y probabilidad de frenada.
-- Entradas de estado del ego: velocidad (obligatoria), aceleración, historial de movimiento del ego (32 valores) y ruta opcional (13 valores).
-- Servidor HTTP propio con endpoints `POST /predict`, `GET /health`, `GET /info` y `GET /v1/models` (stub).
-- No expone API compatible con OpenAI ni capacidades de chat, tool calling ni agentes conversacionales.
+- Percepción multi-tarea camera-only a partir de ocho cámaras surround-view con intrínsecos y extrínsecos.
+- Detección de cajas 3D con indicadores de aparcamiento y predicción de futuros de agente en 3 modos.
+- Detección de carriles a 0,2 m de resolución en BEV.
+- Ocupación semántica 3D.
+- Identificación del semáforo relevante para el ego.
+- Estimación de campo de riesgo.
+- Planificación de ego con trayectorias de 3 s y 6 s.
+- Entrada de velocidad del ego, aceleración, historial de ego-motion y ruta opcional.
+- Servidor HTTP propio (`POST /predict`, `GET /health`, `GET /info`); no es una API de chat compatible con OpenAI.
+- Perfil `gather`/`megakernel`: admite calibración arbitraria de rig como entrada de la petición (cualquier rig puede servirse).
+- Perfil `npu`: limitado al rig DRS de ocho cámaras de TIER IV (ignora la calibración de la petición).
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Prototipado de percepción multi-cámara: el perfil `gather` acepta intrínsecos y extrínsecos arbitrarios, lo que permite probar la red con rigs de ocho cámaras distintos al de TIER IV sin reentrenar.
-- Procesamiento offline de grabaciones de conducción: el servidor recibe un fotograma por petición y devuelve detecciones, plan y mapas BEV, adecuado para anotar o analizar drives grabados de forma por lotes.
-- Demostraciones en vivo junto a Autoware: al no existir nodo de Autoware para METEOR 2, el servidor HTTP puede actuar como servicio externo consultado desde un pipeline de demostración.
-- Evaluación de hardware alternativo: sirve para medir el rendimiento de un modelo de conducción sobre aceleradores Tenstorrent p150 frente a despliegues en GPU.
-- Investigación en planificación end-to-end: las salidas de plan (modo, paths de 3 s y 6 s, steer, accel, brake_prob) permiten comparar estrategias de planificación sobre las mismas percepciones.
-- Comparación frame a frame: el parámetro `heads=false` devuelve arrays compactos pensados para comparar salidas entre fotogramas consecutivos.
-- Validación de calibración: el perfil `gather` permite comprobar el efecto de la calibración en el levantamiento a BEV, ya que la ignora el perfil `npu`.
+- Investigación en percepción multi-tarea camera-only: prototipado y evaluación de redes de conducción autónoma sobre rigs de ocho cámaras como el DRS de TIER IV, usando el perfil `gather` para servir cualquier calibración de rig.
+- Procesamiento offline de grabaciones de conducción: el modelo procesa frames individuales con ocho imágenes, velocidad y ego-motion, adecuado para anotar o analizar trayectos grabados sin requisitos de tiempo real.
+- Demos en vivo junto a Autoware: el servidor HTTP en el puerto 20000 permite integrar las salidas (cajas, plan y mapas BEV) en una pila de demostración; no existe nodo de Autoware para METEOR 2.
+- Evaluación de hardware Tenstorrent p150: el paquete sirve como referencia de despliegue de una red compleja con kernels fusionados en L1 y perfiles seleccionables (`megakernel`, `gather`, `npu`).
+- Benchmarking de ocupación 3D y campo de riesgo: las cabezas de ocupación semántica 3D y campo de riesgo permiten estudiar representaciones de entorno para planificación.
+- Estudio de planificación end-to-end: el planificador de ego con trayectorias de 3 s y 6 s sirve para comparar enfoques de planificación basados en percepción BEV.
+- Validación de calibración de rigs: el perfil `gather` acepta intrínsecos y extrínsecos como entrada, útil para probar sensibilidad a la calibración.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+Los únicos datos de rendimiento proporcionados son de latencia en hardware p150: perfil `megakernel` con 26,7 ms de tiempo de dispositivo y 33,8 ms / 29,6 FPS end-to-end en `model()`, frente a 74,8 ms en la forma `gather` con cadenas `ttnn` (reducción del 64 %). El arranque en frío con caché de kernels vacía tarda aproximadamente un minuto por perfil en un host de 32 hilos; los arranques posteriores están listos en 10-15 s.
+
 ## Requisitos de hardware
 
-- Hardware obligatorio: acelerador Tenstorrent p150 (mesh P150); no se contempla ejecución en GPU en este paquete.
-- VRAM estimada: no disponible (el paquete está orientado a memoria del acelerador p150, no a VRAM de GPU).
-- GPU recomendadas: no aplica; el paquete requiere p150.
-- Consumer GPU: no soportado por este paquete.
-- Despliegue: CLI `tt` (`uv tool install tenstorrent`) con `tt serve changh95/METEOR-2-p150`, o `tt-model serve` sin tt-cli; requiere Docker.
-- Arranque: la primera ejecución con caché de kernels vacía compila los kernels (aproximadamente un minuto por perfil en un host de 32 hilos); los arranques posteriores están listos en 10-15 s.
-- Servidor en el puerto 20000 (o el siguiente libre); listo cuando registra `Application startup complete`.
-- Latencia y throughput: no disponibles.
+- Hardware obligatorio: Tenstorrent p150 (malla P150). No se indica soporte para GPU convencionales.
+- VRAM estimada: no disponible (no aplica; se ejecuta en acelerador Tenstorrent, no en GPU).
+- GPU recomendadas: no aplica; el paquete está específicamente orientado a p150.
+- Cabe en consumer GPU: no disponible; el diseño está atado a p150.
+- Opciones de despliegue: `tt serve changh95/METEOR-2-p150` (Tenstorrent CLI) o `tt-model serve changh95/METEOR-2-p150`; requiere Docker y hardware p150. El servidor HTTP propio escucha en el puerto 20000 (o el siguiente libre).
+- Latencia y throughput: 26,7 ms de dispositivo, 33,8 ms / 29,6 FPS end-to-end en el perfil `megakernel`; 74,8 ms de dispositivo en el perfil `gather` con cadenas `ttnn`.
+- Almacenamiento: repositorio de 27,4 GB; los pesos de `AutowareFoundation/meteor2` (commit `0f10c8ee02b8ecb622ebc7b5daf1ecf8636db464`) se descargan a la caché de HF y no están incluidos en la imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| METEOR-2-p150 (este) | 19,4 M (`gather`) / 370 M (`npu`) | 8 camaras 1152x648 por fotograma | Tenstorrent p150 | Apache 2.0 | Hugging Face, imagen Docker |
-| AutowareFoundation/meteor2 | no disponible | 8 camaras 1152x648 | no especificado (ONNX) | Apache 2.0 | Hugging Face |
-| changh95/meteor-p150 | no disponible | 8 camaras | Tenstorrent p150 | no disponible | Hugging Face |
+| METEOR-2-p150 (perfil `gather`/`megakernel`) | 19,4 M | No aplica (por frame) | 26,7 ms dispositivo, 29,6 FPS en p150 | apache-2.0 | Hugging Face (paquete Tenstorrent) |
+| METEOR-2-p150 (perfil `npu`) | 370 M | No aplica (por frame) | No disponible | apache-2.0 | Hugging Face (paquete Tenstorrent) |
+| AutowareFoundation/meteor2 (original) | No disponible | No aplica (por frame) | No disponible | No disponible en esta ficha | Hugging Face |
+| Alternativas de percepción BEV camera-only | No disponible | No aplica | No disponible | No disponible | No disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no se puede establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El paquete no incluye ni implementa un nodo de Autoware; la integración debe hacerse contra la API HTTP propia del servidor.
-- El perfil `npu` solo funciona con el rig DRS de ocho cámaras de TIER IV e ignora la calibración enviada en la petición.
-- El perfil `gather` exige calibración por cámara (intrínsecos y `T_ref_from_camera`) o un preset; sin ella no puede servir peticiones.
-- La velocidad del ego (`ego_speed`) es un campo obligatorio en cada petición.
-- El modelo es exclusivamente de percepción y planificación visual; no procesa lenguaje ni admite conversación.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; al ser un modelo de percepción, los errores se manifestarían como detecciones u ocupación incorrectas.
-- Dependencia de hardware propietario: requiere un acelerador Tenstorrent p150 y Docker; no hay ruta de ejecución en GPU documentada en este paquete.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
+- El paquete expone el servidor HTTP propio del modelo, no una API de chat compatible con OpenAI; los formatos de petición y respuesta son los del modelo.
+- No existe paquete de Autoware para METEOR 2; las entradas siguen el pipeline propio de `tier4/METEOR`.
+- El perfil `npu` solo sirve el rig DRS de ocho cámaras de TIER IV e ignora la calibración de la petición; para otros rigs debe usarse `gather` o `megakernel`.
+- Requiere hardware Tenstorrent p150; no hay opciones de despliegue en GPU en la información disponible.
+- El primer arranque compila kernels (aproximadamente un minuto por perfil en un host de 32 hilos; varios minutos según la documentación de inicio rápido), lo que afecta al tiempo de puesta en marcha.
+- Uso previsto limitado a investigación: prototipado, procesamiento offline de grabaciones y demos en vivo; no se declara aptitud para producción en vehículo.
+- No se proporcionan datos sobre sesgos, riesgo de alucinación (no es un modelo generativo de texto) ni limitaciones de idioma.
+- Licencia apache-2.0: permite uso comercial con las obligaciones de atribución y aviso correspondientes; deben revisarse los términos del modelo base `AutowareFoundation/meteor2`, cuya licencia no se detalla en esta información.
+- El repositorio ocupa 27,4 GB y los pesos se descargan por separado a la caché de HF.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/changh95/METEOR-2-p150
+- Hugging Face: https://huggingface.co/changh95/METEOR-2-p150
 - Modelo base: https://huggingface.co/AutowareFoundation/meteor2
-- Paquete previo relacionado: https://huggingface.co/changh95/meteor-p150
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
 - Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Referencia al pipeline original: `tier4/METEOR` (no se proporciona URL en la información disponible)

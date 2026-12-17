@@ -5,7 +5,7 @@
   "author": "wiltodelta",
   "url": "https://huggingface.co/wiltodelta/raiw-text-rewriter-9b-mlx-4bit",
   "created_at": "2026-12-11T04:52:07.000Z",
-  "updated_at": "2026-12-14T05:47:11.000Z",
+  "updated_at": "2026-12-17T00:53:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -58,7 +58,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 133,
+  "downloads_30d": 148,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

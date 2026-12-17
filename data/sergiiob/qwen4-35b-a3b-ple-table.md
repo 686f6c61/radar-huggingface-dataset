@@ -2,102 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-PLE-Table es un artefacto auxiliar publicado por el desarrollador independiente SergiioB para el modelo Qwen4-35B-A3B de Qwen (Alibaba). No es un modelo de lenguaje completo, sino una tabla de embeddings N-gram cuantizada en formato Lloyd-Max de 4 bits (`ngram_lm4_row128.bin`) que sustituye a la tabla de referencia INT8 de 19,37 GiB que viene empaquetada en los repositorios XeBit del modelo base. Su función es reducir a la mitad el espacio en disco y de descarga de la tabla PLE (Per-Layer Embedding) asociada al modelo.
+Qwen4-35B-A3B-PLE-Table es un repositorio de artefacto auxiliar, no un modelo de lenguaje completo: contiene una tabla N-gram de embeddings por capa (PLE, Per-Layer Embedding) cuantizada a 4 bits mediante un codebook Lloyd-Max global de 16 centroides, destinada a acelerar la decodificación especulativa del modelo base Qwen/Qwen4-35B-A3B (repositorio de referencia `849378c8db0d4537b7c6731738147378729d8920`, licencia Apache-2.0). Lo publica el usuario SergiioB como complemento de su runtime `xe-serve`, orientado a GPUs Intel Xe2 (Arc Pro B70) mediante la extensión intel-xpu.
 
-El artefacto ocupa 9,54 GiB (10.240.233.472 bytes) y se organiza como 160.003.584 filas de 64 bytes cada una, con un codebook global Lloyd-Max de 16 centroides en FP32 almacenado en la cabecera. Está pensado para usarse con el runtime `SergiioB/xe-serve` sobre hardware Intel XPU (Arc Pro B70, Xe2), que soporta de forma nativa el formato `LM4_GLOBAL_ROW128`.
+El archivo principal, `ngram_lm4_row128.bin`, ocupa 9,54 GiB (10.240.233.472 bytes) y se organiza en 160.003.584 filas de 64 bytes cada una, con formato `LM4_GLOBAL_ROW128` (formato 3). Su función es sustituir la tabla de referencia INT8 de 19,37 GiB que viene incluida en los repositorios de cuantización XeBit, reduciendo a la mitad el espacio en disco y la descarga, y permitiendo ejecutar el modelo en máquinas con 8-16 GB de RAM gracias a la residencia en NVMe con caché acotada de 256 MiB (`--ngram-residency auto`, pico de 4,15 GiB de RAM del host).
 
-Su relevancia es práctica: permite ejecutar Qwen4-35B-A3B en hosts con 8-16 GB de RAM combinándolo con la residencia `--ngram-residency auto` de xe-serve (pico de 4,15 GiB de RAM del host) y compartir una única tabla compacta entre las tres variantes de cuantización XeBit del modelo base.
+El repositorio está marcado como reemplazado ("superseded") por `SergiioB/Qwen4-35B-A3B-PLE`, que unifica en un solo lugar la tabla completa INT8 y esta versión compacta de 4 bits para los cuatro niveles de cuantización de `xe-serve v0.5.0` (XeBit4.3, 4.9, 6.1 y 8.6). Es relevante porque demuestra que una tabla PLE cuantizada con Lloyd-Max a 4 bits supera en fidelidad de reconstrucción a INT4-Had128 (20,09 dB frente a 18,6 dB de SQNR) con menor huella y sin plegado de pesos con Hadamard.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla de embeddings N-gram con cuantizacion Lloyd-Max (formato LM4_GLOBAL_ROW128); no es un modelo transformer |
-| Parametros totales | No aplica (artefacto auxiliar); el modelo base Qwen4-35B-A3B es MoE de 35B |
-| Parametros activos | No aplica al artefacto; el modelo base es A3B (3B activos) |
-| Longitud de contexto | No disponible para la tabla; el servidor de ejemplo usa `--max-seq 8192` |
-| Tipos de cuantizacion | Lloyd-Max 4 bits con codebook global de 16 centroides FP32 |
+| Arquitectura | Tabla N-gram de embeddings por capa (PLE) con codebook Lloyd-Max global; no es un transformer completo |
+| Parametros totales | No disponible (artefacto de tabla: 160.003.584 filas x 64 B) |
+| Parametros activos | No disponible (no es MoE; el modelo base Qwen4-35B-A3B sí lo es) |
+| Longitud de contexto | No disponible en esta ficha (depende del modelo base; en la model card se evalúa con `len_64` y `len_2052`) |
+| Tipos de cuantizacion | Lloyd-Max 4-bit global con codebook FP32 de 16 centroides (`LM4_GLOBAL_ROW128`, formato 3) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.bin` binario propietario (`ngram_lm4_row128.bin`), 160.003.584 filas x 64 B |
-| Tamano del fichero | 9,54 GiB (10.240.233.472 bytes) |
-| SHA-256 | `9475c0fd3743901b4e1c70bd867eea7321840abee7a1ab2b6b36556db594194d` |
-| Modelo base | `Qwen/Qwen4-35B-A3B` (commit `849378c8db0d4537b7c6731738147378729d8920`) |
-| Runtime requerido | `SergiioB/xe-serve` (soporte nativo del formato) |
+| Formato de pesos | Binario propietario `ngram_lm4_row128.bin` (64 B/row, cabecera con codebook en `reserved[0..7]`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo entrenado en el sentido habitual, sino una tabla de embeddings N-gram derivada del modelo base Qwen4-35B-A3B. Cada fila tiene 64 bytes y se codifica con un codebook global Lloyd-Max de 16 centroides en FP32 almacenado en la cabecera del fichero (campo `reserved[0..7]`). La decodificación se realiza mediante LUT L1, sin plegado Hadamard de pesos, a diferencia de la alternativa INT4-Had128.
+El artefacto no es un modelo entrenado de extremo a extremo, sino una tabla de consulta N-gram cuantizada que se usa como mecanismo de predicción auxiliar (PLE, Per-Layer Embedding) durante la decodificación especulativa del modelo base Qwen/Qwen4-35B-A3B. La tabla tiene 160.003.584 filas de 64 bytes; cada fila se decodifica mediante una tabla de búsqueda L1 contra un codebook gaussiano Lloyd-Max de 16 centroides en FP32 almacenado en la cabecera del archivo (`reserved[0..7]`). No se aplica plegado de pesos con transformada de Hadamard.
 
-La fidelidad de reconstrucción de la tabla es de 20,09 dB SQNR, frente a 18,6 dB de INT4-Had128 (9,83 GiB), es decir, mayor fidelidad con menor huella. La paridad de extremo a extremo frente a la referencia BF16 del modelo base se midió sobre Qwen4-35B-A3B-XeBit4 en una Intel Arc Pro B70 con el commit `303ee28` de xe-serve: con contexto de longitud 64, KL media de 0,000524 y similitud coseno de 0,9354; con contexto de 2052, KL media de 0,017085 y similitud coseno de 0,8738. La tabla INT8 de referencia obtiene KL de 0,000540 y 0,074034 respectivamente en esos mismos contextos. No se dispone de información sobre el proceso de generación de la tabla más allá de estas métricas.
+La innovación técnica principal es la cuantización Lloyd-Max global a 4 bits, que logra un SQNR de reconstrucción de 20,09 dB frente a 18,6 dB de INT4-Had128, con un tamaño de 9,54 GiB frente a 9,83 GiB. En paridad de extremo a extremo contra la referencia BF16 de Qwen4-35B-A3B (medida en `Qwen4-35B-A3B-XeBit4` sobre 1x Intel Arc Pro B70, commit `303ee28` de `xe-serve`), la tabla obtiene KL media de 0,000524 y similitud coseno de 0,9354 en contexto de 64 tokens (frente a 0,000540 y 0,9064 de la tabla INT8), y KL media de 0,017085 y coseno de 0,8738 en contexto de 2052 tokens (frente a 0,074034 y 0,8782 de INT8). La coincidencia Top-1 es total en ambos casos (15 == 15 y 1435 == 1435). No se documentan datos de entrenamiento del modelo base ni detalles del proceso de construcción de la tabla.
 
 ## Capacidades
 
-- Sustituye a la tabla PLE INT8 de referencia del modelo Qwen4-35B-A3B, reduciendo el espacio en disco y de descarga a la mitad (19,37 GiB a 9,54 GiB).
-- Compatible con las tres variantes de cuantización XeBit del modelo base: XeBit4, XeBit3.6m y XeBit3.
-- Permite ejecución en hosts con 8-16 GB de RAM mediante residencia automática en NVMe con caché acotada de 256 MiB y pico de 4,15 GiB de RAM del host.
-- Decodificación por LUT L1 sin plegado Hadamard.
-- Integración con servidor compatible con OpenAI en xe-serve (`--serve`, `--max-concurrent`, `--max-seq`).
-- No aporta capacidades cognitivas propias: hereda las del modelo base Qwen4-35B-A3B al que acompaña.
+- Decodificación especulativa basada en N-gramas para el modelo base Qwen4-35B-A3B, con soporte de `--mtp-k 2` en `xe-serve`.
+- Compartición de una única tabla compacta entre los tres niveles de cuantización XeBit del modelo base (XeBit4, XeBit3.6m, XeBit3).
+- Residencia en memoria configurable: modo `auto` con lectura `O_DIRECT` desde NVMe y caché acotada de 256 MiB (pico de 4,15 GiB de RAM del host).
+- Compatibilidad nativa con el runtime `SergiioB/xe-serve` y GPUs Intel Xe2 (Arc Pro B70).
+- Servidor compatible con la API de OpenAI (`--serve`, `--max-concurrent 8`, `--max-seq 8192`, puerto 8080).
+- Verificación de integridad mediante SHA-256 (`9475c0fd3743901b4e1c70bd867eea7321840abee7a1ab2b6b36556db594194d`).
+- No aporta capacidades de generación, razonamiento, código o visión por sí misma: estas dependen íntegramente del modelo base Qwen4-35B-A3B.
 
 ## Casos de uso
 
-- Despliegue de Qwen4-35B-A3B en hosts con 8-16 GB de RAM: combinando esta tabla de 9,54 GiB con `--ngram-residency auto`, el runtime mantiene la tabla en NVMe con caché acotada y deja el modelo ejecutable en máquinas modestas sin fijar los 19,37 GiB de la tabla INT8 en memoria.
-- Distribución de un único artefacto compartido entre las tres variantes XeBit: un equipo que sirva XeBit4, XeBit3.6m y XeBit3 puede apuntar `--ngram-table` al mismo `ngram_lm4_row128.bin` en lugar de descargar tres copias de la tabla INT8.
-- Reducción de costes de almacenamiento y ancho de banda en pipelines de CI/CD: al excluir `ngram_int8_row128.bin` con `--exclude` y descargar solo la tabla compacta, se recorta el tamaño del artefacto descargado en cada build.
-- Servicio de chat con API compatible con OpenAI sobre Intel XPU: el ejemplo de la model card levanta `xe-serve --serve --max-concurrent 8 --max-seq 8192 --port 8080`, adecuado para prototipos y entornos de evaluación en hardware Arc Pro B70.
-- Evaluación de fidelidad de cuantización: útil para comparar el impacto de la tabla PLE en la perplejidad y el acuerdo top-1 frente a la referencia BF16 en distintos contextos (64 y 2052 tokens).
-- Validación de integridad en despliegues: el SHA-256 publicado permite verificar la descarga antes de montar el runtime en producción.
+- Despliegue de Qwen4-35B-A3B en estaciones con 8-16 GB de RAM: la tabla de 9,54 GiB con residencia automática en NVMe permite cargar el modelo y la tabla PLE sin fijar los 19,37 GiB de la tabla INT8 en memoria del sistema.
+- Servidores de inferencia con GPUs Intel Arc Pro B70: integración directa con `xe-serve --serve` para exponer un endpoint compatible con OpenAI con hasta 8 peticiones concurrentes y secuencia máxima de 8192 tokens.
+- Reducción del coste de descarga y almacenamiento en flotas: al compartir una única tabla de 9,54 GiB entre los tres niveles XeBit, se evita duplicar 19,37 GiB por cada variante cuantizada del modelo.
+- Decodificación especulativa acelerada en entornos con presupuesto de memoria ajustado: la tabla PLE actúa como predictor de tokens candidatos (`--mtp-k 2`) manteniendo la paridad KL frente a la referencia BF16.
+- Evaluación comparativa de métodos de cuantización de tablas PLE: el repositorio publica métricas de SQNR, KL media, similitud coseno y acuerdo Top-1 frente a INT8 e INT4-Had128, útiles para investigar compresión de tablas de embeddings.
+- Integración en pipelines de CI/CD para validar integridad de artefactos: el hash SHA-256 publicado permite verificar la descarga antes de montar el modelo en producción.
+- Experimentación con cuantización Lloyd-Max de 4 bits en tablas N-gram grandes: el formato `LM4_GLOBAL_ROW128` con codebook de 16 centroides sirve como referencia reproducible para otros desarrolladores.
 
 ## Benchmarks y rendimiento
 
-Datos de paridad de extremo a extremo frente a la referencia BF16 de Qwen4-35B-A3B, medidos sobre Qwen4-35B-A3B-XeBit4 en 1x Intel Arc Pro B70 con xe-serve commit `303ee28`:
+Datos de fidelidad de la tabla (no del modelo base) publicados en la model card:
 
-| Contexto | Tabla | Tamano | KL media (menor es mejor) | Similitud coseno (mayor es mejor) | Acuerdo top-1 |
+| Metrica | Valor |
+|---|---|
+| SQNR de reconstruccion (`ngram_lm4_row128.bin`, Lloyd-Max 4-bit) | 20,09 dB |
+| SQNR de reconstruccion (INT4-Had128) | 18,6 dB |
+| Tamano tabla Lloyd-Max 4-bit | 9,54 GiB |
+| Tamano tabla INT4-Had128 | 9,83 GiB |
+| Tamano tabla INT8 de referencia | 19,37 GiB |
+
+Paridad de extremo a extremo frente a Qwen4-35B-A3B BF16, medida en `Qwen4-35B-A3B-XeBit4` sobre 1x Intel Arc Pro B70 (commit `303ee28` de `xe-serve`):
+
+| Contexto | Tabla | Tamano | KL media (menor es mejor) | Similitud coseno | Acuerdo Top-1 |
 |---|---|---:|---:|---:|---:|
-| len_64 | `ngram_lm4_row128.bin` (esta repo) | 9,54 GiB | 0,000524 | 0,9354 | 15 == 15 |
-| len_64 | `ngram_int8_row128.bin` (INT8) | 19,37 GiB | 0,000540 | 0,9064 | 15 == 15 |
-| len_2052 | `ngram_lm4_row128.bin` (esta repo) | 9,54 GiB | 0,017085 | 0,8738 | 1435 == 1435 |
-| len_2052 | `ngram_int8_row128.bin` (INT8) | 19,37 GiB | 0,074034 | 0,8782 | 1435 == 1435 |
+| `len_64` | `ngram_lm4_row128.bin` (este repo) | 9,54 GiB | 0,000524 | 0,9354 | 15 == 15 |
+| `len_64` | `ngram_int8_row128.bin` (INT8) | 19,37 GiB | 0,000540 | 0,9064 | 15 == 15 |
+| `len_2052` | `ngram_lm4_row128.bin` (este repo) | 9,54 GiB | 0,017085 | 0,8738 | 1435 == 1435 |
+| `len_2052` | `ngram_int8_row128.bin` (INT8) | 19,37 GiB | 0,074034 | 0,8782 | 1435 == 1435 |
 
-Calidad de reconstrucción de la tabla (SQNR): 20,09 dB para Lloyd-Max 4 bits (9,54 GiB) frente a 18,6 dB para INT4-Had128 (9,83 GiB).
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: la tabla compacta ocupa 9,54 GiB en disco; con `--ngram-residency auto` el pico de RAM del host es de 4,15 GiB (residencia en NVMe con `O_DIRECT` y caché de 256 MiB).
-- Hosts objetivo: 8-16 GB de RAM según la model card.
-- GPU: el ejemplo de referencia usa 1x Intel Arc Pro B70 (arquitectura Xe2); el runtime xe-serve está etiquetado para Intel XPU.
-- GPU de consumo: no disponible; la información solo menciona hardware Intel Arc Pro B70.
-- Despliegue: `SergiioB/xe-serve` en modo CLI (`--chat`) o servidor compatible con OpenAI (`--serve`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- VRAM: no disponible de forma específica para la tabla; el modelo base se ejecuta en GPUs Intel Xe2 (Arc Pro B70) con cuantización XeBit4/XeBit3.6m/XeBit3.
+- RAM del host: pico de 4,15 GiB con `--ngram-residency auto` (lectura `O_DIRECT` desde NVMe y caché acotada de 256 MiB); el repositorio está pensado para hosts de 8-16 GB de RAM.
+- Almacenamiento: 9,54 GiB para la tabla compacta, más el tamaño del repositorio XeBit elegido (que puede descargarse excluyendo la tabla INT8 de 19,37 GiB con `--exclude "ngram_int8_row128.bin"`).
+- GPU recomendadas: Intel Arc Pro B70 (Xe2); no se documenta soporte para GPUs NVIDIA o AMD.
+- Cabe en GPU consumer: no disponible; el hardware objetivo documentado es Intel Arc Pro B70.
+- Opciones de despliegue: `SergiioB/xe-serve` (modo CLI y modo servidor compatible con OpenAI). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tamano | Formato | SQNR | KL media len_2052 | Licencia |
-|---|---:|---|---:|---:|---|
-| `ngram_lm4_row128.bin` (esta repo) | 9,54 GiB | LM4_GLOBAL_ROW128 | 20,09 dB | 0,017085 | Apache-2.0 |
-| `ngram_int8_row128.bin` (referencia) | 19,37 GiB | INT8 row128 | No disponible | 0,074034 | Apache-2.0 |
-| INT4-Had128 | 9,83 GiB | INT4 con Hadamard | 18,6 dB | No disponible | No disponible |
-
-No se dispone de información sobre otros artefactos PLE comparables de otros autores.
+| Aspecto | `Qwen4-35B-A3B-PLE-Table` (este repo) | `ngram_int8_row128.bin` (INT8, incluida en XeBit) | `SergiioB/Qwen4-35B-A3B-PLE` (repositorio unificado) |
+|---|---|---|---|
+| Tipo de artefacto | Tabla PLE N-gram cuantizada | Tabla PLE N-gram de referencia | Repositorio que agrupa ambas tablas |
+| Tamano | 9,54 GiB | 19,37 GiB | 9,54 GiB (LM4) + 19,37 GiB (INT8) |
+| Cuantizacion | Lloyd-Max 4-bit global, 16 centroides | INT8 | Ambas |
+| SQNR de reconstruccion | 20,09 dB | No disponible | No disponible |
+| Paridad KL `len_64` | 0,000524 | 0,000540 | No disponible |
+| Paridad KL `len_2052` | 0,017085 | 0,074034 | No disponible |
+| Compatibilidad | XeBit4, XeBit3.6m, XeBit3 | XeBit4, XeBit3.6m, XeBit3 | Cuatro niveles `xe-serve v0.5.0` (XeBit4.3, 4.9, 6.1, 8.6) |
+| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 |
+| Estado | Reemplazado (superseded) | Incluido en repos XeBit | Activo (recomendado) |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo base Qwen4-35B-A3B y el runtime `SergiioB/xe-serve`; no puede cargarse con transformers, vLLM ni llama.cpp.
-- Dependencia de hardware: el runtime está orientado a Intel XPU (Xe2, Arc Pro B70); no se documenta soporte para NVIDIA, AMD u otras GPU.
-- Formato binario propietario (`LM4_GLOBAL_ROW128`) sin conversión documentada a otros formatos.
-- La fidelidad de la tabla decae con el contexto: la KL media pasa de 0,000524 en len_64 a 0,017085 en len_2052, aunque sigue siendo inferior a la de la tabla INT8 en ese contexto largo.
-- Sin datos publicados sobre sesgos, alucinación o comportamiento multilingüe del artefacto; estas propiedades dependen del modelo base y no se evalúan en la model card.
-- El repositorio no registra descargas ni likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
-- La licencia Apache-2.0 del artefacto no exime de verificar la licencia y condiciones del modelo base Qwen4-35B-A3B para uso comercial.
+- El repositorio está marcado como reemplazado: las nuevas descargas deberían usar `SergiioB/Qwen4-35B-A3B-PLE`, que unifica las dos tablas y soporta los cuatro niveles `xe-serve v0.5.0`.
+- No es un modelo autónomo: sin el modelo base Qwen4-35B-A3B y el runtime `xe-serve`, la tabla no produce salida de texto.
+- Dependencia fuerte de un runtime propietario y de una familia de GPUs concreta (Intel Xe2, Arc Pro B70); no se documenta compatibilidad con NVIDIA, AMD ni con servidores estándar como vLLM o llama.cpp.
+- La tabla está vinculada a un commit concreto del modelo base (`849378c8db0d4537b7c6731738147378729d8920`); cambios en el modelo base pueden invalidar la paridad medida.
+- Los datos de paridad KL y SQNR provienen de una única configuración de hardware (1x Intel Arc Pro B70) y un único commit de `xe-serve` (`303ee28`), por lo que no hay evidencia de generalización a otros entornos.
+- No se documentan idiomas soportados ni sesgos del modelo base en esta ficha; cualquier sesgo o riesgo de alucinación proviene de Qwen4-35B-A3B, no de la tabla.
+- La licencia Apache-2.0 permite uso comercial, pero el runtime `xe-serve` tiene su propia licencia y condiciones que deben verificarse por separado.
+- El repositorio tiene 0 descargas y 1 "like" en el momento de los datos; la madurez y el soporte de la comunidad son muy limitados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE-Table
-- Runtime xe-serve: https://github.com/SergiioB/xe-serve
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante XeBit4: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4
-- Variante XeBit3.6m: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3.6m
-- Variante XeBit3: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3
+- Repositorio en Hugging Face: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE-Table
+- Repositorio unificado recomendado: https://huggingface.co/SergiioB/Qwen4-35B-A3B-PLE
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Runtime xe-serve (GitHub): https://github.com/SergiioB/xe-serve
+- Cuantizacion XeBit4: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit4
+- Cuantizacion XeBit3.6m: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3.6m
+- Cuantizacion XeBit3: https://huggingface.co/SergiioB/Qwen4-35B-A3B-XeBit3

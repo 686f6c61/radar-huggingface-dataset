@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "manuelgscom/esanon-gemma-4-e2b",
+  "slug": "manuelgscom-esanon-gemma-4-e2b",
+  "author": "manuelgscom",
+  "url": "https://huggingface.co/manuelgscom/esanon-gemma-4-e2b",
+  "created_at": "2026-12-17T15:08:46.000Z",
+  "updated_at": "2026-12-17T15:30:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "es",
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "pii",
+    "pii-detection",
+    "privacy",
+    "anonymization",
+    "gdpr",
+    "spanish",
+    "ner",
+    "llama.cpp",
+    "text-generation",
+    "es",
+    "en",
+    "base_model:google/gemma-4-E2B-it",
+    "base_model:adapter:google/gemma-4-E2B-it",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4647450147,
+  "parameters_human": "4.65B",
+  "storage_bytes": 3534609509,
+  "storage_human": "3.5 GB",
+  "context_length": 131072,
+  "base_model": "google/gemma-4-E2B-it",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Personal data detection",
+      "dataset": "esanon-bench (part A, synthetic)",
+      "metric": "Strict F1, texts in Spanish, 18 types",
+      "value": 0.998
+    },
+    {
+      "task": "Personal data detection",
+      "dataset": "esanon-bench (part B, written by another LLM)",
+      "metric": "Strict F1, texts in Spanish, 18 types",
+      "value": 0.9949
+    },
+    {
+      "task": "Personal data detection",
+      "dataset": "esanon-bench (part C, MEDDOCAN)",
+      "metric": "Strict F1, texts in Spanish, 18 types",
+      "value": 0.9297
+    }
+  ],
+  "sources": []
+}

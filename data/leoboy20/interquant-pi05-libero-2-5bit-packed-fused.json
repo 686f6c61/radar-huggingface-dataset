@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "leoboy20/InterQuant-Pi05-LIBERO-2.5bit-Packed-Fused",
+  "slug": "leoboy20-interquant-pi05-libero-2-5bit-packed-fused",
+  "author": "leoboy20",
+  "url": "https://huggingface.co/leoboy20/InterQuant-Pi05-LIBERO-2.5bit-Packed-Fused",
+  "created_at": "2026-12-17T18:19:00.000Z",
+  "updated_at": "2026-12-17T18:33:25.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "interquant",
+    "pi05",
+    "vision-language-action",
+    "libero",
+    "quantized",
+    "packed-fused",
+    "sm89",
+    "robotics",
+    "en",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 789994189,
+  "parameters_human": "790.0M",
+  "storage_bytes": 1981462763,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

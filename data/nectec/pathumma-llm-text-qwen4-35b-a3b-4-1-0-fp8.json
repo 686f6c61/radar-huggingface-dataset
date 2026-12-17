@@ -5,7 +5,7 @@
   "author": "nectec",
   "url": "https://huggingface.co/nectec/Pathumma-llm-text-qwen4-35b-a3b-4.1.0-FP8",
   "created_at": "2026-12-16T16:07:41.000Z",
-  "updated_at": "2026-12-16T16:07:52.000Z",
+  "updated_at": "2026-12-16T16:18:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

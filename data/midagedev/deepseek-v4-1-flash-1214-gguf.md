@@ -1,89 +1,96 @@
 # midagedev/DeepSeek-V4.1-Flash-1214-GGUF
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-GGUF es una cuantización GGUF del checkpoint FP8 `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por el usuario `midagedev` y pensada para ejecutarse en una única estación de trabajo con GPU de consumo y gran cantidad de RAM. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 748.494.643.824 parámetros totales según los metadatos del Hub; la model card describe un diseño con expertos enrutados, expertos compartidos y tablas Engram, además de un proyector de visión multimodal separado.
 
-DeepSeek-V4.1-Flash-1214-GGUF es una cuantización no oficial en formato GGUF del checkpoint FP8 `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por el usuario midagedev mediante su herramienta `bloomery-quantize`. El modelo base es un DeepSeek de la familia V4.1 en variante "Flash", orientado presumiblemente a inferencia eficiente, aunque la model card no detalla arquitectura, número de parámetros ni longitud de contexto. La cuantización se realizó leyendo directamente la carpeta del checkpoint original, sin GGUF intermedio, y emplea una matriz de importancia heredada del modelo `DeepSeek-V4.1-Flash-1017-GGUF` por compartir nombres de tensores.
+La relevancia de esta publicación no está en el modelo en sí, sino en el método de cuantización: el autor introduce un esquema de "pirámide de sensibilidad" (`PyramidB-engram-Q8_0`) que mantiene intactas las capas tempranas en `Q3_K_M`, protege las capas 24-31 con `Q4_K` en `down_proj` y comprime solo las capas tardías menos sensibles a `IQ2_XXS`. El resultado reduce el tamaño no-Engram de 263 GB a 227 GB, lo que permite ejecutar el modelo con contexto nativo de 262.144 tokens en 256 GB de RAM sin page faults mayores.
 
-El artefacto es relevante porque propone un esquema de cuantización mixto con una tabla "Engram" (`per_layer_token_embd`) mantenida en Q8_0 y leída desde NVMe unas pocas filas por token, lo que permite mayor precisión en esa tabla a costa de espacio en disco pero con poco impacto en la latencia de decodificación. El paquete ocupa aproximadamente 471 GB (cifra por confirmar) y está pensado para una máquina con una GPU de 32 GB, 256 GB de RAM de sistema y una unidad NVMe.
-
-En el momento de redactar esta ficha, el autor indica explícitamente que la subida está en curso y que los archivos no están verificados: no hay comprobaciones de carga, ni métricas de calidad o velocidad medidas. La licencia declarada es MIT, heredada del modelo base, y se trata de una cuantización no oficial no avalada por DeepSeek.
+El repo ocupa 1083,9 GB e incluye variantes uniformes, el proyector de visión y una conversión compatible con llama.cpp. La licencia declarada es MIT y el motor de referencia es `bloomery`, un runtime en Rust + CUDA que reparte los expertos enrutados entre GPU y RAM del host.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash-1214; la model card no detalla arquitectura) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer Mixture of Experts (MoE) con expertos enrutados, expertos compartidos y tablas Engram; proyector de visión multimodal separado |
+| Parametros totales | 748.494.643.824 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q3_K_M (expertos enrutados y compartidos en Q3_K/Q4_K/Q5_K, `output` en Q6_K), tabla Engram `per_layer_token_embd` en Q8_0, `engram_kv` en Q8_0 |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 262.144 tokens (contexto nativo en la variante `PyramidB-engram-Q8_0`; también validado a 131K y 32K) |
+| Tipos de cuantizacion | `Q3_K_M` (uniforme), `IQ2_XXS` + `Q4_K` + `Q8_0` (pirámide de sensibilidad), `Q8_0` para tablas Engram, `BF16` para el proyector de visión, `r8` sidecar opcional |
+| Idiomas soportados | no disponible (la model card menciona evaluaciones en inglés y coreano) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (carpeta `Q3_K_M-engram-Q8_0/`, ~471 GB, por confirmar) |
+| Formato de pesos | GGUF (10 shards en las variantes principales; 9 shards en la conversión para llama.cpp) |
 
 ## Arquitectura y entrenamiento
+La model card describe un modelo Mixture of Experts con expertos enrutados y expertos compartidos, más unas tablas denominadas Engram que se leen desde NVMe unas pocas filas por token. El checkpoint original está almacenado en FP8 y esta publicación lo cuantiza directamente desde la carpeta del checkpoint con `bloomery-quantize`, sin pasar por un GGUF intermedio. La arquitectura exacta (número de capas, dimensión, número de expertos por capa) no se detalla en la información disponible; sí se indica que las capas `L00..23` representan el 60% de la red y que las capas `L24..39` son las de menor sensibilidad a la precisión.
 
-La model card no describe la arquitectura del modelo base ni sus datos de entrenamiento. Los únicos indicios técnicos son la referencia a "expertos enrutados y compartidos", lo que sugiere una arquitectura de mezcla de expertos (MoE), y la existencia de una tabla llamada "Engram" (`per_layer_token_embd`) junto con `engram_kv`, mecanismo cuyo funcionamiento no se explica en la información disponible. El checkpoint original está en FP8 y fue cuantizado con `bloomery-quantize` leyendo directamente la carpeta del checkpoint, sin paso intermedio por GGUF.
-
-La innovación destacable de esta publicación es el tratamiento diferenciado de la tabla Engram: se mantiene en Q8_0 mientras el resto de pesos usa cuantizaciones Q3_K/Q4_K/Q5_K, porque bloomery lee solo unas pocas filas por token desde NVMe, de modo que una tabla de mayor precisión cuesta espacio en disco pero apenas tiempo de decodificación. La matriz de importancia utilizada es la recogida para `DeepSeek-V4.1-Flash-1017-GGUF` (mismos nombres de tensores); el autor anuncia que publicará una matriz recogida específicamente para la revisión 1214. No hay información sobre número de tokens de entrenamiento, composición del dataset ni si el modelo base usó RLHF o DPO.
+La innovación técnica destacable es la cuantización diferenciada por capas guiada por perfilado con `nsys`: el autor observa que la espera de CPU hacia el host se concentra 2,8 veces más en las capas tardías, por lo que comprime con más agresividad esas capas mientras preserva la precisión de las tempranas. La matriz de importancia (imatrix) usada procede de `DeepSeek-V4.1-Flash-1017-GGUF`, con los mismos nombres de tensor. No se proporciona información sobre el dataset de entrenamiento, el número de tokens vistos, ni si hubo RLHF, DPO u otras etapas de alineamiento.
 
 ## Capacidades
-
-- Generación de texto: capacidad esperada por ser un modelo de lenguaje, aunque no se documenta en la model card.
-- Razonamiento, código y matemáticas: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas de Hugging Face aparece vacío).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Inferencia con descarga parcial de pesos desde NVMe mediante `bloomery-serve`, incluyendo lectura por filas de la tabla Engram en Q8_0.
+- Generación de texto conversacional en modo multi-turno.
+- Razonamiento y código: la model card reporta un 97,6% en HumanEval-164 y 6/6 en una prueba de Three.js.
+- Capacidades multimodales: incluye un proyector de visión (`mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf`, 0,97 GB) para entradas de imagen.
+- Contexto largo nativo de 262.144 tokens, con decodificación sostenida por encima de 100 tok/s en la configuración recomendada.
+- Soporte de agentes y razonamiento multi-paso: no se detalla explícitamente en la información disponible.
+- Tool calling / function calling: no se detalla explícitamente en la información disponible.
+- Capacidades multilingües: se mencionan evaluaciones de perplejidad en inglés y coreano, sin lista completa de idiomas.
+- Modo "thinking" o etiquetas think: no se menciona en la información disponible.
 
 ## Casos de uso
-
-- Despliegue en una máquina de 32 GB de VRAM con 256 GB de RAM y NVMe: el paquete está diseñado para este perfil de hardware, con `bloomery-serve --model ds41 --hf midagedev/DeepSeek-V4.1-Flash-1214-GGUF:Q3_K_M-engram-Q8_0` como comando de arranque, de modo que un equipo de gama alta de consumo o una estación de trabajo con una sola GPU puede servir el modelo.
-- Evaluación de cuantizaciones GGUF de modelos DeepSeek: útil para investigadores que comparan esquemas de cuantización mixta (Q3_K/Q4_K/Q5_K con tabla Engram en Q8_0) frente a cuantizaciones uniformes.
-- Experimentación con descarga de pesos desde NVMe: el diseño de lectura por filas de la tabla Engram permite estudiar el compromiso entre precisión de la tabla de embeddings y latencia de decodificación en inferencia con pesos fuera de VRAM.
-- Pruebas de integración con el ecosistema bloomery: el modelo sirve como caso de prueba para `bloomery-quantize` y `bloomery-serve`, incluyendo la verificación de carga de shards.
-- Investigación sobre modelos MoE de gran tamaño en hardware limitado: la combinación de expertos en Q3_K/Q4_K/Q5_K y una GPU de 32 GB apunta a escenarios de investigación académica con presupuesto de hardware restringido.
-- Replicación de la matriz de importancia: el autor usa la matriz de la revisión 1017 por compartir nombres de tensores, lo que permite estudiar el impacto de reutilizar matrices de importancia entre revisiones del mismo modelo.
+- Asistente de código con contexto de repositorio completo: con 262.144 tokens de ventana nativa, el modelo puede cargar varios ficheros fuente y documentación en un único prompt, manteniendo 96,87 tok/s en decodificación sobre 16K de código según las mediciones del autor.
+- Atención al cliente multi-turno de larga duración: la ventana de 262K permite conservar historiales extensos sin truncar, y la decodificación por encima de 100 tok/s en prosa mantiene latencias interactivas.
+- Análisis de documentos extensos con entrada de imagen: el proyector de visión permite adjuntar capturas o páginas escaneadas junto a texto largo, útil en revisión de contratos o extracción de información de informes.
+- Generación y refactorización de código en pipelines de CI/CD: los 97,6% en HumanEval-164 y la compatibilidad con `llama-server` permiten integrarlo como servicio HTTP en flujos automatizados de revisión de parches.
+- Investigación sobre cuantización de MoE: el repo incluye variantes uniformes (`Q3_K_M-engram-Q8_0`) y piramidales (`PyramidB-engram-Q8_0`) que permiten comparar el impacto de esquemas de cuantización diferenciada por capas sobre la misma arquitectura.
+- Despliegue en estación de trabajo única con GPU de consumo: el autor valida un servidor con 1× RTX 5090 (32 GB) + Threadripper PRO 5975WX + 256 GB RAM, un perfil de hardware asequible comparado con nodos multi-GPU de datacenter.
+- Evaluación de motores de inferencia alternativos: la conversión a `llama.cpp` (`llamacpp/`, 472 GB) permite comparar el rendimiento de `bloomery` frente a `llama-server` sobre los mismos pesos.
 
 ## Benchmarks y rendimiento
+Mediciones publicadas por el autor en 1× RTX 5090 (32 GB VRAM, driver 615.71.09) + AMD Threadripper PRO 5975WX (32 núcleos) + 256 GB RAM, una petición a la vez, sin sidecars `r8`:
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los números de calidad y velocidad se añadirán cuando se midan, y que hasta entonces los archivos deben tratarse como no verificados.
+| Contexto / carga | `Q3_K_M` (baseline) | `PyramidB-engram-Q8_0` | Aceleración | Page faults mayores |
+|---|---:|---:|---:|---:|
+| 16K prosa (`ctx=32K`) | 49,71 tok/s (p50 20,12 ms) | 100,39 tok/s (p50 9,96 ms) | 2,02× | 0 |
+| 16K código (`ctx=32K`) | no disponible | 96,87 tok/s (p50 10,32 ms) | no disponible | 0 |
+| 64K prosa (`ctx=131K`) | no disponible | 94,41 tok/s (p50 10,59 ms) | no disponible | 0 |
+| 64K código (`ctx=131K`) | 7 (dato truncado en la model card) | no disponible | no disponible | no disponible |
+
+Calidad reportada por el autor: 97,6% en HumanEval-164 y 6/6 en una prueba de Three.js para la variante `PyramidB-engram-Q8_0`. No se han publicado resultados comparativos con MMLU, GSM8K u otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; el autor indica que el objetivo es una GPU de 32 GB.
-- RAM de sistema: 256 GB recomendados para el conjunto `Q3_K_M-engram-Q8_0`.
-- Almacenamiento: unidad NVMe; el paquete ocupa aproximadamente 471 GB (por confirmar), y la tabla Engram se lee desde NVMe unas pocas filas por token.
-- GPU recomendadas: no disponible; el perfil objetivo es una GPU de 32 GB (por ejemplo, RTX 5090 o similar, sin que el autor lo especifique).
-- ¿Cabe en consumer GPU? Según el autor, sí en una GPU de 32 GB, siempre que se acompañe de 256 GB de RAM y NVMe. Está previsto un conjunto más pequeño para máquinas de 128 GB.
-- Opciones de despliegue: `bloomery-serve` (herramienta del autor); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; el autor afirma que la tabla Engram en Q8_0 cuesta poco tiempo de decodificación, pero no aporta cifras.
+- VRAM: el modelo está diseñado para ejecutarse con una GPU de 32 GB (RTX 5090) más 256 GB de RAM del host. Los expertos enrutados se reparten entre GPU y RAM; con `PyramidB-engram-Q8_0` caben 1.950 expertos en la GPU a 131K de contexto y 1.865 a 262K, frente a 1.485 en `Q3_K_M`.
+- RAM del host: 227,0 GB no-Engram para `PyramidB-engram-Q8_0` (frente a 263,0 GB en `Q3_K_M`), con +25,25 GB de margen para `residency=mid-p0-s1` a 262K de contexto. Con menos RAM, el servidor pagina desde NVMe los expertos menos usados.
+- Almacenamiento: repo completo de 1083,9 GB; la variante `PyramidB-engram-Q8_0` ocupa 435,9 GB en disco (227,0 GB no-Engram) y la uniforme `Q3_K_M-engram-Q8_0`, 471,9 GB (263,0 GB no-Engram). Se recomienda NVMe por la lectura de tablas Engram fila a fila por token.
+- GPU recomendadas: RTX 5090 (32 GB) es la configuración de referencia validada. No se han publicado mediciones para A100, H100 ni GPUs de menor VRAM.
+- Sistemas operativos y plataformas: Linux x86-64 con GPU NVIDIA (driver R580+), WSL2 y DGX Spark.
+- Motores de despliegue: `bloomery` (Rust + CUDA, con `bloomery-serve` y descarga automática desde Hugging Face) y `llama-server` mediante la carpeta `llamacpp/`. No se mencionan vLLM, TGI ni Ollama.
+- Throughput y latencia: 100,39 tok/s (p50 9,96 ms) en 16K prosa, 96,87 tok/s en 16K código, 94,41 tok/s en 64K prosa, todos con 0 page faults mayores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño | Contexto | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| midagedev/DeepSeek-V4.1-Flash-1214-GGUF | GGUF (Q3_K_M-engram-Q8_0) | ~471 GB (por confirmar) | no disponible | MIT | Subida en curso, no verificada |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | FP8 (checkpoint original) | no disponible | no disponible | MIT | Referencia oficial |
-| midagedev/DeepSeek-V4.1-Flash-1017-GGUF | GGUF | no disponible | no disponible | MIT | Cuantización previa del mismo autor; fuente de la matriz de importancia |
+| DeepSeek-V4.1-Flash-1214-GGUF (esta ficha) | 748,5 B totales | 262.144 | 97,6% HumanEval-164; ~100 tok/s en 1× RTX 5090 + 256 GB RAM | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214 (checkpoint original FP8) | 748,5 B totales | no disponible | no disponible | no disponible | Hugging Face (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) |
+| DeepSeek-V4.1-Flash-1017-GGUF | no disponible | no disponible | no disponible | no disponible | Hugging Face (fuente de la imatrix) |
+| `Q3_K_M-engram-Q8_0` (misma familia, variante uniforme) | 748,5 B totales | 262.144 (con 263 GB no-Engram) | 49,71 tok/s en 16K prosa | MIT | Hugging Face |
 
-No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparados en la información proporcionada, por lo que la comparativa se limita a formato, licencia y estado de publicación.
+No se dispone de datos de benchmarks ni de specs comparativas para modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Archivos no verificados: el autor advierte de que la subida está en curso y que los shards se publican según los escribe el cuantizador; no hay comprobación de carga ni métricas de calidad o velocidad.
-- Cuantización no oficial: no está hecha ni avalada por DeepSeek; los resultados pueden diferir de los del checkpoint FP8 original.
-- Matriz de importancia heredada: procede de `DeepSeek-V4.1-Flash-1017-GGUF` por compartir nombres de tensores, no de la revisión 1214; el autor anuncia una matriz específica más adelante.
-- Tamaño de descarga muy elevado (~471 GB, por confirmar) y dependencia de NVMe para la tabla Engram, lo que limita el despliegue a equipos con almacenamiento rápido y abundante.
-- Requisitos de hardware altos: 256 GB de RAM de sistema además de la GPU de 32 GB; no hay todavía un conjunto para máquinas de 128 GB.
-- Sin datos de benchmarks, idiomas soportados, contexto ni arquitectura detallada en la model card.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
-- Licencia MIT heredada del modelo base; el autor no impone restricciones adicionales conocidas, pero conviene revisar el archivo `LICENSE` del repositorio.
+- Sesgos conocidos: no se documentan en la model card; el modelo base es de DeepSeek y no se detalla su composición de datos ni su alineamiento.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni tasas de alucinación.
+- Limitaciones de idioma: solo se mencionan evaluaciones en inglés y coreano; no hay lista completa de idiomas soportados ni evaluaciones en castellano.
+- Restricciones de licencia: la licencia MIT de esta cuantización no necesariamente cubre los derechos del modelo base; conviene revisar la licencia de `deepseek-ai/DeepSeek-V4.1-Flash-1214` antes de uso comercial.
+- Dependencia de hardware: el diseño asume 256 GB de RAM y NVMe; con menos RAM el servidor pagina expertos desde disco, con impacto en latencia no cuantificado en la información disponible.
+- Dependencia de motor: la variante `PyramidB-engram-Q8_0` está optimizada para `bloomery` 0.4.8+ con autotuning de `BLOOMERY_NL_WEIGHTS` y `BLOOMERY_ROUTE_RESIDENT_BONUS`; el comportamiento en otros motores no está documentado.
+- Contexto nativo de 262K: la model card indica que la variante uniforme `Q3_K_M` desborda 256 GB de RAM a `--ctx 262144`, por lo que el contexto completo solo está validado en la variante piramidal.
+- Datos de benchmarks incompletos: la tabla de rendimiento publicada está truncada en la fila de 64K código (`Q3_K_M`), y no hay comparativas con MMLU, GSM8K ni otros benchmarks estándar.
+- Proyector de visión: la model card indica que el `mmproj` es una conversión de llama.cpp mainline con dos claves de tamaño añadidas y el patch embedding en BF16; `bloomery` 0.4.7+ también carga el fichero mainline sin modificar.
+- Reputación del autor: el repo tiene 0 likes y 3.244 descargas; no hay validación independiente de las mediciones publicadas.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/midagedev/DeepSeek-V4.1-Flash-1214-GGUF
+- Hugging Face: https://huggingface.co/midagedev/DeepSeek-V4.1-Flash-1214-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Herramienta de cuantización bloomery: https://github.com/midagedev/bloomery
-- Cuantización previa del mismo autor (fuente de la matriz de importancia): https://huggingface.co/midagedev/DeepSeek-V4.1-Flash-1017-GGUF
+- Repositorio del motor bloomery: https://github.com/midagedev/bloomery
+- Releases de bloomery: https://github.com/midagedev/bloomery/releases
+- Script de instalación: https://raw.githubusercontent.com/midagedev/bloomery/main/tools/release/install.sh

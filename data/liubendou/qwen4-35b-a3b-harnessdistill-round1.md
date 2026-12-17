@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-HarnessDistill-Round1 es un adaptador LoRA en formato GGUF de 95,7 MB publicado por el usuario liubendou sobre el modelo base SC117/Qwen4-35B-A3B-abliterated-UD-GGUF. No es un modelo completo, sino un adaptador de bajo rango (r=32, alpha=64) con 440 tensores en F16 que se aplica en caliente sobre el GGUF cuantizado del modelo base mediante llama-server. Su objetivo es transferir a los pesos del adaptador el comportamiento de resolución de bugs de agentes de codigo multi-paso (Claude Code, Codex, Pi, OpenCode, DeepSeek Harness) en ingles, chino y japones, de modo que el modelo base rinda mejor como agente de codigo sin andamiaje externo.
+Qwen4-35B-A3B-HarnessDistill-Round1 es un adaptador LoRA en formato GGUF (95,7 MB, 440 tensores en F16, rango 32 y alpha 64) publicado por el usuario liubendou sobre el modelo base SC117/Qwen4-35B-A3B-abliterated-UD-GGUF. No es un modelo completo, sino un adaptador "hot-swappable" para llama.cpp que destila trayectorias de resolución de bugs de SWE-bench Verified en un Qwen4 de arquitectura MoE con 35B parámetros totales y 3B activos, con soporte de Gated DeltaNet.
 
-El adaptador se entrena con la herramienta HarnessDistill sobre 75 trayectorias trilingues verificadas por ejecucion extraidas de SWE-bench Verified, con un coste declarado de 1,90 USD y 37,5 minutos en una RTX PRO 6000D. La relevancia actual es que demuestra un flujo de destilacion de bajo coste y un adaptador intercambiable en caliente que mejora la tasa de exito en SWE-bench Verified sin reentrenar el modelo base. La arquitectura del modelo subyacente es la de Qwen4, con capas Gated DeltaNet y mezcla de expertos (MoE) de 256 expertos, segun la model card del adaptador.
+El adaptador se entrenó con el método HarnessDistill sobre 75 trayectorias trilingües (en, zh, ja) verificadas por ejecución, con un coste declarado de 1,90 USD y 37,5 minutos en una RTX PRO 6000D. Su objetivo es transferir las capacidades de razonamiento de agentes de código (Claude Code, Codex, Pi, OpenCode, DeepSeek Harness) directamente a los pesos del adaptador, de modo que el modelo base mejore en tareas de coding-agent sin necesidad de un scaffold externo.
+
+Es relevante porque demuestra un flujo de auto-mejora recursiva de bajo coste sobre modelos abiertos: el adaptador se puede activar y desactivar en caliente mediante la API `/lora-adapters` de `llama-server`, lo que permite comparar el rendimiento con y sin adaptador en el mismo servidor. El autor publica además una versión posterior (Round 2) con mejores resultados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r=32, alpha=64) sobre Qwen4-35B-A3B (Gated DeltaNet + MoE) |
-| Parametros totales | 38,34 millones entrenables (0,19 % del modelo base); el modelo base se identifica como 35B-A3B |
-| Parametros activos | No disponible (el modelo base es MoE con 256 expertos, pero no se detalla el numero de activos) |
-| Longitud de contexto | 65 536 tokens en el ejemplo de llama-server; entrenamiento con 40K de contexto completo (97,3 % sin truncar) |
-| Tipos de cuantizacion | Adaptador en GGUF F16 (440 tensores); el modelo base requiere cuantizaciones qwen4exp compatibles, como UD-IQ4_XS |
-| Idiomas soportados | Ingles (en), chino (zh) y japones (ja); la model card menciona tambien ruso (ru) en la transferencia cruzada |
+| Arquitectura | Adaptador LoRA sobre transformer MoE con Gated DeltaNet (modelo base Qwen4-35B-A3B) |
+| Parametros totales | 35B en el modelo base (el adaptador tiene 38,34M parámetros entrenables, 0,19%) |
+| Parametros activos | 3B (modelo base MoE) |
+| Longitud de contexto | 40K durante entrenamiento (97,3% sin truncar); `llama-server` de ejemplo con `-c 65536` |
+| Tipos de cuantizacion | Adaptador en F16 (GGUF); modelo base en UD-IQ4_XS y cuantizaciones `qwen4exp` compatibles |
+| Idiomas soportados | en, zh, ja (entrenamiento trilingüe; se menciona también ru en la descripción) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (adaptador LoRA); modelo base en GGUF cuantizado |
+| Formato de pesos | GGUF (adaptador LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base Qwen4-35B-A3B con arquitectura Gated DeltaNet y mezcla de expertos de 256 expertos, segun la informacion de la model card. El LoRA entrena 38,34 millones de parametros (0,19 % del total) repartidos en 250 modulos de atencion y Gated DeltaNet (q_proj, k_proj, v_proj, o_proj, in_proj_qkv, in_proj_z, out_proj) y en capas de experto compartido (shared_expert.{gate,up,down}_proj). Quedan congelados la tabla Engram de 20B, la torre de vision y el router MoE de 256 expertos. El adaptador incluye una fusion exacta en bloque diagonal de blk.{L}.attn_qkv_gate.weight (in_proj_qkv + in_proj_z) para compensar el escalado alpha/(2r) en llama.cpp.
+El adaptador se aplica sobre un modelo base Qwen4-35B-A3B de arquitectura Mixture-of-Experts con 35B parámetros totales, 3B activos y capas de atención Gated DeltaNet. El LoRA tiene rango 32 y alpha 64, con 440 tensores F16, e incluye una fusión exacta en bloque diagonal del tensor `blk.{L}.attn_qkv_gate.weight` (combinando `in_proj_qkv` e `in_proj_z`) para compensar el escalado `alpha / (2r)` en llama.cpp. Los módulos entrenables son 38,34M parámetros repartidos entre atención, Gated DeltaNet (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj_qkv`, `in_proj_z`, `out_proj`) y expertos compartidos (`shared_expert.{gate,up,down}_proj`); la tabla Engram de 20B, la torre de visión y el router MoE de 256 expertos quedan congelados.
 
-El entrenamiento usa 75 trayectorias trilingues verificadas por ejecucion (25 en, 25 zh, 25 ja) sobre 25 bugs unicos de SWE-bench Verified, con 6,32 MB de JSONL, sin fugas de pistas privilegiadas tras sanitizacion con regex y LLM, mezcladas con trayectorias ancla de nivel L1. Se emplea Unsloth con gguf_packed=True sobre los pesos cuantizados exactos del base (20,6 GB de VRAM pico durante la carga), secuencias de 40K de contexto completo (97,3 % sin truncar) y el enmascarado nativo de Qwen4 (return_assistant_tokens_mask=True, preserve_thinking=True), con un 37,3 % de tokens supervisados del asistente y un 62,7 % de tokens de sistema, usuario y herramienta enmascarados a -100. El esquema es lr=5e-5 con decaimiento coseno, warmup_steps=3, batch efectivo de 8, 3 epocas (30 pasos) y una perdida final de 0,2815. El coste declarado es de 1,90 USD (13,75 CNY) en 37,5 minutos con una RTX PRO 6000D de 84 GB.
+El entrenamiento se realizó con Unsloth (`gguf_packed=True`) sobre los pesos cuantizados exactos del base, con 20,6 GB de VRAM pico durante la carga, secuencia completa de 40K y máscara nativa de Qwen4 (`return_assistant_tokens_mask=True`, `preserve_thinking=True`), supervisando el 37,3% de los tokens (los tokens de sistema, usuario y herramientas se enmascaran a -100). El dataset son 75 trayectorias trilingües verificadas por ejecución (25 en, 25 zh, 25 ja) sobre 25 bugs únicos de SWE-bench Verified, de 6,32 MB en JSONL, sin fugas de pistas privilegiadas tras saneamiento con regex y LLM, mezcladas con trayectorias ancla L1. El autor indica que el entrenamiento costó 1,90 USD en 37,5 minutos sobre una RTX PRO 6000D.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de codigo orientado a agentes de programacion.
-- Resolucion de bugs en repositorios Python mediante trayectorias multi-paso (estilo SWE-bench).
-- Soporte de tool calling y function calling heredado del modelo base Qwen4.
-- Razonamiento multi-paso y uso de andamiaje de agente (Claude Code, Codex, Pi, OpenCode, DeepSeek Harness) destilado en los pesos del adaptador.
-- Capacidades multilingues en ingles, chino y japones, con transferencia cruzada mencionada hacia ruso.
-- Intercambio en caliente del adaptador en llama-server con escala ajustable entre 0,0 y 1,0 para comparar contra el modelo base sin reiniciar.
-- Modo de razonamiento activable mediante --reasoning on en llama-server.
+- Generación de texto y razonamiento orientado a resolución de bugs de software.
+- Agente de código autónomo en modo `direct_react` sin harness externo (bucle de razonamiento y edición de ficheros).
+- Soporte de tool calling a través del protocolo de `llama-server` con `--jinja`.
+- Razonamiento multi-paso con modo de razonamiento activado (`--reasoning on`).
+- Capacidades multilingües en inglés, chino y japonés para tareas de código; la descripción menciona también ruso.
+- Transferencia de capacidades de harness multi-agente (Claude Code, Codex, Pi, OpenCode, DeepSeek Harness) a los pesos del adaptador.
+- Activación y desactivación en caliente del adaptador vía `/lora-adapters` para A/B testing sin reiniciar el servidor.
+- No dispone de visión en el adaptador (la torre de visión del base está congelada).
 
 ## Casos de uso
 
-- Resolucion automatica de bugs en Python en entornos de integracion continua: el adaptador mejora la tasa de exito en SWE-bench Verified del 27,5 % al 40,0 % en la suite bilingue de 20 bugs, por lo que es adecuado para pipelines que abren pull requests de correccion sobre repositorios pytest o sympy sin andamiaje externo.
-- Agente de codigo en llama-server con contexto largo: con 65 536 tokens de ventana y el adaptador cargado, el modelo puede mantener conversaciones multi-turno sobre repositorios completos y ejecutar herramientas de edicion y test dentro de un mismo proceso.
-- Atencion y soporte tecnico en chino e ingles: la mejora en chino es de 20 puntos porcentuales (del 20 % al 40 %), lo que hace al adaptador util para equipos que gestionan incidencias tecnicas en ambos idiomas.
-- Evaluacion A/B de adaptadores en produccion: el soporte de --lora-init-without-apply y del endpoint /lora-adapters permite activar o desactivar el adaptador con scale=0.0 o 1.0 sin reiniciar el servidor, util para comparar versiones de modelos o adaptadores en un mismo despliegue.
-- Destilacion de andamiajes de agente hacia pesos compactos: el flujo HarnessDistill permite reproducir el entrenamiento con 75 trayectorias verificadas y un coste inferior a 2 USD, util para equipos que quieren destilar su propio harness sobre Qwen4.
-- Investigacion en correccion de bugs multilingue: las trayectorias en en, zh y ja permiten estudiar la brecha de rendimiento entre idiomas y el efecto de la transferencia cruzada descrita en la model card.
-- Despliegue en infraestructura con llama.cpp: al ser un adaptador GGUF de 95,7 MB, se puede distribuir junto al modelo base cuantizado en entornos con GPU de consumo o servidores modestos.
+- Resolución automática de bugs en repositorios Python: el adaptador mejora la tasa de éxito en SWE-bench Verified de 27,5% a 40,0% en modo bilingüe sin harness externo, por lo que sirve para pipelines de parcheo automático sobre `pytest` o `sympy`.
+- Agente de código integrado en `llama-server`: con `--jinja` y `--reasoning on`, el modelo puede ejecutar bucles de razonamiento y edición de ficheros dentro de un entorno de CI/CD sin depender de un scaffold como Claude Code.
+- A/B testing de adaptadores en producción: mediante `--lora-init-without-apply` y POST a `/lora-adapters`, se puede alternar entre el base (scale=0.0) y el adaptador (scale=1.0) para comparar rendimiento en el mismo servidor.
+- Atención de bugs en código chino o japonés: el adaptador eleva la tasa en chino de 20,0% a 40,0% y cierra la brecha de 15 puntos entre inglés y chino, útil para equipos con repositorios o documentación en esos idiomas.
+- Evaluación de auto-mejora recursiva: sirve como caso de estudio reproducible de destilación de trayectorias de agente en adaptadores LoRA de bajo coste (1,90 USD), útil para investigación en métodos de auto-mejora.
+- Despliegue en hardware de consumo: al ser un adaptador de 95,7 MB sobre un base cuantizado UD-IQ4_XS, se puede cargar en GPUs de consumo con `llama.cpp` para tareas de coding-agent locales.
+- Generación de parches en sandboxes herméticos: el autor lo evalúa en sandboxes `git archive` sin historial futuro, un escenario replicable para validación de parches antes de merge.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en SWE-bench Verified con direct_react sin andamiaje externo, en sandboxes hermeticos git archive, sobre una suite retenida de 20 bugs (40 ensayos emparejados en en y zh, 5 repositorios Python):
+Evaluación held-out sobre SWE-bench Verified (20 bugs, 40 ensayos emparejados en+zh, 5 repositorios Python, modo `direct_react` sin harness externo):
 
 | Metrica | Base (scale=0.0) | Round-1 Epoch 3 (scale=1.0) | Delta |
 |---|---|---|---|
-| Tasa de exito bilingue (en+zh) | 11/40 (27,5 %) | 16/40 (40,0 %) | +12,5 pp (1,45x) |
-| Tasa de exito en chino (zh) | 4/20 (20,0 %) | 8/20 (40,0 %) | +20,0 pp (2,00x, 0 regresiones, p=0,0625) |
-| Tasa de exito en ingles (en) | 7/20 (35,0 %) | 8/20 (40,0 %) | +5,0 pp (cierra brecha EN-ZH de 15 pp) |
-| Bugs unicos resueltos | 8/20 (40,0 %) | 10/20 (50,0 %) | +10,0 pp |
-| McNemar emparejado (1 cola / 2 colas) | — | b=7 victorias, c=2 regresiones | p=0,08984 / 0,17969 |
+| Tasa bilingüe (en+zh) | 11/40 (27,5%) | 16/40 (40,0%) | +12,5 pp (1,45×) |
+| Tasa en chino (zh) | 4/20 (20,0%) | 8/20 (40,0%) | +20,0 pp (2,00×, 0 regresiones, p=0,0625) |
+| Tasa en inglés (en) | 7/20 (35,0%) | 8/20 (40,0%) | +5,0 pp |
+| Bugs únicos resueltos | 8/20 (40,0%) | 10/20 (50,0%) | +10,0 pp |
+| McNemar emparejado (1 cola / 2 colas) | — | b=7 aciertos, c=2 regresiones | p=0,08984 / 0,17969 |
 
-Desglose por division y repositorio:
+Desglose por split y repositorio:
 
-| Division / Repositorio | Base (scale=0.0) | Round-1 Epoch 3 (scale=1.0) | Notas |
+| Split / Repo | Base (scale=0.0) | Round-1 Epoch 3 (scale=1.0) | Notas |
 |---|---|---|---|
-| Division inicial de 7 bugs (14 ensayos) | 3/14 (21,4 %) | 7/14 (50,0 %) | zh: 1/7 a 4/7; en: 2/7 a 3/7 (5 victorias, 1 regresion) |
-| Replicacion independiente de 13 bugs (26 ensayos) | 8/26 (30,8 %) | 9/26 (34,6 %) | zh: 3/13 a 4/13; en: 5/13 a 5/13 (2 victorias, 1 regresion) |
-| pytest-dev/pytest (8 ensayos) | 2/8 (25,0 %) | 6/8 (75,0 %) | 3,00x (24/75 trayectorias de entrenamiento) |
-| sympy/sympy (22 ensayos) | 9/22 (40,9 %) | 10/22 (45,5 %) | +1 ensayo neto (24/75 trayectorias de entrenamiento) |
-| sphinx-doc / pylint-dev / psf/requests (10 ensayos) | 0/10 (0,0 %) | 0/10 (0,0 %) | Poco representados en Round 1 (6-9 trayectorias cada uno) |
+| Split inicial de 7 bugs (14 ensayos) | 3/14 (21,4%) | 7/14 (50,0%) | zh: 1/7→4/7; en: 2/7→3/7 (5 aciertos / 1 regresión) |
+| Replicación independiente de 13 bugs (26 ensayos) | 8/26 (30,8%) | 9/26 (34,6%) | zh: 3/13→4/13; en: 5/13→5/13 (2 aciertos / 1 regresión) |
+| pytest-dev/pytest (8 ensayos) | 2/8 (25,0%) | 6/8 (75,0%) | 3,00× (24/75 trayectorias de entrenamiento) |
+| sympy/sympy (22 ensayos) | 9/22 (40,9%) | 10/22 (45,5%) | +1 ensayo neto (24/75 trayectorias) |
+| sphinx-doc / pylint-dev / psf/requests (10 ensayos) | 0/10 (0,0%) | 0/10 (0,0%) | Poco representados en Round 1 (6-9 trayectorias cada uno) |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor declara además que la versión Round 2 obtiene 17/40 (42,5%) en bilingüe, 9/20 (45,0%) en chino con 5W/0L (p=0,03125) y desbloquea 4/5 repositorios, incluidos `psf/requests` y `sphinx-doc`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa para el adaptador; el entrenamiento consumio 20,6 GB de VRAM pico durante la carga de los pesos cuantizados del base. El modelo base es de 35B-A3B en cuantizacion UD-IQ4_XS, por lo que se requiere una GPU con al menos la VRAM necesaria para cargar ese GGUF cuantizado.
-- GPU recomendadas: NVIDIA RTX PRO 6000D (84 GB) fue la utilizada para entrenar; para inferencia se recomienda una GPU con VRAM suficiente para el modelo base UD-IQ4_XS, como A100 40 GB, H100 80 GB o RTX 4090 24 GB segun cuantizacion.
-- Cabe en GPU de consumo: si, en principio, con cuantizacion UD-IQ4_XS en una RTX 4090 de 24 GB, siempre que la suma de pesos cuantizados y contexto quepa en VRAM; no se proporcionan cifras exactas.
-- Opciones de despliegue: llama.cpp (llama-server) version b13146 o superior con soporte qwen4exp Gated DeltaNet + MoE; el adaptador se carga con --lora y se puede activar o desactivar en caliente con --lora-init-without-apply y el endpoint /lora-adapters. No se mencionan otras opciones como vLLM, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- El adaptador ocupa 95,7 MB en disco y se carga como LoRA sobre el modelo base cuantizado UD-IQ4_XS (repositorio de ~20 GB, dos ficheros `-00001-of-00002.gguf`).
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende de la cuantización del base (UD-IQ4_XS) y de la longitud de contexto. El pico durante el entrenamiento fue de 20,6 GB.
+- GPU recomendadas: el autor entrenó en 1× RTX PRO 6000D; para inferencia con el base en IQ4_XS se requiere una GPU con VRAM suficiente para el modelo cuantizado completo, dato no especificado.
+- Opciones de despliegue: `llama-server` de llama.cpp (versión b13146 o superior, con soporte `qwen4exp` Gated DeltaNet + MoE), con `--lora` para aplicar el adaptador o `--lora-init-without-apply` para activación dinámica vía `/lora-adapters`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SWE-bench Verified | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-HarnessDistill-Round1 (adaptador) | 38,34 M entrenables sobre base 35B-A3B | 65 536 tokens | 40,0 % bilingue en suite retenida de 20 bugs | MIT | Hugging Face (liubendou) |
-| Qwen4-35B-A3B base (sin adaptador) | 35B-A3B | 65 536 tokens | 27,5 % bilingue en la misma suite | No disponible | No disponible |
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF (base de referencia) | 35B-A3B | No disponible | No disponible | No disponible | Hugging Face (SC117) |
-
-No se dispone de datos de modelos comparables adicionales en la informacion proporcionada.
+No se han publicado comparativas con modelos alternativos en la información disponible. El único punto de comparación directo es el propio modelo base (`SC117/Qwen4-35B-A3B-abliterated-UD-GGUF`) sin adaptador, frente al cual el adaptador mejora la tasa bilingüe de 27,5% a 40,0% en SWE-bench Verified. Existe además una versión posterior del mismo autor (`liubendou/Qwen4-35B-A3B-HarnessDistill-Round2`) con resultados superiores (42,5% bilingüe, 45,0% en chino).
 
 ## Limitaciones y advertencias
 
-- Entrenado unicamente sobre trayectorias de correccion de bugs en repositorios Python (pytest, sympy, pylint, requests, sphinx, django); su rendimiento fuera de ese dominio no esta verificado.
-- En los repositorios sphinx-doc, pylint-dev y psf/requests no se observa mejora (0/10 tanto en base como con adaptador), lo que indica que el adaptador no generaliza a repositorios poco representados en el entrenamiento.
-- El resultado de McNemar no es estadisticamente significativo a 2 colas (p=0,17969), por lo que las mejoras deben interpretarse con cautela.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; el modelo base es una variante abliterated, lo que puede afectar a la fiabilidad de las respuestas.
-- Restricciones de licencia: MIT, permisiva para uso comercial, aunque el modelo base SC117 no tiene licencia declarada en la informacion disponible, por lo que conviene verificar sus terminos antes de uso comercial.
-- Dependencia de versiones concretas: requiere llama.cpp b13146 o superior con soporte qwen4exp y cuantizaciones compatibles del modelo base; el adaptador no es utilizable con otras arquitecturas ni con otros formatos de peso.
-- El adaptador esta disenado para el modelo base SC117/Qwen4-35B-A3B-abliterated-UD-GGUF; aplicarlo sobre otros pesos puede no funcionar correctamente.
-- No se han publicado evaluaciones de seguridad, sesgos ni rendimiento en tareas generales (razonamiento, matematicas, vision) en la informacion disponible.
+- El adaptador es específico del modelo base `SC117/Qwen4-35B-A3B-abliterated-UD-GGUF` en cuantizaciones UD-IQ4_XS y `qwen4exp` compatibles; no es portable a otros bases.
+- La evaluación held-out es pequeña (20 bugs, 40 ensayos) y el resultado principal no alcanza significación estadística en McNemar de dos colas (p=0,17969); en una cola, p=0,08984, tampoco por debajo de 0,05.
+- Tres repositorios (`sphinx-doc`, `pylint-dev`, `psf/requests`) no muestran mejora alguna (0/10) por estar poco representados en el conjunto de entrenamiento (6-9 trayectorias cada uno).
+- El modelo base es una versión "abliterated", lo que implica que se ha eliminado o reducido el rechazo del modelo a ciertos contenidos; debe revisarse el comportamiento en producción.
+- Riesgo de alucinación en generación de parches de código no verificado por ejecución; el autor evalúa en sandboxes herméticos con `git archive` sin historial futuro, pero no hay datos sobre tasas de falsos positivos en parches sintácticamente válidos pero incorrectos.
+- El adaptador no incluye visión ni audio (torre de visión congelada).
+- Licencia MIT en el adaptador, pero deben respetarse las condiciones del modelo base y de los datos de entrenamiento derivados de SWE-bench Verified.
+- El repositorio tiene 0 likes y 68 descargas, lo que indica una validación comunitaria muy limitada.
+- El autor recomienda el checkpoint `round1-epoch3.gguf` como predeterminado; los checkpoints epoch1 y epoch2 son ablaciones con menor regularización o entrenamiento temprano.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/liubendou/Qwen4-35B-A3B-HarnessDistill-Round1
-- Modelo base: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Modelo en Hugging Face: https://huggingface.co/liubendou/Qwen4-35B-A3B-HarnessDistill-Round1
+- Versión Round 2: https://huggingface.co/liubendou/Qwen4-35B-A3B-HarnessDistill-Round2
 - Repositorio HarnessDistill: https://github.com/liubendou/harness-distill
+- Modelo base: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF

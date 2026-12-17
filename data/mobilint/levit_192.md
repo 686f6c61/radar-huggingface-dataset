@@ -2,98 +2,90 @@
 
 ## Resumen
 
-LeViT_192 es una reproducción empaquetada del modelo de clasificación de imágenes LeViT-192, publicada por mobilint en Hugging Face bajo licencia Apache 2.0. No se trata de los pesos originales en safetensors, sino de una compilación al formato propietario MXQ (MXQv7) generada con qbcompiler 1.4.0 y destinada a ejecutarse con qbruntime 1.5.0 sobre el hardware y runtime de mobilint. El modelo original LeViT (Light Vision Transformer) es una arquitectura híbrida convolucional-transformer diseñada para inferencia de alta velocidad en clasificación de imágenes, y esta ficha describe la variante empaquetada por mobilint.
+LeViT_192 es una variante cuantizada del modelo de clasificación de imágenes LeViT-192 de la familia Vision Transformer (ViT) con arquitectura híbrida convolucional-atencion, publicada por Mobilint en formato MXQ v7 para su despliegue en aceleradores ARIES-RB. El modelo base procede de `timm/levit_192.fb_dist_in1k`, entrenado por Meta AI con destilación de un RegNetY-16GF y preentrenado en ImageNet-1k (1.000 clases).
 
-El repositorio contiene únicamente el artefacto compilado (16.994.397 bytes, aproximadamente 17 MB), lo que sugiere un modelo de tamaño contenido orientado a despliegue eficiente. La model card reporta una evaluación sobre ImageNet con 50.000 muestras, obteniendo un top-1 de 0,79558 y un top-5 de 0,94628 en modo de inferencia asíncrono con qbruntime 1.5.0. La retención de precisión top-1 respecto al modelo de referencia es del 99,61 %, lo que indica una pérdida mínima por la cuantización implícita en el proceso de compilación.
+El repositorio no contiene los pesos originales en safetensors ni GGUF, sino un artefacto MXQ de 15.133.289 bytes (aproximadamente 15 MB) validado mediante un release check de la versión 1.5.1 del toolchain de Mobilint. Sobre el conjunto de validación completo de ImageNet (50.000 muestras) alcanza un top-1 accuracy de 0,79688, con una retención del 99,78 % respecto al modelo de referencia.
 
-La relevancia de esta publicación es acotada pero específica: sirve como artefacto reproducible y verificable (con SHA-256 publicado) para quienes despliegan clasificación de imágenes en la pila de mobilint, no como sustituto de los pesos originales de LeViT para uso general en PyTorch o en otros runtimes. El modelo soporta los modos de núcleo `single`, `multi`, `global4` y `global8`, y solo se midió el modo de núcleo evaluado.
+Es relevante porque muestra el flujo de cuantización y empaquetado de Mobilint para modelos de visión en sus NPU ARIES-RB, con modos de ejecución `single`, `multi`, `global4` y `global8`, y porque permite evaluar la pérdida de precisión introducida por la cuantización en un modelo compacto de ~19 M de parámetros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LeViT (Light Vision Transformer), variante 192; empaquetado MXQ |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagenes) |
-| Tipos de cuantizacion | no disponible (formato compilado MXQv7; cuantizacion implicita en qbcompiler) |
-| Idiomas soportados | no disponible (tarea de vision, sin salida de texto) |
+| Arquitectura | Vision Transformer híbrido convolucional-atencion (LeViT) |
+| Parametros totales | Aproximadamente 19 M (modelo base LeViT-192; no se detalla el recuento tras cuantización) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de clasificación de imágenes; entrada de 224x224 píxeles en el modelo base) |
+| Tipos de cuantizacion | MXQ v7 (formato propietario de Mobilint); no se especifica el esquema numérico interno |
+| Idiomas soportados | No aplica (clasificación de imágenes) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MXQ (MXQv7), compilado con qbcompiler 1.4.0 |
-| Variante | c0923-base |
-| Tamano del artefacto | 16.994.397 bytes (~17 MB) |
-| SHA-256 | 99dd5e8a6c8cce99c06fe223125486c50bd23447ef4331e854bb8257f9911024 |
-| Runtime de evaluacion | qbruntime 1.5.0, modo async |
-| Modos de nucleo soportados | single, multi, global4, global8 |
+| Formato de pesos | MXQ v7 (artefacto `aries-rb/`), 15.133.289 bytes, SHA-256 `127d1b44c7b66661b2c3264fde8406f41f9439de1c52ae48c5debc579b7b5897` |
 
 ## Arquitectura y entrenamiento
 
-LeViT es una arquitectura de vision transformer ligera que combina etapas convolucionales para la extraccion inicial de caracteristicas con bloques de atencion tipo transformer, con el objetivo de maximizar la velocidad de inferencia manteniendo una precision competitiva en clasificacion de imagenes. La variante 192 hace referencia a la configuracion de dimensiones del modelo dentro de la familia LeViT. Esta ficha no dispone de informacion sobre el numero exacto de parametros, la composicion del dataset de entrenamiento original ni si se aplicaron tecnicas de destilacion o ajuste fino, ya que la model card solo documenta el proceso de compilacion y evaluacion.
+LeViT (Light Vision Transformer) combina capas convolucionales para reducir la resolución espacial al inicio de la red con bloques de atención multi-cabeza con pocas cabezas y dimensión reducida, lo que permite un coste computacional mucho menor que un ViT estándar manteniendo buena precisión. LeViT-192 corresponde a la variante intermedia de la familia (192 canales en las etapas de atención) y se entrenó mediante destilación de conocimiento desde un RegNetY-16GF en ImageNet-1k, con data augmentation y regularización propias del recetario de `timm`.
 
-El artefacto publicado no incluye el entrenamiento original: se trata de una reproduccion compilada desde el directorio de arXiv del proyecto mobilint (`mblt-model-arxiv`) mediante qbcompiler 1.4.0 en la imagen `mobilint/qbcompiler:1.4-cuda12.8.1-ubuntu22.04`, con el esquema de inferencia `all`. La innovacion tecnica destacable es el propio pipeline de compilacion y cuantizacion a MXQv7, que permite ejecutar el modelo con qbruntime en modos de nucleo `single`, `multi`, `global4` y `global8`, y que conserva el 99,61 % de la precision top-1 del modelo de referencia.
+La versión publicada por Mobilint es el resultado de compilar y cuantizar ese modelo base al formato MXQ v7 para el runtime `mobilint` sobre el acelerador ARIES-RB. El release check 1.5.1 (run `20261205T091500Z-b01dc26d`, toolchain `2ce0bc8a4676`) evalúa el artefacto en el conjunto de validación completo de ImageNet y reporta una retención del 99,78 % en top-1 accuracy, es decir, una degradación inferior al 0,25 % respecto al modelo flotante de referencia. El artefacto admite cuatro modos de compilación: `single`, `multi`, `global4` y `global8`.
 
 ## Capacidades
 
-- Clasificacion de imagenes: prediccion de clase unica sobre imagenes de entrada, evaluada en ImageNet con 50.000 muestras.
-- Inferencia en modo asincrono (`async`) mediante qbruntime 1.5.0.
-- Soporte de multiples modos de nucleo: `single`, `multi`, `global4` y `global8`, seleccionables segun el despliegue.
-- Verificacion de integridad del artefacto mediante SHA-256 publicado.
-- No soporta generacion de texto, codigo, matematicas, tool calling, agentes, vision generativa, audio ni capacidades multilingues de texto: es un clasificador de imagenes puro.
-- No dispone de modo de razonamiento ni etiquetas think.
+- Clasificación de imágenes en las 1.000 clases de ImageNet-1k.
+- Inferencia optimizada en aceleradores ARIES-RB de Mobilint mediante el runtime `mobilint`.
+- Ejecución en cuatro modos de compilación (`single`, `multi`, `global4`, `global8`) que ajustan el esquema de paralelismo o agrupación de la inferencia.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No incluye modo de razonamiento ni visión generativa: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Clasificacion de imagenes en produccion sobre la pila de mobilint: el artefacto MXQ se carga directamente con qbruntime 1.5.0 y ejecuta inferencia asincrona, lo que permite integrarlo en servicios de vision ya desplegados en ese runtime sin conversion adicional.
-- Moderacion de contenido visual: clasificar imagenes entrantes en categorias predefinidas de ImageNet como paso previo a filtros o revision manual, aprovechando el top-5 de 0,94628 para recuperar candidatos.
-- Etiquetado automatico de catalogos de producto: usar la prediccion top-1 (0,79558) para asignar categorias gruesas a imagenes de inventario y reducir el trabajo manual de clasificacion.
-- Preprocesado en pipelines de vision por computador: emplear LeViT_192 como extractor o clasificador inicial de bajo coste (artefacto de ~17 MB) antes de modelos mas pesados, seleccionando los modos `global4` o `global8` para ajustar el compromiso precision/latencia.
-- Verificacion de integridad en despliegues regulados: comprobar el SHA-256 del archivo `.mxq` contra el valor publicado y contra `aries-rb/metadata.json` antes de cargar el modelo en entornos con requisitos de trazabilidad.
-- Reproducibilidad de evaluacion: replicar la medicion sobre ImageNet con las identidades de anotaciones y lista de muestras publicadas (`annotation_sha256` y `sample_list_sha256`) para auditar la retencion de precision del 99,61 %.
-- Investigacion sobre cuantizacion: comparar el comportamiento de los distintos modos de nucleo (`single`, `multi`, `global4`, `global8`) sobre el mismo artefacto para estudiar el impacto en precision y latencia.
+- Clasificación de imágenes en el borde (edge): el artefacto de ~15 MB cabe en memoria de un NPU ARIES-RB y permite etiquetar imágenes en tiempo real en dispositivos con recursos limitados.
+- Filtrado y organización automática de bibliotecas de imágenes: clasificar fotos en las 1.000 categorías de ImageNet para indexar, etiquetar o enrutar contenido en pipelines de gestión documental.
+- Preprocesado para sistemas de visión mayores: usar las predicciones top-k como señal auxiliar o etapa de filtrado previa a un modelo más pesado (detección, segmentación o VLM).
+- Validación de pipelines de cuantización: comparar el top-1 accuracy del artefacto MXQ (0,79688) frente al modelo `timm` de referencia para medir la pérdida introducida por la cuantización antes de desplegar otros modelos en la misma toolchain.
+- Benchmarking de hardware ARIES-RB: emplear el modelo como carga de trabajo estándar para medir latencia y throughput de los modos `single`, `multi`, `global4` y `global8` en el acelerador.
+- Control de calidad industrial: clasificación de piezas o productos en líneas de inspección donde las categorías coinciden con clases genéricas de ImageNet o se ha hecho fine-tuning sobre el modelo base.
+- Investigación en eficiencia de modelos de visión: servir como punto de comparación reproducible (hash de toolchain y de datos de evaluación documentados) en estudios sobre cuantización de ViT ligeros.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| ImageNet (50.000 muestras) | Top-1 accuracy | 0,79558 |
-| ImageNet (50.000 muestras) | Top-5 accuracy | 0,94628 |
-| ImageNet (50.000 muestras) | Retencion top-1 vs. referencia | 99,61435404302205 % |
+| Benchmark | Metrica | Valor | Notas |
+|---|---|---|---|
+| ImageNet-1k (val, 50.000 muestras) | Top-1 accuracy | 0,79688 | Release check 1.5.1, run `20261205T091500Z-b01dc26d` |
+| Retención frente al modelo base | Top-1 accuracy | 99,777 % | Respecto a `timm/levit_192.fb_dist_in1k` |
 
-Evaluacion realizada con qbruntime 1.5.0 en modo `async`, imagen `1.4-cpu-ubuntu22.04`, con auditoria de identidad verificada (`identity_audit: verified`). Solo se midio el modo de nucleo evaluado. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+No se han publicado en la información disponible resultados de latencia, throughput ni comparativas con otros modelos cuantizados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El artefacto ocupa ~17 MB, pero la model card no especifica requisitos de memoria del runtime.
-- GPU recomendadas: no disponible. La compilacion se realizo en una imagen con CUDA 12.8.1, lo que sugiere soporte de GPU NVIDIA, pero no se detallan modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: qbruntime 1.5.0 (unico runtime documentado). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Solo se documenta el modo de inferencia `async`.
-- Nota de compatibilidad: `mblt-model-zoo` version 2.12 o inferior debe fijar una revision anterior, ya que el directorio legacy `aries/` fue eliminado.
+- VRAM estimada: no disponible; el artefacto MXQ ocupa 15.133.289 bytes (~15 MB), por lo que la huella en memoria es muy reducida.
+- GPU recomendadas: no aplica; el formato MXQ v7 está pensado para el acelerador ARIES-RB de Mobilint y su runtime `mobilint`.
+- Compatibilidad con GPU de consumo: no disponible; no se documenta ejecución en CUDA, ROCm ni Metal.
+- Opciones de despliegue: runtime `mobilint` sobre ARIES-RB. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM y el formato MXQ no es estándar).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Top-1 ImageNet | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Top-1 ImageNet | Licencia | Formato |
 |---|---|---|---|---|---|
-| LeViT_192 (mobilint, MXQ) | no disponible | no aplica | 0,79558 | Apache 2.0 | Hugging Face (artefacto MXQ) |
-| LeViT original (Facebook Research) | no disponible en esta ficha | no aplica | no disponible | no disponible en esta ficha | no disponible en esta ficha |
-| Otros clasificadores de imagen | no disponible | no aplica | no disponible | no disponible | no disponible |
+| mobilint/LeViT_192 (MXQ) | ~19 M (base) | 224x224 | 0,79688 | Apache 2.0 | MXQ v7 |
+| timm/levit_192.fb_dist_in1k | ~19 M | 224x224 | No disponible en la ficha (referencia del 99,78 % de retención) | Apache 2.0 | safetensors / PyTorch |
+| Otras variantes LeViT (128, 256, 384) | 9 M – 39 M | 224x224 | No disponible en la información | Apache 2.0 | safetensors / PyTorch |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa rigurosa con alternativas de la misma categoria. Se recomienda consultar la publicacion original de LeViT para comparaciones con otros clasificadores.
+No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada, por lo que la comparativa cuantitativa se limita al artefacto MXQ.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene exclusivamente el artefacto compilado MXQv7; no incluye pesos en safetensors ni el modelo original, por lo que no es utilizable fuera de qbruntime 1.5.0.
-- Solo se evaluo un modo de nucleo; el rendimiento en `single`, `multi`, `global4` y `global8` de forma individual no esta documentado.
-- El modelo es un clasificador de imagenes: no genera texto, no soporta tool calling, agentes ni capacidades multilingues.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea (top-1 de 0,79558 implica aproximadamente un 20 % de error en ImageNet).
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre ImageNet, es previsible que herede los sesgos de ese dataset, pero no se aportan datos al respecto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el artefacto depende de qbcompiler y qbruntime de mobilint, cuyas condiciones de uso no se detallan en la model card.
-- Compatibilidad: `mblt-model-zoo` version 2.12 o inferior requiere fijar una revision anterior; el directorio legacy `aries/` fue eliminado.
-- `aries-rb/best_result.json` contiene valores de build legacy y se conserva solo para los valores por defecto de compilacion de `mblt-vision-python`; no debe usarse como referencia de rendimiento actual.
-- No se especifican requisitos de hardware, latencia ni throughput, lo que dificulta planificar un despliegue en produccion.
+- El artefacto está acoplado al runtime `mobilint` y al acelerador ARIES-RB; no es portable a otras pilas de inferencia sin reconversión.
+- Solo clasifica en las 1.000 clases de ImageNet-1k; no admite prompts, texto ni categorías arbitrarias sin fine-tuning.
+- La cuantización introduce una degradación mínima pero medible (retención del 99,78 % en top-1), que puede ampliarse en dominios fuera de ImageNet.
+- No se documentan sesgos específicos del modelo cuantizado; los sesgos del modelo base (derivados de ImageNet y de la destilación desde RegNetY-16GF) se heredan.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí de clasificaciones erróneas confiadas en imágenes fuera de distribución.
+- La licencia Apache 2.0 permite uso comercial, pero el formato MXQ y el runtime asociado pueden estar sujetos a condiciones adicionales de Mobilint no detalladas en la model card.
+- El repositorio tiene un tamaño declarado de 0,0 GB y 13 descargas, lo que sugiere que el artefacto puede no estar incluido en el snapshot o que la métrica de tamaño está redondeada; conviene verificar la descarga antes de integrarlo en producción.
+- No se especifican requisitos de versión del runtime `mobilint` ni del toolchain (`2ce0bc8a4676`) para reproducir los resultados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mobilint/LeViT_192
-- Directorio arXiv del proyecto (modelo): https://github.com/mobilint/mblt-model-arxiv/tree/main/models/image_classification/LeViT_192
-- Repositorio del proyecto: https://github.com/mobilint/mblt-model-arxiv
+- Modelo base en timm: https://huggingface.co/timm/levit_192.fb_dist_in1k
+- Repositorio de pytorch-image-models: https://github.com/huggingface/pytorch-image-models
+- Carpeta del modelo en mblt-model-arxiv: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/image_classification/LeViT_192

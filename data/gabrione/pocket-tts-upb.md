@@ -2,107 +2,104 @@
 
 ## Resumen
 
-UPB (Universal Phonetic Backbone) es un modelo de síntesis de voz (text-to-speech) de investigación desarrollado por el autor independiente gabrione. Se trata de un encoder de rasgos fonéticos de pequeño tamaño (0,89 M de parámetros, unos 3,6 MB) que sustituye la interfaz textual de un modelo TTS multilingüe basado en fonemas, manteniendo congelado el backbone acústico Mixed23 (gabrione/pocket-tts-phonemes-multilang, revisión v3-mixed23-n-14250). El encoder lee IPA como una secuencia de segmentos, describe cada segmento mediante rasgos articulatorios (punto de articulación, modo, sonoridad, altura, posterioridad, longitud) y escribe los embeddings que el backbone espera.
+UPB (Universal Phonetic Backbone) es un modelo de síntesis de voz (text-to-speech) en fase de vista previa de investigación, publicado por el usuario gabrione sobre la base del modelo Pocket TTS de Kyutai. Su propuesta técnica consiste en sustituir el frontend de texto convencional por un codificador de rasgos fonéticos: los segmentos en IPA se describen mediante rasgos articulatorios (lugar, modo, sonoridad, altura, posterioridad, longitud) y se contextualizan con una pequeña red convolucional y condicionamiento por idioma antes de escribirse en los embeddings que espera el backbone acústico. La hipótesis de investigación es si los fonemas pueden alcanzarse por composición de rasgos en lugar de un símbolo aprendido por fonema, de modo que el conocimiento fonético se aprenda una vez y se reutilice entre idiomas y voces sin adaptadores en tiempo de inferencia.
 
-La pregunta de investigación es si los fonemas pueden alcanzarse mediante composición de rasgos en lugar de un símbolo aprendido por fonema, de modo que el conocimiento fonético se aprenda una vez y se reutilice entre idiomas. El modelo cubre 23 idiomas, entre ellos español, italiano, francés, alemán, inglés, neerlandés, portugués, polaco, checo, ruso, turco, estonio, hindi, coreano y varias lenguas africanas como suajili, amárico, zulú, yoruba, hausa, luganda, kinyarwanda, xhosa y shona.
+El repositorio contiene dos líneas experimentales distintas que comparten la familia Pocket TTS y la idea del codificador de rasgos, pero sin genealogía de pesos entre ellas. La línea histórica (generación 0) son codificadores UPB sobre el backbone congelado Mixed23; la línea actual (UPB-native) son backbones completos entrenados desde la fundación inglesa de 24 capas de Kyutai Pocket TTS en siete idiomas (cs, en, hi, it, sw, xh, yo), con la variante A0 como vista previa recomendada y A1 como variante experimental de fronteras tipadas.
 
-Es relevante ahora porque demuestra empíricamente que un encoder de rasgos puede alcanzar fonemas nunca vistos durante su entrenamiento a un nivel cercano al del profesor (el backbone Mixed23 con su propio tokenizador), mientras que la misma red con rasgos barajados no lo consigue. Se distribuye como vista previa de investigación, no como un TTS universal terminado, y no añade capacidades acústicas nuevas al backbone: cambia cómo se direccionan las existentes.
+El modelo tiene 316.872.483 parámetros, un repositorio de 3,8 GB, licencia CC-BY-4.0 y cobertura declarada de 23 idiomas, lo que lo hace relevante para quienes investigan frontends fonéticos multilingües y síntesis de voz con recursos limitados por idioma.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder de rasgos fonéticos (red convolucional pequeña) sobre backbone acústico congelado Mixed23 |
-| Parametros totales | 0,89 M (encoder); backbone no disponible en la información proporcionada |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Backbone acústico Pocket TTS (fundación inglesa de 24 capas) con frontend de codificador de rasgos fonéticos (red convolucional pequeña + condicionamiento por idioma) |
+| Parámetros totales | 316.872.483 (metadatos del Hub) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | 23: it, es, fr, de, en, nl, pt, pl, cs, ru, tr, et, hi, ko, sw, am, zu, yo, ha, lg, rw, xh, sn |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors (cpe_checkpoint.safetensors); configuración en cpe_config.json |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors |
+| Pipeline | text-to-speech |
+| Librería | pocket-tts |
+| Modelo base | kyutai/pocket-tts |
+| Tamaño del repositorio | 3,8 GB |
+| Entrada de inferencia | IPA (fonemas), no texto plano |
 
 ## Arquitectura y entrenamiento
 
-El encoder UPB procesa IPA como una secuencia de segmentos y describe cada uno mediante un vector de rasgos articulatorios (punto de articulación, modo, sonoridad, altura, posterioridad, longitud, entre otros). Añade contexto mediante una red convolucional pequeña y una condicionamiento por idioma, y produce los embeddings que el backbone Mixed23 espera. Se ejecuta una vez por enunciado, antes de que empiece la generación; el bucle de decodificación del backbone no se modifica. El backbone acústico permanece congelado en la revisión v3-mixed23-n-14250.
+La arquitectura combina un backbone acústico de Pocket TTS con un frontend fonético novedoso. En lugar de un vocabulario de fonemas aprendido por símbolo, el frontend UPB describe cada segmento IPA mediante un vector de rasgos articulatorios (lugar, modo, sonoridad, altura, posterioridad, longitud), lo contextualiza con una red convolucional pequeña y lo condiciona por idioma, escribiendo el resultado en los embeddings que el backbone acústico espera. La línea UPB-native parte de la fundación inglesa de 24 capas de Kyutai Pocket TTS (`languages/english_2026-09_24l`) y se entrena en siete idiomas: cs, en, hi, it, sw, xh y yo. La línea histórica (generación 0) monta codificadores UPB sobre el backbone congelado Mixed23 (`gabrione/pocket-tts-phonemes-multilang`, revisión `v3-mixed23-n-14250`), con variantes `upb-23`, `upb-23-seed2`, `upb-7` (de, es, fr, it, nl, pl, pt) y codificadores de holdout estricto.
 
-El repositorio incluye varios encoders: upb-23 (23 idiomas, semilla de entrenamiento 1, recomendado), upb-23-seed2 (misma receta, semilla 2, para replicación), upb-7 (7 idiomas: de, es, fr, it, nl, pl, pt) y dos encoders de investigación con retención estricta (strict-holdout-factorized y strict-holdout-shuffled) entrenados sin ninguna fila que contenga ɡ, ɲ o ʒ ni variantes, para evidenciar la composición de fonemas. En la versión estricta quedan 2185 de 8718 filas de entrenamiento. No se especifican en la información proporcionada el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
+La release G1.1 es una consolidación de frontend, no un reentrenamiento: los pesos son los exportados verificados de A0/A1 publicados en `v0.2.0-preview.2-rev3` (hashes idénticos, según `RELEASE.json`/`SHA256SUMS`). G1.1 añade la declaración de frontend por idioma: tablas de reglas MIT para sw/xh/yo en `frontend/` y rutas históricas explícitas de eSpeak-ng para cs/en/hi/it (no se redistribuye código ni datos de eSpeak; la entrada de inferencia es IPA). El estado del modelo sigue siendo vista previa de investigación.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe a partir de texto o de IPA directa, con 23 idiomas cubiertos.
-- Conversión de texto a IPA mediante libespeak-ng (script g2p_espeak.py).
-- Composición de fonemas no vistos por el encoder a partir de sus rasgos articulatorios, con resultados cercanos al profesor en ɡ y ʒ y parciales en ɲ.
-- Condicionamiento por idioma para desambiguar la realización fonética.
-- Ejecución en CPU: el script de inferencia mínimo no requiere GPU.
-- Comparación directa con el tokenizador propio del backbone mediante el flag --baseline.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo TTS, no un LLM.
-- No dispone de modo thinking, visión ni audio de entrada.
+- Síntesis de voz a partir de transcripción IPA con condicionamiento por idioma y por voz (prompt de voz consentido en WAV).
+- Codificación fonética por composición de rasgos articulatorios, con reutilización entre idiomas y voces sin adaptadores en tiempo de inferencia.
+- Cobertura declarada de 23 idiomas, con frontend explícito para cs, en, hi, it, sw, xh y yo en la línea UPB-native.
+- Variante A1 con contrato de fronteras tipadas (sidecars de eventos de frontera), que falla de forma cerrada si faltan.
+- Flujo de evaluación opcional con STIT (Speech Training Integrity Toolkit) para comprobaciones de integridad del habla, diagnósticos de regresión y calibración de evaluadores; no es dependencia de ejecución.
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá del prompt de voz.
 
 ## Casos de uso
 
-- Investigación en fonética computacional: permite estudiar si los rasgos articulatorios como representación intermedia generalizan mejor entre idiomas que los símbolos por fonema, comparando upb-23 con el baseline Mixed23 sobre el mismo IPA.
-- Replicación de experimentos: los encoders upb-23-seed2 y los de research/ permiten reproducir los resultados de retención estricta y el control de rasgos barajados con hashes verificables en manifest.json.
-- Síntesis para lenguas de bajos recursos: al cubrir idiomas como suajili, amárico, zulú, yoruba, hausa, luganda, kinyarwanda, xhosa y shona, sirve para generar voz en lenguas con pocos recursos simbólicos, apoyándose en la composición de rasgos.
-- Evaluación de front-ends fonéticos: integrable en pipelines de investigación que necesiten comparar distintos encoders (upb-7 frente a upb-23) manteniendo el mismo backbone acústico.
-- Prototipado de TTS con IPA directa: el flag --ipa permite sintetizar una transcripción fonética concreta sin pasar por G2P, útil para pruebas controladas de pronunciación.
-- Docencia y experimentación en articulatoria: phonetics.py define los rasgos y permite inspeccionar cómo se codifica cada segmento, adecuado para demostraciones sobre rasgos distintivos.
-- Verificación de integridad de modelos: el script rechaza un backbone cuyo hash de model.safetensors difiera de manifest.json, útil en entornos de investigación que requieran reproducibilidad estricta.
+- Investigación en frontends fonéticos multilingües: el modelo permite experimentar con codificadores de rasgos articulatorios sobre un backbone TTS congelado o entrenado, evaluando si la composición de rasgos generaliza a idiomas con pocos datos.
+- Síntesis de voz para idiomas de bajos recursos: las tablas MIT de sw, xh y yo y las rutas eSpeak-ng para cs, en, hi e it permiten generar voz en idiomas africanos e indios sin modelos dedicados por idioma.
+- Evaluación de integridad del habla en pipelines de investigación: el flujo opcional con STIT permite ejecutar comprobaciones independientes del modelo y diagnósticos de regresión antes de publicar checkpoints.
+- Reproducción de experimentos: las etiquetas inmutables (`v0.1.0`, `v0.2.0-preview.1`, `v0.2.0-preview.2-rev3`) y los ficheros `RELEASE.json`/`SHA256SUMS` permiten reproducir resultados concretos con pesos verificados.
+- Estudio de contratos de frontera tipada: la variante A1 sirve para investigar el control de pausas y fronteras mediante sidecars de eventos, con fallo cerrado si faltan.
+- Prototipado de voces con consentimiento: la inferencia acepta un WAV de voz consentido como prompt, adecuado para demos controladas en investigación, no para clonación de hablantes de corpus sin consentimiento.
 
 ## Benchmarks y rendimiento
 
-Los resultados son de generación libre evaluados por un reconocedor de fonemas cuya precisión sobre habla real se mide primero por idioma y fonema.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente métricas internas de un panel emparejado con semilla 11 (127 filas, cfg 2.0, temperatura 0.3):
 
-Retención (23 idiomas, 1310 enunciados por sistema):
-
-| Sistema | Tasa de error de fonemas | Enunciados que nunca terminan |
-|---|---|---|
-| Mixed23 (profesor) | 0,349 | 1,4 % |
-| upb-23 | 0,345 | 0,2 % |
-| upb-23-seed2 | 0,344 | 0,4 % |
-
-Composición de fonemas no vistos (retención estricta, una semilla):
-
-| Fonema retenido | Mixed23 (profesor) | strict-holdout-factorized | strict-holdout-shuffled |
+| Métrica | G1 | A0 | A1 |
 |---|---|---|---|
-| ɡ | 0,82 | 0,80 | 0,07 |
-| ɲ | 0,77 | 0,63 | 0,00 |
-| ʒ | 0,89 | 0,88 | 0,01 |
+| Tasa de cap-hit | 2,36 % | 0,79 % | 0 % |
+| Tasa de cola larga (>1,5 s de energía post-habla estimada) | 8,66 % | 11,02 % | 11,81 % |
 
-En la primera versión de retención (solo segmentos exactos), el encoder de rasgos alcanzó 0,79/0,80 en ɡ, 0,59/0,59 en ɲ y 0,88/0,86 en ʒ (semillas 1/2), frente a 0,07/0,04, 0,05/0,07 y 0,41/0,41 del control con rasgos barajados. El resultado en ɲ depende de la semilla: tres semillas adicionales de la receta estricta alcanzaron 0,40 a 0,45 en ɲ y 0,86 a 0,92 en ʒ.
+La escucha humana fue positiva pero exploratoria y no ciega. No se declara control semántico de puntuación o fronteras, parada fiable, composición universal ni adquisición zero-shot.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el encoder ocupa unos 3,6 MB y el script mínimo funciona en CPU.
-- GPU recomendadas: no se especifican; al ejecutarse en CPU no requiere GPU dedicada.
-- Cabe en cualquier GPU consumer e incluso en CPU, según la model card.
-- Opciones de despliegue: script upb_tts.py con dependencias torch, safetensors, soundfile y huggingface_hub, más libespeak-ng para la ruta de texto; requiere clonar mynah-s2s (servicio de fonemas) y pocket-tts (probado en el commit 9c26eb0). No hay servidor, batching ni integración con motores de inferencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo tiene 316,9 M de parámetros y el repositorio ocupa 3,8 GB.
+- GPU recomendadas: no disponible; el ejemplo de la model card ejecuta en CPU (`--device cpu`).
+- Cabe en GPU de consumo: no confirmado en la información disponible.
+- Opciones de despliegue: inferencia mediante el script `inference/upb_tts.py` de la librería `pocket-tts`; descarga con `hf download gabrione/pocket-tts-upb --revision main --local-dir ./upb-g11`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UPB (este) | 0,89 M (encoder) | no disponible | 23 | cc-by-4.0 | Encoder de rasgos fonéticos sobre backbone congelado |
-| Mixed23 (pocket-tts-phonemes-multilang) | no disponible | no disponible | 23 | no disponible en la información proporcionada | TTS por fonemas con tokenizador propio; profesor de UPB |
-| upb-7 | 0,89 M (encoder) | no disponible | 7 | cc-by-4.0 | Primer encoder de inventario completo, subconjunto de idiomas |
+| gabrione/pocket-tts-upb | 316,9 M | no disponible | 23 | CC-BY-4.0 | Hugging Face, vista previa de investigación |
+| kyutai/pocket-tts (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| gabrione/pocket-tts-phonemes-multilang (backbone Mixed23) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de otros modelos TTS comparables en la información proporcionada.
+No se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una vista previa de investigación, no un TTS universal terminado; no añade capacidades acústicas al backbone.
-- El resultado en ɲ es solo parcial (0,63 frente a 0,77 del profesor) y depende de la semilla de entrenamiento (0,40 a 0,45 en semillas adicionales).
-- Un fonema no visto por el encoder no es desconocido para el backbone: Mixed23 ya produce ɡ, ɲ y ʒ, por lo que los resultados muestran acceso composicional, no capacidad acústica nueva.
-- Las referencias de voz casi silenciosas producen salidas casi silenciosas o inestables; la referencia debe ser limpia, con volumen normal y contener habla en sus primeros 5 segundos.
-- No hay servidor, batching ni integración con motores, por decisión del autor; UPB sigue cambiando.
-- Riesgo de alucinación acústica y de pronunciación incorrecta en fonemas compuestos no validados fuera de los experimentos publicados.
-- Licencia cc-by-4.0: permite uso comercial con atribución, pero al ser un modelo de investigación conviene verificar la licencia del backbone Mixed23, no indicada en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes, sin validación externa de la comunidad.
-- No se especifican sesgos conocidos ni limitaciones de contexto en la información proporcionada.
+- Estado de vista previa de investigación: no es un modelo listo para producción.
+- No se declara control semántico de puntuación o fronteras; la prueba dirigida de reubicación de pausas de A1 fue negativa en la forma probada.
+- No se declara parada fiable, composición universal ni adquisición zero-shot.
+- La escucha humana de evaluación fue exploratoria y no ciega.
+- Las dos líneas (generación 0 y UPB-native) no comparten genealogía de pesos; no deben tratarse como versiones sucesivas.
+- La entrada de inferencia es IPA, no texto plano; requiere un frontend de conversión a fonemas.
+- Uso de voces: solo deben usarse prompts de voz consentidos; los derechos de entrenamiento del dataset no constituyen consentimiento global para clonar hablantes del corpus.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el estado de investigación y las advertencias anteriores limitan su uso en producción.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido de texto generado, pero no se documentan tasas de error fonético por idioma.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gabrione/pocket-tts-upb
-- Modelo base (backbone Mixed23): https://huggingface.co/gabrione/pocket-tts-phonemes-multilang
-- Código de servicio de fonemas: https://github.com/mynah-org/mynah-s2s
-- Repositorio pocket-tts: https://github.com/kyutai-labs/pocket-tts
+- Hugging Face: https://huggingface.co/gabrione/pocket-tts-upb
+- Variante A1: https://huggingface.co/gabrione/pocket-tts-upb/tree/main/variants/a1
+- Release v0.2.0-preview.2-rev3: https://huggingface.co/gabrione/pocket-tts-upb/tree/v0.2.0-preview.2-rev3/v0.2.0-preview.2-rev3
+- Release v0.2.0-preview.1 (G1-original): https://huggingface.co/gabrione/pocket-tts-upb/tree/v0.2.0-preview.1/v0.2.0-preview.1
+- Release v0.2.0-preview.1-repro.1: https://huggingface.co/gabrione/pocket-tts-upb/tree/v0.2.0-preview.1-repro.1/reproducibility/v0.2.0-preview.1-repro.1
+- Release v0.1.0 (generación 0): https://huggingface.co/gabrione/pocket-tts-upb/tree/v0.1.0
+- Modelo base: https://huggingface.co/kyutai/pocket-tts
+- Backbone Mixed23: https://huggingface.co/gabrione/pocket-tts-phonemes-multilang
+- STIT (Speech Training Integrity Toolkit): https://github.com/mynah-org/mynah-stit

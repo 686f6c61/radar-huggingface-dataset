@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "sahillatif0/whisper-medium-sindhi",
+  "slug": "sahillatif0-whisper-medium-sindhi",
+  "author": "sahillatif0",
+  "url": "https://huggingface.co/sahillatif0/whisper-medium-sindhi",
+  "created_at": "2026-12-17T16:49:40.000Z",
+  "updated_at": "2026-12-17T18:25:57.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "sd"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "whisper-medium",
+    "sindhi",
+    "sindhi-asr",
+    "sindhi-speech-to-text",
+    "sindhi-stt",
+    "speech-to-text",
+    "perso-arabic",
+    "faster-whisper",
+    "ctranslate2",
+    "indic-asr",
+    "low-resource-asr",
+    "pakistan",
+    "pytorch",
+    "fp16",
+    "lora-merged",
+    "sd",
+    "dataset:google/fleurs",
+    "dataset:ai4bharat/Rasa",
+    "base_model:openai/whisper-medium",
+    "base_model:finetune:openai/whisper-medium",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 763857920,
+  "parameters_human": "763.9M",
+  "storage_bytes": 1527827760,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-medium",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FLEURS (Sindhi)",
+      "metric": "WER",
+      "value": 19.97
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS (Sindhi)",
+      "metric": "CER",
+      "value": 8.6
+    }
+  ],
+  "sources": []
+}

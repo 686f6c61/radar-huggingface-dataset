@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 25,
   "trending_score": 0,
   "parameters": 51633802,
   "parameters_human": "51.6M",
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "lucazanett/act_wiping_bs_high_01_c50",
+  "renamed_at": "2026-12-17T13:12:53.104Z",
   "benchmarks": [],
   "sources": []
 }

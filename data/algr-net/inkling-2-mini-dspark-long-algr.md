@@ -2,102 +2,113 @@
 
 ## Resumen
 
-Inkling-2-Mini-dspark-long-algr es un fine-tune del drafter de decodificación especulativa DSpark de Intuit (`intuit/Inkling-2-Mini-dspark`), que a su vez actúa como modelo borrador para el modelo objetivo `thinkingmachines/Inkling-2-Mini`. Lo desarrolla el usuario algr-net y su propósito es muy concreto: servir como "trunk" (rama) de borrador especializada en prompts largos, de 1.024 tokens o más, dentro de un pipeline de decodificación especulativa sobre Apple Silicon con MLX.
+Inkling-2-Mini-dspark-long-algr es un checkpoint de drafter para decodificacion especulativa (speculative decoding) del modelo objetivo thinkingmachines/Inkling-2-Mini, afinado por el usuario algr-net a partir del drafter original de Intuit (intuit/Inkling-2-Mini-dspark). Se distribuye como un unico fichero `long_trunk.safetensors` de 0,64 GB en bf16 con 54 tensores, y su proposito es acelerar la generacion de tokens en prompts largos y en ediciones de codigo, sustituyendo al drafter de Intuit en el ecosistema inkling-kernels sobre oMLX.
 
-El checkpoint no es un modelo generativo autónomo, sino un componente de aceleración de inferencia. Se integra en el ecosistema `inkling-kernels` (kernels de decodificación para `mlx-community/Inkling-2-Mini-oQ4e-mtp` sobre oMLX 0.8.4) y se enruta únicamente para peticiones largas; los prompts cortos siguen usando el drafter original de Intuit. El repositorio pesa 0,6 GB y contiene un único fichero de pesos en bf16.
+El modelo no genera texto por si solo: predice tokens candidatos que el modelo objetivo verifica, reduciendo el numero de pasos de decodificacion. Segun la model card, en prompts de 1.024 tokens o mas ofrece ganancias de aproximadamente +3,0% en tok/s frente al drafter de Intuit, mientras que en prompts cortos queda practicamente a la par. Esta afinado con datos generados por el propio Inkling-2-Mini en oMLX 0.8.4, incluyendo 340 secuencias de contexto largo y 1.200 prompts de edicion de codigo en Python y C/C++.
 
-La relevancia es acotada pero clara para quien opera Inkling-2-Mini en hardware Apple: mejoras medidas de hasta +3,6 % en tokens por segundo en el benchmark de producción con contexto largo, y una tasa de aceptación por posición de borrador que sube del 54,5 % al 58,0 % en secuencias largas retenidas. Es un artefacto de optimización, no un modelo de propósito general.
+Su relevancia actual es acotada pero concreta: es un ejemplo de drafter especializado en contexto largo con entrenamiento consciente de cuantizacion (QAT) a 4 bits, orientado a despliegues en Apple Silicon con MLX, y con licencia Apache-2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter de decodificación especulativa (3 capas de borrador, cabeza Markov, fuse weight, mask embedding, norm); derivado de la arquitectura DSpark/MTP de Inkling-2-Mini |
-| Parametros totales | no disponible (el repo contiene 54 tensores, 0,64 GB en bf16) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Entrenado y enrutado para prompts de 1.024 tokens o más (umbral configurable) |
-| Tipos de cuantizacion | Entrenado con quantization-aware training a través de la cuantización 4-bit usada en producción; pesos publicados en bf16 |
-| Idiomas soportados | no disponible oficialmente; los datos de entrenamiento son inglés (ediciones de código y prosa de contexto largo) |
+| Arquitectura | MTP (multi-token prediction) con 3 capas de draft, mask embedding, fuse weights, Markov head y norm; 54 tensores en total |
+| Parametros totales | no disponible (el repo pesa 0,64 GB en bf16) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible como valor propio; optimizado para prompts de 1.024 tokens o mas y probado con ediciones de 4.096 tokens |
+| Tipos de cuantizacion | Entrenado con QAT a traves de la cuantizacion 4-bit que usa produccion; pesos publicados en bf16 |
+| Idiomas soportados | Ingles (los datos de entrenamiento son prosa de contexto largo y ediciones de codigo en ingles); otros idiomas no medidos |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`long_trunk.safetensors`, bf16, 54 tensores) |
+| Formato de pesos | safetensors (`long_trunk.safetensors`, bf16, 54 tensores, sha256 `5eeaf7731721129fe7f16cee17f2b66bc4785fedd73e887b8c85a86f3c542fb3`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de decodificación especulativa con la misma estructura que el `mtp.safetensors` de Intuit: fuse weight, mask embedding, tres capas de borrador, cabeza Markov y normalización. La cabeza Markov se mantiene sin cambios respecto al drafter original. La innovación principal es que las capas de borrador se entrenaron con quantization-aware training atravesando la cuantización 4-bit que se usa en producción, de modo que el borrador ve durante el entrenamiento la misma distribución de pesos cuantizados que encontrará en inferencia.
+El checkpoint mantiene el layout exacto del `mtp.safetensors` de Intuit: pesos de fusion (fuse weight), mask embedding, tres capas de draft, Markov head y normalizacion final. De los 54 tensores, 47 difieren del drafter original: se entrenaron las capas de draft, la norm final, el mask embedding y los fuse weights, mientras que la Markov head permanece sin cambios respecto a Intuit. El entrenamiento se realizo con QAT a traves de la cuantizacion de 4 bits empleada en produccion, de modo que el drafter se comporta en inferencia como lo hizo durante el ajuste.
 
-Los datos de entrenamiento son secuencias generadas por el propio Inkling-2-Mini sobre oMLX 0.8.4, almacenando por token las top-64 log-probabilidades del siguiente token del modelo objetivo. El corpus consta de 340 secuencias de contexto largo (prompts de los corpora incluidos en oMLX) y 1.200 prompts de edición de código en inglés sobre ficheros fuente de paquetes Python y C/C++ de código abierto (mediana de 4,3k tokens de prompt). La función de pérdida combina 0,85 de variación total contra el top-32 del objetivo, 0,10 de KL y 0,15 de calibración (para evitar que la entropía del drafter caiga por debajo de la del objetivo). Se entrenaron las posiciones de borrador 1-3, con los datos largos ponderados 2x, durante 10.000 pasos.
+Los datos consisten en secuencias generadas por el propio Inkling-2-Mini en oMLX 0.8.4, almacenando las top-64 log-probabilidades del siguiente token del modelo objetivo por cada token: 340 secuencias de contexto largo procedentes de los corpus incluidos en oMLX, y 1.200 prompts de edicion de codigo en ingles sobre ficheros de paquetes open source de Python y C/C++ (mediana de 4,3k tokens de prompt). La funcion de perdida combina 0,85 de total variation frente al top-32 del objetivo, 0,10 de KL y 0,15 de calibracion (para evitar que la entropia del drafter caiga por debajo de la del objetivo). Se entrenaron las posiciones de draft 1-3, con los datos largos ponderados 2x, durante 10.000 pasos.
 
 ## Capacidades
 
-- Generación de borradores de tokens para decodificación especulativa: propone tokens candidatos que el modelo objetivo Inkling-2-Mini verifica, acelerando la decodificación.
-- Especialización en prompts largos: entrenado específicamente para peticiones de 1.024 tokens o más.
-- Especialización en edición de código: parte del corpus de entrenamiento son ediciones de código en inglés sobre Python y C/C++.
-- Integración con enrutado por umbral: soporta configuración vía `INKLING_DSPARK_LONG_WEIGHTS=1024:<path>` para fijar umbral y ruta.
-- Operación en MLX sobre Apple Silicon: diseñado para los kernels de `inkling-kernels` y oMLX 0.8.4.
-- No soporta tool calling, agentes, visión, audio ni modo thinking de forma autónoma: es un componente interno de inferencia.
+- Decodificacion especulativa: predice hasta 3 tokens candidatos por ciclo que el modelo objetivo (Inkling-2-Mini) verifica.
+- Drafting especializado en prompts largos: mejor aceptacion media por posicion de draft en contexto largo (58,0% frente a 54,5% de Intuit) y en ediciones de codigo (72,0% frente a 69,1%).
+- Edicion de codigo: entrenado especificamente sobre prompts de edicion en Python y C/C++, con mediana de 4,3k tokens de prompt.
+- Compatibilidad drop-in: puede sustituir al drafter de Intuit en todos los prompts, sin enrutamiento condicional.
+- Integracion con inkling-kernels y oMLX sobre Apple Silicon (MLX).
+- No es un modelo generativo autonomo: no produce respuestas finales, solo borradores para el modelo objetivo.
 
 ## Casos de uso
 
-- Aceleración de inferencia con contexto largo en Apple Silicon: desplegar Inkling-2-Mini en un Mac con oMLX 0.8.4 y enrutar las peticiones de 1.024+ tokens a este drafter para obtener hasta +3,6 % de tokens por segundo en el benchmark de producción.
-- Asistentes de edición de código con repositorios grandes: los prompts de edición de código de mediana 4,3k tokens se benefician de la tasa de aceptación mejorada (72,0 % frente a 69,1 % en secuencias de código retenidas), útil en herramientas de refactorización asistida.
-- Procesamiento de documentos largos en local: resúmenes o extracción sobre textos que superan el umbral de 1.024 tokens, donde la rama larga del drafter rinde mejor que el drafter original.
-- Pipelines de CI/CD con verificación de código: integrar el modelo como parte del stack de inferencia para tareas de análisis o generación de parches sobre ficheros fuente extensos.
-- Investigación en decodificación especulativa: servir como referencia reproducible (entrada E51 de `NOTES.md` en inkling-kernels) para estudiar quantization-aware training en drafters y enrutado por longitud de prompt.
-- Despliegue con enrutado selectivo: mantener el drafter de Intuit para prompts cortos y este checkpoint para largos, configurando el umbral con `INKLING_DSPARK_LONG_WEIGHTS` para equilibrar latencia y throughput según la carga.
+- Aceleracion de inferencia en contexto largo: desplegar el modelo como drafter de Inkling-2-Mini en oMLX para prompts de 1.024 tokens o mas, donde la model card reporta +3,0% tok/s (±1,3) con el enrutado por umbral frente al drafter de Intuit.
+- Edicion de codigo asistida sobre repositorios: el drafter fue entrenado con prompts de edicion sobre ficheros de Python y C/C++ de proyectos open source, lo que lo hace adecuado para tareas de modificacion de codigo con prompts de miles de tokens (medido +1,5% ±2,1 en ediciones de 4.096 tokens).
+- Sustitucion directa del drafter en produccion: al ser un checkpoint completo con el mismo layout de tensores, puede reemplazar a `intuit/Inkling-2-Mini-dspark` sin cambios en el pipeline de oMLX 0.8.5 ni enrutamiento por longitud de prompt.
+- Despliegue en Apple Silicon con MLX: el formato safetensors bf16 y la libreria MLX permiten cargarlo en equipos con chip Apple M (las mediciones se hicieron en un Apple M5 Ultra).
+- Inferencia con concurrencia: la model card reporta que con 8, 16 y 32 peticiones concurrentes las diferencias frente al drafter de Intuit quedan dentro del ruido (-0,6 / -0,7 / +0,4%), por lo que es seguro usarlo en servidores con batching.
+- Evaluacion de tecnicas de QAT para drafters: el checkpoint documenta el proceso completo (perdida, ponderacion de datos, pasos) y sirve como referencia reproducible para entrenar drafters especializados en dominios concretos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (Apple M5 Ultra, oMLX 0.8.4 con inkling-kernels). Aceptación media por posición de borrador en secuencias retenidas offline:
+Todas las mediciones se realizaron en Apple M5 Ultra con inkling-kernels. Aceptacion media por posicion de draft sobre secuencias offline retenidas (enrutado como trunk para prompts largos, oMLX 0.8.4):
 
-| Metrica | Drafter de Intuit | Este checkpoint |
+| Drafter | Long (54) | Code (90) |
 |---|---|---|
-| Aceptación, contexto largo (54 secuencias) | 54,5 % | 58,0 % |
-| Aceptación, código (90 secuencias) | 69,1 % | 72,0 % |
+| Intuit | 54,5% | 69,1% |
+| Este checkpoint | 58,0% | 72,0% |
 
-Resultados en vivo, con brazos intercalados y rotados, frente al drafter de Intuit:
+Tokens por ciclo con 3 drafts sobre secuencias offline retenidas (unico drafter, oMLX 0.8.5):
 
-| Escenario | Mejora |
+| Drafter | Short mix (385) | Long (54) | Code edits (90) |
+|---|---|---|---|
+| Intuit | 2,414 | 2,294 | 2,778 |
+| Este checkpoint | 2,443 | 2,391 | 2,883 |
+
+Rendimiento en vivo (muestreo, brazos intercalados y rotados):
+
+| Escenario | Resultado |
 |---|---|
-| Prompts de contexto largo | +3,0 % tok/s (±1,3), a partir de +2,3 % tokens por ciclo |
-| Ediciones de 4.096 tokens | +1,5 % (±2,1) |
-| Benchmark de producción, contexto largo | 162,8 vs 157,2 tok/s (+3,6 %) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es un generador autónomo sino un drafter.
+| Prompts de contexto largo, enrutado (frente a Intuit) | +3,0% tok/s (±1,3), por +2,3% tokens por ciclo |
+| Ediciones de 4.096 tokens, enrutado | +1,5% (±2,1) |
+| Benchmark de produccion, contexto largo | 162,8 vs 157,2 tok/s (+3,6%) |
+| Unico drafter frente a Intuit enrutado: chat | -0,1% tok/s (±0,7) |
+| Unico drafter frente a Intuit enrutado: codigo | -0,5% (±0,7) |
+| Unico drafter frente a Intuit enrutado: ediciones 4.096 tokens | 223,6 vs 223,3 tok/s (20 ejecuciones) |
+| Concurrencia 8 / 16 / 32 peticiones | -0,6 / -0,7 / +0,4% (dentro del ruido) |
+| Prompts largos, peticiones individuales, frente a Intuit solo | +2,7% (±1,2) |
+| Aceptacion de drafts en prompts cortos (batched) | 63,4% con ambos drafters |
 
 ## Requisitos de hardware
 
-- VRAM/unified memory: el fichero de pesos ocupa 0,64 GB en bf16; el consumo real depende del modelo objetivo Inkling-2-Mini y de la cuantización 4-bit usada en producción.
-- GPU recomendadas: Apple Silicon; las mediciones se hicieron en un Apple M5 Ultra.
-- Cabe en GPU consumer: sí, en equipos Apple Silicon con memoria unificada suficiente para alojar también el modelo objetivo; no está pensado para GPU NVIDIA.
-- Opciones de despliegue: MLX con oMLX 0.8.4 y los kernels de `inkling-kernels`; el launcher `examples/omlx-inkling.sh` localiza el fichero en `$INKLING_WEIGHTS/Inkling-2-Mini-dspark-long-algr/long_trunk.safetensors` (por defecto `~/models-intuit`).
-- Latencia y throughput: 162,8 tok/s en el benchmark de producción con contexto largo frente a 157,2 tok/s del drafter original, en Apple M5 Ultra.
-- Nota: oMLX estándar no enruta por petición; se requiere el launcher de inkling-kernels o configuración manual del umbral.
+- VRAM/tamano en disco: 0,64 GB en bf16 para el fichero del drafter; debe sumarse la memoria del modelo objetivo Inkling-2-Mini.
+- Plataforma medida: Apple M5 Ultra con MLX y oMLX; no se reportan mediciones en GPU NVIDIA.
+- GPU consumer: el drafter cabe holgadamente en cualquier GPU consumer, pero el modelo objetivo Inkling-2-Mini condiciona el requisito real de memoria.
+- Despliegue: inkling-kernels (launcher `examples/omlx-inkling.sh`) sobre oMLX; oMLX estandar usa el drafter incluido con el modelo, no este checkpoint.
+- Configuracion: ruta por defecto `$INKLING_WEIGHTS/Inkling-2-Mini-dspark-long-algr/long_trunk.safetensors` (por defecto `~/models-intuit`); variable `INKLING_DSPARK_WEIGHTS=Inkling-2-Mini=<ruta>` para fijarla; `INKLING_DSPARK_LONG_WEIGHTS=1024:<ruta>` para enrutar solo prompts de 1.024 tokens o mas.
+- Throughput reportado: 162,8 tok/s en contexto largo en el benchmark de produccion (frente a 157,2 de Intuit) y 223,6 tok/s en ediciones de 4.096 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto de uso | Aceptación (largo) | Licencia | Disponibilidad |
+| Modelo | Rol | Tamano en disco | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-dspark-long-algr | Drafter especializado en prompts largos | 1.024+ tokens | 58,0 % | Apache-2.0 | Hugging Face (algr-net) |
-| intuit/Inkling-2-Mini-dspark | Drafter general DSpark | Todos los prompts | 54,5 % | Apache-2.0 | Hugging Face (intuit) |
-| thinkingmachines/Inkling-2-Mini | Modelo objetivo | no disponible | no aplica | no disponible | Hugging Face (thinkingmachines) |
+| algr-net/Inkling-2-Mini-dspark-long-algr | Drafter MTP para Inkling-2-Mini | 0,64 GB (bf16) | Optimizado para prompts >= 1.024 tokens | +3,0% tok/s en contexto largo, nivel en corto | Apache-2.0 |
+| intuit/Inkling-2-Mini-dspark | Drafter MTP original para Inkling-2-Mini | no disponible | No disponible | 54,5% aceptacion en largo, 69,1% en codigo | Apache-2.0 |
+| thinkingmachines/Inkling-2-Mini | Modelo objetivo | no disponible | no disponible | no disponible | Apache-2.0 (segun la model card del drafter) |
 
-No se dispone de datos sobre otros drafters comparables en la información proporcionada.
+No se dispone de datos de otros drafters comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se midió como trunk enrutado para prompts de 1.024+ tokens con la depth gate de inkling-kernels; no se midió como reemplazo general del drafter de Intuit.
-- Los datos de entrenamiento son ediciones de código en inglés y prosa de contexto largo; otros idiomas y tareas no se midieron.
-- No es un modelo generativo autónomo: no debe usarse directamente para generar texto, responder preguntas ni tareas de agente.
-- Dependencia estricta del ecosistema MLX/oMLX 0.8.4 e inkling-kernels; oMLX estándar no enruta por petición.
-- El rendimiento depende del modelo objetivo y de su cuantización 4-bit; cambios en el objetivo pueden degradar la tasa de aceptación.
-- Los resultados publicados provienen de un único entorno (Apple M5 Ultra) y de mediciones del propio autor; no hay validación independiente.
-- Licencia Apache-2.0 permite uso comercial, pero al ser una versión modificada del drafter de Intuit conviene conservar los avisos de atribución correspondientes.
+- Todas las mediciones se hicieron con inkling-kernels (sus kernels y depth gate); no se ha medido sobre oMLX estandar.
+- En prompts cortos iguala al drafter de Intuit, no lo supera: la ganancia se concentra en prompts largos.
+- Los datos de entrenamiento son ediciones de codigo en ingles y prosa de contexto largo; no se midieron otros idiomas ni otras tareas.
+- No es un modelo autonomo: requiere el modelo objetivo Inkling-2-Mini y el stack inkling-kernels/oMLX; sin ellos no es utilizable.
+- El nombre del fichero (`long_trunk.safetensors`) procede de su primer uso con enrutado por longitud y puede resultar confuso, ya que ahora se carga para todos los prompts.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto comunitario sin validacion externa.
+- Riesgo de alucinacion: no aplica de forma directa, ya que el drafter no genera respuestas finales; los tokens propuestos se verifican contra el modelo objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/algr-net/Inkling-2-Mini-dspark-long-algr
-- Modelo base: https://huggingface.co/intuit/Inkling-2-Mini-dspark
+- Hugging Face: https://huggingface.co/algr-net/Inkling-2-Mini-dspark-long-algr
+- Modelo base (drafter de Intuit): https://huggingface.co/intuit/Inkling-2-Mini-dspark
 - Modelo objetivo: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Pesos cuantizados del objetivo: `mlx-community/Inkling-2-Mini-oQ4e-mtp` (referenciado en la model card)
-- Repositorio de kernels: https://github.com/dkrisman/inkling-kernels
+- inkling-kernels: https://github.com/dkrisman/inkling-kernels
+- Variante cuantizada del objetivo: https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

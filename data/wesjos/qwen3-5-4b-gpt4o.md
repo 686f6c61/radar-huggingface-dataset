@@ -2,47 +2,48 @@
 
 ## Resumen
 
-Qwen3.5-4B-gpt4o es un modelo derivado de Qwen/Qwen3.5-4B publicado por el usuario wesjos en Hugging Face. Se trata de un merge de precisión completa en el que se han integrado los pesos de un adaptador LoRA entrenado con DPO (Direct Preference Optimization) directamente sobre los pesos base, sin recuantización ni pérdida de tensores. El adaptador se entrenó sobre un conjunto de datos de destilación de GPT-4o (`wesjos/gpt-4o-distil-clean`), donde las respuestas de GPT-4o se usaron como `chosen` y las de Llama-3.3-70B como `rejected`, con el objetivo declarado de transferir el estilo de GPT-4o (estructurado, con viñetas, frases cortas y menos preámbulo) a un modelo de 4B.
+Qwen3.5-4B-gpt4o es un ajuste fino (fine-tune) del modelo multimodal Qwen/Qwen3.5-4B, publicado por el usuario wesjos en Hugging Face. Su propuesta es conservar el conocimiento del modelo base mientras se modifica el estilo de las respuestas, acercandolo al patron conversacional de GPT-4o, segun indica el propio autor. El checkpoint mantiene la torre de vision del modelo original, por lo que puede cargarse tanto con `Qwen3_5ForCausalLM` para generacion de texto como con `Qwen3_5ForConditionalGeneration` si se necesita entrada de imagen.
 
-El modelo conserva la arquitectura original `Qwen3_5ForConditionalGeneration` (torre de visión y MTP intactos) con 4.539 B parámetros en bf16 (9,34 GB). El autor advierte explícitamente de que el ajuste no mejora la capacidad de razonamiento del modelo base, sino solo su estilo de respuesta. Es relevante como ejemplo de técnica de merge verificada bit-a-bit y como artefacto de investigación sobre transferencia de estilo mediante DPO, aunque no está pensado como activo comercial redistribuible.
+El modelo tiene 4.659.865.088 parametros (aproximadamente 4,66 mil millones) en pesos completos, un tamano de repositorio de 9,3 GB y se distribuye en formato safetensors bajo licencia Apache-2.0, heredada del modelo base. La model card declara soporte para ingles y chino, aunque los metadatos del Hub solo listan ingles. Es relevante porque ejemplifica una tendencia practica: adaptar el tono y la estructura de respuesta de un modelo abierto pequeno sin reentrenar desde cero, algo util para equipos que quieren un asistente con un estilo concreto en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer con torre de visión y MTP) |
-| Parametros totales | 4.539 B (metadatos del Hub: 4.659.865.088) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal (familia Qwen3.5, con torre de vision); detalles internos no disponibles |
+| Parametros totales | 4.659.865.088 (aprox. 4,66 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; 24 tensores `linear_attn.norm.weight` en fp32) |
-| Idiomas soportados | en (inglés); el chino se degrada ligeramente pero sigue siendo coherente |
-| Licencia | apache-2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (bf16, con tensores norm en fp32) |
+| Tipos de cuantizacion | no disponible en la model card; el ejemplo usa bfloat16 |
+| Idiomas soportados | Ingles y chino (segun la model card); los metadatos del Hub solo listan ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-4B` y aplica un merge de LoRA con rango r=16 y alpha=32 (escala 2.0) mediante la fórmula `W_merged = W_base + (alpha / r) * B @ A`. Se fusionaron los 248 tensores objetivo del LoRA (496 matrices A/B en 64 módulos y 32 capas). El autor verificó que cada tensor fusionado coincide bit-a-bit con `(W_base.float() + scale * B @ A).to(bf16)` y que los 490 tensores no-LoRA son idénticos byte a byte al modelo base. La arquitectura original se preserva, incluyendo la torre de visión y el módulo MTP.
+La model card no detalla la arquitectura interna ni el proceso de entrenamiento del ajuste fino. Se sabe que el modelo base es Qwen/Qwen3.5-4B, descrito por el autor como una arquitectura multimodal con torre de vision intacta, y que el fine-tune modifica el comportamiento de generacion de texto en chino e ingles. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO o SFT supervisado.
 
-El adaptador se entrenó con DPO sobre el dataset `wesjos/gpt-4o-distil-clean` (CC-BY-SA-4.0), derivado de `trentmkelly/gpt-4o-distil`. Las respuestas `chosen` se generaron con `openai/chatgpt-4o-latest` (un alias flotante, no reproducible) y las `rejected` con Llama-3.3-70B. El objetivo era transferir el estilo de GPT-4o, no mejorar la factualidad ni el razonamiento. El autor recomienda usar `enable_thinking=False` en inferencia, que es la forma con la que se entrenó el adaptador.
+La innovacion declarada es estilistica: el autor afirma que el modelo conserva el conocimiento del base pero responde de forma "notablemente distinta", orientada a un estilo tipo GPT-4o. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal u otras.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con estilo estructurado (encabezados `###` y viñetas en negrita).
-- Razonamiento y respuesta multi-turno heredados del modelo base Qwen3.5-4B.
-- Capacidad multimodal (image-text-to-text) disponible al cargar con `Qwen3_5ForConditionalGeneration`, ya que la torre de visión está intacta.
-- Modo de pensamiento (thinking) disponible en el modelo base, aunque el adaptador se entrenó con `enable_thinking=False`.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado específicamente en el adaptador).
-- Capacidades multilingües limitadas: inglés como idioma principal; el chino se degrada ligeramente.
+- Generacion de texto conversacional en ingles y chino, con un estilo de respuesta ajustado.
+- Entrada de imagen: el checkpoint conserva la torre de vision y puede cargarse con `Qwen3_5ForConditionalGeneration` para tareas image-text-to-text.
+- Salida estructurada: la model card incluye la etiqueta `structured-output`, aunque no se detalla el mecanismo.
+- Razonamiento y codigo: no se documentan capacidades especificas mas alla de las heredadas del modelo base.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas a ingles y chino segun la model card.
+- Modo de pensamiento (thinking) u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Generación de respuestas conversacionales con estilo estructurado: el modelo produce respuestas con encabezados y viñetas en negrita, adecuado para asistentes que necesitan un formato consistente y conciso sin preámbulos largos.
-- Prototipado de asistentes en inglés sobre GPU de consumo: con 4.539 B parámetros en bf16 (9,34 GB) cabe en GPUs como RTX 4090 o T4 (el autor verificó generación coherente en una T4), lo que permite desplegar un asistente conversacional en hardware modesto.
-- Investigación sobre transferencia de estilo mediante DPO: el modelo sirve como artefacto reproducible para estudiar cómo el DPO sobre pares de preferencia transfiere estilo (estructura, longitud, tono) sin mejorar la factualidad.
-- Evaluación de técnicas de merge de LoRA: la verificación bit-a-bit documentada lo convierte en un caso de referencia para validar pipelines de fusión de adaptadores en transformers.
-- Tareas multimodales básicas: al cargar con `Qwen3_5ForConditionalGeneration`, la torre de visión intacta permite experimentar con image-text-to-text, aunque el adaptador se entrenó solo con texto.
-- Generación de documentación técnica concisa: el sesgo hacia respuestas cortas y estructuradas (el `chosen` es más corto en el 85% de las filas) lo hace adecuado para resúmenes y fichas breves en inglés.
-- Análisis de datos con tono positivo y estructurado: el sesgo de optimismo del `chosen` puede aprovecharse en informes que requieran un tono uniformemente positivo y organizado.
+- Asistente conversacional con estilo controlado: el modelo permite desplegar un chatbot cuyo tono y formato de respuesta se aproximan al de GPT-4o, util para productos que quieren una experiencia de usuario concreta sin depender de APIs cerradas.
+- Generacion de texto en ingles y chino: adecuado para aplicaciones bilingues de atencion al cliente o documentacion donde se necesite cambiar de idioma dentro de una misma conversacion.
+- Prototipado rapido de asistentes: con 4,66 B de parametros y pesos safetensors, se puede cargar en una GPU de consumo para iterar sobre prompts y plantillas de chat antes de escalar a modelos mayores.
+- Procesamiento de imagenes con descripcion textual: al conservar la torre de vision, puede emplearse en tareas image-text-to-text como descripcion de capturas o extraccion de informacion de imagenes, usando `Qwen3_5ForConditionalGeneration`.
+- Generacion con salida estructurada: la etiqueta `structured-output` sugiere su uso en pipelines que requieren respuestas en formato JSON o similar, aunque el autor no documenta el mecanismo.
+- Evaluacion comparativa de estilos: investigadores pueden usar este checkpoint para estudiar como un fine-tune de estilo afecta al rendimiento del modelo base sin cambiar su conocimiento subyacente.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +51,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 9,34 GB de pesos más overhead de activaciones y KV cache; se recomienda al menos 12-16 GB para contexto moderado.
-- GPU recomendadas: T4 (verificada por el autor para generación coherente), RTX 4090, A100, H100.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y en GPUs con 12-16 GB si se cuantiza a 8 bits o 4 bits (cuantizaciones no publicadas en el repo, pero el formato safetensors es convertible con herramientas estándar).
-- Opciones de despliegue: transformers (verificado con `Qwen3_5ForCausalLM` y `Qwen3_5ForConditionalGeneration`); vLLM, llama.cpp, Ollama y TGI no están verificados en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 4,66 B de parametros, en bfloat16 los pesos ocupan aproximadamente 9,3 GB, por lo que se necesita una GPU con al menos 10-12 GB de VRAM para cargar el modelo completo; en cuantizacion de 8 bits o 4 bits (no documentada por el autor) el requisito se reduciria a unos 5-6 GB y 2,5-3 GB respectivamente, como estimacion orientativa.
+- GPU recomendadas: el ejemplo de la model card usa `device_map="auto"` con bfloat16, lo que permite ejecucion en GPUs como RTX 4090 (24 GB), A100 o H100. No se especifican GPUs concretas.
+- Cabe en GPU de consumo: si, en GPUs con 12 GB o mas de VRAM en bfloat16 (por ejemplo RTX 3060 12 GB, RTX 4070, RTX 4090). En GPUs de 8 GB seria necesario cuantizar, aunque el autor no publica versiones cuantizadas.
+- Opciones de despliegue: transformers (documentado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF en el repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen3.5-4B-gpt4o | 4.539 B | no disponible | apache-2.0 | Hugging Face | Merge DPO de estilo GPT-4o |
-| Qwen/Qwen3.5-4B (base) | ~4.5 B | no disponible | apache-2.0 | Hugging Face | Modelo base sin ajuste de estilo |
-| wesjos/Qwen3.5-4B-dpo-4o-distil-adapter | adaptador LoRA | no disponible | no disponible | ModelScope | Adaptador original antes del merge |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.5-4B-gpt4o | 4,66 B | no disponible | Apache-2.0 | Hugging Face (128 descargas, 0 likes) |
+| Qwen/Qwen3.5-4B (base) | no disponible en esta ficha | no disponible | Apache-2.0 (heredada) | Hugging Face |
+| Alternativas de ~4 B | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparacion directa posible es con el modelo base Qwen/Qwen3.5-4B, del que este checkpoint es un fine-tune. No se dispone de datos de benchmarks ni de contexto para comparar con otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Estilo, no factualidad: nadie verificó los hechos de ninguno de los lados de los pares de preferencia; el modelo no es más fiable que el base.
-- Sesgo de longitud: el `chosen` es más corto en el 85% de las filas, por lo que el DPO también aprendió a "ser más breve".
-- Sesgo de optimismo en análisis de datos: el lado `chosen` es uniformemente positivo y estructurado.
-- Solo inglés: el chino se degrada ligeramente aunque sigue siendo coherente.
-- Se pierden las listas numeradas: prefiere encabezados `###` y viñetas en negrita frente a `1. 2. 3.`.
-- Se eliminan los avisos médicos de IA: el modelo omite disclaimers médicos que el base podría incluir.
-- `chosen` generado con `openai/chatgpt-4o-latest`, un alias flotante no reproducible; el autor lo califica como artefacto de investigación, no como activo comercial redistribuible.
-- Licencia Apache-2.0 heredada del base, pero el dataset de destilación es CC-BY-SA-4.0, lo que puede condicionar la redistribución comercial.
-- El adaptador se entrenó con `enable_thinking=False`; usar thinking puede degradar el estilo aprendido.
+- Sesgos conocidos: no documentados por el autor; al ser un fine-tune de estilo, puede heredar los sesgos del modelo base.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el autor no publica metricas de fidelidad.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada. El soporte multilingue se limita a ingles y chino segun la model card, y los metadatos del Hub solo listan ingles, lo que genera cierta ambiguedad.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar los terminos de Qwen/Qwen3.5-4B.
+- Caveats para produccion: el modelo tiene solo 128 descargas y 0 likes, sin evaluaciones independientes ni benchmarks publicados. El ajuste se centra en el estilo de generacion de texto, no en capacidades nuevas, y no se documenta el dataset de entrenamiento ni el metodo de ajuste, lo que dificulta auditar su comportamiento.
+- El checkpoint conserva la torre de vision, pero el autor indica que el estilo descrito aplica al comportamiento de generacion de texto; el rendimiento en tareas de imagen no esta evaluado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wesjos/Qwen3.5-4B-gpt4o
-- Adaptador LoRA (ModelScope): https://modelscope.cn/models/wesjos/Qwen3.5-4B-dpo-4o-distil-adapter
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de destilación: `wesjos/gpt-4o-distil-clean` (CC-BY-SA-4.0)
-- Dataset origen: `trentmkelly/gpt-4o-distil`

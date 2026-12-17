@@ -44,5 +44,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Community – MTG Arena",
+      "url": "https://mtgarena-support.wizards.com/hc/en-us/categories/115001204966-Community",
+      "snippet": "We're currently experiencing a high volume of requests, so our response times may be longer than usual. Thank you for your …Read more"
+    }
+  ]
 }

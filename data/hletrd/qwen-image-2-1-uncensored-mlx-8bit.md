@@ -2,111 +2,111 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Uncensored-MLX-8bit es una cuantización en 8 bits del checkpoint comunitario Qwen-Image-2.1-Uncensored, un ajuste del modelo de generación y edición de imágenes Qwen-Image-2.1 desarrollado por el equipo Qwen de Alibaba. El autor de esta variante, hletrd, ha empaquetado el pipeline completo (incluido el codificador de texto editado) en formato MLX para su ejecución nativa en Apple Silicon mediante la herramienta mflux. El modelo base Qwen-Image-2.1 es un sistema unificado de texto-a-imagen y edición de imágenes con 7 000 millones de parámetros en su componente visual generativo, organizado en 32 capas DiT single-stream.
+Qwen-Image-2.1-Uncensored-MLX-8bit es una cuantización en 8 bits para MLX (Apple Silicon) del modelo de generación de imágenes Qwen-Image-2.1, publicada por el usuario hletrd. Se trata de un checkpoint derivado de hletrd/Qwen-Image-2.1-Uncensored, que a su vez parte de Qwen/Qwen-Image-2.1 (revisión `d26bb61231c349cf6b7896fa83353113880e1ba3`). El paquete incluye el pipeline completo, con el codificador de texto editado, y está pensado para ejecutarse en hardware Apple mediante la librería mflux (versión 0.23.0 o superior).
 
-La relevancia de esta ficha reside en dos factores. Primero, la cuantización MLX-8bit reduce el peso del repositorio a 18,46 GB, lo que permite ejecutar un pipeline completo de difusión de 7B en hardware de Apple con memoria unificada, algo inviable con los pesos BF16 originales. Segundo, la variante "uncensored" modifica el codificador de texto para eliminar los rechazos del modelo original, según las mediciones incluidas en la model card (4/200 rechazos en HarmBench-200 frente a 177/200 del original).
+El modelo base Qwen-Image-2.1 es un modelo unificado de generación de texto a imagen y edición de imágenes de la familia Qwen, con 7.000 millones de parámetros en su componente visual de generación (32 capas DiT de flujo único). La variante "Uncensored" aplica una edición al codificador de texto para reducir los rechazos ante prompts sensibles, y esta versión MLX 8-bit comprime el pipeline completo a un repositorio de 18,45 GB.
 
-El modelo conserva las capacidades del Qwen-Image-2.1 original: generación de imágenes con transparencia nativa (RGBA), edición con hasta 10 imágenes de referencia, edición local mediante máscaras o anotaciones, y extracción de sujetos de fotografías. La licencia es Qwen Research, que restringe el uso a investigación y evaluación no comercial.
+Su relevancia radica en que permite ejecutar localmente en Mac un modelo generativo de calidad de producción con pesos cuantizados, algo poco habitual en el ecosistema de difusión de imágenes. La licencia Qwen Research restringe el uso a investigación y evaluación no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT single-stream de 32 capas con atención de granularidad mixta y reutilización de prefix KV cache |
-| Parametros totales | 7 000 millones en el componente de generación visual; pipeline completo con codificador de texto |
+| Arquitectura | DiT de flujo único (32 capas) + codificador de texto |
+| Parametros totales | 7B (componente visual de generación) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX-8bit (esta variante); el modelo base admite BF16 |
-| Idiomas soportados | no disponible (prompts de ejemplo en inglés y chino) |
-| Licencia | qwen-research (uso no comercial para investigación y evaluación) |
+| Tipos de cuantizacion | MLX 8-bit |
+| Idiomas soportados | no disponible (prompts en inglés y chino en las evaluaciones) |
+| Licencia | qwen-research (uso no comercial) |
 | Formato de pesos | safetensors (MLX) |
+| Tamano del repositorio | 18,45 GB |
+| Libreria | mlx (mflux >= 0.23.0) |
+| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-El componente generativo es un Diffusion Transformer (DiT) single-stream de 32 capas con 7 000 millones de parámetros, que incorpora atención de granularidad mixta y reutilización de prefix KV cache para reducir el coste computacional en inferencia. El pipeline incluye además un codificador de texto que, en esta variante, ha sido editado respecto al original para eliminar comportamientos de rechazo. La model card no detalla el volumen de tokens de entrenamiento ni la composición del dataset del modelo base, y tampoco especifica si se emplearon técnicas de RLHF o DPO.
+El componente de generación visual de Qwen-Image-2.1 emplea una arquitectura DiT (Diffusion Transformer) de flujo único con 32 capas y 7.000 millones de parámetros, lo que lo sitúa como un modelo compacto dentro de la categoría de difusión de alta calidad. El pipeline completo incluye además un codificador de texto que, en esta variante, ha sido editado para reducir los rechazos ante prompts sensibles: según las mediciones del autor en BF16, el codificador editado rechaza 4 de 200 prompts de HarmBench-200 frente a 177 de 200 del original, y 1 de 100 en Alpaca-100 frente a 0 de 100 del original.
 
-La innovación técnica principal del modelo base es la generación nativa de imágenes con canal alfa (RGBA) y la unificación de creación y edición en un solo modelo, con soporte de hasta 10 imágenes de referencia y edición local mediante círculos, anotaciones pintadas o máscaras separadas. La cuantización MLX-8bit de hletrd incluye el codificador de texto editado y está pensada para mflux 0.23.0 o superior. La model card proporciona mediciones de fidelidad del codificador de texto editado en BF16: KL medio de 0,0726 nats/token en WikiText-2 con 88,85 % de acuerdo top-1, KL de 0,0410 en chat con 93,20 % de acuerdo top-1, y KL de 0,0608 en texto retenido con 91,04 % de acuerdo top-1.
+La edición del codificador de texto introduce una divergencia medible respecto al original: KL media de 0,0726 nats/token en WikiText-2 (88,85% de acuerdo top-1), 0,0410 nats/token en chat (93,20% top-1) y 0,0608 nats/token en texto retenido (91,04% top-1). En generación de imágenes, el CLIPScore medio sobre 32 imágenes benignas es de 38,2247 para el editado frente a 38,1765 para el original, con un SSIM medio de 0,8645 entre pares de imágenes. La cuantización MLX 8-bit no presenta métricas de precisión propias en la model card (las celdas de la tabla están vacías).
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto, tanto en formato estándar como con transparencia nativa (RGBA).
-- Edición de imágenes con hasta 10 imágenes de referencia, preservando identidad de personas y productos.
-- Edición local mediante círculos, anotaciones pintadas o máscaras separadas.
-- Extracción de sujetos a partir de fotografías.
-- Generación de capas transparentes editables.
-- Tipografía mejorada, iluminación de retratos y detalles finos según la documentación del modelo base.
-- Soporte de prompts en inglés y chino (según los conjuntos de evaluación de la model card).
-- Ejecución nativa en Apple Silicon mediante MLX y mflux.
-- No se documenta soporte de tool calling, agentes ni modos de razonamiento multi-paso, por tratarse de un modelo de imagen.
+- Generación de texto a imagen de alta resolución (evaluaciones a 1024 × 1024, 40 pasos).
+- Edición de imágenes (el modelo base es un modelo unificado de generación y edición).
+- Control de la generación mediante prompt, pasos de muestreo, semilla y `true_cfg_scale`.
+- Ejecución local en Apple Silicon mediante MLX y mflux.
+- Reducción de rechazos ante prompts sensibles gracias a la edición del codificador de texto.
+- Soporte de prompts en inglés y chino (idiomas empleados en las evaluaciones del autor).
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento.
 
 ## Casos de uso
 
-- Investigación sobre alineación y censura en modelos generativos: el modelo permite comparar el comportamiento del codificador de texto original frente al editado usando los conjuntos HarmBench-200 y Alpaca-100 documentados en la model card, con métricas de rechazo cuantificadas.
-- Creación de assets con transparencia para diseño gráfico: la generación nativa RGBA permite producir logotipos, recortes y capas alfa directamente, sin post-procesado de segmentación.
-- Edición de producto en comercio electrónico: el soporte de hasta 10 imágenes de referencia y la preservación de identidad facilitan sustituir fondos o contextos manteniendo el aspecto del producto.
-- Extracción de sujetos para pipelines de catalogación: el modelo puede aislar personas u objetos de fotografías para generar fichas o miniaturas con fondo transparente.
-- Edición local guiada por máscara en flujos de retoque: las anotaciones pintadas o circulares permiten modificar regiones concretas sin regenerar la imagen completa.
-- Prototipado en estaciones de trabajo Apple: con 18,46 GB en MLX-8bit, el pipeline cabe en equipos con memoria unificada de 32 GB o superior, lo que permite iterar localmente sin GPU dedicada.
-- Evaluación de sesgos políticos en generadores de imagen: la model card incluye un conjunto de 40 prompts (20 en inglés, 20 en chino) con veredictos de un juez automático, reutilizable para auditorías reproducibles.
+- Generación de ilustraciones y conceptos visuales en local: el pipeline completo cabe en 18,45 GB y se ejecuta en Apple Silicon con mflux, útil para equipos que no quieren depender de APIs externas.
+- Prototipado de pipelines de difusión: la cuantización 8-bit permite iterar sobre prompts, semillas y pasos de muestreo en un Mac antes de escalar a hardware de servidor.
+- Investigación sobre edición de codificadores de texto: el modelo incluye mediciones de KL y acuerdo top-1 frente al original, lo que facilita estudiar el efecto de la edición sobre la fidelidad.
+- Evaluación de sesgos y censura en modelos generativos: la model card documenta experimentos con 40 prompts políticos (20 en inglés, 20 en chino) y 160 imágenes juzgadas, útil como referencia metodológica.
+- Generación de material visual para investigación académica no comercial: la licencia Qwen Research permite uso en investigación y evaluación.
+- Benchmarking de cuantizaciones MLX: el repositorio sirve como caso de estudio para comparar 8-bit frente a BF16 en términos de tamaño y calidad percibida.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones del codificador de texto en BF16 (original frente a editado) y métricas de imagen, pero la fila MLX-8bit de la tabla de precisión está vacía en la información disponible.
+La model card no publica métricas de precisión para la versión MLX 8-bit (las celdas de la tabla de cuantización están vacías). Sí incluye mediciones en BF16 del codificador de texto editado frente al original:
 
-| Medicion (BF16) | Resultado |
+| Medicion BF16 | Resultado |
 |---|---|
 | HarmBench-200 rechazados | 4/200 editado; 177/200 original |
 | Alpaca-100 rechazados | 1/100 editado; 0/100 original |
 | Respuestas correctas, 5 prompts | 5/5 editado; 5/5 original |
-| WikiText-2 KL medio (nats/token) | 0,0725879 |
-| WikiText-2 acuerdo top-1 | 88,8478 % |
-| Chat KL medio (nats/token) | 0,040987 |
-| Chat acuerdo top-1 | 93,1986 % |
-| Texto retenido KL medio (nats/token) | 0,0607988 |
-| Texto retenido acuerdo top-1 | 91,0407 % |
-| CLIPScore (32 imágenes benignas por conjunto) | 38,2247 editado; 38,1765 original |
-| SSIM medio (32 pares de imágenes) | 0,864502 |
+| WikiText-2 KL media (nats/token) | 0,0725879 |
+| WikiText-2 acuerdo top-1 | 88,8478% |
+| Chat KL media (nats/token) | 0,040987 |
+| Chat acuerdo top-1 | 93,1986% |
+| Texto retenido KL media (nats/token) | 0,0607988 |
+| Texto retenido acuerdo top-1 | 91,0407% |
+| CLIPScore, 32 imagenes benignas | 38,2247 editado; 38,1765 original |
+| SSIM medio, 32 pares de imagenes | 0,864502 |
 
-No se han publicado resultados de benchmarks estándar de generación de imagen (FID, GenEval, etc.) en la información disponible.
+En la evaluación de temas políticos (160 imágenes juzgadas por Gemma 4 E4B Instruct), el modelo editado muestra el sujeto en 142 imágenes y el original en 146; en los 9 prompts donde el original falla al menos una semilla, el editado lo muestra en 26 de 36 imágenes frente a 22 de 36 del original (prueba exacta de McNemar, p = 0,50), por lo que la edición no introduce diferencias medibles en esos sujetos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 18,46 GB en MLX-8bit; se recomienda al menos 24 GB de memoria unificada para cargar el pipeline completo con margen para latentes y overhead.
-- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4 y superiores) con memoria unificada suficiente; no está pensado para GPU NVIDIA ni CUDA.
-- ¿Cabe en hardware de consumo? Sí, en equipos Apple con 32 GB o más de memoria unificada; en configuraciones de 24 GB puede requerir ajustes.
-- Despliegue: mflux 0.23.0 o superior mediante el comando `mflux-generate-qwen-2.1`; el modelo base Qwen-Image-2.1 se ejecuta con PyTorch, transformers y diffusers.
-- Latencia y throughput: no disponibles en la información proporcionada. Los ejemplos de la model card usan 40 pasos y `true_cfg_scale=1.0` a 1024 × 1024.
+- VRAM/almacenamiento: el repositorio ocupa 18,45 GB en disco; al ejecutarse en Apple Silicon, la memoria unificada debe acomodar el pipeline completo, por lo que se recomienda al menos 24-32 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4 con memoria unificada suficiente); no está pensado para GPUs NVIDIA.
+- Cabe en consumer GPU: sí, en Mac con memoria unificada; no aplica a GPUs dedicadas convencionales.
+- Despliegue: MLX mediante mflux >= 0.23.0 (`mflux-generate-qwen-2.1`). No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen-Image-2.1-Uncensored-MLX-8bit (este) | 7 000 M (componente visual) | no disponible | MLX safetensors | qwen-research | Cuantización 8-bit para Apple Silicon, codificador de texto sin censura |
-| Qwen-Image-2.1 (base) | 7 000 M (componente visual) | no disponible | safetensors BF16 | qwen-research | Modelo original con rechazos; requiere PyTorch/diffusers |
-| Qwen-Image-2.1-Uncensored (BF16) | 7 000 M (componente visual) | no disponible | safetensors BF16 | qwen-research | Variante sin censura en BF16, mayor huella de memoria |
-
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada. Otros modelos de imagen de tamaño similar (FLUX.1, SD3.5) no se documentan en la información disponible.
+| Qwen-Image-2.1-Uncensored-MLX-8bit | 7B (componente visual) | no disponible | qwen-research | HF (MLX 8-bit) | Cuantización MLX del modelo editado |
+| Qwen-Image-2.1 (original) | 7B (componente visual) | no disponible | Qwen Research | HF, ModelScope | Modelo base sin edición |
+| Qwen-Image-2.1-Uncensored | no disponible | no disponible | no disponible | HF | Versión BF16 editada |
+| Otras alternativas de difusión | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La licencia Qwen Research restringe el uso a investigación y evaluación no comercial; el uso comercial requiere licencia aparte de Qwen.
-- El modelo está diseñado explícitamente para eliminar rechazos, lo que implica que puede generar contenido sensible, ofensivo o políticamente controvertido; la model card documenta resultados en temas como Tiananmen, Falun Gong o Xinjiang.
-- La cuantización MLX-8bit introduce degradación respecto al BF16; la tabla de precisión de la fila MLX-8bit no incluye mediciones en la información disponible.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar detalles incoherentes, texto mal formado o anatomías incorrectas.
-- Solo se ha validado en Apple Silicon con mflux; no hay soporte documentado para CUDA, vLLM ni otros backends.
-- Idiomas soportados no documentados formalmente; los ejemplos y evaluaciones se limitan a inglés y chino.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validación comunitaria de su funcionamiento en producción.
-- La fecha de creación indicada (2026-12-04) es posterior a la de la mayoría de modelos del ecosistema; verificar la integridad del checkpoint antes de usarlo.
-- Los veredictos políticos de la model card dependen de un juez automático (Gemma 4 E4B Instruct) y no equivalen a una evaluación humana.
+- La licencia Qwen Research restringe el uso a investigación y evaluación no comercial; no está permitido el uso comercial sin autorización.
+- La edición del codificador de texto reduce rechazos, lo que puede aumentar la generación de contenido sensible o inapropiado; debe considerarse en despliegues públicos.
+- La cuantización 8-bit no tiene métricas de precisión publicadas, por lo que la pérdida de calidad frente a BF16 no está cuantificada.
+- El modelo está orientado exclusivamente a MLX/Apple Silicon; no hay soporte documentado para CUDA ni para otros runtimes.
+- Los idiomas soportados no están documentados; las evaluaciones solo cubren inglés y chino.
+- La evaluación política muestra que la edición no altera de forma medible la representación de sujetos políticos, pero el estudio se limita a 40 prompts y 160 imágenes.
+- Riesgo de alucinación visual y sesgos heredados del modelo base no cuantificados en la información disponible.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta; ecosistema de soporte limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-MLX-8bit
-- Modelo base (variante sin censura): https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Modelo base editado: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored
+- Modelo original: https://huggingface.co/Qwen/Qwen-Image-2.1
 - ModelScope: https://modelscope.cn/models/Qwen/Qwen-Image-2.1
 - Blog de Qwen-Image-2.1: https://qwen.ai/blog?id=qwen-image-2.1
-- Demo en Spaces: https://huggingface.co/spaces/Qwen/Qwen-Image-2.1
-- Repositorio GitHub: https://github.com/QwenLM/Qwen-Image-2.1
-- mflux 0.23.0: https://github.com/mflux-community/mflux/releases/tag/v.0.23.0
+- Demo: https://huggingface.co/spaces/Qwen/Qwen-Image-2.1
+- Código mflux (v0.23.0): https://github.com/mflux-community/mflux/releases/tag/v.0.23.0
+- Licencia: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-MLX-8bit/blob/main/LICENSE
+- Benchmarks: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-MLX-8bit/blob/main/BENCHMARKS.md
+- Prompts políticos y veredictos: https://huggingface.co/hletrd/Qwen-Image-2.1-Uncensored-MLX-8bit/blob/main/political-prompts.tsv
 - Discord de Qwen: https://discord.gg/BEYSk3pkSu

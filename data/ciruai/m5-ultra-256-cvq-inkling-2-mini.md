@@ -2,111 +2,117 @@
 
 ## Resumen
 
-M5-Ultra-256-CVQ-Inkling-2-Mini es una cuantizacion del modelo Thinking Machines Inkling-2-Mini, publicada por Ciru bajo el formato propietario CVQ (Ciru Vector Quantization). No se trata de un modelo nuevo, sino de una reempaquetado de los pesos de las proyecciones de expertos del modelo original en dos precisiones (3,13 y 4,13 bits por peso) optimizadas para ejecutarse en un Apple M5 Ultra con 256 GiB de memoria unificada. El repositorio contiene unicamente los pesos de los expertos de las 24 capas; el resto del modelo se lee del checkpoint original de Thinking Machines.
+M5-Ultra-256-CVQ-Inkling-2-Mini es un checkpoint cuantizado en formato CVQ (Ciru Vector Quantization) del modelo base thinkingmachines/Inkling-2-Mini, publicado por ciruai. No es un modelo entrenado desde cero, sino una recuantizacion de los pesos expertos de un modelo de arquitectura mixture-of-experts (MoE) para ejecutarse en Apple Silicon, concretamente en una maquina Apple M5 Ultra con 256 GiB de memoria unificada mediante el motor Ciru RCS. El repositorio contiene unicamente los pesos expertos de las 24 capas en dos precisiones (3,13 y 4,13 bits por peso); el resto del modelo se lee del checkpoint original.
 
-El modelo base es un transformer de tipo mixture-of-experts (MoE) segun las etiquetas del repositorio, con una ventana de contexto que el autor declara de hasta 1 millon de tokens en la configuracion de 256K o 1M. La propuesta de valor es el rendimiento en hardware Apple Silicon: el autor reporta 170,6 tok/s en decodificacion de un solo stream y 11.118 tok/s de prefill para un prompt de 4K, con una calidad medida como mean KL de 0,01329 frente al modelo original en la variante de 4 bits.
+La relevancia de este lanzamiento es practica: demuestra la viabilidad de ejecutar modelos MoE de gran tamano en hardware Apple Silicon con cuantizacion vectorial agresiva (3-4 bits) manteniendo calidad cercana al original (KL medio de 0,013 en la variante de 4 bits) y velocidades de decodificacion de 170 tok/s en un solo stream y hasta 403 tok/s con 8 streams. El contexto soportado alcanza hasta 1M tokens, con un consumo de 47-50 GiB en esa configuracion.
 
-Su relevancia es acotada pero clara: demuestra que es posible servir un MoE de gran tamano en un unico equipo de escritorio Apple de gama alta con perdida de calidad medible y baja, aunque el formato CVQ solo carga en el motor Ciru RCS y no es compatible con Transformers, MLX ni llama.cpp. La licencia Apache 2.0 del modelo base se mantiene.
+La ficha debe leerse con una advertencia importante: estos pesos solo cargan en Ciru RCS sobre Apple M5 Ultra. No son compatibles con Transformers, MLX ni llama.cpp, lo que limita drasticamente su portabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) sobre transformer, segun etiquetas del repositorio; detalles de capas y atencion no disponibles |
+| Arquitectura | Mixture-of-Experts (MoE), 24 capas (pesos expertos cuantizados) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1.000.000 tokens (presets de 256K y 1M) |
-| Tipos de cuantizacion | CVQ-3 (3,13 bits/peso), CVQ-3/4 mix (3,46 bits/peso), CVQ-4 (4,13 bits/peso) |
+| Longitud de contexto | Hasta 1M tokens (configuraciones de 256K y 1M) |
+| Tipos de cuantizacion | CVQ 3,13 bits/peso (CVQ-3), 3,46 bits/peso (mix CVQ-3/4), 4,13 bits/peso (CVQ-4) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CVQ (`.vq4`, `.g4`, `.sc`, `.tiers`, `codebook256.u8`); no compatible con safetensors, GGUF ni MLX |
+| Formato de pesos | CVQ propietario (`.vq4`, `.g4`, `.sc`, `.tiers`, `codebook256.u8`); no es safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un MoE de Thinking Machines, del que la model card no detalla numero de parametros, capas de atencion, ni composicion del dataset de entrenamiento. La unica informacion arquitectonica concreta que aporta el repositorio cuantizado es que el modelo tiene 24 capas y que cada capa contiene proyecciones de entrada (`w13`) y de salida (`w2`) de expertos, que son precisamente las matrices re-cuantizadas. No se dispone de datos sobre tokens de entrenamiento, uso de RLHF/DPO ni innovaciones de atencion.
+El modelo base thinkingmachines/Inkling-2-Mini es un transformer de tipo mixture-of-experts, segun las etiquetas del repositorio. Este checkpoint no entrena nada: recuantiza los pesos expertos de las 24 capas del modelo original (proyecciones de entrada `w13` y de salida `w2`) en formato CVQ. El formato almacena cada matriz en tres ficheros: codigos empaquetados, escalas `float32` (`.sc`) y niveles de ganancia de 4 bits (`.tiers`). Los ficheros `.vq4` guardan 12 bytes por cada 32 pesos (ocho indices de codebook de 8 bits y 32 bits de signo); los `.g4` guardan un codigo de 4 bits por peso. El codebook compartido tiene 256 entradas (`codebook256.u8`).
 
-La innovacion tecnica del repositorio es el formato CVQ: cada matriz se almacena en tres ficheros, un fichero de codigos empaquetados, un `.sc` de escalas en `float32` y un `.tiers` de ganancias de 4 bits. Los ficheros `.vq4` guardan 12 bytes por cada 32 pesos (ocho indices de 8 bits sobre un codebook compartido de 256 entradas mas 32 bits de signo), mientras que los `.g4` guardan un codigo de 4 bits por peso. El autor declara que la decodificacion especulativa produce los mismos tokens que la decodificacion plana (256 de 256 en la comprobacion de 4 streams) y que el codebook es compartido entre todas las capas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La innovacion tecnica destacable es la cuantizacion vectorial CVQ, disenada especificamente para Apple Silicon y el motor Ciru RCS, con soporte de decodificacion especulativa (que produce los mismos tokens que la decodificacion plana, segun la verificacion de 256 de 256 tokens en 4 streams).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el pipeline `text-generation`.
-- Razonamiento multi-paso y tool calling: el autor reporta que las pruebas de needle y tool calling pasan en las tres configuraciones de cuantizacion.
-- Capacidad de contexto largo: presets de 256K y 1M tokens, con un uso de memoria de 47 a 50 GiB en la configuracion de 1M.
-- Decodificacion especulativa soportada por el motor Ciru RCS, con incrementos de throughput de hasta 2x en 8 streams.
-- Servicio de API compatible con OpenAI en `http://127.0.0.1:18753/v1` con modelo `main`.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de texto en el modelo base (pipeline `text-generation`).
+- Razonamiento y codigo: los benchmarks de velocidad se midieron con prompts mixtos y de programacion, lo que sugiere uso previsto en tareas de codigo.
+- Tool calling y needle-in-a-haystack: ambas pruebas pasan en las tres configuraciones de cuantizacion segun la model card.
+- Contexto largo: soporte de hasta 1M tokens, con presets de 256K y 1M.
+- Decodificacion especulativa y batching multi-stream (hasta 8 streams medidos).
+- API compatible con OpenAI servida por Ciru RCS en `http://127.0.0.1:18753/v1` con modelo `main`.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistente local de codigo en un Mac Studio o Mac Pro con M5 Ultra: el modelo cabe en 25,8 GiB en CVQ-3 y ofrece 170 tok/s en un solo stream, suficiente para autocompletado interactivo y generacion de funciones sin salir del equipo.
-- Analisis de repositorios completos: con contexto de 1M tokens y 47-50 GiB de memoria en uso, se puede cargar un arbol de codigo extenso o una base de documentacion entera en una sola ventana para tareas de revision y refactorizacion.
-- Procesamiento por lotes en local: con 8 streams y decodificacion especulativa batched, el autor reporta entre 539 y 773 tok/s en CVQ-3, adecuado para clasificacion, extraccion de entidades o resumen de grandes volumenes de texto.
-- Agentes con tool calling: las pruebas de tool calling pasan en las tres configuraciones, lo que permite integrar el modelo en flujos de agente que invocan APIs o ejecutan comandos mediante el servidor OpenAI-compatible de Ciru RCS.
-- Prototipado e investigacion en privacidad: al ejecutarse integramente en local sin llamadas externas, es apto para experimentos con datos sensibles que no pueden salir del equipo.
-- Evaluacion de cuantizacion extrema: util para investigadores que quieran medir el impacto de 3,13 bits por peso en un MoE, con metricas de KL, top-1 y top-10 frente al modelo original ya publicadas por el autor.
-- Sustitucion de un servidor GPU en entornos Apple: para equipos que ya disponen de un M5 Ultra de 256 GiB, evita el coste y la complejidad de un cluster con A100/H100 para inferencia de un modelo de este tamano.
+- Inferencia local en Apple Silicon de alta gama: el caso principal es ejecutar un MoE de gran tamano en un Mac con M5 Ultra y 256 GiB sin depender de GPUs NVIDIA, usando Ciru RCS como motor. La cuantizacion a 3-4 bits permite cargar el modelo en 25,8-28,6 GiB y dejar margen para contexto largo.
+- Procesamiento de documentos extensos con 1M de contexto: el preset de 1M tokens (47-50 GiB en uso) permite analizar repositorios completos, contratos largos o bases de conocimiento en una sola pasada, con prefill de 9.488-9.428 tok/s en prompts de 32K.
+- Asistentes de codigo con tool calling: la model card confirma que las pruebas de tool calling pasan en las tres configuraciones, lo que habilita agentes que invocan funciones y APIs en flujos multi-paso.
+- Servicio de inferencia multi-usuario en estacion de trabajo: con 8 streams se alcanzan 403 tok/s (CVQ-3) y 383,9 tok/s (CVQ-4), y con especulacion batcheada hasta 773 tok/s, suficiente para un pequeno equipo de desarrollo compartiendo un servidor local.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio ofrece tres configuraciones (3,13, 3,46 y 4,13 bits) desde una sola descarga, util para investigadores que quieran medir el compromiso calidad-velocidad en un mismo modelo.
+- Prototipado con API OpenAI-compatible: Ciru RCS expone un endpoint compatible con OpenAI, lo que permite integrar el modelo en aplicaciones existentes sin cambiar el codigo cliente, siempre que se ejecute en el hardware soportado.
+- Busqueda needle-in-a-haystack sobre corpus largos: la prueba de needle pasa en las tres configuraciones, lo que respalda su uso en recuperacion de informacion dentro de contextos muy largos.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al modelo original, medida por el autor con teacher forcing sobre 100 posiciones reservadas:
+Precision frente al modelo original (teacher-forced sobre 100 posiciones reservadas):
 
-| Configuracion | Bits | Perplejidad | Mean KL (max) | Top-1 | Top-10 | Needle / tool calling |
+| Configuracion | Bits | Perplejidad | KL medio (max) | Top-1 | Top-10 | Needle / tool calling |
 |---|---|---|---|---|---|---|
 | CVQ-4 | 4,13 | 16,799 | 0,01329 (0,1059) | 95,0% | 91,9% | pass / pass |
 | CVQ-3/4 mix | 3,46 | 15,977 | 0,02060 (0,1535) | 87,0% | 90,9% | pass / pass |
 | CVQ-3 | 3,13 | 16,130 | 0,03522 (0,1867) | 87,0% | 89,3% | pass / pass |
 
-Velocidad en Apple M5 Ultra con Ciru RCS, generaciones de 256 tokens:
+Velocidad en Apple M5 Ultra con Ciru RCS (generaciones de 256 tokens, ejecuciones emparejadas):
 
 | Medicion | CVQ-3 | CVQ-4 |
 |---|---|---|
-| Prefill, prompt 4K | 11.118 tok/s | 11.016 tok/s |
-| Prefill, prompt 32K | 9.488 tok/s | 9.428 tok/s |
+| Prefill, prompt de 4K | 11.118 tok/s | 11.016 tok/s |
+| Prefill, prompt de 32K | 9.488 tok/s | 9.428 tok/s |
 | Decode, 1 stream | 170,6 tok/s | 168,8 tok/s |
 | Decode, 1 stream, especulativo | 225-236 tok/s | 234-238 tok/s |
 | Decode, 4 streams | 288,4 tok/s | 271,6 tok/s |
-| Decode, 4 streams, especulativo batched | 403-460 tok/s | 325-410 tok/s |
+| Decode, 4 streams, especulativo batcheado | 403-460 tok/s | 325-410 tok/s |
 | Decode, 8 streams | 403,1 tok/s | 383,9 tok/s |
-| Decode, 8 streams, especulativo batched | 539-773 tok/s | 472-657 tok/s |
+| Decode, 8 streams, especulativo batcheado | 539-773 tok/s | 472-657 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La fila CVQ-3/4 mix procede de una version anterior del motor.
 
 ## Requisitos de hardware
 
-- Hardware minimo declarado: Apple M5 Ultra con 256 GiB de memoria unificada.
-- Memoria en uso: 25,8 GiB en CVQ-3 y 28,6 GiB en CVQ-4 en la configuracion de benchmark; 47-50 GiB con contexto de 1M tokens.
-- Tamano de descarga: 21 GiB (289 ficheros) para este repositorio mas 20,2 GiB del checkpoint original de Inkling-2-Mini.
-- GPU: no aplica; el formato CVQ solo se ejecuta en Apple Silicon mediante Ciru RCS. No hay soporte para A100, H100 ni RTX 4090.
-- Consumer GPU: no es compatible con ninguna GPU de consumo; no carga en llama.cpp, MLX ni Transformers.
-- Despliegue: exclusivamente Ciru RCS 0.2.0-beta.23 o superior, con API OpenAI-compatible en `http://127.0.0.1:18753/v1`.
-- Latencia y throughput: ver tabla de benchmarks; 170,6 tok/s en un stream y hasta 773 tok/s en 8 streams con decodificacion especulativa batched.
+- Hardware minimo: Apple M5 Ultra con 256 GiB de memoria unificada. No hay soporte para otros equipos.
+- Memoria en uso: 25,8 GiB (CVQ-3) o 28,6 GiB (CVQ-4) en la configuracion de benchmark; 47-50 GiB con contexto de 1M tokens.
+- Tamano de descarga: 21 GiB (22,2 GB en el repo, 289 ficheros) mas 20,2 GB del checkpoint original thinkingmachines/Inkling-2-Mini, que Ciru RCS descarga por separado.
+- GPU: no aplica; el modelo no carga en GPUs NVIDIA ni en CUDA.
+- Compatibilidad con consumer GPU: no. No carga en Transformers, MLX ni llama.cpp.
+- Motor de despliegue: exclusivamente Ciru RCS 0.2.0-beta.23 o superior, con API OpenAI-compatible en `http://127.0.0.1:18753/v1`.
+- Latencia y throughput: prefill de 11.118 tok/s (4K) y 9.488 tok/s (32K); decode de 170,6 tok/s en un stream y hasta 773 tok/s con 8 streams y especulacion batcheada en CVQ-3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
 |---|---|---|---|---|---|
-| M5-Ultra-256-CVQ-Inkling-2-Mini | no disponible (MoE, 24 capas) | 256K / 1M | Apache 2.0 | Solo Ciru RCS en Apple M5 Ultra | Cuantizacion propietaria, 3,13-4,13 bits |
-| thinkingmachines/Inkling-2-Mini (original) | no disponible | no disponible | Apache 2.0 | Hugging Face, formato original | Modelo de referencia, requiere hardware mayor |
-| M5-Ultra-512-CVQ-Amazon-Ergo-1.1T | 1,1T (segun nombre) | no disponible | no disponible | Solo Ciru RCS en Apple M5 Ultra 512 GiB | Hermano mayor del mismo autor |
+| M5-Ultra-256-CVQ-Inkling-2-Mini | no disponible (MoE, 24 capas) | hasta 1M | CVQ propietario | Apache 2.0 | Apple M5 Ultra 256 GiB |
+| thinkingmachines/Inkling-2-Mini (original) | no disponible | no disponible | checkpoint original | Apache 2.0 | no disponible |
+| M5-Ultra-256-CVQ-GLM-5.3-Flash | no disponible | no disponible | CVQ | no disponible | Apple M5 Ultra 256 GiB |
+| M5-Ultra-512-CVQ-Amazon-Ergo-1.1T | no disponible | no disponible | CVQ | no disponible | Apple M5 Ultra 512 GiB |
 
-La comparacion con alternativas de la misma categoria (otros MoE cuantizados para hardware Apple) no esta disponible en la informacion proporcionada.
+La comparativa con alternativas de proposito general (por ejemplo, modelos MoE cuantizados en GGUF para llama.cpp) no esta disponible en la informacion proporcionada. Los unicos modelos directamente comparables son los checkpoints hermanos del mismo autor, que comparten formato y motor pero no ofrecen datos de rendimiento en esta ficha.
 
 ## Limitaciones y advertencias
 
-- El formato CVQ no es portable: solo carga en Ciru RCS sobre Apple M5 Ultra. No funciona en Transformers, MLX, llama.cpp, vLLM ni TGI.
-- El repositorio no contiene el modelo completo; requiere descargar tambien el checkpoint original de Thinking Machines (20,2 GiB adicionales).
-- La perdida de calidad es medible: mean KL de 0,03522 en CVQ-3 frente a 0,01329 en CVQ-4, y top-1 del 87% frente al 95% en CVQ-4.
-- El autor advierte que la fila CVQ-3/4 mix proviene de una version anterior del motor, por lo que sus numeros no son directamente comparables con las otras dos.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia del motor Ciru RCS (propietario) condiciona el despliegue en produccion.
-- El modelo esta pensado para un unico equipo de gama muy alta; no es una solucion escalable horizontalmente sin multiples maquinas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que limita la validacion independiente de los resultados.
+- Portabilidad nula: los pesos solo cargan en Ciru RCS sobre Apple M5 Ultra. No funcionan en Transformers, MLX, llama.cpp, vLLM ni TGI.
+- Dependencia de un motor propietario y en fase beta (Ciru RCS 0.2.0-beta.23), con riesgo de cambios de formato o de API.
+- El repositorio no contiene el modelo completo: solo los pesos expertos de las 24 capas. Es obligatorio descargar tambien el checkpoint original de thinkingmachines/Inkling-2-Mini.
+- Hardware extremadamente restrictivo: Apple M5 Ultra con 256 GiB, un equipo de gama muy alta y no accesible para la mayoria de desarrolladores.
+- La configuracion CVQ-3/4 mix no tiene preset en la aplicacion y sus datos proceden de una version anterior del motor.
+- Perdida de precision cuantificable: Top-1 del 87,0% en CVQ-3 y CVQ-3/4 mix frente al 95,0% de CVQ-4; KL medio de 0,03522 en CVQ-3.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; no se han publicado evaluaciones de factualidad.
+- Idiomas soportados: no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y estos pesos son obra de terceros; Ciru no esta afiliada a Thinking Machines.
+- El autor no ofrece garantias sobre el mantenimiento del repositorio (0 descargas y 0 likes en el momento de la consulta).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-Inkling-2-Mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Pagina de lanzamiento de CVQ: https://downloads.ciru.ai/cvq
-- Guia de Ciru RCS: https://downloads.ciru.ai/share/c562af68d9434b33e3139f2950ce0dc0/guide.html
-- Modelo hermano mayor: https://huggingface.co/jcbtc/M5-Ultra-512-CVQ-Amazon-Ergo-1.1T
+- Guia de instalacion y descargas de Ciru RCS: https://downloads.ciru.ai/share/c562af68d9434b33e3139f2950ce0dc0/guide.html
+- Checkpoint hermano GLM-5.3-Flash: https://huggingface.co/ciruai/M5-Ultra-256-CVQ-GLM-5.3-Flash
+- Checkpoint hermano Amazon Ergo 1.1T: https://huggingface.co/ciruai/M5-Ultra-512-CVQ-Amazon-Ergo-1.1T

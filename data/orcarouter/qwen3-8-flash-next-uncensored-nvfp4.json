@@ -5,9 +5,9 @@
   "author": "orcarouter",
   "url": "https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4",
   "created_at": "2026-08-27T15:31:40.000Z",
-  "updated_at": "2026-12-02T05:25:41.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-17T07:31:05.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
   "library": "transformers",
   "languages": [
@@ -41,13 +41,13 @@
     "zh",
     "base_model:Qwen/Qwen3.8-Flash-Next",
     "base_model:quantized:Qwen/Qwen3.8-Flash-Next",
-    "license:apache-2.0",
+    "license:other",
     "endpoints_compatible",
     "8-bit",
     "region:us"
   ],
   "likes": 144,
-  "downloads_30d": 2726,
+  "downloads_30d": 2590,
   "trending_score": 11,
   "parameters": 179999981459,
   "parameters_human": "180.00B",
@@ -67,5 +67,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "OrcaRouter — Built for Privacy and Security, on every AI Model & API",
+      "url": "https://www.orcarouter.ai/",
+      "snippet": "OrcaRouter is a production AI gateway: one OpenAI-compatible endpoint with adaptive routing, load balancing, automatic failover, …"
+    },
+    {
+      "title": "OrcaRouter — Confidentialité et sécurité sur chaque modèle d'IA et API",
+      "url": "https://www.orcarouter.ai/fr",
+      "snippet": "OrcaRouter est une passerelle IA de production : un point d'accès compatible OpenAI avec routage adaptatif, répartition de charge, …"
+    },
+    {
+      "title": "Welcome to OrcaRouter - OrcaRouter",
+      "url": "https://docs.orcarouter.ai/introduction",
+      "snippet": "OrcaRouter exposes OpenAI, Anthropic, and Gemini surfaces directly, and translates between them when you call across protocols …"
+    },
+    {
+      "title": "Bienvenue sur OrcaRouter - OrcaRouter",
+      "url": "https://docs.orcarouter.ai/fr/introduction",
+      "snippet": "Routage intelligent Chaînes de repli via extra_body.models, routeurs nommés et orcarouter/auto pour sélectionner le modèle vivant …"
+    }
+  ]
 }

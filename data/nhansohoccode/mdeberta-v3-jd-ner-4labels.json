@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "NhanSoHocCode/mdeberta-v3-jd-ner-4labels",
+  "slug": "nhansohoccode-mdeberta-v3-jd-ner-4labels",
+  "author": "NhanSoHocCode",
+  "url": "https://huggingface.co/NhanSoHocCode/mdeberta-v3-jd-ner-4labels",
+  "created_at": "2026-12-17T18:05:05.000Z",
+  "updated_at": "2026-12-17T18:05:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "deberta-v2",
+    "ner",
+    "token-classification",
+    "job-description",
+    "vi",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278225673,
+  "parameters_human": "278.2M",
+  "storage_bytes": 1128966567,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

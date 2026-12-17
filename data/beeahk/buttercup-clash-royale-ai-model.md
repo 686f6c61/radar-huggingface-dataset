@@ -2,80 +2,81 @@
 
 ## Resumen
 
-Buttercup Clash Royale AI Model es un modelo publicado en Hugging Face por el usuario beeahk bajo la denominacion `beeahk/buttercup-clash-royale-ai-model`. Por el nombre y el contexto de la model card, se presenta como un modelo orientado a interacciones o asistencia relacionada con el videojuego Clash Royale, aunque la informacion disponible no permite confirmar la tarea exacta ni el dominio de aplicacion previsto. El repositorio tiene un tamano de 0,1 GB, lo que sugiere un modelo de parametros reducidos o un conjunto de pesos cuantizados, pero no se especifica la arquitectura ni el numero de parametros.
+Buttercup es un modelo de IA para Clash Royale desarrollado por el usuario beeahk (firmado como "B)"). Resuelve el problema de la toma de decisiones en partidas de Clash Royale: dado un estado de batalla, decide si esperar, jugar una carta o activar una habilidad de héroe, qué carta jugar y dónde colocarla en el tablero. Se trata de un modelo de 32,6 millones de parámetros entrenado mediante aprendizaje por imitación (behaviour cloning) sobre aproximadamente 227 000 repeticiones humanas re-simuladas tick a tick con la herramienta crforge.
 
-La model card publicada es practicamente vacia: solo incluye metadatos de licencia (`license: other`, con nombre `buttercup-attribution-license` y enlace a un fichero LICENSE). No se documentan la arquitectura, el proceso de entrenamiento, los datos utilizados, el contexto soportado ni los idiomas. El modelo no registra descargas ni likes en el momento de la consulta, lo que indica que se trata de una publicacion reciente y sin validacion por parte de la comunidad.
-
-Dada la ausencia de documentacion tecnica, esta ficha se limita a recoger los datos verificables del repositorio y a marcar explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria acceso a los pesos y a documentacion adicional que no se ha proporcionado.
+El modelo no incluye la capa de percepción ni de actuación: solo decide. El usuario debe aportar su propio sistema para leer el estado del tablero y ejecutar las acciones. Es relevante ahora porque demuestra que un modelo pequeño (32,6 M de parámetros, repo de 0,1 GB) puede alcanzar un nivel competitivo en un juego de estrategia en tiempo real cuando se entrena con datos de alta calidad re-simulados con precisión de tick, aunque su rendimiento fuera del entorno del autor es incierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | no disponible (política espacial y recurrente en PyTorch; no se detalla la arquitectura interna) |
+| Parametros totales | 32,6 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (usa historial de jugadas de ambos bandos y cartas reveladas del rival; sin longitud especificada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | buttercup-attribution-license (categoria `other`) |
-| Formato de pesos | no disponible (tamano del repo: 0,1 GB) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | buttercup-attribution-license (licencia propia con atribución obligatoria) |
+| Formato de pesos | checkpoint PyTorch (`buttercup-e8.pt`, cargado con `torch.load`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, un modelo hibrido o una arquitectura basada en state space models. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni el tipo de tokenizador empleado.
+El modelo se implementa en PyTorch y se estructura en torno a un módulo espacial (`model.spatial`) que procesa el tablero como una rejilla de 32×18 unidades, junto con la mano propia, la siguiente carta, el elixir, el mazo, el historial de jugadas de ambos lados y las cartas reveladas del rival. La salida se descompone en tres cabezas: una compuerta de temporización con logits para esperar, jugar o activar habilidad; una cabeza de selección de carta sobre las ranuras de la mano; y una cabeza de colocación sobre 576 casillas del tablero. El código de carga sugiere componentes recurrentes (`recurrent_policy_v2`) y de política espacial (`spatial_decision_policy_v2`), aunque la model card no detalla la arquitectura interna.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del dataset, la posible aplicacion de RLHF o DPO, ni sobre tecnicas de optimizacion como decodificacion especulativa o atencion lineal. El unico dato objetivo es el tamano del repositorio (0,1 GB), que sugiere un modelo de pequeno tamano o pesos comprimidos, pero esta inferencia no puede confirmarse sin inspeccionar los ficheros.
+El entrenamiento es de aprendizaje por imitación (behaviour cloning) sobre unas 227 000 repeticiones humanas re-simuladas con precisión de tick mediante crforge, usando datos del juego en la versión 16.635.3. No se menciona RLHF, DPO ni refuerzo por preferencias. Las métricas de validación reportadas son 92,7 % de precisión en la decisión jugar/esperar y 67,8 % de precisión en la selección de carta de la mano.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se indica soporte de tool calling ni function calling.
-- No se documenta capacidad de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se mencionan modos especiales como thinking mode, vision o audio.
-- Por el nombre del modelo, es plausible que este orientado a contenido o asistencia sobre Clash Royale, pero esta hipotesis no esta respaldada por documentacion tecnica.
+- Decisión de temporización: elegir entre esperar, jugar una carta o activar una habilidad de héroe.
+- Selección de carta de la mano.
+- Colocación espacial de la carta en una rejilla de 576 casillas.
+- Procesamiento del estado de batalla: unidades en rejilla 32×18, mano, siguiente carta, elixir, mazo, historial de jugadas y cartas reveladas del rival.
+- Juego con casi cualquier mazo, siempre que sus cartas estén cubiertas por los datos de entrenamiento.
+- No incluye visión por computador ni control del dispositivo; requiere un arnés externo para leer el estado y ejecutar acciones.
 
 ## Casos de uso
 
-- Asistencia sobre mecanicas de Clash Royale: si el modelo ha sido entrenado con contenido del juego, podria emplearse para responder preguntas sobre cartas, mazos o estrategias, aunque no hay documentacion que lo confirme.
-- Prototipado experimental: dado su reducido tamano de repositorio, podria servir para pruebas locales de integracion en pipelines de inferencia, siempre que se validen previamente sus capacidades reales.
-- Generacion de contenido tematico: posible uso en la creacion de textos o descripciones relacionadas con el juego, sujeto a verificacion empirica del modelo.
-- Educacion y divulgacion: podria utilizarse como ejemplo de publicacion de modelos comunitarios en Hugging Face y de buenas practicas de documentacion (o de su ausencia).
-- Evaluacion comparativa interna: util como referencia en pruebas de calidad de modelos pequenos frente a alternativas documentadas.
-- Integracion en demos: podria incorporarse en demos de chat o asistentes tematicos, siempre que se realice una evaluacion previa de sesgos, alucinaciones y calidad de respuesta.
-
-En todos los casos, la idoneidad es hipotetica: no hay benchmarks ni ejemplos de uso publicados que permitan confirmar el comportamiento del modelo en estos escenarios.
+- Agente de juego automatizado en partidas en vivo: integrado en un arnés que capture el estado del tablero y ejecute las acciones, Buttercup decide cada jugada con baja latencia (el autor menciona unos 50 ms añadidos por su sistema de búsqueda, no incluido en el modelo).
+- Investigación en aprendizaje por imitación para juegos de estrategia en tiempo real: sirve como caso de estudio de behaviour cloning sobre repeticiones re-simuladas con precisión de tick.
+- Entrenamiento de bots de refuerzo: puede usarse como política inicial o generador de datos para RL posterior, dado que el autor permite reentrenar y redistribuir con atribución.
+- Análisis de decisiones tácticas: la salida descompuesta (temporización, carta, casilla) permite estudiar qué decisiones toma el modelo en estados concretos de partida.
+- Prototipado de asistentes de entrenamiento para jugadores: el modelo puede sugerir jugadas a partir de un estado de batalla registrado.
+- Benchmark de pipelines de re-simulación de partidas: el modelo y crforge forman un flujo completo de extracción de datos, entrenamiento y evaluación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Precisión jugar/esperar (validación) | 92,7 % |
+| Precisión de selección de carta de la mano (validación) | 67,8 % |
+| Nivel en ladder reportado por el autor | ~11 000 trofeos, cartas de nivel 13-14 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El rendimiento reportado corresponde al entorno del autor con sistemas auxiliares (búsqueda a pocos segundos, reflejos programados contra Hog Rider y Goblin Barrel y reglas de remate de torres) que no están incluidos en el modelo publicado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,1 GB) sugiere que podria caber en GPUs de consumo, pero no se confirma el numero de parametros ni el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: no documentadas (no consta soporte de vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 32,6 M de parámetros en punto flotante de 32 bits, los pesos ocupan aproximadamente 130 MB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con soporte PyTorch; no se especifican modelos concretos.
+- Cabe en GPU consumer: sí, con margen amplio.
+- Opciones de despliegue: inferencia directa con PyTorch (`torch.load` y `torch.inference_mode()`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; el autor indica que su sistema de búsqueda externo añadía unos 50 ms por decisión.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables de la misma categoria a partir de la informacion proporcionada, y la ausencia de datos tecnicos impide establecer una comparacion rigurosa en parametros, contexto, rendimiento o licencia.
+No se han identificado modelos comparables en la información disponible. Buttercup es un modelo específico de Clash Royale entrenado por un autor individual, sin alternativas públicas documentadas en la model card ni en los metadatos proporcionados.
 
 ## Limitaciones y advertencias
 
-- Documentacion tecnica practicamente inexistente: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion.
-- Riesgo elevado de alucinacion y de comportamiento impredecible al no conocerse el proceso de entrenamiento ni los datos utilizados.
-- Sesgos desconocidos: al no documentarse el dataset, no es posible evaluar sesgos de genero, idioma, cultura o contenido.
-- Limitaciones de contexto e idioma no disponibles.
-- Licencia `buttercup-attribution-license`: se trata de una licencia personalizada incluida en el repositorio; es imprescindible revisar el fichero LICENSE antes de cualquier uso comercial, ya que las condiciones de atribucion y redistribucion no se detallan en la model card.
-- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta, lo que reduce la confianza en su calidad y estabilidad.
-- No recomendado para produccion sin una evaluacion previa exhaustiva de capacidades, sesgos y seguridad.
+- Puede rendir peor fuera del entorno personal del autor; el modelo nunca se probó sin los sistemas auxiliares (búsqueda, reflejos programados, reglas de remate) que no se incluyen.
+- Algunas cartas nuevas o raras apenas aparecen o no aparecen en los datos de entrenamiento (por ejemplo, Minion Giant, Barbarian King y algunas formas de héroe), lo que puede provocar errores contra ellas.
+- No incluye percepción ni actuación: sin un arnés externo que lea el tablero y ejecute las acciones, el modelo no juega por sí solo.
+- La carga del checkpoint usa `torch.load(..., weights_only=False)`, que ejecuta pickle; solo deben cargarse ficheros de confianza.
+- Licencia con atribución obligatoria: cualquier uso, modificación o redistribución debe mostrar el crédito "Buttercup by B)" en un lugar visible (pantalla de créditos, página about, README o descripción de vídeo o stream). No se detallan restricciones adicionales para uso comercial más allá de la atribución.
+- El sistema de búsqueda no está incluido y, según el autor, probablemente no se incluya.
+- No hay información sobre sesgos, alucinación ni cobertura multilingüe porque no es un modelo de lenguaje.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/beeahk/buttercup-clash-royale-ai-model
-- Fichero de licencia referenciado en la model card: LICENSE (dentro del repositorio de Hugging Face)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Hugging Face: https://huggingface.co/beeahk/buttercup-clash-royale-ai-model
+- crforge (herramienta de re-simulación): https://github.com/voonhous/crforge
+- Licencia: LICENSE en el repositorio de Hugging Face

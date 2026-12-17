@@ -2,102 +2,103 @@
 
 ## Resumen
 
-DWD UltraFrame es un adaptador de difusión sin decodificador (Decoder-Free Diffusion, DWD) para el modelo de generación de vídeo MiniMax H3, en su variante Ref2VA. Lo desarrolla Relic-Studios y se distribuye como un único fichero `safetensors` de 2,55 GiB (524 tensores) pensado para cargarse como nodo personalizado en ComfyUI. Su función es sustituir el decodificador VAE de vídeo de 5B parámetros del modelo base, decodificando directamente estados ocultos del DiT (`SolH3DWDHead`) en FP16 para producir vídeo 1080p y 2K sincronizado con audio.
+DWD UltraFrame es un adaptador de difusión sin decodificador (Decoder-Free Diffusion, DWD) en precisión mixta, distribuido como un único fichero `DWD_Ultraframe.safetensors` de 2,55 GiB con 524 tensores. Lo desarrolla Relic-Studios y está entrenado como adaptador sobre el modelo oficial MiniMax H3 Ref2VA de Comfy-Org, con destilación adicional desde el profesor Ref2VA. Su función es decodificar vídeo 1080p y 2K directamente desde los estados ocultos del DiT (`SolH3DWDHead`) en FP16, eliminando el cuello de botella del VAE de vídeo de 5B parámetros y evitando el postprocesado de desellado (`deseam = 0.0`).
 
-El problema que resuelve es doble: por un lado elimina el cuello de botella de memoria y cómputo del VAE de vídeo (ahorra aproximadamente 10 GB de VRAM en pico), lo que permite ejecutar generación de vídeo de alta resolución en una RTX 3090 de 24 GB; por otro, corrige la brecha de compatibilidad con referencias múltiples que presentaba el modelo `pi-H3`, del que deriva parcialmente, al destilarse directamente del profesor oficial MiniMax H3 Ref2VA. Soporta modos T2V, I2V, F2L y R2V con entre 1 y 9 imágenes de referencia.
+El modelo resuelve un problema concreto de la familia MiniMax H3: el VAE de vídeo de 5B parámetros obliga a decodificación por mosaicos en GPU de 24 GB, con un coste de unos 156 s, y el modelo `pi-H3` original, destilado desde la rama T2V/FL2V, tiene problemas de compatibilidad con condicionamiento multi-referencia. DWD UltraFrame se destila explícitamente desde el profesor Ref2VA oficial, lo que habilita R2V con 1 a 9 imágenes de referencia junto con T2V, I2V y F2L en un solo fichero.
 
-La relevancia actual reside en que combina destilación DMD2 (mode-seeking) con Audio-DMD2 y un esquema de pocos pasos (3 pasos en modo `2+1`, 4 pasos en `3+1`), lo que lo hace más rápido que el `pi-H3` base de 4 pasos según las mediciones del autor, además de reducir artefactos de moteado y rejilla. La información disponible es la model card del autor; no se han publicado resultados de benchmarks estándar.
+Es relevante ahora porque combina generación de vídeo y audio sincronizados en 1080p/2K con un modo destilado de 3 pasos (`2+1`: 2 pasos en baja resolución y 1 paso en alta resolución 2K) que, según el autor, es más rápido que `pi-H3` base en 4 pasos y cabe en una RTX 3090 de 24 GB (78,0 s en caliente y 106,6 s en frío para 1080p × 124 fotogramas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador Decoder-Free Diffusion (DWD) sobre DiT de MiniMax H3; cabecera `SolH3DWDHead`; destilación DMD2 + Audio-DMD2 |
-| Parametros totales | no disponible (fichero de 2,55 GiB, 524 tensores; el modelo base MiniMax H3 no declara recuento en la informacion disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Pesos en FP16 (mixed-precision); el modelo base se ofrece en int8 y bf16 |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Adaptador de difusión sin decodificador (DWD) sobre DiT de MiniMax H3 Ref2VA, con cabeza `SolH3DWDHead` y destilación DMD2 (vídeo y audio) |
+| Parametros totales | No disponible (el fichero de adaptador pesa 2,55 GiB y contiene 524 tensores; los parámetros del modelo base MiniMax H3 no se indican) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Mezcla de precisión mixta en el adaptador; decodificación en FP16; el modelo base se distribuye en `pruned_int8_convrot` y `pruned_bf16` |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors (`DWD_Ultraframe.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se apoya en un transformer de difusión (DiT) del modelo base MiniMax H3 y añade una cabecera de decodificación sin VAE que transforma los estados ocultos del DiT en píxeles de vídeo directamente, en FP16. La destilación emplea DMD2 (Distribution Matching Distillation 2) en modo mode-seeking sobre metraje real nativo en 1080p y 4K (cine de acción real, animación 2D a alto FPS, CGI 3D y stop-motion), sin clips generados por IA, sin `PatchGAN` y sin realce sintético. El componente de audio usa Audio-DMD2 con `shift_audio = 6.0` y un bloqueo de audio en etapa 2 sobre `blocks.46..49`, que según el autor reduce el error de velocidad de audio entre un 67 % y un 81 %.
+DWD UltraFrame es un adaptador de difusión sin decodificador que sustituye la decodificación del VAE de vídeo por una cabeza que proyecta directamente los estados ocultos del DiT a píxeles de vídeo en FP16. El adaptador se entrena sobre el modelo oficial MiniMax H3 Ref2VA en sus variantes `minimax_h3_ref2va_pruned_int8_convrot.safetensors` y `minimax_h3_ref2va_pruned_bf16.safetensors`, y se destila desde el profesor Ref2VA oficial en lugar de desde la rama T2V/FL2V usada por `pi-H3`.
 
-El entrenamiento parte del profesor oficial MiniMax H3 Ref2VA (no del branch T2V/FL2V usado por `pi-H3`), lo que habilita el condicionamiento multi-referencia. El esquema de inferencia es de pocos pasos: modo `2+1` (2 pasos en baja resolución más 1 paso en alta resolución 2K, 3 pasos totales) y modo `3+1` (4 pasos totales). La decodificación no requiere post-proceso (`deseam = 0.0`) y elimina el VAE de vídeo de 5B. En GPUs Ampere (SM86) como la RTX 3090, la atención `BlockSparseAttention` de ComfyUI recae en atención densa.
+El entrenamiento emplea DMD2 (mode-seeking) para vídeo y Audio-DMD2 para audio, con `shift_audio = 6.0` y un bloqueo de audio en etapa 2 sobre `blocks.46..49` que, según el autor, reduce el error de velocidad de audio en etapa 2 entre un 67 % y un 81 %. El conjunto de entrenamiento se compone exclusivamente de material nativo real en 1080p y 4K (cine de acción real, animación 2D de alto fotogramaje, CGI 3D y stop-motion), sin clips generados por IA, sin PatchGAN y sin realce sintético. El adaptador admite dos configuraciones destiladas: `2+1` (3 pasos totales) y `3+1` (4 pasos totales), con conmutación en un clic desde el nodo de ComfyUI.
 
 ## Capacidades
 
-- Generación de vídeo texto-a-vídeo (T2V) en 1080p y 2K con audio sincronizado.
-- Imagen-a-vídeo (I2V) con preservación de identidad.
-- Primer y último fotograma (F2L) para transiciones controladas.
-- Referencia-a-vídeo-audio (R2V) con entre 1 y 9 imágenes de referencia para bloqueo de identidad y composición multi-sujeto.
+- Generación de vídeo texto a vídeo (T2V) en 1080p y 2K.
+- Generación de vídeo imagen a vídeo (I2V) con identidad bloqueada.
+- Generación de vídeo con múltiples imágenes de referencia (R2V), de 1 a 9 referencias.
+- Modo F2L (primer fotograma a último fotograma) para transiciones controladas.
 - Generación de audio sincronizado con el vídeo mediante Audio-DMD2.
-- Inferencia en pocos pasos (3 o 4 pasos) con conmutación de un clic entre modos `2+1` y `3+1`.
-- Dimensiones de baja y alta resolución personalizables.
-- Cuatro flujos de trabajo listos para arrastrar en ComfyUI (T2V, R2V, I2V, F2L).
-- Sin dependencia de `ComfyUI-piFlow`; funciona como paquete de nodos autónomo en ComfyUI v0.46+.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Decodificación directa desde estados ocultos del DiT sin VAE de vídeo, con `deseam = 0.0`.
+- Modos destilados de 3 pasos (`2+1`) y 4 pasos (`3+1`) con conmutación en un clic.
+- Dimensiones de baja y alta resolución personalizables en el nodo de ComfyUI.
+- Integración nativa en ComfyUI mediante el paquete de nodos `ComfyUI-DWD-UltraFrame`, sin dependencia de `ComfyUI-piFlow`.
+- Compatibilidad con flujos T2V puros que omiten la carga del VAE de vídeo de 4,85 GiB (desde la versión v1.2.2 del paquete de nodos).
+- Retroceso automático a atención densa en Ampere (SM86).
 
 ## Casos de uso
 
-- Producción de vídeo publicitario en 2K: el adaptador decodifica directamente desde el DiT sin VAE, de modo que un estudio puede generar planos de producto de 1440×2560 con audio sincronizado en una sola RTX 3090, reduciendo el coste de infraestructura frente a soluciones que requieren A100/H100.
-- Creación de contenido con personajes recurrentes: el modo R2V con hasta 9 imágenes de referencia permite mantener la identidad de un personaje a lo largo de varias escenas, útil para series cortas o avatares de marca.
-- Previsualización rápida de storyboards: con 3 pasos totales en modo `2+1`, el modelo permite iterar sobre prompts y semillas en cuestión de segundos, integrable en un flujo de preproducción antes del render final.
-- Animación 2D estilo sakuga: el entrenamiento incluye animación 2D a alto FPS, por lo que es adecuado para generar cortes de animación con transiciones F2L entre estaciones o estados.
-- Transiciones controladas entre fotogramas: el modo F2L sirve para interpolar movimientos de cámara o cambios de escena con primer y último fotograma fijados, por ejemplo en montajes musicales o vídeos de producto.
-- Doblaje y vídeo con audio sincronizado: la rama Audio-DMD2 genera pista de audio alineada con la imagen, útil para vídeos explicativos o demos internas donde no se dispone de grabación de sonido.
-- Prototipado en estaciones de trabajo con 24 GB: los presets integrados para RTX 3090 permiten a un desarrollador individual probar pipelines de vídeo-audio sin acceso a clústeres.
+- Producción de vídeo publicitario en vertical 1080p y 2K: el modelo genera clips de 5 a 15 s con audio sincronizado en 3 pasos (`2+1`), lo que permite iterar variaciones de plano en una RTX 3090 sin recurrir a la decodificación por mosaicos del VAE de 5B.
+- Creación de contenido con personajes consistentes: el modo R2V con hasta 9 imágenes de referencia mantiene la identidad del personaje entre planos, útil para series cortas o narrativa episódica donde la coherencia facial es crítica.
+- Animación a partir de un fotograma clave (I2V): ilustradores y estudios de animación 2D pueden animar una ilustración fija manteniendo el diseño del personaje, un escenario en el que `pi-H3` base presenta degradación facial según las comparativas del autor.
+- Transiciones controladas entre dos fotogramas (F2L): útil para montaje y postproducción, por ejemplo transiciones de estación o de estado de una escena con control del primer y último fotograma.
+- Prototipado rápido de storyboards animados: con 78 s en caliente para 1080p × 124 fotogramas en RTX 3090, un equipo pequeño puede generar decenas de planos de prueba en una jornada para validar guion y dirección de arte antes de producción.
+- Generación de vídeo con audio para redes sociales: el audio sincronizado integrado evita un paso separado de doblaje o diseño sonoro en clips cortos de formato vertical.
+- Evaluación e investigación en destilación de modelos de difusión: el adaptador sirve como caso de estudio de DWD y DMD2 aplicados a vídeo y audio, con pesos abiertos y flujos de ComfyUI reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor aporta comparativas de tiempo real y calidad de artefactos frente a Base `pi-H3` en una RTX 5090 de 32 GB, con CRF 14:
+El autor publica comparativas cualitativas y de tiempo de reloj frente a `pi-H3` base en 4 pasos y 2 pasos sobre una RTX 5090 de 32 GB, con CRF 14, sin tabla de benchmarks académicos (MMLU, HumanEval, GSM8K u otros). Los datos disponibles son:
 
-| Comparativa | DWD UltraFrame `2+1` | Base `pi-H3` |
-|---|---|---|
-| T2V bosque 1088×1920, 362 fotogramas (15,1 s) | 21 s más rápido; moteado 0,0 ppm | moteado 15,1 ppm |
-| T2V neo-noir 1440×2560, 192 fotogramas (8,0 s) | moteado 0,0 ppm | moteado 9,9–18,3 ppm |
-| F2L santuario 1440×2560, 124 fotogramas (5,2 s) | reducción de moteado del 99,1 % | rejilla screen-door visible |
-| I2V santuario 1440×2560, 192 fotogramas (8,0 s) | identidad bloqueada | deformación facial |
+| Escenario | DWD UltraFrame `2+1` (3 pasos) | Base `pi-H3` | Observacion |
+|---|---|---|---|
+| Selva 15,1 s, 1088×1920 × 362f, T2V | 21 s más rápido | Referencia | Speckle 0,0 ppm frente a 15,1 ppm (-100 %) |
+| Neo-noir 8,0 s, 1440×2560 × 192f, T2V | No disponible | Referencia | Speckle 0,0 ppm frente a 9,9–18,3 ppm |
+| Anime shrine maiden 8,0 s, 1440×2560 × 192f, I2V | No disponible | Referencia | Identidad bloqueada frente a degradación facial del base |
+| Shrine otoño-invierno 5,2 s, 1440×2560 × 124f, F2L | No disponible | Referencia | Speckle -99,1 % frente a la malla screen-door del base |
+| RTX 3090, 1080p × 124f | 78,0 s en caliente / 106,6 s en frío | VAE 5B: 156 s en modo mosaicos | Evita el límite de 24 GB |
 
-No se dispone de cifras absolutas de latencia o throughput por paso en la información proporcionada.
+No se han publicado resultados de benchmarks estandarizados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador elimina el VAE de vídeo de 5B y ahorra aproximadamente 10 GB de VRAM en pico respecto al flujo con VAE; los presets integrados apuntan a 24 GB.
-- GPU recomendadas: RTX 3090 (24 GB) como objetivo mínimo declarado; RTX 5090 (32 GB) usada en las comparativas del autor; no se documentan requisitos para A100/H100.
-- Cabe en GPU de consumo: sí, en RTX 3090 y superiores con 24 GB o más.
-- Despliegue: ComfyUI v0.46+ con el paquete de nodos `comfyui-dwd-ultraframe` (instalación mediante `comfy node install comfyui-dwd-ultraframe`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión de vídeo.
-- En Ampere (SM86) la atención `BlockSparseAttention` recae en atención densa, lo que puede aumentar el uso de memoria frente a GPUs más recientes.
-- Latencia y throughput: no disponibles de forma absoluta; las comparativas relativas indican que el modo `2+1` es más rápido que el `pi-H3` base de 4 pasos en los seis casos reportados.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador ocupa 2,55 GiB y el modelo base se ofrece en variantes `pruned_int8_convrot` y `pruned_bf16`. En flujos T2V puros se omite la carga del VAE de vídeo de 4,85 GiB.
+- GPU verificada por el autor: NVIDIA RTX 3090 de 24 GB, con 78,0 s en caliente y 106,6 s en frío para 1080p × 124 fotogramas.
+- GPU usada en las comparativas: NVIDIA RTX 5090 de 32 GB.
+- Compatibilidad con Ampere (SM86) mediante retroceso a atención densa.
+- Cabe en GPU de consumo de 24 GB; no se indica comportamiento en GPU de 16 GB o inferiores.
+- Opciones de despliegue: ComfyUI v0.46 o superior con el paquete de nodos `ComfyUI-DWD-UltraFrame` (`comfy node install comfyui-dwd-ultraframe`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión de vídeo.
+- Latencia y throughput: 21 s más rápido que `pi-H3` base en 4 pasos en el benchmark de selva de 15,1 s en RTX 5090; no se publican cifras absolutas de latencia para ese caso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DWD UltraFrame | Adaptador DWD para MiniMax H3 Ref2VA | no disponible (2,55 GiB, 524 tensores) | no disponible | AGPL-3.0 | Hugging Face + Comfy Registry |
-| Base `pi-H3` (Lakonik/pi-H3) | Destilado de MiniMax H3 (branch T2V/FL2V) | no disponible | no disponible | no disponible | Hugging Face |
-| MiniMax H3 Ref2VA (Comfy-Org) | Modelo base de vídeo-audio | no disponible | no disponible | no disponible | Hugging Face |
-
-La comparación se limita a los tres modelos citados en la información; no se dispone de datos de parámetros, contexto ni licencia de las alternativas para una comparación cuantitativa completa.
+| DWD UltraFrame | Adaptador de 2,55 GiB sobre MiniMax H3 Ref2VA | No disponible | 3 pasos (`2+1`), más rápido que `pi-H3` 4 pasos, speckle 0,0 ppm en el caso de selva | AGPL-3.0 | Hugging Face y Comfy Registry |
+| `pi-H3` (Lakonik/pi-H3) | No disponible | No disponible | 4 pasos y 2 pasos; problemas de compatibilidad con multi-referencia y artefactos screen-door | No disponible | Hugging Face |
+| MiniMax H3 Ref2VA (Comfy-Org/MiniMax-H3) | VAE de vídeo de 5B incluido | No disponible | Requiere decodificación por mosaicos en 24 GB (156 s) | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la model card; no se documentan capacidades multilingües.
-- Depende del modelo base MiniMax H3 Ref2VA (versiones pruned int8 y bf16); no funciona de forma autónoma.
-- Licencia AGPL-3.0: el uso comercial requiere revisar las obligaciones de copyleft y distribución del código fuente si se ofrece como servicio en red.
-- Las métricas de calidad (reducción de moteado, tiempos) provienen del propio autor y no han sido verificadas de forma independiente.
-- No hay resultados de benchmarks estándar ni evaluación externa de sesgos o alucinación visual.
-- El rendimiento en GPUs distintas de las probadas (RTX 3090, RTX 5090) no está documentado; en Ampere la atención dispersa no se aprovecha.
-- Riesgo de artefactos en escenas complejas o con muchas referencias no cuantificado en la información disponible.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica adopción todavía muy limitada.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el código derivado y puede condicionar el uso comercial cerrado; conviene revisar las implicaciones antes de integrarlo en un producto.
+- Solo soporta inglés según la model card; no se documenta comportamiento multilingüe.
+- El adaptador depende del modelo base MiniMax H3 Ref2VA de Comfy-Org y de `Lakonik/pi-H3`; no es un modelo autónomo y hereda las limitaciones y la licencia de sus bases.
+- Riesgo de alucinación visual y de artefactos en escenas complejas: el autor reporta degradación facial en `pi-H3` base, pero no publica tasas de fallo propias ni evaluaciones independientes.
+- Las comparativas de rendimiento son del propio autor, con métricas propias (speckle en ppm, tiempo de reloj) y sin revisión externa ni benchmarks estandarizados.
+- La cuantización y el consumo de VRAM del modelo base no están detallados; el requisito de 24 GB está verificado solo en RTX 3090.
+- No se documentan sesgos conocidos del modelo ni del conjunto de entrenamiento.
+- El repositorio tiene 0 descargas en el momento de la consulta, por lo que la validación por la comunidad es mínima.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Relic-Studios/DWD-UltraFrame
-- Repositorio del nodo ComfyUI: https://github.com/Relic-Studios/ComfyUI-DWD-UltraFrame
+- Repositorio del paquete de nodos ComfyUI: https://github.com/Relic-Studios/ComfyUI-DWD-UltraFrame
 - Comfy Registry: https://registry.comfy.org/publishers/relic-studios/nodes/comfyui-dwd-ultraframe
 - Modelo base MiniMax H3: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Modelo `pi-H3`: https://huggingface.co/Lakonik/pi-H3
+- Modelo base `pi-H3`: https://huggingface.co/Lakonik/pi-H3
 - Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.en.html

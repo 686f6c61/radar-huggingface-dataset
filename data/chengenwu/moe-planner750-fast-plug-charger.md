@@ -2,98 +2,77 @@
 
 ## Resumen
 
-`chengenwu/moe-planner750-fast-plug-charger` es una politica de imitacion para robotica basada en una mezcla de expertos (MoE) con siete niveles de resolucion, entrenada para la tarea de manipulacion PlugCharger del entorno ManiSkill. El autor, chengenwu, la entrena con su pipeline propio `vig-dagger` sobre las primeras 750 demostraciones de planificador de movimiento rapido del repositorio de datos `chengenwu/fast-exp-plug-charger`. El modelo resuelve el problema de aprender una politica de control continuo a partir de demostraciones heterogeneas, combinando expertos especializados por resolucion en lugar de una unica red densa.
+`chengenwu/moe-planner750-fast-plug-charger` es una política de robótica basada en una mezcla de expertos (MoE) de 7 niveles de resolución, entrenada mediante el pipeline vig-dagger para la tarea de inserción de enchufe (PlugCharger) en el entorno de simulación ManiSkill. El modelo aprende por imitación a partir de 750 demostraciones generadas por un planificador de movimiento rápido (`fast-motion planner`) del repositorio de datos `chengenwu/fast-exp-plug-charger`, de las cuales 735 se usan para entrenamiento y el resto para validación.
 
-La relevancia del checkpoint es fundamentalmente metodologica: forma parte de un barrido de umbrales (threshold sweep) que compara DAgger con umbral fijo entre los percentiles p65 y p95 de la metrica VIG (value-of-information guidance), con 800 episodios exitosos por umbral, seguido de una politica densa entrenada sobre las 750 demostraciones mas cada recoleccion. El checkpoint publicado es solo de pesos: sirve para DAgger y evaluacion, pero no permite reanudar el entrenamiento.
+El entrenamiento abarca 92 030 muestras y 86 280 actualizaciones (60 épocas) con semilla 0. El checkpoint es solo de pesos: sirve para DAgger y evaluación, pero no permite reanudar el entrenamiento. El repositorio ocupa 0,2 GB y no incluye información sobre licencia ni idiomas, lo que limita su uso comercial sin consultar al autor.
 
-El modelo es de nicho y muy reciente (creado el 27 de noviembre de 2026), sin descargas ni likes en el momento de la consulta, y sin model card extendida sobre arquitectura interna, licencia o idiomas. Su valor esta en la reproducibilidad del experimento de barrido de umbrales y en la evaluacion estandarizada sobre 200 escenas de ManiSkill.
+Su relevancia radica en que ejemplifica una receta concreta de imitación con MoE y umbrales de VIG (valor de información) calibrados por percentiles, reproducible a partir de los ficheros `thresholds.json` y `demo_scores.npz` incluidos en el repo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con 7 niveles de resolucion; politica de imitacion para control robotico |
+| Arquitectura | Mixture-of-Experts (MoE) de 7 niveles de resolucion, politica de imitacion para robotica |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (politica de control, no modelo de lenguaje) |
+| Longitud de contexto | no disponible (politica de control por pasos, no modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (checkpoint solo de pesos, sin capacidad de reanudar entrenamiento) |
+| Formato de pesos | checkpoint weights-only (formato concreto no disponible) |
 
 ## Arquitectura y entrenamiento
 
-La politica es una mezcla de expertos con siete niveles de resolucion, entrenada mediante el pipeline `vig-dagger` del autor. El entrenamiento usa las primeras 750 demostraciones de planificador de movimiento rapido del dataset `chengenwu/fast-exp-plug-charger`: los primeros 50 de `raw/planner/` y el resto de `raw/planner_baselines/`, en orden. De esas 750, 735 se usan para entrenamiento y el resto se reservan para validacion, lo que da 92.030 muestras y 86.280 actualizaciones (60 epocas) con semilla de entrenamiento 0.
+La política emplea una mezcla de expertos con 7 niveles de resolución, entrenada con el pipeline vig-dagger, una variante de DAgger que selecciona muestras según un valor de información (VIG). El entrenamiento se realizó sobre las primeras 750 demostraciones del planificador de movimiento rápido del repositorio `chengenwu/fast-exp-plug-charger` (carpetas `raw/planner/` y `raw/planner_baselines/`), con 735 demostraciones para entrenamiento y el resto para validación, totalizando 92 030 muestras y 86 280 actualizaciones en 60 épocas con semilla 0.
 
-La innovacion tecnica es el uso de la metrica VIG (value-of-information guidance) para segmentar el entrenamiento por umbrales. El autor calcula percentiles de VIG sobre cada cuarto fotograma de las 750 demostraciones (26.579 fotogramas) y los publica en `base/thresholds.json` y `base/demo_scores.npz`. Los valores de VIG en los percentiles p65, p70, p75, p80, p85, p90 y p95 son 0,02023, 0,02271, 0,02604, 0,03034, 0,03630, 0,04524 y 0,06038 respectivamente. El checkpoint forma parte de la fila de 750 demostraciones del barrido de umbrales: DAgger con umbral fijo de p65 a p95, 800 episodios exitosos por umbral, y despues una politica densa sobre las 750 demostraciones mas cada recoleccion.
+El repositorio incluye `base/thresholds.json`, con los percentiles de VIG calculados sobre cada cuarta imagen de las 750 demostraciones (26 579 imágenes), y `base/demo_scores.npz` con las puntuaciones por imagen. Los umbrales de VIG en los percentiles p65, p70, p75, p80, p85, p90 y p95 son 0,02023, 0,02271, 0,02604, 0,03034, 0,03630, 0,04524 y 0,06038, respectivamente. El checkpoint es la política base de la configuración `configs/threshold_planner750.yaml` (`moe.download`).
 
 ## Capacidades
 
-- Control robotico de manipulacion para la tarea PlugCharger en ManiSkill: insercion de un cargador, con politica de accion continua.
-- Aprendizaje por imitacion a partir de demostraciones de planificador de movimiento rapido.
-- Mezcla de expertos con siete niveles de resolucion, lo que permite especializacion por escala de movimiento.
-- Evaluacion estandarizada sobre 200 escenas de ManiSkill desde la semilla 60000 con 400 pasos.
-- Integracion en el pipeline DAgger del autor para recoleccion de datos y evaluacion.
-- No soporta tool calling, function calling, agentes, multilingue, vision general, audio ni modos de razonamiento: es una politica de control, no un modelo generativo de proposito general.
+- Control robótico por imitacion para la tarea PlugCharger en ManiSkill.
+- Politica de mezcla de expertos con 7 niveles de resolucion, lo que permite especializacion por regimen de la tarea.
+- Entrenamiento y evaluacion mediante DAgger (el checkpoint carga para DAgger y evaluacion).
+- Seleccion de muestras guiada por VIG mediante umbrales por percentiles calibrados sobre el dataset.
+- No es un modelo de lenguaje: no soporta generacion de texto, codigo, tool calling, agentes ni capacidades multilingues.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Reproduccion del barrido de umbrales VIG: el checkpoint ocupa la fila de 750 demostraciones en la rama `plugcharger-threshold-sweep` (`configs/threshold_planner750.yaml`, `moe.download`), lo que permite comparar el rendimiento de DAgger con umbral fijo entre p65 y p95 sobre la misma base de demostraciones.
-- Investigacion en aprendizaje por imitacion con MoE: sirve como linea base para estudiar si la especializacion por resolucion mejora la cobertura de escenas frente a una politica densa equivalente.
-- Evaluacion comparativa en ManiSkill PlugCharger: con 200 escenas fijas desde la semilla 60000 y 400 pasos, permite medir de forma reproducible la tasa de exito de una politica (29,0 % en resolucion completa aislada) frente a variantes.
-- Generacion de datos para DAgger: el checkpoint se carga para recoleccion de episodios adicionales, que despues alimentan la politica densa entrenada sobre las 750 demostraciones mas cada recoleccion.
-- Estudio de la relacion entre VIG y exito: los percentiles de VIG publicados (de 0,02023 a 0,06038) permiten analizar como el umbral de seleccion de muestras afecta al rendimiento final.
-- Docencia y divulgacion en robotica: como ejemplo reproducible de pipeline completo (demostraciones, umbrales, MoE, DAgger y evaluacion) en un entorno de simulacion estandar.
+- Investigacion en imitacion robótica: reproducir la receta vig-dagger con MoE sobre el dataset `fast-exp-plug-charger` para estudiar el efecto de los umbrales de VIG por percentiles en el rendimiento de la política.
+- Evaluacion comparativa de políticas en ManiSkill: usar el checkpoint como línea base frente a otras políticas entrenadas con el mismo planificador de movimiento rápido.
+- Entrenamiento iterativo con DAgger: cargar el checkpoint como política inicial y continuar el ciclo de agregacion de datos con el pipeline vig-dagger (no permite reanudar el entrenamiento original, pero si iniciar nuevas rondas).
+- Analisis de seleccion de datos: emplear `thresholds.json` y `demo_scores.npz` para estudiar que imagenes de las demostraciones tienen mayor valor de informacion y disenar estrategias de muestreo.
+- Prototipado de tareas de insercion precisa: la tarea PlugCharger es representativa de ensamblaje con tolerancias ajustadas, util para validar pipelines de control antes de transferir a otros entornos.
+- Referencia metodologica: servir de ejemplo reproducible de configuracion MoE con umbrales calibrados por percentiles en un repositorio de datos abierto.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Exito en resolucion completa aislada | 58/200 = 29,0 % (semilla 60000, 400 pasos) |
-| VIG p65 | 0,02023 |
-| VIG p70 | 0,02271 |
-| VIG p75 | 0,02604 |
-| VIG p80 | 0,03034 |
-| VIG p85 | 0,03630 |
-| VIG p90 | 0,04524 |
-| VIG p95 | 0,06038 |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no se trata de un modelo de lenguaje.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,2 GB, lo que sugiere un checkpoint ligero que probablemente cabe en GPUs de consumo, pero no se confirma en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,2 GB, lo que sugiere que el checkpoint cabe con holgura en GPU de consumo, pero no se especifica el tamano del modelo.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamano del repositorio (0,2 GB) es plausible en RTX 3060 o superiores, pero es una inferencia no verificada.
-- Opciones de despliegue: no disponible; el autor menciona carga para DAgger y evaluacion en ManiSkill, sin detallar servidores de inferencia (vLLM, llama.cpp, Ollama, TGI no aplican a una politica de control).
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: probable por el tamano del repo (0,2 GB), aunque no confirmada en la informacion.
+- Opciones de despliegue: no disponible; el checkpoint es weights-only y se carga para DAgger y evaluacion en el pipeline vig-dagger.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| moe-planner750-fast-plug-charger | no disponible | no aplica | 29,0 % en 200 escenas | no disponible | Hugging Face |
-| Politica densa sobre 750 demos + recolecciones | no disponible | no aplica | no disponible | no disponible | Referenciada en la model card, sin checkpoint publicado |
-| Otras filas del barrido de umbrales p65-p95 | no disponible | no disponible | no disponible | no disponible | Referenciadas en la rama `plugcharger-threshold-sweep` |
-
-No se dispone de datos publicados de modelos comparables de la misma categoria en la informacion proporcionada.
+No disponible. No se han proporcionado modelos comparables de la misma categoria (políticas MoE para PlugCharger en ManiSkill) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El checkpoint es solo de pesos: carga para DAgger y evaluacion, pero no puede reanudar el entrenamiento.
-- Rendimiento limitado: 29,0 % de exito en resolucion completa aislada sobre 200 escenas, lo que deja un margen amplio de mejora.
-- Especifico de la tarea PlugCharger y del simulador ManiSkill; no es transferible a otras tareas sin reentrenamiento.
-- No es un modelo de lenguaje: no soporta generacion de texto, codigo, matematicas, vision general ni capacidades multilingues.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribucion.
-- Sesgos conocidos: no documentados; al entrenarse con 735 demostraciones de un planificador concreto, hereda las limitaciones de cobertura de ese planificador.
-- Riesgo de sobreajuste a la distribucion de las demostraciones de planificador rapido; el autor reserva 15 demostraciones para validacion, pero no publica curvas de validacion.
-- Sin descargas ni validacion externa en el momento de la consulta; la reproducibilidad depende del pipeline `vig-dagger` y del dataset `chengenwu/fast-exp-plug-charger`.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Checkpoint weights-only: no permite reanudar el entrenamiento original, solo cargar para DAgger y evaluacion.
+- Entrenado exclusivamente con 735 demostraciones de un planificador de movimiento rápido en la tarea PlugCharger; no hay evidencia de generalizacion a otras tareas, entornos o distribuciones.
+- No es un modelo de lenguaje: no tiene capacidades de texto, codigo, tool calling, agentes ni multilingues.
+- No se documentan sesgos, tasas de alucinacion ni metricas de exito de la tarea en la informacion disponible.
+- El modelo depende del pipeline vig-dagger y de la configuracion `configs/threshold_planner750.yaml`; su uso fuera de ese ecosistema no esta documentado.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chengenwu/moe-planner750-fast-plug-charger
-- Dataset de demostraciones: https://huggingface.co/datasets/chengenwu/fast-exp-plug-charger (referenciado en la model card)
-- Rama del barrido de umbrales: `plugcharger-threshold-sweep` (referenciada en la model card, sin URL directa)
-- Configuracion del experimento: `configs/threshold_planner750.yaml` (referenciada en la model card)
-- Percentiles de VIG: `base/thresholds.json` (incluido en el repositorio)
-- Puntuaciones por fotograma: `base/demo_scores.npz` (incluido en el repositorio)
+- Repositorio de datos citado en la model card: `chengenwu/fast-exp-plug-charger` (no se proporciona URL directa en la informacion disponible)
+- Configuracion citada: `configs/threshold_planner750.yaml` (no se proporciona URL directa en la informacion disponible)

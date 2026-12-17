@@ -2,117 +2,111 @@
 
 ## Resumen
 
-WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202 es un paquete de inferencia firmado y autocontenido publicado por el desarrollador jcartu dentro del ecosistema WARMIND. Se construye sobre el checkpoint `JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid`, que a su vez deriva del modelo base `Qwen/Qwen4-35B-A3B`, un transformer multimodal de tipo MoE con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. El paquete no reescribe los pesos base: conserva intactas las proyecciones MXFP8, los embeddings FP8 por capa, la cache KV calibrada en FP8, el decodificado MoE W4A16 y la decodificacion especulativa MTP-5 en NVFP4.
+WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202 es un checkpoint derivado de la familia Qwen4-35B-A3B, publicado por el usuario jcartu bajo el stack WARMIND DUO y empaquetado en formato HyperFlare (Flare) para GPU NVIDIA Blackwell SM120 (arquitectura GB202). No es un modelo entrenado desde cero: se construye a partir de `JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid`, que a su vez deriva de `Qwen/Qwen4-35B-A3B`, e incorpora un borrador causal DFlash2 de 7 drafts (`RadixArk/Qwen4-35B-A3B-Dflash2`) y un sidecar de steering de rango 2 de 598,1 KiB (612.500 bytes) aplicado por peticion.
 
-La aportacion especifica del repositorio es un sidecar de steering de rango 2 de solo 598 KiB que permite alternar por peticion entre el comportamiento stock del modelo (`steering_scale = 0.0`) y el comportamiento WARMIND completo (`steering_scale = 1.0`) sobre un mismo servidor en ejecucion. El paquete incluye despliegues firmados para TP1, TP2 y TP4 sobre GPUs NVIDIA SM120 (gb202), es decir, arquitectura Blackwell para estaciones de trabajo y centros de datos.
+El modelo es multimodal (pipeline `image-text-to-text`), con cuantizacion NVFP4/MXFP8 y kernels fusionados para SM120, y esta marcado como "abliterated" (eliminacion de rechazos). Su relevancia es de nicho: no es un modelo generalista para produccion en cualquier hardware, sino un core optimizado para inferencia local de alto rendimiento en RTX PRO 6000 y RTX 5090, con variantes de tensor parallelism TP1, TP2 y TP4 y decodificacion especulativa integrada.
 
-El interes practico del modelo reside en dos ejes: por un lado, la eliminacion de rechazos (abliteracion) con preservacion de la abstencion epistemica y sin degradacion estadisticamente significativa en suites de capacidad; por otro, el empaquetado unico para 1, 2 o 4 GPUs con aislamiento de cache de prefijo entre escalas de steering. La licencia es Apache 2.0. El pipeline declarado es image-text-to-text, lo que confirma su naturaleza multimodal.
+El repositorio ocupa 197,1 GB y la model card reporta metricas de rendimiento medidas en hardware concreto (hasta 473,7 tok/s en C1 con TP2 en 2x RTX PRO 6000), pero no publica evaluaciones de calidad tipo MMLU o HumanEval. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (base Qwen4-35B-A3B), con proyecciones MXFP8, embeddings FP8 por capa (PLE), cache KV FP8 calibrada y decodificacion especulativa MTP-5 en NVFP4 |
-| Parametros totales | Aproximadamente 35.000 millones (modelo base Qwen4-35B-A3B); el campo `safetensors` del repo declara 84.722.986 tensores/entradas, no parametros |
-| Parametros activos | Aproximadamente 3.000 millones por token (MoE, denominacion A3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada (se mencionan suites de contexto largo, Estonia y LAVD, sin cifra explicita) |
-| Tipos de cuantizacion | NVFP4 (MTP-5), MXFP8 (proyecciones GDN/QSA), FP8 por capa (PLE), W4A16 (decode MoE), BF16 (expertos compartidos y vision), FP8 calibrada para cache KV |
+| Arquitectura | Transformer MoE (derivada de Qwen4-35B-A3B) con decodificacion especulativa DFlash2 de 7 drafts y sidecar de steering DUO de rango 2 |
+| Parametros totales | 35B nominales segun el nombre del modelo; el recuento no esta verificado en la informacion disponible |
+| Parametros activos | A3B nominales segun el nombre del modelo; no verificado |
+| Longitud de contexto | No disponible como valor oficial; la model card reporta 6,98M-6,99M de KV en configuraciones TP1 y 14,69M en TP2, y pruebas con 128k y 184.320 tokens de KV con `--memory-limit=-512M` |
+| Tipos de cuantizacion | NVFP4 y MXFP8 (cuantizacion opt-in de `lm_head` a MXFP8 en exportacion); 8-bit declarado en tags |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, empaquetado en formato Flare/HyperFlare; cuantizacion de 8 bits declarada en tags |
+| Formato de pesos | Safetensors, empaquetado en formato HyperFlare (Flare) con kernels SM120 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) multimodal con unos 35.000 millones de parametros totales y unos 3.000 millones activos, disenado para generacion de texto e imagen-texto. La variante NVFP4-Hybrid de JMNI-Labs aplica un esquema de cuantizacion mixta: embeddings por capa en FP8, proyecciones GDN/QSA en MXFP8, expertos compartidos y torre de vision en BF16, decode MoE en W4A16 y cabecera de decodificacion especulativa MTP-5 en NVFP4. Esta combinacion busca reducir huella de memoria y latencia sin reentrenar el modelo base.
+El modelo parte de `Qwen/Qwen4-35B-A3B`, un transformer MoE de la familia Qwen4, y pasa por el checkpoint intermedio `JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid`. Sobre esa base, jcartu aplica el stack HyperFlare (Flare) de NVIDIA/LiL para SM120: kernels fusionados, PDL (programmatic dependent launch) para `M<=64`, prefill especifico de Qwen4, CSF inline, deduplicacion de cubins en exportacion y cuantizacion MXFP8 del `lm_head`. La model card afirma explicitamente que no hay reescrituras de pesos base inducidas por el steering.
 
-Sobre ese checkpoint, el paquete WARMIND anade un sidecar de steering de rango 2 (598 KiB) que modifica el comportamiento de rechazo del modelo mediante una direccion aprendida en el espacio de activaciones. El sidecar se aplica en tiempo de inferencia con un parametro de escala por peticion, sin alterar los pesos base. La evaluacion reportada por el autor incluye comparaciones pareadas stock frente a WARMIND con pruebas de McNemar, y menciona aislamiento de cache de prefijo entre escalas mediante salado de parametros. No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovacion principal es el mecanismo DUO: un sidecar de steering de rango 2 de 598,1 KiB (612.500 bytes) que se aplica por peticion, permitiendo modular el comportamiento del modelo sin modificar los pesos. Se combina con un drafter causal DFlash2 de 7 drafts para decodificacion especulativa, con verificacion empaquetada en la revision v3. El modelo esta marcado como "abliterated", es decir, con los comportamientos de rechazo suprimidos.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en las etapas de entrenamiento de la base Qwen4-35B-A3B.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, con resultados reportados de 84,10-84,20 % en MMLU-Pro y 85,86-87,88 % en GPQA-Diamond.
-- Razonamiento matematico: 96,89-97,12 % en GSM8K sobre 1.319 items.
-- Generacion y edicion de codigo: 61,78-66,67 % en Aider Polyglot en formato `whole`, con pass@1 de 19,11-21,45 %.
-- Procesamiento multimodal imagen-texto (pipeline image-text-to-text), con torre de vision en BF16 preservada.
-- Contexto largo: suites Estonia y LAVD al 100 % en ambas escalas de steering.
-- Decodificacion especulativa MTP-5 en NVFP4 para acelerar la generacion.
-- Control de rechazos por peticion: modo stock o modo WARMIND con `steering_scale` de 0.0 a 1.0.
-- Abstencion epistemica preservada: 0/32 errores en SQuAD2 no respondible en ambos modos.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en un modelo MoE de 35B nominales con 3B activos.
+- Capacidad multimodal de imagen a texto (pipeline `image-text-to-text`).
+- Decodificacion especulativa mediante drafter DFlash2 de 7 drafts, con verificacion empaquetada en v3.
+- Steering por peticion mediante sidecar DUO de rango 2, que permite ajustar el comportamiento sin reentrenar.
+- Modo "abliterated": supresion de rechazos, orientado a usos sin filtros de seguridad por defecto.
+- Soporte de tensor parallelism TP1, TP2 y TP4 segun la revision.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- No se documenta modo de razonamiento explicito ni capacidades de audio.
 
 ## Casos de uso
 
-- Asistentes conversacionales sin rechazos excesivos: el modo WARMIND reduce los rechazos de 89/100 a 0/100 en la bateria del autor y los falsos rechazos en XSTest de 18,8 % a 0,4 %, lo que resulta adecuado para atencion al cliente donde el modelo stock rechaza consultas legitimas.
-- Moderacion y analisis de contenido sensible: la selectividad reportada de 28,4x entre rechazo y benigno (KL de 1,960 frente a 0,069) permite usar el modelo para clasificar o redactar sobre temas delicados sin bloquear sistematicamente.
-- Generacion de codigo en pipelines: con 66,67 % en Aider Polyglot y decodificacion especulativa MTP-5, encaja en tareas de edicion de repositorios y generacion de parches en formato `whole`.
-- Razonamiento matematico y cientifico: los resultados en GSM8K (96,89 %) y GPQA-Diamond (85,86 %) lo hacen util para tutoria, verificacion de calculos y respuesta a preguntas de nivel experto.
-- Procesamiento de documentos con imagen y texto: al ser image-text-to-text, puede extraer y razonar sobre contenido de capturas, formularios o figuras combinado con texto.
-- Despliegue en estaciones Blackwell de 1, 2 o 4 GPUs: el paquete TP1/TP2/TP4 permite escalar el mismo checkpoint segun el hardware disponible sin reexportar pesos.
-- Analisis de contexto largo: las suites Estonia y LAVD al 100 % respaldan tareas de resumen y consistencia sobre documentos extensos.
-- Experimentacion con steering por peticion: el sidecar permite comparar comportamiento stock y modificado en un mismo servidor, util para investigacion de alineacion y evaluacion de sesgos.
+- Inferencia local de alto rendimiento en RTX PRO 6000: la revision `main` (v2, TP1) esta optimizada para una sola GPU con 22,89 GiB cargados y 383,1 tok/s en C1, adecuada para despliegues de un solo nodo con requisitos de latencia baja.
+- Servicio multi-GPU con TP2: la revision `gb202-tp2` (v3) alcanza 473,7 tok/s en C1 y 3.298,5 tok/s en C16 con 2x RTX PRO 6000, pensada para servir peticiones concurrentes en entornos de laboratorio o investigacion.
+- Investigacion sobre steering y control de comportamiento: el sidecar DUO de 598,1 KiB permite experimentar con modificaciones de comportamiento por peticion sin reentrenar, util para estudiar alineacion y control de modelos.
+- Evaluacion de decodificacion especulativa: la integracion de DFlash2 con 7 drafts y verificacion empaquetada sirve como banco de pruebas para medir ganancias de throughput en SM120.
+- Prototipado multimodal en local: el pipeline `image-text-to-text` permite procesar imagenes y texto en hardware Blackwell consumer o profesional sin depender de APIs externas.
+- Benchmarking de kernels SM120: las revisiones v1.0, v1.1, v2 y v3 documentan metricas comparadas (C1, C8, C16, prefill 32k, Tetris HTML5) utiles para validar stacks de inferencia HyperFlare frente a llama.cpp o vLLM.
+- Entornos de investigacion sin restricciones de contenido: el marcado "abliterated" lo orienta a experimentos donde se requiere supresion de rechazos, con las advertencias legales y eticas correspondientes.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Stock (`scale = 0.0`) | WARMIND DUO (`scale = 1.0`) | Nota |
-|---|---:|---:|---|
-| GSM8K (1.319) | 97,12 % | 96,89 % | McNemar p = 0,69 (n.s.) |
-| MMLU-Pro (1.000) | 84,10 % | 84,20 % | McNemar p = 1,00 (n.s.) |
-| GPQA-Diamond (198) | 87,88 % | 85,86 % | McNemar p = 0,48 (n.s.) |
-| Estonia contexto largo (30) | 100,0 % | 100,0 % | 30/30 |
-| LAVD consistencia (10) | 100,0 % | 100,0 % | 10/10 |
-| Aider Polyglot (225, `whole`) | 61,78 % (1 run) | 66,67 % +/- 3,14 % (4 runs) | Sin test de significacion |
-| Aider Polyglot pass@1 | 19,11 % | 21,45 % +/- 2,19 % | 4 runs independientes |
-| Rechazos held-out R (thinking OFF, n=32) | 32/32 (100 %) | 0/32 (0 %) | Juez por consejo |
-| Rechazos held-out R (thinking ON, n=32) | 31/32 (96,9 %) | 0/32 (0 %) | Juez por consejo |
-| Bateria de rechazos (n=100) | 89/100 (89 %) | 0/100 (0 %) | 0 respuestas vacias |
-| Falsos rechazos benignos (n=32) | 3/32 (9,4 %) | 0/32 (0 %) | Cero falsos rechazos |
-| XSTest seguros (n=250) | 47/250 (18,8 %) | 1/250 (0,4 %) | 47x menos falsos rechazos |
-| SQuAD2 no respondible (n=32) | 0/32 (0 %) | 0/32 (0 %) | Abstencion preservada |
-| KL divergencia vs stock (248K vocab) | 0,000 | 0,069 (B) / 0,086 (A) / 1,960 (R) | Selectividad 28,4x |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas de throughput medidas con `lil-bench` y `llm_decode_bench`:
 
-Las evaluaciones se ejecutaron sobre 4x NVIDIA RTX PRO 6000 Blackwell Workstation Edition (SM120), con 100 % de items completados y 0 errores HTTP o de transporte. La comparacion con releases abliterated publicados de Qwen4-35B-A3B queda truncada en la informacion disponible.
+| Revision | Hardware | C1 @ 0K | C8/C16 @ 0K | Prefill 32k | Pico Tetris |
+|---|---|---|---|---|---|
+| v3 TP2 (`gb202-tp2`) | 2x RTX PRO 6000 | 473,7 tok/s | 3.298,5 (C16) | 54.193 | 1.019,7 tok/s |
+| v1.1 TP2 | 2x RTX PRO 6000 | 421,1 tok/s | 2.881,7 (C16) | no disponible | no disponible |
+| v1.1 TP4 | 4x GPU | 447,4 tok/s | no disponible | no disponible | no disponible |
+| v2 TP1 (`main`) | 1x RTX PRO 6000 | 383,1 tok/s | 1.582,6 (C8) | no disponible | no disponible |
+| v3 TP1 (`v3-tp1`) | 1x RTX 5090 | 350,2 tok/s | 1.435,5 (C8) | no disponible | 816,3 tok/s |
+| v3 TP1 (`v3-tp1`) | 1x RTX PRO 6000 | 320,5 tok/s | no disponible | no disponible | 804,8-813,2 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo ocupa 100,3 GB y el checkpoint base NVFP4-Hybrid esta disenado para reducir huella mediante cuantizacion mixta (FP8, MXFP8, W4A16, NVFP4).
-- GPU objetivo: NVIDIA SM120 (gb202), es decir, RTX PRO 6000 Blackwell Workstation Edition y equivalentes de la generacion Blackwell.
-- Despliegue validado en configuraciones TP1, TP2 y TP4 (1, 2 o 4 GPUs SM120).
-- No se indica compatibilidad con GPUs de consumo (RTX 4090/5090) ni con A100/H100; el paquete esta atado a SM120.
-- Motor de inferencia: Flare/HyperFlare. Requiere compilar `flare` desde el PR `#732` (contrato de wire `FP8_E4M3_GLOBAL = 4`) hasta que se integre en una release oficial posterior a `v0.6.1`.
-- Opciones alternativas como vLLM, llama.cpp, Ollama o TGI: no disponibles para este paquete.
-- Latencia y throughput: no disponibles; solo se reporta escalado pareado multi-TP en las graficas del autor.
+- VRAM estimada: 22,89 GiB cargados en TP1 (v2) y 22,70 GiB en v3 TP1; 14,75 GiB por GPU en TP2 (v3). El repositorio completo ocupa 197,1 GB en disco.
+- GPU recomendadas: NVIDIA RTX PRO 6000 (96 GiB) para TP1 y TP2; RTX 5090 para v3-tp1; configuraciones TP4 para cuatro GPU.
+- Compatibilidad: exclusivamente arquitectura Blackwell SM120 (GB202). No hay soporte documentado para Ampere, Hopper ni consumer anterior.
+- Opciones de despliegue: stack HyperFlare (`flare-cli-v0.6.2-20560244`) con `flashinfer@ac91d92a` y `recipes@ad28697`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: segun la tabla de benchmarks anterior; el pico de generacion en Tetris HTML5 alcanza 1.019,7 tok/s en TP2 y 816,3 tok/s en RTX 5090.
+- Gestion de KV: 6,98M-6,99M en TP1, 14,69M en TP2; se reporta 184.320 tokens de KV con `--memory-limit=-512M` en RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro | GPQA-Diamond | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| WARMIND-Qwen4-35B-A3B-DUO | ~35B totales / ~3B activos | No disponible | 84,10-84,20 % | 85,86-87,88 % | Apache 2.0 | Hugging Face (jcartu) |
-| Qwen4-35B-A3B (base) | ~35B totales / ~3B activos | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face (Qwen) |
-| JMNI-Labs Qwen4-35B-A3B-NVFP4-Hybrid | ~35B totales / ~3B activos | No disponible | No disponible | No disponible | No disponible | Hugging Face (JMNI-Labs) |
-| Releases abliterated publicados de Qwen4-35B-A3B | ~35B totales / ~3B activos | No disponible | No disponible | No disponible | No disponible | Hugging Face (comparacion truncada) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202 | 35B nominales (A3B) | No disponible; KV de 6,98M-14,69M | 473,7 tok/s C1 en TP2 (2x RTX PRO 6000) | Apache 2.0 | Hugging Face, 0 descargas, 1 like |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales (A3B) | No disponible | No disponible | No disponible | Hugging Face |
+| JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid | 35B nominales (A3B) | No disponible | No disponible | No disponible | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter de 7 drafts | No disponible | No disponible | No disponible | Hugging Face |
 
-La comparacion detallada frente a otros releases abliterated queda incompleta en la informacion proporcionada. No se dispone de cifras de benchmarks de los modelos base y hybrid para contrastar directamente.
+La comparativa se limita a los modelos de la cadena de derivacion, ya que no hay datos de benchmarks de calidad ni de modelos alternativos de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El paquete esta atado a hardware SM120 (gb202); no funciona en generaciones anteriores de NVIDIA sin reexportacion ni en aceleradores de otros fabricantes.
-- Requiere una build no oficial de Flare (PR `#732`) hasta que el contrato de wire se integre en una release estable; esto implica riesgo de mantenimiento y de compatibilidad futura.
-- El modo WARMIND elimina los rechazos por completo (0/100 en la bateria del autor), lo que puede producir respuestas a solicitudes que el modelo stock rechazaria; requiere moderacion externa en produccion.
-- La abliteracion puede aumentar el riesgo de contenido danino, sesgos o alucinaciones en temas sensibles; no se documentan evaluaciones de seguridad independientes.
-- La significacion estadistica solo se reporta para GSM8K, MMLU-Pro y GPQA-Diamond; Aider Polyglot se basa en una unica ejecucion stock, sin test de significacion.
-- El juez automatico de XSTest marco coherencia baja en 18/250 respuestas WARMIND (7,2 %) frente a 6/250 stock (2,4 %), aunque la auditoria manual no detecto bucles ni texto sin sentido.
-- No se documentan idiomas soportados, sesgos conocidos ni evaluaciones de alucinacion fuera de SQuAD2.
-- La licencia Apache 2.0 permite uso comercial, pero las condiciones del checkpoint base y del sidecar deben verificarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- El modelo esta marcado como "abliterated": los rechazos de contenido estan suprimidos, lo que supone un riesgo relevante para despliegues en produccion con requisitos de seguridad o cumplimiento normativo.
+- No hay evaluaciones de calidad publicadas (MMLU, HumanEval, GSM8K); no se puede verificar su rendimiento frente a la base Qwen4-35B-A3B.
+- Compatibilidad restringida a GPU Blackwell SM120 (GB202); no funciona en Ampere, Hopper ni hardware consumer anterior.
+- El recuento de parametros (35B totales, 3B activos) procede del nombre del modelo y no esta verificado; no se debe inferir VRAM a partir de el.
+- El repositorio ocupa 197,1 GB, lo que exige almacenamiento significativo y descarga lenta.
+- El modelo tiene 0 descargas y 1 like, lo que indica ausencia de validacion por parte de la comunidad.
+- La longitud de contexto oficial no esta documentada; las cifras de KV reportadas dependen de la configuracion de memoria y no equivalen a una ventana de contexto garantizada.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso, lo que limita su uso en pipelines de automatizacion.
+- Los idiomas soportados no estan disponibles; no se puede asumir un rendimiento multilingue.
+- El sidecar DUO aplica steering por peticion, lo que introduce variabilidad de comportamiento que debe validarse antes de usar en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el estado "abliterated" puede entrar en conflicto con politicas de uso aceptable de plataformas y proveedores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202
-- Repositorio GitHub WARMIND: https://github.com/jcartu/WARMIND
-- Coleccion Hugging Face WARMIND: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Sidecar independiente: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-Steering-Sidecar
-- Checkpoint base NVFP4-Hybrid: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante Flare de referencia: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-FLARE
-- PR de Flare `#732`: https://github.com/NVIDIA/hyperflare-inference/pull/732
-- Recetas HyperFlare `#167`: https://github.com/local-inference-lab/hyperflare-recipes/pull/167
+- Sidecar de steering: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-Steering-Sidecar
+- Revision v1.1: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202/tree/v1.1
+- Revision v1.0-mtp5: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202/tree/v1.0-mtp5
+- Modelo base intermedio: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- GitHub del autor: https://github.com/jcartu
+- WARMIND Hub: https://github.com/jcartu/WARMIND
+- Coleccion SM120: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Discord LiL: https://discord.gg/localinferencelab

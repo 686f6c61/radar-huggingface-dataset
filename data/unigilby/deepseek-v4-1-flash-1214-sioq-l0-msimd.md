@@ -2,104 +2,115 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-SiOQ-L0-msimd es un repackaging del modelo DeepSeek-V4.1-Flash-1214 (desarrollado por DeepSeek) en el formato de contenedor propietario SiOQ0001 v0.9.3, creado por el usuario unigilby. No se trata de un modelo nuevo, sino de una redistribucion sin perdida (lossless, 0 bits modificados respecto al original FP8 UE8M0 + MXFP4) optimizada para ejecutarse en Apple Silicon, en concreto en un Apple M3 Ultra con 512 GB de memoria unificada y Metal 3.2 SIMD.
+DeepSeek-V4.1-Flash-1214-SiOQ-L0-msimd es un empaquetado cuantizado sin pérdida del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario unigilby. No se trata de un modelo nuevo, sino de un contenedor de pesos en formato propietario SiOQ0001 v0.9.3 (Silicon-Optimized Quantization) disenado especificamente para Apple Silicon, en concreto para un Apple M3 Ultra con 512 GB de memoria unificada y Metal 3.2 SIMD. El repositorio ocupa 308 GB y se distribuye en 20 shards alineados a paginas de 16 KiB, sin ningun archivo .safetensors.
 
-El modelo subyacente es un transformer MoE multimodal (texto e imagen) con torre de vision, 40 capas de expertos enrutados y compartidos, y un drafter MTP (multi-token prediction) integrado de 3 capas denominado DSpark. El contenedor ocupa 286,81 GiB distribuidos en 20 shards alineados a paginas de 16 KiB, sin ficheros .safetensors, y se sirve mediante la herramienta `tensorfold-dsv41` del proyecto TensorFold.
+El modelo base es un transformer MoE multimodal (image-text-to-text) con torre de vision, 40 capas de expertos enrutados y compartidos, y un drafter MTP (multi-token prediction) de 3 capas denominado DSpark. La cuantizacion es lossless: el autor declara 0 bits perdidos respecto al FP8 UE8M0 y MXFP4 originales, con una divergencia KL de 0.00000 frente al modelo upstream. La relevancia de esta ficha radica en que documenta una via de despliegue de un modelo de gran escala en hardware de consumo profesional (Mac Studio M3 Ultra), con metricas verificadas de decodificacion, prefill y contexto largo.
 
-Su relevancia es acotada: no aporta mejoras de calidad respecto al modelo base, pero permite ejecutar un modelo de gran escala (con contexto de hasta 1.048.576 tokens segun la configuracion de servicio mostrada) en hardware Apple con decodificacion especulativa y paridad exacta bit a bit frente al original.
+La licencia es MIT, lo que permite uso comercial sin restricciones significativas, aunque el formato de pesos y el runtime (TensorFold) son especificos del ecosistema del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con torre de vision y drafter MTP DSpark de 3 capas |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con torre de vision, 40 capas de expertos enrutados y compartidos, y drafter MTP DSpark de 3 capas |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1.048.576 tokens (segun `--context 1048576` en el ejemplo de servicio) |
-| Tipos de cuantizacion | FP8 UE8M0 y MXFP4 (expertos), sin perdida respecto al modelo base; formato SiOQ0001 v0.9.3 |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | SiOQ0001 v0.9.3 lossless (L0); base FP8 UE8M0 + MXFP4 en expertos; variantes alternativas 2.9 bpw y DynaMoE 2.1 bpw en repos separados |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | SIOQ0001 v0.9.3 (20 shards `.sioq`, 0 ficheros `.safetensors`, layout_abi=msimd, paginas de 16 KiB) |
+| Formato de pesos | SiOQ0001 v0.9.3 (20 shards .sioq, 286,81 GiB, 96.081 tensores, 0 archivos .safetensors, layout_abi=2 msimd) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 40 capas de expertos enrutados y compartidos, complementado con una torre de vision para tareas image-text-to-text y un drafter MTP de 3 capas (DSpark, 2.401 tensores) que permite decodificacion especulativa. Incluye ademas 8 tensores de proyeccion Engram, que se apoyan en tablas NVMe externas (repositorio companion `DeepSeek-V4.1-Flash-1214-engram`, 188,834 GiB) para no consumir VRAM.
+El modelo base es un transformer de mezcla de expertos (MoE) con capacidad multimodal, que procesa texto e imagenes (pipeline image-text-to-text). Incluye un tronco de texto completo, 40 capas de expertos enrutados y compartidos, una torre de vision y un drafter MTP de 3 capas llamado DSpark con 2.401 tensores, ademas de 8 tensores de proyeccion Engram. El contenedor anade el chat_template.jinja oficial de la revision 1214 y el directorio encoding/.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El repackaging SiOQ (Silicon-Optimized Quantization) es un formato de pesos con mmap zero-copy y empaquetado de precision mixta orientado a maximizar el ancho de banda de memoria por generacion de ISA; en este caso concreto no altera los pesos (KL divergence 0,00000 y 100 % Top-1 frente al upstream). El contenedor incluye el tronco de texto completo, los expertos, la torre de vision, el drafter DSpark, los tensores Engram y el `chat_template.jinja` oficial de la revision 1214.
+La innovacion principal de este repositorio no esta en el entrenamiento del modelo (que corresponde a DeepSeek y sobre el cual no se proporcionan datos de tokens, composicion del dataset ni si hubo RLHF o DPO), sino en el formato de pesos. SiOQ es un formato de cuantizacion zero-copy con mmap, alineado a paginas de 16 KiB, disenado para maximizar el ancho de banda de memoria y la fidelidad numerica por generacion de ISA. El empaquetado es lossless: el autor reporta 0 bits modificados respecto al FP8 UE8M0 y MXFP4 del modelo original, con divergencia KL de 0.00000 y 100% de coincidencia Top-1 frente al upstream. Se acompana de tablas Engram en NVMe (188,834 GiB) que no consumen VRAM de GPU.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat oficial (revision 1214).
-- Razonamiento multimodal image-text-to-text mediante torre de vision integrada.
-- Soporte de tool calling en paralelo (verificado 2/2 llamadas paralelas parseadas en las pruebas del autor).
-- Decodificacion especulativa mediante el drafter MTP DSpark integrado, con paridad exacta frente a decodificacion plana.
-- Contexto largo: prueba NIAH superada con 114.062 tokens y configuracion de servicio de hasta 1.048.576 tokens.
-- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
-- Modo de razonamiento o thinking: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y razonamiento multi-turno.
+- Procesamiento de imagenes y texto (image-text-to-text) mediante torre de vision integrada, con soporte de hasta 16 imagenes por peticion (--vision-max-images 16).
+- Razonamiento de codigo y matematicas: el autor reporta resultados en GSM8K (95/100) y MMLU (89/100) en su suite de calidad.
+- Soporte de tool calling y llamadas a herramientas en paralelo (verificado: 2/2 llamadas paralelas parseadas).
+- Decodificacion especulativa mediante el drafter MTP DSpark, con aceleracion de hasta 3,43x y paridad exacta de 0 bytes.
+- Contexto largo de hasta 1M tokens, con recuperacion exacta en prueba NIAH de 131K (114.062 tokens).
+- Capacidades multilingues: no disponibles (no se especifican idiomas).
+- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
+- Servicio concurrente (--parallel 4) con paridad greedy exacta entre c=1 y c=4.
 
 ## Casos de uso
 
-- Inferencia local en Apple M3 Ultra: el contenedor esta disenado para cargarse en 17,8 s por mmap zero-copy sobre 287,1 GiB de memoria unificada, lo que permite servir el modelo en una estacion de trabajo Apple sin GPU dedicada.
-- Asistentes conversacionales de contexto largo: con hasta 1.048.576 tokens de ventana y prueba NIAH superada a 114K, es adecuado para resumen y recuperacion sobre documentos extensos en local.
-- Analisis de documentos con imagenes: la torre de vision integrada permite tareas image-text-to-text (por ejemplo, extraccion de datos de capturas o PDF renderizados) con TTFT de vision medido en 1,51 s.
-- Agentes con tool calling paralelo: el modelo parsea correctamente llamadas a herramientas en paralelo, lo que facilita flujos de agente que consultan varias APIs en una misma iteracion.
-- Generacion de codigo asistida de baja latencia: con decodificacion especulativa DSpark se miden 73,8 tok/s en tareas de codigo a c=1, adecuado para autocompletado interactivo en local.
-- Servicio multiusuario moderado: con `--parallel 4` se alcanzan 147,5 tok/s agregados con paridad exacta c=1 frente a c=4, suficiente para un pequeno equipo interno.
-- Evaluacion e investigacion de formatos de cuantizacion: al ser un repack lossless con KL divergence 0,00000, sirve como referencia para validar pipelines SiOQ/TensorFold sin perder fidelidad numerica.
-- Despliegue con tablas Engram en NVMe: el uso de tablas externas de 188,834 GiB permite ampliar capacidad efectiva sin consumir memoria unificada.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales largos y documentacion de producto en la misma ventana sin truncar. La decodificacion a 46,7 tok/s en modo chat (con MTP) es suficiente para respuestas interactivas.
+- Generacion de codigo en produccion: soporta tool calling y llamadas paralelas, por lo que puede integrarse en pipelines de CI/CD o asistentes de IDE que invocan herramientas externas (ejecucion de tests, consulta de repositorios). El rendimiento de 73,8 tok/s en tareas de codigo con decodificacion especulativa lo hace viable para autocompletado.
+- Analisis de documentos e imagenes: al ser image-text-to-text con torre de vision, puede extraer informacion de capturas, diagramas o documentos escaneados, combinando vision (ttft de 1,51 s) con razonamiento textual en la misma peticion.
+- Recuperacion sobre corpus extensos (RAG de contexto largo): la ventana de 1M tokens y el resultado PASS en NIAH de 131K permiten inyectar grandes volumenes de documentacion y recuperar passkeys o datos exactos sin fragmentacion agresiva.
+- Razonamiento matematico asistido: con GSM8K de 95/100 en la suite del autor, es adecuado para tutoria o resolucion de problemas paso a paso en entornos educativos o de analisis financiero.
+- Despliegue local en estacion de trabajo Apple: para equipos con Mac Studio M3 Ultra de 512 GB, permite ejecutar un modelo de gran escala en local sin GPU dedicada, con carga en frio de 17,8 s y 147,5 tok/s agregados en concurrencia c=4.
+- Evaluacion de agentes multi-paso: el soporte de tool calling paralelo y el modo de decodificacion especulativa con paridad exacta facilitan la construccion de agentes que encadenan llamadas a herramientas sin deriva numerica.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Apple M3 Ultra 512 GB con `tensorfold-dsv41`, `--parallel 4 --context 1048576 --vision`, DSpark MTP y tablas Engram companion:
+Metricas verificadas en Apple M3 Ultra 512 GB con tensorfold-dsv41 (TF_DSV41_M3_OPT=1, --parallel 4 --context 1048576 --vision, DSpark MTP, tablas Engram):
 
 | Metrica | Resultado | Notas |
 |---|---:|---|
 | Carga en frio del modelo | 17,8 s | mmap zero-copy de 287,1 GiB |
-| Decodificacion plana c=1 | 26,2 tok/s | quicksort greedy de 192 tokens |
-| Decodificacion DSpark MTP c=1 (codigo / matematicas / chat / quicksort) | 73,8 / 59,4 / 46,7 / 89,8 tok/s | 3,43x de aceleracion especulativa con paridad exacta |
-| Agregado concurrente c=4 | 147,5 tok/s | 4/4 con paridad exacta c=1 frente a c=4 |
-| Prefill (pp282 / pp2163 / pp8661) | 287,1 / 642,2 / 881,4 tok/s | medicion de TTFT en streaming |
-| NIAH con 131K de contexto (114.062 tokens) | PASS | 766,4 tok/s, 148,8 s, recall exacto de passkey de 8 digitos |
-| Vision + tool calling paralelo | PASS | TTFT de vision 1,51 s; 2/2 llamadas paralelas parseadas |
-| Divergencia KL frente al upstream | 0,00000 | 100,0 % Top-1, repack L0 sin perdida |
+| Decodificacion plain (--no-drafts) c=1 | 26,2 tok/s | quicksort greedy de 192 tokens |
+| Decodificacion DSpark MTP c=1 (codigo / matematicas / chat / quicksort) | 73,8 / 59,4 / 46,7 / 89,8 tok/s | aceleracion 3,43x con paridad exacta de 0 bytes |
+| Agregado concurrente c=4 | 147,5 tok/s | paridad greedy exacta c=1 == c=4 |
+| Prefill (pp282 / pp2163 / pp8661) | 287,1 / 642,2 / 881,4 tok/s | medicion streaming TTFT |
+| NIAH a 131K (114.062 tokens) | PASS | 766,4 tok/s, 148,8 s, recall exacto de passkey de 8 digitos |
+| Vision + tool calling paralelo | PASS | vision ttft=1,51 s; 2/2 llamadas paralelas |
+| Divergencia KL vs upstream | 0,00000 | 100,0% Top-1, repack lossless |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Suite de calidad oficial TensorFold (228 items, digest=cb6d38c977a7):
+
+| Pack | Overall (228) | GSM8K | MMLU | Instrucciones | Contexto largo | Acuerdo vs L0 |
+|---|---:|---:|---:|---:|---:|---:|
+| L0-nax / L0-msimd (512 GB lossless) | 212/228 (93,0%) | 95/100 | 89/100 | 20/20 | 8/8 | Referencia |
+| Static 2.9bpw-nax (256 GB) | 209/228 (91,7%) | 95/100 | 86/100 | 20/20 | 8/8 | 223/228 (97,8%) |
+| DynaMoE-2.1bpw-nax + 48 GiB hot (256 GB) | 209/228 (91,7%) | 94/100 | 87/100 | 20/20 | 8/8 | 225/228 (98,7%) |
+
+No se han publicado resultados de benchmarks estandar (MMLU completo, HumanEval, etc.) fuera de la suite propia del autor en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: el contenedor ocupa 286,81 GiB, por lo que requiere un equipo con al menos 512 GB de memoria unificada (Apple M3 Ultra 512 GB es el objetivo declarado). No cabe en GPUs de consumo.
-- Tablas Engram companion: 188,834 GiB adicionales en NVMe, con 0 B de VRAM consumida.
-- GPU recomendadas: Apple M3 Ultra 512 GB (variante msimd); existen variantes para Apple M5 Ultra en 512 GB (nax) y en 256 GB (DynaMoE 2,1 bpw y estatica 2,9 bpw).
-- Despliegue: servidor `tensorfold-dsv41` del proyecto TensorFold (rama `sioq`), con opciones `--parallel 4 --context 1048576 --prompt-cache-gib 8 --vision --vision-max-images 16`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: ver tabla de benchmarks (26,2 tok/s en plano c=1; hasta 89,8 tok/s con MTP en quicksort; 147,5 tok/s agregados a c=4; TTFT de vision 1,51 s).
+- VRAM/memoria unificada: 287,1 GiB para el contenedor L0 completo, mas 188,834 GiB de tablas Engram en NVMe (0 bytes de VRAM adicional). El objetivo declarado es Apple M3 Ultra con 512 GB de memoria unificada.
+- GPU recomendadas: Apple M3 Ultra (512 GB, Metal 3.2 SIMD, sin NAX). Existen variantes para Apple M5 Ultra 512 GB (L0-nax) y M5 Ultra 256 GB (DynaMoE 2.1 bpw y Static 2.9 bpw).
+- Cabe en GPU de consumo: no en GPUs consumer convencionales (RTX 4090, etc.) por el tamano de 287 GiB; requiere hardware Apple Silicon de gama alta con memoria unificada masiva.
+- Opciones de despliegue: runtime tensorfold-dsv41 del proyecto TensorFold (rama sioq), servido via `tensorfold-dsv41 serve` con flags --parallel, --context, --vision, --prompt-cache-gib. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: carga en frio 17,8 s; decodificacion 26,2 tok/s plain y hasta 89,8 tok/s con MTP segun tarea; prefill de 287,1 a 881,4 tok/s; agregado c=4 de 147,5 tok/s.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-SiOQ-L0-msimd (este) | no disponible | hasta 1.048.576 tokens | 26,2-89,8 tok/s c=1 en M3 Ultra; 147,5 tok/s c=4 | MIT | Hugging Face (unigilby) |
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | referencia upstream (KL 0,00000 frente a este repack) | no disponible | Hugging Face (deepseek-ai) |
-| DeepSeek-V4.1-Flash-1214-SiOQ-L0-nax | no disponible | no disponible | variante para Apple M5 Ultra 512 GB | MIT | Hugging Face (unigilby) |
-| DeepSeek-V4.1-Flash-1214-SiOQ-2.9bpw-nax | no disponible | no disponible | variante estatica 2,9 bpw para M5 Ultra 256 GB | MIT | Hugging Face (unigilby) |
+| DeepSeek-V4.1-Flash-1214-SiOQ-L0-msimd (este) | no disponible | 1M | 212/228 suite propia; 93,0% | MIT | HF, formato SiOQ, runtime TensorFold |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | referencia upstream (KL 0,00000) | MIT (segun repo derivado) | HF, pesos originales FP8/MXFP4 |
+| DeepSeek-V4.1-Flash-1214-SiOQ-2.9bpw-nax | no disponible | 1M | 209/228 (91,7%) | MIT | HF, variante 256 GB |
+| DeepSeek-V4.1-Flash-1214-SiOQ-DynaMoE-2.1bpw-nax | no disponible | 1M | 209/228 (91,7%) | MIT | HF, variante 256 GB |
 
-No se dispone de datos de modelos de terceros comparables en la informacion proporcionada.
+Las alternativas comparables son variantes del mismo modelo base empaquetadas por el mismo autor para distintos perfiles de memoria. No se dispone de datos de modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta atado a hardware Apple Silicon (M3 Ultra 512 GB, Metal 3.2 SIMD); no es portable a GPUs NVIDIA/AMD sin reconversion.
-- Requiere el servidor `tensorfold-dsv41` del proyecto TensorFold; no es compatible con stacks estandar como vLLM, llama.cpp u Ollama segun la informacion disponible.
-- Depende de tablas Engram externas en NVMe (188,834 GiB adicionales) para el funcionamiento completo segun la configuracion de ejemplo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los benchmarks reportados por el autor.
-- No se informan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma del modelo base.
-- La licencia MIT aplica al repackaging; conviene verificar la licencia del modelo base DeepSeek-V4.1-Flash-1214 antes de uso comercial.
-- El contexto maximo de 1.048.576 tokens esta sujeto a la configuracion de servicio y a la memoria disponible; el autor activa `tf_topk512_bounds` por encima de 16K de contexto.
+- El formato SiOQ0001 y el runtime tensorfold-dsv41 son propietarios del ecosistema TensorFold; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
+- El despliegue esta atado a Apple Silicon (M3 Ultra / M5 Ultra) con Metal 3.2 SIMD; no es ejecutable en GPUs NVIDIA o AMD segun la informacion disponible.
+- Requiere 287 GiB de memoria unificada mas 188,834 GiB de tablas Engram en NVMe, lo que excluye practicamente cualquier equipo que no sea un Mac Studio de gama alta.
+- Los benchmarks presentados son de la suite propia del autor (228 items) y de mediciones internas de TensorFold; no hay resultados de benchmarks academicos estandar publicados en la informacion disponible.
+- No se especifican idiomas soportados ni sesgos conocidos del modelo base.
+- El modelo base es de terceros (DeepSeek); la licencia MIT del repositorio derivado debe verificarse frente a los terminos del modelo original antes de uso comercial.
+- Riesgo de alucinacion: no se documenta en la informacion proporcionada; aplican las caveats habituales de modelos generativos de gran escala.
+- El numero de descargas (98) y likes (0) indica un uso muy limitado y poca validacion comunitaria del empaquetado.
+- La fecha de creacion del repositorio (2026-12-14) y la naturaleza experimental del formato (TF_EXPERIMENTAL=deepseek) sugieren un estado temprano de madurez.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-L0-msimd
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Tablas Engram companion: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-engram
-- Variante M5 Ultra 512 GB (nax): https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-L0-nax
-- Variante M5 Ultra 256 GB DynaMoE: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-DynaMoE-2.1bpw-nax
-- Variante M5 Ultra 256 GB estatica: https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-2.9bpw-nax
-- Proyecto TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
+- Variante M5 Ultra 512 GB (L0-nax): https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-L0-nax
+- Variante M5 Ultra 256 GB (DynaMoE 2.1 bpw): https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-DynaMoE-2.1bpw-nax
+- Variante M5 Ultra 256 GB (Static 2.9 bpw): https://huggingface.co/unigilby/DeepSeek-V4.1-Flash-1214-SiOQ-2.9bpw-nax
+- Runtime TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq

@@ -5,9 +5,9 @@
   "author": "pandakingpunc",
   "url": "https://huggingface.co/pandakingpunc/megazeka-dikte-tr",
   "created_at": "2026-12-02T17:13:37.000Z",
-  "updated_at": "2026-12-02T18:03:31.000Z",
-  "license": "mit",
-  "license_family": "oss",
+  "updated_at": "2026-12-17T13:52:50.000Z",
+  "license": "cc-by-nc-sa-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
   "library": "peft",
   "languages": [
@@ -27,7 +27,7 @@
     "dataset:pandakingpunc/megazeka-dikte-tr-pairs",
     "base_model:unsloth/Qwen3.5-4B",
     "base_model:adapter:unsloth/Qwen3.5-4B",
-    "license:mit",
+    "license:cc-by-nc-sa-4.0",
     "region:us"
   ],
   "likes": 2,
@@ -35,8 +35,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 104961573,
-  "storage_human": "105 MB",
+  "storage_bytes": 209923160,
+  "storage_human": "210 MB",
   "context_length": null,
   "base_model": "unsloth/Qwen3.5-4B",
   "formats": [

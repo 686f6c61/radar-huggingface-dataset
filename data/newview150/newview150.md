@@ -2,83 +2,77 @@
 
 ## Resumen
 
-El repositorio `newview150/newview150` alojado en Hugging Face no contiene un modelo de lenguaje en el sentido convencional. La model card asociada describe "PHI-WEB 816D Key Armor", un supuesto esquema de cifrado que combina AES-256-CTR con HMAC-SHA256 y una capa adicional denominada "key-armor" basada en una "phi-web" de 816 dimensiones, una puerta de coherencia fail-closed y un envoltorio LWE (Learning With Errors). El autor, Christopher David Ayotte, presenta este material como parte de un proyecto personal más amplio denominado "Galactic Phi Federation".
+"newview150/newview150" es un repositorio publicado en Hugging Face bajo el identificador `newview150/newview150` el 2 de diciembre de 2026 y actualizado el 5 de diciembre del mismo ano. No se trata de un modelo de lenguaje en el sentido habitual: la model card no describe arquitectura, pesos, tokenizador ni pipeline de inferencia, sino que contiene textos promocionales sobre proyectos de terceros (PHI-WEB, XRF portatil, Field OS, E-COIN) y una biografia de su autor. El campo `pipeline` figura como no disponible, no declara licencia ni idiomas, y el repositorio acumula 0 descargas y 0 likes en el momento de la consulta.
 
-No se han publicado pesos, tokenizador, configuración de arquitectura ni artefactos de inferencia en el repositorio. Los metadatos de Hugging Face no indican pipeline, licencia ni idiomas soportados, y el contador de descargas y likes es cero. Por tanto, no es posible evaluar el artefacto como modelo de IA generativa: la ficha se limita a documentar lo que el autor declara y a señalar explícitamente qué datos no están disponibles.
-
-La relevancia de esta ficha es principalmente como advertencia: el repositorio aparece indexado bajo la etiqueta `region:us` sin contenido técnico verificable, y su model card mezcla afirmaciones de criptografía con descripciones de sistemas físicos y financieros no auditados. Cualquier evaluador debería tratarlo como material no verificado y no como un modelo desplegable.
+La relevancia practica de esta ficha es, por tanto, negativa: sirve para documentar que el identificador no corresponde a un modelo evaluable. No hay evidencia de parametros, contexto, cuantizaciones ni formato de pesos, y la unica etiqueta presente es `region:us`. Cualquier uso en produccion o en investigacion deberia descartarse hasta que el autor publique una model card tecnica verificable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card describe un esquema criptografico, no una arquitectura de red neuronal) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se publican pesos ni artefactos de inferencia) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura de modelo de lenguaje en la informacion proporcionada. La model card menciona un "PHI-WEB 816D Key Armor" que combina AES-256-CTR, HMAC-SHA256, una "phi-web" de 816 dimensiones, una puerta de coherencia fail-closed y un envoltorio LWE. Estos elementos corresponden a primitivas criptograficas y a construcciones de autor, no a capas de un transformer, MoE, SSM ni arquitectura hibrida. No hay datos sobre tokens de entrenamiento, composicion del dataset, RLHF, DPO ni innovaciones de decodificacion.
+No se ha publicado informacion sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. La model card no menciona transformer, MoE, SSM ni ninguna otra familia de modelos, y tampoco incluye referencias a papers o a procesos de preentrenamiento.
 
-El autor afirma que el codigo es abierto, que pasa 57 tests y que el README es "honesto sobre sus propios limites". No se aporta ningun enlace verificable a un paper, repositorio de codigo con resultados reproducibles ni evaluacion independiente dentro de la informacion disponible.
+El contenido textual del README describe proyectos ajenos al ambito de un modelo de lenguaje: un esquema de cifrado denominado PHI-WEB 816D con AES-256-CTR y HMAC-SHA256, un supuesto XRF definido por software, un sistema operativo llamado Field OS y una moneda denominada E-COIN. Ninguno de estos elementos constituye una descripcion tecnica de un modelo de IA, y no se aportan cifras verificables de entrenamiento ni de evaluacion.
 
 ## Capacidades
 
-- No se documenta generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No hay evidencia de generacion de texto, razonamiento, codigo ni matematicas: no se declara ningun pipeline de inferencia.
 - No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue.
-- La model card describe, fuera del ambito de un modelo de IA, un esquema de cifrado con re-derivacion dinamica de claves y revocacion de la clave anterior ante lo que el autor denomina "ataque".
-- No se aportan demos, endpoints ni ejemplos de inferencia.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se declaran capacidades multilingues ni lista de idiomas.
+- No se mencionan modos especiales como thinking mode, vision o audio.
+- El unico contenido del repositorio son textos descriptivos de proyectos externos y enlaces a sitios y repositorios de GitHub.
 
 ## Casos de uso
 
-- No disponible. Al no existir pesos, tokenizador ni pipeline de inferencia publicados, no es posible definir casos de uso como modelo de IA.
-- Evaluacion de material criptografico de autor: un investigador podria revisar el repositorio de GitHub enlazado (`github.com/pluscoder30-cpu/256-hash-upgrade`) para auditar las afirmaciones sobre AES-256-CTR, HMAC-SHA256 y el envoltorio LWE, sin asumir que dichas afirmaciones esten validadas.
-- Estudio de casos de repositorios de Hugging Face sin artefactos: util para analizar como se indexan repositorios que no contienen modelos y como afecta eso a los metadatos de la plataforma.
-- Formacion en higiene de evaluacion: sirve como ejemplo de model card que mezcla dominios (criptografia, energia, banca, medicina) sin trazabilidad tecnica.
-- No se recomienda su uso en produccion, atencion al cliente, generacion de codigo, analisis de datos ni ninguna tarea de NLP.
-- No se recomienda su uso como primitiva criptografica en produccion sin una auditoria independiente del codigo y de las construcciones descritas.
+- Ninguno recomendado en produccion: el repositorio no contiene artefactos de modelo verificables (pesos, configuracion, tokenizador), por lo que no es posible desplegarlo.
+- Evaluacion de la calidad del ecosistema Hugging Face: sirve como ejemplo de repositorio con model card no tecnica y metadatos incompletos, util para disenar filtros de calidad en catalogos de modelos.
+- Auditoria de licencias: al no declarar licencia, el repositorio ilustra un caso de riesgo juridico que conviene detectar automaticamente antes de su uso comercial.
+- Formacion sobre documentacion de modelos: puede emplearse como caso negativo en guias internas sobre que debe incluir una model card (arquitectura, parametros, contexto, licencia, formato de pesos).
+- Analisis de spam o contenido promocional en plataformas de modelos: el texto del README, con afirmaciones no verificables y enlaces externos, es un ejemplo representativo de este fenomeno.
+- Trazabilidad de identificadores: util para comprobar que un identificador de Hugging Face no siempre corresponde a un modelo y que la ausencia de campo `pipeline` es una senal de alarma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar. Tampoco se aportan metricas de latencia, throughput ni consumo de memoria.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos publicados).
+- VRAM estimada para inferencia: no disponible, al no existir pesos ni arquitectura declarada.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles, ya que no hay formato de pesos ni configuracion de inferencia.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoria de modelos comparable porque el repositorio no contiene un modelo de lenguaje. Comparar con alternativas como Llama, Mistral o Qwen carece de sentido al no haber parametros, contexto ni pesos que contrastar.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| newview150/newview150 | no disponible | no disponible | no disponible | sin pesos publicados |
-| Alternativas de la misma categoria | no aplica | no aplica | no aplica | no aplica |
+No disponible. No se identifica una categoria funcional (LLM, modelo de vision, modelo de audio, embedding) que permita seleccionar alternativas comparables, dado que el repositorio no describe ningun modelo.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, tokenizador ni configuracion de modelo; no es desplegable como modelo de IA.
-- La model card mezcla afirmaciones criptograficas con sistemas fisicos, financieros y medicos no auditados ("field med bed", "molecular assembler", "E-COIN"), lo que dificulta separar lo verificable de lo especulativo.
-- No hay licencia declarada, por lo que el regimen de uso comercial es indeterminado y no puede asumirse permiso de uso.
-- No hay evaluacion independiente ni resultados reproducibles de los 57 tests mencionados dentro de la informacion proporcionada.
-- Las construcciones criptograficas descritas ("phi-web" de 816 dimensiones, puerta de coherencia fail-closed, re-derivacion dinamica de claves) no cuentan con analisis de seguridad publicado en la informacion disponible; no deben usarse en produccion sin auditoria.
-- Riesgo de alucinacion y sesgos: no evaluables al no existir modelo.
-- Cualquier uso en produccion, atencion al cliente o generacion de codigo debe descartarse con la informacion actual.
+- Ausencia total de especificaciones tecnicas: no hay arquitectura, parametros, contexto, cuantizaciones ni formato de pesos.
+- Licencia no declarada: no existe autorizacion explicita para uso comercial, modificacion ni redistribucion.
+- Contenido de la model card no relacionado con un modelo de IA: mezcla promocion de proyectos externos con afirmaciones no verificables (cifrado "PHI-WEB", XRF por software, "Field OS").
+- Riesgo de confusion en catalogos automaticos: un identificador con 0 descargas y 0 likes puede colarse en indices de modelos si no se valida el campo `pipeline`.
+- Sin evidencia de evaluacion: no hay benchmarks, pruebas de seguridad ni analisis de sesgos.
+- Fechas de creacion y actualizacion en diciembre de 2026, posteriores a la mayoria de referencias conocidas, lo que refuerza la necesidad de verificar la procedencia antes de cualquier uso.
+- No debe citarse como modelo en publicaciones tecnicas ni utilizarse como base para fine-tuning.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/newview150/newview150
-- GitHub del autor: https://github.com/pluscoder30-cpu
-- Repositorio del esquema de cifrado: https://github.com/pluscoder30-cpu/256-hash-upgrade
-- Web del autor: https://www.livingphiphysics.com
+- Hugging Face: https://huggingface.co/newview150/newview150
+- GitHub del autor citado en la model card: https://github.com/pluscoder30-cpu
+- Repositorio PHI-WEB citado: https://github.com/pluscoder30-cpu/256-hash-upgrade
+- Repositorio XRF citado: https://github.com/pluscoder30-cpu/Portable-XRF
+- Sitio web citado: https://www.livingphiphysics.com

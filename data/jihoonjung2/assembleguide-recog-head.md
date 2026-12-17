@@ -1,101 +1,86 @@
 # JihoonJung2/assembleguide-recog-head
 
 ## Resumen
+AssembleGuide recog head es una pequeña cabeza de embeddings (embedding head) entrenada para el reconocimiento de bloques LEGO en el proyecto AssembleGuide (proyecto de prácticas de IA de la Universidad de Gachon, 2026-2), orientado a la asistencia de tareas de montaje con realidad aumentada. El modelo no es un modelo generativo ni un transformer completo: es un MLP de dos capas que se monta sobre características fijas de un backbone preentrenado (DINOv2 ViT-S/14 o ResNet18) y produce un vector L2-normalizado de 128 dimensiones.
 
-AssembleGuide es un cabezal de embeddings pequeño (una MLP de dos capas) desarrollado por JihoonJung2 en el contexto del proyecto académico "AssembleGuide" (Gachon University AI P-실무프로젝트 2026-2), orientado a la asistencia de montaje con realidad aumentada. No es un modelo generativo ni un LLM: se trata de un componente de reconocimiento visual que se apoya sobre características congeladas de un backbone (DINOv2 ViT-S/14 o ResNet18) y produce un vector de 128 dimensiones normalizado en L2, pensado para clasificación few-shot mediante prototipos.
+Su relevancia radica en el enfoque de aprendizaje métrico few-shot: la cabeza se entrena una sola vez con bloques existentes y, para incorporar bloques nuevos, basta con registrar 3-5 fotografías sin reentrenar (el prototipo es la media de las características de las imágenes registradas). El repositorio incluye dos variantes de cabeza (DINOv2 y ResNet18), ficheros de registro precalculados para 6 bloques base y cabezas auxiliares para reproducir experimentos.
 
-El problema que resuelve es concreto: reconocer piezas de LEGO (bloques Duplo) en imágenes cenitales para guiar al usuario durante un montaje, permitiendo dar de alta piezas nuevas con solo 3-5 fotos de registro, sin reentrenar. La innovación práctica es la separación entre un cabezal entrenado una única vez sobre piezas existentes y un mecanismo de prototipos que generaliza a piezas nunca vistas.
-
-Es relevante por su enfoque de metric learning aplicado a un caso de uso de visión en el borde (edge): el cabezal añade solo 0,1 ms de coste de inferencia sobre las características del backbone, y el sistema completo se ejecuta en CPU de portátil. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB (pesos no publicados en el repo o de tamaño despreciable).
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP de 2 capas sobre backbone congelado (DINOv2 ViT-S/14 o ResNet18) |
-| Parametros totales | no disponible (cabezal: 384→256→128 o 512→256→128; recuento exacto no publicado) |
+| Arquitectura | MLP de 2 capas sobre backbone fijo (DINOv2 ViT-S/14 o ResNet18) |
+| Parametros totales | no disponible (cabeza: 384→256→128 o 512→256→128) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no texto) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa texto; la model card está en coreano) |
+| Idiomas soportados | no disponible (modelo de visión) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch, state dict) |
-| Entrada / salida | 384 (DINOv2 CLS) o 512 (ResNet18) → 256 → 128, salida L2-normalizada |
-| Backbone | DINOv2 ViT-S/14 (CLS) o ResNet18 (ImageNet), congelados |
-| Dominio | Bloques LEGO Duplo, recortes cenitales |
+| Formato de pesos | PyTorch (.pt) y NumPy (.npz para registros) |
 
 ## Arquitectura y entrenamiento
+La cabeza es un perceptrón multicapa de dos capas que proyecta características congeladas del backbone a un espacio métrico de 128 dimensiones L2-normalizado. Dos variantes: DINOv2 ViT-S/14 (CLS token, 384→256→128) y ResNet18 (ImageNet, 512→256→128). La configuración final recomendada es la de DINOv2; la de ResNet18 es comparativa y el autor indica que ResNet18 funciona mejor sin cabeza.
 
-El cabezal es una MLP de dos capas que transforma la característica del backbone congelado (384 dimensiones para DINOv2 ViT-S/14 usando el token CLS, 512 para ResNet18) en un embedding de 128 dimensiones normalizado en L2. La configuración final recomendada por el autor es la de DINOv2; el cabezal sobre ResNet18 se incluye solo como comparación y el propio autor indica que ResNet18 rinde mejor sin cabezal.
-
-El entrenamiento usa pérdida prototípica (prototypical loss) con temperatura 0,1 y aumentación de 4 rotaciones por 2 volteos horizontales. Los datos combinan el conjunto "Images of LEGO Bricks" de Kaggle (20 clases, configuración "strict" que excluye todas las piezas inclinadas y las piezas Technic) con 6 clases propias (R2x2, R2x4, B2x2, B2x4, Y2x2, Y2x8), de las que solo se usó el 40% de las colocaciones para entrenamiento. Los pesos relativos entre el dataset de Kaggle y el propio se seleccionaron por validación con un esquema de "dejar una clase fuera" como si fuera nueva. Las piezas nuevas R2x2S y B2x2S (bloques inclinados 2x2) no se usaron en entrenamiento ni validación. Se fijó la semilla 0; la variación entre semillas 0, 1 y 2 es de ±0,2 puntos porcentuales. El entrenamiento se ejecutó en una Kaggle T4 con el código `experiments/exp2_recog/d1_head_joint.py` (commit 89ca75b).
-
-La inferencia few-shot se hace por prototipos: la media de las características de 3-5 fotos de registro de una pieza nueva constituye su prototipo, y la clasificación se resuelve por similitud en el espacio de embeddings.
+El entrenamiento usa pérdida prototípica (prototypical loss) con temperatura 0,1 y aumento de datos de 4 rotaciones × 2 volteos horizontales. Los datos provienen del dataset de Kaggle "Images of LEGO Bricks" (20 clases) en configuración estricta sin piezas inclinadas, más el 40% de las colocaciones de los 6 bloques D1 propios. Los bloques nuevos R2x2S y B2x2S (2x2 inclinados) no se usaron ni en entrenamiento ni en validación. Se entrenó con seed 0 en una Kaggle T4; la variación entre seeds 0, 1 y 2 es de ±0,2 puntos porcentuales.
 
 ## Capacidades
-
-- Reconocimiento de piezas de LEGO Duplo en recortes cenitales mediante embeddings de 128 dimensiones.
-- Clasificación few-shot de piezas nuevas con 3-5 imágenes de registro, sin reentrenamiento.
-- Extracción de características visuales reutilizable sobre DINOv2 ViT-S/14 o ResNet18 congelados.
-- Combinación con reglas de color HSV y área para el filtrado de candidatos (según la evaluación del autor).
-- Inferencia en CPU: 257 ms para 3 imágenes con DINOv2 más 0,1 ms del cabezal en un i7-1165G7.
-- No soporta tool calling, agentes, generación de texto, código, matemáticas, audio ni modo thinking: es un componente puramente visual.
+- Reconocimiento de bloques LEGO mediante similitud de embeddings (clasificación por prototipos).
+- Aprendizaje few-shot: registro de bloques nuevos con 3-5 fotografías sin reentrenamiento.
+- Combinación con reglas de color HSV y área (mm²) para desambiguar.
+- Normalización de brillo y representantes por rotación para robustez ante condiciones de captura.
+- No es un modelo generativo: no produce texto, código ni razonamiento.
+- No soporta tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
-
-- Asistencia de montaje con realidad aumentada: el cabezal identifica la pieza que el usuario tiene en la mano o sobre la mesa y el sistema AR superpone la siguiente instrucción, apoyándose en la ventana de contexto visual de 3-5 fotos registradas por pieza.
-- Alta de inventario sin reentrenamiento: un usuario fotografía 3-5 veces una pieza nueva y el sistema calcula su prototipo, integrándola en el catálogo sin pasar por un pipeline de entrenamiento.
-- Control de calidad en líneas de clasificación de piezas: el embedding permite agrupar y verificar piezas por similitud en un espacio métrico, con umbrales de distancia configurables.
-- Verificación de inventario doméstico: dado un conjunto de piezas conocidas, el sistema detecta si una pieza observada coincide con un prototipo registrado o es desconocida.
-- Robótica de pick-and-place de bajo coste: el cabezal puede ejecutarse en CPU junto a un backbone DINOv2 para clasificar piezas antes de la manipulación, con latencias compatibles con ciclos de pocos cientos de milisegundos.
-- Investigación en metric learning: sirve como referencia reproducible de un cabezal prototípico sobre características congeladas, con evaluación few-shot documentada y semillas controladas.
+- Asistencia AR de montaje de LEGO: el modelo identifica la pieza colocada en cada paso mediante similitud con los prototipos registrados, permitiendo validar la instrucción en tiempo real.
+- Registro rápido de piezas nuevas en producción: incorporar bloques no vistos con solo 3-5 fotos y su área en mm², sin reentrenar la cabeza.
+- Clasificación de inventario de piezas: reconocer bloques en fotografías cenitales para inventariar sets o kits.
+- Control de calidad en línea de montaje: verificar que la pieza correcta se ha colocado comparando el embedding de la captura con el prototipo esperado.
+- Prototipado de sistemas de guiado visual: usar el pipeline `Recognizer` como base para aplicaciones de asistencia visual con cámaras de bajo coste.
+- Investigación en aprendizaje métrico few-shot: reproducir los experimentos de seeds y variantes incluidas en `seeds/*.pt` para comparar configuraciones.
+- Integración en aplicaciones móviles o de escritorio: la cabeza añade solo 0,1 ms por inferencia sobre las 257 ms que tarda DINOv2 con 3 imágenes en una CPU i7-1165G7.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto D1 (escenario de campo: 6 clases existentes preregistradas y 2 clases nuevas registradas con K imágenes, combinando color y área):
+Rendimiento en el conjunto D1 (escenario de campo: 6 bloques base pre-registrados + 2 bloques nuevos con K imágenes registradas, combinado con color y área):
 
-| Metodo | Existentes (antes→despues de registro) | Nuevas K=5 | Media por bloque K=5 |
+| Método | Base (antes→después registro) | Nuevo K=5 | Media por bloque K=5 |
 |---|---|---|---|
-| Reglas HSV color + area | 100 → 77,1 | 49,2 | 70,7 |
-| ResNet18 sin cabezal | 100 → 97,2 | 84,8 | 94,1 |
-| DINOv2 + este cabezal | 100 → 99,3 | 84,7 | 95,5 ± 0,2 |
+| Reglas HSV color + área | 100 → 77,1 | 49,2 | 70,7 |
+| ResNet18 sin cabeza | 100 → 97,2 | 84,8 | 94,1 |
+| DINOv2 + cabeza (12/4) | 100 → 99,3 | 84,7 | 95,5 ± 0,2 |
+| DINOv2 + cabeza + rotación 4 + normalización brillo + representante por rotación (12/5 final) | 100 → 97,6 | 92,0 | 96,1 ± 0,7 |
 
-Tiempo de inferencia en CPU (i7-1165G7): 257 ms para 3 imágenes con DINOv2 y 0,1 ms para el cabezal. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo no es de texto.
+Tiempo de inferencia en CPU i7-1165G7: 257 ms para DINOv2 con 3 imágenes; 0,1 ms para la cabeza.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; el cabezal es una MLP de 384→256→128 (o 512→256→128), con un peso en memoria del orden de centenares de miles de parámetros, despreciable frente al backbone.
-- GPU recomendadas: el autor entrenó en una Kaggle T4; para inferencia, cualquier GPU con suficiente memoria para DINOv2 ViT-S/14 (unos 22 M de parámetros) es suficiente.
-- Cabe en GPU de consumo: sí, y también en CPU; el autor reporta ejecución en un Intel i7-1165G7.
-- Opciones de despliegue: PyTorch nativo (carga del `.pt` con `load_head`), descarga vía `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia: 257 ms para 3 imágenes DINOv2 más 0,1 ms de cabezal en CPU i7-1165G7; throughput no publicado.
+- VRAM estimada: no disponible explícitamente; por el tamaño del backbone (ViT-S/14 o ResNet18) y la cabeza MLP, el consumo es reducido y cabe en GPU consumer (RTX 3060 o inferior) y en CPU.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el entrenamiento se realizó en una Kaggle T4.
+- Cabe en GPU consumer: sí, con holgura.
+- Opciones de despliegue: inferencia directa con PyTorch usando el código del repositorio (`assembleguide.recog.recognizer.Recognizer`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput: 257 ms por imagen (DINOv2, 3 imágenes) + 0,1 ms de cabeza en CPU i7-1165G7; no se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento few-shot | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| AssembleGuide recog-head (DINOv2) | Cabezal metric learning sobre DINOv2 | no disponible (MLP pequeña) | no aplica | 95,5 media K=5 en D1 | MIT | Hugging Face |
-| AssembleGuide recog-head (ResNet18) | Cabezal metric learning sobre ResNet18 | no disponible | no aplica | 94,1 media K=5 en D1 | MIT | Hugging Face |
-| DINOv2 ViT-S/14 sin cabezal | Backbone auto-supervisado | ~22 M | no aplica | No evaluado en la model card | Apache 2.0 (upstream) | Hugging Face / Meta |
-| ResNet18 sin cabezal | CNN supervisada | ~11,7 M | no aplica | 94,1 media K=5 en D1 | BSD-3 (upstream) | Ampliamente disponible |
+| Modelo | Tipo | Backbone | Dimensión embedding | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AssembleGuide recog head (DINOv2) | Cabeza métrica few-shot | DINOv2 ViT-S/14 | 128 | MIT | Hugging Face |
+| AssembleGuide recog head (ResNet18) | Cabeza métrica few-shot | ResNet18 | 128 | MIT | Hugging Face |
+| ResNet18 sin cabeza (baseline del autor) | Clasificador/embedding | ResNet18 | 512 | MIT (torchvision) | torchvision |
+| DINOv2 ViT-S/14 (backbone) | Modelo de visión auto-supervisado | ViT-S/14 | 384 | Apache 2.0 (según fuente original) | Hugging Face / Meta |
 
-La comparativa con modelos de propósito general no es significativa: el cabezal está especializado en un dominio muy estrecho (bloques Duplo cenitales) y no es intercambiable con backbones genéricos sin reevaluación.
+No se dispone de comparativas con otros modelos de reconocimiento de bloques LEGO en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La precisión sobre piezas existentes se midió en el mismo entorno de captura que el entrenamiento (misma superficie, iluminación y cámara); en otros entornos puede degradarse.
-- La precisión few-shot con K=5 para piezas nuevas es del 84,7%; el error principal es confundir piezas inclinadas con bloques regulares del mismo color y tamaño (R2x2S → R2x2, 26% de los casos).
-- El modelo está diseñado exclusivamente para recortes cenitales de bloques LEGO Duplo (el doble de tamaño que el LEGO estándar); no se ha validado con LEGO clásico ni con otras vistas.
-- No procesa texto ni imágenes fuera del dominio de bloques; no debe presentarse como un modelo multimodal general.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos en la clasificación por similitud cuando las piezas comparten color y geometría.
-- Sesgos conocidos: el conjunto de entrenamiento excluye piezas inclinadas y Technic, por lo que el modelo no está calibrado para esas categorías.
-- La licencia MIT permite uso comercial, pero el rendimiento publicado corresponde a una evaluación académica con un conjunto pequeño (D1); no hay validación en producción a mayor escala.
-- El repositorio no incluye información sobre sesgos demográficos (no aplica) ni sobre robustez frente a oclusiones, reflejos o cambios de escala.
+- La precisión de los bloques base se midió en el mismo entorno de captura que el entrenamiento (misma placa, iluminación y cámara); puede degradarse al cambiar de entorno.
+- La precisión con bloques nuevos K=5 es del 92,0%; el error principal es confundir bloques del mismo color y tamaño (R2x2S → R2x2, 14%).
+- El conjunto D1 tiene exposiciones automáticas distintas por bloque; se corrigió con normalización de brillo, pero está pendiente una recaptura con exposición fija.
+- Diseñado específicamente para recortes cenitales de bloques Duplo (el doble de tamaño que LEGO estándar).
+- Los ficheros de registro solo son legibles con la misma configuración (`brightness_norm`, `target_l`, `register_views`, cabeza); si se cambia la configuración hay que regenerarlos con `scripts/build_registry.py`.
+- Licencia MIT: permite uso comercial, pero el modelo depende de backbones con sus propias licencias (DINOv2, ResNet18) que deben respetarse.
+- No es un modelo de propósito general: no genera texto, no razona y no soporta otras modalidades.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/JihoonJung2/assembleguide-recog-head
-- Dataset de referencia citado en la model card: Kaggle "Images of LEGO Bricks" (no se proporciona URL directa en la información disponible)
-- Repositorio de código: `experiments/exp2_recog/d1_head_joint.py` (commit 89ca75b), sin URL pública en la información disponible
-- DINOv2 (backbone): no se proporciona enlace en la información disponible
-- No se han encontrado papers, blogs ni demos adicionales en la búsqueda web.
+- Hugging Face: https://huggingface.co/JihoonJung2/assembleguide-recog-head
+- Dataset de Kaggle "Images of LEGO Bricks": no disponible (enlace no incluido en la información)
+- Repositorio del proyecto AssembleGuide: no disponible (se menciona código `experiments/exp2_recog/d1_head_joint.py`, commit 89ca75b, pero sin URL)

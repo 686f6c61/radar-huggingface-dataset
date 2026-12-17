@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "omar-allam/tilawi-fastconformer-sherpa",
+  "slug": "omar-allam-tilawi-fastconformer-sherpa",
+  "author": "omar-allam",
+  "url": "https://huggingface.co/omar-allam/tilawi-fastconformer-sherpa",
+  "created_at": "2026-12-17T14:49:14.000Z",
+  "updated_at": "2026-12-17T14:50:23.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "onnx",
+    "quran",
+    "recitation",
+    "ctc",
+    "fastconformer",
+    "sherpa-onnx",
+    "automatic-speech-recognition",
+    "ar",
+    "base_model:muhdur/tilawi-fastconformer-quran",
+    "base_model:quantized:muhdur/tilawi-fastconformer-quran",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 87148313,
+  "storage_human": "87 MB",
+  "context_length": null,
+  "base_model": "muhdur/tilawi-fastconformer-quran",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

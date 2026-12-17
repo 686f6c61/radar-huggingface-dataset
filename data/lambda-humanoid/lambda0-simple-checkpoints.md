@@ -2,81 +2,79 @@
 
 ## Resumen
 
-Lambda0 SIMPLE Checkpoints es una coleccion de seis checkpoints de inferencia especificos por tarea para el modelo Lambda0, un modelo de vision-lenguaje-accion (VLA) orientado a robotica humanoide. Lo desarrolla el proyecto LambdaHumanoid y se distribuye bajo licencia Apache 2.0. Cada checkpoint esta especializado en una tarea concreta de manipulacion dentro del simulador SIMPLE del framework OpenLambda, en lugar de ofrecer un unico modelo generalista.
+Lambda0 SIMPLE Checkpoints es una colección de seis checkpoints de inferencia específicos por tarea para el modelo fundacional Lambda0, desarrollado por Lambda Humanoid. El modelo es un VLA (Vision-Language-Action) orientado a robótica humanoide y loco-manipulación, entrenado a partir de datos egocéntricos humanos de mundo abierto. Los checkpoints incluidos corresponden a tareas concretas del simulador SIMPLE de OpenLambda: `bend_pick`, `handover`, `xmove_bend_pick`, `tabletop_grasp`, `xmove_pick` y `mobile_pick_place`.
 
-El modelo resuelve el problema de generar acciones motoras a partir de observaciones visuales e instrucciones de tarea en entornos simulados de robotica humanoide. Los checkpoints cubren tareas como recoger y doblar objetos, entregar objetos entre manos, agarre en mesa, desplazamiento con recogida y pick-and-place movil. Cada tarea se sirve a traves de un backend SIMPLE especifico (`amo` o `decoupled_wbc`), lo que refleja una separacion entre la politica de accion y el controlador de cuerpo completo.
+La relevancia de esta publicación radica en que ofrece pesos listos para inferencia (no para reentrenamiento) de un modelo VLA aplicado a manipulación con humanoides, con estadísticas de normalización y configuración de procesador incluidas por tarea. El repositorio ocupa 28,7 GB y se distribuye en formato `safetensors` bajo licencia Apache 2.0, lo que facilita su uso en investigación y en pipelines de evaluación en simulación.
 
-El repositorio ocupa 28,7 GB e incluye pesos en `safetensors` junto con configuraciones de modelo, procesador y tokenizador, un `manifest.json` de bundle de datos y estadisticas de normalizacion por tarea. Es relevante para investigadores en robotica que necesiten reproducir o evaluar tareas SIMPLE con un runtime de inferencia ya empaquetado, aunque no se publican detalles de arquitectura, parametros ni benchmarks en la informacion disponible.
+No se dispone de información sobre arquitectura interna, número de parámetros, longitud de contexto ni idiomas soportados en la información proporcionada; estos datos se marcan como no disponibles en la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | vision-lenguaje-accion (VLA); detalles internos no disponibles |
+| Arquitectura | VLA (Vision-Language-Action) para robótica humanoide; arquitectura interna no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el ejemplo de servicio usa `bfloat16` |
+| Tipos de cuantizacion | no disponible; la card indica ejecución con `--dtype bfloat16` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con configs de modelo, procesador y tokenizador por tarea) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un modelo VLA (vision-lenguaje-accion) para robotica humanoide, pero no se detallan la arquitectura interna (transformer, MoE, hibrida, etc.), el numero de parametros, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+La model card describe el modelo como un VLA (Vision-Language-Action) para tareas de loco-manipulación humanoide, entrenado con datos egocéntricos humanos de mundo abierto, según el paper asociado "λ₀: Scaling Open-World Egocentric Human Data for Humanoid Loco-Manipulation" (arXiv:2610.18950). No se detalla en la información disponible el tipo de backbone (transformer, MoE u otro), el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-Lo que si se documenta es la organizacion por tareas y la integracion con backends SIMPLE. Cada checkpoint incluye estadisticas de normalizacion propias (`psi_simple_task_XX.json`) y se asocia a un backend concreto: `amo` para `bend_pick` y `tabletop_grasp`, y `decoupled_wbc` para `handover`, `xmove_bend_pick`, `xmove_pick` y `mobile_pick_place`. El runtime de servicio expone parametros de `embodiment-id` y `action-space-id` por defecto (7 y 3 respectivamente en el ejemplo), ademas de pasos de inferencia y semilla, lo que sugiere un proceso de generacion de acciones por difusion o iterativo de 10 pasos.
+Cada checkpoint incluye `model.safetensors`, configuraciones de modelo, procesador y tokenizador, un `data_bundle/manifest.json` y estadísticas de normalización específicas de la tarea bajo `data_bundle/stats/`. Las tareas se asocian a dos backends del simulador SIMPLE: `amo` (para `bend_pick` y `tabletop_grasp`) y `decoupled_wbc` (para `handover`, `xmove_bend_pick`, `xmove_pick` y `mobile_pick_place`). El script de servicio `openlambda/scripts/serve.py` permite configurar `embodiment-id`, `action-space-id`, número de pasos de inferencia y semilla.
 
 ## Capacidades
 
-- Generacion de acciones motoras para robotica humanoide en tareas de manipulacion simuladas.
-- Percepcion visual y comprension de instrucciones de tarea (naturaleza VLA).
-- Seis politicas especializadas: `bend_pick`, `handover`, `xmove_bend_pick`, `tabletop_grasp`, `xmove_pick` y `mobile_pick_place`.
-- Integracion con backends de control SIMPLE (`amo` y `decoupled_wbc`).
-- Inferencia configurable mediante pasos (`inference-steps`) y semilla (`inference-seed`).
-- Soporte de normalizacion por tarea mediante estadisticas empaquetadas.
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision general o audio: no disponible.
+- Generación de acciones motoras para tareas de manipulación humanoide en simulación (pick, place, handover, grasp en mesa, locomoción con manipulación).
+- Inferencia específica por tarea: cada checkpoint está especializado en una tarea del simulador SIMPLE.
+- Integración con el runtime de OpenLambda mediante `serve.py` y servidor HTTP local.
+- Soporte de configuración de embodiment y espacio de acciones por parámetros de línea de comandos.
+- Ejecución en GPU con precisión `bfloat16`.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes multi-paso ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Evaluacion de tareas SIMPLE en simulacion: cargar cada checkpoint con su estadistica de normalizacion y el backend correspondiente para reproducir los resultados de las seis tareas publicadas.
-- Investigacion en manipulacion humanoide: usar `bend_pick` o `tabletop_grasp` como linea base para comparar nuevas politicas de agarre y doblado en el simulador.
-- Estudio de coordinacion bimanual: el checkpoint `handover` permite analizar transferencia de objetos entre manos con el backend `decoupled_wbc`.
-- Navegacion y manipulacion combinadas: `xmove_pick`, `xmove_bend_pick` y `mobile_pick_place` sirven para experimentar con tareas que requieren desplazamiento previo a la accion.
-- Integracion en pipelines de evaluacion automatizada: el runtime de servicio (`serve.py`) con host, puerto, dispositivo CUDA y dtype permite desplegar el modelo como servicio HTTP para baterias de pruebas.
-- Reproducibilidad con contenedor de evaluacion: el imagen `lambda0-simple-eval-docker` emparejada facilita ejecutar las tareas en un entorno controlado.
-- Desarrollo de controladores: servir un checkpoint concreto y sustituir el backend SIMPLE para probar variantes de control de cuerpo completo.
+- Evaluación de políticas VLA en simulación: usar cada checkpoint para reproducir las tareas SIMPLE (`bend_pick`, `handover`, etc.) con las estadísticas de normalización incluidas y el runtime de evaluación en Docker, permitiendo comparar resultados de forma reproducible.
+- Benchmarking de manipulación humanoide: servir el checkpoint `xmove_pick` con `decoupled_wbc` y medir tasas de éxito en el simulador antes de transferir políticas a hardware real.
+- Investigación en loco-manipulación: emplear `mobile_pick_place` para estudiar la coordinación entre locomoción y manipulación en un entorno controlado.
+- Desarrollo de pipelines de robótica: integrar el servidor HTTP de OpenLambda en un bucle de control que envíe observaciones y reciba acciones, usando `--default-embodiment-id` y `--default-action-space-id` para adaptarse al robot objetivo.
+- Validación de datos egocéntricos: usar los checkpoints como referencia para evaluar si datos humanos de mundo abierto transferidos al simulador producen políticas competentes en tareas concretas.
+- Prototipado de tareas de agarre en mesa: emplear `tabletop_grasp` con backend `amo` como base para experimentos de grasping en entornos de laboratorio simulado.
+- Reproducibilidad de investigación: descargar un único checkpoint con `hf download --include` para replicar experimentos del paper sin necesidad de descargar los 28,7 GB completos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 28,7 GB, por lo que cada checkpoint individual sera una fraccion de ese tamano.
-- GPU recomendadas: no disponible; el ejemplo de servicio usa `--device cuda --dtype bfloat16`, lo que requiere una GPU con soporte de bfloat16.
-- Compatibilidad con GPU de consumo: no confirmada; depende del tamano real por checkpoint, que no se detalla.
-- Opciones de despliegue: script `openlambda/scripts/serve.py` del repositorio OpenLambda, con backend SIMPLE (`amo` o `decoupled_wbc`); soporte de vLLM, llama.cpp, Ollama o TGI no disponible.
-- Latencia y throughput: no disponibles; el ejemplo fija `inference-steps 10` e `inference-seed 0`, pero no se publican tiempos.
+- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 28,7 GB, pero el tamaño por checkpoint individual no se detalla; la ejecución se documenta con `--device cuda --dtype bfloat16`.
+- GPU recomendadas: no disponible. La card solo indica ejecución en CUDA.
+- Cabe en GPU de consumo: no disponible; no se especifica el tamaño de cada checkpoint ni el pico de memoria.
+- Opciones de despliegue: servidor propio de OpenLambda (`openlambda/scripts/serve.py`) con API HTTP en `127.0.0.1:8000`; imagen Docker de evaluación `lambda-humanoid/lambda0-simple-eval-docker`.
+- Latencia y throughput: no disponible; la card permite configurar `--inference-steps` (ejemplo con 10 pasos) y `--inference-seed`.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (VLA para robotica humanoide) ni datos de rendimiento que permitan una comparacion rigurosa.
+No se dispone de información sobre modelos comparables en la información proporcionada. Los checkpoints son específicos del simulador SIMPLE y del stack OpenLambda, por lo que una comparativa con otros VLA (por ejemplo, políticas de manipulación de propósito general) requeriría datos de benchmarks que no están publicados en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Checkpoints de inferencia exclusivamente (`inference-only`): no estan pensados para reentrenamiento ni ajuste fino segun la model card.
-- Especializacion estricta por tarea: cada checkpoint solo cubre su tarea SIMPLE asociada; no hay un modelo generalista unico.
-- Dependencia del backend SIMPLE correcto: usar un checkpoint con el backend equivocado (`amo` frente a `decoupled_wbc`) puede invalidar los resultados.
-- Dependencia de las estadisticas de normalizacion: servir el modelo sin el JSON de estadisticas correspondiente a la tarea rompe la coherencia de las acciones.
-- Ambito limitado a simulacion: no se documenta validacion en robot fisico.
-- Idiomas soportados no disponibles: no se puede confirmar el alcance linguistico de las instrucciones.
-- Sesgos y riesgo de alucinacion: no documentados en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las dependencias del runtime OpenLambda y del simulador.
-- Repositorio sin descargas ni likes en el momento de la consulta: ecosistema de validacion limitado.
+- Checkpoints de solo inferencia: no están pensados para reentrenamiento ni fine-tuning; la card los describe explícitamente como "inference-only".
+- Especialización por tarea: cada checkpoint cubre una única tarea del simulador SIMPLE; no son políticas generalistas.
+- Dependencia del simulador y del stack: requieren OpenLambda, las estadísticas de normalización correspondientes y los backends `amo` o `decoupled_wbc`; su uso fuera de ese entorno no está documentado.
+- Sin datos de parámetros, contexto ni benchmarks: no es posible estimar coste computacional, latencia ni calidad relativa a partir de la información disponible.
+- Riesgo de alucinación y sesgos: no aplica en el sentido habitual de modelos de lenguaje, pero no hay información sobre sesgos de política ni sobre generalización fuera de distribución.
+- Licencia Apache 2.0: permite uso comercial con atribución y avisos correspondientes; no se indican restricciones adicionales.
+- Fecha de creación y actualización del repositorio (noviembre-diciembre de 2026) y referencia al paper arXiv:2610.18950: verificar disponibilidad y vigencia de los enlaces antes de usar en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lambda-humanoid/lambda0-simple-checkpoints
+- Hugging Face: https://huggingface.co/lambda-humanoid/lambda0-simple-checkpoints
+- Paper: https://huggingface.co/papers/2610.18950
 - Repositorio OpenLambda: https://github.com/LambdaHumanoid/openlambda
-- Imagen de evaluacion: https://huggingface.co/datasets/lambda-humanoid/lambda0-simple-eval-docker
+- Imagen Docker de evaluación: https://huggingface.co/datasets/lambda-humanoid/lambda0-simple-eval-docker

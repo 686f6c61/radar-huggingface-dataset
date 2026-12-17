@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Vtgamer999/Qwen3-4B-PTBR",
+  "slug": "vtgamer999-qwen3-4b-ptbr",
+  "author": "Vtgamer999",
+  "url": "https://huggingface.co/Vtgamer999/Qwen3-4B-PTBR",
+  "created_at": "2026-12-17T20:33:26.000Z",
+  "updated_at": "2026-12-17T20:36:11.000Z",
+  "license": "apache-2.0-com-dados-mistos",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "pt-br",
+    "qwen3",
+    "qlora",
+    "gguf",
+    "roleplay",
+    "escrita-criativa",
+    "text-generation",
+    "pt",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

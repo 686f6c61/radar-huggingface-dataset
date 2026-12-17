@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Draft Forcing for Krea Realtime 14B es un par de checkpoints que implementa la tecnica Draft Forcing sobre el modelo de generacion de video Krea Realtime 14B, que actua como target congelado. Lo desarrolla SJTU-DENG-Lab (Universidad Jiao Tong de Shanghai), y resuelve el problema del coste computacional de la generacion de video autorregresiva: en lugar de invocar el modelo grande de 14B para cada chunk de video, un draft de 1.3B propone chunks que un verificador aprendido acepta o rechaza.
+Draft Forcing for Krea Realtime 14B es un par de checkpoints publicados por SJTU-DENG-Lab que implementa la técnica Draft Forcing sobre el modelo Krea Realtime 14B congelado como objetivo (*target*). La propuesta consiste en un modelo borrador (*draft*) de 1,3B ajustado, que utiliza características cacheadas del modelo objetivo para proponer fragmentos de vídeo, junto con un verificador aprendido que acepta las propuestas suficientemente cercanas o las devuelve al objetivo. El resultado es un esquema de decodificación especulativa orientado a la generación de vídeo autorregresiva, un dominio donde la latencia de inferencia es un cuello de botella crítico.
 
-La relevancia es doble. Por un lado, aplica el paradigma de decodificacion especulativa (speculative decoding) al dominio del video autorregresivo, donde el cuello de botella no es solo el coste por token sino la coherencia temporal entre chunks. Por otro, el verificador es on-policy y aprendido (Anchor Gap verifier), no un simple criterio de aceptacion basado en umbrales fijos.
+El modelo borrador parte de Self-Forcing 1.3B (checkpoint DMD), que a su vez se construye sobre Wan 2.1 T2V 1.3B, y se le aplica un LoRA de Draft Forcing fusionado en los pesos finales. El objetivo congelado es Krea Realtime 14B, destilado de Wan 2.1 T2V 14B. La relevancia de esta publicación radica en que demuestra que la decodificación especulativa, ampliamente adoptada en modelos de lenguaje, puede trasladarse a la generación de vídeo autorregresiva con un coste computacional reducido (un borrador de 1,3B frente a un objetivo de 14B).
 
-El repositorio (4.2 GB) contiene dos ficheros `.pt`: el draft fusionado de 1.3B con LoRA y fusion de features del target, y el verificador. El target Krea Realtime 14B se descarga aparte y esta sujeto a sus propios terminos. La licencia declarada es Apache 2.0 y el idioma soportado es ingles.
+El repositorio ocupa 4,2 GB y se distribuye bajo licencia Apache 2.0, con soporte declarado únicamente para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Generacion de video autorregresiva con decodificacion especulativa (draft 1.3B + target 14B + verificador aprendido) |
-| Parametros totales | 14B (target) + 1.3B (draft); el repo contiene el draft y el verificador |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en `.pt`, sin variantes GGUF/FP8 publicadas) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.pt` (PyTorch): `SelfForcing14B_Draft.pt` y `SelfForcing14B_Verifier.pt` |
+| Arquitectura | Modelo de difusión para generación de vídeo autorregresiva (borrador de 1,3B sobre Self-Forcing; objetivo Krea Realtime 14B destilado de Wan 2.1 T2V) |
+| Parametros totales | Borrador: 1,3B; objetivo: 14B (congelado, descargado por separado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Archivos .pt (PyTorch): SelfForcing14B_Draft.pt y SelfForcing14B_Verifier.pt |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina tres componentes. El target es Krea Realtime 14B, un modelo de video autorregresivo destilado de Wan 2.1 T2V 14B que permanece congelado durante toda la inferencia. El draft es Self-Forcing 1.3B (checkpoint DMD), construido sobre Wan 2.1 T2V 1.3B, al que se le aplico un LoRA entrenado por los autores de Draft Forcing y una fusion de features del target (target-feature fusion) para proponer chunks de video. El tercer componente es un verificador aprendido de Anchor Gap, entrenado on-policy contra el draft publicado y el target Krea.
+El sistema implementa Draft Forcing, una variante de decodificación especulativa diseñada para generación de vídeo autorregresiva. El componente borrador es un modelo de 1,3B derivado de Self-Forcing 1.3B (checkpoint DMD), que a su vez parte de Wan 2.1 T2V 1.3B. Sobre ese borrador se entrenó un LoRA de Draft Forcing que se fusionó en los pesos publicados, junto con un mecanismo de fusión de características del objetivo (*learned target-feature fusion*). El borrador utiliza características cacheadas del modelo objetivo para proponer fragmentos de vídeo (*video chunks*).
 
-El mecanismo es analogo a la decodificacion especulativa en LLMs: el draft genera propuestas de chunks, el verificador estima si la propuesta es suficientemente cercana a lo que produciria el target y, en caso afirmativo, la acepta; en caso contrario, el chunk vuelve al target de 14B. Esto reduce el numero de pasos costosos del modelo grande manteniendo la calidad del target. El LoRA esta fusionado en el draft liberado, de modo que el fichero `SelfForcing14B_Draft.pt` es autosuficiente para el draft. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO.
+El verificador es un *Learned Anchor Gap verifier* entrenado contra el borrador liberado y el objetivo Krea, ambos congelados. Su función es decidir si una propuesta del borrador es suficientemente próxima a la distribución del objetivo; si lo es, se acepta, y si no, el fragmento se devuelve al modelo objetivo para su generación. El objetivo congelado es Krea Realtime 14B, destilado de Wan 2.1 T2V 14B, y debe descargarse por separado durante la configuración. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video texto-a-video (pipeline `text-to-video`), con el target Krea Realtime 14B produciendo los chunks finales.
-- Aceleracion de inferencia mediante propuestas de draft y verificacion aprendida, con fallback al target cuando la propuesta no supera el criterio del verificador.
-- Generacion autorregresiva de video por chunks, adecuada para secuencias de duracion extendida.
-- Soporte de idioma ingles unicamente.
-- No se documentan capacidades de tool calling, function calling, agentes, vision sobre imagen de entrada, audio ni modo thinking en la informacion disponible.
-- No se documentan capacidades multilingues mas alla del ingles.
+- Generación de texto a vídeo (pipeline text-to-video) en inglés.
+- Decodificación especulativa mediante borrador de 1,3B y verificador aprendido para acelerar la generación autorregresiva de vídeo.
+- Propuesta de fragmentos de vídeo basada en características cacheadas del modelo objetivo.
+- Verificación on-policy de propuestas con aceptación o devolución al objetivo.
+- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales adicionales (audio, visión).
+- No se declara modo de razonamiento (*thinking mode*).
 
 ## Casos de uso
 
-- Prototipado rapido de texto-a-video: usar el draft de 1.3B con el verificador para iterar sobre prompts en ingles antes de lanzar la generacion final con el target de 14B, reduciendo el coste por iteracion.
-- Generacion de video de larga duracion en produccion: la naturaleza autorregresiva por chunks permite producir clips extendidos manteniendo coherencia temporal, con el verificador filtrando chunks de baja calidad.
-- Reduccion de coste en pipelines de generacion de video: desplegar el par draft+verificador para absorber la mayoria de propuestas y reservar el target de 14B solo para los chunks rechazados.
-- Investigacion en decodificacion especulativa para video: el par de checkpoints sirve como referencia reproducible para comparar estrategias de drafting y verificacion en modelos autorregresivos de video.
-- Generacion de material audiovisual de marketing: clips cortos en ingles para redes sociales, donde la latencia reducida del esquema especulativo permite generar variantes en paralelo.
-- Evaluacion de tecnicas de destilacion y forzado: comparar la calidad de chunks aceptados por el verificador frente a los generados directamente por el target, como banco de pruebas para metodos de Self-Forcing y DMD.
+- Generación de vídeo en tiempo real o de baja latencia: el esquema borrador-verificador reduce el número de pasos ejecutados por el modelo de 14B, lo que permite servir text-to-video con latencias más bajas que la inferencia directa del objetivo.
+- Prototipado de pipelines de vídeo generativo: investigadores pueden evaluar el impacto de la decodificación especulativa sobre la calidad visual sin modificar el objetivo congelado.
+- Servicios de generación de clips cortos bajo demanda: el borrador de 1,3B propone fragmentos y el verificador filtra las propuestas, lo que resulta adecuado para cargas con restricciones de presupuesto computacional.
+- Investigación en decodificación especulativa para difusión: el par de checkpoints permite reproducir y extender los experimentos del paper Draft Forcing sobre un objetivo de 14B.
+- Evaluación comparativa de verificadores: el verificador Learned Anchor Gap puede analizarse de forma aislada frente a otros criterios de aceptación en generación autorregresiva.
+- Integración en entornos de investigación con recursos limitados: al mantener el objetivo congelado y descargable por separado, se puede entrenar o ajustar el borrador sin recalcular el modelo grande.
 
 ## Benchmarks y rendimiento
 
@@ -51,39 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El target Krea Realtime 14B requiere una GPU de gran capacidad; el repo solo incluye draft (1.3B) y verificador, que se descargan aparte del target.
-- VRAM estimada: no disponible en la informacion proporcionada. Como referencia de orden de magnitud, un modelo de 14B en precision completa excede la VRAM de GPUs de consumo, por lo que el target necesitara GPUs de datacenter (A100 80 GB, H100) o cuantizacion no documentada.
-- El draft de 1.3B es ligero y previsiblemente cabe en GPUs de consumo, aunque no se confirma en la documentacion.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; los checkpoints son `.pt` de PyTorch y el codigo de referencia esta en el repositorio GitHub de DraftForcing.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, el borrador de 1,3B en precisión completa requiere del orden de 3 GB de pesos, mientras que el objetivo de 14B requiere del orden de 28 GB en FP16; estas cifras son estimaciones por tamaño de parámetros y no datos publicados por los autores.
+- GPU recomendadas: no disponible. El objetivo de 14B no cabe en GPU de consumo de 24 GB en precisión completa sin cuantización o descarga a CPU.
+- Cabe en GPU de consumo: el borrador de 1,3B sí es viable en GPU de consumo; el objetivo de 14B no en precisión completa.
+- Opciones de despliegue: no se especifican en la información disponible; los pesos se distribuyen como archivos .pt de PyTorch y el objetivo Krea Realtime 14B se descarga por separado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Draft Forcing Krea Realtime 14B (este) | 14B target + 1.3B draft | no disponible | Video autorregresivo con draft especulativo y verificador aprendido | apache-2.0 | Hugging Face (draft y verificador; target aparte) |
-| Krea Realtime 14B | 14B | no disponible | Video autorregresivo destilado de Wan 2.1 T2V 14B | no disponible | Hugging Face (`krea/krea-realtime-video`) |
-| Self-Forcing 1.3B | 1.3B | no disponible | Video autorregresivo con DMD sobre Wan 2.1 T2V 1.3B | no disponible | Hugging Face (`gdhe17/Self-Forcing`) |
-| Wan 2.1 T2V 14B | 14B | no disponible | Difusion texto-a-video | no disponible | Hugging Face (`Wan-AI/Wan2.1-T2V-14B`) |
+| Draft Forcing Krea Realtime 14B (este) | Borrador 1,3B + objetivo 14B | No disponible | Decodificación especulativa para vídeo autorregresivo | Apache 2.0 | Hugging Face (SJTU-DENG-Lab) |
+| Self-Forcing 1.3B | 1,3B | No disponible | Generación de vídeo autorregresiva (base del borrador) | No disponible en la información | Hugging Face (gdhe17/Self-Forcing) |
+| Krea Realtime 14B | 14B | No disponible | Generación de vídeo en tiempo real destilada de Wan 2.1 T2V 14B | No disponible en la información | Hugging Face (krea/krea-realtime-video) |
+| Wan 2.1 T2V 14B | 14B | No disponible | Text-to-video base | No disponible en la información | Hugging Face (Wan-AI/Wan2.1-T2V-14B) |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- El target Krea Realtime 14B se descarga por separado y se rige por sus propios terminos, que pueden diferir de la licencia Apache 2.0 del par draft+verificador.
-- El verificador es aprendido y on-policy: su tasa de aceptacion y su comportamiento fuera de la distribucion de entrenamiento no estan documentados, lo que introduce riesgo de degradacion silenciosa de calidad.
-- No se publican benchmarks, curvas de calidad frente al target ni tasas de aceptacion, por lo que no es posible cuantificar el ahorro real ni la perdida de fidelidad.
-- Los checkpoints estan en `.pt`, sin variantes GGUF o cuantizadas, lo que limita el despliegue en entornos de consumo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion.
-- Riesgo de alucinacion visual y de artefactos temporales inherente a los modelos de video generativo; no se documentan mitigaciones especificas.
-- No se documentan sesgos conocidos en la informacion disponible.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación: no se documenta; en generación de vídeo, el equivalente sería la deriva visual o artefactos en fragmentos aceptados por el verificador.
+- Limitaciones de contexto o idioma: el modelo declara únicamente inglés; no se especifica la longitud de contexto.
+- Restricciones de licencia: el repositorio se publica bajo Apache 2.0, pero los modelos descargados por separado (Krea Realtime 14B, Wan 2.1 T2V) se rigen por sus términos upstream, que deben revisarse antes de uso comercial.
+- El objetivo Krea Realtime 14B no está incluido en el repositorio y debe descargarse aparte; el sistema no funciona sin él.
+- El verificador está entrenado contra el borrador y el objetivo concretos liberados; cambiar cualquiera de los dos invalida su calibración.
+- No se han publicado benchmarks ni métricas de calidad o latencia en la información disponible, por lo que no es posible validar empíricamente las ganancias de rendimiento.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es una publicación reciente y poco validada por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SJTU-DENG-Lab/Draft_Forcing_Krea-Realtime-14B
+- Hugging Face: https://huggingface.co/SJTU-DENG-Lab/Draft_Forcing_Krea-Realtime-14B
+- Página del proyecto: https://sjtu-deng-lab.github.io/Draft-Forcing/
 - Paper (arXiv): https://arxiv.org/abs/2611.30328
-- Codigo (GitHub): https://github.com/SJTU-DENG-Lab/DraftForcing
-- Pesos RAVEN-H3: https://huggingface.co/SJTU-DENG-Lab/Draft_Forcing_Raven-H3
-- Modelo base Self-Forcing 1.3B: https://huggingface.co/gdhe17/Self-Forcing
+- Repositorio de código: https://github.com/SJTU-DENG-Lab/DraftForcing
+- Checkpoint relacionado (RAVEN-H3): https://huggingface.co/SJTU-DENG-Lab/Draft_Forcing_Raven-H3
+- Modelo base del borrador (Self-Forcing 1.3B): https://huggingface.co/gdhe17/Self-Forcing
 - Checkpoint DMD de Self-Forcing: https://huggingface.co/gdhe17/Self-Forcing/blob/main/checkpoints/self_forcing_dmd.pt
 - Wan 2.1 T2V 1.3B: https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
 - Wan 2.1 T2V 14B: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B

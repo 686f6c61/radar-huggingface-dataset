@@ -2,96 +2,98 @@
 
 ## Resumen
 
-zenocr-pp-doclayoutv3-coreml es una conversión a Core ML (formato `mlprogram`) del modelo PaddlePaddle/PP-DocLayoutV3, un detector de layout documental basado en arquitectura transformer con atención deformable multi-escala. Lo publica el usuario Taoo425 como artefacto auxiliar de la aplicación macOS ZenOCR, donde se ejecuta en local para detectar y clasificar regiones estructurales de documentos (párrafos, títulos, tablas, figuras, etc.) antes de pasarlas a un motor OCR. No es un modelo generativo ni un LLM: es un componente de visión por computador especializado en análisis de layout.
+`zenocr-pp-doclayoutv3-coreml` es una conversión a Core ML (formato `mlprogram`) del modelo de detección de layout documental PP-DocLayoutV3 de PaddlePaddle, publicada por el usuario Taoo425 como parte de la aplicación macOS ZenOCR. El modelo original está pensado para analizar la estructura de páginas de documentos (títulos, párrafos, tablas, fórmulas, imágenes, encabezados, pies, referencias, sellos, etc.) y devolver tanto las cajas delimitadoras de cada elemento como su orden de lectura. Esta versión empaqueta los pesos en float32 y añade las modificaciones necesarias para que la red sea convertible y numéricamente correcta bajo Core ML.
 
-El interés práctico del artefacto reside en que empaqueta los pesos originales de PaddlePaddle en un `.mlpackage` listo para Core ML, con precisión float32 y objetivo mínimo macOS 14, de modo que la inferencia puede ejecutarse en CPU, GPU o Neural Engine sin depender de PyTorch. El autor documenta cuatro reescrituras del grafo necesarias para que la conversión sea numéricamente equivalente y funcione correctamente en todos los compute units, incluido un fallo conocido del backend CPU de Core ML con `reduce_min`/`reduce_max` sobre ejes de 40 000 elementos.
+La relevancia de esta ficha radica en que permite ejecutar detección de layout documental completamente en local sobre Apple Silicon (macOS 14 o superior), sin depender de servicios en la nube ni de frameworks de Python en tiempo de inferencia. El repositorio ocupa aproximadamente 0,2 GB e incluye el paquete `.mlpackage` en dos formatos (Apple Archive y ZIP) junto con el script de conversión. La licencia es Apache 2.0, heredada del modelo original de PaddlePaddle.
 
-El repositorio es pequeño (0,1 GB) y contiene el paquete Core ML comprimido, el script de conversión y la licencia Apache 2.0. No incluye el post-procesado (sigmoid, umbral de score y orden de lectura), que debe implementarse aparte siguiendo `PPDocLayoutV3ImageProcessor.post_process_object_detection` de Transformers.
+Al tratarse de un modelo de visión para layout detection y no de un modelo de lenguaje, no dispone de parámetros de lenguaje natural, ventana de contexto textual ni capacidades generativas: su entrada es una imagen RGB de 800×800 y su salida son logits de clase, cajas normalizadas y logits de orden de lectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención deformable multi-escala (detector de objetos tipo DETR adaptado a layout documental) |
+| Arquitectura | Detector de layout documental basado en transformer con atención deformable multi-escala (PP-DocLayoutV3, familia DETR-like de PaddlePaddle) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada fija de 800×800 píxeles) |
-| Tipos de cuantizacion | float32 (única precisión publicada) |
-| Idiomas soportados | no disponible (el layout es independiente del idioma del texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; entrada fija de imagen 800×800) |
+| Tipos de cuantizacion | float32 (única precisión publicada en este repositorio) |
+| Idiomas soportados | no disponible (modelo de visión; las etiquetas de clase están en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML `.mlpackage` (comprimido en zip); el modelo base original está en safetensors |
-| Entrada | `pixel_values` `[1, 3, 800, 800]` float32, RGB, redimensionado sin preservar aspecto, dividido por 255, formato CHW |
-| Salidas | `logits` `[1, 300, 25]`, `pred_boxes` `[1, 300, 4]` (cx, cy, w, h normalizados), `order_logits` `[1, 300, 300]` |
-| Despliegue mínimo | macOS 14 |
-| Compute units verificados | `.cpuOnly`, `.cpuAndGPU`, `.cpuAndNeuralEngine`, `.all` |
-| Repositorio | 0,1 GB |
+| Formato de pesos | Core ML `mlprogram` empaquetado como `.mlpackage` (dentro de `.aar` Apple Archive LZFSE y `.zip`) |
+| Modelo base | PaddlePaddle/PP-DocLayoutV3_safetensors (revisión `e4f489dc536556fc1be02b973ba06756e0d4a2ac`) |
+| Entrada | `pixel_values` `[1, 3, 800, 800]` float32, RGB, redimensionado bicúbico sin preservar aspecto, dividido por 255, formato CHW |
+| Salidas | `logits` `[1, 300, 25]` (aplicar sigmoid), `pred_boxes` `[1, 300, 4]` en `cx, cy, w, h` normalizados, `order_logits` `[1, 300, 300]` |
+| Número de clases | 25 (abstract, algorithm, aside_text, chart, content, display_formula, doc_title, figure_title, footer, footer_image, footnote, formula_number, header, header_image, image, inline_formula, number, paragraph_title, reference, reference_content, seal, table, text, vertical_text, vision_footnote) |
+| Requisito mínimo de despliegue | macOS 14 |
+| Tamaño del repositorio | ~0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, PP-DocLayoutV3 de PaddlePaddle, sigue el paradigma de detección de objetos con transformer: un backbone extrae características multi-escala de la imagen de entrada y un decoder con 300 queries produce directamente las cajas y las clases de layout, evitando anchors y supresión no máxima. La atención deformable multi-escala permite muestrear posiciones adaptativas en varios niveles de resolución, lo que resulta adecuado para documentos con elementos de tamaños muy distintos (desde notas al pie hasta tablas grandes). Además de la clasificación y localización, el modelo emite `order_logits`, una matriz de 300×300 que codifica el orden de lectura entre pares de regiones detectadas.
+El modelo subyacente, PP-DocLayoutV3, es un detector de objetos para documentos de la familia DETR: procesa la imagen mediante un backbone y un encoder con atención deformable multi-escala, y produce un conjunto fijo de 300 consultas (*queries*), cada una con logits de clase, una caja delimitadora normalizada y logits de orden de lectura entre pares de consultas (matriz 300×300). Esta formulación permite obtener en una sola pasada tanto la localización de los elementos como su secuencia de lectura, algo útil para reconstruir el flujo de un documento antes de aplicar OCR o extracción de contenido.
 
-La conversión a Core ML no altera los pesos. Aplica cuatro reescrituras numéricamente equivalentes: precalcular el embedding posicional sinusoidal 2D como constante; generar los anchors sin asignación in-place de slices; reescribir la atención deformable multi-escala para batch size 1 y tensores de rango ≤ 5; y descomponer `mask_to_box_coordinate` en dos reducciones de longitud 200 en lugar de una de 40 000, para esquivar un resultado incorrecto de `reduce_min`/`reduce_max` en el backend CPU de Core ML. El entorno de conversión fue torch 2.15.0, transformers 5.26.0, coremltools 9.0, numpy 2.3.5 y Python 3.12.
+La conversión a Core ML no modifica los pesos. Para hacer la red convertible y correcta bajo Core ML se aplican cuatro reescrituras numéricamente equivalentes al código PyTorch original: (1) precomputar el *embedding* posicional sinusoidal 2D como constante; (2) evitar la asignación in-place por *slice* en la generación de anclas; (3) reescribir la atención deformable multi-escala para batch 1 y tensores de rango ≤ 5; y (4) calcular `mask_to_box_coordinate` como dos reducciones (ancho y luego alto) en lugar de `select → flatten → reduce`, porque en macOS 27 el backend CPU de Core ML devolvía resultados incorrectos (mayoritariamente ceros) con el patrón original mientras la GPU era correcta. Las funciones parcheadas están adaptadas de `modeling_pp_doclayout_v3.py` de Transformers (Apache 2.0). El entorno de conversión fijado es torch 2.15.0, transformers 5.26.0, coremltools 9.0, numpy 2.3.5 y Python 3.12.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens o imágenes, ni sobre si se aplicaron técnicas de alineación posteriores.
+No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento ni si hubo etapas de ajuste con RLHF o DPO, ya que esta ficha describe una conversión y no el entrenamiento del modelo original.
 
 ## Capacidades
 
-- Detección de regiones de layout documental: produce hasta 300 cajas con logits por clase (25 clases según la forma de salida), aplicando sigmoid y umbral de score en post-procesado.
-- Clasificación de elementos estructurales del documento (categorías concretas no detalladas en la información disponible).
-- Predicción de orden de lectura mediante `order_logits`, útil para reconstruir la secuencia lógica de bloques en documentos multicolumna.
-- Ejecución on-device en macOS sobre CPU, GPU y Neural Engine, con resultados verificados como equivalentes a PyTorch en los cuatro compute units.
-- Integración con pipelines OCR como etapa previa de segmentación y ordenación.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido de un LLM.
+- Detección de layout documental: identifica hasta 25 tipos de elementos (títulos, párrafos, tablas, fórmulas en línea y en bloque, imágenes, gráficos, encabezados, pies, notas al pie, referencias, sellos, texto vertical, etc.).
+- Localización con cajas delimitadoras normalizadas (`cx, cy, w, h`) por cada consulta.
+- Predicción del orden de lectura mediante `order_logits` `[1, 300, 300]`, lo que permite ordenar los elementos detectados sin heurísticas externas.
+- Inferencia completamente en local en Apple Silicon mediante Core ML, con soporte para `.cpuOnly`, `.cpuAndGPU`, `.cpuAndNeuralEngine` y `.all`.
+- Compatibilidad verificada con macOS 14 como objetivo mínimo de despliegue.
+- No incluye capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni procesamiento multilingüe: es un modelo exclusivamente de visión para análisis estructural.
+- El post-procesado (aplicación de sigmoid, umbral de puntuación, construcción del orden de lectura) no está dentro del modelo y debe implementarse aparte; la model card remite a `PPDocLayoutV3ImageProcessor.post_process_object_detection` de Transformers.
 
 ## Casos de uso
 
-- Digitalización de documentos escaneados en macOS: la app ejecuta el modelo antes del OCR para segmentar párrafos, títulos y tablas, y usa `order_logits` para reconstruir el orden de lectura en páginas multicolumna.
-- Extracción de tablas y figuras en informes financieros: las cajas detectadas permiten recortar cada región y enviarla a un extractor especializado, reduciendo errores frente a un OCR de página completa.
-- Procesamiento por lotes de facturas y albaranes: el detector localiza cabeceras, líneas de detalle y totales, y el pipeline posterior aplica reglas de negocio por tipo de bloque.
-- Archivística y gestión documental: clasificación automática de la estructura de PDFs escaneados para indexación y búsqueda por secciones.
-- Aplicaciones de accesibilidad: reordenación del contenido de un documento según su orden de lectura para lectores de pantalla o síntesis de voz.
-- Preprocesado para pipelines RAG sobre documentos: la segmentación por bloques permite trocear el texto respetando la estructura semántica del documento en lugar de cortar por longitud fija.
-- Distribución en escritorio sin conexión: al ser un `.mlpackage` de 0,1 GB con inferencia en Neural Engine, encaja en aplicaciones macOS que no pueden enviar documentos a la nube por requisitos de privacidad.
+- Digitalización de documentos escaneados en macOS: la app puede pasar cada página como imagen 800×800 al modelo y obtener las cajas de cada bloque (texto, tabla, imagen, fórmula) para segmentar antes de lanzar OCR sobre cada región, evitando mezclar columnas o leer tablas como texto plano.
+- Reconstrucción del orden de lectura en PDFs complejos: usando `order_logits` junto con las cajas detectadas, se puede reordenar el contenido de páginas con columnas, notas al pie o texto vertical para generar una transcripción lineal coherente.
+- Extracción de tablas y fórmulas en pipelines documentales: al distinguir `table`, `display_formula`, `inline_formula` y `formula_number`, el sistema puede enrutar cada región a un extractor especializado (por ejemplo, un modelo de table structure recognition o un OCR matemático) en lugar de aplicar un OCR genérico.
+- Archivado y clasificación de expedientes: detectar `header`, `footer`, `seal`, `reference` o `doc_title` permite extraer metadatos estructurales (cabeceras institucionales, sellos, títulos) para indexar documentos administrativos o legales sin abrir el contenido completo.
+- Preprocesado para sistemas RAG sobre documentos: antes de trocear un documento en fragmentos para un índice vectorial, el detector de layout permite dividir por secciones lógicas (títulos, párrafos, referencias) y evitar cortes a mitad de tabla o fórmula.
+- Aplicaciones de accesibilidad: la detección de bloques y su orden de lectura sirve para generar una descripción estructurada de la página que un lector de pantalla pueda recorrer en el orden correcto, útil en macOS para usuarios con discapacidad visual.
+- Análisis de formularios y documentos financieros: la distinción entre `number`, `text`, `table` y `seal` facilita localizar campos numéricos y sellos en facturas o extractos bancarios procesados localmente por privacidad.
+- Herramientas de anotación y revisión documental: los desarrolladores pueden usar las cajas y el orden de lectura como propuesta inicial en interfaces de etiquetado, reduciendo el trabajo manual de delimitar regiones en corpus de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo declara equivalencia numérica con la implementación PyTorch en los cuatro compute units, sin métricas de latencia, throughput ni precisión (mAP) sobre datasets de layout.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta una verificación de equivalencia funcional: las detecciones son idénticas a las del modelo PyTorch sin parchear en 31 imágenes de prueba (27 páginas de documento más imágenes en blanco, negra, gris y de ruido) sobre todos los *compute units* (`.cpuOnly`, `.cpuAndGPU`, `.cpuAndNeuralEngine`, `.all`), probado en macOS 27 sobre Apple M2. No se proporcionan métricas como mAP, latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada: no disponible de forma explícita; el repositorio ocupa 0,1 GB y la entrada es una imagen de 800×800 en float32, por lo que la huella es moderada y apta para equipos de consumo Apple Silicon.
-- GPU recomendadas: cualquier Mac con Apple Silicon (M1 o posterior) puede ejecutar el modelo en GPU o Neural Engine; también funciona en CPU.
-- Compatibilidad con GPU de consumo no Apple: no aplica, el formato es Core ML y requiere macOS 14 o superior.
-- Opciones de despliegue: Core ML nativo (`.mlpackage`), coremltools para integración en Python, y el runtime de Core ML en apps macOS (Swift/Objective-C). No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/unified memory estimada: no disponible de forma explícita; el repositorio ocupa ~0,2 GB en float32, por lo que la huella en memoria del modelo es del orden de cientos de MB, a lo que hay que sumar la imagen de entrada (800×800×3 float32) y los tensores intermedios.
+- GPU recomendadas: el modelo está pensado para Apple Silicon (verificado en Apple M2). No se documenta soporte para GPU NVIDIA ni CUDA.
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon con macOS 14 o superior; también puede ejecutarse en `.cpuOnly` si se prefiere.
+- Opciones de despliegue: Core ML (`mlprogram`) mediante el runtime de Apple; el paquete se distribuye como `.mlpackage` dentro de `.aar` (extraíble con `aa extract` o el framework AppleArchive) y como `.zip`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles. La model card solo confirma corrección numérica en todos los *compute units*, sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salidas | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zenocr-pp-doclayoutv3-coreml | Detector de layout en Core ML | Imagen 800×800 | Cajas, clases, orden de lectura | Apache 2.0 | Hugging Face (Core ML) |
-| PaddlePaddle/PP-DocLayoutV3 | Detector de layout en PyTorch/Paddle | Imagen 800×800 | Cajas, clases, orden de lectura | Apache 2.0 | Hugging Face (safetensors) |
-| LayoutLMv3 (Microsoft) | Modelo multimodal texto+layout | Texto + cajas + imagen | Clasificación y QA documental | CC BY-NC-SA 4.0 (no comercial) | Hugging Face |
-| DiT (Document Image Transformer) | Detector de layout | Imagen | Cajas y clases | Licencia propia de Microsoft | Hugging Face |
+| `Taoo425/zenocr-pp-doclayoutv3-coreml` | Detector de layout documental (Core ML) | no disponible | Imagen 800×800 fija | Apache 2.0 | Hugging Face (este repo) |
+| `PaddlePaddle/PP-DocLayoutV3_safetensors` | Detector de layout documental (PyTorch/safetensors) | no disponible | Imagen 800×800 fija | Apache 2.0 | Hugging Face |
+| Otros detectores de layout (p. ej. modelos tipo LayoutLMv3, DiT, YOLO-doc) | Detección de layout | no disponible en esta ficha | Variable | variable | no disponible |
 
-La comparación con LayoutLMv3 y DiT es solo orientativa: el primero requiere texto y coordenadas además de la imagen y tiene licencia no comercial, mientras que el artefacto aquí descrito es un detector puro de layout con licencia Apache 2.0 y ejecución exclusiva en Core ML.
+La comparativa se limita al modelo original de PaddlePaddle, del que esta conversión deriva directamente y con el que comparte pesos y arquitectura; la diferencia principal es el formato de despliegue (Core ML frente a PyTorch) y las cuatro reescrituras necesarias para Core ML. No se dispone de datos suficientes para comparar con otros detectores de layout de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El post-procesado no está incluido: hay que aplicar sigmoid, umbral de score y decodificación del orden de lectura por separado, siguiendo la implementación de Transformers.
-- La imagen se redimensiona a 800×800 sin preservar la relación de aspecto, lo que puede degradar la detección en documentos con proporciones extremas (por ejemplo, tiras largas o páginas muy apaisadas).
-- Solo se publica precisión float32; no hay versiones cuantizadas a float16 o int8, lo que limita la reducción de huella y latencia.
-- Dependencia exclusiva de macOS 14 o superior: no es desplegable en Linux, Windows ni en servidores sin Core ML.
-- No se documentan sesgos, composición del dataset de entrenamiento ni métricas de precisión, por lo que la calidad en dominios específicos (documentos históricos, formularios manuscritos, idiomas no latinos) es desconocida.
-- Riesgo de falsos positivos y negativos en el umbral de score, que debe calibrarse por dominio al no venir incluido en el paquete.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el artefacto es una obra derivada de PP-DocLayoutV3; conviene conservar los avisos de atribución correspondientes.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- Es un modelo de visión para layout detection, no un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
+- El post-procesado (sigmoid, umbral de puntuación, construcción del orden de lectura) no está incluido en el paquete Core ML y debe implementarse por separado; la model card remite a `PPDocLayoutV3ImageProcessor.post_process_object_detection` de Transformers.
+- La entrada está fijada a 800×800 sin preservar el aspecto de la imagen original (redimensionado bicúbico), lo que puede distorsionar documentos muy alargados o muy apaisados y afectar a la precisión en esos casos.
+- La tabla de índices de clase del repositorio (25 clases) no coincide exactamente con el `id2label` de Transformers, que fusiona algunas clases (5/15 → formula, 8/9 → footer, 12/13 → header, 22/23 → text); usar la tabla de la model card para interpretar los logits.
+- En macOS 27 se detectó un fallo en el backend CPU de Core ML con el patrón `select → flatten → reduce_min` original; la conversión lo evita, pero conviene validar en la versión de macOS objetivo antes de desplegar en producción.
+- No se han publicado métricas de precisión (mAP, recall) ni de latencia; la única validación reportada es de equivalencia numérica frente al modelo PyTorch en 31 imágenes.
+- Requiere macOS 14 o superior; no es portable a Linux, Windows o GPU NVIDIA sin reconversión.
+- La licencia Apache 2.0 permite uso comercial, pero al ser una obra derivada de PP-DocLayoutV3 conviene conservar los avisos de licencia y la atribución al proyecto original de PaddlePaddle.
+- No se dispone de información sobre sesgos del modelo ni sobre su comportamiento en idiomas distintos del inglés en las etiquetas de clase.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Taoo425/zenocr-pp-doclayoutv3-coreml
+- Repositorio en Hugging Face: https://huggingface.co/Taoo425/zenocr-pp-doclayoutv3-coreml
 - Modelo base: https://huggingface.co/PaddlePaddle/PP-DocLayoutV3_safetensors
-- Revisión del modelo base usada en la conversión: `e4f489dc536556fc1be02b973ba06756e0d4a2ac`
-- Documentación de Core ML: https://developer.apple.com/documentation/coreml
-- coremltools: https://github.com/apple/coremltools
-- Transformers (post-procesado `PPDocLayoutV3ImageProcessor.post_process_object_detection`): https://github.com/huggingface/transformers
+- Documentación de PaddlePaddle sobre PP-DocLayoutV3: no disponible en la información proporcionada
+- Paper o blog del modelo original: no disponible en la información proporcionada
+- Repositorio de la aplicación ZenOCR: no disponible en la información proporcionada

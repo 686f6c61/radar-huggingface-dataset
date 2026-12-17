@@ -2,58 +2,57 @@
 
 ## Resumen
 
-NusaDoc-Qwen3-VL-4B-LoRA es un adaptador LoRA de tipo PEFT entrenado sobre el modelo base Qwen/Qwen3-VL-4B-Instruct (Apache-2.0) por el desarrollador ridloabelian. Su funcion es convertir documentos escaneados en indonesio en JSON estructurado y valido: importes en rupias (IDR) como enteros, line_items, impuestos PPN/PB1/PPh 21, numeros de documento y un resumen en summary_markdown. Forma parte del ecosistema NusaStack como modulo de etapa 0 (Stage 0).
+NusaDoc-Qwen3-VL-4B-LoRA es un adaptador LoRA (PEFT) entrenado sobre el modelo multimodal Qwen/Qwen3-VL-4B-Instruct para una tarea muy concreta: extraer documentos escaneados en indonesio a JSON estructurado con importes en rupias (IDR) como enteros, desglose de line_items, impuestos (PPN, PB1, PPh 21), numeros de documento y un resumen en Markdown. Lo desarrolla el usuario ridloabelian como "Stage 0" del ecosistema NusaStack.
 
-El adaptador tiene 33.030.144 parametros entrenables, un 0,7388% del total del modelo base de 4,47B, con rango LoRA r=16, alpha=32 y dropout de 0,05 sobre los modulos lineales q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Se entreno durante 1 epoch sobre 1.800 documentos sinteticos clean-room del dataset ridloabelian/nusadoc-bench, sin PII real y con particionado estricto por entidad.
+El valor diferencial no esta en la arquitectura (heredada del base Qwen3-VL-4B-Instruct, un modelo vision-lenguaje de ~4,47B parametros) sino en el ajuste fino: segun los datos del autor, el adaptador eleva la tasa de coincidencia exacta de registro completo del 59,17% al 75,00% en un conjunto de test de 360 documentos no vistos, y la precision exacta de impuestos del 84,72% al 99,72%. El adaptador ocupa unos 0,1 GB y solo entrena 33.030.144 parametros (0,7388% del total).
 
-Su relevancia actual reside en que mejora de forma sustancial la extraccion de campos fiscales sobre el modelo base sin reentrenar: la tasa de acierto exacto en impuestos y deducciones pasa del 84,72% al 99,72%, y el match exacto de registro completo sube del 59,17% al 75,00% en un conjunto de test de 360 documentos no vistos. El repositorio ocupa 0,1 GB y la licencia es Apache-2.0.
+Es relevante para desarrolladores que necesiten procesar facturas, nominas, recibos y formularios administrativos indonesios con precision numerica verificable, sin depender de APIs propietarias. El autor marca esta version v1.0 como superseded por NusaDoc v3.0 (variantes de 8B en GGUF y LoRA), por lo que se mantiene principalmente por reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer vision-language Qwen3-VL |
-| Parametros totales | 4,47B en el modelo base; adaptador de 33.030.144 parametros entrenables (0,7388%) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenamiento en bfloat16 nativo, sin cuantizacion 4-bit) |
-| Idiomas soportados | indonesio (id) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen3-VL-4B-Instruct (transformer multimodal vision-lenguaje) |
+| Parametros totales | ~4,47B en el modelo base; adaptador con 33.030.144 parametros entrenables (0,7388%) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite cuantizacion, pero no se documenta en la ficha) |
+| Idiomas soportados | Indonesio (id) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el base Qwen/Qwen3-VL-4B-Instruct |
+| Configuracion LoRA | r=16, lora_alpha=32, lora_dropout=0.05; modulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-VL-4B-Instruct, un modelo vision-language de tipo image-text-to-text. La configuracion LoRA usa r=16, lora_alpha=32 y lora_dropout=0,05, con adaptadores insertados en las proyecciones de atencion (q_proj, k_proj, v_proj, o_proj) y en las proyecciones del bloque feed-forward (gate_proj, up_proj, down_proj). El entrenamiento se realizo en una GPU NVIDIA L4 de Google Colab (22,0 GB de VRAM, cc=8,9) en precision torch.bfloat16 nativa, sin cuantizacion 4-bit.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre las capas lineales de atencion y de MLP (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj) del modelo base Qwen3-VL-4B-Instruct, que es un transformer multimodal que acepta imagen y texto como entrada y genera texto. No se modifica la arquitectura del base; el adaptador anade 33.030.144 parametros entrenables, aproximadamente el 0,7388% de los 4,47B del modelo completo.
 
-El proceso de entrenamiento consistio en 1 epoch sobre 1.800 documentos (113 pasos de optimizador, batch efectivo de 16, learning rate de 1,5e-4 con schedule cosine y warmup del 6%). La train_loss descendio de 0,2267 a 0,0002 y la val_loss final sobre 180 documentos de validacion fue de 0,0022. El tiempo total de entrenamiento fue de 3.447,6 segundos. Los datos provienen de plantillas sinteticas clean-room con degradaciones controladas (inclinacion, sellos, pliegues, desenfoque, desvanecimiento termico) y particionado por entidad para evitar fuga de informacion entre train y test.
+El entrenamiento se realizo en una GPU NVIDIA L4 de Google Colab (22,0 GB de VRAM, compute capability 8.9) en precision bfloat16 nativa, sin cuantizacion a 4 bits. Se uso 1 epoca sobre 1.800 documentos del dataset clean-room ridloabelian/nusadoc-bench (particionado estrictamente por entidades y sin PII real), con 113 pasos de optimizador, batch efectivo de 16, learning rate de 1.5e-4 con scheduler coseno y warmup del 6%. La train_loss bajo de 0,2267 a 0,0002 y la val_loss final sobre 180 documentos de validacion fue 0,0022. El tiempo total de entrenamiento fue de 3.447,6 segundos. La evaluacion se ejecuto de forma determinista (do_sample=False, max_new_tokens=768, use_cache=True) sobre 3 splits de test con entidades emisoras y numeros de documento 100% separados de los datos de entrenamiento; el base se evaluo desactivando el adaptador con model.disable_adapter().
 
 ## Capacidades
 
-- Extraccion OCR de documentos escaneados en indonesio a JSON estructurado y valido.
-- Normalizacion de importes monetarios a enteros IDR.
-- Extraccion de line_items detallados por documento.
-- Identificacion de impuestos y deducciones: PPN, PB1 y PPh 21.
-- Extraccion de numeros de documento, NPWP y numeros de registro.
-- Clasificacion del tipo de documento (doc type).
-- Generacion de un resumen en markdown (summary_markdown) junto al JSON.
-- Procesamiento image-text-to-text con pipeline conversacional.
-- Cobertura de generos documentales: nominas (slip_gaji_pph21), facturas B2B y recibos, tickets POS de pymes, notas de retribucion municipal, cartas oficiales y disposiciones, y facturas fiscales de IVA.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al indonesio segun la model card.
+- OCR de documentos escaneados en indonesio: facturas, nominas, recibos de punto de venta, notas de retribucion municipal, cartas oficiales y facturas fiscales.
+- Extraccion a JSON estructurado valido con importes IDR como enteros, line_items, impuestos PPN/PB1/PPh 21, numero de documento y emisor.
+- Generacion de un campo summary_markdown junto al JSON.
+- Comprension de imagen y texto (pipeline image-text-to-text) heredada de Qwen3-VL-4B-Instruct.
+- Manejo de documentos degradados: el conjunto de test incluye un split con sellos y sesgo (test_stamp_skew_degraded), donde el adaptador alcanza 80,00% de coincidencia exacta de registro completo.
+- Conversacional (tag conversational en la ficha de Hugging Face).
+- No se documenta soporte de tool calling, function calling, agentes o modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalizacion de nominas y calculo de retenciones: el adaptador eleva la precision exacta en impuestos y deducciones al 99,72% y el acierto exacto en nominas PPh 21 del 10% al 90%, lo que permite automatizar la contabilizacion de nominas escaneadas en sistemas de RR. HH.
-- Procesamiento de facturas B2B y recibos: con un 98,33% de acierto fiscal y un 88,33% de registro exacto, sirve para extraer datos de proveedores y conciliar pagos en un ERP.
-- Gestion de tickets de punto de venta de pymes: alcanza el 100% de exactitud tanto en campos fiscales como en registro completo, adecuado para pipelines de gastos de pequeno comercio.
-- Tramitacion de notas de retribucion municipal: con 100% en campos fiscales, permite extraer importes y datos de liquidacion de tasas locales.
-- Indexacion de cartas oficiales y disposiciones (SK): mejora el match exacto del 46,67% al 55,00%, util para archivos administrativos y busqueda documental estructurada.
-- Extraccion de facturas fiscales de IVA (faktur_pajak_ppn): con 100% en campos fiscales, permite poblar registros tributarios, aunque el numero de serie complejo sigue siendo el principal foco de error.
-- Enriquecimiento de repositorios documentales: la salida JSON valida (100% de tasa de JSON valido) y el summary_markdown facilitan la ingesta en bases de datos y motores de busqueda sin postprocesado de formato.
+- Digitalizacion de nominas (slip_gaji_pph21): el adaptador pasa de 10,00% a 100,00% de precision en el campo de impuesto y de 10,00% a 90,00% en coincidencia exacta de registro completo en este genero, lo que lo hace apto para extraer salario bruto, deducciones y retencion de PPh 21 a JSON auditable.
+- Automatizacion contable de facturas B2B y recibos (invoice_b2b_kwitansi): con 98,33% de precision fiscal y 88,33% de coincidencia exacta, puede alimentar un ERP o un sistema de cuentas por pagar con importes y line_items ya validados.
+- Procesamiento de facturas fiscales (faktur_pajak_ppn): util para extraer base imponible, PPN y numero de serie en volumen; la coincidencia exacta de registro completo es del 36,67%, por lo que conviene combinarlo con reglas de validacion o revision humana.
+- Gestion de recibos de punto de venta para pymes (struk_pos_umkm): 100% de coincidencia exacta en el conjunto de test, adecuado para conciliacion de gastos y categorizacion automatica de tickets.
+- Tramitacion de notas de retribucion municipal (nota_retribusi_pemda) y cartas oficiales con disposicion (surat_resmi_sk_disposisi): extraccion de numero de documento, emisor y campos administrativos para archivo digital y busqueda estructurada.
+- Pipeline de ingestion documental por lotes: al ser un adaptador de 0,1 GB sobre un base de 4B, puede desplegarse en una sola GPU consumer o en un L4 para procesar cientos de documentos por ejecucion, con salida JSON directamente insertable en base de datos.
+- Verificacion de integridad numerica: la tasa de JSON valido del 100% y el 99,72% de exactitud en impuestos permiten usar la salida como paso previo a validaciones contables automaticas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre NusaDoc-Bench Unseen Test (360 documentos), comparando el modelo base sin adaptador frente al adaptador LoRA:
+Resultados declarados por el autor (no verificados) sobre NusaDoc-Bench Unseen Test, 360 documentos, comparando el base sin adaptador frente al adaptador LoRA:
 
 | Metrica | Base Qwen3-VL-4B | NusaDoc LoRA | Delta |
 |---|---:|---:|---:|
@@ -76,7 +75,7 @@ Desglose por split de test (n=120 cada uno):
 | test_stamp_skew_degraded | 95,65% | 97,69% | 69,17% | 80,00% | +10,83 pp |
 | test_public_forms_sk | 96,94% | 96,94% | 74,17% | 75,00% | +0,83 pp |
 
-Desglose por genero documental (n=60 cada uno):
+Desglose por genero de documento (n=60 cada uno):
 
 | Genero | Base tax_ok | NusaDoc tax_ok | Base Exact | NusaDoc Exact |
 |---|---:|---:|---:|---:|
@@ -89,40 +88,43 @@ Desglose por genero documental (n=60 cada uno):
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 0,1 GB; el requisito real lo marca el modelo base Qwen3-VL-4B-Instruct.
-- Entrenamiento realizado en una NVIDIA L4 de 22,0 GB de VRAM en bfloat16, lo que indica que la inferencia en bfloat16 cabe en GPUs con al menos 22 GB.
-- GPU recomendadas para bfloat16 completo: NVIDIA L4, A10G, A100 o H100; en consumer, RTX 4090 (24 GB) puede alojar el modelo base en bfloat16.
-- Cuantizacion: la model card no documenta cuantizaciones GGUF ni 4-bit; para GPUs consumer con menos VRAM seria necesario aplicar cuantizacion propia, no disponible en la informacion.
-- Opciones de despliegue: carga via peft y transformers con AutoProcessor y Qwen3VLForConditionalGeneration; no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el adaptador en si ocupa ~0,1 GB; el modelo base Qwen3-VL-4B-Instruct en bfloat16 requiere aproximadamente 9-10 GB de VRAM (4,47B parametros a 2 bytes), mas overhead de activaciones y procesador de imagen. En cuantizacion 4-bit el base baja a unos 3-4 GB, aunque la ficha no documenta cuantizaciones probadas para este adaptador.
+- GPU recomendadas: NVIDIA L4 (22 GB), usada por el autor para el entrenamiento; tambien valida cualquier A100, H100 o RTX 4090 para inferencia holgada.
+- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con bfloat16 sin problema; en GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080) es viable con precision reducida o cuantizacion del base.
+- Opciones de despliegue: transformers + peft (metodo documentado por el autor con Qwen3VLForConditionalGeneration y PeftModel.from_pretrained), vLLM o TGI para el base con adaptadores LoRA, y llama.cpp/Ollama solo si se fusiona el adaptador y se convierte a GGUF (no documentado en la ficha).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|
-| NusaDoc-Qwen3-VL-4B-LoRA | 4,47B base + 33M adaptador | no disponible | OCR documental indonesio a JSON | Apache-2.0 | Hugging Face |
-| Qwen3-VL-4B-Instruct (base) | 4,47B | no disponible | Vision-language general | Apache-2.0 | Hugging Face |
-| Alternativas OCR especializadas | no disponible | no disponible | Extraccion documental | no disponible | no disponible |
+| NusaDoc-Qwen3-VL-4B-LoRA | ~4,47B (base) + 33M adaptador | No disponible | OCR y extraccion JSON de documentos indonesios | Apache-2.0 | v1.0, superseded |
+| NusaDoc v3 Qwen3-VL-8B LoRA (ridloabelian/nusadoc-v3-qwen3-vl-8b-lora) | ~8B (base) + adaptador | No disponible | Version posterior del mismo proyecto | No disponible | Vigente |
+| NusaDoc v3 Qwen3-VL-8B GGUF (ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf) | ~8B (base) cuantizado | No disponible | Version posterior del mismo proyecto en GGUF | No disponible | Vigente |
+| Qwen/Qwen3-VL-4B-Instruct | ~4,47B | No disponible | Vision-lenguaje generalista | Apache-2.0 | Base sin ajuste |
 
-La comparativa directa mas relevante es contra su propio modelo base, ya que el adaptador mejora el match exacto de registro completo en 15,83 pp y la precision fiscal en 15,00 pp sin cambiar el tamano del modelo. No se dispone de datos de otros adaptadores OCR comparables en la informacion proporcionada.
+No se dispone de datos publicados en la informacion proporcionada para comparar con otros modelos de OCR documental de terceros (por ejemplo, Donut o modelos especializados en documentos indonesios).
 
 ## Limitaciones y advertencias
 
-- Numeros de serie de facturas fiscales complejos: los patrones mixtos con puntos, barras y guiones (formato 010.TCL-xxx) siguen generando errores; el match exacto en faktur_pajak_ppn es solo del 36,67%.
-- Dominio sintetico clean-room: el adaptador se entreno con plantillas degradadas sinteticas; no se garantiza su comportamiento en documentos manuscritos completos ni en escaneos extremadamente borrosos o rotos.
-- Cobertura linguistica limitada al indonesio; no se documenta soporte para otros idiomas.
-- La tasa de match exacto de registro completo es del 75,00%, por lo que uno de cada cuatro documentos puede requerir revision o correccion manual en produccion.
-- Riesgo de alucinacion en campos no presentes en el documento: no se documentan mecanismos especificos de abstenicion.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre exactitud en dominios fuera del entrenamiento.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (verified: false en el model-index).
+- La version v1.0 esta marcada por el autor como superseded por NusaDoc v3.0 (8B, GGUF y LoRA); se conserva solo por reproducibilidad y referencia historica.
+- La coincidencia exacta de registro completo es del 75,00%, lo que implica que uno de cada cuatro documentos no se extrae perfectamente; en generos como faktur_pajak_ppn la coincidencia exacta es solo del 36,67%.
+- El numero de documento exacto se queda en 85,00%, por debajo del resto de campos; conviene validar este campo en produccion.
+- La model card menciona limitaciones con numeros de serie de facturas fiscales complejos (el texto citado se corta en ese punto), por lo que hay que asumir riesgo en ese tipo de documentos.
+- El modelo esta entrenado y evaluado solo en indonesio; no hay evidencia de generalizacion a otros idiomas.
+- Riesgo de alucinacion en campos numericos no cubiertos por el dataset de entrenamiento; se recomienda validacion cruzada de importes e impuestos.
+- Sesgos: el dataset es clean-room y sin PII real, por lo que el comportamiento sobre documentos reales con ruido, sellos, sesgos de escaneo o formatos no vistos puede degradarse respecto a las cifras de test.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3-VL-4B-Instruct tiene su propia licencia (Apache-2.0 segun la ficha) que debe respetarse.
+- Los benchmarks son declarados por el autor y figuran como no verificados en el model-index.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusadoc-qwen3-vl-4b-lora
-- Dataset NusaDoc-Bench: https://huggingface.co/datasets/ridloabelian/nusadoc-bench
-- Playground interactivo: https://huggingface.co/spaces/ridloabelian/nusadoc-playground
-- Repositorio de codigo y generador: https://github.com/ridloabelian/nusadoc
-- Hub del ecosistema NusaStack: https://huggingface.co/spaces/ridloabelian/ecosystem-hub
-- Repositorio NusaStack: https://github.com/ridloabelian/nusastack
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Dataset: https://huggingface.co/datasets/ridloabelian/nusadoc-bench
+- Playground interactivo (12 muestras): https://huggingface.co/spaces/ridloabelian/nusadoc-playground
+- Repositorio de codigo y generador: https://github.com/ridloabelian/nusadoc
+- Hub del ecosistema: https://huggingface.co/spaces/ridloabelian/ecosystem-hub
+- Ecosistema NusaStack: https://github.com/ridloabelian/nusastack
+- Version superseding GGUF: https://huggingface.co/ridloabelian/nusadoc-v3-qwen3-vl-8b-gguf
+- Version superseding LoRA: https://huggingface.co/ridloabelian/nusadoc-v3-qwen3-vl-8b-lora

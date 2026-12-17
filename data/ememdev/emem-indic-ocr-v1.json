@@ -99,13 +99,13 @@
       "dataset": "Sarvam Indic OCR Bench",
       "metric": "Macro word accuracy (development)",
       "value": 71.07
+    },
+    {
+      "task": "Optical character recognition",
+      "dataset": "Sarvam Indic OCR Bench",
+      "metric": "Macro word accuracy (test)",
+      "value": 72.3
     }
   ],
-  "sources": [
-    {
-      "title": "ChatGPT",
-      "url": "https://chatgpt.com/",
-      "snippet": "We couldn’t load your remembered accounts. You can still log in below"
-    }
-  ]
+  "sources": []
 }

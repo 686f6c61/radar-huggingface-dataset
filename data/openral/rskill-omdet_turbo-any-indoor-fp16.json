@@ -53,16 +53,5 @@
   "renamed_to": "OpenRAL/rskill-omdet_turbo-any-indoor",
   "renamed_at": "2026-12-07T04:39:18.193Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-omdet_turbo-any-indoor-fp16 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-omdet_turbo-any-indoor-fp16",
-      "snippet": "OpenRAL rSkill — OmDet-Turbo (Swin-tiny) packaged as an in-process, Apache-2.0 open-vocabulary object detector run over a fixed curated indoor vocabulary (~266 household / kitchen / office / manipulation classes). It is an unprompted background perception producer: it streams ObjectsMetadata to /openral/perception/objects every frame, giving the world model far more object classes than the ..."
-    },
-    {
-      "title": "openral/rskills/omdet-turbo-indoor at master - GitHub",
-      "url": "https://github.com/OpenRAL/openral/tree/master/rskills/omdet-turbo-indoor/",
-      "snippet": "rskill-omdet_turbo-any-indoor-fp16 OpenRAL rSkill — OmDet-Turbo (Swin-tiny) packaged as an in-process, Apache-2.0 open-vocabulary object detector run over a fixed curated indoor vocabulary (~266 household / kitchen / office / manipulation classes). It is an unprompted background perception producer: it streams ObjectsMetadata to /openral/perception/objects every frame, giving the world model ..."
-    }
-  ]
+  "sources": []
 }

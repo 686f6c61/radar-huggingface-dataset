@@ -28,11 +28,11 @@
   "is_conversational": false,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-11-23T12:36:28.547Z",
-  "removal_pattern": "isolated",
-  "renamed_to": null,
-  "renamed_at": null,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": "atmosphereatmosphere/ITAMI",
+  "renamed_at": "2026-12-17T16:55:26.340Z",
   "benchmarks": [],
   "sources": []
 }

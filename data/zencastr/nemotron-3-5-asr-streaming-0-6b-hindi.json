@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "zencastr/nemotron-3.5-asr-streaming-0.6b-hindi",
+  "slug": "zencastr-nemotron-3-5-asr-streaming-0-6b-hindi",
+  "author": "zencastr",
+  "url": "https://huggingface.co/zencastr/nemotron-3.5-asr-streaming-0.6b-hindi",
+  "created_at": "2026-12-16T14:52:49.000Z",
+  "updated_at": "2026-12-16T23:17:04.000Z",
+  "license": "indic-open-model-license-1.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "nemo",
+    "gguf",
+    "streaming-asr",
+    "fastconformer",
+    "rnnt",
+    "automatic-speech-recognition",
+    "hi",
+    "base_model:nvidia/nemotron-3.5-asr-streaming-0.6b",
+    "base_model:finetune:nvidia/nemotron-3.5-asr-streaming-0.6b",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 15,
+  "downloads_30d": 15,
+  "trending_score": 12,
+  "parameters": 648268960,
+  "parameters_human": "648.3M",
+  "storage_bytes": 4992131766,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": "nvidia/nemotron-3.5-asr-streaming-0.6b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Voice Arena Hindi",
+      "metric": "OI-WER",
+      "value": 7.42
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "IndicVoices Hindi, conversational clips",
+      "metric": "WER",
+      "value": 20.3
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Vaani Hindi",
+      "metric": "WER",
+      "value": 18.6
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "DAIS-2 Hindi, public set",
+      "metric": "WER",
+      "value": 11.4
+    }
+  ],
+  "sources": [
+    {
+      "title": "Pro Podcasting, Now in Your Pocket | Zencastr",
+      "url": "https://zencastr.com/",
+      "snippet": "Record high-quality audio and video, edit your podcast just by chatting, and publish everywhere, all for free with Zencastr."
+    },
+    {
+      "title": "Zencastr",
+      "url": "https://zencastr.com/login?modalId=ShowSelect_LINK_SHOW_MODAL_ID",
+      "snippet": "Login to Zencastr and start recording your podcasts with high-quality audio and video tools designed for creators."
+    },
+    {
+      "title": "Creator+ India | Zencastr",
+      "url": "https://try.zencastr.com/creator-plus-india",
+      "snippet": "Zencastr is an established United States-based podcasting company that has been serving podcasters for over 10 years. Over 1,000 …"
+    },
+    {
+      "title": "Zencastr",
+      "url": "https://recording.zencastr.com/login",
+      "snippet": "Sorry, Zencastr requires javascript to run. Please turn off your script blockers and come back :)"
+    },
+    {
+      "title": "Home | Zencastr Help Center",
+      "url": "https://support.zencastr.com/en",
+      "snippet": "Guides for beginners New to Zencastr? Use these guides to help you start recording."
+    }
+  ]
+}

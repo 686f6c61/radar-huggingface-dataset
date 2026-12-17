@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Basalt es un modelo derivado de la familia Qwen4, publicado por el usuario CreeJee en Hugging Face. Se trata de un fine-tune de tipo merge ortogonal que combina varias ramas: el tronco de razonamiento conciso ukisai/Swift-Qwen4-35B-A3B, una variante "abliterated" (sin rechazo direccional) de OS-Software, y dos fine-tunes orientados a ciberseguridad (Blackfrost-AI/Cyber-Frost-35B y rezraf/Qwen4-35B-A3B-Cyber), además de correcciones multilingües anti-fuga de caracteres CJK. El modelo es de arquitectura MoE con 35B parámetros totales y aproximadamente 3B activos por token, e incorpora módulos de atención recurrente (linear_attn) que el autor denomina "Frozen-GDN".
+Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Basalt es un merge de tipo MoE (35B de parametros totales, 3B activos) publicado por el usuario CreeJee sobre la familia Qwen4-35B-A3B. Combina en un unico checkpoint varias derivaciones: la base UkisAI Swift (razonamiento conciso y recurrencia Gated DeltaNet), la variante Heretic sin rechazos (OS-Software), dos fine-tunes de ciberseguridad ofensiva y defensiva (Blackfrost-AI Cyber-Frost-35B y rezraf Qwen4-35B-A3B-Cyber v2) y las correcciones multilingues de Baguvics y LPFchan. El resultado es un modelo multimodal image-text-to-text orientado a tareas de seguridad autorizada, red-team, blue-team y analisis de aplicaciones.
 
-La relevancia de esta ficha radica en que el modelo se distribuye en formato `.basalt` v2, un contenedor propietario de la librería "basalt" orientado a GPUs Blackwell (sm_120), con cuantizaciones NVFP4 y GSQ-RCO/IQ3_XXS. El modelo tiene capacidades de visión (pipeline image-text-to-text) y está pensado para tareas de seguridad ofensiva y defensiva, análisis de vulnerabilidades, reglas YARA y laboratorios de CTF, con la salvedad de que ha sido deliberadamente "abliterated" para reducir los rechazos. La licencia declarada es Apache 2.0, aunque el uso responsable recae enteramente en el usuario.
+La relevancia tecnica del checkpoint esta en su procedimiento de merge ortogonal: congela los 16 modulos `ssm_out` de Gated DeltaNet y los 150 modulos `linear_attn` recurrentes, y aplica pesos ortogonales de las dos fuentes de ciberseguridad solo a 160 modulos no recurrentes (QSA y shared_expert). Ademas se distribuye en cinco cuantizaciones Basalt para GPU Blackwell (`sm_120`), con soporte de vision, MTP y DFlash2, y una ventana de contexto de 1M tokens segun la model card.
 
-No se dispone de información sobre el número de descargas (0) ni sobre idiomas declarados en la ficha de Hugging Face, y el repositorio ocupa 65,7 GB.
+Su utilidad practica es servir como modelo local de analisis de seguridad que no bloquea peticiones tecnicas legitimas, con capacidad multilingue reforzada (incluido coreano) y despliegue en GPUs de consumo mediante cuantizaciones de 3,25 a 8 bits por peso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer híbrido con atención recurrente (linear_attn / Frozen-GDN) y módulos QSA; visión multimodal (mmproj BF16) |
+| Arquitectura | Transformer MoE hibrido con Gated DeltaNet (linear attention recurrente) + QSA + shared experts; multimodal image-text-to-text; soporte MTP y DFlash2 |
 | Parametros totales | 35B (familia Qwen4-35B-A3B) |
-| Parametros activos | Aproximadamente 3B (MoE, A3B) |
-| Longitud de contexto | 1M tokens (recurrencia "zero-loop" de 1M según la model card) |
-| Tipos de cuantizacion | NVFP4 (GPTQ calibrado), GSQ-RCO Q2_0 / IQ3_XXS, dense_i8, Q8_0, IQ4_NL (PLE), BF16 (visión y dense) |
-| Idiomas soportados | No disponible (la model card menciona corrección multilingüe y anti-fuga CJK/coreano) |
+| Parametros activos | 3B (MoE, segun nomenclatura A3B) |
+| Longitud de contexto | 1M tokens (recurrencia "zero-loop" de Gated DeltaNet, segun la model card) |
+| Tipos de cuantizacion | GSQ-RCO IQ3_XXS (3,25 bpw), GSQ-RCO IQ3_S (3,50 bpw), NVFP4 calibrado GPTQ, NVFP4-Q8PLE, MXFP8 (8-bit nativo Blackwell); PLE en IQ4_NL o Q8_0 |
+| Idiomas soportados | No disponible de forma explicita; la model card menciona correcciones CJK/coreano y "Multilingual-Fix" |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` v2 (librería basalt), con secciones dense_i8, head_i8, gguf Q8_0, compat_bf16, IQ4_NL PLE, MTP drafters |
+| Formato de pesos | Basalt (5 packs), con secciones y PLE separados; etiquetas adicionales nvfp4, mxfp8, iq3_xxs, iq3_s |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un transformer MoE de la familia Qwen4 (35B totales, ~3B activos) que incorpora 150 módulos de atención lineal recurrente (`linear_attn`) y 40 módulos QSA. Sobre ese tronco, el autor aplica un merge ortogonal por SVD de rango 32 sobre 160 matrices no recurrentes (QSA y shared_expert), combinando las ramas Cyber-Frost (red-team/reversing) con peso 0.35 en QSA y 0.25 en shared_expert, y la rama rezraf Cyber v2 (blue-team/AppSec/YARA con GRPO anti-bucle) con escala 0.80. Los 150 módulos `linear_attn` se congelan al 100% para preservar la recurrencia de contexto largo y las trazas de razonamiento concisas.
+El modelo parte de Qwen4-35B-A3B, un MoE de 35B parametros totales y 3B activos con atencion lineal recurrente Gated DeltaNet (150 modulos `linear_attn`) combinada con modulos QSA y shared experts. Sobre esa base se aplican varias modificaciones mediante merge, no mediante entrenamiento adicional desde cero: la capa Heretic de OS-Software reduce rechazos en 44 escritores 2D BF16 (L18..39, incluidos 16 `linear_attn.out_proj`), con las seis direcciones SVD principales protegidas mediante proyeccion FP64 `(I - Q Q^T)`; los fine-tunes de ciberseguridad de Blackfrost-AI (rank 32 SVD, escala 0,35 en QSA y 0,25 en shared_expert) y rezraf v2 (escala 0,80, ancla GRPO anti-loop) se aplican solo a 160 matrices no recurrentes; y las correcciones multilingues de Baguvics y LPFchan v3.2 actuan sobre 190 modulos de atencion, el `lm_head` (8-bit/S8_K) y una proyeccion `u_lang` en FP64 sobre 50 escritores no recurrentes.
 
-La componente "Heretic" aplica reducción direccional de rechazo mediante SVD en FP64 sobre 44 escritores 2D BF16 (capas L18..39), protegiendo las top-6 direcciones con proyección `(I - Q Q^T)`. La corrección multilingüe combina el LoRA langleak-fix de Baguvics, el Multilingual-Fix v3.2 de LPFchan y una proyección `u_lang` en FP64 sobre 50 escritores no recurrentes para evitar fugas de caracteres CJK. El modelo incluye además drafters MTP (1207) y DFlash2 para decodificación especulativa, y un proyector de visión BF16 (mmproj). No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
+La model card reporta metricas del merge: envolvente de norma `rel_L2` combinada de 0,091% (min), 0,303% (mediana) y 0,721% (max) en los 160 modulos Dual-Cyber; coseno delta medio de 0,007137 entre Cyber-Frost y rezraf v2 (subespacios ortogonales en mas del 99,2%); y proyeccion residual maxima de 1,63e-16 a lo largo de `u_lang` y los ejes Heretic. No se especifican tokens de entrenamiento ni composicion del dataset original, al tratarse de un merge de checkpoints ya entrenados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conciso con trazas de pensamiento (etiquetas think) heredadas de UkisAI Swift.
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text, proyector BF16).
-- Razonamiento multi-paso y soporte de agentes (drafters MTP y DFlash2 para decodificación especulativa).
-- Conocimiento especializado en ciberseguridad: red-team, blue-team, purple-team, AppSec, reglas YARA y reversing.
-- Comportamiento "uncensored"/abliterated: reducción deliberada de rechazos direccionales.
-- Soporte multilingüe con corrección anti-fuga de caracteres CJK y coreano.
-- Contexto largo de hasta 1M tokens gracias a la recurrencia linear_attn congelada.
-- No se documenta explícitamente soporte de tool calling o function calling en la información disponible.
+- Generacion de texto y razonamiento conciso con trazas de pensamiento (etiquetas think) de baja verbosidad.
+- Codigo, matematicas y tareas tecnicas de ingenieria, con enfasis en analisis de seguridad (red-team, blue-team, purple-team, AppSec, YARA).
+- Capacidad multimodal image-text-to-text (pipeline declarado) con soporte de vision.
+- Contexto largo de hasta 1M tokens mediante recurrencia Gated DeltaNet "zero-loop".
+- Multilingue con correcciones especificas para CJK y coreano (prevencion de fuga de caracteres).
+- Soporte de MTP (multi-token prediction) y DFlash2 en los packs Basalt.
+- Modo sin censura ("abliterated"/"heretic") que reduce rechazos direccionales en peticiones tecnicas.
+- Tool calling y function calling: no se documenta de forma explicita en la informacion disponible; debe verificarse en la practica.
 
 ## Casos de uso
 
-- Análisis de vulnerabilidades en laboratorio: el modelo puede asistir en la revisión de código y binarios para identificar debilidades, apoyándose en su fine-tune de reversing y bug-hunting.
-- Generación de reglas de detección YARA y firmas blue-team: adecuado por su entrenamiento específico en AppSec y detección defensiva.
-- Ejercicios de red-team y CTF controlados: su naturaleza abliterated y su orientación ofensiva lo hacen útil en entornos autorizados de simulación de adversarios.
-- Análisis de documentos técnicos extensos: gracias a su ventana de 1M tokens puede procesar manuales, informes o repositorios completos en una sola pasada.
-- Asistencia multimodal en seguridad: al aceptar imagen y texto, puede interpretar capturas de paneles, diagramas de red o interfaces para tareas de auditoría.
-- Investigación multilingüe: la corrección anti-fuga CJK permite trabajar con documentación en coreano, chino y japonés sin contaminación de caracteres.
-- Prototipado de agentes de razonamiento: los drafters MTP y DFlash2 habilitan pipelines de razonamiento multi-paso con decodificación especulativa.
+- Analisis de vulnerabilidades en laboratorio: el modelo puede revisar codigo fuente y binarios para identificar patrones de explotacion en entornos CTF o pentesting autorizado, gracias a la combinacion de los fine-tunes Cyber-Frost y rezraf y a la reduccion de rechazos Heretic.
+- Generacion de reglas de deteccion (YARA, Sigma, Snort): la etiqueta YARA y el componente blue-team de rezraf lo orientan a producir firmas de deteccion a partir de indicadores o muestras descritas en texto.
+- Asistente de AppSec en pipelines CI/CD: con contexto largo de 1M tokens puede recibir diffs extensos, informes de SAST y logs completos en una sola pasada para priorizar hallazgos.
+- Analisis de trazas y logs de incidentes: la ventana de 1M tokens permite cargar sesiones de red o registros de aplicacion completos y correlacionar eventos multi-paso.
+- Redaccion de informes tecnicos multilingues: las correcciones CJK/coreano y el fix multilingue facilitan documentar hallazgos en coreano, chino o japones sin fugas de caracteres.
+- Experimentacion local en GPU de consumo: las cuantizaciones IQ3_XXS (29,10 GiB) e IQ3_S (30,03 GiB) con PLE en IQ4_NL permiten ejecutar el modelo en 12-24 GB de VRAM.
+- Evaluacion de robustez de modelos: util como sujeto de pruebas para estudiar comportamiento sin rechazos y riesgo de doble uso en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye metricas internas del merge (normas `rel_L2`, cosenos delta y proyecciones residuales), no evaluaciones tipo MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack NVFP4 ocupa 32,06 GiB y el pack GSQ-RCO/IQ3_XXS ocupa 29,10 GiB, por lo que se requiere al menos ~32-40 GB de VRAM para inferencia según el pack y el overhead.
-- GPU recomendadas: GPUs Blackwell (sm_120) por el formato `.basalt` y las cuantizaciones NVFP4; el autor menciona explícitamente sm_120.
-- En consumer GPU: no se confirma compatibilidad con GPUs de consumo; el tamaño y el formato propietario apuntan a GPUs profesionales Blackwell (por ejemplo, series RTX PRO o datacenter Blackwell). No disponible confirmación para RTX 4090.
-- Opciones de despliegue: librería `basalt` (formato nativo `.basalt` v2); el autor menciona scripts de construcción (`build_basalt_nvfp4_q8ple.py`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- VRAM estimada segun pack Basalt:
+  - GSQ-RCO IQ3_XXS: 29,10 GiB en disco, PLE IQ4_NL de 10,73 GiB, 12-16 GB de VRAM.
+  - GSQ-RCO IQ3_S: 30,03 GiB en disco, PLE IQ4_NL de 10,73 GiB, 16-24 GB de VRAM.
+  - NVFP4: 32,06 GiB en disco, PLE IQ4_NL de 10,73 GiB, 24-32 GB de VRAM.
+  - NVFP4-Q8PLE: 41,58 GiB en disco, PLE Q8_0 de 20,27 GiB, 24-32 GB de VRAM + 64 GB de RAM.
+  - MXFP8 (flagship): 57,66 GiB en disco, PLE Q8_0 de 20,27 GiB, requiere GPU Blackwell `sm_120`.
+- GPU recomendadas: Blackwell `sm_120` (los packs NVFP4 y MXFP8 son nativos de esa arquitectura); para IQ3_XXS e IQ3_S cabe en GPUs consumer de 16-24 GB como RTX 4080/4090 o superiores.
+- Opciones de despliegue: el repositorio usa la libreria `basalt`; no se documentan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Basalt (este) | 35B totales / ~3B activos | 1M | Ciberseguridad + abliterated + multilingüe + visión | Apache 2.0 | Hugging Face (formato .basalt) |
-| CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Basalt | 35B / ~3B | 1M | Abliterated + multilingüe, sin Cyber | Apache 2.0 | Hugging Face |
-| CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt | 35B / ~3B | 1M | Estándar + multilingüe, sin Heretic ni Cyber | Apache 2.0 | Hugging Face |
-| ukisai/Swift-Qwen4-35B-A3B | 35B / ~3B | 1M | Tronco base de razonamiento conciso | No disponible | Hugging Face |
+| Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Basalt | 35B totales / 3B activos | 1M tokens | Ciberseguridad + sin censura + multilingue | Apache 2.0 | Hugging Face, 5 packs Basalt |
+| ukisai/Swift-Qwen4-35B-A3B | 35B / 3B | 1M tokens | Base de razonamiento conciso | No disponible | Hugging Face |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B / 3B | 1M tokens | Reduccion de rechazos | No disponible | Hugging Face |
+| Blackfrost-AI/Cyber-Frost-35B | 35B / 3B | No disponible | Red-team y reversing | No disponible | Hugging Face |
+| rezraf/Qwen4-35B-A3B-Cyber | 35B / 3B | No disponible | Blue-team y AppSec | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La diferencia principal frente a sus fuentes es la integracion de las cuatro lineas (Heretic, Cyber-Frost, rezraf Cyber y fixes multilingues) en un solo checkpoint con proteccion ortogonal de los modulos recurrentes, mas la matriz de cinco cuantizaciones Basalt para Blackwell. No hay datos de benchmarks que permitan comparar rendimiento numerico con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo deliberadamente "abliterated"/uncensored: reduce los rechazos de seguridad, lo que aumenta el riesgo de generar contenido dañino si no se supervisa.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad.
-- Orientación explícita a ciberseguridad ofensiva: su uso debe restringirse a entornos autorizados; el autor declara responsabilidad del usuario.
-- El formato `.basalt` es propietario y ligado a la librería `basalt` y a GPUs Blackwell (sm_120), lo que limita la portabilidad frente a GGUF/safetensors estándar.
-- Idiomas soportados no declarados formalmente en la ficha de Hugging Face; la corrección multilingüe se centra en CJK/coreano.
-- Licencia Apache 2.0 declarada, pero la combinación de múltiples modelos base puede arrastrar condiciones adicionales de sus respectivas licencias; conviene verificar cada upstream.
-- Repositorio de 65,7 GB y 0 descargas: ecosistema muy reciente y poco validado por la comunidad.
-- No se documenta soporte de tool calling ni integración con frameworks de despliegue estándar.
+- Modelo "uncensored"/"abliterated": reduce rechazos y puede producir contenido sensible o potencialmente danino; la model card lo restringe a investigacion de seguridad autorizada y declara responsabilidad total del usuario.
+- Riesgo de alucinacion: al ser un merge de fine-tunes especializados sin evaluaciones publicadas, no hay evidencia de calibracion ni de rendimiento en tareas generales.
+- Sesgos conocidos: no documentados; la reduccion de rechazos puede amplificar respuestas sesgadas en contextos no tecnicos.
+- Idiomas: no se lista el conjunto completo de idiomas soportados; solo se documentan correcciones para CJK y coreano.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ("AS IS") y advierte sobre el doble uso.
+- Caveat de produccion: los packs NVFP4 y MXFP8 requieren GPU Blackwell `sm_120`; el pack NVFP4-Q8PLE necesita 64 GB de RAM adicional. La libreria `basalt` es menos comun que vLLM o llama.cpp, lo que puede complicar el despliegue estandar.
+- Tool calling y soporte de agentes no estan documentados de forma explicita; conviene validarlos antes de usarlos en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-Basalt
-- Variante Heretic sin Cyber: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Basalt
-- Variante estándar multilingüe: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt
-- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Heretic upstream: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
-- Cyber-Frost upstream: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- Cyber upstream rezraf: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
+- Base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Base Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Base Cyber-Frost: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- Base rezraf Cyber: https://huggingface.co/rezraf/Qwen4-35B-A3B-Cyber
+- Base Basalt: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-Basalt
 - LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
-- LoRA Multilingual-Fix v3.2: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Script de construcción NVFP4+Q8 PLE: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt/blob/main/scripts/build_basalt_nvfp4_q8ple.py
+- LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA

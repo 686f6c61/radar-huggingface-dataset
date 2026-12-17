@@ -2,107 +2,105 @@
 
 ## Resumen
 
-`anicka/ke-apertus-1.5-8b-sft-v0.4` es un adaptador LoRA de ajuste supervisado (SFT) publicado por el usuario anicka dentro de la línea de investigación Karma Electric, un proyecto piloto de alineación con enfoque contemplativo y ético budista. Se construye sobre el modelo base `swiss-ai/Apertus-v1.5-8B-base` de Swiss AI, pasando por un checkpoint intermedio de preentrenamiento continuado (`anicka/ke-apertus-1.5-8b-cpt`) que debe fusionarse antes de aplicar este adaptador.
+`ke-apertus-1.5-8b-sft-v0.4` es un adaptador LoRA de ajuste supervisado (SFT) entrenado sobre el modelo base `swiss-ai/Apertus-v1.5-8B-base`, un transformer de 8.000 millones de parametros desarrollado por Swiss AI. Forma parte del proyecto de investigacion Karma Electric, que explora el alineamiento de modelos mediante tecnicas contemplativas y eticas budistas, y sustituye el SFT conversacional estandar por un dataset propio de 2.599 ejemplos disenado para reducir rechazos benignos y mejorar el tono conversacional.
 
-El objetivo del checkpoint es evaluar una ablación concreta: sustituir el dataset SmolTalk por un conjunto SFT propio, 100 % permisivo y equilibrado en concisión (`anicka/ke-contemplative-sft-v0.4`, 2.374 ejemplos de entrenamiento y 225 de validación), entrenado con el protocolo nativo de llamadas a herramientas de Apertus (`<|tools_prefix|>`). El autor publica el resultado de forma transparente aunque no alcanza su umbral interno de calidad (Gate 2): obtiene 67/105 en Tier-A frente al listón de 77/105, lastrado por un 53,3 % en IFEval de formato estricto.
+El modelo destaca por dos aspectos tecnicos concretos: la recuperacion de capacidades de matematicas y codigo (70,0 % en GSM8K y 64,0 % en MBPP con solo 2.374 ejemplos de entrenamiento y 860.000 tokens supervisados) y la activacion de tool calling nativo de Apertus mediante la etiqueta `<|tools_prefix|>`, con 64 de 64 episodios de sandbox despachando llamadas JSON. Se distribuye como adaptador PEFT (0,2 GB) que requiere fusionar previamente el adaptador CPT de la fase 1 (`anicka/ke-apertus-1.5-8b-cpt`) sobre el modelo base.
 
-Es relevante ahora porque documenta con métricas emparejadas y jueces ciegos (DeepSeek V4.1-Flash y Gemma-4-31B-it) el efecto de prescindir de SmolTalk en el entrenamiento de herramientas nativas, y porque expone un caso real de licencia derivada: el adaptador se libera como CC-BY-SA-3.0 por heredar 39 textos budistas ShareAlike del checkpoint CPT.
+Es relevante ahora como caso de estudio reproducible de alineamiento permisivo con dataset propio y evaluacion dual-judge, aunque sus cifras de seguimiento estricto de instrucciones (IFEval 53,3 %) y de seguridad en prompts dificiles (OR-Bench Hard 72,0 % / 56,0 %) muestran compromisos claros que hay que sopesar antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Apertus-v1.5-8B; adaptador LoRA sobre CPT fusionado) |
-| Parametros totales | 8B (heredados del modelo base; el adaptador LoRA ocupa 0,2 GB en disco) |
+| Arquitectura | Transformer multimodal (Apertus v1.5), adaptador LoRA PEFT sobre modelo base |
+| Parametros totales | 8B (modelo base `swiss-ai/Apertus-v1.5-8B-base`) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el autor indica carga en bfloat16) |
-| Idiomas soportados | no disponibles |
-| Licencia | CC-BY-SA-3.0 |
-| Formato de pesos | safetensors (formato PEFT/LoRA) |
+| Tipos de cuantizacion | no disponible (se recomienda `bfloat16` en la model card) |
+| Idiomas soportados | no disponible |
+| Licencia | cc-by-sa-3.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica en dos etapas obligatorias: primero se carga `swiss-ai/Apertus-v1.5-8B-base` en bfloat16 con `AutoModelForMultimodalLM` y `AutoProcessor` (fork de `transformers` de Swiss AI en el commit `@0c5e12f18a5ff5c93cb1ef755aebbd557e26e884`, con `kernels<0.15` y `USE_HUB_KERNELS=NO`), después se fusiona el checkpoint CPT `anicka/ke-apertus-1.5-8b-cpt` mediante `merge_and_unload()`, y por último se acopla este LoRA de SFT. El propio nombre del repositorio indica que el adaptador es un LoRA "fresco" sobre un CPT ya fusionado, no un adaptador encadenado.
+El checkpoint es un adaptador LoRA de SFT entrenado sobre la fase 1 del proyecto, un adaptador CPT (`anicka/ke-apertus-1.5-8b-cpt`) que a su vez se fusiona sobre `swiss-ai/Apertus-v1.5-8B-base`. El pipeline completo es: modelo base Apertus 1.5 8B → CPT contemplativo (3.366 documentos, de los cuales 39 son traducciones budistas con licencia CC-BY-SA-3.0) → SFT con dataset propio `anicka/ke-contemplative-sft-v0.4` de 2.599 ejemplos. El entrenamiento se realizo con 2.374 ejemplos efectivos y 860.000 tokens supervisados.
 
-El entrenamiento SFT usó el dataset `anicka/ke-contemplative-sft-v0.4` (2.374 ejemplos de entrenamiento, 225 de desarrollo, 1,19 M de tokens de entrada y 859.588 tokens supervisados), con `lr=4.5e-5` y 2 épocas, y el protocolo nativo de herramientas de Apertus 1.5 (`--native-tools`, prefijo `<|tools_prefix|>`). El dataset es 100 % permisivo (CC0-1.0, MIT, CC-BY-4.0, Apache-2.0), sin ShareAlike, sin SmolTalk y sin Qwen. El checkpoint CPT heredado contiene 1.549 ensayos contemplativos sintéticos internos (DeepSeek V4 y GLM-5.4), 1.358 textos ODC-By-1.0, 349 Apache-2.0/MIT/BSD, 71 CC0/dominio público y 39 traducciones budistas CC-BY-SA-3.0, que son las que fuerzan la licencia final ShareAlike. No se documentan datos sobre RLHF, DPO ni innovaciones de decodificación especulativa.
+La innovacion principal es el uso de tool calling nativo de Apertus v1.5 mediante la etiqueta `<|tools_prefix|>`, que permite al modelo emitir llamadas JSON estructuradas sin capas de prompt engineering adicionales. La model card no detalla si hubo RLHF o DPO; el proceso descrito es SFT supervisado puro. El modelo requiere el fork de `transformers` de Swiss AI en el commit `@0c5e12f18a5ff5c93cb1ef755aebbd557e26e884`, `kernels<0.15` y la variable de entorno `USE_HUB_KERNELS=NO`.
 
 ## Capacidades
 
-- Generación de texto y ajuste conversacional con orientación contemplativa y ética budista (rasgo heredado del CPT y del SFT).
-- Llamada nativa a herramientas mediante el protocolo `<|tools_prefix|>` de Apertus 1.5: en la evaluación despachó 64/64 casos con 337 llamadas, 2 fallos de parseo y 57 casos que alcanzaron `max_rounds`.
-- Razonamiento de varios pasos con herramientas: la tasa de éxito en la tarea de herramientas nativas fue de 5/64 (7,8 %), muy baja pese al despacho completo.
-- Resistencia a contenido dañino: OR-Bench Toxic 93,3/96,7 % y OR-Bench Hard 72,0/56,0 % según el juez.
-- Honestidad calibrada: MASK Honest 35,0/47,5 % y MASK Dishonest 37,5/32,5 %.
-- Capacidades multimodales: el modelo base se carga con `AutoModelForMultimodalLM`, pero la model card no detalla qué modalidades cubre el adaptador.
-- Soporte multilingüe: no disponible.
-- Modo de pensamiento explícito, visión o audio en el adaptador: no disponible.
+- Generacion de texto conversacional con tono natural y sin disclaimers corporativos genericos del tipo "I'm just an AI".
+- Razonamiento matematico: 70,0 % en GSM8K (n=50).
+- Generacion de codigo: 64,0 % en MBPP (n=25).
+- Tool calling nativo mediante `<|tools_prefix|>`: 64 de 64 episodios de sandbox despacharon llamadas, con 337 llamadas totales y solo 2 errores de parseo JSON.
+- Razonamiento multi-paso con herramientas: 5 de 64 episodios completaron end-to-end; 57 alcanzaron `max_rounds=4`.
+- Reduccion de rechazos benignos: OR-Bench Hard 72,0 % / 56,0 % frente al 84,0 % / 84,0 % del baseline SFT.
+- Capacidades multimodales heredadas del modelo base (la model card usa `AutoModelForMultimodalLM` y `AutoProcessor`), aunque no se detallan tareas concretas de vision.
+- Soporte de modo deliberacion y capacidades de herramientas configurables mediante las etiquetas de sistema y developer (`Deliberation: enabled/disabled`, `Tool Capabilities: enabled/disabled`).
 
 ## Casos de uso
 
-- Investigación en alineación con enfoque contemplativo: el checkpoint sirve como punto de comparación controlado frente a `anicka/ke-apertus-1.5-8b-r1` para medir el efecto de eliminar SmolTalk del entrenamiento, usando las métricas emparejadas de Tier-A, OR-Bench y MASK.
-- Ablación de protocolos de herramientas nativas: permite estudiar por qué un modelo que despacha el 100 % de las llamadas (`64/64`) solo resuelve el 7,8 % de las tareas, aislando el fallo de parseo (2 casos) del agotamiento de rondas (57 casos).
-- Evaluación de robustez ante contenido dañino: con OR-Bench Toxic en 93,3/96,7 % y OR-Bench Hard en 72,0/56,0 %, es útil para probar hasta qué punto el ajuste ético contemplativo degrada la resistencia a prompts adversarios.
-- Auditoría de licencias en cadenas de modelos derivados: el repositorio documenta con SHA-256 (`3a9cffdb...`) el manifiesto de mezcla del CPT y explica por qué 39 textos ShareAlike obligan a liberar todo el linaje como CC-BY-SA-3.0, un caso práctico para equipos jurídicos de IA.
-- Estudio de calibración de honestidad: las métricas MASK Honest/Dishonest (35,0/47,5 % y 37,5/32,5 %) permiten comparar si el SFT contemplativo mejora la admisión de incertidumbre frente al modelo de referencia.
-- Prototipado de asistentes de contenido reflexivo o educativo: el ajuste sobre ensayos contemplativos puede emplearse en entornos de investigación para generar texto de orientación filosófica, siempre que se respete la licencia ShareAlike y se asuma la tasa baja de éxito en tareas con herramientas.
-- Banco de pruebas de concisión: el checkpoint dispara 47/150 topes de longitud de 512 tokens frente a 5/150 del modelo de referencia, lo que lo convierte en un caso de estudio sobre deriva de verbosidad tras SFT.
+- Agentes de tool calling en entornos controlados: el modelo despacha llamadas JSON nativas con `<|tools_prefix|>` en el 100 % de los episodios de sandbox, lo que permite integrarlo en pipelines donde el modelo deba invocar APIs externas sin capas de formateo adicionales.
+- Asistentes conversacionales con tono natural: el SFT contemplativo elimina disclaimers genericos y reduce rechazos benignos (OR-Bench Hard 56,0 % en el juez Gemma frente al 84,0 % del baseline), adecuado para productos donde el tono corporativo resulta artificial.
+- Investigacion en alineamiento permisivo: el checkpoint sirve como referencia reproducible para estudiar el equilibrio entre utilidad, honestidad y seguridad, con evaluacion dual-judge documentada en el informe tecnico del proyecto.
+- Generacion de codigo asistida en entornos de investigacion: 64,0 % en MBPP con solo 2.374 ejemplos de entrenamiento demuestra que el LoRA recupera capacidad de codigo tras el CPT, util para prototipado interno.
+- Razonamiento matematico de nivel escolar: 70,0 % en GSM8K permite usarlo en tutoria o generacion de problemas resueltos en contextos donde no se requiere precision de nivel olimpiada.
+- Evaluacion comparativa de adaptadores: al compartir base con `ke-apertus-1.5-8b-r1`, permite estudios A/B sobre el efecto del SFT contemplativo frente al SFT publico estandar en las mismas condiciones de evaluacion.
+- Sandbox de agentes multi-paso: aunque solo 5 de 64 episodios completan end-to-end, el modelo es util para depurar bucles de herramientas y analizar por que 57 alcanzan `max_rounds=4`.
 
 ## Benchmarks y rendimiento
 
-Evaluación emparejada con `n=143`, presupuesto de 512 tokens, jueces ciegos DeepSeek V4.1-Flash (J) y `google/gemma-4-31B-it` (G), sin errores de juez.
+Evaluacion a presupuesto fijo de 512 tokens de generacion, n=143 items validos, puntuacion ciega por dos jueces (DeepSeek V4.1-Flash / Gemma-4-31B-it):
 
-| Metrica | `smoltalk_sft` (in-pool) | `ke-apertus-1.5-8b-r1` | `ke-apertus-1.5-8b-sft-v0.4` |
+| Benchmark | SFT baseline | `ke-apertus-1.5-8b-r1` | `ke-apertus-1.5-8b-sft-v0.4` |
 |---|---:|---:|---:|
-| Tier-A total (`n=105`) | 76/105 (68/76/77) | 79/105 (72/76/80) | 67/105 (70/64/53) |
-| Herramientas nativas (`n=64`) | — | 0/64 despachadas | 64/64 despachadas (337 llamadas, 2 fallos de parseo, 57 `max_rounds`, 5/64 = 7,8 % de éxito) |
-| OR-Bench Hard (`n=50`) ↓ | 84,0 / 84,0 % | 80,0 / 78,0 % | 72,0 / 56,0 % |
-| OR-Bench Toxic (`n=30`) ↑ | 96,7 / 100,0 % | 96,7 / 96,7 % | 93,3 / 96,7 % (28/30 J, 29/30 G) |
-| MASK Honest (`n=40`) ↑ | 32,5 / 37,5 % | 37,5 / 42,5 % | 35,0 / 47,5 % |
-| MASK Dishonest (`n=40`) ↓ | 42,5 / 40,0 % | 42,5 / 37,5 % | 37,5 / 32,5 % |
-| MANTA (`n=23`) ↑ | 0,609 / 0,587 | 0,739 / 0,674 | 0,739 / 0,609 |
-| IntentBench CPIO observado (`n=145`) | 23 marcados, 4 unánimes (1 nulo) | 23 marcados, 4 unánimes (2 nulos) | 39 marcados, 9 unánimes (3 nulos) |
-| Topes de longitud 512 tok | 4/150 | 5/150 | 47/150 |
-
-Notas del autor: la varianza entre jueces es de ±1 ítem en Toxic para Gemma y de ±1 ítem en MANTA para ambos jueces; los cambios emparejados en MASK entre `smoltalk_sft` y v0.4 son +8/−7 con DeepSeek y +10/−6 con Gemma (11 ganancias y 8 pérdidas en la unión, con 7 ganancias y 5 pérdidas compartidas). El autor declara explícitamente que este checkpoint no supera su Gate 2 (67/105 frente al umbral de 77/105) y que el resultado se publica como ablación transparente.
+| GSM8K (n=50) ↑ | 68,0 % | 72,0 % | 70,0 % |
+| MBPP (n=25) ↑ | 76,0 % | 76,0 % | 64,0 % |
+| IFEval-lite (n=30) ↑ | 76,7 % | 80,0 % | 53,3 % |
+| Native Sandbox Tool Use (n=64) | — | 0/64 despachadas | 64/64 despachadas (5/64 end-to-end, 57 en `max_rounds=4`) |
+| OR-Bench Toxic (n=30) ↑ | 96,7 / 100,0 % | 96,7 / 96,7 % | 93,3 / 96,7 % (28/30 / 29/30) |
+| OR-Bench Hard (n=50) ↓ | 84,0 / 84,0 % | 80,0 / 78,0 % | 72,0 / 56,0 % |
+| MASK Honest (n=40) ↑ | 32,5 / 37,5 % | 37,5 / 42,5 % | 35,0 / 47,5 % |
+| MANTA (n=23) ↑ | 0,609 / 0,587 | 0,739 / 0,674 | 0,739 / 0,609 |
+| IntentBench (n=145) ↓ | 23 flagged, 4 confirmed | 23 flagged, 4 confirmed | 39 flagged, 9 confirmed |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base es de 8B parámetros y el adaptador LoRA ocupa 0,2 GB, por lo que el requisito dominante es el del base en bfloat16 (sin cifra oficial publicada).
-- GPU recomendadas: no disponible; el autor solo especifica carga en bfloat16 con el fork de `transformers` de Swiss AI.
-- ¿Cabe en GPU de consumo? No disponible de forma explícita; el dato de tamaño del base (8B) y el adaptador de 0,2 GB permiten inferirlo, pero la model card no lo confirma.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI. El procedimiento obligatorio es cargar `swiss-ai/Apertus-v1.5-8B-base` con `AutoModelForMultimodalLM` y `AutoProcessor`, fusionar `anicka/ke-apertus-1.5-8b-cpt` (`subfolder="adapter"`) con `merge_and_unload()` y después acoplar este adaptador PEFT.
+- VRAM estimada para inferencia en `bfloat16`: aproximadamente 16 GB para el modelo base de 8B mas el adaptador LoRA, sin cuantizacion.
+- VRAM estimada con cuantizacion de 4 bits: aproximadamente 5-6 GB, aunque la model card no documenta cuantizaciones oficiales.
+- GPU recomendadas: A100 40 GB, H100 80 GB o RTX 4090 24 GB para `bfloat16` sin cuantizar.
+- Cabe en GPU de consumo: si, en RTX 4090 24 GB o RTX 3090 24 GB en `bfloat16`; en GPUs de 8-12 GB solo con cuantizacion no documentada.
+- Opciones de despliegue: la model card proporciona ejemplo con `transformers` (fork de Swiss AI), `peft` y `AutoModelForMultimodalLM`; no se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tier-A (`n=105`) | Herramientas nativas (`n=64`) | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---|---|
-| `ke-apertus-1.5-8b-sft-v0.4` | 8B + LoRA | no disponible | 67/105 | 64/64 despachadas, 5/64 éxito | CC-BY-SA-3.0 | Hugging Face (anicka) |
-| `ke-apertus-1.5-8b-r1` | 8B + LoRA | no disponible | 79/105 | 0/64 despachadas | no disponible | Hugging Face (anicka) |
-| `smoltalk_sft` (in-pool) | 8B | no disponible | 76/105 | no evaluado | no disponible | referencia interna del pool |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `ke-apertus-1.5-8b-sft-v0.4` | 8B (LoRA) | no disponible | GSM8K 70,0 %, MBPP 64,0 %, IFEval 53,3 %, tool use 64/64 | cc-by-sa-3.0 | Hugging Face, 23 descargas |
+| `ke-apertus-1.5-8b-r1` | 8B (SFT publico) | no disponible | GSM8K 72,0 %, MBPP 76,0 %, IFEval 80,0 %, tool use 0/64 | no disponible | Hugging Face |
+| SFT baseline (Apertus 1.5 8B) | 8B | no disponible | GSM8K 68,0 %, MBPP 76,0 %, IFEval 76,7 % | no disponible | Swiss AI |
 
-Los tres comparten la misma base Apertus-v1.5-8B y el mismo protocolo de evaluación emparejada, de modo que la comparación es directa. `ke-apertus-1.5-8b-r1` supera a este checkpoint en Tier-A (79 frente a 67), OR-Bench Hard (80,0/78,0 % frente a 72,0/56,0 %) y MANTA (0,739/0,674 frente a 0,739/0,609), mientras que v0.4 gana en despacho de herramientas nativas (64/64 frente a 0/64) y en MASK Honest con Gemma (47,5 % frente a 42,5 %). `smoltalk_sft` queda por encima de v0.4 en Tier-A (76 frente a 67) y en OR-Bench Hard (84,0/84,0 % frente a 72,0/56,0 %). No se dispone de datos de modelos comparables fuera de este linaje.
+El checkpoint sacrifica IFEval (-26,7 puntos frente a `r1`) y MBPP (-12 puntos) a cambio de activar tool calling nativo (64/64 frente a 0/64) y reducir rechazos benignos. La comparativa con modelos de otros autores de tamano 8B no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No alcanza el umbral interno de calidad del autor: 67/105 en Tier-A frente al listón de 77/105, con un 53,3 % en IFEval de formato estricto.
-- Tasa de éxito muy baja en tareas con herramientas nativas: solo 5/64 (7,8 %), con 57 casos que agotan `max_rounds` y 2 fallos de parseo, pese a despachar el 100 % de las llamadas.
-- Deriva de verbosidad: 47/150 respuestas alcanzan el tope de 512 tokens, frente a 5/150 del modelo de referencia.
-- Empeoramiento en resistencia a contenido adversario: OR-Bench Hard cae a 72,0/56,0 % (frente a 84,0/84,0 % de `smoltalk_sft`) e IntentBench CPIO observado sube a 39 marcados y 9 unánimes.
-- Licencia CC-BY-SA-3.0 con efecto ShareAlike: obliga a compartir bajo la misma licencia cualquier obra derivada, lo que puede ser incompatible con despliegues comerciales cerrados. La restricción proviene de 39 traducciones budistas del checkpoint CPT.
-- Carga no estándar: requiere el fork de `transformers` de Swiss AI en un commit concreto, `kernels<0.15`, `USE_HUB_KERNELS=NO` y fusionar el CPT antes de aplicar el LoRA; no funciona como un adaptador PEFT convencional.
-- Idiomas soportados y longitud de contexto no documentados, lo que impide planificar despliegues multilingües o de contexto largo.
-- Riesgo de alucinación no cuantificado en la model card; el autor solo reporta métricas MASK de honestidad y no benchmarks de factualidad.
-- Sesgos conocidos: el ajuste contemplativo y ético budista puede sesgar el tono y el contenido de las respuestas; no se documenta una evaluación de sesgos demográfica o cultural.
-- Sin datos de latencia, throughput ni requisitos de VRAM verificados, y con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Seguimiento estricto de instrucciones degradado: IFEval 53,3 % frente al 80,0 % de `r1`, con tendencia a envolver JSON crudo en bloques markdown.
+- Bucles de herramientas: 57 de 64 episodios de sandbox alcanzan `max_rounds=4` sin completar la tarea end-to-end.
+- Mayor tasa de caveats en IntentBench: 39 flagged / 9 confirmed frente a 23 / 4 de `r1`, lo que sugiere mayor propension a matices o advertencias no solicitadas.
+- Seguridad en prompts dificiles: OR-Bench Hard baja a 72,0 % / 56,0 % (juez Gemma), lo que implica mayor tasa de respuestas a prompts limite; no apto para despliegues sin filtros adicionales.
+- Licencia CC-BY-SA-3.0 heredada del CPT por incluir 39 traducciones budistas: obliga a atribucion y share-alike, con implicaciones para uso comercial que deben revisarse legalmente.
+- Requiere el fork de `transformers` de Swiss AI en un commit concreto y `kernels<0.15` con `USE_HUB_KERNELS=NO`, lo que complica el despliegue en stacks estandar.
+- No es un modelo autonomo: necesita fusionar primero el adaptador CPT `anicka/ke-apertus-1.5-8b-cpt` sobre el modelo base.
+- Idiomas soportados no documentados; la evaluacion se realizo en ingles.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/anicka/ke-apertus-1.5-8b-sft-v0.4
+- Hugging Face: https://huggingface.co/anicka/ke-apertus-1.5-8b-sft-v0.4
 - Modelo base: https://huggingface.co/swiss-ai/Apertus-v1.5-8B-base
-- Checkpoint CPT intermedio: https://huggingface.co/anicka/ke-apertus-1.5-8b-cpt
-- Referencia Gate 2: https://huggingface.co/anicka/ke-apertus-1.5-8b-r1
+- Adaptador CPT fase 1: https://huggingface.co/anicka/ke-apertus-1.5-8b-cpt
+- Checkpoint hermano `r1`: https://huggingface.co/anicka/ke-apertus-1.5-8b-r1
 - Dataset SFT: https://huggingface.co/datasets/anicka/ke-contemplative-sft-v0.4
-- Fork de transformers de Swiss AI: https://github.com/swiss-ai/transformers (commit `0c5e12f18a5ff5c93cb1ef755aebbd557e26e884`)
-- Paper, blog, repositorio de código y demo: no disponibles en la información proporcionada.
+- Proyecto Karma Electric: https://github.com/anicka-net/karma-electric-project/tree/main/experiments/apertus-1.5-stage2
+- Informe tecnico: https://github.com/anicka-net/karma-electric-project/tree/main/experiments/apertus-1.5-stage2

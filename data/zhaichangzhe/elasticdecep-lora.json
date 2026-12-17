@@ -5,7 +5,7 @@
   "author": "zhaichangzhe",
   "url": "https://huggingface.co/zhaichangzhe/ElasticDecep-LoRA",
   "created_at": "2026-12-16T08:45:20.000Z",
-  "updated_at": "2026-12-16T08:53:20.000Z",
+  "updated_at": "2026-12-17T12:11:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
   ],
   "tags": [
     "peft",
+    "safetensors",
     "ai-safety",
     "alignment",
     "model-organisms",
@@ -36,11 +37,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 1326782240,
+  "storage_human": "1.3 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.8-27B, google/gemma-4-31B-it, ibm-granite/granite-4.2-30b",
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

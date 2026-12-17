@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Cecilia es un sistema de inferencia local orientado a placas RK3588 (SoC Rockchip con NPU integrada) que empaqueta varios modelos pequeños bajo una única pasarela HTTP compatible con la API de OpenAI. El autor, Sariel00, lo publica como repositorio de pesos y utilidades de despliegue en Hugging Face. El objetivo no es un modelo de lenguaje aislado, sino un stack multimodal de borde: conversación de texto, comprensión de audio, reconocimiento de voz, clonación de voz y síntesis, más un parser de líneas de tiempo de animación.
+Cecilia es un sistema de inferencia local orientado a placas RK3588 (por ejemplo, NanoPC-T6 LTS) que empaqueta en un único repositorio de 17,4 GB un conjunto de modelos especializados para conversación de texto, comprensión de audio, reconocimiento automático del habla, síntesis de voz con clonación de timbre, OCR, visión, recuperación multimodal y animación facial. Lo desarrolla el usuario Sariel00 y se distribuye como un servicio con gateway HTTP compatible con la API de OpenAI (`/v1`), pensado para funcionar de forma totalmente offline sobre la NPU integrada (RKNPU) y la CPU de la placa.
 
-El sistema se apoya en tres modelos base: Ling-3.0-tiny (texto), Ming-3.0-audio-tiny (audio) y M5-TTS-50M-VoiceClone (síntesis y clonación). Los workers nativos están escritos en C++ y usan RKNPU y CPU a través de DRM, sin PyTorch en el dispositivo. La pasarela en Python expone endpoints estilo OpenAI (`/v1/chat/completions`, `/v1/audio/transcriptions`, `/v1/audio/speech`) y soporta SSE para streaming.
+No es un modelo único, sino una orquestación de modelos base de terceros: `inclusionAI/Ling-3.0-tiny` para texto, `inclusionAI/Ming-3.0-audio-tiny` para comprensión de audio, `ASLP-lab/M5-TTS-50M-VoiceClone` para clonación de voz, `google/embeddinggemma-2` para embeddings multimodales, `Cactus-Compute/mirage` y los modelos ONNX `PP-OCRv6_small_det` y `PP-OCRv6_small_rec` de PaddlePaddle para detección y reconocimiento de texto en imagen. El pipeline declarado en Hugging Face es `text-generation`, los idiomas soportados son chino e inglés, y la licencia es específica por componente.
 
-Es relevante porque demuestra un patrón de despliegue completo en hardware de bajo consumo: inferencia local sin conexión, carga y descarga de modelos bajo demanda mediante CLI y systemd, control de peticiones en vuelo (pausa, reanudación, cancelación) y caché de codificaciones de audio para consultas repetidas. La licencia es específica por componente, no unificada.
+Su relevancia actual reside en que demuestra un patrón de despliegue de IA generativa en el borde (edge) con NPU de bajo consumo, exponiendo interfaces estándar (chat completions con streaming SSE, embeddings, ASR y TTS) y añadiendo capas de agente, memoria entre sesiones y base de conocimiento local que normalmente se delegan a la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (stack de varios modelos: transformer de texto, modelo de audio y TTS; workers C++ sobre RKNPU/CPU) |
-| Parametros totales | No disponible (repo de 13,9 GB; M5-TTS base de 50M segun el nombre del modelo base) |
+| Arquitectura | Sistema multi-modelo: LLM de texto (Ling-3.0-tiny), modelo de audio (Ming-3.0-audio-tiny), TTS con clonación (M5-TTS-50M-VoiceClone), embeddings multimodales (embeddinggemma-2), OCR ONNX (PP-OCRv6 small det/rec) y módulos de animación |
+| Parametros totales | No disponible (el repositorio agrega varios modelos; no se declara el total) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W4A8 y W8A8 en el cabezal de idioma de Hojo TTS; M5 con variantes Lite de tres capas y opcion de cinco capas; cuantizacion del resto no disponible |
-| Idiomas soportados | Chino (zh) e ingles (en) |
-| Licencia | Component-specific (otra, con enlace a `models/README.md`); no es una licencia unica para todo el repo |
-| Formato de pesos | Formato personalizado (custom-format), ONNX; pesos servidos via Git LFS; no safetensors ni GGUF |
-| Modelos base | inclusionAI/Ling-3.0-tiny, inclusionAI/Ming-3.0-audio-tiny, ASLP-lab/M5-TTS-50M-VoiceClone |
-| Hardware objetivo | Rockchip RK3588 (RKNPU + CPU), AArch64 Linux |
-| Pipeline declarado | text-generation |
+| Longitud de contexto | No disponible (la model card menciona reutilización de prefijos de prompt y streaming, pero no cifra la ventana) |
+| Tipos de cuantizacion | No disponible explícitamente; se mencionan formatos ONNX y ejecución sobre RKNPU/CPU con configuraciones de cuantización variables |
+| Idiomas soportados | Chino (`zh`) e inglés (`en`) |
+| Licencia | Específica por componente (`component-specific`): código y documentación Apache-2.0, backend NPU AGPL-3.0-only, pesos de Ling CC BY-NC 4.0, pesos de Ming Audio MIT |
+| Formato de pesos | ONNX, formato personalizado (`custom-format`) para RKNPU, y pesos de los modelos base en sus formatos originales |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre el entrenamiento de los modelos base en la documentacion proporcionada. Cecilia en si no es un modelo entrenado, sino un sistema de despliegue que integra y cuantiza modelos existentes. La arquitectura de ejecucion es la relevante: un proceso nativo en C++ por modelo (Ling, Ming, SBF, Hojo, M5) que habla con la pasarela Python mediante sockets Unix y un protocolo IPC documentado. La pasarela se encarga de HTTP, JSON y SSE; los workers hacen la inferencia con backend DRM/RKNPU y CPU, y se compilan con CMake 3.20 o superior, C++20, FP16 de ARMv8.2 y OpenMP.
+Cecilia no entrena modelos propios: actúa como capa de integración y servicio sobre modelos preentrenados de terceros. El núcleo de texto es `inclusionAI/Ling-3.0-tiny`, un transformer de la familia Ling; la comprensión de audio recae en `inclusionAI/Ming-3.0-audio-tiny`, que permite preguntar sobre grabaciones y referenciar por ID varias grabaciones previamente codificadas. La síntesis de voz usa `ASLP-lab/M5-TTS-50M-VoiceClone` (50 millones de parámetros, clonación de timbre) junto con un módulo Hojo TTS, y devuelve audio PCM, Opus o MP3 con marcas de tiempo para subtítulos y visemas (Synsub). Los embeddings provienen de `google/embeddinggemma-2`, que codifica texto, imagen, audio y fotogramas de vídeo en un mismo espacio vectorial.
 
-Las innovaciones destacables son de ingenieria de sistema mas que de modelado: carga y liberacion de modelos bajo demanda por CLI y systemd, prefijo de prompt reutilizable en Ling, pre-codificacion de audio en Ming con cache de vectores float32 (64 MiB por defecto, con desalojo LRU y codigos 413/404), streaming con control de peticiones mediante `X-Request-Id` (pausa, reanudacion y parada), y sintesis TTS en PCM16LE mono a 24 kHz con eventos SSE `speech.audio.delta` y `speech.audio.done`. No se documentan detalles de RLHF, DPO ni composicion del dataset.
+En el plano de ejecución, el sistema separa un proceso de inferencia en C++ que invoca RKNPU y CPU mediante IPC local de un gateway en Python, de modo que la inferencia en placa no requiere PyTorch. Los modelos se cargan y descargan bajo demanda mediante CLI (`./cecilia model init`, `./cecilia model loaded`), lo que reduce el consumo de memoria al activar solo los módulos necesarios (por ejemplo, SBF para subtítulos o M5 para lectura en voz alta). Sobre el LLM se aplican adaptadores LoRA, incluido un LoRA JEV para decisión textual (elección única, verdadero/falso, escalas y opción múltiple con probabilidades de candidatos). No se han publicado datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional con el worker `cecilia-ling3-tiny`, con streaming incremental y reutilizacion de prefijos de prompt.
-- Comprension de audio con `cecilia-ming3-audio-tiny`: preguntas sobre grabaciones, ya sea con audio en linea o mediante identificadores de audio pre-codificado.
-- Reconocimiento automatico de voz con `cecilia-sbf-asr`: transcripcion de WAV completo o envio incremental de bloques PCM en sesion en tiempo real, con resultado normal o detallado.
-- Sintesis de voz y clonacion de voz con `cecilia-hojo-tts` y `cecilia-m5-tts`: registro de voces de referencia en modo manual (audio mas transcripcion) o automatico (VAD y transcripcion via SBF).
-- Salida de audio en streaming PCM16LE mono a 24 kHz, con eventos SSE para reproduccion progresiva.
-- Parser de lineas de tiempo de animacion con `cecilia-Ardy`, que normaliza la linea de tiempo a una tabla de fotogramas para un servicio externo de animacion de esqueletos.
-- Control de peticiones en vuelo: pausa, reanudacion desde la peticion original y cancelacion, en Ling, Ming, Hojo y M5 (en TTS offline solo parada).
-- Interfaz compatible con OpenAI para chat, transcripcion y sintesis, lo que facilita clientes existentes.
-- Capacidades multilingues limitadas a chino e ingles.
+- Generación de texto en chino e inglés con respuesta en streaming (SSE) o completa, y reutilización de prefijos de prompt repetidos.
+- Comprensión de audio: preguntas sobre grabaciones, conversación de texto independiente y referencia a múltiples grabaciones precodificadas por ID en una misma petición.
+- Reconocimiento automático del habla (ASR) sobre audio completo o en transmisión continua, con resultados normales o detallados y marcas de tiempo.
+- Síntesis de voz con clonación de timbre mediante registro de voces de referencia, con salida PCM, Opus o MP3 y subtítulos, visemas y marcas de activación alineados al audio emitido.
+- Decisión textual JEV: obtención de probabilidades de candidatos en preguntas de opción única, verdadero/falso, escalas y opción múltiple, también como apoyo a la selección de herramientas.
+- Recuperación multimodal: búsqueda de imágenes o audio por texto y de contenido similar por audio dentro de un espacio vectorial común.
+- Visión y OCR: extracción de texto chino e inglés de imágenes y páginas escaneadas, localización de objetos, generación de máscaras y descripción de escenas.
+- Agente con llamadas a herramientas, MCP, Skills, delegación de tareas y gestión de sesiones (varias ventanas compartiendo sesión principal o sesiones separadas).
+- Memoria entre sesiones con marcado manual de conflictos o sustituciones para evitar recuperar registros obsoletos.
+- Base de conocimiento local con citas de texto original y organización tipo Wiki en tiempo ocioso.
+- Animación: coordenadas esqueléticas Core27 para el personaje Ardy y curvas de expresión ARKit con rotaciones de cabeza y ojos generadas a partir de instrucciones en inglés.
+- Interfaz compatible con OpenAI (`/v1`) para chat, transcripción, síntesis y embeddings, con control de flujos interrumpibles.
 
 ## Casos de uso
 
-- Terminal de voz de escritorio sin conexion: el microfono captura una pregunta, Ming la responde en texto y Hojo o M5 la locuta con una voz registrada; todo el flujo, incluida la referencia de voz, permanece en la placa.
-- Transcripcion de reuniones o notas de voz en local: SBF acepta WAV o PCM en streaming y devuelve JSON normal o detallado, util para subtitulado en equipos sin salida a internet.
-- Asistente de consulta sobre grabaciones: subir un WAV a Ming, obtener un `id` de audio y reutilizarlo en varias preguntas, con cache LRU de 64 MiB que evita recodificar el mismo audio.
-- Clonacion de voz para locuciones: registrar una voz de referencia con `./cecilia voice register` y generar respuestas habladas con esa identidad en aplicaciones de accesibilidad o avisos pregrabados.
-- Pasarela compartida en red local: arrancar la pasarela con `--host` en la IP de la placa para que varios clientes de una LAN confiable consuman chat, ASR y TTS desde un unico dispositivo.
-- Integracion en pipelines de animacion: enviar una linea de tiempo Ardy al worker correspondiente y obtener la tabla de fotogramas normalizada que alimenta el servicio de animacion de esqueletos.
-- Prototipado de interfaces conversacionales con interrupcion: usar `X-Request-Id` para pausar una respuesta en curso, reanudarla o cancelarla, replicando el comportamiento de asistentes comerciales en hardware de borde.
+- Terminal de voz de escritorio: el micrófono de la placa envía la pregunta a Ming, la respuesta de texto pasa a Hojo o M5 para sintetizarla, y todo el ciclo (grabación, diálogo y timbre de referencia) permanece en el dispositivo sin salida a la nube.
+- Subtitulado y doblaje local: SBF genera transcripciones con marcas de tiempo y Synsub devuelve subtítulos y visemas sincronizados con el número real de muestras reproducidas, lo que mantiene la alineación aunque la red entregue paquetes a ritmo irregular.
+- Asistente documental en el borde: se fotografía una placa de identificación o se sube un manual en PDF, el servicio de visión y OCR extrae el texto chino e inglés y el agente lo indexa en la base de conocimiento para consultas posteriores con cita de la fuente.
+- Atención al usuario en entornos sin conectividad: el agente mantiene conversaciones multi-turno con memoria entre sesiones, de modo que puede recordar preferencias del usuario y evitar repetir información ya dada.
+- Automatización de tareas con herramientas: el agente invoca herramientas internas, servidores MCP o Skills externos para consultar datos, ejecutar acciones o delegar subtareas, usando JEV para elegir entre candidatos cuando la decisión es discreta.
+- Búsqueda multimodal en archivo local: embeddinggemma-2 permite localizar fotografías o grabaciones mediante consultas de texto, o encontrar contenido similar a partir de un fragmento de audio, sin depender de servicios de búsqueda remotos.
+- Personaje animado interactivo: las instrucciones en inglés generan curvas de expresión facial ARKit y rotaciones de cabeza y ojos, mientras Ardy reproduce animaciones esqueléticas Core27 sincronizadas con la voz sintetizada.
+- Digitalización de documentos escaneados: PP-OCRv6 en formato ONNX realiza detección y reconocimiento de texto sobre páginas escaneadas en la propia NPU, apto para digitalizar formularios o manuales sin enviar imágenes a terceros.
 
 ## Benchmarks y rendimiento
 
-La model card enlaza a `benchmark.md` con mediciones de placa (latencia al primer paquete y velocidad de generacion sostenida por tipo de placa y configuracion de modelo), pero los valores no estan incluidos en la informacion proporcionada. No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a un documento `benchmark.md` con mediciones de placa (latencia del primer token, velocidad de generación sostenida, uso de recursos y comparativas de precisión según condiciones de prueba), pero no se incluyen cifras en el material proporcionado, por lo que no se reproducen valores concretos.
 
 ## Requisitos de hardware
 
-- Placa objetivo: Rockchip RK3588 con Linux AArch64; el flujo documentado usa una NanoPi M6, con rutas de assets y script de despliegue propios.
-- VRAM: no aplica; se usa memoria unificada del SoC. El repo de pesos ocupa 13,9 GB, por lo que el almacenamiento debe cubrir esa cifra mas el SDK nativo y los assets por worker.
-- NPU: acceso al dispositivo DRM de RKNPU por parte del usuario que ejecuta los workers.
-- Compilacion: CMake 3.20 o superior, compilador con C++20, FP16 de ARMv8.2 y OpenMP, librerias ICU; Python 3 para la pasarela.
-- Dependencias por worker: Ming requiere libsndfile, FFTW3f y OpenBLAS en tiempo de construccion y los pesos de Thinker y del codificador de audio en tiempo de ejecucion; Hojo requiere paquete de calibracion, tokenizador y runtime nativo; M5 requiere motor nativo, Depth, Codec y assets de codificacion de voz de referencia.
-- GPU de escritorio: no aplica; no se documenta soporte CUDA ni ejecucion en A100, H100 o RTX 4090.
-- Opciones de despliegue: workers nativos con `cmake -DCECILIA_WITH_NPU=ON` y flags por modulo (`CECILIA_WITH_MING`, `CECILIA_WITH_SBF`, `CECILIA_WITH_HOJO`, `CECILIA_WITH_M5`), systemd de usuario y pasarela `gateway/server.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: las cifras estan en `benchmark.md`, no incluidas en la informacion disponible.
+- Plataforma objetivo: placas con SoC RK3588 y acelerador RKNPU, como la NanoPC-T6 LTS; también se mencionan variantes M6 en la documentación de despliegue.
+- VRAM o memoria: no disponible como cifra concreta; el repositorio completo ocupa 17,4 GB en disco y los modelos se cargan y descargan bajo demanda para limitar el consumo simultáneo.
+- GPU recomendadas: no aplica; el diseño prioriza la NPU integrada y la CPU de la placa. No se documenta soporte para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no disponible; el objetivo declarado es inferencia en el borde sin PyTorch en placa.
+- Opciones de despliegue: instalación mediante `deploy/install.sh` sobre SSH con rsync y Git LFS; gateway HTTP en el puerto 9091 con API compatible con OpenAI (`/v1`), panel web en `/panel`, CLI `./cecilia` para gestión de servicios y modelos, y sistema de unidades systemd de usuario. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en el material proporcionado; la model card indica que varían según placa, longitud de contexto y cuantización, y remite a `benchmark.md`.
 
 ## Comparativa con modelos similares
 
-No disponible. Cecilia no es un modelo unico sino un stack de despliegue sobre RK3588 que integra Ling-3.0-tiny, Ming-3.0-audio-tiny y M5-TTS-50M-VoiceClone; no se proporcionan datos de rendimiento de esos modelos base ni de alternativas equivalentes de borde en la informacion disponible.
+| Aspecto | Cecilia (Sariel00) | Ling-3.0-tiny (inclusionAI) | Ming-3.0-audio-tiny (inclusionAI) | M5-TTS-50M-VoiceClone (ASLP-lab) |
+|---|---|---|---|---|
+| Tipo | Sistema multi-modelo con gateway y agente | LLM de texto | Modelo de audio | TTS con clonación de voz |
+| Parámetros | No disponible (agregado) | No disponible | No disponible | 50 M |
+| Contexto | No disponible | No disponible | No disponible | No disponible |
+| Idiomas | zh, en | No disponible | No disponible | No disponible |
+| Licencia | Específica por componente | CC BY-NC 4.0 | MIT | No disponible |
+| Formato | ONNX, formato personalizado RKNPU | No disponible | No disponible | No disponible |
+| Ejecución en NPU RK3588 | Sí, objetivo principal | No documentado en el material | No documentado en el material | No documentado en el material |
+
+Cecilia se distingue de sus modelos base por añadir orquestación, agente con herramientas, memoria, base de conocimiento, OCR, visión, embeddings y animación sobre un único punto de acceso HTTP. Los modelos base son componentes internos y no ofrecen por sí solos esas capacidades de sistema. No se dispone de comparativas de rendimiento frente a alternativas equivalentes de despliegue en el borde.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a chino e ingles; no se declara soporte de castellano.
-- La licencia es especifica por componente y remite a `models/README.md`; es imprescindible revisar la licencia de cada worker y de cada modelo base antes de un uso comercial.
-- La pasarela escucha por defecto en la direccion de loopback y no tiene autenticacion; exponerla en una LAN requiere confiar en la red y controlar el acceso por otros medios.
-- El backend de inferencia depende de RKNPU y DRM; no hay ruta documentada para GPU de escritorio ni para CPU generica, lo que ata el despliegue al hardware Rockchip.
-- Los pesos usan formato personalizado y ONNX, no safetensors ni GGUF, lo que limita la reutilizacion con herramientas estandar del ecosistema.
-- El registro automatico de voces depende de SBF para VAD y transcripcion; un fallo en esa cadena afecta a la calidad de la clonacion.
-- Los identificadores de audio pre-codificado se invalidan al reiniciar el worker o cambiar parametros con `model set`, y los envios que superan el limite de cache devuelven 413.
-- Riesgo de alucinacion y sesgos de los modelos base: no se documentan evaluaciones de sesgo ni tasas de alucinacion en la informacion disponible.
-- El repositorio no declara resultados de benchmarks propios; las decisiones de produccion deberian basarse en las mediciones de placa enlazadas, no incluidas aqui.
+- Sesgos conocidos: no se documentan; al heredar pesos de modelos de terceros (Ling, Ming, embeddinggemma-2), los sesgos de esos modelos se trasladan al sistema.
+- Riesgo de alucinación: no se cuantifica; el sistema mitiga parcialmente mediante citas de la base de conocimiento y marcado de memoria obsoleta, pero no se garantiza corrección factual.
+- Idiomas: solo chino e inglés; no hay soporte declarado de español.
+- Restricciones de licencia: los pesos de Ling usan CC BY-NC 4.0, lo que excluye el uso comercial de ese componente; el backend NPU es AGPL-3.0-only, con obligaciones de copyleft; el código propio es Apache-2.0. Cualquier uso comercial requiere revisar la licencia componente por componente.
+- Seguridad de red: el gateway y el panel de administración no tienen autenticación integrada y, en la instalación LTS, escuchan por defecto en la red local; el diseño asume un único usuario de confianza.
+- Memoria compartida: todas las ventanas bajo un mismo agente comparten memoria entre sesiones, lo que puede filtrar contexto entre usuarios si no se separan agentes.
+- Dependencias de plataforma: la inferencia en placa depende de RKNPU con acceso DRM y de permisos de sudo para la instalación; no se documenta funcionamiento fuera de RK3588.
+- Carga de módulos: las capacidades de visión, OCR, ASR y TTS requieren cargar servicios adicionales; sin ellos, las peticiones correspondientes no están disponibles.
+- Datos de rendimiento ausentes: no hay cifras públicas de latencia, throughput ni precisión en el material proporcionado, lo que impide validar afirmaciones de rendimiento sin ejecutar las pruebas de placa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Sariel00/Cecilia_srv
-- Licencia por componente: https://huggingface.co/Sariel00/Cecilia_srv/blob/main/models/README.md
-- Modelos y paquete de despliegue: https://huggingface.co/Sariel00/Cecilia_srv (ruta `models/README.md`)
-- Benchmarks de placa: `benchmark.md` en el repositorio
-- Protocolo de linea de tiempo Ardy: `docs/ARDY_OFFLINE.md`
-- Protocolo IPC: `docs/IPC_PROTOCOL.md`
-- Worker SBF (ASR): `docs/SBF_WORKER.md`
-- Worker Hojo (TTS y registro de voz): `docs/HOJO_WORKER.md`
-- Worker M5 (TTS y assets): `docs/M5_WORKER.md`
-- Script de despliegue M6: `deploy/m6.sh`
+- Licencia de modelos: https://huggingface.co/Sariel00/Cecilia_srv/blob/main/models/README.md
 - Modelo base de texto: https://huggingface.co/inclusionAI/Ling-3.0-tiny
 - Modelo base de audio: https://huggingface.co/inclusionAI/Ming-3.0-audio-tiny
 - Modelo base de TTS: https://huggingface.co/ASLP-lab/M5-TTS-50M-VoiceClone
+- Modelo base de embeddings: https://huggingface.co/google/embeddinggemma-2
+- Modelo base adicional: https://huggingface.co/Cactus-Compute/mirage
+- OCR detección: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx
+- OCR reconocimiento: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx
+- Documentación interna referenciada en la model card (rutas relativas al repositorio): `docs/SYSTEM.md`, `docs/AGENT.md`, `docs/LLM.md`, `docs/ASR.md`, `docs/TTS.md`, `docs/ANIMATION.md`, `docs/EMBEDDING.md`, `docs/FILES.md`, `docs/VISION.md`, `docs/KNOWLEDGE.md`, `docs/STORAGE.md`, `benchmark.md`, `LICENSE`, `runtime/NOTICES.md`, `runtime/backend/THIRD_PARTY_NOTICES.md`

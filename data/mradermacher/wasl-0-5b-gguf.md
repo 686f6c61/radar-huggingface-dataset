@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Wasl-0.5B-GGUF es una coleccion de cuantizaciones en formato GGUF generadas por el usuario mradermacher a partir del modelo base Wasl-0.5B, publicado originalmente por TalalCoder. Se trata de un modelo de lenguaje de 0,5 mil millones de parametros (aproximadamente 500 millones) orientado a inferencia local en hardware modesto, distribuido en multiples niveles de cuantizacion para adaptarse a distintos presupuestos de memoria.
+Wasl-0.5B-GGUF es la version cuantizada en formato GGUF del modelo TalalCoder/Wasl-0.5B, un modelo de lenguaje bilingue urdu-ingles de 0,5 mil millones de parametros construido sobre la arquitectura Qwen2. La cuantizacion ha sido realizada por mradermacher, un conocido generador de cuantizaciones GGUF para la comunidad open source, y publica bajo licencia Apache 2.0.
 
-La relevancia de este repositorio radica en que facilita el despliegue del modelo base en entornos con recursos limitados mediante el formato GGUF, compatible con motores de inferencia como llama.cpp, Ollama o LM Studio. El repositorio incluye cuantizaciones desde Q2_K hasta Q8_0 y x-f16, lo que permite elegir el equilibrio entre precision y huella de memoria.
+El modelo base ha sido entrenado mediante preentrenamiento continuado (continual pretraining) y ajuste fino supervisado (SFT) con plantilla de chat ChatML, orientado a conversaciones bilingues en urdu e ingles. Con aproximadamente 494 millones de parametros, se posiciona como una opcion ligera para despliegue en entornos con recursos limitados, incluyendo CPU y GPUs de consumo.
 
-La informacion disponible sobre el modelo base es muy escasa: no se documentan en esta ficha la arquitectura concreta, los datos de entrenamiento, la licencia ni los idiomas soportados. El pipeline no esta definido en los metadatos de Hugging Face.
+La relevancia de esta ficha radica en que las cuantizaciones GGUF permiten ejecutar el modelo con llama.cpp y herramientas compatibles como Ollama, reduciendo el peso de los pesos a entre 0,4 GB y 1,1 GB segun el nivel de cuantizacion, lo que facilita su uso en aplicaciones de bajo coste y entornos sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 0,5B (aproximadamente 500 millones, segun el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Qwen2 (transformer decoder-only), segun etiquetas del modelo |
+| Parametros totales | 494.032.768 (~0,5B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con quantize_version 2) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 |
+| Idiomas soportados | urdu (ur), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); modelo base en safetensors via transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base Wasl-0.5B en la documentacion disponible. Por el tamano (0,5B) y el formato de distribucion (GGUF), se trata presumiblemente de un transformer decoder-only, pero no hay confirmacion en los datos proporcionados.
+El modelo sigue la arquitectura Qwen2, un transformer decoder-only con mecanismos de atencion estandar. Con 494 millones de parametros, es un modelo compacto disenado para inferencia eficiente. El proceso de entrenamiento combina dos fases segun las etiquetas del modelo: continual pretraining sobre el modelo base y posteriormente SFT (supervised fine-tuning) con formato de conversacion ChatML.
 
-Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El repositorio GGUF unicamente documenta los parametros de conversion: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica que las cuantizaciones se generaron a partir de pesos en formato Hugging Face.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Las etiquetas indican que el modelo esta orientado a tareas conversacionales bilingues en urdu e ingles, con enfasis en el dominio del urdu, un idioma con relativamente pocos recursos en el ecosistema de modelos abiertos. Esta cuantizacion concreta ha sido generada por mradermacher a partir del modelo base TalalCoder/Wasl-0.5B, sin modificaciones en el entrenamiento, solo en la representacion numerica de los pesos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (capacidad basica inferida por el formato del modelo).
-- No se documentan capacidades especificas de razonamiento, codigo, matematicas o vision.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte para agentes o razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No se documentan modos especiales (thinking mode, vision, audio).
+- Generacion de texto conversacional en urdu e ingles.
+- Soporte de conversaciones multi-turno mediante plantilla ChatML.
+- Capacidad bilingue orientada a urdu, con ingles como segundo idioma.
+- Ajuste fino supervisado (SFT) para seguir instrucciones.
+- No se ha documentado soporte de tool calling, function calling ni modo de razonamiento explicito.
+- No se ha documentado soporte de vision, audio ni otras modalidades.
+- No se ha documentado capacidad de agentes o razonamiento multi-paso.
 
 ## Casos de uso
 
-- Prototipado rapido en local: el modelo puede cargarse con llama.cpp u Ollama en un portatil sin GPU dedicada usando cuantizaciones Q4_K_M o Q3_K_M, lo que permite experimentar con generacion de texto sin infraestructura en la nube.
-- Pruebas de pipelines de inferencia: util como modelo de juguete para validar integraciones con servidores compatibles con la API de OpenAI (por ejemplo, llama.cpp server o Ollama) antes de migrar a modelos mayores.
-- Educacion y aprendizaje: su tamano reducido facilita estudiar el funcionamiento de cuantizaciones GGUF y comparar calidad entre niveles (Q2_K frente a Q8_0) en un entorno controlado.
-- Inferencia en dispositivos de borde: con cuantizaciones de 2 a 4 bits, el modelo puede ejecutarse en Raspberry Pi o mini-PC con CPU, aunque el rendimiento y la calidad seran limitados.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes del mismo modelo, lo que permite medir el impacto de la cuantizacion en perplejidad y velocidad sobre una misma tarea.
-- Filtrado o clasificacion de texto simple: para tareas muy acotadas (etiquetado binario, extraccion de palabras clave) un modelo de 0,5B puede ser suficiente si se valida su calidad, aunque no hay benchmarks que lo respalden.
+- Atencion al cliente en urdu: el modelo puede gestionar conversaciones multi-turno en urdu e ingles gracias a su formato ChatML, siendo adecuado para chatbots de bajo coste en servicios dirigidos a comunidades urdu-parlantes.
+- Traduccion y asistencia bilingue urdu-ingles: util como asistente de traduccion o generacion de contenido en ambos idiomas en aplicaciones de mensajeria y atencion publica.
+- Despliegue en dispositivos sin GPU: gracias a las cuantizaciones GGUF de 0,4-0,6 GB, puede ejecutarse en CPU mediante llama.cpp o Ollama, habilitando asistentes locales en portatiles y equipos modestos.
+- Prototipado rapido de aplicaciones conversacionales: su tamano reducido (menos de 500M de parametros) permite iterar rapidamente en experimentos de NLP en urdu sin necesidad de infraestructura GPU.
+- Educacion y tutoria en urdu: puede emplearse como base para asistentes educativos en lengua urdu en entornos con recursos computacionales limitados.
+- Investigacion en modelos de bajo recurso: sirve como punto de partida para fine-tuning en tareas especificas de urdu, dado su licencia Apache 2.0 permisiva y su tamano manejable para experimentacion academica.
+- Generacion de contenido en ingles y urdu en entornos embebidos: integrable en aplicaciones de escritorio o movil mediante bindings de llama.cpp.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 0,4 GB y 1,1 GB segun la cuantizacion. Q2_K ronda los 0,4-0,5 GB; Q4_K_M aproximadamente 0,4-0,6 GB; Q8_0 en torno a 0,6-0,8 GB; x-f16 cerca de 1,0-1,1 GB (estimaciones basadas en 0,5B parametros, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente (GTX 1650, RTX 3050, RTX 4060, etc.). En GPUs de datacenter (A100, H100) el modelo estaria infrautilizado.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llamafile, text-generation-webui y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles. En CPU moderna se espera una generacion de decenas de tokens por segundo con cuantizaciones de 4 bits, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: entre 0,5 GB (Q4_K_M) y 1,1 GB (f16) aproximadamente, segun la cuantizacion elegida.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona correctamente en RTX 3060, RTX 4090, A100, H100 y GPUs integradas modestas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (incluso GTX 1050 o superiores) y tambien en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base (no cuantizado) puede ejecutarse con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Wasl-0.5B-GGUF | 0,5B | no disponible | no disponible | GGUF | Cuantizaciones de Wasl-0.5B |
-| Qwen2.5-0.5B | 0,5B | 32K | Apache 2.0 | safetensors, GGUF | Modelo popular de tamano similar con benchmarks publicados |
-| SmolLM2-360M | 0,36B | 8K | Apache 2.0 | safetensors, GGUF | Alternativa de Hugging Face para entornos muy limitados |
-| TinyLlama-1.1B | 1,1B | 2K | Apache 2.0 | safetensors, GGUF | Algo mayor, ampliamente usado en inferencia local |
+| Wasl-0.5B-GGUF | ~0,5B | no disponible | urdu, ingles | Apache 2.0 | GGUF |
+| Qwen2-0.5B | ~0,5B | 32K (segun documentacion publica de Qwen2) | multilingue (incluye ingles) | Apache 2.0 | safetensors, GGUF |
+| Gemma-2B | ~2B | 8K | multilingue | Gemma license | safetensors, GGUF |
 
-La comparativa se ofrece como referencia de categoria; no hay datos de rendimiento de Wasl-0.5B que permitan una comparacion cuantitativa directa.
+Wasl-0.5B se distingue de Qwen2-0.5B por su especializacion en urdu mediante continual pretraining y SFT, mientras que Qwen2-0.5B es un modelo generalista multilingue. Frente a Gemma-2B, Wasl-0.5B es cuatro veces menor en parametros, lo que reduce los requisitos de hardware pero tambien su capacidad general. No se dispone de datos de benchmarks comparativos publicados para Wasl-0.5B.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al no haber documentacion del dataset de entrenamiento no se pueden evaluar sesgos.
-- Riesgo de alucinacion: alto en modelos de 0,5B en general; no hay evaluaciones publicadas para este modelo concreto.
-- Limitaciones de contexto o idioma: no se documenta la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: la licencia no esta indicada en el repositorio, por lo que no se puede confirmar el uso comercial. Es imprescindible consultar el repositorio del modelo base (TalalCoder/Wasl-0.5B) antes de cualquier uso en produccion.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad. No hay benchmarks, ni model card detallada, ni garantias de calidad. No se recomienda su uso en produccion sin una evaluacion propia exhaustiva.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad en modelos pequenos; se recomienda Q4_K_M o superior si el hardware lo permite.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser entrenado principalmente en urdu e ingles, puede presentar sesgos derivados de los datos de entrenamiento no especificados.
+- Riesgo de alucinacion: alto, dado el tamano reducido del modelo (0,5B) y la ausencia de benchmarks que validen su fiabilidad.
+- Limitaciones de contexto o idioma: solo se documentan urdu e ingles; no hay informacion sobre la longitud de contexto soportada, lo que puede limitar conversaciones largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; sin restricciones adicionales conocidas.
+- Caveats para produccion: el modelo no ha sido validado con benchmarks publicos; se recomienda evaluacion propia antes de uso en produccion. La cuantizacion Q3_K_M esta marcada como "lower quality" por el autor de la cuantizacion. Las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicacion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Wasl-0.5B-GGUF
+- Modelo cuantizado en Hugging Face: https://huggingface.co/mradermacher/Wasl-0.5B-GGUF
 - Modelo base: https://huggingface.co/TalalCoder/Wasl-0.5B
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Wasl-0.5B-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

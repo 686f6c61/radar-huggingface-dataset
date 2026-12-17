@@ -2,100 +2,95 @@
 
 ## Resumen
 
-TALA-NonLoop-450M-20B es un modelo de lenguaje base de tipo decoder-only desarrollado por el autor zdh2026, correspondiente al checkpoint "non-loop" descrito en el artículo arXiv:2611.39694v1, titulado "Breaking the KV Cache Bottleneck in Looped Transformers with Shared Token Latents". El modelo implementa una arquitectura denominada TALA que comparte una representación Base derivada del token a través de la profundidad computacional y construye latentes de Stage compactos a partir del estado oculto actual. La innovación principal es la reducción del coste de la caché KV: el modelo almacena 10.656 bytes por token en BF16 para un contexto de 4K, frente al crecimiento lineal típico de los transformers convencionales.
+TALA (non-loop) es un modelo de lenguaje base de 455,2 millones de parametros desarrollado por Dehong Zheng y colaboradores, publicado en el articulo arXiv:2611.39694 ("Breaking the KV Cache Bottleneck in Looped Transformers with Shared Token Latents"). El checkpoint corresponde a la variante no-loop del modelo descrito en el paper, exportado con los 256 tensores FP32 intactos. Resuelve el problema del coste de la cache KV en transformers con recursion: en lugar de almacenar claves y valores por capa, comparte un unico "Base" derivado del token entre toda la profundidad computacional y construye latentes "Stage" compactos a partir del estado oculto actual.
 
-El modelo cuenta con 455.245.200 parámetros únicos, 18 capas físicas y una recursión, con un contexto de 4.096 tokens y un vocabulario GPT-2 de 50.257 tokens. Fue entrenado sobre FineWeb-Edu con atención causal de documentos empaquetados y reinicios de posición, procesando 20.000.014.336 posiciones a lo largo de 38.147 actualizaciones. Se trata de un modelo base para predicción del siguiente token, sin ajuste por instrucciones ni alineación RLHF/DPO.
-
-La relevancia del modelo radica en su enfoque arquitectónico para mitigar el cuello de botella de la caché KV en transformers con recursión (looped transformers), un área de investigación activa para reducir memoria en inferencia de contexto largo. El checkpoint se publica con licencia Apache 2.0 y pesos en safetensors verificados por SHA-256.
+El modelo tiene 18 capas fisicas, contexto de 4.096 tokens, vocabulario GPT-2 de 50.257 tokens y fue entrenado sobre FineWeb-Edu con 20.000.014.336 posiciones procesadas en 38.147 actualizaciones. Es relevante porque demuestra una alternativa arquitectonica que reduce el almacenamiento KV logico a 10.656 bytes por token en BF16 a 4K de contexto, con una puntuacion CS9 del 48,19 % y NIAH6 del 75,81 % segun el paper. Los pesos se publican bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TALA (transformer con Base compartida y Stage latents, 18 capas físicas, 1 recursión) |
+| Arquitectura | Transformer con latentes compartidos (Base + Stage), 18 capas fisicas, 1 recursion |
 | Parametros totales | 455.245.200 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP32/BF16; no se documentan cuantizaciones GGUF/int8) |
-| Idiomas soportados | no disponible (entrenado sobre FineWeb-Edu, predominantemente inglés) |
+| Tipos de cuantizacion | no disponible (checkpoint en FP32; el paper reporta cache KV en BF16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors, 1.821.008.288 bytes) |
+| Formato de pesos | safetensors (`model.safetensors`, 1.821.008.288 bytes) |
+
+Datos adicionales de configuracion: Base rank 864, Stage rank 216 por capa, 32 dimensiones posicionales, vocabulario GPT-2 de 50.257 tokens con ID de fin de texto 50.256.
 
 ## Arquitectura y entrenamiento
 
-TALA comparte un Base derivado del token a través de la profundidad computacional y construye latentes de Stage compactos a partir del estado oculto actual. Cada capa suma las claves y valores de contenido de Base y Stage antes de una única softmax causal. La arquitectura no utiliza una tabla de búsqueda de tokens aprendida adicional. El modelo público especifica 455.245.200 parámetros únicos, Base de rango 864, Stage de rango 216 por capa, 32 dimensiones posicionales, contexto de 4.096 tokens y vocabulario GPT-2 de 50.257 tokens, con historial completo.
+TALA comparte un unico Base derivado del token a traves de toda la profundidad computacional y genera latentes Stage compactos a partir del estado oculto actual. Cada capa suma las claves y valores de contenido del Base y del Stage antes de aplicar un unico softmax causal. El Base reutiliza la tabla de embeddings de tokens existente. El paper evalua un modelo de lenguaje de prediccion del siguiente token con 18 capas fisicas y 1 recursion, usando historial completo.
 
-El entrenamiento utilizó FineWeb-Edu con atención causal de documentos empaquetados y reinicios de posición, procesando 20.000.014.336 posiciones en 38.147 actualizaciones con decaimiento WSD final. Esta ejecución de 20B continúa desde la fase estable previa al decaimiento de la ejecución de 10B. El coste de entrenamiento reportado es de 60 EFLOPs. El bundle incluye resolved_config.json y release_manifest.json, y el archivo de modelo tiene SHA-256 `404d225f78a4f4d6d0e950f8f6e4a8871354ad704392aaa95ee225ff425d5e46`.
+El entrenamiento parte de FineWeb-Edu con atencion causal empaquetada por documentos y reinicios de posicion, procesando 20.000.014.336 posiciones en 38.147 actualizaciones con decaimiento WSD final. El entrenamiento se reanudo desde la fase estable de la ejecucion anterior, antes de su decaimiento de learning rate. No se menciona RLHF ni DPO; es un modelo base de completado. La innovacion principal es la reduccion del almacenamiento KV logico (10.656 bytes por token en BF16 a 4K de contexto) frente a transformers con cache por capa.
 
 ## Capacidades
 
-- Generación de texto mediante predicción del siguiente token (modelo base, no ajustado por instrucciones).
-- Razonamiento de continuación y tareas zero-shot evaluadas en CS9 (media de nueve tareas, incluyendo variantes de LAMBADA y MMLU continuation).
-- Recuperación de aguja en contexto largo (NIAH6, media de seis tareas RULER a 4K).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no documentadas; el corpus de entrenamiento (FineWeb-Edu) es mayoritariamente inglés.
-- Capacidades especiales: no dispone de modo thinking, visión ni audio.
+- Generacion de texto por completado del siguiente token (modelo base, sin ajuste instructivo).
+- Razonamiento y conocimiento general evaluados mediante CS9 (media de nueve tareas zero-shot, incluidas ambas variantes de LAMBADA y MMLU en formato continuacion).
+- Recuperacion de informacion en contexto largo: NIAH6 (media de seis tareas RULER de needle retrieval a 4K).
+- Procesamiento de contexto de hasta 4.096 tokens con historial completo.
+- No dispone de modo de razonamiento explicito, tool calling, capacidades de vision ni audio segun la informacion disponible.
+- Soporte multilingue: no disponible (el vocabulario es GPT-2, pero no se documentan idiomas evaluados).
 
 ## Casos de uso
 
-- Investigación en eficiencia de caché KV: el modelo sirve como referencia reproducible para estudiar arquitecturas que reducen el almacenamiento KV (10.656 bytes por token en BF16 a 4K), permitiendo comparar frente a transformers convencionales en entornos de memoria restringida.
-- Evaluación de recuperación en contexto largo: con 4.096 tokens de ventana y resultados NIAH6 del 75,81 %, es adecuado para experimentos de needle-in-a-haystack y validación de protocolos RULER.
-- Generación de texto base para fine-tuning: al ser un modelo base Apache 2.0, puede servir como punto de partida para ajuste supervisado en dominios específicos con presupuesto de cómputo moderado (455M parámetros).
-- Reproducción de resultados académicos: el bundle incluye configuración resuelta y manifiesto de release, lo que permite reproducir las métricas del artículo (NLL 2,582, CS9 48,19 %) en CPU con el comando de referencia.
-- Prototipado en CPU: el comando `tala-complete` documentado permite completar prompts cortos (8 tokens) en CPU con Python 3.12 y PyTorch 2.10, útil para pruebas de integración sin GPU.
-- Estudio de arquitecturas con latentes compartidos: investigadores que trabajen en looped transformers pueden usar este checkpoint non-loop como línea base para comparar frente a variantes con recursión.
-- Validación de pipelines de carga estricta: el modelo ha pasado verificación SHA-256, carga estricta en CPU y forward determinista de cinco posiciones, lo que lo hace útil como caso de prueba en sistemas de despliegue.
+- Completado de texto en local: el modelo es un base LM de 455M de parametros que puede ejecutarse en CPU con el comando de referencia (`tala-complete`), adecuado para prototipos de generacion de texto sin GPU.
+- Investigacion sobre eficiencia de cache KV: sirve como implementacion de referencia para estudiar arquitecturas con latentes compartidos frente a transformers convencionales, comparando el almacenamiento de 10.656 bytes por token en BF16 a 4K.
+- Evaluacion de recuperacion en contexto: con 4.096 tokens de ventana y NIAH6 del 75,81 %, es util como banco de pruebas para tareas de needle retrieval y RULER.
+- Experimentos de preentrenamiento a escala pequena: la configuracion resuelta y la receta de 20.000 millones de posiciones sobre FineWeb-Edu permiten reproducir o extender el entrenamiento.
+- Benchmarking de arquitecturas: sus resultados CS9 (48,19 %) y NLL de validacion (2,582) sirven de linea base para comparar variantes loop y non-loop del mismo diseno.
+- Fine-tuning posterior para tareas especificas: al ser un modelo base Apache 2.0 con pesos safetensors y configuracion resuelta, puede adaptarse a tareas de clasificacion o generacion acotadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en las Tablas 15–17 del artículo en el punto de 20B de entrenamiento:
+Resultados publicados en las tablas 15 a 17 del paper (CS9: media de nueve tareas zero-shot; NIAH6: media de seis tareas RULER a 4K):
 
-| Modelo | Parámetros únicos | KV BF16 B/token | EFLOPs de entrenamiento | NLL de validación | CS9 % | NIAH6 % |
-|---|---:|---:|---:|---:|---:|---:|
-| TALA non-loop | 455.245.200 | 10.656 | 60 | 2,582 | 48,19 | 75,81 |
+| Modelo | BF16 KV B/token | EFLOPs de entrenamiento | NLL de validacion | CS9 % | NIAH6 % |
+|---|---:|---:|---:|---:|---:|
+| TALA non-loop | 10.656 | 60 | 2,582 | 48,19 | 75,81 |
 
-No se han publicado resultados comparativos frente a otros modelos en la información disponible.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K desglosados ni comparativas numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de pesos ocupa 1,8 GB (FP32); en BF16 se estima alrededor de 0,9 GB solo para pesos, más la caché KV de 10.656 bytes por token (aproximadamente 43,6 MB para 4.096 tokens) y activaciones.
-- GPU recomendadas: no especificadas en la información disponible; por tamaño, cualquier GPU con al menos 2–4 GB de VRAM libre debería poder alojar los pesos.
-- Cabe en GPU de consumo: sí, previsiblemente en GTX 1660, RTX 3060, RTX 4060 y superiores; no confirmado por el autor.
-- Opciones de despliegue: el autor documenta un comando de referencia en CPU (`tala-complete`) mediante el paquete `tala[release]` desde GitHub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica que el comportamiento de serving y la memoria pico en dispositivo requieren mediciones separadas.
+- VRAM estimada para inferencia: el checkpoint FP32 ocupa 1,82 GB en disco; en FP32 requiere aproximadamente 1,8 GB de memoria de pesos, mas el estado de la cache KV (10.656 bytes por token en BF16 a 4K segun el paper).
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabe en cualquier GPU consumer con al menos 4 GB de VRAM.
+- Cabe en GPU consumer: si, por el tamano de 455M de parametros.
+- Opciones de despliegue: el bundle oficial incluye `tala-complete` (referencia en CPU con Python 3.12.14, PyTorch 2.10.0, safetensors 0.8.0 y tiktoken 0.14.0). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. La referencia en CPU recalcula el prefijo completo en cada paso, lo que implica un coste de generacion proporcional al prefijo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. A nivel de tamaño, el modelo se sitúa en la categoría de ~450M parámetros, comparable en escala a modelos como GPT-2 medium (355M) o Pythia-410M, pero la información disponible no incluye resultados de estos modelos bajo el mismo protocolo de evaluación, por lo que la comparación cuantitativa no está disponible.
+No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. El unico punto de comparacion documentado es la variante loop del propio TALA frente a la non-loop, sin cifras de la variante loop en el material proporcionado.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| TALA non-loop | 455.245.200 | 4.096 | Apache 2.0 | Hugging Face |
-| GPT-2 medium | 355M | 1.024 | MIT | Hugging Face |
-| Pythia-410M | 410M | 2.048 | Apache 2.0 | Hugging Face |
-
-Los datos de GPT-2 medium y Pythia-410M son de referencia general; no se han comparado bajo el protocolo CS9/NIAH6 del artículo.
+| Modelo | Parametros | Contexto | CS9 % | NIAH6 % | Licencia |
+|---|---:|---:|---:|---:|---|
+| TALA non-loop | 455.245.200 | 4.096 | 48,19 | 75,81 | Apache 2.0 |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un modelo base de predicción del siguiente token: no está ajustado por instrucciones ni alineado con RLHF/DPO, por lo que no debe esperarse un comportamiento conversacional fiable.
-- Riesgo de alucinación inherente a los modelos base; no se documentan salvaguardas.
-- Contexto limitado a 4.096 tokens; no apto para tareas que requieran ventanas mayores sin técnicas externas.
-- Idiomas: el corpus FineWeb-Edu es mayoritariamente inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Sesgos: no se documenta análisis de sesgos; el modelo hereda los sesgos del corpus de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo base sin alineación, su despliegue en producción requiere evaluación y salvaguardas adicionales.
-- El bundle de datos excluye el orden original de los datos, lo que limita la reproducción exacta del entrenamiento.
-- El autor advierte que el comportamiento de serving y la memoria pico en dispositivo requieren mediciones separadas; las cifras de KV se refieren a almacenamiento lógico persistente a 4K.
-- No se documentan cuantizaciones (GGUF, int8, etc.), lo que puede limitar el despliegue en entornos con restricciones de memoria.
+- Es un modelo base de completado de texto, no un modelo instructivo: no sigue instrucciones ni mantiene dialogos sin ajuste adicional.
+- Riesgo de alucinacion: como cualquier LM de 455M entrenado en un unico dataset (FineWeb-Edu), puede generar contenido factualmente incorrecto; no hay datos de mitigacion.
+- Contexto limitado a 4.096 tokens; no hay soporte documentado para contextos mayores.
+- Idiomas soportados no documentados; el vocabulario GPT-2 sugiere cobertura principalmente en ingles, pero no se confirma.
+- Sin capacidades de tool calling, agentes, vision ni modo de razonamiento explicito.
+- La referencia de generacion en CPU recalcula el prefijo completo en cada paso, con coste cuadratico en la longitud generada.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo se distribuye sin garantias y como material de investigacion.
+- El checkpoint tiene 0 descargas y 0 likes en el Hub en el momento de la consulta; no hay evidencia de uso en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zdh2026/TALA-NonLoop-450M-20B
-- Paper: https://arxiv.org/abs/2611.39694v1
-- Project page: https://ddshif.github.io/TALA/
-- Repositorio GitHub: https://github.com/ddshif/TALA
-- Guía de I/O del modelo: https://github.com/ddshif/TALA/blob/main/docs/model_io.md
-- Guía de evaluación: https://github.com/ddshif/TALA/blob/main/docs/evaluation.md
-- Configuración resuelta: https://github.com/ddshif/TALA/blob/main/configs/paper/nonloop/continuations/resolved/01_tala_20b.json
+- Paper: https://arxiv.org/abs/2611.39694
+- Pagina del proyecto: https://ddshif.github.io/TALA/
+- Codigo: https://github.com/ddshif/TALA
+- Coleccion de modelos: https://huggingface.co/collections/zdh2026/tala-research-models
 - Resultados v1: https://github.com/ddshif/TALA/tree/main/reproducibility/v1
+- Guia de E/S del modelo: https://github.com/ddshif/TALA/blob/main/docs/model_io.md
+- Guia de evaluacion: https://github.com/ddshif/TALA/blob/main/docs/evaluation.md
+- Configuracion resuelta: https://github.com/ddshif/TALA/blob/main/configs/paper/nonloop/continuations/resolved/01_tala_20b.json

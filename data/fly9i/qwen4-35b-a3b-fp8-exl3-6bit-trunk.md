@@ -2,101 +2,123 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8-EXL3-6bit-trunk es un overlay de cuantización publicado por el usuario fly9i sobre el modelo oficial Qwen/Qwen4-35B-A3B-FP8. No se trata de un modelo independiente, sino de un conjunto de tensores que re-cuantiza parte del trunk en BF16 a códigos trellis EXL3 de 6 bits (K=6), manteniendo los expertos enrutados y la tabla PLE como tensores FP8 oficiales. El resultado es un formato mixto (expertos FP8 oficiales + trunk EXL3 + BF16 remanente) que requiere un motor de inferencia personalizado y no es cargable directamente por exllamav3 ni por transformers.
+`fly9i/Qwen4-35B-A3B-FP8-EXL3-6bit-trunk` es un overlay de cuantizacion publicado por el usuario fly9i sobre el modelo oficial `Qwen/Qwen4-35B-A3B-FP8`. No es un modelo independiente: contiene unicamente tensores cuantizados en formato EXL3 trellis de 6 bits (K=6) que sombrean parte del tronco BF16 del modelo base, mientras los expertos enrutados y la tabla PLE se mantienen en los tensores FP8 oficiales. El objetivo es reducir el coste de memoria y acelerar la decodificacion en motores de inferencia personalizados.
 
-El modelo base es un MoE de 35B parámetros totales con aproximadamente 3B activos (según la nomenclatura A3B), del que no se dispone de ficha técnica detallada en la información proporcionada. La contribución del overlay es reducir el coste de decodificación: en un nodo DGX Spark (GB10) un paso de decode sin especulación baja de 27,7 ms con FP8 oficial a 20,9 ms con la variante E6A y 19,3 ms con E6AH, con incrementos de throughput servido del 12-27% y 16-34% respectivamente.
+El repositorio ocupa 27,5 GB e incluye dos variantes de overlay (`E6A` y `E6AH`) mas un artefacto de investigacion para expertos enrutados a 6 bits (`X6`). La receta recomendada, `E6AH-X6`, combina el overlay de tronco de 6 bits con expertos enrutados tambien a 6 bits, y segun las mediciones del autor reduce el tiempo de paso de decodificacion un 33-35 % y aumenta el throughput servido un 42-46 % en un DGX Spark (GB10) respecto al directorio FP8 oficial, con un coste de perplejidad de +0,05 % frente al BF16 original.
 
-La relevancia actual reside en que demuestra una vía práctica de compresión selectiva del trunk en modelos MoE grandes sin degradar significativamente la distribución de salida: la divergencia KL frente al modelo BF16 original se mantiene en 0,029-0,030, y la concordancia top-1 frente al FP8 oficial es del 96,0-96,2%. La licencia Apache-2.0 heredada del base facilita su uso comercial, aunque la dependencia de un motor custom limita su adopción inmediata.
+Es relevante ahora porque muestra una via practica de compresion mixta (FP8 + EXL3 6 bits + BF16 residual) para modelos MoE grandes, con evaluaciones detalladas de KL, perplejidad y accuracy en tareas, aunque requiere un motor de inferencia especifico (spark-engine posterior a v0.3.16) y no es cargable directamente con exllamav3 ni transformers.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con trunk híbrido (GDN, QSA, HC, PLE, MTP); detalles completos no disponibles |
-| Parámetros totales | 35B (según nomenclatura del base Qwen4-35B-A3B) |
-| Parámetros activos | ~3B (según nomenclatura A3B del base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3 trellis 6 bits (K=6) en trunk; FP8 en expertos enrutados y tabla PLE; BF16 remanente |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tensores `.trellis` y BF16/FP8) |
-| Variantes | E6A (261 lineales EXL3) y E6AH (423 lineales EXL3, recomendada) |
-| Tamaño del overlay | 1,35 GiB (E6A) / 1,59 GiB (E6AH); repo total 3,2 GB |
+| Arquitectura | MoE (segun nombre del modelo base: 35B totales, 3B activos); tronco con capas GDN, QSA, HC y capa MTP |
+| Parametros totales | 35B (heredados del modelo base `Qwen/Qwen4-35B-A3B-FP8`) |
+| Parametros activos | 3B (heredados del modelo base) |
+| Longitud de contexto | Hasta 1M tokens de pool KV en las mediciones del autor; pruebas needle a 64K y 128K |
+| Tipos de cuantizacion | EXL3 trellis 6 bits (K=6) para tronco y expertos enrutados; FP8 oficial para expertos; BF16 residual para router, PLE, HC inject rows, tensores pequenos y MTP |
+| Idiomas soportados | no disponible (evaluado en ingles y chino: wikitext-2 y CMMLU) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (tensores `.trellis` EXL3 + tensores FP8/BF16 del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B-FP8 es un MoE con expertos enrutados y una serie de componentes que la model card del overlay identifica por siglas: GDN (proyecciones qkv/z/out), QSA (q/k/v/o/indexer), shared expert, lm_head, router, HC (down/up e inject rows), proyecciones PLE y MTP. La información disponible no detalla la composición del dataset de entrenamiento ni si hubo RLHF o DPO en el base.
+El modelo base es un transformer MoE de 35B parametros totales y 3B activos, con componentes GDN (qkv/z/out), QSA (q/k/v/o/indexer), shared expert, capa HC (down/up/inject) y una capa MTP (multi-token prediction). El overlay no reentrena el modelo: re-cuantiza pesos BF16 originales a codigos trellis EXL3 de 6 bits mediante `quantize_exl3` de exllamav3 con K=6 y calibracion Hessiana.
 
-El overlay se genera con exllamav3 `quantize_exl3` en modo K=6, calibrado con Hessiano y partiendo de los pesos BF16 originales (no de los FP8). La variante E6A cuantiza 261 capas lineales (GDN, QSA, shared expert y lm_head); E6AH añade las capas HC down/up en los 81 sitios, totalizando 423 lineales. Los tensores `.trellis` sombrean a los BF16 del mismo nombre al superponerse sobre el repo FP8 oficial. La innovación principal es la cuantización selectiva del trunk manteniendo los expertos en FP8, lo que preserva la precisión del routing MoE (sensible a perturbaciones) mientras reduce el coste de las operaciones densas del trunk.
+La variante `E6A` cuantiza 261 lineales (GDN qkv/z/out, QSA q/k/v/o/indexer, shared expert y lm_head). La variante `E6AH` (recomendada) anade HC down/up en los 81 sitios, totalizando 423 lineales. Se mantienen en BF16 el router, las proyecciones PLE, las filas HC inject, los tensores pequenos y la capa MTP. El artefacto `X6` cuantiza ademas los expertos enrutados a 6 bits, reduciendo el peso residente de expertos de 32,2 GB a 24,3 GB. El autor senala que el KL frente al FP8 oficial tiene un suelo de aproximadamente 0,02 debido a que cualquier perturbacion visible del tronco altera selecciones top-8 del MoE.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B, sin datos específicos en la información disponible.
-- Generación de código y matemáticas: presumiblemente soportadas por el base, pero no verificadas en la documentación del overlay.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
-- La model card no documenta capacidades funcionales del modelo, solo métricas de fidelidad de la cuantización.
+- Generacion de texto en ingles y chino (evaluado con wikitext-2 y CMMLU).
+- Razonamiento matematico con modo thinking activable (GSM8K con thinking on y off).
+- Generacion de codigo (HumanEval y MBPP).
+- Tool calling / function calling (evaluacion in-house de 189 items con 99,47 % de acierto).
+- Razonamiento multi-paso y modo thinking.
+- Contexto largo: recuperacion needle a 64K y 128K con 4 y 64 claves (40/40 en todos los casos).
+- Capacidad de vision mencionada en las mediciones (vision on en el pool KV de 1M tokens), heredada del modelo base.
+- Decodificacion especulativa soportada por el motor (aunque las cifras de decodificacion reportadas son sin especulacion).
 
 ## Casos de uso
 
-- Despliegue en hardware con memoria limitada: el overlay reduce el peso del trunk a 1,35-1,59 GiB adicionales sobre el repo FP8, permitiendo servir el modelo en nodos con VRAM ajustada como el DGX Spark (GB10) citado en las mediciones.
-- Inferencia de baja latencia en producción: la reducción del paso de decode de 27,7 ms a 19,3 ms (E6AH) y el aumento de throughput del 16-34% lo hacen adecuado para servicios interactivos donde la latencia por token es crítica.
-- Evaluación comparativa de técnicas de cuantización: las métricas KL y de concordancia top-1 permiten usar el overlay como referencia para estudiar el impacto de la cuantización selectiva del trunk en modelos MoE.
-- Investigación sobre robustez del routing MoE: la observación de que cualquier perturbación visible del trunk altera las selecciones top-8 y de bloque convierte este overlay en un banco de pruebas para estudiar la sensibilidad del enrutamiento.
-- Servicio en clústeres con motores custom: entornos que ya dispongan de un motor de inferencia capaz de cargar el formato mixto (FP8 + EXL3 + BF16) pueden beneficiarse del ahorro de latencia sin cambiar de modelo base.
-- Reproducción de experimentos de cuantización: la separación en variantes E6A y E6AH con métricas publicadas facilita replicar y extender el estudio con otros valores de K o calibraciones.
+- Despliegue en hardware de memoria limitada tipo DGX Spark (GB10): la receta `E6AH-X6` reduce la memoria residente de 84,2 GiB a 74,4 GiB con pool KV de 1M tokens y vision activada, permitiendo servir el modelo en un nodo unico con margen de memoria.
+- Servicio de chat de alta concurrencia: con 4 streams simultaneos el throughput servido pasa de 124,8-181,0 tok/s (FP8) a 168,0-242,0 tok/s (receta), adecuado para atencion al cliente automatizada multi-turno con contexto largo.
+- Generacion de codigo en pipelines: HumanEval con thinking on alcanza 95,73 frente a 95,12 del FP8 oficial, y el modelo soporta tool calling, por lo que puede integrarse en asistentes de codigo con llamadas a herramientas.
+- Razonamiento matematico en modo thinking: GSM8K con thinking on obtiene 98,00 frente a 97,67 del FP8, apto para tutoria o resolucion de problemas paso a paso.
+- Recuperacion sobre documentos largos: needle 64K/128K con 40/40 aciertos permite RAG con contextos extensos y multiples claves.
+- Evaluacion y experimentacion en investigacion de cuantizacion: el repositorio incluye mediciones detalladas de KL, perplejidad y accuracy que sirven como referencia reproducible para estudiar el impacto de cuantizar tronco y expertos MoE.
+- Procesamiento multilingue ingles-chino: CMMLU de 82,68 (frente a 82,19 del FP8) y perplejidad en Wikipedia china de 12,986, util para aplicaciones en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-| Pesos | KL vs BF16 original | KL vs FP8 oficial | Concordia top-1 vs FP8 |
+Mediciones del autor en un DGX Spark (GB10), mismo binario de motor, directorio FP8 oficial como linea base:
+
+| Metrica | FP8 oficial | Receta E6AH-X6 | Variacion |
 |---|---:|---:|---:|
-| FP8 oficial | 0,0277 | 0,0045 (suelo numérico) | 98,6% |
-| E6A | 0,0290 | 0,0193 | 96,2% |
-| E6AH | 0,0295 | 0,0212 | 96,0% |
+| Paso de decodificacion sin especulacion, 1 fila / 4 filas | 27,8 / 35,9 ms | 18,0 / 24,2 ms | −35 % / −33 % |
+| Throughput servido 1 stream: prosa / estructurado / codigo / greedy | 54,8 / 68,4 / 61,3 / 58,9 tok/s | 78,8 / 97,4 / 87,4 / 86,1 tok/s | +42-46 % |
+| Throughput servido 4 streams: prosa / estructurado / codigo / greedy | 124,8 / 181,0 / 128,8 / 127,4 tok/s | 168,0 / 242,0 / 170,8 / 180,0 tok/s | +33-41 % |
+| Prefill a 4K / 16K / 64K | 2534 / 2551 / 2464 tok/s | 2822 / 2734 / 2628 tok/s | — |
+| Memoria residente (pool KV 1M, vision on) | 84,2 GiB | 74,4 GiB | — |
+| Arranque en frio / caliente | 9,8 / 8,5 s | 11,0 / 9,5 s | +1,2 / +1,0 s |
+| Perplejidad wikitext-2 (BF16 original: 6,5667) | 6,5655 | 6,5702 | +0,05 % vs BF16 |
+| Perplejidad Wikipedia china (BF16 original: 12,9297) | 12,968 | 12,986 | +0,43 % vs BF16 |
+| KL held-out vs BF16 / exp(KL)−1 | 0,0277 / 2,8 % | 0,0249 / 2,5 % | — |
+| Top-1 agreement vs BF16 / vs FP8 | 95,46 % / 98,58 % | 95,63 % / 95,04 % | — |
+| KL held-out vs FP8 oficial | 0,0045 (suelo numerico) | 0,0310 | — |
 
-Mediciones de latencia y throughput en DGX Spark (GB10), paso de decode sin especulación:
+Accuracy en tareas (greedy, emparejado con la ejecucion FP8 oficial):
 
-| Pesos | Decode por paso | Throughput servido |
+| Tarea | FP8 oficial | Receta E6AH-X6 |
 |---|---:|---:|
-| FP8 oficial | 27,7 ms | referencia |
-| E6A | 20,9 ms | +12-27% |
-| E6AH | 19,3 ms | +16-34% |
+| CMMLU (11.582) | 82,19 | 82,68 |
+| GSM8K thinking off (1.319) | 97,04 | 95,98 |
+| GSM8K thinking on (primeros 300) | 97,67 | 98,00 |
+| HumanEval thinking off / on | 94,51 / 95,12 | 93,29 / 95,73 |
+| MBPP (500) | 79,80 | 78,20 |
+| Tool calling (189, in-house) | 100 | 99,47 |
+| Needle 64K/128K, 4 y 64 claves (40 cada uno) | 40/40, 40/40 | 40/40, 40/40 |
+| Diferencia agrupada sin CMMLU (2.636 items), IC 95 % | — | −0,87 pp [−1,50, −0,25] |
+| Diferencia agrupada con CMMLU (14.218 items), IC 95 % | — | +0,24 pp [−0,10, +0,57] |
 
-Conjunto de evaluación: held-out de 54.566 filas puntuadas con teacher forcing. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Mediciones del overlay de tronco solo (`E6A` y `E6AH`, expertos FP8 oficiales, conjunto held-out de 54.566 filas):
+
+| Pesos | KL vs BF16 | KL vs FP8 oficial | Top-1 vs FP8 | Paso decod. sin especulacion | Throughput |
+|---|---:|---:|---:|---:|---:|
+| FP8 oficial | 0,0277 | 0,0045 | 98,6 % | 27,7 ms | base |
+| E6A | 0,0290 | 0,0193 | 96,2 % | 20,9 ms | +12-27 % |
+| E6AH | 0,0295 | 0,0212 | 96,0 % | 19,3 ms | +16-34 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el overlay añade 1,35 GiB (E6A) o 1,59 GiB (E6AH) sobre el repo FP8 oficial; el total depende del base (35B en FP8, aproximadamente 35 GB más overhead).
-- GPU recomendadas: DGX Spark (GB10) validado en las mediciones; para el base completo se requiere probablemente A100 80 GB, H100 o configuraciones multi-GPU, aunque no se especifica en la información disponible.
-- Consumer GPU: no cabe en GPU de consumo individuales por el tamaño del base; el overlay por sí solo no es suficiente para inferencia.
-- Opciones de despliegue: exclusivamente mediante motor de inferencia custom capaz de cargar el formato mixto; no es cargable por exllamav3 ni transformers tal cual.
-- Latencia y throughput: 19,3-20,9 ms por paso de decode sin especulación en DGX Spark; throughput servido 12-34% superior al FP8 oficial.
+- VRAM estimada: el repositorio completo ocupa 27,5 GB en disco; el overlay `E6AH` anade 1,59 GiB y `E6A` 1,35 GiB sobre el modelo base FP8. En las mediciones, la memoria residente con pool KV de 1M tokens y vision activada es de 74,4 GiB (receta) frente a 84,2 GiB (FP8 oficial). El peso residente de expertos baja de 32,2 GB a 24,3 GB con `X6`.
+- GPU recomendadas: DGX Spark (GB10) es el hardware de referencia del autor. No se han publicado mediciones para A100, H100 ni otras GPU.
+- GPU de consumo: no disponible; el requisito de memoria (decenas de GiB) y la dependencia de un motor especifico impiden confirmar compatibilidad con RTX 4090 u otras consumer.
+- Opciones de despliegue: requiere un build de spark-engine con soporte de expertos enrutados EXL3 para Qwen4 (posterior a v0.3.16). No es cargable con exllamav3 ni transformers tal cual. El ensamblaje se realiza con `assemble_recipe.py` a partir del directorio FP8 oficial y las carpetas del overlay.
+- Latencia y throughput: paso de decodificacion sin especulacion de 18,0 ms (1 fila) / 24,2 ms (4 filas) con la receta; throughput servido de 78,8-97,4 tok/s en 1 stream y 168,0-242,0 tok/s en 4 streams; prefill de 2628-2822 tok/s entre 4K y 64K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-FP8 (base) | 35B totales, ~3B activos | no disponible | Apache-2.0 | safetensors FP8 | Oficial, cargable por motores estándar |
-| Este overlay (E6AH) | 35B totales, ~3B activos | no disponible | Apache-2.0 | safetensors mixto FP8+EXL3+BF16 | No standalone, requiere motor custom |
-| Cuantización 8-bit RTN del trunk | 35B totales, ~3B activos | no disponible | Apache-2.0 | safetensors | Referencia de KL 0,0199 vs FP8, citada en la model card |
+| `fly9i/Qwen4-35B-A3B-FP8-EXL3-6bit-trunk` (receta E6AH-X6) | 35B totales / 3B activos | Hasta 1M tokens de pool KV | Throughput +42-46 % vs FP8; perplejidad +0,05 % vs BF16 | apache-2.0 | Overlay no standalone; requiere motor spark-engine |
+| `Qwen/Qwen4-35B-A3B-FP8` (base oficial) | 35B totales / 3B activos | Hasta 1M tokens de pool KV | Linea base de las mediciones (54,8-68,4 tok/s en 1 stream) | apache-2.0 | Cargable en motores estandar con soporte FP8 |
+| Overlay `E6A` / `E6AH` (tronco solo, expertos FP8) | 35B totales / 3B activos | Igual que base | Throughput +12-34 %; KL vs FP8 0,0193-0,0212 | apache-2.0 | Mismo motor spark-engine |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se han identificado en la informacion disponible otras alternativas comparables de cuantizacion EXL3 6 bits para este modelo base.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es standalone: solo contiene tensores overlay y requiere copiar o enlazar todos los archivos del repo FP8 oficial más los de una carpeta de variante.
-- No es cargable por exllamav3 ni transformers; exige un motor de inferencia personalizado, lo que limita su uso en producción sin desarrollo adicional.
-- La divergencia KL frente al FP8 oficial es de 0,019-0,021, con concordancia top-1 del 96%, lo que implica un 4% de discrepancias en la selección de token respecto al modelo oficial.
-- El KL del modelo es escalonado: cualquier perturbación visible del trunk altera selecciones MoE top-8 y de bloque, por lo que ~0,02 frente al FP8 es el suelo para cualquier cuantización del trunk (8-bit RTN mide 0,0199).
-- Sesgos conocidos: no documentados en la información disponible; se heredan del modelo base.
-- Riesgo de alucinación: no cuantificado en la documentación; se hereda del base.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache-2.0 permite uso comercial, pero la dependencia de un motor custom puede condicionar el despliegue real.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
+- El repositorio no es standalone: solo contiene tensores de overlay; es obligatorio descargar el modelo base FP8 oficial y ensamblar con `assemble_recipe.py`.
+- No es cargable con exllamav3 ni transformers; requiere un motor de inferencia custom con soporte de expertos enrutados EXL3 para Qwen4.
+- Perdida de accuracy estadisticamente significativa en generacion con thinking off: GSM8K thinking off pierde 1,06 pp [−1,76, −0,37] y tareas de codigo pierden aproximadamente 0,9 pp agrupadas. La mayor parte de la perdida proviene de los expertos a 6 bits (`X6`), no del tronco.
+- El arranque en frio es aproximadamente 1 s mas lento que el directorio oficial y el autor no ha identificado la causa.
+- El KL frente al FP8 oficial tiene un suelo de aproximadamente 0,02 por la sensibilidad de las selecciones top-8 del MoE a cualquier perturbacion del tronco; no se puede reducir mas con cuantizacion del tronco.
+- `X6` (expertos enrutados a 6 bits) se describe como artefacto de investigacion, no como receta de produccion.
+- No hay informacion sobre sesgos, idiomas soportados oficiales, alucinacion ni restricciones adicionales de licencia mas alla de Apache 2.0 (heredada del modelo base).
+- Riesgo de alucinacion no evaluado en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face del overlay: https://huggingface.co/fly9i/Qwen4-35B-A3B-FP8-EXL3-6bit-trunk
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Repositorio Hugging Face: https://huggingface.co/fly9i/Qwen4-35B-A3B-FP8-EXL3-6bit-trunk
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.

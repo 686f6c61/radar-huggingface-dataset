@@ -2,88 +2,105 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-INT8-W8A8-Dynamic es una cuantizacion INT8 W8A8 dinamica del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario ai-doubao en Hugging Face. Se trata de un derivado del modelo base de DeepSeek, no de un modelo entrenado desde cero: el repositorio aplica cuantizacion de pesos y activaciones a INT8 sobre las capas lineales del transformer mientras preserva en BF16/FP32 las componentes sensibles (embeddings, cabeza de salida, gates, normas, vision, aligner y ciertas proyecciones de atencion).
+DeepSeek-V4.1-Flash-1214-INT8-W8A8-Dynamic es una cuantizacion de precision mixta del modelo multimodal deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario ai-doubao. Se distribuye en formato compressed-tensors con esquema W8A8 (pesos INT8 simetricos por canal y activaciones INT8 dinamicas por token) para todas las capas lineales, y mantiene en BF16/FP32 o FP8 nativo los componentes sensibles a la cuantizacion: embeddings, cabeza de salida, atencion con estructura de bloques, enrutadores del MoE, modulos de vision y tablas Engram.
 
-El modelo base pertenece a la familia DeepSeek-V4.1-Flash, una arquitectura de mezcla de expertos (MoE) con expertos enrutados y compartidos, expertos MTP (multi-token prediction) y tablas Engram de memoria externa. La cuantizacion emplea el formato `compressed-tensors` (`int-quantized`) con calibracion de 524.288 tokens y las tecnicas SmoothQuant y GPTQ con recorte MSE ponderado por Hessiano. El resultado es un checkpoint de aproximadamente 790 GB totales (unos 588 GB de pesos residentes en GPU y unos 202 GB de tablas Engram en RAM del host), disenado para despliegue en 8 GPU de 80-96 GB con offloading a DDR5.
+El modelo base es un transformer MoE de gran escala con 763.205.315.794 parametros totales segun los metadatos del Hub, con 40 capas y 384 expertos enrutados por capa, mas 128 expertos MTP. El repositorio ocupa 773,6 GB, de los cuales unos 570,8 GB residen en GPU y unos 202,8 GB corresponden a tablas Engram en memoria host DDR5. Esta pensado para despliegues en 8 GPU de 80 o 96 GB (H100, H20, Kunlunxin P800) con offloading a RAM del host.
 
-Su relevancia radica en que permite ejecutar un modelo MoE de gran tamano en infraestructura de 8 aceleradores con un supuesto impacto minimo en la precision, si bien la propia model card indica que la evaluacion de calidad de cuantizacion aun esta pendiente de publicacion.
+Su relevancia practica es que permite servir un modelo de este tamano en infraestructura de 8 aceleradores con una perdida de calidad medida muy contenida: +0,65 % de perplejidad global sobre 32 secuencias de 1024 tokens y una divergencia KL de 0,0303 frente al checkpoint original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con expertos compartidos y enrutados, expertos MTP y tablas Engram (según model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE; la model card menciona 40x384 expertos enrutados y 3x128 expertos MTP, sin total de parametros) |
+| Arquitectura | Transformer MoE multimodal (pipeline image-text-to-text), tipo deepseek_v41 |
+| Parametros totales | 763.205.315.794 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A8 INT8 dinamico (symmetric per-channel INT8 en pesos + dynamic per-token INT8 en activaciones) en formato compressed-tensors; BF16/FP32 en capas preservadas; FP8 + E8M0 en tablas Engram |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | W8A8 INT8 dinamico (pesos INT8 simetricos por canal, activaciones INT8 dinamicas por token); componentes preservados en BF16/FP32 y FP8+E8M0 |
+| Idiomas soportados | no disponible (calibracion en ingles, chino, codigo y matematicas) |
 | Licencia | MIT |
-| Formato de pesos | compressed-tensors (`int-quantized`) para vLLM; componentes preservados en BF16/FP32 |
+| Formato de pesos | safetensors en formato compressed-tensors (int-quantized), compatible con transformers y vLLM |
+| Tamano del repositorio | 773,6 GB (~570,8 GB en GPU + ~202,8 GB en host DDR5) |
+| Metodo de cuantizacion | GPTQ con MSE-clipped ponderado por Hessiana + SmoothQuant (alpha=0) |
+| Tokens de calibracion | 524.288 (512 x 1024) en 4 dominios |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de tipo MoE con expertos compartidos y enrutados. La model card del derivado cuantizado menciona explicitamente 40x384 expertos enrutados, 3x128 expertos MTP (multi-token prediction) y tablas Engram (WKV) almacenadas en memoria del host en FP8 + E8M0. Las capas lineales (atencion, expertos compartidos, expertos enrutados, expertos MTP, WKV de Engram y proyeccion principal MTP) se cuantizan a W8A8 INT8; se preservan en BF16/FP32 el embedding, la cabeza de salida, `attn.wo_a` (einsum block-diagonal de 8 grupos), `attn.indexer.*`, `attn.compressor.*`, `ffn.gate`, `hc_*`, las normas, `vision.*`, `aligner.*` y las cabezas DSpark.
+El modelo base emplea una arquitectura MoE con 40 capas de backbone, cada una con 384 expertos enrutados y expertos compartidos, ademas de 3x128 expertos MTP (multi-token prediction) y tablas de memoria Engram en las capas 1 y 14. La atencion usa una estructura wo_a con einsum en diagonal de bloques de 8 grupos, e incluye modulos indexer y compressor. El pipeline declarado es image-text-to-text, por lo que integra un modulo de vision y un aligner.
 
-El proceso de cuantizacion usa 524.288 tokens de calibracion (512 x 1024) balanceados en cuatro dominios: WikiText-103 en ingles, Wikipedia en chino, codigo y matematicas de GSM8K. Se aplican SmoothQuant y GPTQ con recorte MSE ponderado por Hessiano. La model card del modelo base indica que DeepSeek-V4.1-Flash-1214 es una version mejorada sobre DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017, con rendimiento global comparable a modelos open source varias veces mayores, aunque por detras de los modelos propietarios lideres. No se detallan en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplico RLHF o DPO.
+La cuantizacion se aplica a todas las capas lineales: atencion, expertos compartidos, los 384 expertos enrutados por capa, los expertos MTP y la proyeccion WKV de Engram. Se preservan sin cuantizar los embeddings, la cabeza LM, wo_a, indexer, compressor, la compuerta del FFN, las conexiones hiper-residuales (hc_*), las normalizaciones, el modulo de vision, el aligner y las cabezas DSpark. Las tablas Engram se mantienen en FP8 nativo con escala E8M0 en memoria host. El proceso de calibracion usa GPTQ con recorte MSE ponderado por la Hessiana sobre 524.288 tokens equilibrados entre WikiText-103 en ingles, Wikipedia en chino, codigo y GSM8K, con una ablacion empirica de SmoothQuant que confirma alpha=0 como optimo sobre activaciones entrenadas en FP8/FP4.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general segun la model card del modelo base.
-- Capacidades de codigo y matematicas implicitas en los dominios de calibracion (Code y GSM8K Math), aunque no se publican resultados que las cuantifiquen.
-- Soporte de vision: la presencia de modulos `vision.*` y `aligner.*` preservados en BF16/FP32 indica componentes multimodales de imagen.
-- Multi-token prediction (MTP): la arquitectura incluye expertos MTP, lo que sugiere decodificacion especulativa o prediccion de multiples tokens.
-- Memoria externa Engram: tablas WKV almacenadas en host y consultadas durante la inferencia.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (los dominios de calibracion incluyen ingles y chino, pero no se declaran idiomas soportados).
+- Generacion de texto conversacional multi-turno.
+- Procesamiento de entrada imagen-texto (pipeline image-text-to-text): el modelo base acepta imagenes junto con texto.
+- Razonamiento y matematicas: la calibracion incluye GSM8K y los resultados de perplejidad en el dominio matematico mejoran ligeramente tras la cuantizacion.
+- Generacion de codigo: el dominio de codigo es el menos afectado por la cuantizacion (+0,02 % de perplejidad).
+- Capacidades multilingues: la calibracion cubre ingles y chino; el conjunto completo de idiomas soportados no esta documentado.
+- Prediccion multi-token (MTP) mediante expertos dedicados en el modelo base.
+- Memoria Engram con tablas en memoria host para ampliar la capacidad efectiva sin ocupar VRAM.
+- Compatibilidad con endpoints y despliegue en vLLM segun las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Despliegue de inferencia en cluster de 8 GPU: el checkpoint esta pensado para servirse en configuraciones de 8x80 GB o 8x96 GB (H100, H20, Kunlunxin P800) con offloading de tablas Engram a DDR5, lo que permite ejecutar un MoE de gran tamano en nodos de 8 aceleradores en lugar de requerir un cluster mayor.
-- Servicio de generacion de texto a gran escala con vLLM: el formato `compressed-tensors` es nativo de vLLM, por lo que la integracion en pipelines de serving existentes es directa y no requiere conversion adicional.
-- Razonamiento y asistencia tecnica en produccion: el modelo base se presenta como comparable a modelos open source de mayor tamano, adecuado para tareas de razonamiento general y asistencia en dominios tecnicos.
-- Procesamiento de codigo y matematicas: los dominios de calibracion cubren codigo y GSM8K, lo que sugiere uso en generacion y analisis de codigo y resolucion de problemas matematicos, aunque sin metricas publicadas que lo respalden.
-- Tareas multimodales de imagen: la preservacion de `vision.*` y `aligner.*` permite tareas de comprension de imagen en el modelo cuantizado.
-- Evaluacion comparativa de cuantizacion: el repositorio sirve como referencia para estudiar el impacto de W8A8 dinamico con SmoothQuant + GPTQ en un MoE grande, con tablas de PPL y divergencia KL previstas.
+- Atencion al cliente multimodal: el modelo puede recibir capturas, documentos escaneados o imagenes junto con texto y mantener conversaciones multi-turno; el modulo de vision se preserva en BF16/FP32, de modo que la cuantizacion no degrada la percepcion visual.
+- Asistentes de codigo en produccion: con una perdida de perplejidad en codigo de solo +0,02 %, es adecuado para autocompletado, revision de parches y generacion de tests en pipelines de CI/CD desplegados con vLLM.
+- Analisis de documentacion tecnica en chino e ingles: la calibracion cubre ambos idiomas y la perplejidad en chino aumenta solo un +0,62 %, lo que lo hace viable para extraccion y resumen bilingue.
+- Razonamiento matematico asistido: la perplejidad en el dominio de matematicas mejora un 0,55 % tras la cuantizacion, por lo que es apto para tutoria y resolucion paso a paso de problemas tipo GSM8K.
+- Despliegue en infraestructura de 8 GPU de 80 GB: el reparto de ~570,8 GB en GPU y ~202,8 GB en DDR5 permite servir el modelo en nodos H100/H20/P800 sin necesidad de hardware de mayor capacidad.
+- Investigacion sobre cuantizacion W8A8: el repositorio incluye metricas detalladas (SQNR por capa, KL, acuerdo top-1/top-5) que lo convierten en una referencia reproducible para estudiar el impacto de INT8 dinamico en MoE de gran escala.
+- Evaluacion comparativa de checkpoints: al mantener el mismo pipeline y formato compressed-tensors, permite alternar entre el original FP4/FP8 y la version INT8 en el mismo servidor vLLM para medir latencia y calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de evaluacion de calidad de cuantizacion (WikiText-2 PPL, Code PPL, Chinese PPL, Math PPL, Overall PPL, KL Divergence, Top-1 Token Agreement, Top-5 Token Overlap) con todos los valores marcados como "Pending", indicando que la verificacion se esta ejecutando en 4x RTX 5090.
+Evaluacion end-to-end de doble via sobre 32 secuencias de 1024 tokens (32.768 tokens) comparando el checkpoint original FP4/FP8 con esta version W8A8 dinamica:
+
+| Metrica | Original | W8A8 Dynamic | Diferencia |
+|---|---:|---:|---:|
+| WikiText-2 PPL (16x1024) | 2,6621 | 2,6963 | +0,0342 (+1,28 %) |
+| Code PPL (8x1024) | 1,8512 | 1,8515 | +0,0003 (+0,02 %) |
+| Chinese PPL (4x1024) | 15,4366 | 15,5318 | +0,0952 (+0,62 %) |
+| Math PPL (4x1024) | 2,6592 | 2,6446 | -0,0146 (-0,55 %) |
+| Overall PPL (32x1024) | 3,0279 | 3,0476 | +0,0198 (+0,65 %) |
+| KL(P_orig || P_quant) | 0,00000 | 0,03031 | +0,03031 |
+| Top-1 token agreement | 100,00 % | 94,87 % | -5,13 % |
+| Top-5 token overlap | 100,00 % | 89,82 % | -10,18 % |
+| SQNR medio de atencion | infinito | 57,72 dB | — |
+| SQNR medio de MoE | infinito | 30,56 dB | — |
+| Similitud coseno capa 39 | 1,00000 | 0,98168 | -1,832 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K accuracy) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 588 GB de pesos residentes en GPU, mas unos 202 GB de tablas Engram en RAM del host, para un total de unos 790 GB.
-- GPU recomendadas: 8x96 GB o 8x80 GB, con ejemplos explicitos de 8x Kunlunxin P800 y 8x H100/H20.
-- Consumer GPU: no cabe en GPU de consumo; la model card menciona 4x RTX 5090 solo para el proceso de verificacion de cuantizacion, no para inferencia completa.
-- Opciones de despliegue: vLLM (formato `compressed-tensors` nativo); no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: ~570,8 GB de pesos residentes en GPU, mas ~202,8 GB de tablas Engram en memoria host DDR5 (total 773,57 GB).
+- GPU recomendadas: 8x H100 (80 GB), 8x H20 (96 GB) o 8x Kunlunxin P800 (96 GB); el autor indica explicitamente 8x 96 GB / 8x 80 GB.
+- No cabe en GPU de consumo: el modelo requiere un nodo multi-GPU de centro de datos con al menos 8 aceleradores de 80 GB.
+- Opciones de despliegue: vLLM (etiqueta explicita en el repositorio) y transformers con compressed-tensors; no se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-INT8-W8A8-Dynamic (este) | no disponible | no disponible | MIT | Hugging Face (ai-doubao) |
-| DeepSeek-V4.1-Flash-1214 (original) | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) |
-| DeepSeek-V4.1-Flash | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) |
-| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214 (original) | 763,2 B | no disponible | FP4/FP8 | MIT | Hugging Face, checkpoint de referencia |
+| DeepSeek-V4.1-Flash-1214-INT8-W8A8-Dynamic | 763,2 B | no disponible | INT8 W8A8 compressed-tensors | MIT | Hugging Face, 159 descargas |
 
-No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparables en la informacion proporcionada. La model card indica que el modelo base rinde a la par de modelos open source varias veces mayores, sin nombrar alternativas concretas.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluacion de calidad de cuantizacion esta pendiente: todos los valores de PPL, KL Divergence y agreement de tokens figuran como "Pending", por lo que no hay evidencia publicada de que la cuantizacion sea realmente "near-lossless".
-- El repositorio tiene 0 descargas y 0 likes, y fue creado por un usuario tercero (ai-doubao) sobre el modelo base de DeepSeek; no es una publicacion oficial de DeepSeek.
-- El despliegue requiere 8 GPU de 80-96 GB y unos 202 GB de RAM del host para las tablas Engram, lo que limita su uso a infraestructura de datacenter.
-- Los idiomas soportados no estan declarados.
-- No se detallan sesgos conocidos, riesgo de alucinacion ni restricciones de contexto del modelo base en la informacion disponible.
-- Licencia MIT declarada en el repositorio derivado; conviene verificar la licencia del modelo base antes de uso comercial.
-- La model card menciona un despliegue con offloading a DDR5 y tablas Engram en host, lo que implica dependencia de la memoria del sistema y posible impacto en latencia no cuantificado.
+- La cuantizacion introduce una divergencia KL de 0,0303 y reduce el acuerdo top-1 al 94,87 %, lo que puede afectar a tareas de generacion muy sensible a tokens exactos.
+- El SQNR medio de las capas MoE es de 30,56 dB, notablemente inferior al de atencion (57,72 dB); los expertos enrutados son el componente mas degradado.
+- La evaluacion se limita a 32 secuencias de 1024 tokens en cuatro dominios; no hay validacion en tareas generativas abiertas ni en contextos largos.
+- Los idiomas soportados no estan documentados; la calibracion solo cubre ingles y chino, por lo que el comportamiento en otros idiomas es incierto.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de gran escala; no se documentan mitigaciones especificas.
+- La licencia MIT permite uso comercial, pero el modelo base y los componentes preservados deben cumplir tambien su licencia original.
+- El despliegue exige offloading de tablas Engram a DDR5 del host, lo que anade dependencia de la memoria del sistema y de su ancho de banda.
+- El repositorio tiene 159 descargas y 2 likes, por lo que es una publicacion reciente con validacion comunitaria limitada.
 
 ## Enlaces
 
-- Repositorio del modelo cuantizado: https://huggingface.co/ai-doubao/DeepSeek-V4.1-Flash-1214-INT8-W8A8-Dynamic
+- Repositorio Hugging Face: https://huggingface.co/ai-doubao/DeepSeek-V4.1-Flash-1214-INT8-W8A8-Dynamic
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Logo de la familia DeepSeek-V4.1: https://github.com/deepseek-ai/DeepSeek-V2/blob/main/figures/logo.svg?raw=true
+- Repositorio DeepSeek-V2 (logo y referencia de la organizacion): https://github.com/deepseek-ai/DeepSeek-V2

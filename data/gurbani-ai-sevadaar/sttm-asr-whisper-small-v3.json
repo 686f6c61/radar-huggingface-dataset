@@ -1,0 +1,97 @@
+{
+  "schema": 2,
+  "id": "Gurbani-AI-sevadaar/sttm-asr-whisper-small-v3",
+  "slug": "gurbani-ai-sevadaar-sttm-asr-whisper-small-v3",
+  "author": "Gurbani-AI-sevadaar",
+  "url": "https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-whisper-small-v3",
+  "created_at": "2026-04-20T17:52:56.000Z",
+  "updated_at": "2026-12-17T16:27:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "pa"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "asr",
+    "gurbani",
+    "gurmukhi",
+    "punjabi",
+    "sehaj-path",
+    "kirtan",
+    "pa",
+    "dataset:surindersinghssj/gurbani-sehajpath-yt-captions-canonical",
+    "dataset:surindersinghssj/gurbani-sehajpath",
+    "dataset:surindersinghssj/gurbani-kirtan-yt-captions-300h-canonical",
+    "base_model:openai/whisper-small",
+    "base_model:finetune:openai/whisper-small",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 89,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 966995080,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sehaj Path Recitation (held-out eval)",
+      "dataset": "gurbani-sehajpath-yt-captions-eval-canonical",
+      "metric": "WER (step 12000, final)",
+      "value": 16.31
+    },
+    {
+      "task": "Sehaj Path Recitation (held-out eval)",
+      "dataset": "gurbani-sehajpath-yt-captions-eval-canonical",
+      "metric": "CER (step 12000, final)",
+      "value": 5.25
+    },
+    {
+      "task": "Sehaj Path Recitation (held-out eval)",
+      "dataset": "gurbani-sehajpath-yt-captions-eval-canonical",
+      "metric": "Best WER (step 11000)",
+      "value": 15.84
+    },
+    {
+      "task": "Sehaj Path Recitation (held-out eval)",
+      "dataset": "gurbani-sehajpath-yt-captions-eval-canonical",
+      "metric": "Best CER (step 11000)",
+      "value": 5.15
+    },
+    {
+      "task": "Kirtan (held-out eval)",
+      "dataset": "gurbani-kirtan-yt-captions-eval-canonical",
+      "metric": "WER (step 12000, final)",
+      "value": 54.8
+    },
+    {
+      "task": "Kirtan (held-out eval)",
+      "dataset": "gurbani-kirtan-yt-captions-eval-canonical",
+      "metric": "CER (step 12000, final)",
+      "value": 28
+    }
+  ],
+  "sources": []
+}

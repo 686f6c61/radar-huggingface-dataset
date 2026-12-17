@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Google Maps",
+      "url": "https://maps.google.fr/",
+      "snippet": "Find local businesses, view maps and get driving directions in Google Maps."
+    }
+  ]
 }

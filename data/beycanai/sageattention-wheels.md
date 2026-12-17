@@ -2,102 +2,93 @@
 
 ## Resumen
 
-`beycanai/sageattention-wheels` no es un modelo de IA, sino un repositorio de distribucion de wheels precompilados de SageAttention 2.2.0, una libreria de kernels CUDA de atencion cuantizada desarrollada por el grupo thu-ml (Universidad de Tsinghua). El autor del repo, beycanai, empaqueta los kernels sin modificar del tag `v2.2.0` de SageAttention para Linux x86_64 y Python 3.12, generando un wheel por cada combinacion de version menor de PyTorch y build de CUDA.
+`beycanai/sageattention-wheels` no es un modelo de lenguaje, sino un repositorio de distribucion de wheels precompiladas de SageAttention 2.2.0 para Linux x86_64. SageAttention es una biblioteca de kernels CUDA de atencion cuantizada (QK en int8, PV en fp16) desarrollada por el grupo thu-ml, orientada a acelerar la inferencia de modelos de difusion y transformers en GPUs NVIDIA. Este repositorio empaqueta los kernels sin modificar (tag `v2.2.0`) en un wheel por cada combinacion de version de Python, release menor de torch y build de CUDA, con soporte para compute capabilities 8.0, 8.6, 8.9 y 12.0.
 
-El problema que resuelve es practico: compilar SageAttention desde fuente es propenso a errores porque exige que el toolkit CUDA coincida exactamente con el build de PyTorch instalado, ademas de cabeceras y flags especificos. Estos wheels eliminan esa friccion en entornos ComfyUI, donde SageAttention se usa para acelerar la atencion en modelos de difusion como Qwen-Image o Wan.
+El proposito practico es evitar la compilacion manual de SageAttention, que historicamente ha sido fragil por la dependencia exacta entre torch, CUDA y el toolkit de nvcc. El repositorio incluye un `manifest.json` con URL, sha256, version de Python, torch, CUDA y arquitecturas de cada wheel, consumido automaticamente por el nodo Patch Sage Attention del paquete ComfyUI-BCNodes. Es relevante para usuarios de ComfyUI que quieran acelerar la generacion de imagen y video con Qwen-Image, Wan u otros modelos de difusion, donde la version 1.0.6 de SageAttention instalada via pip produce imagenes negras.
 
-Cada wheel incluye kernels para compute capabilities 8.0, 8.6, 8.9 y 12.0, cubriendo A100, RTX 3090, A6000, A4000, RTX 4090, L40S, RTX 5090 y RTX PRO Blackwell. No cubre Hopper (H100/H200, sm_90), B200 (sm_100) ni Turing o anteriores. El repo incluye un `manifest.json` que el pack ComfyUI-BCNodes lee en tiempo de instalacion para seleccionar el wheel correcto.
+El repositorio ocupa 0.2 GB y no contiene pesos de ningun modelo. Los wheels cubren Python 3.12 y 3.14, torch 2.10, 2.14 y 2.15, y builds de CUDA cu128, cu130, cu132, cu134.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (libreria de kernels CUDA de atencion, no un modelo neuronal) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica (los kernels operan con QK int8 y PV fp16 en `sageattn_qk_int8_pv_fp16_cuda`) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | No aplica (repositorio de wheels de kernels CUDA, no un modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QK int8, PV fp16 (kernel `sageattn_qk_int8_pv_fp16_cuda`) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica; se distribuyen wheels `.whl` (binarios `.so` con kernels compilados) |
+| Formato de pesos | Wheels `.whl` (Python) con extensiones `.so` compiladas para sm_80, sm_86, sm_89, sm_120 |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: no hay un modelo entrenado. SageAttention 2.2.0 implementa kernels de atencion con cuantizacion de las matrices QK a int8 y de la multiplicacion PV a fp16, disenados para sustituir a `torch.nn.functional.scaled_dot_product_attention` (SDPA) en pipelines de difusion con una perdida de fidelidad minima (cosine similarity superior a 0.9999 frente a SDPA en fp32, segun las pruebas del autor).
+No aplica en el sentido habitual: no hay un modelo entrenado. El contenido son kernels CUDA de atencion cuantizada compilados contra versiones concretas de torch y CUDA. Cada wheel se construyo en Ubuntu 22.04 (glibc 2.35, gcc 11) con un entorno virtual limpio por wheel, usando el nvcc de la version exacta de CUDA de torch, `TORCH_CUDA_ARCH_LIST="8.0;8.6;8.9;12.0"`, `NVCC_APPEND_FLAGS="--threads 1"`, `EXT_PARALLEL=1` y `pip wheel . --no-build-isolation --no-deps`.
 
-Los wheels se compilaron en Ubuntu 22.04 (glibc 2.35, gcc 11), un venv limpio por wheel con la version de torch correspondiente desde download.pytorch.org, el nvcc de la version exacta de CUDA de torch, `TORCH_CUDA_ARCH_LIST="8.0;8.6;8.9;12.0"`, `NVCC_APPEND_FLAGS="--threads 1"` y `EXT_PARALLEL=1`. Los unicos cambios sobre el codigo fuente son la etiqueta local de version (`2.2.0+cu128torch2.10`) y, para versiones de torch cuyas cabeceras exigen C++20, el cambio de `-std=c++17` a `-std=c++20` en `setup.py`. Cada `.so` se verifico con `cuobjdump --list-elf` para confirmar la presencia de sm_80, sm_86, sm_89 y sm_120.
+Los unicos cambios respecto al codigo fuente original son la etiqueta local de version (`2.2.0+cu128torch2.10`) y, en releases de torch cuyos headers exigen C++20, el cambio de `-std=c++17` a `-std=c++20` en `setup.py`. Cada `.so` se verifico con `cuobjdump --list-elf` para confirmar la presencia de sm_80, sm_86, sm_89 y sm_120. Cada wheel se instalo con `--no-deps` en un entorno limpio sobre cada GPU de prueba; se comprobo que el import funciona, que `sageattn_qk_int8_pv_fp16_cuda` devuelve una salida finita con similitud coseno superior a 0.99 frente a torch SDPA y que los ficheros de torch no se modifican.
 
 ## Capacidades
 
-- Aceleracion de la atencion en modelos de difusion dentro de ComfyUI mediante el nodo Patch Sage Attention de ComfyUI-BCNodes.
-- Seleccion automatica del wheel adecuado a partir de `manifest.json`, que lista URL de descarga, sha256, version de Python, version menor de torch, build de CUDA, arquitecturas y GPUs probadas.
-- Compatibilidad con seis combinaciones de torch y CUDA: cu128/torch 2.10, cu130/torch 2.10, cu130/torch 2.14, cu132/torch 2.14, cu132/torch 2.15 y cu134/torch 2.15.
-- Instalacion con `--no-deps` para no alterar la instalacion de PyTorch existente.
-- Script alternativo `tools/install_sageattention.sh` en ComfyUI-BCNodes para compilar contra el entorno propio cuando ningun wheel coincide (otra version de Python, torch o CUDA, o GPU fuera de la lista).
-- Verificacion funcional en cada GPU de prueba: importacion correcta, salida finita y cosine similarity superior a 0.99 frente a SDPA, sin modificar archivos de torch.
+- Aceleracion de la atencion en inferencia de modelos de difusion y transformers mediante kernels CUDA cuantizados (QK int8, PV fp16).
+- Soporte de las siguientes arquitecturas de GPU: sm_80 (A100), sm_86 (RTX 3090, A6000, A4000), sm_89 (RTX 4090, L40S) y sm_120 (RTX 5090, RTX PRO Blackwell).
+- Integracion automatica con ComfyUI a traves del nodo Patch Sage Attention de ComfyUI-BCNodes, que lee `manifest.json` en tiempo de instalacion y elige el wheel compatible.
+- Instalacion sin recompilacion mediante `pip install --no-deps` del wheel correspondiente.
+- Verificacion de fidelidad numerica frente a torch SDPA (similitud coseno 0.99993 en los casos medidos).
+- No incluye capacidad de generacion de texto, vision, tool calling, agentes ni multilingue: no es un modelo.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en ComfyUI con modelos de difusion: instalar el wheel correspondiente y activar el nodo Patch Sage Attention para reducir el tiempo por paso en pipelines de generacion de imagen, con speedups medidos de 1,18x a 1,4x en N=4096 y de 1,24x a 1,53x en N=16384 segun GPU y build.
-- Despliegue reproducible en clusters con RTX 4090 o RTX 5090: fijar la combinacion torch/CUDA del entorno y descargar el wheel exacto por URL con hash sha256 verificado, evitando compilaciones locales divergentes entre nodos.
-- Sustitucion de `pip install sageattention` 1.0.6 en produccion: esa version produce imagenes negras en Qwen-Image y Wan, por lo que migrar a estos wheels 2.2.0 elimina el fallo conocido.
-- Integracion en imagenes Docker o entornos CI: el wheel se instala con `pip install --no-deps` sobre una base que ya tenga torch y CUDA, sin necesidad de toolkit CUDA ni compilador en la imagen final.
-- Automatizacion de instalacion en packs de terceros: leer `manifest.json` para resolver en tiempo de instalacion el wheel que coincide con `torch.__version__` y `torch.version.cuda` del entorno del usuario.
-- Entornos sin wheel compatible (H100, B200, otra version de Python): usar el script de compilacion del pack, que localiza o instala el toolkit CUDA adecuado, ajusta los trabajos de compilacion a la RAM libre y valida el kernel en cada GPU.
+- Aceleracion de ComfyUI en produccion: instalar el wheel que coincide con la version de Python, torch y CUDA del entorno para reducir el tiempo de atencion en pipelines de generacion de imagen y video. El nodo Patch Sage Attention de ComfyUI-BCNodes automatiza la seleccion del wheel a partir de `manifest.json`.
+- Generacion de imagen con Qwen-Image: sustituir la version 1.0.6 instalada via `pip install sageattention`, que produce imagenes negras, por el wheel 2.2.0 correspondiente a la GPU y al entorno.
+- Generacion de video con Wan: mismo escenario que el anterior, donde la version 1.0.6 tambien produce imagenes negras; el wheel 2.2.0 con kernels sm_80/86/89/120 resuelve el problema sin recompilar.
+- Despliegue en entornos con torch fijado: usar `--no-deps` para instalar el wheel sin alterar la version de torch existente, algo critico en servidores con dependencias bloqueadas.
+- Entornos sin wheel compatible: ejecutar `tools/install_sageattention.sh` de ComfyUI-BCNodes, que localiza el toolkit CUDA adecuado, instala headers si faltan, dimensiona los trabajos de compilacion segun la RAM libre y verifica el kernel en cada GPU.
+- Validacion de integridad en CI: descargar el wheel y comprobar el sha256 contra `manifest.json` antes de instalarlo en imagenes de contenedor reproducibles.
+- Benchmarking de atencion cuantizada: usar los wheels como base para medir el speedup de SageAttention frente a torch SDPA en distintas GPUs y configuraciones de secuencia.
 
 ## Benchmarks y rendimiento
 
-Resultados de `sageattn_qk_int8_pv_fp16_cuda` frente a torch SDPA en bf16, forma (1, 24, N, 128), HND, cada wheel en un venv limpio. Cosine similarity calculada frente a SDPA en float32; tiempos por llamada.
+Resultados de `sageattn_qk_int8_pv_fp16_cuda` frente a torch SDPA (bf16, forma (1, 24, N, 128), HND), cada wheel en un entorno limpio con su propio torch. La similitud coseno se calcula frente a SDPA en float32; los tiempos son por llamada.
 
-| Wheel | GPU | Cosine | N=4096: SDPA / Sage | Speedup | N=16384: SDPA / Sage | Speedup |
+| Wheel | GPU | Coseno | N=4096: SDPA / Sage | Speedup | N=16384: SDPA / Sage | Speedup |
 |---|---|---|---|---|---|---|
-| 2.2.0+cu130torch2.14 | RTX 4090 | 0.99993 | 1,382 / 1,027 ms | 1,35x | 24,135 / 19,483 ms | 1,24x |
-| 2.2.0+cu132torch2.14 | RTX 4090 | 0.99993 | 1,407 / 1,117 ms | 1,26x | 24,141 / 19,094 ms | 1,26x |
-| 2.2.0+cu132torch2.15 | RTX 4090 | 0.99993 | 1,383 / 1,166 ms | 1,19x | 24,133 / 19,258 ms | 1,25x |
-| 2.2.0+cu134torch2.15 | RTX 4090 | 0.99993 | 1,420 / 1,129 ms | 1,26x | 24,561 / 19,425 ms | 1,26x |
-| 2.2.0+cu128torch2.10 | RTX 4090 | 0.99993 | 1,394 / 1,167 ms | 1,19x | 24,141 / 19,364 ms | 1,25x |
-| 2.2.0+cu130torch2.10 | RTX 4090 | 0.99993 | 1,388 / 1,172 ms | 1,18x | 24,077 / 19,413 ms | 1,24x |
-| 2.2.0+cu128torch2.10 | RTX 5090 | 0.99993 | 1,038 / 0,756 ms | 1,37x | 16,023 / 10,663 ms | 1,50x |
-| 2.2.0+cu130torch2.10 | RTX 5090 | 0.99993 | 1,044 / 0,746 ms | 1,40x | 16,063 / 10,482 ms | 1,53x |
-| 2.2.0+cu130torch2.14 | RTX 5090 | 0.99993 | 1,044 / 0,744 ms | (dato truncado en la model card) | no disponible | no disponible |
+| 2.2.0+cu130torch2.14 | RTX 4090 | 0.99993 | 1.382 / 1.027 ms | 1.35x | 24.135 / 19.483 ms | 1.24x |
+| 2.2.0+cu132torch2.14 | RTX 4090 | 0.99993 | 1.407 / 1.117 ms | 1.26x | 24.141 / 19.094 ms | 1.26x |
+| 2.2.0+cu132torch2.15 | RTX 4090 | 0.99993 | 1.383 / 1.166 ms | 1.19x | 24.133 / 19.258 ms | 1.25x |
+| 2.2.0+cu134torch2.15 | RTX 4090 | 0.99993 | 1.42 / 1.129 ms | 1.26x | 24.561 / 19.425 ms | 1.26x |
+| 2.2.0+cu128torch2.10 | RTX 4090 | 0.99993 | datos truncados en la model card | no disponible | no disponible | no disponible |
+
+El resto de filas (RTX 5090, RTX A4000, cp314) aparecen truncadas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- GPU con compute capability 8.0, 8.6, 8.9 o 12.0: A100, RTX 3090, A6000, A4000, RTX 4090, L40S, RTX 5090 y RTX PRO Blackwell.
-- GPUs no cubiertas: Hopper (H100, H200, sm_90), B200 (sm_100), Turing y anteriores. En esos casos hay que compilar con el script del pack.
-- Python 3.12 exclusivamente en los wheels publicados.
-- Version menor de torch identica a la del wheel (cualquier patch de esa version menor) y mismo build de CUDA; el wheel no carga en otro torch.
-- VRAM: no aplica como requisito propio de la libreria; el consumo lo determina el modelo de difusion que se ejecute.
-- Despliegue: instalacion con `pip install --no-deps` del wheel correspondiente; no requiere toolkit CUDA ni compilador en el entorno de ejecucion.
-- Throughput: segun la tabla de benchmarks, speedups de 1,18x a 1,40x en N=4096 y de 1,24x a 1,53x en N=16384, con mayor ganancia en RTX 5090 que en RTX 4090.
+- GPU compatibles: A100 (sm_80), RTX 3090 / A6000 / A4000 (sm_86), RTX 4090 / L40S (sm_89), RTX 5090 y RTX PRO Blackwell (sm_120).
+- GPUs no cubiertas por los wheels: Hopper H100 / H200 (sm_90), B200 (sm_100), Turing y anteriores. En esos casos hay que compilar con `tools/install_sageattention.sh`.
+- VRAM: no aplica como requisito propio del wheel; depende del modelo de difusion o transformer que se acelere.
+- Entorno de software: Linux x86_64, glibc 2.35 (Ubuntu 22.04), Python 3.12 o 3.14, torch 2.10 / 2.14 / 2.15, CUDA cu128 / cu130 / cu132 / cu134. El wheel exige el mismo release menor de torch con el que se compilo (cualquier patch de ese release) y el mismo build de CUDA; no carga en otro torch.
+- Opciones de despliegue: instalacion directa con `pip install --no-deps` del wheel; integracion en ComfyUI via ComfyUI-BCNodes; compilacion desde fuente con `tools/install_sageattention.sh` para entornos sin wheel compatible.
+- Latencia y throughput: segun la tabla de benchmarks, en RTX 4090 con N=4096 los tiempos por llamada van de 1.027 a 1.166 ms (speedups de 1.19x a 1.35x) y con N=16384 de 19.094 a 19.483 ms (speedups de 1.24x a 1.26x).
 
 ## Comparativa con modelos similares
 
-| Aspecto | SageAttention 2.2.0 (estos wheels) | SageAttention 1.0.6 (PyPI) | torch SDPA (referencia) |
-|---|---|---|---|
-| Tipo | Kernels de atencion cuantizada int8/fp16 | Kernels de atencion cuantizada (version antigua) | Atencion estandar de PyTorch |
-| Precompilado para torch 2.10-2.15 y CUDA 12.8-13.4 | Si, por combinacion | No | Incluido en torch |
-| Fallo conocido en Qwen-Image y Wan | No documentado | Si, imagenes negras | No aplica |
-| Fidelidad frente a SDPA fp32 | Cosine 0.99993 | No disponible | Referencia |
-| Speedup medido | 1,18x a 1,53x | No disponible | 1,0x |
-| Licencia | Apache 2.0 | Apache 2.0 | BSD-3-Clause |
+No disponible: el repositorio no es un modelo, por lo que no hay comparativa de parametros, contexto ni rendimiento de modelo. Como referencia de la biblioteca subyacente, SageAttention 2.2.0 compite con torch SDPA (incluido en los propios benchmarks) y con la version 1.0.6 de SageAttention, que la model card senala como causante de imagenes negras en Qwen-Image y Wan.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo ni imagenes por si mismo; solo acelera la capa de atencion de otros modelos.
-- Cobertura de hardware incompleta: sin soporte para H100, H200, B200, Turing ni GPUs anteriores a Ampere. En esos casos es obligatorio compilar desde fuente.
-- Solo Python 3.12 en los wheels publicados; otras versiones requieren el script de compilacion.
-- El wheel debe coincidir exactamente con la version menor de torch y el build de CUDA del entorno; una actualizacion de torch invalida la instalacion.
-- Debe eliminarse antes cualquier SageAttention 1.x (`pip uninstall sageattention`); la convivencia de versiones no esta soportada.
-- La instalacion con `--no-deps` es intencionada para no alterar torch, pero implica que las dependencias deben estar ya resueltas en el entorno.
-- Los datos de rendimiento de la model card estan truncados para el wheel cu130/torch 2.14 en RTX 5090; no se dispone de esa cifra.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-11-28, por lo que no hay historial de uso comunitario que valide los binarios mas alla de las pruebas del autor.
-- Los kernels son los originales de SageAttention v2.2.0 sin modificar, pero la cadena de custodia de los binarios depende del autor del repo; conviene verificar el sha256 de `manifest.json` antes de instalar en produccion.
+- No es un modelo: no genera texto, no tiene pesos, no soporta tool calling ni agentes. Cualquier evaluacion como modelo de IA es incorrecta.
+- Cobertura de GPU limitada: no hay kernels para Hopper (H100 / H200, sm_90), B200 (sm_100), Turing ni anteriores. En esas GPUs hay que compilar desde fuente.
+- Dependencia estricta de version: el wheel solo carga en el mismo release menor de torch y el mismo build de CUDA con el que se compilo. Un cambio de patch de torch dentro del mismo release menor es aceptable, pero cambiar de release menor o de CUDA no.
+- Riesgo de conflicto con instalaciones previas: es necesario desinstalar SageAttention 1.x (`pip uninstall sageattention`) antes de instalar el wheel; la 1.0.6 produce imagenes negras en Qwen-Image y Wan.
+- Instalacion con `--no-deps` obligatoria para no alterar la version de torch del entorno.
+- Solo Linux x86_64; no hay wheels para Windows ni macOS.
+- Python limitado a 3.12 y 3.14 en los wheels publicados; otras versiones requieren compilacion.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe cumplir las obligaciones de atribucion y aviso de cambios de dicha licencia.
+- Los kernels se verificaron con similitud coseno superior a 0.99 frente a SDPA, pero la cuantizacion int8 en QK introduce una degradacion numerica no nula que puede afectar a tareas sensibles a precision.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia publica de adopcion ni de incidencias reportadas por terceros.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/beycanai/sageattention-wheels
-- SageAttention (upstream, thu-ml): https://github.com/thu-ml/SageAttention
-- ComfyUI-BCNodes: https://github.com/0xBeycan/ComfyUI-BCNodes
-- Manifest de wheels: https://huggingface.co/beycanai/sageattention-wheels (archivo `manifest.json` en la raiz del repo)
-- PyTorch (descarga de builds): https://download.pytorch.org
+- SageAttention (codigo fuente original): https://github.com/thu-ml/SageAttention
+- ComfyUI-BCNodes (consumidor de `manifest.json`): https://github.com/0xBeycan/ComfyUI-BCNodes
+- Wheel de ejemplo (cp312, cu128, torch 2.10): https://huggingface.co/beycanai/sageattention-wheels/resolve/main/cp312/sageattention-2.2.0%2Bcu128torch2.10-cp312-cp312-linux_x86_64.whl

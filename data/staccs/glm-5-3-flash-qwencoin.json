@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/GLM-5.3-Flash-Qwencoin",
   "created_at": "2026-12-01T20:19:32.000Z",
-  "updated_at": "2026-12-10T15:22:05.000Z",
+  "updated_at": "2026-12-17T03:33:09.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 199,
+  "downloads_30d": 204,
   "trending_score": 0,
   "parameters": 321323031390,
   "parameters_human": "321.32B",

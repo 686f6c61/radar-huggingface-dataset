@@ -2,85 +2,84 @@
 
 ## Resumen
 
-Llama-gvz-kids es un repositorio de modelo publicado en Hugging Face por el usuario pirategamesdev bajo la licencia llama3.2. Por el identificador y la licencia asociada, se trata presumiblemente de un ajuste fino (fine-tuning) o variante derivada de la familia Llama 3.2 de Meta, aunque la model card no aporta ninguna descripción del modelo, su proposito ni sus datos de entrenamiento.
+Llama-gvz-kids es una cuantización GGUF en formato Q4_K_M del modelo meta-llama/Llama-3.2-3B-Instruct, publicada por el desarrollador pirategamesdev (Pirate Games). No incorpora ningún ajuste fino ni modificación de pesos: es el modelo base de Meta cuantizado y renombrado para su uso dentro de Nexus, una novela visual del estudio. El modelo se ejecuta de forma local y offline en la GPU del jugador mediante Ollama y lo emplean los personajes infantiles del juego.
 
-El repositorio no incluye pipeline declarado, idiomas soportados, arquitectura, numero de parametros ni informacion sobre el proceso de entrenamiento. Tampoco registra descargas ni likes en el momento de la consulta, lo que sugiere un proyecto personal o experimental sin validacion por parte de la comunidad.
+La relevancia de esta ficha es limitada desde el punto de vista de la investigación: se trata de un artefacto de distribución para un videojuego concreto, no de un modelo nuevo. Su interés práctico radica en que ejemplifica un patrón de despliegue de LLM en producto comercial (cuantización Q4_K_M, verificación de integridad por SHA-256, ejecución local con Ollama) y en que hereda íntegramente las capacidades y limitaciones de Llama 3.2 3B Instruct.
 
-Su relevancia actual es muy limitada desde el punto de vista tecnico: no hay evidencia publicada de capacidades, benchmarks ni calidad de generacion. Se documenta aqui como ficha de referencia, dejando constancia explicita de los datos ausentes.
+El repositorio ocupa 2,0 GB y el archivo `Llama-gvz-kids.gguf` mide 2.019.377.376 bytes. Los metadatos del Hub indican 3.212.749.888 parámetros de pesos completos, coherentes con el modelo base de 3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer derivada de Llama 3.2, no confirmado) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | llama3.2 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (Llama 3.2), según el modelo base |
+| Parametros totales | 3.212.749.888 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3.2 3B Instruct soporta 128K tokens, pero la model card no lo declara) |
+| Tipos de cuantizacion | GGUF Q4_K_M (única cuantización publicada) |
+| Idiomas soportados | Español e inglés (según los tags de la model card) |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | GGUF (archivo único `Llama-gvz-kids.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. La licencia declarada (llama3.2) sugiere que el modelo deriva de la familia Llama 3.2 de Meta, pero no se especifica si se trata de un fine-tuning, una fusion, un modelo destilado o una variante de otro tipo, ni sobre que tamano concreto (1B, 3B, 11B con vision, 90B) se ha construido.
+No hay entrenamiento propio. La model card declara explícitamente "Modification: None. The weights are the unmodified Llama 3.2 3B Instruct, quantized". Por tanto, la arquitectura, los datos de entrenamiento, el proceso de alineación (RLHF/DPO) y las innovaciones técnicas son exactamente las del modelo base meta-llama/Llama-3.2-3B-Instruct, sobre el que esta ficha no aporta información adicional más allá de lo que declara el autor.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
+La única intervención técnica es la cuantización a Q4_K_M en formato GGUF, que reduce el peso a aproximadamente 2 GB manteniendo los pesos sin modificar en precisión original. El autor publica el SHA-256 del archivo (`dde5aa3fc5ffc17176b5e8bdc82f587b24b2678c6c66101bf7da77af9f7ccdff`) y el juego lo verifica antes de cargarlo, rechazando cualquier otro archivo. Esta verificación de integridad es el mecanismo de seguridad del despliegue.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente, aunque es esperable en un derivado de Llama 3.2.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible (no se indica si deriva de una variante multimodal de Llama 3.2).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta informado.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generación de texto conversacional multi-turno, heredada de Llama 3.2 3B Instruct.
+- Razonamiento básico, código y matemáticas elementales, con el techo propio de un modelo de 3B parámetros.
+- Soporte de tool calling / function calling: el modelo base Llama 3.2 Instruct lo incluye, aunque la model card de esta cuantización no lo documenta explícitamente.
+- Capacidades multilingües limitadas a español e inglés según los tags declarados.
+- Uso previsto como motor de diálogo de personajes en ficción interactiva (novela visual), con ejecución local y offline.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Evaluacion experimental de fine-tunings de Llama 3.2: el repositorio puede servir como punto de partida para inspeccionar como un desarrollador independiente ha adaptado la familia Llama 3.2, siempre que se descarguen y revisen los pesos y la configuracion.
-- Prototipado interno de chatbots: si los pesos resultan funcionales, podria emplearse en entornos de prueba cerrados, aunque la ausencia de documentacion obliga a validar manualmente el comportamiento antes de cualquier uso.
-- Investigacion sobre reproducibilidad: util como caso de estudio de repositorios sin model card completa, para analizar que informacion minima falta en publicaciones de modelos derivados.
-- Base para comparativas de licencias: permite estudiar como se aplica la licencia llama3.2 a modelos derivados publicados por terceros.
-- Aprendizaje sobre flujos de publicacion en Hugging Face: el repositorio ilustra un caso de publicacion minima (solo metadatos de licencia) y puede usarse como ejemplo negativo de documentacion.
-- Integracion en pipelines de evaluacion automatica: si se dispone de los pesos, podria incorporarse a baterias de pruebas para medir regresiones frente al modelo base de Llama 3.2.
+- Diálogo de personajes en ficción interactiva: es el caso de uso real del repositorio. El modelo genera las respuestas de los personajes infantiles de Nexus en tiempo de ejecución, con la ventaja de que la inferencia ocurre en la GPU del jugador sin conexión a red.
+- Despliegue offline en aplicaciones de escritorio: el patrón GGUF Q4_K_M + Ollama permite integrar un chatbot en una aplicación local sin servidor ni costes de API, con un archivo de 2 GB descargado en la instalación.
+- Prototipado rápido de asistentes conversacionales en español: al ser un modelo de 3B cuantizado, se puede levantar en minutos con Ollama o llama.cpp para validar flujos de diálogo antes de invertir en un modelo mayor.
+- Verificación de integridad en pipelines de distribución: el uso de SHA-256 publicado y comprobado en tiempo de carga sirve como referencia para distribuir modelos en productos de consumo y evitar sustituciones maliciosas del archivo.
+- Generación de texto con restricciones de recursos: en equipos con GPU de gama media o incluso CPU, un Q4_K_M de 3B ofrece latencia interactiva aceptable para tareas de chat y completado corto.
+- Evaluación comparativa de cuantizaciones: al ser pesos sin modificar, permite medir la pérdida de calidad de Q4_K_M frente al modelo base en FP16/BF16 en tareas de conversación en español e inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas propias y, al no haber modificación de pesos, cualquier benchmark aplicable sería el del modelo base meta-llama/Llama-3.2-3B-Instruct, que no se reproduce aquí porque no está en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano real del modelo, que no se especifica.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no puede determinarse sin conocer el numero de parametros.
-- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,0-2,5 GB con la cuantización Q4_K_M publicada (archivo de 2.019.377.376 bytes más overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; el modelo está pensado para ejecutarse en la GPU del jugador, por lo que el rango objetivo son GPUs de consumo.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más (por ejemplo, GTX 1650 4 GB, RTX 3050, RTX 4060 y superiores). También es viable en CPU con llama.cpp, con mayor latencia.
+- Opciones de despliegue: Ollama es el runtime declarado por el autor; al ser GGUF, también es compatible con llama.cpp y con servidores que acepten GGUF. La model card indica que el archivo es compatible con endpoints (tag `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles. No se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| pirategamesdev/Llama-gvz-kids | no disponible | no disponible | llama3.2 | Hugging Face (0 descargas, 0 likes) |
-| Llama 3.2 (familia oficial de Meta) | 1B, 3B, 11B (vision), 90B | hasta 128K tokens en las variantes oficiales | Llama 3.2 Community License | Hugging Face, ampliamente distribuido |
-| Fine-tunings comunitarios de Llama 3.2 | variable | variable | llama3.2 | Hugging Face, numerosos repositorios |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| Llama-gvz-kids (esta ficha) | 3,2B | No disponible | GGUF Q4_K_M | Llama 3.2 Community License | Cuantización sin modificar de Llama 3.2 3B Instruct; uso específico en un videojuego |
+| meta-llama/Llama-3.2-3B-Instruct | 3,2B | No disponible en esta ficha | Safetensors (original) | Llama 3.2 Community License | Modelo base oficial; misma calidad, mayor peso en disco |
+| Otras cuantizaciones GGUF de Llama 3.2 3B Instruct | 3,2B | No disponible | GGUF Q4_K_M, Q5_K_M, Q8_0, etc. | Llama 3.2 Community License | Equivalentes funcionalmente; esta solo aporta el archivo verificado por SHA-256 para Nexus |
 
-La comparativa se limita a la familia de origen porque no hay datos del modelo que permitan emparejarlo con alternativas concretas de su mismo tamano o tarea. Los datos de Llama 3.2 oficial se incluyen como referencia general de la familia declarada en la licencia.
+No se dispone de datos de rendimiento comparativo en la información proporcionada, por lo que la comparativa se limita a parámetros, formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas no puede estimarse la fiabilidad.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible; el campo de idiomas no esta informado.
-- Restricciones de licencia: la licencia llama3.2 impone condiciones de uso (incluida la Llama 3.2 Community License de Meta) que deben revisarse antes de cualquier uso comercial; el repositorio no aclara si se cumplen los requisitos de atribucion y redistribucion.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que impide inferir validacion por parte de la comunidad.
-- Fecha de creacion registrada como 2026-12-14, lo que puede indicar metadatos anomalos o una fecha futura respecto a la consulta; conviene verificar la integridad del repositorio.
-- No se indica el formato de pesos ni si el repositorio contiene realmente archivos de modelo utilizables.
+- Sesgos conocidos: hereda los sesgos del modelo base Llama 3.2 3B Instruct; no se documenta ningún análisis de sesgo específico en esta publicación.
+- Riesgo de alucinación: propio de un modelo de 3B parámetros; el autor no aporta mitigaciones más allá de la alineación de seguridad del modelo base.
+- Limitaciones de contexto o idioma: la model card solo declara español e inglés; el contexto máximo no se especifica en la información disponible.
+- Restricciones de licencia: sujeta a la Llama 3.2 Community License y a la Llama 3.2 Acceptable Use Policy. El uso comercial está permitido bajo los términos de dicha licencia, con las obligaciones de atribución y las restricciones de la política de uso aceptable; conviene revisar `LICENSE.txt` y `USE_POLICY.txt` antes de reutilizarlo.
+- Caveat de producción: el archivo está pensado para ser descargado y verificado automáticamente por la herramienta de instalación del juego Nexus. Su nombre y su propósito son específicos de ese producto; para otros usos es preferible acudir directamente al modelo base o a cuantizaciones estándar.
+- Integridad: el autor exige el SHA-256 indicado y rechaza cualquier otro archivo; si se redistribuye, debe mantenerse esa verificación.
+- Sin garantías de rendimiento: no hay benchmarks ni mediciones de latencia publicadas para esta cuantización.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/pirategamesdev/Llama-gvz-kids
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
+- Licencia del modelo: https://huggingface.co/pirategamesdev/Llama-gvz-kids/blob/main/LICENSE.txt
+- Sitio del desarrollador (Pirate Games): https://www.pirategames.dev/

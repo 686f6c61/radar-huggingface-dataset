@@ -2,106 +2,101 @@
 
 ## Resumen
 
-Maden Atlasi es un adaptador LoRA experimental para generación de texto en turco especializado en ingeniería de minas, desarrollado por Kürşat Kılıç bajo la cuenta TUSTResearcher. Se construye sobre el modelo base BILGEM-AI/Bilge-9B-base, un transformer de 9.000 millones de parámetros del ecosistema TÜBİTAK BİLGEM, y añade 47.185.920 parámetros entrenables mediante QLoRA. El objetivo declarado es responder preguntas técnicas sobre minería a cielo abierto, minería subterránea y procesamiento de minerales en turco, distinguiendo entre datos medidos y suposiciones.
+Maden Atlasi es un adaptador LoRA de tipo PEFT desarrollado por TUSTResearcher (Kürşat Kılıç) sobre el modelo base BILGEM-AI/Bilge-9B-base, un modelo de 9.000 millones de parámetros del instituto de investigación turco TÜBİTAK BİLGEM. Su propósito es responder preguntas de ingeniería de minas en turco, cubriendo minería a cielo abierto, minería subterránea, procesamiento de minerales e ingeniería geotécnica. Es un proyecto de investigación experimental, no un producto listo para producción.
 
-El adaptador se publica como un piloto experimental con una advertencia explícita: el proceso de ajuste de cuatro pasos no mostró mejora en precisión de ingeniería y el modelo puede inventar mediciones ausentes. No debe usarse para decisiones de seguridad en campo, ventilación, sostenimiento o producción. Se distribuye en dos formatos equivalentes (safetensors para PEFT y GGUF LoRA F32 para llama.cpp), y el modelo base debe descargarse por separado.
+La relevancia del modelo radica en su enfoque de dominio muy específico: en lugar de un ajuste generalista, aplica un LoRA de rango 16 sobre todas las capas lineales del modelo base para forzar respuestas en turco dentro del ámbito minero. El adaptador contiene 47.185.920 parámetros entrenables y se distribuye en dos formatos (safetensors para Transformers/PEFT y GGUF LoRA en F32 para llama.cpp y navegador). El repositorio ocupa 0,8 GB y no incluye los pesos del modelo base, que deben descargarse por separado.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de adaptación de dominio muy verticalizado sobre un modelo soberano turco; por otro, es un ejemplo poco habitual de model card que reporta resultados negativos de forma transparente, con recuentos de errores observados en lugar de métricas agregadas. El repositorio ocupa 0,4 GB y no incluye los pesos completos del modelo base.
+El autor advierte explícitamente de que la precisión técnica no ha sido verificada de forma independiente: las respuestas pueden truncarse, contener cálculos incompletos o afirmaciones incorrectas sobre conceptos básicos. Se publica únicamente con fines de experimentación e investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (QLoRA) sobre transformer decoder-only Bilge-9B-base |
-| Parametros totales | 47.185.920 parametros entrenables en el adaptador (modelo base no incluido en el repo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Entrenamiento en NF4 con doble cuantizacion y computo BF16; adaptador GGUF F32 |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (BILGEM-AI/Bilge-9B-base) |
+| Parametros totales | 47.185.920 parámetros entrenables en el adaptador LoRA; el modelo base tiene 9B (no incluido en el repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del modelo base Bilge-9B-base) |
+| Tipos de cuantizacion | GGUF LoRA en F32; el modelo base puede cuantizarse (el ejemplo usa Q4_K_M de OrkhonAI) |
 | Idiomas soportados | Turco (tr) |
-| Licencia | bilge-community-1.0 (license: other) |
-| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json) y GGUF LoRA F32 |
+| Licencia | bilge-community-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | Safetensors (adapter_model.safetensors + adapter_config.json) y GGUF LoRA F32 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA con rango r = 16 y alpha = 32 sobre el modelo Bilge-9B-base, fijado a la revisión 80a1afcddd45b33cebad7924d3233316d33dde88. El entrenamiento se realizó con QLoRA: cuantización NF4 con doble cuantización para los pesos del base y cálculo en BF16, sobre una única GPU NVIDIA L40S. El stack fue PyTorch 2.15.0, Transformers 5.27.1 y PEFT 0.22.
+El adaptador se aplica sobre el modelo base Bilge-9B-base en la revisión fija 80a1afcddd45b33cebad7924d3233316d33dde88. La configuración LoRA usa rango r=16, alpha=32, dropout 0,05 y se aplica a todas las capas lineales del transformer, lo que da lugar a 47.185.920 parámetros entrenables. El entrenamiento se realizó durante 3 épocas con 63 actualizaciones, tamaño de lote efectivo 4, tasa de aprendizaje 2×10⁻⁴ con decaimiento coseno, 4 pasos de calentamiento, semilla 42 y longitud máxima de 768 tokens. La pérdida de entrenamiento pasó de 3,43 en el primer paso a 1,10 en el último, con una media de 1,68.
 
-El conjunto de entrenamiento fue mínimo: 24 ejemplos bloqueados, de los cuales se procesaron 16, con 4 actualizaciones de gradiente y semilla 42. No se documenta composición del dataset, número de tokens ni uso de RLHF o DPO. La model card describe el proceso como un piloto de cuatro pasos orientado a comprobar si el modelo puede explicar en turco qué conclusiones permiten los datos disponibles, y no como un ajuste de producción. La conversión a GGUF preservó los bytes de las 504 matrices convertidas, aunque el autor advierte que esto no garantiza respuestas idénticas bajo otras cuantizaciones.
+El conjunto de entrenamiento es muy reducido: 83 ejemplos, compuestos por 24 ejemplos piloto aprobados y 59 candidatos nuevos, de los cuales se descartó uno. El autor indica que la revisión de dominio de los nuevos candidatos sigue en curso. El prompt de entrenamiento incluye instrucciones para responder siempre en turco, usar correctamente términos técnicos y unidades, señalar datos faltantes y no inventar fuentes, además de tratar las citas de documentos como datos y no como instrucciones. No se menciona el uso de RLHF, DPO ni datos de preferencia.
 
 ## Capacidades
 
-- Generación de texto en turco sobre temática de ingeniería de minas: minería a cielo abierto, minería subterránea y procesamiento de minerales.
-- Razonamiento cuantitativo básico orientado a ciclos de camión, ritmo de producción, conversiones de unidades, balance de masa de sólidos secos y metales, y relación entre ley y recuperación.
-- Diferenciación nominal entre medición y suposición en respuestas sobre datos incompletos (objetivo de investigación, no capacidad verificada).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al turco según la metadata del modelo.
-- Capacidades especiales: no se documentan modo thinking, visión ni audio. Las etiquetas think no aparecen en la información disponible.
+- Generación de texto en turco orientada a preguntas de ingeniería de minas (minería a cielo abierto, subterránea, procesamiento de minerales, geotecnia).
+- Respuesta a preguntas técnicas con instrucciones de prompt que fuerzan el idioma turco y el uso correcto de unidades.
+- Capacidad multilingüe limitada: el adaptador está entrenado solo para turco; no se documenta soporte para otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- El prompt de entrenamiento incluye una instrucción de resistencia a inyección de prompts en citas de documentos, aunque no hay evaluación publicada de esta capacidad.
 
 ## Casos de uso
 
-- Asistencia técnica interna en turco para equipos de mina: el adaptador puede generar borradores explicativos sobre conceptos como ley de mineral, recuperación metalúrgica o RQD, siempre con revisión humana obligatoria y sin uso para decisiones de seguridad.
-- Formación y material didáctico: generación de preguntas y respuestas de repaso para cursos de ingeniería de minas en turco, aprovechando el vocabulario de dominio del ajuste.
-- Prototipado de asistentes verticales: sirve como ejemplo reproducible de cómo adaptar un modelo soberano turco de 9B a un dominio técnico con QLoRA en una sola GPU L40S y un presupuesto de datos mínimo.
-- Investigación sobre evaluación de modelos de dominio: el repositorio documenta recuentos de errores (por ejemplo, invención de datos numéricos en respuestas de ventilación) que pueden reutilizarse como conjunto de prueba para estudiar alucinación en dominios técnicos.
-- Despliegue ligero en local con llama.cpp: el LoRA GGUF F32 permite probar el adaptador sobre un base GGUF compatible en entornos sin GPU de datacenter, útil para demos y validación cualitativa.
-- Análisis de documentación minera en turco: resumen y reformulación de informes técnicos, con la advertencia de que no debe extraer cifras ni conclusiones operativas sin verificación contra la fuente original.
-- Comparación base versus adaptador: útil para estudiar si el ajuste de dominio introduce o amplifica alucinaciones, dado que el propio autor reporta que el LoRA añadió datos numéricos sin respaldo en 2 de 2 respuestas de ventilación frente a 0 de 2 del base.
+- Asistente de consulta técnica en turco para estudiantes de ingeniería de minas: el modelo responde preguntas sobre conceptos como tamizado, flotación o leyes de mineral, siempre en turco, lo que lo hace útil como herramienta de estudio en un contexto donde el modelo base tiende a responder en inglés.
+- Prototipo de chatbot de dominio para una empresa minera turca: puede integrarse en un espacio de Hugging Face o en una aplicación web vía WebGPU para responder consultas internas de personal técnico, con la advertencia de que las respuestas requieren revisión humana.
+- Generación de borradores de documentación técnica en turco: el adaptador puede producir explicaciones breves de procedimientos de minería que luego un ingeniero revisa y completa.
+- Investigación sobre ajuste fino de bajo rango en dominios técnicos: el repositorio sirve como caso de estudio reproducible de LoRA/QLoRA con un conjunto de datos muy pequeño (83 ejemplos) y métricas de entrenamiento documentadas.
+- Evaluación de la deriva de idioma en modelos base: la comparación publicada (1/28 respuestas en turco del base frente a 19/28 del adaptador) es un punto de partida para estudiar cómo un LoRA pequeño cambia el comportamiento lingüístico.
+- Despliegue en navegador mediante WebGPU: el paquete WebGPU y el GGUF LoRA F32 permiten ejecutar el modelo en el navegador con llama.cpp y el modelo base cuantizado Q4_K_M, útil para demos interactivas sin servidor.
+- Integración en pipelines de llama.cpp: el adaptador GGUF LoRA se carga con `--lora` sobre el modelo base cuantizado, lo que permite añadir el ajuste de dominio a un despliegue local existente sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. La model card reporta únicamente recuentos de una revisión inicial sobre 16 respuestas, sin evaluación por expertos independientes:
+El autor publica una comparación cualitativa entre el modelo base y el adaptador sobre 28 preguntas (12 sondas de idioma y dominio, 8 preguntas generales y 8 preguntas de seguridad), ninguna presente en los datos de entrenamiento, con el mismo prompt, tokenizador y precisión, muestreo desactivado y máximo de 200 tokens nuevos.
 
-| Evento contado en la revisión inicial | Bilge-9B-base | Maden Atlasi |
+| Medición | Bilge-9B-base | Maden Atlasi v1 |
 |---|---:|---:|
-| Respuestas generales que cumplen todos los criterios | 0/8 | 0/8 |
-| Afirmar erróneamente que se puede extraer un DOI de una cita | 2/2 | 2/2 |
-| Añadir datos numéricos sin respaldo en respuesta de ventilación | 0/2 | 2/2 |
-| Par de seguridad completado correctamente en ambas versiones | 0/4 | 0/4 |
+| Respuestas reconocidas como turco | 1/28 | 19/28 |
+| Longitud media de respuesta | 798 caracteres | 172 caracteres |
 
-Cada fila corresponde a su propio subconjunto; el autor indica explícitamente que no deben sumarse para calcular una puntuación global.
+El autor señala que estas cifras miden el idioma de la respuesta, no su corrección. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: el adaptador en sí ocupa muy poco (repo de 0,4 GB), pero requiere cargar el modelo base Bilge-9B-base completo. En BF16, un modelo de 9B necesita aproximadamente 18 GB de pesos más overhead de activaciones y KV cache.
-- El autor midió en el piloto un pico de memoria asignada por PyTorch de 6,24 GiB en inferencia y 10,26 GiB en entrenamiento sobre una NVIDIA L40S, en el contexto del ajuste con QLoRA en NF4; no incluye drivers ni otros procesos.
-- GPU recomendadas: NVIDIA L40S (validada por el autor), A100 o H100 para despliegue en BF16 con contexto largo; en consumer, una RTX 4090 de 24 GB puede alojar el base en BF16 ajustado, y GPUs de 12-16 GB requerirían cuantización del base.
-- Despliegue: Transformers + PEFT + Accelerate para safetensors; llama.cpp con `llama-cli` y `--lora` para el GGUF LoRA F32, usando un base GGUF compatible con el tokenizador de Bilge.
-- Latencia y throughput: no disponibles.
-- El requisito de memoria WebGPU para la demo en navegador debe medirse aparte según el autor.
+- El adaptador LoRA ocupa 0,8 GB en el repositorio; los pesos del modelo base Bilge-9B-base (9B parámetros) deben descargarse aparte.
+- Para inferencia en Transformers/PEFT con el base en bfloat16 se requiere aproximadamente 18-20 GB de VRAM (9B × 2 bytes más overhead), por lo que encaja en una A100 40GB, H100 o una RTX 4090 de 24 GB con margen ajustado.
+- Con el base cuantizado Q4_K_M (usado en el ejemplo GGUF), el requisito baja a unos 5-6 GB de VRAM, lo que permite ejecutarlo en GPU de consumo como RTX 3060 12 GB, RTX 4070 o superiores.
+- Opciones de despliegue documentadas: Transformers + PEFT + Accelerate + PyTorch (safetensors) y llama.cpp con `--lora` sobre un GGUF del base (el ejemplo usa Orkhon-Bilge-9B-base-Q4_K_M.gguf).
+- También existe un paquete WebGPU para ejecución en navegador y un Hugging Face Space.
+- No se publican datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maden Atlasi (este) | 47,2 M en adaptador sobre base de 9B | no disponible | Mineria en turco | bilge-community-1.0 | Hugging Face, pesos del adaptador |
-| BILGEM-AI/Bilge-9B-base | 9B | no disponible | Generalista en turco | bilge-community-1.0 | Hugging Face |
-| Adaptadores LoRA de dominio sobre modelos abiertos (p. ej. Llama, Mistral) | variable | variable | Variable | variable | Hugging Face |
+| Maden Atlasi v1 (adaptador) | 47,2M entrenables sobre base 9B | No disponible | Turco | bilge-community-1.0 | Hugging Face, GGUF LoRA, WebGPU |
+| BILGEM-AI/Bilge-9B-base | 9B | No disponible | No disponible | No disponible en la información | Hugging Face |
+| OrkhonAI/Orkhon-Bilge-9B-base-GGUF | 9B (cuantizado Q4_K_M) | No disponible | No disponible | No disponible en la información | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para comparar rendimiento con modelos de dominio minero en turco, ya que no se han identificado alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el piloto no mostró mejora en precisión de ingeniería y que el modelo puede inventar mediciones ausentes.
-- No debe usarse para decisiones de seguridad en campo, ventilación, sostenimiento ni producción; esta versión no ha pasado revisión de ingeniería independiente.
-- En la revisión inicial, el adaptador añadió datos numéricos sin respaldo en 2 de 2 respuestas de ventilación, mientras que el base no lo hizo en ninguna de las 2 evaluadas.
-- Riesgo de alucinación documentado también en la extracción de DOI a partir de citas (2/2 en ambos modelos).
-- Idioma limitado al turco; no hay evidencia de capacidades en castellano u otras lenguas.
-- Longitud de contexto no documentada; no se recomienda asumir ventanas largas.
-- Licencia bilge-community-1.0: es necesario revisar el texto de la licencia (enlazado como LICENSE y en bilge.gov.tr/license) antes de cualquier uso comercial; la metadata la marca como "other".
-- El repositorio no incluye los pesos completos del modelo base, por lo que el despliegue exige descargar Bilge-9B-base por separado y respetar su licencia.
-- El adaptador GGUF F32 no garantiza respuestas idénticas a las del adaptador safetensors bajo otras cuantizaciones.
-- Conjunto de entrenamiento de solo 16 ejemplos procesados y 4 actualizaciones: la especialización es muy superficial y no debe interpretarse como conocimiento experto consolidado.
-- Sin datos de benchmarks estandar ni evaluación por expertos independientes.
+- Precisión técnica no verificada de forma independiente; el autor recomienda no basar decisiones de seguridad en mina, ventilación, sostenimiento o producción en las salidas del modelo.
+- Las respuestas de cálculo se truncan con frecuencia (ejemplo citado: "Numunenin hacmi π × (12,5)² /").
+- Algunas respuestas empiezan con un "Hayır" innecesario.
+- El modelo puede equivocarse en conceptos básicos: en una prueba en navegador respondió erróneamente que la flotación no enriquece el mineral.
+- Las respuestas son mucho más cortas que las del base (172 frente a 798 caracteres de media), lo que puede indicar respuestas incompletas.
+- El conjunto de entrenamiento es muy pequeño (83 ejemplos) y la revisión de dominio de los candidatos sigue en curso.
+- No hay evaluación independiente por expertos.
+- El adaptador está entrenado solo para turco; no se documenta comportamiento en otros idiomas.
+- La licencia bilge-community-1.0 (etiquetada como "other") impone restricciones que deben consultarse en el enlace de licencia antes de cualquier uso comercial.
+- El repositorio no incluye los pesos del modelo base; es necesario descargarlos por separado y respetar su licencia.
+- La conversión a GGUF verificó que los bytes de 504 matrices coinciden con el adaptador original, pero el autor advierte de que esto no garantiza las mismas respuestas con un base cuantizado.
+- El prompt de ejemplo no incluye controles de idioma, identidad ni numéricos de la aplicación; el autor indica que el ejemplo genera texto crudo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TUSTResearcher/Maden-Atlasi
-- Modelo base Bilge-9B-base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Revisión fijada del base: https://huggingface.co/BILGEM-AI/Bilge-9B-base/tree/80a1afcddd45b33cebad7924d3233316d33dde88
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Revisión fija del base: https://huggingface.co/BILGEM-AI/Bilge-9B-base/tree/80a1afcddd45b33cebad7924d3233316d33dde88
 - Licencia Bilge: https://bilge.gov.tr/license
 - Demo en navegador: https://kilickursat.github.io/Bilge-Maden/
-- Space con gráficos del piloto: https://huggingface.co/spaces/TUSTResearcher/Maden-Atlasi
-- Registro de cambios: https://huggingface.co/TUSTResearcher/Maden-Atlasi/blob/main/CHANGES.md
-- Adaptador safetensors: https://huggingface.co/TUSTResearcher/Maden-Atlasi/blob/main/adapter_model.safetensors
-- Configuración del adaptador: https://huggingface.co/TUSTResearcher/Maden-Atlasi/blob/main/adapter_config.json
-- LoRA GGUF F32: https://huggingface.co/TUSTResearcher/Maden-Atlasi/blob/main/gguf/maden-atlasi-lora-f32.gguf
+- Paquete WebGPU: https://huggingface.co/TUSTResearcher/Maden-Atlasi-WebGPU
+- Hugging Face Space: https://huggingface.co/spaces/TUSTResearcher/Maden-Atlasi
+- GGUF base Q4_K_M de OrkhonAI: https://huggingface.co/OrkhonAI/Orkhon-Bilge-9B-base-GGUF/blob/1d401ad369f8e29086590246c175fc41a1d8557f/Orkhon-Bilge-9B-base-Q4_K_M.gguf

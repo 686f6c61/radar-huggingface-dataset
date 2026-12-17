@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "TaterTotterson/Tater-Dual-v1",
+  "slug": "tatertotterson-tater-dual-v1",
+  "author": "TaterTotterson",
+  "url": "https://huggingface.co/TaterTotterson/Tater-Dual-v1",
+  "created_at": "2026-12-17T17:17:47.000Z",
+  "updated_at": "2026-12-17T17:17:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "tater",
+    "hydra",
+    "intent-classification",
+    "onnx",
+    "voice-assistant",
+    "en",
+    "dataset:AmazonScience/massive",
+    "base_model:BAAI/bge-base-en-v1.5",
+    "base_model:finetune:BAAI/bge-base-en-v1.5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 102315138,
+  "storage_human": "102 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2, BAAI/bge-base-en-v1.5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

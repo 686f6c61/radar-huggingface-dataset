@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "vinojcardoza/feedback-sentiment-classification",
+  "slug": "vinojcardoza-feedback-sentiment-classification",
+  "author": "vinojcardoza",
+  "url": "https://huggingface.co/vinojcardoza/feedback-sentiment-classification",
+  "created_at": "2026-12-17T17:32:35.000Z",
+  "updated_at": "2026-12-17T17:35:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "sentiment-analysis",
+    "customer-feedback",
+    "en",
+    "dataset:vinojcardoza/feedback-sentiment-classification",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:finetune:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109484547,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437966965,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "google-bert/bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sentiment classification",
+      "dataset": "Feedback Sentiment Classification",
+      "metric": "Accuracy",
+      "value": 0.906
+    },
+    {
+      "task": "Sentiment classification",
+      "dataset": "Feedback Sentiment Classification",
+      "metric": "Macro F1",
+      "value": 0.7956
+    },
+    {
+      "task": "Sentiment classification",
+      "dataset": "Feedback Sentiment Classification",
+      "metric": "Weighted F1",
+      "value": 0.9064
+    }
+  ],
+  "sources": []
+}

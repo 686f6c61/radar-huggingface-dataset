@@ -2,50 +2,49 @@
 
 ## Resumen
 
-MossCow es un modelo publicado en Hugging Face por el usuario RomixERR bajo licencia Apache 2.0. El repositorio tiene un tamano de 10,2 GB, lo que sugiere un modelo de pesos relativamente grandes (probablemente en el rango de 7B a 14B parametros en precision completa o en algun formato cuantizado), aunque no se dispone de informacion confirmada sobre su arquitectura ni su numero de parametros.
+MossCow es un merge de pesos de modelos de generación de imágenes texto-a-imagen construido sobre OpenMOSS-Team/MOSS-Image-SFT, publicado por el usuario RomixERR en Hugging Face. Combina variantes SFT del modelo base mediante mezcla de pesos con una LoRA adicional, y está ajustado específicamente para la generación de personas fotorrealistas, piel con aspecto natural y escenas con iluminación compleja de clave baja (low-key).
 
-La model card asociada es practicamente vacia: unicamente declara la licencia Apache 2.0 y no incluye descripcion, arquitectura, datos de entrenamiento, idiomas soportados ni resultados de evaluacion. El modelo no registra descargas ni likes en el momento de la consulta y no tiene pipeline declarado, lo que indica que es un artefacto reciente y sin validacion por parte de la comunidad.
+El modelo se distribuye bajo licencia Apache 2.0 y ocupa 10,2 GB en el repositorio. Está etiquetado como NSFW y sin filtro de contenido integrado, dirigido a un público adulto y a flujos de trabajo en ComfyUI. Su relevancia radica en ser un ejemplo de modelo comunitario derivado por merge de pesos, con recomendaciones de muestreo propias (Euler, Beta57, 31 pasos, CFG 3.5) distintas de las del modelo base.
 
-Por tanto, esta ficha se limita a recoger los datos verificables del repositorio y marca explicitamente como "no disponible" cualquier especificacion que no pueda confirmarse. No se recomienda su uso en produccion sin una evaluacion previa por parte del equipo que lo adopte.
+No se dispone de información sobre la arquitectura interna, el número de parámetros ni los datos de entrenamiento originales en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el tamano del repo, 10,2 GB, es el unico indicio) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio contiene 10,2 GB de datos, pero no se especifica el formato) |
+| Arquitectura | no disponible (modelo de difusion texto-a-imagen, detalles no especificados) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen) |
+| Tipos de cuantizacion | no disponible; el autor indica uso en bf16 con VAE en fp32 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (tamano del repo: 10,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con capas de estado o cualquier otra variante.
+MossCow es un merge de pesos: combina variantes SFT de OpenMOSS-Team/MOSS-Image-SFT mediante mezcla de pesos y añade una LoRA encima. El ajuste está orientado a personas fotorrealistas, piel viva natural e iluminación low-key compleja. No se han publicado detalles sobre la arquitectura del modelo base, el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. Cualquier afirmacion al respecto seria especulativa y, por tanto, se omite.
+El autor documenta un comportamiento notable: el modelo es muy literal y sensible al prompt, sin interpretación ni suavizado semántico. Recomienda configuraciones de muestreo específicas (sampler Euler, scheduler Beta57, 31 pasos, CFG 3.5, sin layer skipping, dtype bf16 con VAE fp32), que difieren de los valores por defecto del modelo base (Euler, 50 pasos, CFG 3.0, con salto de la capa 22 en la rama negativa). Las dimensiones de imagen deben ser múltiplos positivos de 16.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte para flujos de agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se indica si dispone de modo de razonamiento extendido, vision, audio u otras modalidades.
-- La unica capacidad inferible del repositorio es la de servir pesos de un modelo de lenguaje, sin garantia sobre su calidad o comportamiento.
+- Generación de imágenes texto-a-imagen con foco en personas fotorrealistas y piel natural.
+- Iluminación compleja de clave baja (side light, rim light, low warm key, doble fuente).
+- Soporte de prompt negativo, con rama negativa evaluada en su totalidad al no aplicar layer skipping.
+- Control de edad y anatomía mediante atributos físicos explícitos en el prompt positivo.
+- Compatibilidad con flujos de ComfyUI (los PNG de ejemplo incluyen el workflow embebido en metadatos).
+- Capacidades multilingües limitadas a inglés y chino según las etiquetas del modelo.
+- No se documenta soporte de tool calling, agentes, visión de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-Dado que no se dispone de informacion funcional sobre el modelo, los casos de uso que se enumeran a continuacion son genericos y requieren validacion empirica antes de cualquier adopcion:
-
-- Evaluacion interna y benchmarking: el equipo puede descargar los pesos y ejecutar sus propias pruebas (MMLU, HumanEval, GSM8K) para determinar si el modelo es competitivo frente a alternativas conocidas.
-- Experimentacion academica: util como base para estudiar el comportamiento de un checkpoint sin documentacion y comparar con modelos de referencia de la misma familia.
-- Pruebas de infraestructura de despliegue: sirve para validar pipelines de carga de pesos, cuantizacion y servido (vLLM, TGI, llama.cpp) antes de integrar modelos en produccion.
-- Ajuste fino supervisado: si el equipo confirma la arquitectura, podria emplearse como punto de partida para tareas especificas con datos propios.
-- Generacion de texto en entornos controlados: solo tras verificar calidad y sesgos mediante evaluacion manual.
-- Prototipado de asistentes conversacionales: con la cautela de que no hay garantia sobre el soporte multilingue ni sobre la calidad de las respuestas.
+- Retrato fotorrealista de estudio: el modelo está ajustado para piel natural y luz lateral o de contorno; se usaría con prompts que describan explícitamente la dirección y temperatura de la luz para obtener brillo realista en pómulos y nariz.
+- Ilustración editorial con iluminación dramática: adecuado para escenas low-key con fuentes de luz opuestas, gracias a su ajuste específico en esquemas de luz complejos.
+- Creación de personajes consistentes mediante repetición explícita de atributos: como cada generación es un arranque en frío, se usarían prompts con edad, género y rasgos físicos repetidos para mantener coherencia entre imágenes.
+- Flujos de trabajo en ComfyUI: los workflows embebidos en los PNG de ejemplo permiten cargar el grafo exacto y reproducir los resultados con los ajustes recomendados.
+- Generación de contenido para adultos bajo control de prompt: el modelo no tiene filtro integrado y responde literalmente, por lo que se usaría en entornos con verificación de edad y cumplimiento legal.
+- Prototipado rápido de conceptos visuales con prompt negativo para artefactos: la rama negativa fuerte permite eliminar manos deformes, texto y marcas de agua sin sobrecargar el positivo.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia orientativa, un repositorio de 10,2 GB podria corresponder a un modelo de aproximadamente 7B parametros en FP16 o a un modelo mayor cuantizado, pero no puede confirmarse.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 10,2 GB y el autor indica ejecución en bf16 con VAE en fp32, lo que sugiere requisitos en torno a 12-16 GB de VRAM para inferencia, aunque no se confirma en la documentación.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada. Si el modelo resultase ser de ~7B en FP16, cabria en GPUs con 16-24 GB de VRAM (RTX 4090, RTX 3090, A10G); si fuese mayor, requeriria A100/H100 o cuantizacion agresiva.
-- Opciones de despliegue: no documentadas. Habria que verificar el formato de pesos para decidir entre vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del repositorio podría caber en GPUs de gama alta con 16 GB o más, pero no hay dato oficial.
+- Opciones de despliegue: ComfyUI (documentado con workflows embebidos); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen parametros, contexto y rendimiento del modelo. A modo de referencia estructural, se indican alternativas de codigo abierto con licencia permisiva que suelen servir de linea base, pero sin datos para confrontar:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MossCow (RomixERR) | no disponible | no aplica | sin benchmarks | apache-2.0 | Hugging Face, 0 descargas, 4 likes |
+| OpenMOSS-Team/MOSS-Image-SFT (base) | no disponible | no aplica | sin benchmarks en la informacion | no disponible | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MossCow | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Llama 3.1 8B | 8B | 128k | Llama 3.1 Community | Hugging Face, Meta |
-| Mistral 7B | 7B | 32k | Apache 2.0 | Hugging Face, Mistral |
-| Qwen2.5 7B | 7B | 128k | Apache 2.0 | Hugging Face, Alibaba |
-
-La comparacion de rendimiento con estos modelos queda pendiente de evaluacion independiente.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, lo que impide conocer arquitectura, datos de entrenamiento y sesgos.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluaciones publicadas.
-- Sin garantia sobre calidad, seguridad ni alineacion del modelo.
-- No se especifican los idiomas soportados, por lo que el rendimiento en castellano es desconocido.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero el usuario asume toda la responsabilidad legal y tecnica sobre el modelo.
-- El repositorio no registra descargas ni interacciones, lo que sugiere ausencia de validacion por parte de la comunidad.
-- No se recomienda su uso en produccion sin una auditoria previa de pesos, comportamiento y licencia de los datos de entrenamiento (desconocidos).
+- Modelo NSFW sin filtro de contenido integrado: puede generar desnudos y situaciones adultas incluso con prompts aparentemente inocentes.
+- El autor declina toda responsabilidad sobre las imágenes generadas y advierte de la obligación de verificar la legalidad en la jurisdicción del usuario.
+- Alta sensibilidad al prompt: el modelo es literal y no interpreta ni suaviza; la edad debe indicarse de forma numérica y con atributos físicos explícitos.
+- Riesgo de resultados inestables entre semillas: el mismo prompt puede producir resultados muy distintos según la seed.
+- Riesgo de alucinación visual: el autor advierte de que las personas generadas no existen y cualquier parecido con personas reales es accidental.
+- El prompt negativo es más fuerte que en el modelo base al no aplicar layer skipping; negativos largos pueden eliminar atributos solicitados en el positivo.
+- Idiomas limitados a inglés y chino; no se documenta soporte de otros idiomas.
+- Sin benchmarks publicados ni métricas de calidad objetivas.
+- Repositorio con 0 descargas y creado en diciembre de 2026: madurez y soporte comunitario muy limitados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido NSFW puede estar sujeto a restricciones legales adicionales según la jurisdicción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RomixERR/MossCow
-- No se han encontrado papers, blogs, repositorios ni demos asociados en la informacion disponible.
+- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- Paper referenciado en tags (arxiv:2610.23374): https://arxiv.org/abs/2610.23374

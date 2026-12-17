@@ -2,100 +2,97 @@
 
 ## Resumen
 
-ODesign es un modelo de difusión al-átomo para el diseño de interacciones biomoleculares, desarrollado originalmente por Odin Zhang, Xujun Zhang, Haitao Lin et al. y publicado en el preprint arXiv:2510.22304. La variante `oteam/odesign-ligand-rigid` es una implementación no oficial distribuida por el equipo OFoldX dentro de la librería `ofoldx`, y se centra en la generación provisional de coordenadas de ligando con contexto de receptor rígido seguida de asignación de elementos químicos.
+ODesign es un modelo de difusión de coordenadas todo-atomo desarrollado por el Valhalla Team (Instituto de Diseño Molecular con IA) para el diseño de interacciones biomoleculares. La variante `oteam/odesign-ligand-rigid` está orientada a la generación provisional de coordenadas de ligandos manteniendo un contexto receptor rígido, asignando posteriormente los elementos químicos mediante un modelo de inverse folding de ligando.
 
-El modelo resuelve el problema inverso al plegamiento: dado un bolsillo de unión observado en un complejo receptor, genera coordenadas de átomos de ligando (en esta variante, típicamente entre 8 y 16 posiciones atómicas) y predice los elementos correspondientes. Se trata de un modelo de difusión sobre coordenadas con arquitectura Pairformer y bloques denoising específicos, con 355,687 millones de parámetros en el modelo de generación de coordenadas.
+El modelo combina una arquitectura de difusión con bloques Pairformer (48 bloques), un denoiser de tokens (24 bloques) y codificadores/decodificadores de átomos (3 bloques cada uno), con 355,717 millones de parámetros en el modelo de generación de coordenadas. Se entrenó sobre estructuras cristalográficas del PDB publicadas antes del 30 de septiembre de 2021, mediante denoising de coordenadas con objetivos auxiliares de reconstrucción de enlaces y distancias.
 
-Esta variante es relevante por tres motivos: es la única de las cinco publicadas que aborda ligandos, amplía el diseño más allá de proteínas, DNA y RNA, y lo hace con contexto rígido, lo que simplifica el cómputo al mantener fijas las coordenadas del receptor. No obstante, sus resultados son "provisionales": las coordenadas y elementos se predicen, pero los enlaces, cargas formales e identidades de componentes químicos quedan sin determinar, por lo que no sustituye a un pipeline completo de diseño de fármacos.
+Es relevante porque aborda una tarea central en el diseño de fármacos: proponer geometrías de ligandos dentro de una cavidad proteica conocida. La variante es calificada explícitamente como "provisional" por sus autores, ya que no determina enlaces, cargas formales ni identidades de componentes químicos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión sobre coordenadas al-átomo con Pairformer y bloques denoising de tokens/átomos |
-| Parametros totales | 355,687 millones (modelo de generación de coordenadas) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo biológico, no lingüístico) |
+| Arquitectura | Difusión de coordenadas todo-atomo con Pairformer y denoiser de tokens |
+| Parametros totales | 355,717 M (modelo de generación de coordenadas) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo biomolecular, no lingüístico) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
 
-Parámetros arquitectónicos adicionales publicados en la model card: tamaño single 384, tamaño pair 128, 48 bloques Pairformer, 4 etapas MSA, 24 bloques token denoiser, 3 bloques atom encoder y 3 bloques atom decoder.
-
 ## Arquitectura y entrenamiento
 
-ODesign emplea un modelo de difusión sobre coordenadas atómicas de tipo all-atom. La arquitectura combina un tronco Pairformer (48 bloques, dimensiones single 384 y pair 128) con etapas MSA (4), un denoiser de tokens (24 bloques) y codificador/decodificador de átomos (3 bloques cada uno). La generación se realiza en dos fases: primero se difunden coordenadas y después se asigna la identidad química (secuencia o elemento) mediante un módulo de inverse folding.
+ODesign emplea un modelo de difusión de coordenadas todo-atomo. La configuración publicada incluye un tamaño de single de 384, tamaño de pair de 128, 48 bloques Pairformer, 4 etapas de MSA, 24 bloques de denoiser de tokens y 3 bloques tanto en el codificador como en el decodificador de átomos. El recuento de parámetros indicado (355,717 M) corresponde únicamente al modelo de generación de coordenadas; la asignación de secuencias o elementos se realiza con modelos de inverse folding separados.
 
-En esta variante de ligando, la asignación de elementos se efectúa con un OInvFold de ligando (descrito como "provisional"), mientras que las rutas de proteína usan ProteinMPNN (sin contexto de ligando) o LigandMPNN (con contexto), la ruta de DNA emplea OInvFold y la de RNA usa gRNAde. El contexto de receptor es rígido: las coordenadas del receptor se mantienen fijas, a diferencia de la variante `protein-flex`. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; esos datos no están disponibles.
+El entrenamiento se basó en denoising de coordenadas con objetivos auxiliares de reconstrucción de enlaces y distancias, usando estructuras cristalográficas del PDB liberadas antes del 30 de septiembre de 2021. En esta variante de ligando, la asignación de elementos se realiza con un modelo de inverse folding de ligando (ligand OInvFold). El contexto receptor permanece rígido durante la generación. No se especifican en la información disponible el número total de tokens de entrenamiento ni detalles sobre RLHF o DPO.
 
 ## Capacidades
 
-- Generación de coordenadas atómicas de ligando en un bolsillo de unión observado, con slots de 8 a 16 átomos configurables.
-- Predicción de elementos químicos por átomo junto con probabilidades por átomo.
-- Predicción de logits de pares de enlace (bond logits) entre átomos generados.
-- Diseño de proteínas, DNA y RNA en las variantes hermanas del mismo tronco arquitectónico.
-- Inverse folding alternativo mediante `ODesignOInvFoldProteinPipeline` y `ODesignOInvFoldRnaPipeline`, ejecutables de forma independiente.
-- Decodificación de backbone que devuelve objetos `ODesignBackboneSample` con estructura y linkers no unidos.
-- Diseño de novo mediante `PolymerSequence` tipada con residuos desconocidos.
-- No soporta tool calling, function calling, agentes ni capacidades multilingües: es un modelo biológico, no un LLM.
+- Generación de coordenadas de ligandos dentro de una cavidad proteica con contexto receptor rígido.
+- Predicción de elementos químicos por átomo, con probabilidades por átomo.
+- Predicción de logits de enlace por pares de átomos.
+- Generación de candidatos ordenados de coordenadas (salida estructurada).
+- Uso de contexto receptor fijo (variante rigid) frente a variantes flexibles de otras rutas.
+- Integración con la librería `ofoldx` mediante pipeline de diseño (`ofoldx.pipeline("design", ...)`).
+- Soporte de selección explícita de átomos a generar (`generated_atoms`) y semillas para reproducibilidad.
+- No es un modelo de lenguaje: no tiene capacidades de texto, tool calling, agentes ni multilingües.
 
 ## Casos de uso
 
-- Exploración de químicas en un bolsillo conocido: dado un complejo receptor en formato CIF, generar propuestas de coordenadas de ligando de 8 a 16 átomos para estudiar posibles modos de unión antes de un modelado químico completo.
-- Generación de hipótesis para docking: usar las coordenadas provisionales como punto de partida de un pipeline de docking o dinámica molecular, aprovechando que el receptor rígido no introduce grados de libertad adicionales.
-- Diseño de novo de fragmentos: suministrar una `PolymerSequence` tipada de residuos desconocidos o un bolsillo vacío para generar propuestas iniciales de fragmentos que luego se refinan con herramientas químicas.
-- Integración en pipelines de descubrimiento in silico: la API `ofoldx.pipeline("design", model="oteam/odesign-ligand-rigid")` permite encadenar generación de coordenadas con etapas posteriores de filtrado y scoring.
-- Estudio de flexibilidad del receptor: comparar esta variante rígida con `oteam/odesign-protein-flex` para evaluar el efecto de la rigidez en las propuestas generadas.
-- Prototipado académico y benchmarking de métodos de difusión: al ser una implementación no oficial con pesos safetensors y licencia AGPL-3.0, es útil para reproducir y comparar resultados frente al repositorio oficial.
-- Diseño combinado con las rutas DNA/RNA: usar el mismo tronco `ODesignModel` para generar ácidos nucleicos con contexto rígido en variantes hermanas y contrastar la calidad de las propuestas.
+- Diseño provisional de ligandos en cavidades proteicas: dado un archivo `pocket.cif` con la estructura del receptor, el pipeline genera coordenadas de átomos del ligando dentro de la región seleccionada (`generated_atoms=range(8, 17)`), útil para explorar geometrías iniciales antes de un refinamiento químico posterior.
+- Priorización de hipótesis de unión en descubrimiento temprano de fármacos: al producir candidatos ordenados con probabilidades por átomo, permite clasificar y filtrar geometrías plausibles antes de pasar a docking o dinámica molecular.
+- Generación de puntos de partida para herramientas de química cuántica o docking: las coordenadas provisionales pueden servir como entrada inicial para pipelines que sí determinan enlaces, cargas y componentes químicos.
+- Estudio de interacciones proteína-ligando con receptor congelado: la variante rigid es adecuada cuando se asume que la conformación del receptor no cambia, por ejemplo en cribados sobre estructuras cristalográficas de alta resolución.
+- Integración en flujos de diseño computacional con `ofoldx`: el modelo se carga como pipeline de diseño y puede encadenarse con otros componentes de la librería para generación de coordenadas y evaluación posterior.
+- Experimentación reproducible en investigación: el soporte de semilla (`seed=1016`) y de selección de átomos facilita la comparación controlada de configuraciones en estudios metodológicos.
+- Benchmarking de modelos de difusión biomolecular: al ser una release oficial con paper asociado, sirve como referencia para comparar enfoques de generación de ligandos con contexto rígido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio pesa 1,4 GB en formato safetensors; el tamaño en memoria durante la difusión con 48 bloques Pairformer y 355,687 millones de parámetros es considerable, pero no se especifica.
-- GPU recomendadas: no disponible. Dado el tamaño del tronco Pairformer, se requiere GPU de datacenter (A100, H100) o equivalentes; no hay datos confirmados.
-- Compatibilidad con GPU de consumo: no disponible. No se confirma que quepa en RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: librería `ofoldx` (instalable con `pip install ofoldx`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 1,4 GB, lo que da una cota inferior del espacio en disco de los pesos, pero no se especifica el consumo en memoria durante la difusión.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería oficial es `ofoldx` (`pip install ofoldx`), con pipeline `ofoldx.pipeline("design", model="oteam/odesign-ligand-rigid")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oteam/odesign-ligand-rigid | Difusión al-átomo, ligando, contexto rígido | 355,687 M (coordenadas) | No disponible | AGPL-3.0 | Hugging Face (implementación no oficial) |
-| oteam/odesign-protein-rigid | Difusión al-átomo, proteína, contexto rígido | No disponible en esta ficha | No disponible | AGPL-3.0 | Hugging Face |
-| oteam/odesign-protein-flex | Difusión al-átomo, proteína, contexto flexible | No disponible en esta ficha | No disponible | AGPL-3.0 | Hugging Face |
-| oteam/odesign-dna-rigid | Difusión al-átomo, DNA, contexto rígido | No disponible en esta ficha | No disponible | AGPL-3.0 | Hugging Face |
-| oteam/odesign-rna-rigid | Difusión al-átomo, RNA, contexto rígido | No disponible en esta ficha | No disponible | AGPL-3.0 | Hugging Face |
+| oteam/odesign-ligand-rigid | Difusión de coordenadas, ligando, receptor rígido | 355,717 M (generación de coordenadas) | no disponible | AGPL-3.0 | Hugging Face, librería ofoldx |
+| oteam/odesign-protein-rigid | Difusión de coordenadas, proteína, receptor rígido | no disponible en esta ficha | no disponible | AGPL-3.0 | Hugging Face |
+| oteam/odesign-protein-flex | Difusión de coordenadas, proteína, receptor flexible | no disponible en esta ficha | no disponible | AGPL-3.0 | Hugging Face |
+| oteam/odesign-dna-rigid / oteam/odesign-rna-rigid | Difusión de coordenadas, ácidos nucleicos, receptor rígido | no disponible en esta ficha | no disponible | AGPL-3.0 | Hugging Face |
 
-No se dispone de datos de benchmarks para establecer comparaciones cuantitativas con modelos de terceros de la misma categoría (difusión para diseño de ligandos).
+No se dispone de datos de benchmarks ni de comparativas con modelos externos a la familia ODesign en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Implementación no oficial: la model card ha sido escrita por el equipo OFoldX, no por los autores originales de ODesign; los resultados pueden diferir del repositorio oficial.
-- Resultados provisionales: los ligandos generados no tienen enlaces, cargas formales ni identidades de componentes químicos determinados; no son moléculas químicamente completas.
-- Contexto rígido: el receptor no se relaja, lo que puede sesgar las propuestas en bolsillos con flexibilidad significativa; para esos casos existe la variante `protein-flex`.
-- Riesgo de propuestas no realistas: al ser un modelo de difusión sobre coordenadas sin validación química integrada, puede generar geometrías o elementos incompatibles con restricciones de validez molecular.
-- Sesgos de datos: no se documenta la composición del dataset de entrenamiento, por lo que se desconoce la cobertura de tipos de bolsillo y químicas.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre obras derivadas y sobre el uso en red; conviene revisar su compatibilidad con uso comercial propietario.
-- Idiomas: no aplica; el modelo no procesa texto natural.
-- Datos ausentes: no hay información sobre cuantización, latencia, throughput ni benchmarks, lo que dificulta planificar su uso en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación limitado.
+- Los candidatos de ligando son provisionales: los enlaces, las cargas formales y las identidades de componentes químicos quedan sin determinar.
+- El contexto receptor es rígido en esta variante; no modela cambios conformacionales del receptor.
+- La asignación de elementos usa un modelo de inverse folding de ligando descrito como provisional por los autores.
+- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red y distribución; revisar compatibilidad antes de uso comercial o integración en productos propietarios.
+- Riesgo de alucinación en sentido estricto no aplica (no es un modelo de lenguaje), pero sí existe riesgo de generar geometrías químicamente inviables que deben validarse con herramientas de química computacional.
+- No se han publicado benchmarks en la información disponible, por lo que el rendimiento relativo frente a alternativas no está documentado en esta ficha.
+- El modelo requiere la librería `ofoldx` y no es desplegable con los runners habituales de modelos de lenguaje.
+- Sesgos conocidos: no disponibles en la información proporcionada; el entrenamiento se limita a estructuras del PDB anteriores al 30 de septiembre de 2021, lo que puede sesgar la cobertura hacia familias proteicas y ligandos sobrerrepresentados en esa fecha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oteam/odesign-ligand-rigid
+- Hugging Face: https://huggingface.co/oteam/odesign-ligand-rigid
 - Paper: https://arxiv.org/abs/2510.22304
 - Repositorio oficial: https://github.com/The-Institute-for-AI-Molecular-Design/ODesign
-- Código de la implementación: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/odesign
+- Código del modelo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/odesign
 - Librería ofoldx: https://ofoldx.valtech.ai/
-- Guía de pipelines: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
 - Guía de química: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/chemistry/README.md
-- Variante protein-flex: https://huggingface.co/oteam/odesign-protein-flex
-- Variante protein-rigid: https://huggingface.co/oteam/odesign-protein-rigid
-- Variante dna-rigid: https://huggingface.co/oteam/odesign-dna-rigid
-- Variante rna-rigid: https://huggingface.co/oteam/odesign-rna-rigid
+- Guía de pipelines: https://github.com/OTeam-AI4S/OFoldX/blob/main/ofoldx/pipelines/README.md
+- Variantes relacionadas:
+  - https://huggingface.co/oteam/odesign-protein-flex
+  - https://huggingface.co/oteam/odesign-protein-rigid
+  - https://huggingface.co/oteam/odesign-dna-rigid
+  - https://huggingface.co/oteam/odesign-rna-rigid

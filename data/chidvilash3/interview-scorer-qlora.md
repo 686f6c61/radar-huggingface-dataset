@@ -1,71 +1,94 @@
 # Chidvilash3/interview-scorer-qlora
 
 ## Resumen
-El modelo `Chidvilash3/interview-scorer-qlora` es un ajuste fino (fine-tuning) publicado en Hugging Face por el usuario Chidvilash3. Por el nombre del identificador se deduce que se trata de un adaptador o modelo afinado mediante QLoRA (Quantized Low-Rank Adaptation) orientado a la puntuación de entrevistas ("interview scorer"), es decir, a evaluar respuestas o candidatos en un contexto de entrevista. No obstante, la model card publicada es la plantilla automática de Hugging Face y no contiene ninguna descripción funcional, datos de entrenamiento ni resultados.
+Interview Answer Scorer (QLoRA Adapter) es un adaptador PEFT entrenado con QLoRA sobre el modelo base mistralai/Mistral-7B-Instruct-v0.3, desarrollado por Chidvilash Yeccharla, Sanjay y Srijita Nath en el marco del proyecto AI Mock Interview Coach para el curso CS6140 Machine Learning de Northeastern University. Su funcion es puntuar respuestas de entrevistas tecnicas en cinco dimensiones: relevancia, profundidad, claridad, ejemplos y puntuacion global.
 
-El repositorio tiene un tamaño de 0,1 GB, lo que es coherente con un adaptador LoRA o un modelo de pequeño tamaño, pero no permite determinar con certeza el modelo base ni la arquitectura subyacente. La librería declarada es `transformers` y los pesos se distribuyen en formato `safetensors`. No se indica licencia, idiomas soportados ni pipeline de inferencia.
+El adaptador se entrena con cuantizacion 4-bit NF4 y LoRA de rango 16, con 41.943.040 parametros entrenables sobre un total de 3.800.305.664 (1,10%). El repositorio ocupa 0,1 GB y contiene unicamente los pesos del adaptador, no el modelo base completo, por lo que su despliegue requiere cargar Mistral-7B-Instruct-v0.3 y aplicar el adaptador encima.
 
-La relevancia de este modelo es muy limitada en el estado actual: no hay documentación técnica, no hay benchmarks, no hay ejemplos de uso y el contador de descargas es cero. Cualquier evaluación seria requiere inspeccionar directamente los archivos del repositorio (configuración, tokenizador y pesos) para reconstruir la información que la model card omite.
+Es relevante como ejemplo de ajuste fino eficiente en hardware de consumo: el entrenamiento se realizo en una GPU T4 de Google Colab con 15 GB de VRAM, lo que demuestra que es posible especializar un modelo de 7B para una tarea concreta de evaluacion estructurada sin infraestructura de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere un transformer por la libreria `transformers`, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el nombre sugiere entrenamiento con QLoRA, no cuantizacion de inferencia publicada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Arquitectura | Transformer decoder-only (Mistral-7B-Instruct-v0.3) con adaptador LoRA |
+| Parametros totales | 3.800.305.664 en el modelo base; adaptador con 41.943.040 parametros entrenables (1,10%) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
+| Tipos de cuantizacion | 4-bit NF4 para el entrenamiento QLoRA; el adaptador se distribuye en safetensors |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
-No hay informacion disponible sobre la arquitectura concreta. La etiqueta `transformers` y la presencia de pesos en `safetensors` apuntan a un modelo basado en transformer, y el sufijo `qlora` del identificador sugiere un ajuste fino con cuantizacion de 4 bits del modelo base y adaptadores de bajo rango. Sin embargo, ni el modelo base, ni el numero de parametros, ni la longitud de contexto estan documentados.
+El adaptador se aplica sobre Mistral-7B-Instruct-v0.3, un transformer decoder-only de 7B parametros. El ajuste fino emplea QLoRA con cuantizacion 4-bit NF4 del modelo base y LoRA de rango 16 con alpha 32 y dropout 0,05, aplicado a los modulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj.
 
-Tampoco se especifican los datos de entrenamiento: no se indica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. La model card es la plantilla generica de Hugging Face con todos los campos marcados como "[More Information Needed]". El unico dato tecnico adicional es la referencia al paper de Lacoste et al. (2019) sobre el calculo de emisiones de carbono, que aparece en la plantilla y no aporta informacion sobre el entrenamiento real.
+El entrenamiento se realizo durante 3 epocas (162 pasos, tamano de batch efectivo 8) con optimizador paged_adamw_8bit, learning rate 2e-4, weight decay 0,01, 20 pasos de warmup, precision mixta BF16 y batch size 2 con acumulacion de gradientes de 4. La perdida final de entrenamiento fue 0,2504. El dataset consta de 500 ejemplos sinteticos etiquetados que cubren 12 roles tecnologicos, 3 categorias de pregunta (conductual, tecnica y situacional) y 3 niveles de calidad (debil, medio y fuerte), divididos en 425 ejemplos de entrenamiento y 75 de test. No se menciona el uso de RLHF ni DPO.
 
 ## Capacidades
-- Puntuacion de entrevistas: por el nombre del modelo, se orienta a evaluar respuestas o candidatos, pero no hay evidencia documentada de su funcionamiento.
-- Generacion de texto: se asume por la libreria `transformers`, sin confirmar.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Puntuacion de respuestas de entrevista en cinco dimensiones: relevancia, profundidad, claridad, ejemplos y puntuacion global.
+- Generacion de texto en ingles orientada a evaluacion estructurada.
+- Especializacion en preguntas conductuales, tecnicas y situacionales de 12 roles tecnologicos.
+- Capacidad de razonamiento y evaluacion cualitativa heredada del modelo base Mistral-7B-Instruct-v0.3.
+- Soporte de tool calling y function calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo de pensamiento, vision o audio: no disponible.
 
 ## Casos de uso
-- Evaluacion automatizada de entrevistas tecnicas: el modelo podria puntuar respuestas de candidatos en un pipeline de seleccion, siempre que se valide su comportamiento con datos propios, ya que no hay documentacion de calidad.
-- Prototipado de sistemas de scoring: util como punto de partida para experimentar con QLoRA en tareas de evaluacion, dado su reducido tamano de repositorio (0,1 GB).
-- Investigacion sobre sesgos en evaluacion de candidatos: permite estudiar como un modelo afinado con QLoRA puntua respuestas y detectar sesgos, aunque sin model card no se conocen los datos de origen.
-- Integracion en formularios de feedback: podria generar puntuaciones estructuradas a partir de transcripciones, previa validacion manual.
-- Fine-tuning adicional: al ser presumiblemente un adaptador, puede servir como base para nuevos ajustes en dominios concretos de RR. HH.
-- Educacion y formacion: simulacion de entrevistas con retroalimentacion automatica, siempre con supervision humana y advertiendo de las limitaciones.
-
-En todos los casos, la ausencia de licencia, idiomas y benchmarks obliga a una validacion exhaustiva antes de cualquier uso en produccion.
+- Evaluacion automatizada de simulacros de entrevista: el adaptador puntua respuestas de candidatos en las cinco dimensiones definidas, permitiendo generar informes de retroalimentacion estructurados en plataformas de preparacion de entrevistas.
+- Seleccion preliminar de candidatos: en procesos de contratacion tecnica, el modelo puede asignar puntuaciones objetivas a respuestas escritas a preguntas conductuales y tecnicas, reduciendo el tiempo de cribado manual.
+- Calibracion de entrevistadores: los equipos de recursos humanos pueden comparar sus evaluaciones humanas con las puntuaciones del modelo para detectar sesgos o inconsistencias en los criterios de evaluacion.
+- Generacion de feedback formativo en bootcamps: instituciones educativas pueden integrar el adaptador en plataformas de practica para que los estudiantes reciban puntuaciones detalladas por dimension y sepan que area mejorar.
+- Investigacion sobre evaluacion automatica de respuestas abiertas: el modelo sirve como linea base reproducible para experimentos de scoring de texto con dimensiones multiples, dado que la configuracion de entrenamiento y el dataset estan documentados.
+- Prototipado de asistentes de carrera: desarrolladores pueden integrar el adaptador en chatbots de orientacion profesional que evalúen respuestas de practica y sugieran mejoras concretas.
+- Benchmarking de tecnicas QLoRA: por su tamano reducido (0,1 GB) y sus metricas publicadas, el adaptador es util como referencia para comparar estrategias de ajuste fino eficiente en tareas de evaluacion estructurada.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+Resultados en el conjunto de test reservado (75 ejemplos):
+
+| Dimension | MAE | RMSE | Correlacion |
+|---|---|---|---|
+| Relevance | 0,55 | 0,92 | 0,939 |
+| Depth | 0,33 | 0,60 | 0,983 |
+| Clarity | 0,32 | 0,57 | 0,983 |
+| Examples | 0,45 | 1,07 | 0,964 |
+| Overall | 0,23 | 0,50 | 0,989 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las metricas anteriores corresponden exclusivamente a la tarea de scoring sobre el dataset sintetico del autor.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,1 GB) sugiere un adaptador o modelo pequeno, pero no permite calcular VRAM con rigor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente si se trata de un adaptador sobre un modelo base pequeno, pero requiere verificar el modelo base.
-- Opciones de despliegue: `transformers` (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan confirmados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 4,73 GB segun la model card, correspondiente al adaptador y al modelo base cuantizado en 4-bit. En precision completa (BF16) del modelo base se requeririan del orden de 14-16 GB.
+- GPU recomendadas: Google Colab T4 (15 GB) fue la hardware de entrenamiento; para inferencia en 4-bit son suficientes GPUs consumer como RTX 3060 (12 GB) o RTX 4090 (24 GB).
+- Cabe en GPU consumer: si, en configuracion 4-bit; en BF16 requiere GPUs de 16 GB o superiores.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador sobre Mistral-7B-Instruct-v0.3; vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-No disponible. No se conocen modelos comparables documentados en la informacion proporcionada, y la falta de especificaciones impide establecer una comparacion rigurosa con alternativas de la misma categoria.
+
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Interview Answer Scorer (QLoRA) | 7B base + 41,9M adaptador | No disponible | Scoring de entrevistas en 5 dimensiones | Apache 2.0 | Hugging Face (adaptador) |
+| Mistral-7B-Instruct-v0.3 | 7B | No disponible en la informacion | Instrucciones generales | Apache 2.0 | Hugging Face |
+| Modelos de scoring genericos | No disponible | No disponible | Evaluacion de texto | No disponible | No disponible |
+
+No se dispone de informacion sobre modelos comparables especificos de scoring de entrevistas en la informacion proporcionada. La comparativa directa mas relevante es con el modelo base Mistral-7B-Instruct-v0.3, del que el adaptador hereda arquitectura, contexto y licencia, anadiendo especializacion en la tarea de evaluacion.
 
 ## Limitaciones y advertencias
-- Model card vacia: todos los campos estan sin completar, lo que impide conocer el modelo base, los datos y el proceso de entrenamiento.
-- Licencia no especificada: no se puede garantizar el uso comercial ni la redistribucion.
-- Idiomas no declarados: se desconoce si soporta castellano u otros idiomas.
-- Riesgo de alucinacion: sin evaluacion publicada, no se puede descartar que genere puntuaciones inconsistentes o inventadas.
-- Sesgos potenciales: al tratarse de un scorer de entrevistas, existe riesgo de sesgos demograficos o culturales no documentados.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion por terceros.
-- Fecha de creacion futura (2026-11-10): dato anomalo que conviene verificar antes de confiar en los metadatos.
-- Para produccion: se recomienda auditar los archivos del repositorio, reconstruir la configuracion y realizar una evaluacion propia antes de cualquier despliegue.
+- El adaptador se entrena con 500 ejemplos sinteticos, lo que limita la generalizacion a distribuciones reales de respuestas de entrevista.
+- Solo soporta ingles; no hay evidencia de rendimiento en castellano u otros idiomas.
+- El conjunto de test es pequeno (75 ejemplos), por lo que las metricas publicadas tienen alta incertidumbre estadistica.
+- Riesgo de alucinacion heredado del modelo base, especialmente si se solicita al modelo justificar puntuaciones fuera de su dominio de entrenamiento.
+- El repositorio contiene unicamente el adaptador (0,1 GB); es imprescindible descargar el modelo base Mistral-7B-Instruct-v0.3 y aplicar el adaptador con PEFT.
+- No se documentan sesgos conocidos, pero el dataset sintetico de 12 roles tecnologicos puede no representar la diversidad de candidatos y roles reales.
+- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso de puntuaciones automatizadas en decisiones de contratacion recae en el integrador.
+- No hay informacion sobre latencia, throughput ni comportamiento en produccion con cargas concurrentes.
+- El modelo fue desarrollado en un contexto academico (CS6140, Northeastern University) y no se documenta validacion externa ni auditoria de calidad.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/Chidvilash3/interview-scorer-qlora
-- Paper citado en la plantilla (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
+- Paper o blog del proyecto: no disponible en la informacion proporcionada
+- Repositorio de codigo: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

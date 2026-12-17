@@ -24,11 +24,11 @@
     "region:us"
   ],
   "likes": 20,
-  "downloads_30d": 1945,
+  "downloads_30d": 1944,
   "trending_score": 10,
   "parameters": 106031767424,
   "parameters_human": "106.03B",
-  "storage_bytes": 218256054293,
+  "storage_bytes": 218289681100,
   "storage_human": "218.3 GB",
   "context_length": null,
   "base_model": "sarvamai/sarvam-105b",

@@ -2,105 +2,104 @@
 
 ## Resumen
 
-HiepVoice-ZV Duplex es un agente de voz full-duplex en vietnamita desarrollado por el usuario Hiep3215, publicado en Hugging Face con el identificador Hiep3215/HiepVoice-ZV-Duplex. El sistema encadena un codificador Zipformer de 30 millones de parámetros en streaming, un proyector de audio adaptativo, un núcleo Qwen3-1.7B con adaptadores LoRA, cabezales predictivos de turno y VAP, y un sintetizador VieNeu-TTS v3 Turbo con salida a 48 kHz mediante MOSS Audio Tokenizer Nano. El total ronda los 2.000 millones de parámetros y el objetivo es procesar audio de entrada y generar respuestas habladas de forma continua y simultánea, con detección de interrupciones del usuario.
+HiepVoice-ZV-Duplex es un agente de voz full-duplex en vietnamita desarrollado por el usuario Hiep3215 y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un sistema de extremo a extremo que recibe audio PCM de 16 kHz en trozos de 320 ms y produce respuestas habladas a 48 kHz, gestionando el turno de palabra de forma predictiva sin necesidad de un pipeline externo de ASR y TTS.
 
-El modelo resuelve el problema de construir un agente conversacional de voz de baja latencia y bajo consumo de VRAM: procesa fragmentos de audio de 320 ms en 34,92–43,70 ms (P50) y emite el primer fragmento de audio de salida en 31,31–38,05 ms en caliente, con un RTF de 0,167. El sistema completo en BF16 consume 3,967 GB en reposo y 4,741 GB en pico, lo que permite ejecutarlo en GPU de consumo y, mediante cuantizaciones GGUF Q4_K_M (1,1 GB) y Q8_0 (1,8 GB), en equipos de gama baja.
+El modelo integra un codificador de audio en streaming (30 M de parámetros), un proyector adaptativo, un núcleo duplex de 1.7 B con LoRA sobre atención causal GQA de 28 capas, cabezales de predicción de turno y actividad de voz (VAP), y un generador neuronal de habla con códec a 48 kHz. El total ronda los 2 B de parámetros según la model card, con un consumo de VRAM en BF16 de 3.967 GB en reposo y 4.741 GB en pico.
 
-Es relevante ahora porque combina decodificación en streaming con gestión predictiva del turno de palabra en siete estados (LISTEN, HOLD, PREPARE, SPEAK, BACKCHANNEL, YIELD, RESUME), lo que habilita agentes de voz con barge-in instantáneo, una capacidad poco frecuente en modelos abiertos de este tamaño.
+Su relevancia radica en que combina baja latencia (primer audio en 454 ms en el primer turno), barge-in inmediato (cancelación de generación en un chunk ante interrupciones del usuario) y exportaciones GGUF Q4_K_M (1.1 GB) y Q8_0 (1.8 GB) para equipos de gama baja, todo ello con soporte específico para vietnamita conversacional y dialectos regionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Zipformer 30M Streaming (encoder) + proyector de audio adaptativo (CausalConv1d k=5, s=2, RMSNorm, SwiGLU 512→2048) + Qwen3-1.7B con LoRA + cabezales de turno/VAP + VieNeu-TTS v3 Turbo (LoRA) + MOSS Audio Tokenizer Nano |
-| Parametros totales | ~2B (según la model card; el recuento de parámetros del repo no está verificado) |
-| Parametros activos | No es un modelo MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16, GGUF Q4_K_M (1,1 GB), GGUF Q8_0 (1,8 GB) |
-| Idiomas soportados | Vietnamita (vi), inglés (en) |
-| Licencia | Other (Qwen3-1.7B, VieNeu-TTS-v3-Turbo y MOSS-Audio-Tokenizer-Nano bajo Apache 2.0; Zipformer-30M-RNNT-Streaming-6000h bajo CC-BY-NC-ND-4.0, no comercial y sin redistribución de derivados) |
+| Arquitectura | Híbrida: codificador de audio en streaming + proyector causal + núcleo transformer duplex con GQA (28 capas) + cabezales de predicción de turno/VAP + generador neuronal de habla con códec a 48 kHz |
+| Parámetros totales | ~2 B (aproximadamente; núcleo duplex de 1.7 B + codificador de audio de 30 M + módulos auxiliares) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | BF16, GGUF Q4_K_M (1.1 GB), GGUF Q8_0 (1.8 GB) |
+| Idiomas soportados | vietnamita (vi), inglés (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El pipeline recibe PCM de micrófono a 16 kHz en fragmentos de 320 ms. El codificador Zipformer 30M Streaming, ejecutado en CPU con ONNX, produce estados ocultos de forma [B, T, 512] en 11–17 ms por fragmento y alimenta un decodificador RNNT auxiliar para registro y monitorización. El proyector de audio adaptativo aplica CausalConv1d con kernel 5 y stride 2, RMSNorm y SwiGLU para proyectar de 512 a 2048 dimensiones, e incluye un cabezal CTC auxiliar con vocabulario BPE de 2.000 tokens. Una fusión multi-flujo con compuertas combina información semántica, acústica (F0 y energía) y de estado de IA antes de entrar en el núcleo Qwen3-1.7B con LoRA, que usa atención causal GQA de 28 capas con caché KV incremental en BF16.
+El sistema se organiza en una cadena de módulos: un codificador de audio en streaming de 30 M de parámetros que procesa chunks de 320 ms y produce estados ocultos de dimensión 512 en 11-17 ms por chunk; un proyector adaptativo con CausalConv1d (k=5, s=2), RMSNorm y SwiGLU que proyecta de 512 a 2048, acompañado de un cabezal auxiliar CTC con vocabulario BPE de 2000 tokens; una fusión multi-stream con compuertas sobre estado semántico, acústico (F0/energía) y de estado de IA; el núcleo duplex de 1.7 B con atención causal GQA de 28 capas y caché KV incremental; cabezales de diálogo/ASR, de predicción de turno y VAP con 5 horizontes (100 a 1600 ms) y 7 acciones de turno (LISTEN, HOLD, PREPARE, SPEAK, BACKCHANNEL, YIELD, RESUME); y un puente neuronal de habla (proyección 2048 a 768) que alimenta un generador de habla con códec a 48 kHz.
 
-El núcleo alimenta tres cabezales: diálogo/ASR para respuestas y comprensión del habla, turno predictivo y VAP con cinco horizontes (100 a 1600 ms) y siete acciones de turno, y un puente de voz neuronal que proyecta de 2048 a 768 dimensiones hacia VieNeu-TTS v3 Turbo. El sintetizador consta de un backbone semántico de 12 capas y un decodificador acústico de 2 capas, con voz predefinida Ngọc Lan y soporte de clonación de voz, y emite audio a 48 kHz a través de MOSS Audio Tokenizer Nano. El entrenamiento se organizó en etapas progresivas (S1 a S5): S1 entrenó solo el proyector con 2.500 muestras de VIVOS; S2 añadió LoRA r=16 y después r=32 con 14.900 muestras (VIVOS + FLEURS); S2 Mega llegó a 24.200 muestras con ViMD, VieNeu-140h y Vietnamese-SFT-Corpus-V2; S2 Ultra v2 escaló a 45.000 muestras por época durante dos épocas con el cabezal CTC BPE y Spoken QA; S2 Ultra v3 añadió 1.500 pares de chat hablado. S5 v5 entrenó los cabezales de turno y VAP, y la etapa B2 desarrolló el puente neuronal con BridgeV3 (2.500 muestras) y BridgeV4 (10.000 muestras de VieNeu-140h con CTC IPA). La model card no detalla el uso de RLHF o DPO.
+El entrenamiento se documenta en varias etapas progresivas. El proyector y el núcleo se entrenaron con LoRA sobre corpus de ASR y diálogo en vietnamita: VIVOS, FLEURS vi_vn, ViMD (dialectos norte, centro y sur), Bud500, Spoken QA, Vietnamese-SFT-Corpus-V2 y pares de diálogo natural. La etapa S2 Ultra v2 alcanzó 45.000 épocas por dos pasadas con 2k BPE CTC y Spoken QA; S2 Ultra v3 añadió 1.5k de chat hablado. El generador de habla se afinó con LoRA sobre 2.5k muestras, y el puente neuronal pasó por cinco iteraciones (BridgeV3 a BridgeV6) con destilación de profesor y upsampler ×2. Los cabezales de turno y VAP se entrenaron sobre 4.000 episodios duplex de dos pistas con 500 episodios de test. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento de voz en vietnamita conversacional y dialectal (norte, centro y sur), con WER de 4,20% en viet_bud500 y 10,70% en ViMD.
-- Comprensión y respuesta hablada directa desde audio, sin pasar por transcripción textual intermedia, con mezcla de ASR, Spoken QA y pares de diálogo natural.
-- Diálogo full-duplex en streaming con procesamiento incremental mediante CausalConv1d y caché KV.
-- Gestión predictiva del turno de palabra en siete estados con precisión de acción del 94,16% y macro F1 del 78,97%.
-- Interrupción instantánea del usuario (barge-in) con cancelación de generation_id en un fragmento.
-- Síntesis de voz a 48 kHz con voz predefinida y clonación de voz mediante VieNeu-TTS v3 Turbo.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Razonamiento multi-paso y uso de agentes: no disponible como capacidad declarada; el sistema está orientado a agentes de voz conversacionales.
-- Capacidades multilingües limitadas a vietnamita e inglés.
+- Reconocimiento de voz en vietnamita conversacional y dialectos regionales (norte, centro y sur), con WER de 4.20% en Bud500 y 10.70% en ViMD.
+- Respuesta hablada directa desde audio, sin transcripción intermedia obligatoria, con generación de voz a 48 kHz.
+- Diálogo full-duplex en streaming con procesamiento de chunks de audio de 320 ms.
+- Predicción de turno de palabra con 7 estados de acción y 5 horizontes temporales (100 a 1600 ms).
+- Barge-in instantáneo: cancela la generación en un chunk cuando el usuario interrumpe.
+- Comprensión de habla en inglés (el modelo declara soporte para vi y en, aunque los benchmarks publicados son en vietnamita).
+- Cabezal auxiliar CTC con vocabulario BPE de 2000 tokens para alineamiento subword.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Atención al cliente telefónica automatizada: el modelo mantiene conversaciones de voz full-duplex en vietnamita, detecta cuándo el usuario quiere hablar y responde en menos de 50 ms por fragmento, lo que permite integrarlo en centralitas VoIP con latencia aceptable para conversación natural.
-- Agentes de voz para reservas y gestión de citas: los cabezales de turno predicen el final de la intervención del usuario con cinco horizontes temporales (100–1600 ms), de modo que el agente puede preparar la respuesta antes de que el usuario termine de hablar.
-- Asistentes de accesibilidad para personas con discapacidad visual: la entrada y salida son exclusivamente de audio, con reconocimiento de dialectos norte, centro y sur, lo que cubre usuarios de distintas regiones de Vietnam.
-- Sistemas de barge-in en kioscos interactivos: la cancelación del generation_id en un fragmento permite que el usuario interrumpa al agente en cualquier momento sin esperar a que termine la frase, algo necesario en entornos con ruido y público general.
-- Transcripción y respuesta en tiempo real para podcasts o retransmisiones: el decodificador RNNT auxiliar y el cabezal CTC BPE permiten monitorizar y registrar el audio mientras el núcleo genera respuestas o resúmenes hablados.
-- Despliegue en equipos de gama baja: las cuantizaciones GGUF Q4_K_M (1,1 GB) y Q8_0 (1,8 GB) permiten ejecutar el agente en PC sin GPU dedicada o con GPU de consumo, útil para prototipos y pruebas de campo.
-- Clonación de voz para agentes de marca: VieNeu-TTS v3 Turbo admite clonación de voz, lo que permite dar al agente una voz corporativa específica manteniendo la salida a 48 kHz.
+- Atención al cliente telefónica en vietnamita: el modelo gestiona conversaciones de voz en tiempo real con barge-in, de modo que el usuario puede interrumpir y el sistema reacciona en un chunk de 320 ms, lo que resulta adecuado para líneas de soporte con turnos naturales.
+- Agente de voz en dispositivos de gama baja: las exportaciones GGUF Q4_K_M (1.1 GB) y Q8_0 (1.8 GB) permiten desplegar el agente en equipos con menos de 2 GB de VRAM o en CPU, cubriendo escenarios de kiosko o recepción donde no hay GPU dedicada.
+- Asistente conversacional para call centers con acento regional: el WER de 10.70% en ViMD (dialectos norte, centro y sur) lo hace apto para usuarios con variantes dialectales que degradan otros ASR genéricos.
+- Sistemas de voz para conducción o manos libres: la latencia de primer audio de 454 ms en el primer turno y el RTF de 0.167 del generador permiten respuestas casi inmediatas en entornos donde el usuario no puede mirar una pantalla.
+- Transcripción y comprensión de audio de podcast o entrevistas: el modelo alcanza 4.20% de WER en Bud500, un corpus de vietnamita conversacional y de podcast, por lo que sirve para indexar o resumir contenido hablado.
+- Integración en pipelines de agentes de voz con cancelación de generación: los cabezales de turno y VAP (94.98% de precisión de acción, 83.43% de macro F1) permiten orquestar diálogos multi-turno donde el sistema decide cuándo escuchar, mantener, preparar o ceder el turno.
+- Prototipado de asistentes de voz bilingües vi/en: el modelo declara soporte para ambos idiomas, aunque la documentación de benchmarks se centra en vietnamita.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones realizadas en NVIDIA RTX 5080 (16 GB), bfloat16, decodificación greedy determinista (do_sample=False), WER/CER con jiwer y normalización NFC.
+Los resultados publicados se obtuvieron en una NVIDIA RTX 5080 (16 GB) en bfloat16 con decodificación greedy determinista y WER/CER calculados con jiwer sobre texto normalizado NFC.
 
-Progresión audio a LLM (proyector adaptativo + Qwen3-1.7B LoRA):
+### Progresión audio a LLM (proyector adaptativo + núcleo duplex 1.7 B con LoRA)
 
-| Etapa | Escala y mejora | VIVOS test (200) WER / CER | FLEURS vi_vn (200) WER / CER | ViMD held-out (200) WER / CER | Bud500 held-out (200) WER / CER | VRAM pico entrenamiento |
-|---|---|---|---|---|---|---|
-| S1 | 2,5k VIVOS (solo proyector) | 43,78% / 27,69% | — | — | — | 4,37 GB |
-| S2 | 2,5k VIVOS (proyector + LoRA r=16) | 27,04% / 14,00% | — | — | — | 4,28 GB |
-| S2 Full | 14,9k (VIVOS + FLEURS, r=32) | 15,66% / 7,82% | 21,46% / 17,09% | — | — | 6,48 GB |
-| S2 Mega | 24,2k (+ ViMD + VieNeu-140h + SFT-V2) | 14,07% / 7,07% | 16,03% / 11,84% | 13,72% / 11,06% | — | 7,44 GB |
-| S2 Ultra v2 | 45,0k/ép × 2 (+ 2k BPE CTC + Spoken QA) | 13,45% | 16,45% | 10,70% | 4,74% | 7,47 GB |
-| S2 Ultra v3 | + 1,5k Spoken Chat (SFT-V2 audio) | 15,61% (100) | — | — | 4,20% (100) | 6,60 GB |
+| Etapa | Escala de entrenamiento y mejora clave | VIVOS test (200) WER / CER | FLEURS vi_vn test (200) WER / CER | ViMD held-out (200) WER / CER | Bud500 held-out (200) WER / CER | VRAM pico de entrenamiento |
+|:---|:---|---:|---:|---:|---:|---:|
+| S1 | 2.5k VIVOS (solo proyector) | 43.78% / 27.69% | — | — | — | 4.37 GB |
+| S2 | 2.5k VIVOS (proyector + LoRA r=16) | 27.04% / 14.00% | — | — | — | 4.28 GB |
+| S2 Full | 14.9k (VIVOS + FLEURS, r=32) | 15.66% / 7.82% | 21.46% / 17.09% | — | — | 6.48 GB |
+| S2 Mega | 24.2k (+ ViMD + multi-speaker + SFT-V2) | 14.07% / 7.07% | 16.03% / 11.84% | 13.72% / 11.06% | — | 7.44 GB |
+| S2 Ultra v2 | 45.0k/ép × 2 (+ 2k BPE CTC + Spoken QA) | 13.45% | 16.45% | 10.70% | 4.74% | 7.47 GB |
+| S2 Ultra v3 | + 1.5k Spoken Chat (SFT-V2 audio) | 15.61% (100) | — | — | 4.20% (100) | 6.60 GB |
 
-Componentes de TTS, puente neuronal, turno y ejecución:
+### Generador de habla, puente neuronal, turnos y runtime
 
 | Componente / etapa | Métrica (antes → después) | Latencia / velocidad | VRAM pico |
-|---|---|---|---|
-| VieNeu LoRA (target="all", 2,5k) | audio_loss: 5,209 → 4,9953; text_loss: 0,2015 → 0,0098; acc_cb0: 20,77% → 30,16% | 31,31–37,89 ms primer fragmento (en caliente), RTF = 0,167 | 1,17–2,28 GB |
-| B2 BridgeV3 (backbone semántico de 12 capas) | b2_audio_loss: 6,0591 → 5,1154; b2_acc_cb0: 6,88% → 25,82% (2,5k muestras) | — | 4,29 GB |
-| B2 BridgeV4 (10k VieNeu-140h + CTC IPA) | b2_audio_loss: 5,1058; b2_acc_cb0: 24,75% (época 1 sobre VIVOS fuera de dominio) | — | 4,23 GB |
-| Turno y VAP (S5 v5) | Macro F1: 1,62% → 78,97%; Accuracy: 94,16%; VAP BCE: 0,2312 | — | — |
+|:---|:---|---|---:|
+| Speech Generator LoRA (2.5k) | audio_loss: 5.209 → 4.9953; text_loss: 0.2015 → 0.0098; acc_cb0: 20.77% → 30.16% | 31.31-37.89 ms primer chunk en caliente; RTF = 0.167 | 1.17-2.28 GB |
+| B2 BridgeV3 (vía backbone 12L) | b2_audio_loss: 6.0591 → 5.1154; b2_acc_cb0: 6.88% → 25.82% (2.5k muestras) | — | 4.29 GB |
+| B2 BridgeV4 (10k + IPA CTC) | b2_audio_loss: 5.1058; b2_acc_cb0: 24.75% (época 1 sobre VIVOS out-of-domain) | — | 4.23 GB |
+| B2 BridgeV5 (upsampler ×2 + destilación, 5k) | b2_audio_loss: 5.981 → 5.1372; b2_acc_cb0: 11.02% → 26.64% | — | 4.39 GB |
+| B2 BridgeV6 (escala 12.5k + destilación) | b2_audio_loss: 5.1463 → 5.1376; b2_acc_cb0: 26.52% → 27.03% | — | 4.36 GB |
+| Turn & VAP (S5 v6, 4k episodios) | Macro F1: 80.23% → 83.43%; Accuracy: 94.98%; HOLD F1: 0.881; VAP BCE: 0.2223 | 34.92-43.83 ms por chunk de 320 ms | 3.63 GB |
+| Streaming full-duplex (BF16 co-residente) | streaming LLM → TTS por cláusulas + S5 v6 + TTS 48 kHz | 454.47 ms primer audio (turno 1) / 657.77 ms (turno 2) | 4.749 GB |
+
+La model card menciona además una sección de comparación frente a modelos similares, pero el contenido de esa comparación no está disponible en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM en BF16: 3,967 GB en reposo y 4,741 GB en pico para el sistema completo co-residente.
-- VRAM con cuantización GGUF: Q4_K_M ocupa 1,1 GB y Q8_0 ocupa 1,8 GB, según los tamaños de exportación indicados en la model card.
-- GPU de referencia: las evaluaciones se ejecutaron en una NVIDIA RTX 5080 de 16 GB.
-- Cabe en GPU de consumo: sí, en BF16 en tarjetas con al menos 5 GB de VRAM y en cuantización GGUF en equipos de gama baja.
-- El codificador Zipformer 30M Streaming se ejecuta en CPU mediante ONNX con 11–17 ms por fragmento, lo que reduce la carga de GPU.
-- Opciones de despliegue: la librería declarada es transformers; la model card menciona exportaciones GGUF para equipos de gama baja, pero no detalla motores concretos como vLLM, llama.cpp u Ollama.
-- Latencia: 34,92–43,70 ms (P50) por fragmento de 320 ms en el núcleo, 31,31–38,05 ms para el primer fragmento de audio en caliente y RTF de 0,167 en la síntesis.
+- VRAM para inferencia en BF16: 3.967 GB en reposo y 4.741 GB en pico para el sistema completo co-residente.
+- VRAM con GGUF Q4_K_M: 1.1 GB de pesos; con Q8_0: 1.8 GB de pesos. El consumo total de inferencia con estas cuantizaciones no está detallado en la información disponible.
+- GPU recomendadas: los benchmarks se ejecutaron en una NVIDIA RTX 5080 (16 GB). Por el perfil de VRAM, el modelo cabe en GPUs consumer con 6 GB o más en BF16 (por ejemplo RTX 3060, RTX 4060, RTX 4070, RTX 4080, RTX 4090) y en GPUs de datacenter como A100, H100 y L40S.
+- Cabe en GPU consumer: sí, con 4.75 GB de VRAM en BF16; con GGUF Q4_K_M/Q8_0 puede ejecutarse en equipos de gama baja según la model card.
+- Opciones de despliegue: transformers (librería declarada), GGUF (compatible con llama.cpp y derivados como Ollama, aunque no se documenta explícitamente el soporte en la información disponible), y endpoints compatibles (tag endpoints_compatible). No se menciona vLLM ni TGI.
+- Latencia: 34.92-43.83 ms (P50) por chunk de 320 ms en el núcleo duplex; primer chunk de TTS en 31.31-38.05 ms en caliente con RTF = 0.167; primer audio total de 454.47 ms en el turno 1 y 657.77 ms en el turno 2.
 - Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de voz full-duplex o agentes de voz de tamaño comparable.
+No se han publicado datos de comparación con modelos similares en la información disponible. La model card anuncia una sección de comparación frente a modelos de la misma categoría, pero su contenido no se ha incluido en la información proporcionada. Como referencia de categoría, los agentes de voz full-duplex open source comparables suelen ser sistemas como Moshi (Kyutai) o Qwen2-Audio, pero no se dispone de cifras de comparación directa en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: el componente Zipformer-30M-RNNT-Streaming-6000h está bajo CC-BY-NC-ND-4.0, lo que prohíbe el uso comercial y la redistribución de derivados; el resto de componentes son Apache 2.0, pero la combinación hereda la restricción no comercial del codificador.
-- Cobertura lingüística limitada a vietnamita e inglés, con el entrenamiento centrado en vietnamita conversacional y dialectal.
-- Longitud de contexto no especificada en la model card, lo que impide planificar conversaciones de larga duración sin pruebas empíricas.
-- Riesgo de alucinación en respuestas habladas: la model card no documenta tasas de alucinación ni mecanismos de mitigación.
-- El recuento de parámetros del repositorio no está verificado; el tamaño de ~2B procede de la model card y no debe usarse para inferir VRAM sin comprobación.
-- El puente neuronal B2 se describe como I+D y su métrica de precisión (acc_cb0 en torno al 25%) es baja en comparación con el resto del pipeline, por lo que su uso en producción requiere validación adicional.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción por terceros.
-- La model card no detalla sesgos conocidos, composición completa del dataset ni procedimientos de evaluación de seguridad.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible. Al estar entrenado principalmente con corpus vietnamitas (VIVOS, FLEURS, ViMD, Bud500), el rendimiento en inglés puede ser inferior al de vietnamita, aunque el modelo declara soporte para ambos idiomas.
+- Riesgo de alucinación: no se documenta una evaluación específica de alucinación. En tareas de ASR y diálogo hablado, el riesgo de transcripciones o respuestas inventadas existe, especialmente con audio ruidoso o fuera de dominio.
+- Limitaciones de contexto: la longitud de contexto no está disponible. El sistema está diseñado para streaming por chunks de 320 ms con caché KV incremental, pero no se especifica el máximo de turnos o duración de conversación sostenida.
+- Limitaciones de idioma: los benchmarks publicados son exclusivamente en vietnamita; no hay métricas de WER ni de calidad de voz en inglés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios. No se documentan restricciones adicionales.
+- Caveats para producción: el modelo tiene 244 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada. Los benchmarks se ejecutaron en una única GPU (RTX 5080) con decodificación greedy; no hay evaluación en otros hardware ni con decodificación muestreada. La sección de comparación con modelos similares está incompleta en la model card. El puente neuronal de habla se marca como I+D (B2 R&D), lo que sugiere que esa parte puede no estar completamente estabilizada. No se documenta soporte de tool calling ni de razonamiento multi-paso, lo que limita su uso en agentes que requieran invocar herramientas externas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hiep3215/HiepVoice-ZV-Duplex
-- Código fuente de entrenamiento, adaptadores y runtime duplex: la model card indica que debe publicarse en un repositorio Git del autor; no se proporciona URL.
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información disponible.
+- Hugging Face: https://huggingface.co/Hiep3215/HiepVoice-ZV-Duplex

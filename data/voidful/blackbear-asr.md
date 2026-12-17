@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Blackbear-ASR es un modelo de reconocimiento automático del habla (ASR) desarrollado por el usuario voidful, orientado especificamente al taiwanes-hokkien (nan) y al chino (zh). El modelo se distribuye a traves de Hugging Face con pipeline `automatic-speech-recognition` y esta marcado con las etiquetas `asr`, `streaming`, `taiwan`, `taiwanese-hokkien` e `instruction-following`, lo que sugiere capacidad de transcripcion en flujo continuo y de seguir instrucciones en lenguaje natural para controlar la tarea de transcripcion.
+`blackbear-asr` es un modelo de reconocimiento automático del habla (ASR) publicado por el usuario voidful en Hugging Face, orientado específicamente al taiwanés hokkien (`nan`) y al chino mandarín (`zh`), con soporte declarado de streaming e instruction-following. El repositorio ocupa 188,8 GB, lo que indica un conjunto de pesos muy grande o múltiples variantes y checkpoints empaquetados, aunque no se detalla la arquitectura ni el número de parámetros en la información disponible.
 
-El repositorio tiene un tamano de 80,8 GB, lo que indica pesos de gran volumen, probablemente derivados de un modelo base de gran escala (no se especifica la arquitectura ni el numero de parametros en la informacion disponible). El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos, y la licencia figura como "other", sin que se detallen sus terminos.
+El modelo resuelve un nicho poco cubierto: la transcripción de variedades lingüísticas de Taiwán, en particular el hokkien taiwanés, que suele estar infrarrepresentado en los sistemas ASR multilingües convencionales. Su relevancia actual radica en que combina streaming (transcripción incremental de audio) con instruction-following, lo que permite controlar el comportamiento del decodificador mediante instrucciones en lenguaje natural en lugar de depender únicamente de la configuración fija del pipeline.
 
-La relevancia del modelo radica en su especializacion en una lengua minoritaria y de bajos recursos como el hokkien taiwanes, para la que existen pocos sistemas ASR publicos. Sin embargo, la ausencia de documentacion tecnica, benchmarks y especificaciones en la informacion disponible limita seriamente su evaluacion previa a produccion.
+El acceso está restringido (gated): es necesario aceptar las condiciones en la página del modelo antes de descargarlo. La licencia figura como "other", sin detalle de los términos en la información proporcionada.
 
 ## Especificaciones tecnicas
 
@@ -17,68 +17,66 @@ La relevancia del modelo radica en su especializacion en una lengua minoritaria 
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | zh (chino), nan (taiwanes-hokkien) |
-| Licencia | other (terminos no detallados; acceso gated) |
-| Formato de pesos | no disponible (repo de 80,8 GB) |
+| Idiomas soportados | chino (`zh`), hokkien taiwanes (`nan`) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | no disponible (tamano del repo: 188,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo (transformer, encoder-decoder, etc.), el numero de parametros, el volumen de datos de entrenamiento ni la composicion del corpus. Las etiquetas del repositorio indican soporte de `streaming` e `instruction-following`, lo que sugiere que el modelo puede procesar audio de forma incremental y aceptar instrucciones textuales para condicionar la transcripcion, pero no se detalla el mecanismo tecnico que lo habilita.
+No se dispone de información sobre la arquitectura interna del modelo (transformer, encoder-decoder, híbrido, etc.), el número de parámetros, el volumen de datos de entrenamiento ni el proceso de ajuste (RLHF, DPO u otros). La única información estructural disponible proviene de las etiquetas del repositorio: pipeline `automatic-speech-recognition`, capacidades de streaming e instruction-following, y soporte para `zh` y `nan`.
 
-Tampoco se documenta si hubo ajuste fino supervisado, RLHF, DPO u otras etapas de alineacion, ni que innovaciones tecnicas (atencion lineal, decodificacion especulativa, etc.) incorpora. El tamano del repositorio (80,8 GB) es el unico indicio cuantitativo disponible y apunta a pesos de gran magnitud, posiblemente en precision completa o con multiples variantes.
+El tamaño del repositorio (188,8 GB) sugiere bien un modelo de gran escala, bien la inclusión de múltiples checkpoints, pesos en varios formatos o artefactos auxiliares; no es posible determinar cuál de estas opciones aplica sin acceso a la model card completa.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en chino (zh) y taiwanes-hokkien (nan).
-- Transcripcion en modo streaming, segun la etiqueta `streaming` del repositorio.
-- Seguimiento de instrucciones (`instruction-following`) para condicionar la salida de transcripcion.
-- Especializacion en variantes linguisticas de Taiwan.
-- No se documentan capacidades de traduccion, diarizacion de hablantes, puntuacion automatica ni marcas de tiempo.
-- No se documenta soporte de tool calling ni de agentes multi-paso.
+- Reconocimiento automático del habla (ASR) para chino mandarín y hokkien taiwanés.
+- Transcripción en modo streaming, es decir, procesamiento incremental de audio con salida parcial.
+- Instruction-following: el modelo puede recibir instrucciones en lenguaje natural para condicionar la transcripción o la tarea.
+- Integración con el pipeline `automatic-speech-recognition` de Hugging Face.
+- Soporte multilingüe limitado a los dos idiomas declarados (`zh`, `nan`).
+- No se declara soporte de tool calling, agentes, visión ni audio generativo.
 
 ## Casos de uso
 
-- Transcripcion de contenido audiovisual en hokkien taiwanes: el modelo puede convertir grabaciones de programas, entrevistas o podcasts en texto, cubriendo una lengua con escasa oferta de ASR publico.
-- Subtitulado en streaming de retransmisiones en directo: la etiqueta `streaming` sugiere que puede procesar audio de forma incremental, adecuado para subtitulado casi en tiempo real en chino o hokkien.
-- Digitalizacion de archivos orales: transcripcion de fondos de historia oral o archivos sonoros en taiwanes-hokkien para su indexacion y busqueda textual.
-- Investigacion linguistica: generacion de corpus transcritos de habla espontanea en nan para estudios foneticos, lexicos o sociolinguisticos.
-- Asistentes de voz para hablantes de hokkien: integracion en interfaces conversacionales que necesiten comprender habla en esta lengua minoritaria.
-- Control por instrucciones de la salida: gracias a `instruction-following`, un pipeline podria solicitar transcripciones con formato o estilo determinados (por ejemplo, normalizacion o transliteracion), aunque el alcance exacto no esta documentado.
-- Accesibilidad: transcripcion automatica de reuniones o clases impartidas en chino o hokkien para personas con discapacidad auditiva.
+- Transcripción de contenido audiovisual en taiwanés hokkien: el modelo está orientado específicamente a `nan`, una variedad con poca cobertura en ASR comerciales, lo que lo hace adecuado para subtitulado de programas, entrevistas o archivos de medios taiwaneses.
+- Subtitulado en directo con baja latencia: la capacidad de streaming permite emitir transcripciones parciales mientras el audio se está capturando, útil en retransmisiones o reuniones.
+- Sistemas de atención al ciudadano en Taiwán: puede transcribir interacciones orales en hokkien y mandarín para su posterior indexación o análisis, cubriendo hablantes que no usan exclusivamente mandarín.
+- Archivística y preservación lingüística: digitalización de grabaciones históricas en hokkien taiwanés para generar transcripciones buscables.
+- Control de la transcripción mediante instrucciones: el modo instruction-following permite adaptar el formato de salida (por ejemplo, puntuación, segmentación o normalización) sin reentrenar el modelo.
+- Investigación en ASR de bajos recursos: como referencia o línea base para experimentos sobre variedades sinográfica-taiwanesas con escasez de datos etiquetados.
+- Integración en pipelines de análisis de audio: combinado con diarización o clasificación de hablante, puede alimentar sistemas de búsqueda sobre audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio de 80,8 GB sugiere que los pesos completos no caben en GPUs de consumo sin cuantizacion, pero no se confirma el numero de parametros ni los formatos disponibles.
-- GPU recomendadas: no disponible. Por el volumen del repositorio, es probable que requiera GPUs de centro de datos (A100, H100) para cargar los pesos completos, pero no hay datos oficiales.
-- Compatibilidad con GPU de consumo: no confirmada; depende de si existen variantes cuantizadas, dato no disponible.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. El pipeline declarado es `automatic-speech-recognition`, por lo que en principio seria desplegable mediante la libreria `transformers`, pero no se confirma.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (188,8 GB) no permite derivar directamente el requisito de VRAM, ya que puede incluir múltiples artefactos o formatos.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no determinable con los datos disponibles.
+- Opciones de despliegue: el modelo es compatible con el pipeline `automatic-speech-recognition` de Hugging Face; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la misma categoria (ASR para taiwanes-hokkien) dentro de la documentacion proporcionada, por lo que la comparativa se marca como no disponible.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de este modelo, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas como Whisper (OpenAI) o modelos ASR multilingües de código abierto. La diferencia cualitativa más clara es su especialización declarada en hokkien taiwanés (`nan`), una variedad que la mayoría de los sistemas ASR generalistas no cubren de forma explícita.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Idiomas destacados | Streaming | Instruction-following | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Blackbear-ASR | no disponible | no disponible | no disponible | other (gated) | Hugging Face, acceso restringido |
-| Alternativas ASR para nan | no disponible | no disponible | no disponible | no disponible | no disponible |
+| blackbear-asr | zh, nan | Sí (declarado) | Sí (declarado) | other | Restringido |
+| Whisper (referencia) | Multilingüe amplio | No nativo | No | MIT | Abierto |
+| Alternativas ASR zh/nan | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica publica: no se conocen arquitectura, parametros, datos de entrenamiento ni proceso de evaluacion.
-- Licencia "other" sin terminos detallados: es imprescindible revisar las condiciones antes de cualquier uso comercial.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la integracion en pipelines automatizados.
-- Riesgo de alucinacion y errores de transcripcion no cuantificado: sin benchmarks, no es posible estimar la tasa de error (WER) en ningun dominio.
-- Cobertura limitada a zh y nan; no se documenta comportamiento en otras lenguas ni en code-switching chino-hokkien.
-- El gran tamano del repositorio (80,8 GB) implica costes de almacenamiento y descarga elevados.
-- Sin informacion sobre sesgos, robustez ante ruido, acentos o audio de baja calidad.
-- No se documentan limitaciones de longitud de audio ni de contexto.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de la descarga; conviene revisar los términos de la licencia "other" antes de cualquier uso comercial.
+- Cobertura lingüística limitada a `zh` y `nan`; no se declara soporte para otras variedades siníticas ni para inglés.
+- No hay información pública sobre sesgos, tasas de error (WER/CER) ni comportamiento en audio ruidoso o con múltiples hablantes.
+- Riesgo de alucinación en ASR: como en cualquier modelo generativo de transcripción, existe la posibilidad de producir texto plausible no presente en el audio, especialmente en segmentos ruidosos o silenciosos.
+- El tamaño del repositorio (188,8 GB) implica requisitos de almacenamiento y descarga considerables; no se detalla qué artefactos concretos son necesarios para inferencia.
+- No se dispone de información sobre el proceso de entrenamiento, por lo que no se puede evaluar la calidad de los datos ni posibles sesgos de dominio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/voidful/blackbear-asr
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados al modelo.

@@ -31,8 +31,8 @@
     "dataset:allenai/tulu-3-sft-mixture",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": 9834530,
   "parameters_human": "9.8M",

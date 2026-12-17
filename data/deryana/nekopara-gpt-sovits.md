@@ -2,95 +2,104 @@
 
 ## Resumen
 
-NEKOPARA GPT-SoVITS v2 es una coleccion de modelos de sintesis de voz (TTS) con capacidad de clonacion de voz, entrenados por el usuario deryana sobre la arquitectura GPT-SoVITS v2. Cada modelo corresponde a un personaje de la novela visual NEKOPARA y ha sido ajustado de forma independiente sobre un subconjunto filtrado del dataset `deryana/nekopara-jp-en-speech`. No es un modelo de lenguaje generativo, sino un sistema TTS de dos etapas (un modelo GPT autorregresivo para la prediccion de tokens acusticos y un modelo SoVITS para la sintesis de forma de onda) especializado en voces concretas.
+`deryana/nekopara-gpt-sovits` es un repositorio de modelos de clonación de voz basados en GPT-SoVITS v2, ajustados de forma individual para los ocho personajes principales de la franquicia NEKOPARA (Fraise, Chocola, Vanilla, Azuki, Maple, Coconut, Cinnamon y Shigure). Lo publica el usuario `deryana` y se apoya en el dataset propio `deryana/nekopara-jp-en-speech`, filtrado para excluir clips marcados como adultos (`is_adult == False`) y con un umbral de similitud de 0,80 (salvo Fraise, con coincidencias 1:1 de `vol4/after`).
 
-El repositorio incluye seis personajes listos para usar (Fraise, Chocola, Vanilla, Azuki, Maple y Coconut) y dos planificados (Cinnamon y Shigure). El entrenamiento se realizo en Google Colab sobre una GPU Tesla T4, con clips filtrados a `is_adult == False` y similitud `>= 0.80`. El modelo trabaja en japones e ingles, con capacidad de pronunciar texto en katakana para aproximar otros idiomas.
+El conjunto de entrenamiento limpio suma 8.703 clips, equivalentes a 661,76 minutos (unas 11,03 horas) de audio. Cada personaje dispone de dos pesos: un modelo SoVITS (`s2_train`) para la síntesis de voz y un modelo GPT Text2Semantic (`s1_train`) para la predicción de tokens semánticos, entrenados en Google Colab con una Tesla T4 de 15 GB de VRAM y `batch_size=4`. El repositorio ocupa 2,7 GB.
 
-Es relevante para desarrolladores que necesiten voces sinteticas de personajes con identidad acustica concreta en aplicaciones de entretenimiento, doblaje o prototipado de asistentes con personalidad, y como ejemplo de pipeline de fine-tuning de GPT-SoVITS reproducible mediante notebooks incluidos.
+Su relevancia es acotada pero concreta: es un ejemplo reproducible de fine-tuning de TTS con clonación de voz zero-shot sobre un corpus multilingüe japonés-inglés, con ajustes de inferencia verificados mediante CER (Faster-Whisper) y similitud de hablante (Resemblyzer). No es un modelo de propósito general, sino un artefacto de investigación personal y no comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | GPT-SoVITS v2 (modelo GPT autorregresivo + modelo SoVITS de sintesis) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | GPT-SoVITS v2: SoVITS (`s2_train`) para síntesis de voz + GPT Text2Semantic (`s1_train`) para predicción de tokens semánticos |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones (ja), ingles (en); texto en katakana para aproximar otros idiomas |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (estructura `gpt-sovits/<personaje>/` en el repo) |
-| Tamano del repositorio | 2,5 GB |
-| Personajes incluidos | Fraise, Chocola, Vanilla, Azuki, Maple, Coconut |
-| Personajes planificados | Cinnamon, Shigure |
-| Hardware de entrenamiento | Google Colab, Tesla T4 |
+| Tipos de cuantización | no disponible; la model card recomienda inferencia en FP32 (`is_half = False`) para evitar zumbido y siseo del vocoder en FP16 |
+| Idiomas soportados | `ja`, `en` (etiquetados). GPT-SoVITS soporta nativamente `zh`, `ja`, `en`, `ko` y `yue`; los ejemplos en indonesio usan katakana japonés como solución experimental |
+| Licencia | no disponible como licencia formal; la model card declara uso personal, educativo y de investigación no comercial únicamente |
+| Formato de pesos | `.pth` (SoVITS) y `.ckpt` (GPT), más clips de referencia `ref.wav` en `refs/` |
+| Tamaño del repositorio | 2,7 GB |
+| Personajes incluidos | 8 (Fraise, Chocola, Vanilla, Azuki, Maple, Coconut, Cinnamon, Shigure) |
+| Datos de entrenamiento | 8.703 clips, 661,76 minutos (11,03 horas) |
+| Hardware de entrenamiento | Google Colab, Tesla T4 (15 GB VRAM), `batch_size=4` |
 
 ## Arquitectura y entrenamiento
 
-GPT-SoVITS v2 combina dos componentes: un modelo GPT que predice tokens acusticos a partir del texto y una referencia de voz, y un modelo SoVITS (variante de VITS con modelado de timbre) que convierte esos tokens en forma de onda. La clonacion se apoya en un audio de referencia corto que condiciona el timbre y el estilo. Cada personaje se entrena como un modelo independiente.
+GPT-SoVITS v2 combina dos componentes entrenados por separado. El módulo SoVITS (`s2_train`) actúa como decodificador acústico y vocoder, mientras que el módulo GPT (`s1_train`) modela la secuencia de tokens semánticos a partir del texto y del audio de referencia, lo que permite la clonación de voz con pocos segundos de muestra. Cada personaje tiene sus propios pesos: por ejemplo, Fraise usa `nekopara_fraise_e8_s1544.pth` (11,2 minutos de entrenamiento) y `nekopara_fraise-e12.ckpt` (8,1 minutos); Shigure, con 1.880 clips y 156,43 minutos, emplea `nekopara_shigure_e8_s3776.pth` (56,5 minutos) y `nekopara_shigure-e12.ckpt` (15,9 minutos).
 
-Los datos provienen del dataset `deryana/nekopara-jp-en-speech`, restringido a clips no adultos y con umbral de similitud `>= 0.80`. El volumen por personaje varia entre 823 y 1381 clips (55,16 a 99,24 minutos de audio). Maple es el personaje con mas datos (1381 clips, 99,24 min) y Chocola el de menos (823 clips, 55,16 min). Los notebooks de entrenamiento por personaje se incluyen en el repositorio. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
+El corpus se filtró para excluir contenido adulto y se limitó a coincidencias con similitud igual o superior a 0,80, salvo Fraise, que usa coincidencias directas 1:1 de `vol4/after` con similitud 1,0. El ajuste se realizó sobre la base preentrenada de GPT-SoVITS v2, sin información disponible sobre el número total de tokens de texto vistos ni sobre el uso de RLHF o DPO. Como innovaciones prácticas destacan el ajuste fino por personaje con pesos independientes, el uso de clips de referencia neutros optimizados (`ref.wav` de 3,5 a 6,0 s, RMS aproximado de 0,13 a 0,16) y la auditoría automatizada de calidad mediante CER y similitud de hablante. Con esa auditoría, Fraise pasó de CER 0,024 a 0,000 y similitud 0,882; Maple de CER 0,260 a 0,100 y similitud 0,878; Chocola de CER 0,234 a 0,194 y similitud 0,907; y Coconut de similitud 0,890 a 0,896.
 
 ## Capacidades
 
-- Sintesis de voz (TTS) en japones e ingles con la identidad acustica de cada personaje.
-- Clonacion de voz condicionada por audio de referencia (few-shot).
-- Control de entonacion y frases largas, segun los ejemplos publicados (JP Short, JP Long, JP Intonation).
-- Pronunciacion aproximada de otros idiomas mediante transcripcion en katakana (ejemplo ID Katakana).
-- Generacion de muestras de audio por personaje incluidas en el repositorio.
-- No soporta tool calling, razonamiento multi-paso ni agentes: no es un LLM.
-- No dispone de modo thinking, vision ni audio de entrada.
+- Síntesis de voz (TTS) con clonación de voz por personaje a partir de un clip de referencia de 3,5 a 6,0 segundos.
+- Generación de habla en japonés e inglés para los ocho personajes entrenados.
+- Preservación de rasgos prosódicos propios de cada personaje (cadencia, tono, energía), con diferencias notables entre ellos según la model card.
+- Soporte nativo de GPT-SoVITS para chino, japonés, inglés, coreano y cantonés; el repositorio solo aporta pesos ajustados para japonés e inglés.
+- Experimentos con fonética en katakana japonesa para aproximar indonesio, documentados en la model card.
+- Control de parámetros de inferencia: `speed_factor`, `top_k`, `top_p`, `temperature`, `repetition_penalty` y método de troceado de texto.
+- No es un modelo de lenguaje: no realiza generación de texto, razonamiento, código, matemáticas, visión, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Doblaje de contenido fan de NEKOPARA: generar lineas nuevas con la voz de un personaje concreto usando un clip de referencia, util para mods, videos o fandubs.
-- Prototipado de asistentes con personalidad: integrar la voz de un personaje en un asistente conversacional para demos o productos de entretenimiento.
-- Videojuegos y novelas visuales indie: producir dialogos de voz sin depender de actores, usando los seis personajes disponibles y el notebook de entrenamiento para anadir otros.
-- Audiolibros y contenido narrado con estilo anime: sintetizar texto largo en japones o ingles con entonacion controlada.
-- Investigacion en clonacion de voz: usar los modelos como linea base reproducible para experimentos de few-shot TTS, dado que se publican datos, notebooks y muestras.
-- Localizacion de contenido: aproximar pronunciacion de otros idiomas mediante katakana para pruebas rapidas antes de una localizacion profesional.
-- Educacion y demostraciones: ilustrar pipelines de fine-tuning de GPT-SoVITS en Colab con un caso real y acotado.
+- Doblaje amateur de escenas de NEKOPARA: se puede generar voz para diálogos nuevos en japonés o inglés usando el clip de referencia verificado de cada personaje, con `speed_factor = 1.0` y salida remuestreada a 44.100 Hz PCM_16 para reproductores de escritorio.
+- Investigación en clonación de voz con pocos datos: el repositorio documenta un flujo completo de fine-tuning en T4 con filtrado por similitud, auditoría CER y similitud de hablante, útil como referencia metodológica para experimentos con corpus pequeños y multilingües.
+- Evaluación de técnicas de ajuste de prosodia: los personajes marcados para revisión futura (Fraise, Chocola, Maple, Coconut) permiten comparar el efecto de `e4` frente a `e8`, la selección de clip de referencia y el ajuste de tono sobre la calidad percibida.
+- Generación de avisos o locuciones en aplicaciones personales no comerciales: con 11 horas de audio distribuido entre ocho voces, se pueden producir mensajes cortos en japonés o inglés para proyectos de aficionado, siempre que no haya monetización.
+- Estudio de artefactos de vocoder y cuantización: la recomendación explícita de inferencia en FP32 frente a FP16 permite reproducir el efecto del zumbido y siseo del vocoder y medir su impacto en CER.
+- Análisis de robustez multilingüe: los ejemplos en japonés, inglés y el experimento en indonesio con katakana sirven para estudiar la degradación de la pronunciación cuando el idioma objetivo no está en los datos de entrenamiento.
+- Prototipado de interfaces de voz para personajes virtuales en entornos de investigación: integración de los pesos `.pth` y `.ckpt` en un pipeline local de GPT-SoVITS para pruebas de interacción conversacional con voz sintetizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye muestras de audio cualitativas por personaje; no hay metricas objetivas como MOS, similitud de hablante o WER.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es un LLM. La model card sí reporta métricas internas de calidad de síntesis obtenidas con Faster-Whisper (CER) y Resemblyzer (similitud de hablante) tras el ajuste de clips de referencia:
+
+| Personaje | CER antes | CER después | Similitud de hablante |
+|---|---|---|---|
+| Fraise | 0,024 | 0,000 | 0,882 |
+| Maple | 0,260 | 0,100 | 0,878 |
+| Chocola | 0,234 | 0,194 | 0,907 |
+| Coconut | no disponible | no disponible | 0,890 -> 0,896 |
+
+No hay datos de CER ni de similitud para Vanilla, Azuki, Cinnamon y Shigure en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; GPT-SoVITS v2 se ha ejecutado historicamente en GPUs de 8-16 GB, pero el autor no publica cifras.
-- GPU de entrenamiento documentada: Tesla T4 (Google Colab).
-- GPU recomendadas: no disponibles en la informacion; por el hardware de entrenamiento, una T4 es suficiente para el ajuste.
-- Cabe en GPU consumer: probable segun el hardware de entrenamiento, pero no confirmado en la model card.
-- Opciones de despliegue: el repositorio incluye notebooks de entrenamiento; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a TTS).
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento se realizó en una Tesla T4 de 15 GB con `batch_size=4`, y la inferencia en FP32 requiere más memoria que en FP16.
+- GPU recomendadas: no disponible; el autor solo documenta la Tesla T4 de Google Colab como entorno de entrenamiento.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; GPT-SoVITS se ejecuta habitualmente en GPU de consumo, pero el repositorio no aporta mediciones.
+- Opciones de despliegue: el repositorio está orientado a GPT-SoVITS v2 (`s2_train` y `s1_train`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: 2,7 GB para el repositorio completo.
+- Configuración de inferencia recomendada: `is_half = False` (FP32), `text_split_method = "cut0"`, `speed_factor = 1.0`, `top_k = 8–10`, `top_p = 1.0`, `temperature = 0.72–0.78`, `repetition_penalty = 1.35`, salida remuestreada a 44.100 Hz PCM_16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| NEKOPARA GPT-SoVITS v2 | TTS con clonacion (GPT-SoVITS v2) | ja, en | Voces de personaje de NEKOPARA | no disponible | Hugging Face |
-| GPT-SoVITS v2 base | TTS con clonacion | multiidioma | Clonacion few-shot generica | no disponible en esta ficha | Repositorio upstream |
-| XTTS v2 (Coqui) | TTS con clonacion | multiidioma | Clonacion zero-shot | no disponible en esta ficha | Disponible publicamente |
-| Bark | TTS generativo | multiidioma | Generacion de audio y efectos | no disponible en esta ficha | Disponible publicamente |
+| `deryana/nekopara-gpt-sovits` | GPT-SoVITS v2, 8 voces ajustadas | ja, en (nativo zh/ja/en/ko/yue) | Uso personal y no comercial (sin licencia formal) | Hugging Face, repo de 2,7 GB | Fine-tuning sobre corpus de 11,03 h, filtrado sin contenido adulto |
+| GPT-SoVITS v2 base | GPT-SoVITS v2 sin ajuste | zh, ja, en, ko, yue | Según el proyecto original (no verificada aquí) | Repositorio público de GPT-SoVITS | Clonación zero-shot genérica, sin voces de personajes |
+| XTTS-v2 (Coqui) | TTS con clonación zero-shot | Multilingüe (16 idiomas) | Coqui Public Model License (no comercial) | Hugging Face | Alternativa multilingüe con clonación de voz; no dispone de voces ajustadas de NEKOPARA |
+| Bark (Suno) | TTS generativo | Multilingüe | MIT | Hugging Face | Genera voz y otros sonidos; sin ajuste específico por personaje en este repositorio |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a categoria y enfoque.
+La comparación cuantitativa de parámetros, contexto y rendimiento no está disponible, ya que ninguno de los modelos alternativos publica métricas directamente comparables con las CER y de similitud de hablante reportadas aquí.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede asumir uso comercial; contactar con el autor antes de usarlo en produccion.
-- Las voces derivan de personajes con derechos de autor de NEKOPARA; el uso comercial puede infringir derechos de la franquicia y de las actrices de voz originales.
-- Dataset filtrado a contenido no adulto, pero el origen es una novela visual con contenido para adultos: revisar implicaciones eticas y legales.
-- Solo japones e ingles; la aproximacion por katakana no equivale a soporte real de otros idiomas.
-- Riesgo de artefactos y perdida de naturalidad en frases largas o fuera de dominio; las muestras publicadas son seleccionadas.
-- Sin metricas objetivas: la calidad no esta cuantificada.
-- Sin garantias de reproducibilidad del entrenamiento mas alla de los notebooks incluidos.
-- Posible sobreajuste al estilo de los clips de entrenamiento (registro anime, entonacion marcada).
-- No apto para tareas de razonamiento, codigo o agentes: es exclusivamente TTS.
+- Licencia: no hay licencia formal declarada; la model card restringe el uso a fines personales, educativos y de investigación no comercial, y prohíbe vender, redistribuir comercialmente o monetizar las salidas.
+- Derechos de autor: los personajes, voces, guiones y marcas de NEKOPARA pertenecen a sus titulares; el uso de las voces sintetizadas puede infringir derechos aunque el uso sea personal.
+- Sesgos y calidad desigual: cuatro personajes (Vanilla, Azuki, Cinnamon y Shigure) se consideran listos para uso directo, mientras que Fraise, Chocola, Maple y Coconut están marcados para ajuste futuro de clip de referencia, prosodia o pasos de checkpoint.
+- Riesgo de artefactos de audio: la inferencia en FP16 produce zumbido y siseo del vocoder; se recomienda FP32. El método `cut5` introduce pausas antinaturales en diálogos con `……` o `！`, y cambiar `speed_factor` desactiva el procesado por buckets y genera artefactos de estiramiento temporal.
+- Limitaciones de idioma: los pesos están ajustados solo para japonés e inglés; el indonesio se aproxima con katakana japonés de forma experimental y sin garantías de inteligibilidad.
+- Casos límite: Shigure presenta un problema menor con kanji en frases japonesas muy largas.
+- Riesgo de alucinación en el sentido de TTS: no aplica como en un LLM, pero la síntesis puede producir pronunciaciones incorrectas o prosodia inadecuada en texto fuera de dominio; las métricas CER reportadas solo cubren los clips de referencia auditados.
+- Restricciones de producción: el repositorio no incluye pipeline, licencia comercial, ni datos de latencia o throughput, por lo que no es apto para despliegues en producción sin una evaluación adicional.
+- Contenido: el entrenamiento excluyó clips marcados como adultos, pero no se documenta un filtro de contenido en las salidas generadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/deryana/nekopara-gpt-sovits
-- Dataset: https://huggingface.co/datasets/deryana/nekopara-jp-en-speech
-- Muestras de audio: https://huggingface.co/deryana/nekopara-gpt-sovits/resolve/main/gpt-sovits/fraise/samples/01_ja_short.wav (y rutas analogas por personaje)
-- Notebooks de entrenamiento: `gpt-sovits/<personaje>/train_<personaje>_gpt_sovits.ipynb` dentro del repositorio
-- Paper o blog de GPT-SoVITS: no disponible en la informacion proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/deryana/nekopara-gpt-sovits
+- Dataset de entrenamiento: https://huggingface.co/datasets/deryana/nekopara-jp-en-speech
+- Muestras de audio de Fraise: https://huggingface.co/deryana/nekopara-gpt-sovits/resolve/main/gpt-sovits/fraise/samples/01_ja_short.wav (y archivos `02_ja_long.wav`, `03_ja_intonation.wav`, `04_en_short.wav`, `05_en_long.w` en la misma carpeta `samples/`)
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados a este modelo.

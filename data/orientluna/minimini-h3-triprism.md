@@ -2,91 +2,98 @@
 
 ## Resumen
 
-MiniMini-H3-TriPrism es un derivado cuantizado y destilado del modelo de generación de vídeo y audio MiniMax-H3, publicado por el usuario OrientLuna en Hugging Face. Se trata de una fusión comunitaria de tres variantes (Sulphur-3, 10Eros-Max y Singularity) con aceleración de destilación DMAD/PDMD que permite generar vídeo en 8 pasos con CFG=1.0, partiendo de una imagen inicial (pipeline image-to-video).
+MiniMini-H3-TriPrism (`v1.0`) es una versión destilada y cuantizada de un modelo de generación de vídeo con audio (pipeline image-to-video) derivado de un merge comunitario de tres variantes del modelo MiniMax-H3: Sulphur-3, 10Eros-Max y Singularity, con aceleración de 8 pasos DMAD/PDMD. Lo publica el usuario OrientLuna en Hugging Face y ModelScope, y su propósito es reducir los requisitos de VRAM del modelo original sin perder calidad perceptual.
 
-Su relevancia principal es la eficiencia de memoria: comprime el checkpoint a 13,05 GiB en formato Mixed-W6W4 con cuantización SVDQuant de rango 32, lo que reduce el uso de VRAM en la etapa de difusión aproximadamente un 30 % frente al checkpoint INT8-ConvRot de 19,6 GiB. Con ello, la etapa de difusión cabe en GPU de 16 GB y, combinando un codificador de texto ligero de la comunidad (Plato's Key) con streaming de bloques, el pipeline completo puede ejecutarse en GPUs de 12 GB.
+El checkpoint ocupa 13,05 GiB y emplea un formato mixto de cuantización W6W4 (`w6a8_int8` + `asym_w4a8_int8`) combinado con SVDQuant de rango 32 (200 adaptadores) sobre los 50 bloques del transformer, con un ancho de FFN de 14336. Frente al checkpoint upstream INT8-ConvRot de 19,6 GiB, reduce el uso de VRAM en Stage-2 alrededor de un 30 %, lo que permite ejecutar la generación en GPUs de 16 GB y, con un text encoder ligero alternativo, en GPUs de 12 GB.
 
-No obstante, no es un modelo autónomo: requiere un runtime específico (OrbitX2V o ComfyUI-OrbitX2V, versión 0.5.4 o superior) y modelos auxiliares (VAE de vídeo, VAE de audio y codificador de texto) que no están incluidos en el repositorio.
+Su relevancia actual radica en que hace accesible la generación de vídeo con audio sincronizado en hardware de consumo, manteniendo la compatibilidad con el ecosistema ComfyUI y con el runtime OrbitX2V. El modelo está orientado a la generación a partir de una imagen (first-frame) con prompt textual, con soporte de diálogo hablado y efectos de sonido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (derivado de MiniMax-H3; 50 bloques, anchura FFN de 14336, 200 adaptadores SVDQuant, tabla `adaln_t_table` de rango 8) |
-| Parámetros totales | No disponible (el modelo base MiniMax-H3 se describe con un codificador Stage-1 de 32B) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Mixed-W6W4 (`w6a8_int8` + `asym_w4a8_int8`) con SVDQuant r=32 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer de difusión (derivado de MiniMax-H3) con cuantización mixta W6W4 y SVDQuant r=32; 50 bloques, FFN width 14336 |
+| Parametros totales | no disponible (peso del checkpoint: 13,05 GiB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de difusión image-to-video, no basado en contexto textual largo) |
+| Tipos de cuantizacion | Mixed-W6W4 (`w6a8_int8` + `asym_w4a8_int8`) + SVDQuant r=32 (200 adaptadores), `adaln_t_table` de rango 8 |
+| Idiomas soportados | no disponible (el prompt admite inglés; el modelo card recomienda el text encoder de 32B para mandarín nítido) |
 | Licencia | MiniMax H3 Community License Agreement (`license: other`) |
-| Formato de pesos | safetensors (`triprism_fullwidth_mixed_w6_w4_svdq32_distilled.safetensors`, 13,05 GiB) |
+| Formato de pesos | safetensors (`triprism_fullwidth_mixed_w6_w4_svdq32_distilled.safetensors`) |
+| Tamano del repo | 14,0 GB |
+| Pipeline | image-to-video (con generación de audio) |
+| Modelo base | MiniMaxAI/MiniMax-H3, SulphurAI/Sulphur-3 |
+| Runtime requerido | OrbitX2V / ComfyUI-OrbitX2V >= 0.5.5, ComfyUI >= 0.47.0, `comfy-kitchen >= 0.2.42` |
+| Descargas | 762 |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una fusión de tres modelos comunitarios derivados de MiniMax-H3 (Sulphur-3, 10Eros-Max y Singularity) a la que se ha aplicado destilación DMAD/PDMD para reducir el muestreo a 8 pasos. La arquitectura subyacente corresponde a MiniMax-H3, un modelo de generación de vídeo con audio (pipeline image-to-video), con 50 bloques de anchura FFN completa de 14336 y 200 adaptadores SVDQuant de rango 32 integrados en las capas lineales mediante el mecanismo `SVDQuantBypassLinear`.
+El modelo es un derivado destilado de un merge comunitario de tres variantes de MiniMax-H3 (Sulphur-3, 10Eros-Max y Singularity) al que se ha aplicado aceleración de 8 pasos mediante DMAD/PDMD. La arquitectura subyacente es un transformer de difusión para generación de vídeo con audio, con 50 bloques y un ancho de FFN de 14336 en todos ellos. Sobre esa base se ha aplicado una cuantización mixta W6W4 (pesos de 6 y 4 bits con activaciones int8, en modalidades simétrica y asimétrica) junto con SVDQuant de rango 32, que introduce 200 adaptadores de bajo rango para compensar la pérdida de precisión. La tabla `adaln_t_table` se almacena con rango 8.
 
-La cuantización combina pesos de 6 y 4 bits con activaciones en int8 (esquema Mixed-W6W4) y descomposición de rango bajo SVDQuant r=32. El autor no documenta el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO; la información disponible se centra en el proceso de cuantización, fusión y destilación, no en el entrenamiento desde cero.
+El proceso de destilación reduce el número de pasos de muestreo a 8 con un scheduler `simple`, sampler `euler` y `BasicGuider` con CFG=1.0. El modelo card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; estos datos figuran como no disponibles. La innovación técnica destacable es la combinación de cuantización mixta de pesos con SVDQuant y un streamer de bloques (`FixedSlotBlockStreamer` con `keep=21-22/50` bloques en un presupuesto de 11,2 GiB) que permite mantener residente solo una parte de los bloques en GPUs de 12 GB, recuperando residencia con `auto_rebind=True`.
 
 ## Capacidades
 
-- Generación de vídeo a partir de una imagen inicial (image-to-video) con audio sincronizado.
-- Generación de audio asociado al vídeo (picos de audio medidos en -0,36 dBFS en la demo de referencia).
-- Sincronización labial (lip-sync) en escenas con diálogo, según la demo FL2VA de dos planos.
-- Generación en 8 pasos de muestreo con CFG=1.0 mediante destilación DMAD/PDMD.
-- Resolución de referencia 832×480 en los benchmarks publicados.
-- Compatibilidad con LoRA (`zero_skipped_lora`).
-- Ejecución con streaming de bloques (`FixedSlotBlockStreamer`) para GPUs de 12 GB.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, al tratarse de un modelo generativo de vídeo.
+- Generación de vídeo a partir de una imagen inicial (image-to-video / first-frame) con prompt textual.
+- Generación de audio sincronizado con el vídeo, incluyendo diálogo hablado y efectos de sonido (SFX).
+- Sincronización labial (lip-sync) en escenas de diálogo, según los benchmarks reportados.
+- Generación en 8 pasos de muestreo con CFG=1.0, lo que reduce el coste computacional frente a muestreos más largos.
+- Soporte de prompts en inglés; el modelo card recomienda el text encoder de 32B para mandarín nítido y el encoder ligero Plato's Key para inglés, SFX y visuales.
+- Compatibilidad con el ecosistema ComfyUI mediante los workflows proporcionados (16 GB y 12 GB).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento; el modelo es de difusión para vídeo, no un LLM conversacional.
 
 ## Casos de uso
 
-- Generación de vídeo publicitario a partir de un keyframe: el modelo parte de una imagen fija y produce un plano animado con audio en 8 pasos, adecuado para prototipado rápido de anuncios a 832×480.
-- Animación de personajes con diálogo: la demo FL2VA de dos planos con sincronización labial muestra su uso para escenas conversacionales de animación 2D con estilo cel-shading.
-- Prototipado en estaciones de trabajo de 16 GB: al caber la etapa de difusión en 14,03–14,32 GiB de VRAM, permite iterar localmente en GPUs consumer de gama alta sin depender de clústeres.
-- Pipelines en ComfyUI: el workflow `workflow_comfyui_16g.json` permite integrar el modelo en flujos nodales de ComfyUI (versión 0.47.0 o superior) para producción de vídeo con control de primera imagen.
-- Despliegue en GPUs de 12 GB con streaming: combinado con el codificador ligero Plato's Key (Qwen3.5-9B INT8 o Qwen3.5-2B) y `FixedSlotBlockStreamer`, permite ejecutar el pipeline completo en equipos de 12 GB con 24–32 GB de RAM de sistema.
-- Investigación sobre cuantización de modelos de difusión: el checkpoint sirve como referencia reproducible de Mixed-W6W4 + SVDQuant r=32 con métricas de fidelidad (22,74 dB / SSIM 0,941 y 24,64 dB / SSIM 0,966 frente al INT8 de 20 GiB).
-- Generación de vídeo con audio integrado para contenido corto: el modelo produce pista de audio junto al vídeo, reduciendo la necesidad de un pipeline de audio separado.
+- Generación de vídeo publicitario a partir de un keyframe: el modelo produce clips de 832×480 con audio sincronizado en 8 pasos, adecuado para prototipado rápido de anuncios o piezas cortas donde se parte de una imagen de referencia.
+- Creación de escenas de diálogo con lip-sync: los benchmarks `FL2VA` de dos tomas muestran sincronización labial y audio con pico de -0,36 dBFS, lo que lo hace útil para cortos animados o escenas con personajes hablando.
+- Producción de contenido para redes sociales en hardware de consumo: al caber en GPUs de 16 GB (y en 12 GB con el encoder ligero), permite a creadores individuales generar vídeo con audio sin infraestructura de datacenter.
+- Efectos de sonido generados junto al vídeo: la generación de SFX integrada evita pipelines separados de audio, útil para animáticas y previsualizaciones.
+- Integración en flujos ComfyUI existentes: los workflows `workflow_comfyui_16g.json` y `workflow_comfyui_12g_platos_key.json` permiten incorporar el modelo a pipelines de postproducción ya basados en ComfyUI.
+- Investigación sobre cuantización de modelos de difusión: el checkpoint sirve como caso de estudio de cuantización mixta W6W4 + SVDQuant con métricas de calidad frente al modelo INT8 de referencia (22,74 dB / SSIM 0,941 y 24,64 dB / SSIM 0,966).
+- Despliegue en estaciones de trabajo con 12 GB de VRAM: mediante `orbit-x2v >= 0.5.5` y el encoder Plato's Key, se puede ejecutar el pipeline completo en GPUs de 12 GB con 24-32 GB de RAM de sistema.
 
 ## Benchmarks y rendimiento
 
-| Benchmark (832×480, 8 pasos, CFG=1.0) | Upstream 20 GiB INT8-ConvRot | MiniMini-H3-TriPrism (13,05 GiB) | Calidad frente a INT8 | Notas |
-|---|---|---|---|---|
-| FL2VA Shot 1 (Huaqiang) | 20,48 GiB | 14,32 GiB | 22,74 dB / SSIM 0,941 | Pico de audio -0,36 dBFS; trazo de tinta nítido y lip-sync |
-| FL2VA Shot 2 (Vendor) | 20,28 GiB | 14,03 GiB | 24,64 dB / SSIM 0,966 | Elimina subtítulos alucinados presentes en el INT8 upstream (-4,11 dBFS) |
+Los datos disponibles provienen del modelo card y comparan el checkpoint de 13,05 GiB con el upstream INT8-ConvRot de 20 GiB, a 832×480 y 8 pasos con CFG=1.0.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al no ser un modelo de lenguaje.
+| Benchmark | Upstream 20 GiB INT8-ConvRot | MiniMini-H3-TriPrism (13,05 GiB) | Calidad vs 20 GiB INT8 | Notas |
+|---|---|---|---|---|
+| `FL2VA` Shot 1 (Huaqiang) | 20,48 GiB VRAM | 14,32 GiB VRAM | 22,74 dB / SSIM 0,941 | Pico de audio -0,36 dBFS; linework de tinta nítido y lip-sync |
+| `FL2VA` Shot 2 (Vendor) | 20,28 GiB VRAM | 14,03 GiB VRAM | 24,64 dB / SSIM 0,966 | Elimina subtítulos alucinados observados en el upstream INT8 Shot 2 (-4,11 dBFS) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al tratarse de un modelo de generación de vídeo y no de un LLM.
 
 ## Requisitos de hardware
 
-- VRAM de la etapa de difusión: 14,03–14,32 GiB en GPU de 16 GB o superior con el codificador Qwen3-VL-32B NVFP4-AWQ; hasta 11,2 GiB con streaming de bloques (`keep=21–22/50`) en GPUs de 12 GB.
-- Codificador Stage-1: el codificador por defecto de 32B requiere 15–22 GiB de VRAM por sí solo; en GPUs de 12 GB debe sustituirse por Plato's Key (Qwen3.5-9B INT8 a 8,55–8,90 GiB o Qwen3.5-2B a 3,53–4,18 GiB).
-- RAM de sistema: 24–32 GB mínimo para el modo con streaming en 12 GB.
-- GPUs recomendadas: 16 GB o más para ejecución extremo a extremo sin streaming; 12 GB con streaming y codificador ligero.
-- Runtime obligatorio: OrbitX2V o ComfyUI-OrbitX2V versión 0.5.4 o superior; ComfyUI 0.47.0 o superior y `comfy-kitchen` 0.2.42 o superior. No es compatible con el nodo `Load Diffusion Model` estándar de ComfyUI.
-- Modelos auxiliares necesarios (de `Comfy-Org/MiniMax-H3`): `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`, `minimax_h3_video_vae_fp16.safetensors` y `minimax_h3_audio_vae_fp32.safetensors`.
-- Latencia y throughput: no disponibles; el muestreo se reduce a 8 pasos con CFG=1.0, pero no se publican tiempos por clip.
+- VRAM estimada para inferencia: 14,03-14,32 GiB en Stage-2 con el text encoder Qwen3-VL-32B NVFP4-AWQ (tier de 16 GB); 11,2 GiB de presupuesto para Stage-2 con `FixedSlotBlockStreamer` (`keep=21-22/50` bloques) en el tier de 12 GB.
+- GPU recomendadas: NVIDIA con CUDA; el modelo card verifica 16 GB físicos y 12 GB con streaming. No se especifican modelos concretos de GPU (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU de consumo: sí, en GPUs de 16 GB; en GPUs de 12 GB requiere el encoder ligero Plato's Key (Qwen3.5-9B INT8 con 8,55-8,90 GiB o Qwen3.5-2B con 3,53-4,18 GiB) y 24-32 GB de RAM de sistema.
+- Opciones de despliegue: ComfyUI (>= 0.47.0) con el plugin ComfyUI-OrbitX2V (>= 0.5.5), o el runtime CLI OrbitX2V (>= 0.5.5) con `orbit-x2v dense`; requiere `comfy-kitchen >= 0.2.42`. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo de difusión.
+- Latencia y throughput estimados: no disponibles. El modelo card indica 8 pasos de muestreo con scheduler `simple`, sampler `euler` y CFG=1.0, pero no reporta tiempos por clip.
+- Modelos complementarios necesarios (de `Comfy-Org/MiniMax-H3`): `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`, `minimax_h3_video_vae_fp16.safetensors` y `minimax_h3_audio_vae_fp32.safetensors`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMini-H3-TriPrism | No disponible (checkpoint de 13,05 GiB) | No disponible | 22,74–24,64 dB / SSIM 0,941–0,966 frente a INT8 | MiniMax H3 Community License | Hugging Face y ModelScope |
-| MiniMax-H3 INT8-ConvRot (upstream) | No disponible (checkpoint de 19,6–20 GiB) | No disponible | Referencia de calidad; subtítulos alucinados en Shot 2 | MiniMax H3 Community License | Comfy-Org/MiniMax-H3 |
-| Sulphur-3 | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo base citado) |
+| MiniMini-H3-TriPrism (13,05 GiB) | 13,05 GiB, 50 bloques, FFN 14336 | no aplica (image-to-video) | 22,74 dB / SSIM 0,941 (Shot 1); 24,64 dB / SSIM 0,966 (Shot 2) frente a INT8 de 20 GiB | MiniMax H3 Community License Agreement | Hugging Face y ModelScope |
+| Upstream MiniMax-H3 INT8-ConvRot (20 GiB) | 19,6 GiB | no aplica | Referencia de calidad en los benchmarks del modelo card | MiniMax H3 Community License Agreement | Comfy-Org/MiniMax-H3 |
+| Sulphur-3 (modelo base) | no disponible | no disponible | no disponible | no disponible | SulphurAI/Sulphur-3 |
+| 10Eros-Max / Singularity (componentes del merge) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con otros modelos de generación de vídeo de la misma categoría.
+La comparativa se limita a las variantes de la misma familia MiniMax-H3 documentadas en la información proporcionada; no se dispone de datos de modelos de vídeo de otras familias (por ejemplo, modelos de difusión de vídeo de otros proveedores) para comparar en igualdad de condiciones.
 
 ## Limitaciones y advertencias
 
-- Requiere un runtime no estándar (OrbitX2V 0.5.4 o superior); el nodo `Load Diffusion Model` de ComfyUI estándar no lo soporta.
-- No incluye los modelos auxiliares (VAE de vídeo, VAE de audio y codificador de texto), que deben descargarse por separado.
-- El codificador Stage-1 por defecto (32B) no cabe en GPUs de 12 GB; es obligatorio usar Plato's Key en ese escenario.
-- En el modo de 12 GB se necesita RAM de sistema de 24–32 GB y el rendimiento puede degradarse por el streaming de bloques.
-- La licencia MiniMax H3 Community License Agreement impone restricciones que deben revisarse en `LICENSE` y `NOTICE` antes de cualquier uso comercial.
-- Los benchmarks publicados se limitan a dos escenas a 832×480; no hay evaluación de sesgos, alucinación ni cobertura multilingüe.
-- El modelo es una fusión comunitaria con destilación a 8 pasos; puede presentar artefactos en escenas no representadas en las demos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
+- Requiere un runtime específico: no es compatible con el nodo estándar `Load Diffusion Model` de ComfyUI; necesita ComfyUI-OrbitX2V u OrbitX2V >= 0.5.5, ComfyUI >= 0.47.0 y `comfy-kitchen >= 0.2.42`. Cargarlo con herramientas estándar fallará.
+- Restricciones de licencia: se distribuye bajo la MiniMax H3 Community License Agreement (`license: other`), con términos comunitarios que deben revisarse antes de cualquier uso comercial.
+- Riesgo de alucinación: el modelo card documenta que el upstream INT8 generó subtítulos no deseados en el Shot 2; aunque esta versión los elimina según el autor, persiste el riesgo de artefactos textuales o visuales no solicitados en prompts complejos.
+- Idiomas: el soporte de mandarín nítido depende del text encoder de 32B (tier de 16 GB); con el encoder ligero Plato's Key en 12 GB se recomienda inglés, SFX y visuales.
+- Calidad dependiente de la cuantización: la cuantización mixta W6W4 + SVDQuant introduce pérdida frente al modelo en precisión completa; las métricas reportadas (SSIM 0,941-0,966) son frente a INT8, no frente a FP16/BF16.
+- Hardware: en GPUs de 12 GB el rendimiento depende del streaming de bloques y de 24-32 GB de RAM de sistema; sin esos requisitos el pipeline no cabe.
+- Resolución: los benchmarks se limitan a 832×480; no se documenta el comportamiento a resoluciones mayores.
+- Datos de entrenamiento no disponibles: no se especifican tokens, composición del dataset ni etapas de alineación, lo que dificulta evaluar sesgos.
+- Sin datos de sesgos conocidos ni de evaluación en dominios sensibles en la información disponible.
 
 ## Enlaces
 
@@ -94,7 +101,9 @@ No se dispone de datos suficientes para comparar con otros modelos de generació
 - ModelScope: https://modelscope.cn/models/OrientLuna/MiniMini-H3-TriPrism
 - Repositorio ComfyUI-OrbitX2V: https://github.com/OrientLuna/ComfyUI-OrbitX2V
 - Repositorio OrbitX2V: https://github.com/OrientLuna/OrbitX2V
-- Codificador ligero Plato's Key: https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3
+- Text encoder ligero Plato's Key: https://huggingface.co/Alissonerdx/TE-PK-Minimax-H3
 - Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Workflow ComfyUI: `workflow_comfyui_16g.json` (en el repositorio)
-- Demos: `demos/strong_buy_melon_fl2va_2shot.mp4`, `demos/strong_buy_melon_fl2va_2shot_compare_int8_vs_ours.mp4`, `demos/strong_buy_melon_fl2va_2shot_strip.png` (en el repositorio)
+- Modelo base Sulphur-3: https://huggingface.co/SulphurAI/Sulphur-3
+- Workflow ComfyUI 16 GB: `workflow_comfyui_16g.json` (en el repositorio del modelo)
+- Workflow ComfyUI 12 GB: `workflow_comfyui_12g_platos_key.json` (en el repositorio del modelo)
+- Demos: `demos/strong_buy_melon_fl2va_2shot.mp4`, `demos/strong_buy_melon_fl2va_2shot_compare_int8_vs_ours.mp4`, `demos/strong_buy_melon_fl2va_2shot_strip.png` (en el repositorio del modelo)

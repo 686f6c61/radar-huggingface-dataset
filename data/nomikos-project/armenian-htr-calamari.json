@@ -5,7 +5,7 @@
   "author": "nomikos-project",
   "url": "https://huggingface.co/nomikos-project/armenian-htr-calamari",
   "created_at": "2026-09-04T17:14:59.000Z",
-  "updated_at": "2026-09-07T14:09:24.000Z",
+  "updated_at": "2026-12-10T16:58:23.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-to-text",
@@ -17,6 +17,7 @@
     "calamari",
     "onnx",
     "handwritten-text-recognition",
+    "bibocr",
     "ocr",
     "armenian",
     "image-to-text",
@@ -25,12 +26,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 16,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 30071912,
-  "storage_human": "30 MB",
+  "storage_bytes": 51510881,
+  "storage_human": "52 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -44,32 +45,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "apibeta.zeti.com",
-      "url": "http://apibeta.zeti.com/click/pgfi27bq4httaij4ha4ggtdkt7/517014855c362b86d52a07f71f11e03a/?k=mano",
-      "snippet": ""
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test CER (v2)",
+      "value": 0.0654
     },
     {
-      "title": "Nomikos | AI-assisted manuscript annotation and HTR",
-      "url": "https://www.nomikos.app/",
-      "snippet": "Nomikos is the annotation platform behind the NOMOS project: a hosted editor, open HTR models on Hugging Face, and an optional command-line inference agent you install with uv tool install nomikos-inference. Pair it once with nomikos pair, then leave nomikos run working through the queue. New models arrive as a new release of the package."
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test WER (v2)",
+      "value": 0.3707
     },
     {
-      "title": "zeti.com",
-      "url": "http://zeti.com/",
-      "snippet": ""
-    },
-    {
-      "title": "GitHub - kkkamur07/greekOCR: AI-Assisted annotation, transcription ...",
-      "url": "https://github.com/kkkamur07/greekOCR",
-      "snippet": "AI-Assisted annotation, transcription & text-extraction of Greek, Coptic, Armenian & Syriac Languages. - GitHub - kkkamur07/greekOCR: AI-Assisted annotation, transcription & text-extraction of Greek, Coptic, Armenian & Syriac Languages."
-    },
-    {
-      "title": "kkkamur07/greekOCR - ArmOSS",
-      "url": "https://armoss.org/project/1725-kkkamur07-greekocr",
-      "snippet": "Summary Nomikos is an open-source platform for AI-assisted transcription, annotation, and text extraction of historical manuscripts, focusing on scripts like Greek, Coptic, Armenian, and Syriac. It combines a web-based manuscript editor with model-assisted segmentation and handwritten text recognition (HTR) to accelerate the transcription process."
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test exact match (v2)",
+      "value": 0.3918
     }
-  ]
+  ],
+  "sources": []
 }

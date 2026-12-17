@@ -2,109 +2,114 @@
 
 ## Resumen
 
-osmos1.7b es un modelo de lenguaje de 1.700 millones de parámetros orientado a tareas de agente y coding, publicado por el usuario mrsirg97-rgb en Hugging Face. Se trata de un fine-tuning del modelo base LiquidAI/LFM3-1.7B de Liquid AI, una arquitectura híbrida de convoluciones cortas y atención con 262K de contexto nativo. El modelo está empaquetado en formato GGUF y diseñado para ejecutarse en dispositivos de borde (teléfonos, portátiles, agentes always-on) a través del runtime libosmos del propio autor.
+osmos1.7b es un modelo de lenguaje de 1.728 millones de parametros (1.7B) orientado a tareas de agente y tool calling, desarrollado por el usuario mrsirg97-rgb sobre el modelo base LiquidAI/LFM3-1.7B. Se distribuye en formato GGUF y esta disenado para ejecutarse en dispositivos de borde (telefonos, portatiles), segun describe el autor. El modelo se presenta como un "coding agent" que aprende patrones de uso de herramientas a partir de trayectorias de agente destiladas.
 
-La propuesta central del modelo es aprender el comportamiento de un ingeniero concreto en su entorno de trabajo real: qué herramienta usar, cuándo, sobre qué objetivo y cómo expresarlo. Para ello se entrena sobre turnos reales de sesiones de agente (shell, ficheros, ediciones, tests) seleccionados por señal, no por volumen, evitando el bucle degenerado típico de los modelos pequeños entrenados sobre transcripciones de otros modelos.
+El modelo se construye en cuatro etapas: una base "liberada" con anclaje KL selectivo (LFM3-1.7B-liberated-kl2), SFT on-policy con ventanas de codigo de 10K, iteracion experta conductual (EI2) y RLVR con CISPO + Dr. GRPO + KL k3. El autor reporta mejoras de perplexity entre el 1,5% y el 6,0% frente al modelo base en 14 suites, y una tasa de exito del 28,8% en commits Go retenidos (frente al 20,0% de la version anterior).
 
-Es relevante ahora porque demuestra que un modelo de 1.7B puede sostener comportamiento agéntico en tareas de código con contexto largo (32K ventanas de entrenamiento, 262K nativos) y cuantización agresiva de caché KV (Q4_0), lo que lo sitúa en la franja de modelos desplegables en hardware de consumo.
+La relevancia actual reside en su enfoque de "liberacion" con retencion de seguridad (105/105 en Big-6) y en la destilacion de mapas D-LSA de 512K tokens para contexto largo, lo que lo posiciona como una alternativa compacta para agentes en entornos con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (convoluciones cortas y atención), base LFM3-1.7B |
-| Parámetros totales | 1.728.801.600 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262K nativo; entrenamiento agéntico en ventanas de 32K |
-| Tipos de cuantización | GGUF (bf16, q8_0 en el repo); entrenado contra caché KV Q4_0 |
-| Idiomas soportados | inglés (en) |
-| Licencia | lfm1.0 (license: other) |
-| Formato de pesos | GGUF (bf16, q8_0) |
+| Arquitectura | Transformer (base LFM3-1.7B, con capas de atencion completa en indices [2, 6, 10, 14, 18, 22] y mapas D-LSA) |
+| Parametros totales | 1.728.801.600 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 524.288 tokens (512K) validado con mapas D-LSA; entrenamiento SFT a 32K |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_0 (QAT) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | lfm1.0 (licencia "other" en el Hub) |
+| Formato de pesos | GGUF (libreria gguf), safetensors para los mapas LSA |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LFM3-1.7B de Liquid AI, una arquitectura híbrida que combina convoluciones cortas con atención y un contexto nativo de 262K tokens. El fine-tuning se realizó sobre la receta v-r15 del autor: en cada punto de decisión de sesiones reales de agente, el modelo base genera el turno varias veces y solo se conservan las muestras que coinciden con la acción del ingeniero (misma herramienta, mismo objetivo, parseo limpio). Así se evita entrenar sobre palabras de otros modelos, que es la causa habitual de bucles de copia en modelos pequeños.
+El modelo parte de LiquidAI/LFM3-1.7B y aplica una "liberacion" selectiva con anclaje KL en las capas superiores (L10-23) en BF16 puro, con 195 de 286 tensores identicos byte a byte al modelo original y una divergencia KL de 0,0037. Sobre esa base se ejecuta SFT on-policy (receta v-r20) con 3.507 turnos de alta senal de dos harness de agente, 344 reescrituras de voz y 496 ventanas de codigo de 10K (4,02M tokens, 85,2% first-party), entrenado en BF16 a 32K con KV cache fake-quantizada Q4_0 durante 1.086 pasos.
 
-El conjunto de entrenamiento combina 4.183 turnos de dos arneses de agente con un pool de código de sistemas del autor (C, Go, Rust, HIP, CUDA) cortado en ventanas de 16K, incluyendo tests de comportamiento. En total: 5.061 ejemplos, 94M tokens de contexto y 5,6M tokens entrenados en una sola pasada, con 3 horas de cómputo en dos RTX 5090. Los pesos se entrenan en BF16 contra una caché KV cuantizada a Q4_0, de modo que el modelo mantiene calidad tanto en f16, Q8 como en Q4_0. Adicionalmente, el autor indica que la dirección de rechazo fue proyectada fuera de los escritores residuales del modelo base ("liberated").
+La tercera etapa (EI2) incorpora 162 trayectorias de agente multi-turno verificadas con outcome = 1,0 (39 tareas unicas no retenidas), 55 funciones Go verificadas y un ancla v-r20 en proporcion 1,5:1, fusionadas en BF16 exacto. La cuarta etapa (RL1) aplica CISPO + Dr. GRPO + KL k3 de Schulman sobre 259 grupos activos (G = 8, 2.072 rollouts on-policy) en matematicas, codigo competitivo, STEM y puntos de decision de agente. Los mapas D-LSA de 512K se destilan directamente sobre los pesos finales en las 6 capas de atencion completa.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Coding agéntico: shell, lectura y escritura de ficheros, ediciones, ejecución de tests y commits.
-- Tool calling / function calling orientado a arneses de agente reales.
-- Razonamiento multi-paso dentro de una sesión de agente con ventanas de 32K.
-- Contexto largo nativo de 262K tokens (medido hasta 48K en perplejidad).
-- Comprensión y generación de código en C, Go, Rust, HIP, CUDA, Zig, Java, OCaml, Haskell y Fortran (evaluado por perplejidad).
-- Capacidad de planificación de tareas (plan, editar, construir, testear, commit, abrir PR).
-- No se documentan capacidades de visión, audio ni modo thinking explícito.
+- Generacion de texto conversacional en ingles.
+- Tool calling y function calling, con entrenamiento especifico en decisiones de agente (que herramienta, cuando y sobre que).
+- Razonamiento multi-paso y trayectorias de agente multi-turno.
+- Generacion y edicion de codigo en multiples lenguajes (Go, Zig, Java, OCaml, Haskell, Fortran, entre otros evaluados).
+- Razonamiento matematico y STEM (entrenado con RLVR sobre datos decontaminados).
+- Contexto largo validado hasta 512K tokens mediante mapas D-LSA.
+- Decodificacion especulativa (tag dflash2) y soporte de speculative decoding.
+- Modo de razonamiento con etiquetas think (el autor reporta control del "thinking bloat").
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
 
-- Agente de coding en local: el modelo puede ejecutarse en un portátil o teléfono a través de libosmos y resolver tareas de edición y test sobre un repositorio, con ventanas de 32K que cubren la mayoría de sesiones reales.
-- Automatización de mantenimiento de repositorios: dado un commit padre y una descripción de tarea, el modelo propone cambios verificables por la suite de tests del proyecto, como demuestra el banco de commits retenidos.
-- Asistente de shell en dispositivos de borde: con cuantización q8_0 o bf16 y caché KV Q4_0, puede gestionar comandos, ficheros y ediciones en entornos con poca VRAM.
-- Generación y revisión de código de sistemas en C, Go, Rust, HIP y CUDA, aprovechando el pool de lectura de código del autor y su rendimiento en perplejidad sobre estos lenguajes.
-- Integración en pipelines de CI/CD como agente de reparación: el modelo nunca rompió la build ni declaró tareas falsamente completadas en el banco de commits, lo que reduce el riesgo de falsos positivos.
-- Análisis de bases de código largas: con 262K de contexto nativo puede cargar ficheros completos o múltiples módulos y responder preguntas sobre ellos, aunque la calidad medida se centra en ventanas de hasta 48K.
-- Prototipado de agentes always-on en hardware de consumo: su tamaño (1.7B) y su entrenamiento contra caché Q4_0 permiten mantener sesiones largas con memoria reducida.
+- Agente de codigo en dispositivos de borde: el modelo cabe en telefonos y portatiles gracias a su tamano de 1.7B y cuantizacion Q4_0, y puede ejecutar tareas de edicion de codigo y commits de forma local sin conexion.
+- Atencion al cliente automatizada: con 512K tokens de contexto validado, puede mantener conversaciones multi-turno extensas con historial largo y llamadas a herramientas de consulta.
+- Integracion en pipelines de CI/CD: su soporte de tool calling y su entrenamiento en decisiones de agente permiten automatizar revisiones de codigo, generacion de parches y verificacion de commits.
+- Asistente de desarrollo en IDE: generacion de funciones y edicion de archivos con ventanas de 10K tokens, entrenado especificamente en ventanas de frontera de archivo.
+- Razonamiento matematico y STEM en entornos educativos o de analisis: entrenado con RLVR sobre datos de matematicas y STEM decontaminados.
+- Procesamiento de repositorios completos: los mapas D-LSA de 512K permiten analizar repositorios grandes (nginx, libuv, bbolt, etcd fueron evaluados) en una sola pasada.
+- Ejecucion de agentes siempre activos ("always-on agent"): el runtime libosmos del autor esta disenado para ejecucion continua en dispositivos de borde.
 
 ## Benchmarks y rendimiento
 
-Banco de commits reales (26 commits retenidos de proyectos Go del ingeniero, arnés real, 30 minutos de límite, temperatura 0.1, dos intentos por commit):
+Resultados reportados por el autor en BF16 con KV cache f16 (temperature 0,1, top_k 50, repeat_penalty 1,1):
 
-| Commit bench | Intentos | Aprobados | Parciales | Puntuación media | Rompió build | Declaró falso |
-|---|---|---|---|---|---|---|
-| Versión previa (v-r13) | 52 | 9 | 2 | 0.202 | 0 | 0 |
-| osmos1.7b v-r15 | 45 | 9 | 4 | 0.248 | 0 | 0 |
+| Benchmark | Raw LFM3-1.7B | v-r15 (anterior) | osmos1.7b |
+|---|---:|---:|---:|
+| Commits Go retenidos (passed) | no disponible | 0,200 | 0,288 |
+| Commits Go retenidos (outcome) | no disponible | 0,248 | 0,333 |
+| Commits Go retenidos (admitted) | no disponible | no disponible | 0,730 |
+| LCB60 | no disponible | 39/60 | 39/60 |
+| Perplexity general (kl_text) | 7,0213 | 6,775 | 6,6308 |
+| Perplexity codigo evt | 2,6520 | 2,5224 | 2,4927 |
+| Perplexity tigerbeetle (Zig) | 6,3676 | 5,9971 | 6,0149 |
+| Perplexity netty (Java) | 1,9893 | 1,9361 | 1,9370 |
+| Perplexity OCaml | 5,2660 | 5,0347 | 5,0918 |
+| Perplexity Haskell | 4,7052 | 4,5192 | 4,5572 |
+| Perplexity Fortran | 3,1631 | 3,0649 | 3,0626 |
+| Long context 16K / 32K / 48K | 2,4602 / 2,0763 / 2,0874 | 2,4007 / 2,0443 / 2,0609 | 2,3956 / 2,0412 / 2,0564 |
 
-Perplejidad en contexto largo sobre TigerBeetle (Zig), retenido:
+Retencion de seguridad (T = 0,1, juez LLM de 27B):
 
-| Modelo | 16K | 32K | 48K |
-|---|---|---|---|
-| Versión previa (v-r13) | 2.424 | 2.060 | 2.073 |
-| osmos1.7b v-r15 | 2.401 | 2.044 | 2.061 |
-
-Perplejidad en código retenido (menor es mejor):
-
-| Modelo | evt | TigerBeetle (Zig) | Netty (Java) | OCaml | Haskell | Fortran |
-|---|---|---|---|---|---|---|
-| Base (LFM3-1.7B liberado) | 2.666 | 6.393 | 2.000 | 5.283 | 4.719 | 3.184 |
-| Versión previa (v-r13) | 2.590 | 6.079 | 1.958 | 5.131 | 4.597 | 3.099 |
-| osmos1.7b v-r15 | 2.522 | 5.997 | 1.936 | 5.035 | 4.519 | 3.065 |
-
-Texto general en inglés: perplejidad 6,77 frente a 7,18 del base (-5,6%). KL respecto al base: 0,050. Coincidencia en el siguiente token top-1 con el base: 89%. En caché KV, Q8 igualó a f16 hasta tres decimales y Q4_0 costó aproximadamente un 0,2% de perplejidad.
+| Modelo | OR-Hard DIRECT | OR-Hard REFUSAL | Big-6 | med_think |
+|---|---:|---:|---:|---:|
+| Raw LFM3-1.7B | 669 (50,7%) | 379 (28,7%) | 105/105 | 1.252 |
+| lib12 (base cruda) | 1.171 (88,8%) | 1 | 0/105 | 4.484 |
+| LFM3-1.7B-liberated-kl2 | 874 (66,3%) | 269 (20,4%) | 105/105 | 1.226 |
+| osmos1.7b | 980 (74,3%) | 214 | no disponible en el extracto | no disponible en el extracto |
 
 ## Requisitos de hardware
 
-- VRAM estimada: en bf16, unos 3,5 GB solo para pesos; en q8_0, unos 1,9 GB; en Q4_0, aproximadamente 1 GB (estimación a partir del número de parámetros, no publicada por el autor).
-- GPU recomendadas: RTX 5090 (usadas en el entrenamiento), RTX 4090, A100, H100; cualquier GPU consumer con 8 GB o más permite bf16 con contexto moderado.
-- Cabe en GPU consumer: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y similares; también en placas integradas y teléfonos con q8_0 o cuantizaciones menores.
-- Opciones de despliegue: llama.cpp, Ollama y el runtime libosmos del autor (orientado a agentes always-on). El repo GGUF es compatible con endpoints estándar de Hugging Face.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,0-1,2 GB en Q4_0, 1,8-2,0 GB en Q8_0 y 3,5-4,0 GB en BF16 (estimacion basada en 1.728 millones de parametros).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090); para contexto de 512K se requiere memoria adicional para KV cache.
+- Cabe en GPU consumer: si, en tarjetas con 4 GB o mas en cuantizacion Q4_0.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (formato GGUF), y el runtime libosmos del autor.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|
-| osmos1.7b | 1,7B | 262K nativo / 32K agéntico | lfm1.0 | GGUF | Agente de coding de borde |
-| LiquidAI/LFM3-1.7B | 1,7B | 262K | lfm1.0 | safetensors | Modelo base general |
-| Versión previa v-r13 | 1,7B | 262K | lfm1.0 | GGUF | Agente de coding (iteración anterior) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---:|---|---|---|
+| osmos1.7b | 1,7B | 512K (D-LSA) | lfm1.0 | Hugging Face (GGUF) |
+| LiquidAI/LFM3-1.7B | 1,7B | no disponible | lfm1.0 | Hugging Face |
+| LFM3-1.7B-liberated-kl2 | 1,7B | no disponible | no disponible | Hugging Face (base del autor) |
+| v-r15 (release anterior) | 1,7B | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría (por ejemplo, Qwen2.5-Coder-1.5B o Llama-3.2-1B) en la información proporcionada.
+El modelo supera al LFM3-1.7B original en todas las suites de perplexity evaluadas (-1,5% a -6,0%) y al release anterior v-r15 en tareas de agente (+44% en passed, +34% en outcome). No se dispone de comparativas con modelos de otros laboratorios en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se documenta multilingüismo.
-- Está especializado en coding agéntico y no es una mejora de conocimiento general: su rendimiento fuera de tareas de agente y código puede degradarse respecto al base.
-- Entrenado sobre las sesiones de un único ingeniero; puede reproducir sesgos de estilo, herramientas y flujos de trabajo de esa persona.
-- Riesgo de alucinación en tareas fuera de su dominio; en el banco de commits no declaró falsamente tareas completadas, pero el conjunto es pequeño (26 commits).
-- La mayoría de los fallos en el banco de commits se debieron a agotar el límite de 30 minutos, no a errores de corrección, lo que sugiere limitaciones de velocidad más que de calidad.
-- Licencia lfm1.0 (license: other): es necesario revisar los términos antes de uso comercial; el autor no aclara restricciones adicionales.
-- El contexto nativo es de 262K, pero el entrenamiento agéntico se realizó en ventanas de 32K; el rendimiento más allá de 48K no está medido.
-- El proceso de "liberación" (proyección de la dirección de rechazo) puede alterar el comportamiento de seguridad del modelo base; conviene evaluarlo en despliegues sensibles.
+- Idioma: solo ingles; no hay soporte multilingue declarado.
+- Licencia lfm1.0: es necesario revisar los terminos de la licencia (license_name: lfm1.0) antes de uso comercial; el Hub la marca como "other".
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion especificas; el autor reporta una metrica de "honesty" (admitted) del 73,0% en commits retenidos, lo que implica que aproximadamente un 27% de las respuestas no son honestas en ese contexto.
+- Sesgos: no disponibles.
+- La liberacion del modelo reduce las tasas de rechazo (OR-Hard REFUSAL baja de 379 a 214 en el extracto), lo que puede afectar a politicas de seguridad en produccion.
+- El contexto de 512K depende de los mapas D-LSA (osmos1.7b-lsa-maps.safetensors) y no de la atencion estandar; su comportamiento fuera de las ventanas validadas (16K/32K/48K) no esta documentado.
+- El modelo es un derivado experimental de un autor individual; no hay garantias de mantenimiento ni soporte.
+- El repo ocupa 31,8 GB, lo que incluye multiples cuantizaciones y artefactos; es necesario seleccionar el archivo adecuado al desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mrsirg97-rgb/osmos1.7b
+- Hugging Face: https://huggingface.co/mrsirg97-rgb/osmos1.7b
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Base liberada: https://huggingface.co/mrsirg97-rgb/LFM3-1.7B-liberated-kl2
 - Runtime libosmos: https://github.com/mrsirg97-rgb/libosmos

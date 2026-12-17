@@ -2,102 +2,91 @@
 
 ## Resumen
 
-MEOK experimental process-world predictor v0 es un modelo de regresión tabular entrenado con scikit-learn que predice el siguiente estado agregado de selección de proveedores dentro de un proceso de compras sintético y declarado. Lo desarrolla el usuario csoai (CSOAI-ORG) como componente experimental derivado de su motor de ensayo sintético `councilof-ai`. No es un modelo fundacional, no es un ajuste fino de NVIDIA Cosmos y no sustituye al simulador determinista exacto del que se extrajo.
+MEOK experimental process-world predictor v0 es un componente neuronal entrenado por Council of AI (CSOAI) a partir de su motor sintetico de ensayo. No es un modelo de lenguaje ni un modelo de mundo fisico: es un regresor tabular que predice el siguiente estado agregado de seleccion de proveedor dentro de un proceso de compra sintetico declarado. El modelo esta etiquetado como experimental y de investigacion, y su propia model card advierte de que no esta cualificado para decidir acciones.
 
-El modelo es una red neuronal MLP de dos capas ocultas (32 y 16 unidades) con 980 parámetros aprendidos, seleccionada entre 14 variantes candidatas (nueve redes neuronales con distintas semillas y tamaños, ridge, extra-trees, persistencia, ensemble de salida y un híbrido restringido). Se entrenó sobre 320 episodios sintéticos (2.560 transiciones) generados por el motor fijado en un commit concreto, con partición de 200 episodios de entrenamiento, 50 de validación y 70 de test reservados.
-
-Su relevancia es metodológica más que práctica: sirve como ejemplo medido de cómo combinar una aproximación aprendida con estructura conocida (proyección sobre el símplex y regla de expiración de permisos) y de cómo publicar pesos portables verificables por hash sin depender de un framework de inferencia. El propio autor advierte que no está cualificado para decidir acciones y que no se ha demostrado ventaja alguna de velocidad o precisión frente al motor determinista.
+Tecnicamente es un perceptron multicapa (MLP) de 980 parametros aprendidos, con arquitectura 32-16 y semilla 17, seleccionado por MAE de validacion entre 14 variantes comparadas (nueve redes neuronales, ridge, extra-trees, persistencia, ensemble de salidas y un hibrido restringido). Se entrena sobre 320 episodios sinteticos y 2.560 transiciones, con salida en cuatro componentes de estado que representan proporciones de poblacion. Su relevancia es metodologica: demuestra un flujo reproducible de entrenamiento, exportacion de pesos portables en JSON y evaluacion con hash de integridad, sin usar pesos preentrenados ni salidas de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP de dos capas ocultas (32 y 16 unidades), seleccionada entre 14 variantes (redes 8, 16 y 32→16 con semillas 7, 17 y 29; ridge; extra-trees; persistencia; ensemble de salida; híbrido restringido) |
-| Parametros totales | 980 parámetros aprendidos (modelo seleccionado mlp-32-16-seed17) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada tabular de 11 características; no aplica ventana de contexto) |
-| Tipos de cuantizacion | no disponible (pesos exportados en JSON portable; sin cuantización publicada) |
+| Arquitectura | MLP (perceptron multicapa) 32-16, libreria scikit-learn |
+| Parametros totales | 980 parametros aprendidos |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo tabular, sin contexto secuencial) |
+| Tipos de cuantizacion | no disponible (pesos exportados en JSON) |
 | Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | JSON (`weights.json`) con verificación SHA-256; sin safetensors ni GGUF |
+| Formato de pesos | JSON portable (weights.json con SHA-256 esperado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un perceptrón multicapa de regresión tabular, no un transformer. Recibe un vector de 11 características (según el ejemplo de la model card: `[0,0,0,1,0.3,0.4,0.3,0,1,1,0]`) y produce cuatro componentes de estado que representan proporciones agregadas de selección de proveedores. La variante seleccionada, `mlp-32-16-seed17`, tiene dos capas ocultas de 32 y 16 unidades y 980 parámetros. La selección se hizo por MAE de validación, no por resultados de test.
+El modelo es una red neuronal feedforward de dos capas ocultas (32 y 16 neuronas) implementada con scikit-learn, entrenada sobre transiciones de estado de un simulador sintetico de procesos de compra. El conjunto de datos comprende 320 episodios sinteticos y 2.560 transiciones, divididos en 200 episodios de entrenamiento (1.600 filas), 50 de validacion (400 filas) y 70 de test reservados (560 filas). Se compararon 14 variantes: nueve redes con tamanos ocultos 8, 16 y 32-16 y semillas 7, 17 y 29, junto con ridge, extra-trees, persistencia, un ensemble de salidas y un hibrido restringido. La seleccion se hizo por MAE de validacion, no por resultados de test.
 
-El entrenamiento se ejecutó en un job de CPU de Hugging Face sobre 320 episodios sintéticos (2.560 transiciones): 200 episodios (1.600 filas) de entrenamiento, 50 (400 filas) de validación y 70 (560 filas) de test reservado. Los datos provienen del motor `CSOAI-ORG/councilof-ai` fijado en el commit `4070aa6d3140ba10226677840f4873fbedd2467e`; no se usaron pesos preentrenados ni salidas de modelos de terceros. El entorno de reproducción es Python 3.12, numpy 2.2.6, scipy 1.15.3 y scikit-learn 1.7.2.
-
-La innovación destacable no es arquitectónica sino de empaquetado y validación: los pesos se exportan a JSON y se replican de forma independiente con la biblioteca estándar de Python sobre las 560 filas de test, rechazando digest mismatch, entradas malformadas y valores no finitos. El híbrido restringido aplica una regla conocida cuando el permiso de simulación ha expirado y, en caso contrario, proyecta las predicciones sobre proporciones no negativas que suman uno.
+El entrenamiento se ejecuto en un job de CPU de Hugging Face sobre el motor `CSOAI-ORG/councilof-ai` en un commit fijado. Los pesos exportados en JSON se replicaron de forma independiente con la biblioteca estandar de Python sobre las 560 filas de test, rechazando discrepancias de digest, entradas mal formadas y valores no finitos. El hibrido restringido aplica una regla conocida cuando el permiso de simulacion ha expirado y, en caso contrario, proyecta las predicciones sobre el simplex de proporciones no negativas que suman uno. No se usaron pesos preentrenados ni salidas de modelos de terceros.
 
 ## Capacidades
 
-- Predicción del siguiente estado agregado de selección de proveedores (cuatro componentes) a partir de un vector tabular de 11 características.
-- Regresión tabular sobre datos sintéticos de un proceso de compras declarado.
-- Inferencia sin framework de modelo: ejecutable con `predict.py` y la biblioteca estándar de Python.
-- Verificación de integridad de pesos mediante SHA-256 esperado.
-- Salida etiquetada explícitamente como `MODEL_PREDICTION_NOT_OBSERVED`.
-- Proyección sobre el símplex (proporciones no negativas que suman uno) en la variante híbrida.
-- Aplicación de regla de expiración de permisos de simulación en la variante híbrida.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe: no disponible (solo en).
+- Regresion tabular: predice el siguiente estado agregado de seleccion de proveedor (cuatro componentes de proporcion de poblacion) a partir de un vector de caracteristicas de 11 dimensiones.
+- Inferencia sin framework: ejecucion mediante `predict.py` con pesos JSON y verificacion de SHA-256, usando solo la biblioteca estandar de Python.
+- Integracion con estructura conocida: variante hibrida que combina la prediccion aprendida con una regla determinista de expiracion de permiso y proyeccion al simplex.
+- Reproducibilidad: script `train_world.py` que descarga el motor fijado, genera fixtures sinteticos, entrena el conjunto de candidatos y registra hashes de origen.
+- Sin capacidades de lenguaje natural, vision, audio, tool calling, agentes ni razonamiento multi-paso: no es un modelo generativo.
+- La salida se etiqueta explicitamente como `MODEL_PREDICTION_NOT_OBSERVED`.
 
 ## Casos de uso
 
-- Docencia y demostración de modelado de mundo tabular: el modelo sirve para ilustrar cómo se entrena un predictor de transiciones sobre un simulador sintético y cómo se comparan 14 variantes con métricas de validación y test separadas.
-- Ejemplo reproducible de exportación portable de pesos: útil en entornos con restricciones de dependencias, ya que los pesos JSON se replican con la biblioteca estándar y se validan por hash sin instalar PyTorch ni transformers.
-- Estudio de combinación aprendido-estructurado: el híbrido restringido (proyección al símplex más regla de expiración) es un caso medido de cómo incorporar restricciones conocidas a una predicción neuronal, apropiado para investigar métodos híbridos.
-- Auditoría de integridad de artefactos: el flujo de digest SHA-256 y rechazo de entradas malformadas o no finitas puede reutilizarse como patrón en pipelines de validación de modelos experimentales.
-- Pruebas de regresión de infraestructura de simulación: el modelo puede actuar como oráculo aproximado en tests de integración del motor `councilof-ai`, siempre que el motor determinista siga siendo la referencia autoritativa.
-- Reproducción de experimentos con particiones fijas: útil para verificar que un pipeline de entrenamiento respeta la separación train/validation/test y que cualquier optimización futura sobre el test publicado exige un nuevo conjunto de evaluación intacto.
+- Validacion de pipelines de simulacion: el modelo sirve como referencia aproximada para comprobar que el motor deterministico produce transiciones coherentes en el dominio sintetico de seleccion de proveedor, comparando la prediccion del MLP con la salida exacta del simulador.
+- Investigacion sobre hibridos aprendidos y reglas: el hibrido restringido (proyeccion al simplex mas regla de expiracion) es un ejemplo medido de como combinar una aproximacion neuronal con estructura conocida, util en estudios de metodologia.
+- Pruebas de reproducibilidad y trazabilidad: el flujo con hash SHA-256 de pesos y hashes de origen del motor permite auditar experimentos de aprendizaje en entornos de investigacion con requisitos de procedencia.
+- Benchmark de regresores tabulares en dominios sinteticos: las 14 variantes comparadas (MLP, ridge, extra-trees, persistencia, ensemble) sirven como linea base para evaluar otros modelos en el mismo conjunto de transiciones.
+- Docencia y formacion en modelado de mundo: el caso ilustra de forma acotada las diferencias entre un modelo de mundo fisico, un simulador deterministico y un aproximador neuronal, con metricas de error medio y peor componente.
+- Prototipado de evaluacion con conjuntos reservados: el particionado estricto train/validation/test y la advertencia de no optimizar contra el test publicado sirven como plantilla para disenos experimentales en proyectos de IA aplicada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre las 560 filas de test reservado. Los errores son fracciones de población sintética, promediados sobre cuatro componentes de estado.
-
-| Variante | MAE en test | Peor error absoluto por componente |
+| Variante | MAE en test reservado | Peor error absoluto por componente |
 |---|---:|---:|
-| Neuronal seleccionada (mlp-32-16-seed17) | 0,006131327 | 0,837697423 |
-| Neuronal + proyección al símplex + regla de expiración conocida | 0,002879733 | 0,749907660 |
-| Ensemble de salida de nueve redes | 0,009127069 | 0,357089498 |
+| Red neuronal seleccionada (mlp-32-16-seed17) | 0,006131327 | 0,837697423 |
+| Neuronal + proyeccion al simplex + regla de expiracion | 0,002879733 | 0,749907660 |
+| Ensemble de salidas de nueve redes | 0,009127069 | 0,357089498 |
 
-El autor subraya que un promedio pequeño no implica predicciones individuales fiables: el híbrido restringido mantiene un peor error por componente cercano a 0,75. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Los errores se expresan como fracciones de poblacion sintetica, promediadas sobre cuatro componentes de estado. La model card subraya que un error medio pequeno no implica predicciones individuales fiables: el hibrido restringido mantiene un peor error por componente cercano a 0,75. No se establece ninguna ventaja de velocidad o precision frente al motor deterministico exacto, que sigue siendo la referencia autoritativa en este dominio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: despreciable; el modelo tiene 980 parámetros y los pesos se cargan desde un JSON de tamaño mínimo.
-- GPU recomendadas: no aplica; el entrenamiento se ejecutó en un job de CPU de Hugging Face y la inferencia es viable en CPU.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: `predict.py` con la biblioteca estándar de Python; no requiere vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; no se han publicado mediciones. El autor indica que no se ha establecido ventaja de velocidad frente al motor determinista exacto.
+- VRAM estimada: no aplica; el modelo tiene 980 parametros y se ejecuta en CPU.
+- GPU recomendadas: ninguna; el entrenamiento se ejecuto en un job de CPU de Hugging Face.
+- Cabe en cualquier equipo consumer, incluidos portatiles sin GPU.
+- Opciones de despliegue: script `predict.py` con la biblioteca estandar de Python; entrenamiento con `train_world.py` sobre Python 3.12, numpy 2.2.6, scipy 1.15.3 y scikit-learn 1.7.2. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (predictores de mundo tabulares sintéticos derivados de un simulador de compras). El propio autor descarta explícitamente la comparación con NVIDIA Cosmos y con modelos fundacionales de mundo físico.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MEOK process-world v0 (este modelo) | 980 | no aplica | MAE test 0,0061; peor componente 0,84 | MIT | Hugging Face, pesos JSON |
+| Ridge (variante comparada en el mismo estudio) | no disponible | no aplica | incluida en las 14 variantes; valores no publicados en la informacion disponible | MIT (mismo estudio) | mismo repositorio |
+| Extra-trees (variante comparada en el mismo estudio) | no disponible | no aplica | incluida en las 14 variantes; valores no publicados en la informacion disponible | MIT (mismo estudio) | mismo repositorio |
+| Persistencia (linea base) | 0 | no aplica | incluida en las 14 variantes; valores no publicados en la informacion disponible | MIT (mismo estudio) | mismo repositorio |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MEOK process-world v1 | 980 | no aplica | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se identifican en la informacion disponible modelos externos comparables de la misma categoria (regresores de mundo sintetico para procesos de compra).
 
 ## Limitaciones y advertencias
 
-- No es un modelo fundacional ni un modelo de chat: solo predice estados agregados en un dominio sintético de compras declarado.
-- El motor determinista exacto sigue siendo la referencia autoritativa; no se ha demostrado ventaja de precisión ni de velocidad frente a él.
-- Un MAE medio bajo no garantiza fiabilidad por predicción: el peor error por componente ronda 0,75 en la variante híbrida.
-- El modelo no está cualificado para decidir acciones.
-- Utiliza proporciones completas del perfil del simulador (observación privilegiada); la generalización a observación parcial, dominio físico y dominio de cliente no se ha probado.
-- Los permisos del fixture sintético son controles lógicos de simulación, no aprobaciones humanas autenticadas.
-- No se reclama ninguna puntuación canónica GSPC, credencial de seguridad, resultado de cliente ni resultado físico fotónico o cuántico.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de extrapolación no validada fuera de la distribución sintética de entrenamiento.
-- Sesgos conocidos: no disponibles; al ser datos sintéticos, los sesgos del generador no se han caracterizado.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo es un candidato de investigación sin validación de producción.
-- Cualquier optimización futura contra el conjunto de test publicado exige un nuevo conjunto de evaluación intacto.
-- Los pesos son salidas experimentales nuevas de CSOAI y no contienen pesos de NVIDIA Cosmos.
+- El propio autor advierte de que el modelo no esta cualificado para decidir acciones y de que el motor deterministico exacto sigue siendo la autoridad en este dominio.
+- El peor error por componente en test es de aproximadamente 0,75 (hibrido) y 0,84 (red seleccionada), por lo que las predicciones individuales pueden ser muy inexactas pese al MAE medio bajo.
+- Usa proporciones completas del perfil del simulador (observacion privilegiada); no se ha probado la generalizacion a observaciones parciales, dominios fisicos ni dominios de cliente.
+- Es un modelo experimental de investigacion, no un modelo de chat ni un modelo de mundo fisico; no contiene pesos de NVIDIA Cosmos.
+- Los permisos del fixture sintetico son controles logicos de simulacion, no aprobaciones humanas autenticadas; no se reclama ninguna puntuacion canonica GSPC, credencial de seguridad, resultado de cliente ni resultado fisico fotonico o cuantico.
+- La inferencia no realiza llamadas de red, ejecucion de herramientas, pagos, entrenamiento ni escritura en GSPC.
+- Cualquier optimizacion futura contra el conjunto de test publicado exige un nuevo conjunto de evaluacion no tocado.
+- Licencia MIT: permite uso comercial, pero el estado experimental y las advertencias anteriores desaconsejan su uso en produccion sin validacion adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/csoai/meok-process-world-v1
 - Dataset de transiciones: https://huggingface.co/datasets/csoai/meok-process-world-transitions-v0
-- Fuente canónica del motor: https://github.com/CSOAI-ORG/councilof-ai/tree/1571ac990bb954f37a8e21d7677c11d33172d73b/harness/meok-process-lab
-- Commit del motor usado en entrenamiento: `4070aa6d3140ba10226677840f4873fbedd2467e`
-- Job de entrenamiento en CPU de Hugging Face: `csoai/6af27aba9737d9a9e08ea042`
+- Fuente canonica del laboratorio: https://github.com/CSOAI-ORG/councilof-ai/tree/1571ac990bb954f37a8e21d7677c11d33172d73b/harness/meok-process-lab
+- Motor de origen: https://github.com/CSOAI-ORG/councilof-ai (commit 4070aa6d3140ba10226677840f4873fbedd2467e)
+- Job de entrenamiento en Hugging Face: csoai/6af27aba9737d9a9e08ea042

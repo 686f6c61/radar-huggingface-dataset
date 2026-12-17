@@ -5,7 +5,7 @@
   "author": "ridloabelian",
   "url": "https://huggingface.co/ridloabelian/quran-recitation-align-onnx",
   "created_at": "2026-12-04T12:56:32.000Z",
-  "updated_at": "2026-12-09T23:37:21.000Z",
+  "updated_at": "2026-12-17T09:03:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 267,
+  "downloads_30d": 268,
   "trending_score": 0,
   "parameters": 20607008,
   "parameters_human": "20.6M",

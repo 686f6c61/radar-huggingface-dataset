@@ -2,106 +2,127 @@
 
 ## Resumen
 
-El modelo `kidney-disease-custom-cnn`, publicado por el usuario pranjalsaini en Hugging Face, es un clasificador binario de imagenes de tomografia computarizada (CT) para la deteccion de calculos renales. Distingue entre dos clases: "Stone" (presencia de calculo) y "Non-Stone" (ausencia). Se trata de una red neuronal convolucional (CNN) personalizada, entrenada desde cero con PyTorch, que recibe imagenes RGB de 224 x 224 x 3 y devuelve una de las dos clases.
+`pranjalsaini/kidney-disease-custom-cnn` es un clasificador binario de imagenes de tomografia computarizada (CT) para la deteccion de calculos renales (Stone frente a Non-Stone), desarrollado por Pranjal Saini y publicado en Hugging Face bajo licencia MIT. Se trata de una red neuronal convolucional (CNN) propia entrenada desde cero en PyTorch, con una entrada fija de 224 x 224 x 3 pixeles RGB y una salida de dos clases.
 
-El modelo forma parte del proyecto de investigacion Kidney-Disease-Classification-Research, disponible en GitHub, y se distribuye con licencia MIT. El repositorio ocupa aproximadamente 0,2 GB y contiene los pesos en formato `.pth` (state_dict de PyTorch) junto con un fichero de metricas de evaluacion en JSON.
+El modelo forma parte del proyecto de investigacion Kidney-Disease-Classification-Research y se ha entrenado sobre el dataset `kidney_stone_classification_480`, compuesto por 480 imagenes de CT. Su relevancia es limitada desde el punto de vista de rendimiento: las metricas publicadas en el conjunto de test son bajas (accuracy 0,583, F1 0,464), lo que lo convierte en un ejemplo docente de pipeline de vision por computador aplicado a imagen medica mas que en una herramienta lista para produccion clinica.
 
-Es relevante advertir desde el principio que, segun la propia model card, el modelo fallo durante el entrenamiento: predice una unica clase para todas las entradas, con una precision del 0,0 %. Por tanto, no es apto para inferencia ni para uso clinico. Su interes es fundamentalmente documental o como punto de partida para experimentos de clasificacion de imagenes medicas.
+No es un modelo de lenguaje ni un modelo fundacional: no procesa texto, no tiene ventana de contexto y no soporta tool calling. Su unico proposito es la inferencia sobre imagenes medicas preprocesadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN personalizada (entrenada desde cero) |
+| Arquitectura | CNN personalizada entrenada desde cero (custom CNN) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta de idioma del repositorio) |
+| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en `.pth` de PyTorch, sin versiones GGUF/ONNX publicadas) |
+| Idiomas soportados | en (etiqueta declarada; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | `.pth` (PyTorch state_dict) |
+| Formato de pesos | `.pth` (state_dict de PyTorch) |
+
+Otros datos tecnicos declarados en la model card:
+
+| Parametro | Valor |
+|---|---|
+| Entrada | Imagen RGB de 224 x 224 x 3 |
+| Salida | 2 clases: `Non-Stone` (indice 0), `Stone` (indice 1) |
+| Framework | PyTorch |
+| Epocas de entrenamiento | 6 |
+| Dataset | `kidney_stone_classification_480` (480 imagenes de CT) |
+| Tamano del repositorio | 0,4 GB |
+| Normalizacion de entrada | media [0.485, 0.456, 0.406], desviacion [0.229, 0.224, 0.225] |
+| Mejor epoca de validacion | epoca 4 (val_acc 0,4896, val_loss 0,6941) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CNN personalizada implementada en PyTorch y entrenada desde cero, sin partir de pesos preentrenados (a pesar de que la etiqueta del repositorio menciona "transfer-learning"). La entrada es una imagen RGB de 224 x 224 x 3 y la salida es una capa de dos clases (`Non-Stone` = 0, `Stone` = 1). La model card no detalla el numero de capas, canales ni el numero total de parametros.
+La arquitectura es una CNN personalizada desarrollada desde cero (no se especifica el numero de capas, canales ni bloques convolucionales). El modelo se entrena con PyTorch durante 6 epocas sobre el dataset `kidney_stone_classification_480`, que contiene 480 imagenes de CT. Las etiquetas de los tags incluyen `transfer-learning`, aunque la model card describe explicitamente la arquitectura como "Custom CNN (scratch)"; no se detalla si se empleo algun backbone preentrenado ni que tecnica de transferencia se aplico.
 
-La configuracion de entrenamiento declarada incluye: tamano de imagen 224 x 224 x 3, batch size de 16, 20 epocas, tasa de aprendizaje de 0,001, dropout de 0,5, aumento de datos activado, parada temprana con paciencia de 5, optimizador Adam (por defecto en PyTorch) y funcion de perdida CrossEntropyLoss. El conjunto de datos utilizado es `kidney_stone_classification_480`, con 240 imagenes de la clase Non-Stone y 240 de la clase Stone (480 en total). No se menciona el uso de RLHF, DPO ni ninguna innovacion tecnica adicional.
+No se documenta el numero de tokens ni el regimen de datos (no aplica, es vision), ni el uso de tecnicas como data augmentation, regularizacion, learning rate schedule o funciones de perdida mas alla de la perdida de clasificacion estandar. El historial de entrenamiento por epoca se publica en `training_history.json` y `training_history.png`, y la matriz de confusion en `confusion_matrix.png`. La mejor epoca de validacion fue la 4, con val_acc 0,4896 y val_loss 0,6941, lo que sugiere un modelo que no llega a converger a un rendimiento util.
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes CT: distingue entre presencia y ausencia de calculo renal.
-- Procesamiento de imagenes RGB de 224 x 224 x 3.
-- Inferencia mediante PyTorch (carga de state_dict y paso forward).
-- Integracion con una API de inferencia FastAPI a traves del proyecto `app.py`.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (es un modelo de vision; la etiqueta de idioma es "en").
-- No dispone de modo thinking, vision generativa, audio ni otras capacidades especiales.
-- En la practica, segun la model card, el modelo predice siempre la misma clase, por lo que su capacidad funcional real es nula.
+- Clasificacion binaria de imagenes de CT renal en dos clases: `Stone` y `Non-Stone`.
+- Inferencia sobre imagenes RGB redimensionadas a 224 x 224 con normalizacion ImageNet estandar.
+- Salida de probabilidades mediante `torch.softmax` sobre dos logits, lo que permite obtener una confianza por clase.
+- Ejecucion en CPU o GPU con PyTorch estandar (carga de `state_dict` mediante `torch.hub.load_state_dict_from_url`).
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni capacidades multilingues.
+- No soporta tool calling, function calling ni agentes.
+- No dispone de modo de razonamiento (thinking mode), vision multimodal, audio ni video.
+- No se documenta segmentacion, deteccion de localizacion ni clasificacion del tipo de calculo o gravedad.
 
 ## Casos de uso
 
-- Documentacion de fallos en pipelines de vision medica: el modelo sirve como ejemplo de entrenamiento fallido (prediccion de clase unica) para ilustrar la importancia de validar metricas por clase antes de desplegar.
-- Reproduccion de experimentos academicos: permite reproducir la configuracion de entrenamiento (batch 16, 20 epocas, Adam, dropout 0,5) sobre el dataset de 480 imagenes para estudiar por que colapsa el aprendizaje.
-- Punto de partida para reentrenamiento: dado que los pesos y el codigo de carga estan disponibles, se puede reutilizar la arquitectura como base para un nuevo entrenamiento con mas datos o con pesos preentrenados.
-- Pruebas de integracion de API de inferencia: el proyecto incluye `app.py` con FastAPI, util para probar el flujo de carga de pesos `.pth` y transformaciones de imagen en un servicio HTTP.
-- Docencia sobre preprocesado de imagenes medicas: el pipeline de transformaciones (resize a 224 x 224, ToTensor y normalizacion con medias y desviaciones de ImageNet) es reutilizable como ejemplo didactico.
-- Evaluacion de robustez y generalizacion: la model card advierte que el modelo se entreno con un unico dataset de 480 imagenes, lo que lo convierte en un caso de estudio sobre sesgo de dominio en imagenes de escaneres y hospitales distintos.
-- No se recomienda su uso en atencion clinica, triaje ni diagnostico asistido, dado que no supera el 0 % de precision.
+- Docencia y prototipado de pipelines de clasificacion de imagen medica: el modelo sirve como ejemplo completo y reproducible (pesos, metricas, matriz de confusion, historial de entrenamiento) para ensenar el ciclo de vida de un clasificador CNN en PyTorch.
+- Pruebas de integracion de extremo a extremo en un proyecto de investigacion: al estar integrado en el repositorio Kidney-Disease-Classification-Research, permite validar el pipeline de carga de datos, preprocesado, inferencia y evaluacion antes de sustituir el modelo por uno mejor entrenado.
+- Generacion de lineas base (baseline) para comparar futuros modelos: sus metricas publicadas (accuracy 0,583, F1 0,464) sirven como referencia minima frente a la que medir mejoras con arquitecturas preentrenadas o mas datos.
+- Filtrado preliminar de imagenes en un entorno de investigacion no clinico: puede usarse para separar de forma aproximada imagenes con indicios de calculo en conjuntos de datos de CT, siempre con revision humana posterior.
+- Demostracion de despliegue de modelos PyTorch en Hugging Face: el repositorio incluye pesos, JSON de metricas y graficos, lo que facilita montar una demo de inferencia con `torch.hub` y `torchvision.transforms`.
+- Evaluacion de tecnicas de preprocesado de imagen medica: al fijar una entrada concreta (224 x 224, normalizacion ImageNet), permite comparar el efecto de distintas estrategias de aumento de datos o normalizacion sobre un mismo conjunto de 480 imagenes.
+- Analisis de errores y calibracion: la matriz de confusion publicada (54 verdaderos negativos, 2 falsos positivos, 38 falsos negativos, 2 verdaderos positivos) permite estudiar el sesgo hacia la clase mayoritaria `Non-Stone` y disenar estrategias de reequilibrado.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los declarados por el autor en la model card. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) porque no aplican a un modelo de vision.
+Datos declarados por el autor en la model card (conjunto de test):
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,0 |
-| Loss | 0,9111955463886261 |
-| Precision | 0,0 |
-| Recall | 0,0 |
-| F1-score | 0,0 |
+| Accuracy | 0,5833 |
+| Loss | 0,6913 |
+| Precision | 0,5507 |
+| Recall | 0,5833 |
+| F1-score | 0,4636 |
 
-Matriz de confusion (conjunto de validacion):
+Matriz de confusion (test):
 
 | | Predicho Non-Stone | Predicho Stone |
 |---|---|---|
-| **Real Non-Stone** | 0 | 0 |
-| **Real Stone** | 96 | 0 |
+| Real Non-Stone | 54 | 2 |
+| Real Stone | 38 | 2 |
 
-El modelo predice la clase Non-Stone para todas las entradas, incluidos los 96 casos reales de Stone, lo que confirma el colapso del entrenamiento.
+Mejor epoca de validacion: epoca 4, con val_acc 0,4896 y val_loss 0,6941.
+
+El bloque `model-index` del autor declara `results: []`, es decir, no se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) porque no aplican a un clasificador de imagen. Los datos anteriores son las unicas metricas disponibles y provienen exclusivamente de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; al ser una CNN pequena con entrada de 224 x 224, es probable que quepa en GPUs de consumo, pero el numero de parametros no se declara.
-- GPU recomendadas: no disponible; cualquier GPU con soporte CUDA para PyTorch seria suficiente en principio.
-- Cabe en GPU de consumo: probablemente si (RTX 3060, RTX 4090, etc.), aunque no se especifica.
-- Opciones de despliegue: PyTorch nativo, servicio FastAPI incluido en el proyecto (`app.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser una CNN pequena con entrada 224 x 224 y pesos en `.pth` de un repositorio de 0,4 GB (que incluye graficos y JSON, no solo pesos), el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; no se requieren A100, H100 ni RTX 4090. Una RTX 3060 o superior ofrece margen de sobra.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1650, RTX 2060, RTX 3050, RTX 4060, etc.) e incluso en CPU.
+- Opciones de despliegue: PyTorch nativo (carga de `state_dict` con `torch.hub.load_state_dict_from_url`), TorchScript o exportacion a ONNX si se desea; no se publican versiones para vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponible; no se publican mediciones. Por el tamano de la red y la resolucion de entrada, la inferencia por imagen es del orden de milisegundos en GPU y decenas de milisegundos en CPU, pero es una estimacion no verificada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Se indica "no disponible".
+No se dispone de comparativas publicadas por el autor frente a otros clasificadores de calculos renales. Como referencia cualitativa de la categoria (clasificacion de imagen medica con CNN), se pueden citar alternativas genericas, aunque no se han evaluado sobre el mismo dataset:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kidney-disease-custom-cnn | no disponible | no aplica | Accuracy 0,0 | MIT | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en este dataset | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| pranjalsaini/kidney-disease-custom-cnn | CNN custom desde cero | no disponible | no aplica | accuracy 0,583; F1 0,464 (test) | MIT | Hugging Face |
+| ResNet-50 preentrenado en ImageNet (fine-tuning) | CNN con transfer learning | ~25,6 M | no aplica | no disponible en este dataset | BSD-3 / MIT segun implementacion | torchvision |
+| EfficientNet-B0 preentrenado (fine-tuning) | CNN con transfer learning | ~5,3 M | no aplica | no disponible en este dataset | Apache 2.0 | torchvision / timm |
+| ViT-B/16 preentrenado (fine-tuning) | Transformer de vision | ~86 M | no aplica | no disponible en este dataset | Apache 2.0 | timm / Hugging Face |
+
+La comparativa cuantitativa con estos modelos requeriria reentrenarlos sobre `kidney_stone_classification_480`, dato que no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo fallo durante el entrenamiento: predice una unica clase para todas las entradas (accuracy 0,0 %). No debe usarse para inferencia.
-- Entrenado con un unico dataset de 480 imagenes CT; no se espera que generalice a otros hospitales o escaneres.
-- Clasificacion binaria unicamente (Stone vs Non-Stone); no identifica tipo de calculo ni gravedad.
-- No es un dispositivo medico y no esta destinado al diagnostico clinico.
-- Riesgo alto de alucinacion en el sentido de predicciones sin valor predictivo (colapso de clase).
-- La etiqueta del repositorio menciona "transfer-learning", pero la model card indica entrenamiento desde cero; existe inconsistencia en la documentacion.
-- El codigo de ejemplo de uso carga una arquitectura VGG16 con `torch.hub`, lo que puede no coincidir con la arquitectura real del state_dict y provocar errores de carga.
-- Licencia MIT: permite uso comercial, pero dado el rendimiento nulo, no tiene aplicacion practica en produccion.
-- No se declaran sesgos especificos, aunque el desequilibrio de dominio (un solo dataset) es un sesgo evidente.
+- Entrenado sobre un unico dataset de 480 imagenes de CT; los resultados pueden no generalizar a otros hospitales, escaneres o protocolos de adquisicion.
+- Clasificacion binaria unicamente (Stone frente a Non-Stone); no identifica tipo de calculo, tamano, localizacion ni gravedad.
+- No es un dispositivo medico y no esta destinado a diagnostico clinico; cualquier uso en contexto sanitario requiere validacion regulatoria y supervision profesional.
+- Rendimiento bajo en el conjunto de test: accuracy 0,583 y F1 0,464, con solo 2 verdaderos positivos de 40 casos de calculo reales (38 falsos negativos). El modelo tiene una fuerte tendencia a predecir la clase mayoritaria `Non-Stone`.
+- Precision de 0,551 y recall de 0,583 indican que, incluso cuando predice `Stone`, acierta poco mas de la mitad de las veces.
+- Entrenado solo 6 epocas, con mejor validacion en la epoca 4 (val_acc 0,4896), lo que sugiere infraentrenamiento o falta de datos.
+- No se documenta la arquitectura exacta ni el numero de parametros, lo que dificulta reproducir el modelo a partir del `state_dict`.
+- La model card menciona `transfer-learning` en los tags pero describe la arquitectura como entrenada desde cero; la informacion es contradictoria.
+- La URL de descarga de pesos en el ejemplo de uso (`kidney-disease-custom_cnn`, con guion bajo) no coincide exactamente con el ID del repositorio (`kidney-disease-custom-cnn`, con guion), lo que puede provocar errores al cargar el modelo.
+- Licencia MIT: permite uso comercial y modificacion, pero al no ser un dispositivo medico no exime de las obligaciones regulatorias aplicables a software sanitario.
+- Riesgo de sobreajuste y de sesgo hacia la clase mayoritaria; no se publican metricas por clase desagregadas en la model card (aunque se indica que estan en `evaluation_metrics.json`).
+- No se publican datos de calibracion de probabilidades ni curvas ROC/PR.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pranjalsaini/kidney-disease-custom-cnn
-- Proyecto de investigacion en GitHub: https://github.com/avan-codes/Kidney-Disease-Classification-Research
-- Dataset referenciado: `kidney_stone_classification_480` (no se proporciona URL directa)
-- Pesos del modelo: https://huggingface.co/pranjalsaini/kidney-disease-custom-cnn/resolve/main/model.pth
+- Repositorio del proyecto: https://github.com/avan-codes/Kidney-Disease-Classification-Research
+- Dataset referenciado: `kidney_stone_classification_480` (no se proporciona URL directa en la informacion disponible)
+- Pesos del modelo (segun la model card): https://huggingface.co/pranjalsaini/kidney-disease-custom_cnn/resolve/main/model.pth

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-3-Taiwan-70B-Instruct-DPO-GGUF",
+  "slug": "mradermacher-llama-3-taiwan-70b-instruct-dpo-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-3-Taiwan-70B-Instruct-DPO-GGUF",
+  "created_at": "2025-04-20T13:09:09.000Z",
+  "updated_at": "2026-12-17T17:45:17.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "zhtw",
+    "zh",
+    "en",
+    "base_model:yentinglin/Llama-3-Taiwan-70B-Instruct-DPO",
+    "base_model:quantized:yentinglin/Llama-3-Taiwan-70B-Instruct-DPO",
+    "license:llama3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 252,
+  "trending_score": 0,
+  "parameters": 70553706496,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481302989408,
+  "storage_human": "481.3 GB",
+  "context_length": 8192,
+  "base_model": "yentinglin/Llama-3-Taiwan-70B-Instruct-DPO",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

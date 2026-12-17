@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Qwen3.5-9B-Unloop es un modelo de lenguaje de la familia Qwen 3.5, en su variante de 9B parametros, fine-tuneado por occ-ai para eliminar el problema de los bucles degenerados (repeticion infinita) que afecta a la version base. Esta ficha cubre las cuantizaciones GGUF publicadas por el usuario nerun, que incorporan la matriz de importancia (imatrix) para mejorar la calidad por bit y anaden el bloque MTP (Multi-Token Prediction) embebido, lo que habilita decodificacion especulativa nativa en llama.cpp.
+Qwen3.5-9B-Unloop-i1-MTP-GGUF es un repositorio de cuantizaciones GGUF del modelo occ-ai/Qwen3.5-9B-Unloop, un modelo de 9.000 millones de parámetros de la familia Qwen 3.5, generado por el usuario nerun con llama.cpp (build b12977). El repositorio distribuye 16 archivos de pesos en distintos niveles de cuantización (desde IQ2_XS de 3,4 GiB hasta BF16 de 16,9 GiB), además de tres proyectores multimodales mmproj para capacidades de visión y los ficheros fuente usados para generar las cuantizaciones.
 
-El modelo se distribuye exclusivamente en formato GGUF para llama.cpp, con un rango de cuantizaciones que va desde IQ1_S (2,9 GiB) hasta BF16 (16,9 GiB), ademas de un proyector de vision (mmproj) separado que anade capacidades multimodales. La model card destaca que Unloop practicamente no genera bucles: un 0,5% de cortes en el benchmark 3L2Mark frente al 45,2% del Qwen 3.5 9B original, lo que lo convierte en una opcion atractiva para pipelines de agente y generacion de codigo donde la estabilidad de la respuesta es critica.
+La particularidad técnica del repositorio es la inclusión de un bloque MTP (Multi-Token Prediction) embebido en cada cuantización, que habilita decodificación especulativa en llama.cpp mediante `--spec-type draft-mtp`, y el reemplazo de la plantilla de chat por la versión v22.5 de froggeric/Qwen-Fixed-Chat-Templates, incrustada en los metadatos del GGUF. El modelo base se presenta como una variante de Qwen 3.5 9B orientada a eliminar los bucles degenerados en la generación: según el autor, Unloop registra un 0,5 % de cortes (1 de 210) frente al 45,2 % del Qwen 3.5 9B original.
 
-La relevancia actual radica en dos factores: por un lado, la posibilidad de ejecutar un modelo de 9B con vision y decodificacion especulativa en hardware de consumo; por otro, la correccion del comportamiento de bucle, un fallo especialmente problematico en tareas de razonamiento multi-paso y tool calling. El autor advierte, no obstante, que para tareas de codigo puro existen opciones mas fuertes en esta clase de tamano, como NVIDIA Nemotron 3.5 Bolt.
+El interés actual del repositorio radica en que ofrece una vía práctica de despliegue local de un modelo de 9B con razonamiento, código, uso de herramientas y visión, con cuantizaciones que caben en GPUs de consumo (desde ~3,7 GB en IQ2_XS hasta ~18,2 GB en BF16) y con decodificación especulativa integrada para mejorar el throughput.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen 3.5), con bloque MTP embebido para decodificacion especulativa |
-| Parametros totales | 9B (nominal, segun nombre del modelo); el dato de safetensors del repo (456.010.480) corresponde a un componente parcial, no al modelo completo |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de uso emplea `-c 0` y `-fitc 32768`) |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K, Q8_0, BF16 (i1/imatrix salvo Q8_0 y BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp); proyector de vision mmproj en Q8_0 y BF16; head MTP en Q8_0 |
-| Tamano del repo | 149,9 GB |
-| Fecha de creacion | 2026-12-07 |
-| Fecha de actualizacion | 2026-12-10 |
-| Descargas | 14.408 |
+| Arquitectura | No disponible (el modelo base es de la familia Qwen 3.5; el repositorio es una cuantización GGUF) |
+| Parametros totales | 9B (según el nombre del modelo; recuento de parámetros sin verificar según Hugging Face) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de uso de llama-server pasa `-c 0` y `-fitc 32768`, pero no se especifica el contexto nativo del modelo) |
+| Tipos de cuantizacion | IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, BF16 (las cuantizaciones i1 usan importance matrix; Q8_0 y BF16 no) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (llama.cpp); incluye mmproj GGUF para visión y ficheros fuente imatrix.gguf y MTP-donor.gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es occ-ai/Qwen3.5-9B-Unloop, un fine-tune de la familia Qwen 3.5 orientado a corregir el comportamiento de bucle degenerado. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se empleo RLHF o DPO; unicamente indica el objetivo del ajuste (eliminar repeticiones) y los resultados observados en el benchmark propio del autor. La arquitectura subyacente es un transformer de la familia Qwen 3.5 con capacidad de vision, dado que se distribuye un proyector mmproj separado.
+El repositorio no describe la arquitectura interna del modelo base, solo indica que pertenece a la familia Qwen 3.5 y que tiene 9B parámetros. El proceso de generación de las cuantizaciones sí está documentado: conversión a BF16 con `convert_hf_to_gguf.py` (llama.cpp b12977), cálculo de la importance matrix con `llama-imatrix` sobre una copia BF16 usando el dataset de calibración calibration_datav3 de bartowski1182, y cuantización con `llama-quantize --imatrix`. Los archivos Q8_0 y BF16 no emplean importance matrix (Q8_0 la ignora por diseño y BF16 es el modelo fuente sin cuantizar).
 
-La innovacion tecnica principal de esta publicacion es la integracion de un bloque MTP (Multi-Token Prediction) embebido en los propios archivos GGUF, lo que permite usar decodificacion especulativa con `--spec-type draft-mtp` en llama.cpp sin necesidad de descargar un modelo draft separado. Las cuantizaciones se generaron con `llama-imatrix` sobre una copia BF16 del modelo, usando el dataset de calibracion `calibration_datav3` de bartowski1182, y se cuantizaron con `llama-quantize --imatrix`. Los archivos Q8_0 y BF16 no son imatrix (Q8_0 ignora la matriz de importancia por diseno). Ademas, se sustituyo la plantilla de chat por la version de froggeric/Qwen-Fixed-Chat-Templates (v22.5), embebida en los metadatos del GGUF, sin tocar los tensores.
+La innovación técnica destacable es la integración del bloque MTP (Multi-Token Prediction) embebido en cada cuantización, que permite usar decodificación especulativa en llama.cpp con `--spec-type draft-mtp --spec-draft-n-max 2`. Además, la plantilla de chat se sustituyó por la versión v22.5 de froggeric/Qwen-Fixed-Chat-Templates, incrustada en `tokenizer.chat_template`, sin modificar los tensores. El autor también documenta que ciertos niveles de cuantización fueron descartados por degradación excesiva (IQ1_S, IQ1_M, IQ2_XXS) o por estar igualados o superados por cuantizaciones más pequeñas (Q2_K_S, Q3_K_S, IQ3_S, Q3_K_M, Q4_0, IQ4_NL, Q4_1), con informes de divergencia KL publicados en el repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, con soporte de modo thinking (etiquetas think) segun los tags del modelo.
-- Generacion de codigo en multiples lenguajes, con buen desempeno relativo en el benchmark 3L2Mark (salvo Python y SQL, donde pierde frente a PentaCoder).
-- Capacidades de agente y razonamiento multi-paso, favorecidas por la ausencia practicamente total de bucles degenerados.
-- Tool calling / function calling: los tags incluyen `agentic`, lo que sugiere soporte, aunque la model card no detalla el formato exacto.
-- Vision: mediante el proyector mmproj separado (Q8_0 o BF16), cargado con `--mmproj`.
-- Decodificacion especulativa nativa via bloque MTP embebido (`--spec-type draft-mtp`).
-- Capacidades multilingues: no detalladas en la informacion disponible.
-- Plantilla de chat corregida (froggeric v22.5) embebida en metadatos, sin necesidad de pasar `--chat-template-file`.
+- Generación de texto conversacional y razonamiento (etiquetas think, según los tags `reasoning`).
+- Generación de código y tareas de programación (tags `code`).
+- Flujos agénticos y uso de herramientas (tag `agentic`).
+- Capacidades de visión mediante los proyectores mmproj (tag `vision`), cargados con `--mmproj`.
+- Decodificación especulativa con MTP embebido para acelerar la inferencia.
+- Plantilla de chat corregida (Qwen-Fixed-Chat-Templates v22.5) integrada en los metadatos del GGUF.
+- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Agentes autonomos multi-paso: la tasa de bucles del 0,5% (frente al 45,2% del Qwen 3.5 9B original) lo hace adecuado para bucles de agente donde una respuesta degenerada rompe el pipeline. Se desplegaria con llama-server y tool calling.
-- Generacion de codigo en produccion con validacion: util en pipelines de CI/CD para generar parches o tests, aunque el autor recomienda Nemotron 3.5 Bolt para codigo puro; Unloop destaca en estabilidad y en consumo de tokens (7% menos que PentaCoder de media).
-- Asistente conversacional de atencion al cliente: conversaciones multi-turno con plantilla de chat corregida y contexto configurable (el ejemplo de uso fija `-fitc 32768`), ejecutable en GPU de consumo con cuantizaciones Q4_K_M (~5,9 GB).
-- Procesamiento de documentos con vision: carga del mmproj Q8_0 (624 MB) junto a cualquier cuantizacion para tareas de OCR, descripcion de imagenes o extraccion de datos de capturas, todo en un unico servidor llama.cpp.
-- Inferencia en hardware limitado: las cuantizaciones IQ2 e IQ3 (3,1-4,7 GB) permiten ejecutar el modelo en GPUs de 6-8 GB o en CPU con RAM modesta, manteniendo el bloque MTP para acelerar la generacion.
-- Razonamiento con modo thinking en entornos locales: para analisis, resumen y respuesta a preguntas que requieren cadena de pensamiento, con la ventaja de la decodificacion especulativa MTP para reducir latencia.
-- Despliegue edge o embebido: el formato GGUF y el rango de cuantizaciones permiten integrarlo en llama.cpp sobre dispositivos con poca VRAM, manteniendo vision opcional.
+- Asistente conversacional local: el modelo puede ejecutarse en una GPU de consumo con cuantizaciones Q4_K_M (~5,9 GB) o IQ4_XS (~5,5 GB) usando llama-server, con plantilla de chat ya incrustada y sin necesidad de pasar `--chat-template-file`.
+- Programación asistida en el IDE: con los tags `code` y `agentic`, el modelo puede integrarse en flujos de autocompletado y generación de parches; el autor advierte que en tareas de código existen modelos mejores en la clase 8–9B, por lo que conviene usarlo como asistente general más que como coder especializado.
+- Análisis de imágenes y documentos con texto: cargando `mmproj-Q8_0.gguf` (~624 MB) junto a cualquier cuantización se habilita el pipeline de visión para descripción de imágenes, extracción de texto o preguntas sobre capturas.
+- Generación de código con decodificación especulativa: activando `--spec-type draft-mtp --spec-draft-n-max 2` se aprovecha el bloque MTP embebido para reducir la latencia por token en respuestas largas.
+- Flujos agénticos multi-paso: el modelo está etiquetado como `agentic` y su comportamiento sin bucles (0,5 % de cortes frente al 45,2 % del Qwen 3.5 9B original) lo hace adecuado para cadenas de razonamiento y llamadas a herramientas donde los bucles degenerados son un riesgo operativo.
+- Despliegue en entornos con VRAM limitada: las cuantizaciones IQ2_XS (~3,7 GB) e IQ2_S (~3,8 GB) permiten ejecutar el modelo en GPUs de 6–8 GB, aunque el autor descartó niveles aún más bajos por degradación.
+- Razonamiento con modo think: el tag `reasoning` indica soporte de razonamiento explícito, útil en tareas de matemáticas o análisis donde se requiere cadena de pensamiento antes de la respuesta final.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen del benchmark 3L2Mark del propio autor (nerun). El margen de error es de 4 puntos, por lo que diferencias menores no son significativas.
+El autor publica resultados en el benchmark propio 3L2Mark (leaderboard en nerun.github.io/3L2Mark). Según la model card, una diferencia inferior a 4 puntos entre modelos queda dentro del margen de error. Los datos disponibles son:
 
-| Metrica | Unloop | PentaCoder | Qwen 3.5 9B original |
-|---|---|---|---|
-| Cortes totales (de 210) | 0,5% (1: 1 por longitud, 0 por bucle) | 14,8% (31: 3 por longitud, 28 por bucle) | 45,2% |
-| Consumo de tokens (media) | 7% menos que PentaCoder | referencia | no disponible |
-| Python | pierde (4,2) | gana | no disponible |
-| SQL | pierde (1,4) | gana | no disponible |
-| Resto de categorias | gana | pierde | no disponible |
+| Modelo | Cortes / bucles | Observaciones |
+|---|---|---|
+| Qwen3.5-9B-Unloop | 0,5 % (1 de 210: 1 por longitud, 0 por bucle) | Usa de media un 7 % menos de tokens para responder |
+| PentaCoder (2.º mejor Qwen 3.5 9B) | 14,8 % (31 de 210: 3 por longitud, 28 por bucle) | Unloop solo pierde frente a PentaCoder en Python (4,2 puntos) y SQL (1,4 puntos) |
+| Qwen 3.5 9B original | 45,2 % | Referencia de la familia |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la información disponible resultados numéricos de benchmarks estándar (MMLU, HumanEval, GSM8K) para este modelo. El autor menciona que NVIDIA Nemotron 3.5 Bolt es el modelo más fuerte en código dentro de la categoría 8–9B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin contexto): desde ~3,1 GB (IQ1_S) hasta ~18,2 GB (BF16); Q4_K_M ~5,9 GB; Q8_0 ~9,8 GB.
-- Proyector de vision adicional: 624 MB (Q8_0) o 922 MB (BF16).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones Q4-Q8; A100/H100 para BF16 o despliegues concurrentes.
-- Cabe en GPU de consumo: si, desde GPUs de 6-8 GB con cuantizaciones IQ2/IQ3; 12-16 GB para Q5/Q6 con contexto amplio.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli), Ollama (importando el GGUF), y cualquier frontend compatible con GGUF; requiere llama.cpp b12343 o superior (v1.0.0 = b12359, v1.1.1 = b12977).
-- Parametros de inferencia recomendados por el autor: `-ngl auto -c 0 -fit on -fitc 32768 -fa on -np 1 -ctk q8_0 -ctv q8_0 --temp 0.6 --top-k 20 --min-p 0.0 --spec-type draft-mtp --spec-draft-n-max 2`.
-- Latencia y throughput: no disponibles; la decodificacion especulativa MTP deberia reducir la latencia frente a generacion autoregresiva pura, pero no se aportan cifras.
+- VRAM estimada para inferencia (tamaño de los pesos GGUF, sin contar KV cache): desde ~3,7 GB (IQ2_XS) hasta ~18,2 GB (BF16). Las cuantizaciones intermedias más usadas rondan 5,5–6,8 GB (IQ4_XS a Q5_K_M).
+- Proyector de visión adicional: 624 MB (mmproj-Q8_0) o ~918–922 MB (mmproj-F16/BF16).
+- GPU recomendadas: no disponibles de forma explícita. Por tamaño de pesos, las cuantizaciones IQ2–Q3 caben en GPUs de 6–8 GB; Q4_K_M (~5,9 GB) y Q5_K_M (~6,8 GB) en GPUs de 8–12 GB; Q6_K (~7,6 GB) y Q8_0 (~9,8 GB) en GPUs de 12–16 GB; BF16 (~18,2 GB) requiere 24 GB o más (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: sí, en la mayoría de cuantizaciones (desde IQ2_XS hasta Q8_0 según la VRAM disponible).
+- Opciones de despliegue: llama.cpp (llama-server o llama-cli), con soporte de `-ngl auto`, `-c 0`, `-fit on`, `-fitc 32768`, `-fa on`, `-np 1`, `-ctk q8_0 -ctv q8_0`, y decodificación especulativa `--spec-type draft-mtp --spec-draft-n-max 2`. Requiere llama.cpp b12343 o superior (v1.0.0 = b12359, v1.1.0 = b12774, v1.1.1 = b12977); versiones anteriores fallan al cargar por un tensor ausente (`blk.0.ssm_beta.weight`).
+- Latencia y throughput estimados: no disponibles. El autor indica que Unloop usa un 7 % menos de tokens por respuesta que PentaCoder, lo que reduce el coste total de generación, pero no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (3L2Mark) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (3L2Mark) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Unloop (esta ficha) | 9B | no disponible | 0,5% cortes; gana a PentaCoder salvo Python/SQL | no disponible | GGUF en HF |
-| PentaCoder (Qwen 3.5 9B) | 9B | no disponible | 14,8% cortes; mejor en Python y SQL | no disponible | HF |
-| Qwen 3.5 9B original | 9B | no disponible | 45,2% cortes | no disponible | HF |
-| NVIDIA Nemotron 3.5 Bolt (E4B) | ~4B (E4B) | no disponible | mejor coder de la clase segun el autor | no disponible | GGUF (unsloth) |
+| Qwen3.5-9B-Unloop (este repo, GGUF) | 9B | No disponible | 0,5 % de cortes; 7 % menos tokens que PentaCoder | No disponible | Hugging Face (nerun/Qwen3.5-9B-Unloop-i1-MTP-GGUF) |
+| Qwen 3.5 9B original | 9B | No disponible | 45,2 % de cortes | No disponible | Familia Qwen 3.5 |
+| PentaCoder (Qwen 3.5 9B) | 9B | No disponible | 14,8 % de cortes; mejor en Python (+4,2) y SQL (+1,4) | No disponible | No disponible en la información |
+| NVIDIA Nemotron 3.5 Bolt (E4B) | No disponible (etiqueta E4B) | No disponible | El autor lo señala como el más fuerte en código de la categoría 8–9B | No disponible | Hugging Face (unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF) |
 
 ## Limitaciones y advertencias
 
-- No es el mejor modelo de codigo en su clase: el propio autor recomienda Nemotron 3.5 Bolt para tareas de programacion, y Unloop pierde frente a PentaCoder en Python y SQL.
-- Licencia no especificada en la informacion disponible: no se puede confirmar el uso comercial; hay que consultar el modelo base occ-ai/Qwen3.5-9B-Unloop y la licencia original de Qwen 3.5.
-- Requiere llama.cpp b12343 o superior; versiones anteriores fallan al cargar con error de tensor faltante (`blk.0.ssm_beta.weight`).
-- Los archivos Q8_0 y BF16 no incorporan imatrix, por lo que su calidad relativa por bit es la estandar.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo modelo de 9B, es propenso a errores factuales en dominios especializados.
-- Idiomas soportados no documentados; el rendimiento fuera de ingles y chino (idiomas habituales de la familia Qwen) no esta verificado.
-- La plantilla de chat ha sido sustituida por una de terceros (froggeric v22.5); conviene validar el formato en produccion.
-- El benchmark 3L2Mark es propiedad del autor de la cuantizacion, con margen de error de 4 puntos; los resultados deben tomarse con cautela.
-- El dato de parametros totales en safetensors (456.010.480) no coincide con el nombre del modelo (9B) y probablemente corresponde a un componente parcial; no usarlo como referencia del tamano real.
+- El autor reconoce explícitamente que existen mejores modelos para código en la clase 8–9B (señala a NVIDIA Nemotron 3.5 Bolt como el más fuerte en esa categoría).
+- La licencia no está disponible en la información proporcionada; antes de uso comercial debe verificarse la licencia del modelo base occ-ai/Qwen3.5-9B-Unloop y de la familia Qwen 3.5.
+- Los idiomas soportados no están documentados en la información disponible.
+- La longitud de contexto nativa no está documentada; el ejemplo de uso fija `-fitc 32768`, pero no confirma el máximo del modelo.
+- Riesgo de alucinación: no evaluado en la información disponible; los benchmarks publicados miden cortes y bucles, no veracidad factual.
+- Sesgos conocidos: no disponibles.
+- Los niveles de cuantización IQ1_S, IQ1_M e IQ2_XXS se descartaron por degradación excesiva, y Q2_K_S, Q3_K_S, IQ3_S, Q3_K_M, Q4_0, IQ4_NL y Q4_1 por estar igualados o superados por cuantizaciones más pequeñas; usar niveles por debajo de IQ2_XS no es recomendable.
+- Los archivos requieren llama.cpp b12343 o superior; versiones antiguas fallan con un error de tensor ausente (`blk.0.ssm_beta.weight`).
+- El tamaño del repositorio es de 150,8 GB, por lo que conviene descargar solo el archivo de cuantización y el mmproj necesarios, no el repositorio completo.
+- El recuento de parámetros de Hugging Face figura como no verificado; el tamaño de 9B procede del nombre del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nerun/Qwen3.5-9B-Unloop-i1-MTP-GGUF
+- Repositorio Hugging Face: https://huggingface.co/nerun/Qwen3.5-9B-Unloop-i1-MTP-GGUF
 - Modelo base: https://huggingface.co/occ-ai/Qwen3.5-9B-Unloop
+- Plantillas de chat corregidas: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
 - Leaderboard 3L2Mark: https://nerun.github.io/3L2Mark/leaderboard.html
-- Plantilla de chat: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
-- Script de cuantizacion: https://github.com/nerun/imatrix-gguf-quantizer
-- Dataset de calibracion: https://gist.github.com/bartowski1182/eb213dccb3571f863da82e99418f81e8
-- NVIDIA Nemotron 3.5 Bolt (comparativa): https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF
+- NVIDIA Nemotron 3.5 Bolt (GGUF): https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF
+- Dataset de calibración de bartowski1182: https://gist.github.com/bartowski1182/eb213dccb3571f863da82e99418f81e8
+- Script de cuantización del autor: https://github.com/nerun/imatrix-gguf-quantizer

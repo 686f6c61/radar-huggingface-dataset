@@ -2,105 +2,110 @@
 
 ## Resumen
 
-El modelo `kidney-disease-vgg16` es un clasificador binario de imagenes de tomografia computarizada (CT) para la deteccion de calculos renales (kidney stones). Lo desarrolla Pranjal Saini y se publica en Hugging Face bajo licencia MIT. No es un modelo de lenguaje ni un modelo generativo: es una red convolucional VGG16 ajustada mediante transfer learning desde pesos de ImageNet para distinguir entre las clases `Non-Stone` (0) y `Stone` (1) a partir de imagenes RGB de 224 x 224 pixeles.
+`pranjalsaini/kidney-disease-vgg16` es un clasificador binario de imagenes de tomografia computarizada (CT) para detectar la presencia de calculos renales ("Stone") frente a ausencia de ellos ("Non-Stone"). Lo desarrolla Pranjal Saini como parte del proyecto de investigacion Kidney-Disease-Classification-Research y se publica en Hugging Face con licencia MIT.
 
-El modelo se enmarca en el proyecto Kidney-Disease-Classification-Research, que incluye una API de inferencia basada en FastAPI. Su relevancia es limitada: se trata de un experimento academico con un conjunto de datos muy pequeno (480 imagenes, 240 por clase) y unos resultados de validacion pobres, con una exactitud declarada de 0,354 y una matriz de confusion que revela un colapso hacia la clase positiva. Resulta util como ejemplo didactico de transfer learning aplicado a imagen medica, pero no como herramienta de produccion.
+El modelo emplea una arquitectura VGG16 preentrenada en ImageNet y ajustada mediante transfer learning sobre el conjunto de datos `kidney_stone_classification_480`, compuesto por 480 imagenes de CT. La entrada es una imagen RGB de 224 x 224 pixeles y la salida es una distribucion de probabilidad sobre dos clases. Los pesos se distribuyen en formato PyTorch (`model.pth`, state_dict) y el repositorio ocupa aproximadamente 1,1 GB.
 
-Arquitectonicamente es una CNN VGG16 clasica, sin mecanismos de atencion, contexto extendido ni capacidades multimodales. Su tamano de repo es de aproximadamente 0,5 GB, coherente con los pesos de una VGG16 con cabecera fully connected completa.
+Es relevante como ejemplo reproducible de pipeline de vision por computador aplicada a imagen medica con un backbone clasico y bien conocido, entrenado durante 16 epocas. No es un modelo de lenguaje ni un modelo multimodal generativo: es un clasificador de imagenes de proposito acotado, pensado para experimentacion e investigacion, no para uso clinico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VGG16 (CNN convolucional, transfer learning desde ImageNet) |
-| Parametros totales | no disponible (VGG16 estandar, aproximadamente 138 M) |
+| Arquitectura | VGG16 (transfer learning con pesos ImageNet) |
+| Parametros totales | no disponible (VGG16 estandar, aproximadamente 138 millones en la capa clasificadora original; el numero exacto de este checkpoint no se declara) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en precision completa, `.pth`) |
-| Idiomas soportados | en (etiqueta de idioma de la model card; el modelo no procesa texto) |
+| Longitud de contexto | no aplica (modelo de vision; entrada 224 x 224 x 3 RGB) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en punto flotante PyTorch) |
+| Idiomas soportados | en (etiqueta declarada; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `state_dict` (`.pth`) |
+| Formato de pesos | `.pth` (PyTorch state_dict) |
+| Framework | PyTorch |
+| Clases de salida | 2: `Non-Stone` (0), `Stone` (1) |
+| Epocas de entrenamiento | 16 |
+| Dataset de entrenamiento | `kidney_stone_classification_480` (480 imagenes de CT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una VGG16 preentrenada en ImageNet como extractor de caracteristicas, con la cabecera clasificadora sustituida por una secuencia `Linear(512*7*7, 4096) -> ReLU -> Dropout(0.5) -> Linear(4096, 2)`. La entrada es una imagen RGB de 224 x 224 normalizada con las medias y desviaciones estandar de ImageNet. El entrenamiento usa PyTorch, optimizador Adam con learning rate 0,001, funcion de perdida CrossEntropyLoss, batch size 16 y 20 epocas, con data augmentation activada, dropout de 0,5 y early stopping con paciencia 5.
+El modelo se basa en VGG16, una red convolucional profunda compuesta por bloques de convoluciones 3x3 con activaciones ReLU y capas de max pooling, seguida de capas totalmente conectadas. Se parte de pesos preentrenados en ImageNet y se realiza ajuste fino (transfer learning) sobre el dataset de CT renales, con la cabeza clasificadora adaptada a dos clases. La entrada se redimensiona a 224 x 224 y se normaliza con la media y desviacion estandar estandar de ImageNet (`mean=[0.485, 0.456, 0.406]`, `std=[0.229, 0.224, 0.225]`).
 
-El conjunto de datos es `kidney_stone_classification_480`, con 240 imagenes de la clase `Non-Stone` y 240 de la clase `Stone`, 480 en total. No se documenta composicion adicional del dataset, procedencia de las imagenes ni procesos de validacion cruzada. No hay RLHF, DPO ni ninguna fase de alineacion, al no tratarse de un modelo generativo. Tampoco se describen innovaciones tecnicas como decodificacion especulativa o atencion lineal, que no aplican a esta arquitectura.
+El entrenamiento se prolongo durante 16 epocas. La mejor epoca de validacion fue la 4, con una precision de validacion de 0,75 y una perdida de validacion de 0,5765. No se documenta en la informacion disponible el uso de tecnicas como aumento de datos, regularizacion especifica, optimizador concreto, tasa de aprendizaje ni estrategia de congelacion de capas. Tampoco se indica si se aplico algun esquema de balanceo de clases, aunque la matriz de confusion sugiere un conjunto de test ligeramente desbalanceado.
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes CT renales en las clases `Non-Stone` y `Stone`.
-- Extraccion de caracteristicas visuales mediante una VGG16 preentrenada en ImageNet.
-- Inferencia sobre imagenes RGB de 224 x 224 pixeles.
-- Integracion con una API FastAPI del proyecto Kidney-Disease-Classification-Research.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (no procesa texto).
-- No dispone de modo thinking, vision generativa, audio ni otras capacidades especiales.
+- Clasificacion binaria de imagenes de CT renal en dos categorias: `Non-Stone` y `Stone`.
+- Procesamiento de imagenes RGB de 224 x 224 pixeles con normalizacion ImageNet.
+- Devuelve probabilidades por clase mediante softmax, lo que permite umbralizar la confianza de la prediccion.
+- Integrable en pipelines de PyTorch mediante carga directa del state_dict.
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision generativa.
+- No dispone de tool calling, function calling, soporte de agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues: no procesa lenguaje natural.
+- No incluye modo de pensamiento, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Prototipo docente de transfer learning en imagen medica: sirve para ilustrar como se ajusta una VGG16 preentrenada a un problema de clasificacion binaria con un dataset pequeno, usando el codigo de ejemplo de la model card.
-- Prueba de concepto en un pipeline de investigacion: se puede integrar en el proyecto Kidney-Disease-Classification-Research para validar el flujo completo de carga de pesos, preprocesado y prediccion con FastAPI.
-- Benchmark de referencia negativa: util para comparar el rendimiento de arquitecturas mas modernas (ResNet, EfficientNet, ViT) frente a una VGG16 con transfer learning en el mismo dataset de 480 imagenes.
-- Experimentacion con augmentation y regularizacion: el dropout de 0,5 y el early stopping permiten estudiar el efecto de distintas estrategias de regularizacion en un regimen de pocos datos.
-- Generacion de ejemplos sinteticos de evaluacion: la matriz de confusion publicada permite reproducir el analisis de errores y estudiar el sesgo hacia la clase positiva.
-- Docencia sobre metricas engañosas: la combinacion de precision 1,0 con recall 0,354 es un caso practico para explicar por que la exactitud y la precision aisladas no bastan en clasificacion desbalanceada o colapsada.
+- Clasificacion automatizada de estudios de CT en investigacion: el modelo permite etiquetar rapidamente imagenes como presencia o ausencia de calculo renal, util como primer filtro en conjuntos de datos de investigacion o para tareas de anotacion asistida.
+- Prototipado de pipelines de imagen medica: sirve como punto de partida reproducible para equipos que quieran evaluar transfer learning con VGG16 sobre datos propios antes de escalar a arquitecturas mas modernas.
+- Docencia y formacion en vision por computador aplicada a salud: el modelo y su codigo de uso son un ejemplo completo de carga de state_dict, preprocesado y prediccion con PyTorch.
+- Comparacion de baselines: al ser VGG16 con transfer learning, puede usarse como referencia frente a modelos mas recientes (ResNet, EfficientNet, ViT) en experimentos academicos sobre clasificacion de calculos renales.
+- Analisis de sensibilidad y confusiones: la matriz de confusion publicada (39 verdaderos negativos, 2 falsos positivos, 15 falsos negativos, 40 verdaderos positivos) permite estudiar el comportamiento del modelo en clases desbalanceadas y disenar mejoras.
+- Integracion en demos o cuadernos de investigacion: el script de inferencia del model card facilita incorporar el clasificador en notebooks o aplicaciones de demostracion no clinicas.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor en la model card son los siguientes (conjunto de validacion):
+El autor declara los siguientes resultados en el conjunto de test:
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,3542 |
-| Loss | 1,2840 |
-| Precision | 1,0000 |
-| Recall | 0,3542 |
-| F1-score | 0,5231 |
+| Accuracy | 0,8229 |
+| Loss | 0,4116 |
+| Precision | 0,8541 |
+| Recall | 0,8229 |
+| F1-score | 0,8232 |
 
-Matriz de confusion (validacion):
+Matriz de confusion (test):
 
 | | Predicho Non-Stone | Predicho Stone |
 |---|---|---|
-| **Real Non-Stone** | 0 | 0 |
-| **Real Stone** | 62 | 34 |
+| Real Non-Stone | 39 | 2 |
+| Real Stone | 15 | 40 |
 
-No se han publicado resultados comparativos frente a otros modelos en la informacion disponible. El model-index no contiene resultados adicionales.
+Mejor epoca de validacion: epoca 4, con `val_acc` de 0,75 y `val_loss` de 0,5765.
+
+No se han publicado resultados de benchmarks adicionales (por ejemplo, sobre otros conjuntos de datos o comparativas con otros modelos) en la informacion disponible. El campo `model-index` del model card aparece con la lista de resultados vacia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1-2 GB en precision completa para una sola imagen de 224 x 224, dado el tamano de VGG16 (unos 528 MB de pesos en fp32).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso una GPU integrada con PyTorch CPU es viable para inferencia puntual.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: PyTorch nativo (carga de `state_dict`), exportacion a TorchScript u ONNX para servir con ONNX Runtime, y la API FastAPI incluida en el proyecto de referencia. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible de forma explicita; para un VGG16 estandar en punto flotante de 32 bits se situa en torno a 1-2 GB por imagen a 224 x 224, aunque el autor no publica mediciones.
+- GPU recomendadas: no se especifican. Cualquier GPU con al menos 2-4 GB de VRAM deberia poder ejecutar inferencia en precision completa; GPU de datacenter como A100 o H100 no son necesarias para este modelo.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas como GTX 1060 6 GB, RTX 2060, RTX 3060, RTX 4060 o superiores, aunque no hay datos oficiales de consumo.
+- Opciones de despliegue: al ser un checkpoint PyTorch (`.pth`), se carga con `torch.load` o `torch.hub.load_state_dict_from_url`. No se proporcionan exportaciones a ONNX, TorchScript, GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kidney-disease-vgg16 | no disponible (VGG16, ~138 M) | 224 x 224 x 3 | Clasificacion binaria CT renal | MIT | Hugging Face |
-| ResNet50 con transfer learning | no disponible (~25 M) | 224 x 224 x 3 | Clasificacion de imagen medica | variable segun pesos | Ampliamente disponible |
-| EfficientNet-B0 con transfer learning | no disponible (~5,3 M) | 224 x 224 x 3 | Clasificacion de imagen medica | variable segun pesos | Ampliamente disponible |
+No se dispone de comparativas publicadas en la informacion proporcionada. Como referencia cualitativa de la categoria (clasificadores de imagen medica basados en CNN), podrian considerarse alternativas genericas como ResNet-50 o EfficientNet-B0 con transfer learning, pero no hay datos de rendimiento de este modelo frente a ellas en el material disponible.
 
-No se dispone de datos de rendimiento de estos modelos alternativos sobre el mismo dataset en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
+| Modelo | Parametros | Contexto/Entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pranjalsaini/kidney-disease-vgg16 | no disponible (VGG16) | 224 x 224 x 3 RGB | Accuracy 0,8229 en test | MIT | Hugging Face |
+| ResNet-50 (transfer learning generico) | no disponible en esta ficha | 224 x 224 x 3 RGB | no disponible | variable | amplia |
+| EfficientNet-B0 (transfer learning generico) | no disponible en esta ficha | 224 x 224 x 3 RGB | no disponible | variable | amplia |
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un unico dataset de 480 imagenes CT; probablemente no generaliza a otros hospitales, escaneres o protocolos de adquisicion.
-- Clasificacion binaria unicamente (Stone frente a Non-Stone); no distingue tipo de calculo ni gravedad.
-- Rendimiento muy bajo en validacion: accuracy de 0,354 y recall de 0,354, con un colapso que predice siempre la clase Stone (34 aciertos y 62 falsos negativos). La precision de 1,0 es enganosa en este contexto.
-- La matriz de confusion muestra cero predicciones correctas para la clase Non-Stone, lo que indica un fallo sistematico del clasificador.
-- No es un dispositivo medico y no esta destinado a diagnostico clinico; su uso en entornos sanitarios requeriria validacion regulatoria.
-- Riesgo elevado de falsos negativos en un contexto clinico, lo que lo hace inadecuado para cribado real.
-- Sesgos desconocidos en la poblacion de origen del dataset, no documentados.
-- Licencia MIT permite uso comercial, pero la falta de validacion clinica desaconseja cualquier aplicacion en produccion sanitaria.
-- El modelo solo procesa imagenes; no admite texto ni otras modalidades.
+- Entrenado sobre un unico dataset de 480 imagenes de CT; los resultados pueden no generalizar a otros hospitales, escaneres o protocolos de adquisicion.
+- Clasificacion binaria unicamente (Stone vs Non-Stone); no identifica tipo de calculo, tamano ni gravedad.
+- No es un dispositivo medico ni esta destinado a diagnostico clinico; no debe usarse en entornos asistenciales sin validacion regulatoria y clinica independiente.
+- Riesgo de sobreajuste al conjunto de entrenamiento: la mejor epoca de validacion fue la 4 con `val_acc` de 0,75, mientras que el test reporta 0,8229, lo que sugiere variabilidad entre particiones y un tamano de muestra reducido.
+- Los falsos negativos (15 casos de Stone clasificados como Non-Stone) son relevantes en un contexto medico y deben tenerse en cuenta si se usa como filtro.
+- No se documentan sesgos demograficos ni composicion del dataset por sexo, edad o etnia.
+- La licencia MIT permite uso comercial, pero el caracter experimental y la ausencia de validacion clinica desaconsejan cualquier despliegue en produccion sanitaria.
+- No se publican datos de cuantizacion ni de despliegue en entornos de bajo recurso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pranjalsaini/kidney-disease-vgg16
-- Proyecto de investigacion en GitHub: https://github.com/avan-codes/Kidney-Disease-Classification-Research
+- Hugging Face: https://huggingface.co/pranjalsaini/kidney-disease-vgg16
+- Repositorio del proyecto: https://github.com/avan-codes/Kidney-Disease-Classification-Research
 - Pesos del modelo: https://huggingface.co/pranjalsaini/kidney-disease-vgg16/resolve/main/model.pth
-- Repositorio de torchvision (VGG16): https://github.com/pytorch/vision
+- Dataset referenciado: `kidney_stone_classification_480` (no se proporciona URL directa en la informacion disponible)

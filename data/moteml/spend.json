@@ -49,6 +49,13 @@
   "removal_pattern": null,
   "renamed_to": "moteml/label-spend",
   "renamed_at": "2026-12-05T09:50:17.624Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Spend classification",
+      "dataset": "California state purchase lines (1,618)",
+      "metric": "Exact category of 25 (%)",
+      "value": 89.6
+    }
+  ],
   "sources": []
 }

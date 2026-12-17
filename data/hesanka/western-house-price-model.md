@@ -2,93 +2,96 @@
 
 ## Resumen
 
-El modelo `Hesanka/western-house-price-model` es un regresor tabular basado en CatBoost desarrollado por el usuario Hesanka para estimar precios de vivienda en la provincia occidental de Sri Lanka (distritos de Colombo, Gampaha y Kalutara). Se entrena a partir de anuncios inmobiliarios extraidos de ikman.lk, el portal de clasificados mas usado del pais, y predice el precio de salida (asking price) de casas en venta. No es un modelo de lenguaje: es un modelo de regresion supervisada sobre datos estructurados.
+Hesanka/western-house-price-model es un modelo de regresion tabular basado en CatBoost, desarrollado por el usuario Hesanka, que estima precios de venta solicitados (asking prices) de viviendas en la provincia occidental de Sri Lanka (Colombo, Gampaha y Kalutara) a partir de anuncios de ikman.lk. No es un modelo de lenguaje ni una red neuronal profunda: es un ensamblado de arboles de decision con boosting por gradiente, publicado en Hugging Face con el pipeline `tabular-regression`.
 
-La particularidad tecnica mas relevante es el tratamiento del target: no se modela el precio bruto, sino el logaritmo del precio deflactado con el Indice de Valoracion de Suelo Residencial del Banco Central de Sri Lanka (CBSL). En el momento de servir predicciones, el resultado se reinfla al ultimo valor del indice disponible, lo que permite corregir la deriva temporal del mercado inmobiliario. Ademas, cada prediccion se explica con valores exactos de TreeSHAP, lo que aporta interpretabilidad a nivel de instancia.
+El modelo aborda un problema de prediccion de precios inmobiliarios en un mercado con alta inflacion, para lo cual transforma el objetivo a log(price) deflactado mediante el Residential Land Valuation Indicator del Banco Central de Sri Lanka (CBSL), de forma que las predicciones se re-inflan al indice mas reciente en el momento del servicio. Cada prediccion se explica con valores TreeSHAP exactos.
 
-El modelo se publica con artefactos auxiliares (`location_lookup.json` con coordenadas de sublocalidades y el ultimo indice por distrito, `serving_meta.json` con una banda de error del 80 % y `release.json` con el commit y metricas de la release). El repositorio ocupa 0.0 GB segun Hugging Face, lo que es coherente con un modelo CatBoost de tamano contenido. La licencia no esta declarada.
+Su relevancia es limitada fuera de su nicho: se trata de un modelo de uso muy especifico, con 0 descargas y 0 likes en el momento de la consulta, sin licencia declarada y sin idiomas especificados. Resulta util como ejemplo de pipeline de regresion tabular con explicabilidad integrada y manejo de deriva temporal mediante deflactacion, pero no es un modelo generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CatBoost (gradient boosting sobre arboles de decision con soporte nativo de variables categoricas) |
-| Parametros totales | no disponible (no aplica en el sentido de redes neuronales; numero de arboles y profundidad no declarados) |
+| Arquitectura | CatBoost (gradient boosted decision trees) para regresion tabular |
+| Parametros totales | no disponible (numero de arboles y profundidad no declarados) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular; no procesa secuencias de texto) |
-| Tipos de cuantizacion | no disponible (formato nativo `.cbm` de CatBoost) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural; las variables categoricas estan en el dataset original) |
+| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de texto) |
 | Licencia | no disponible |
-| Formato de pesos | `.cbm` (CatBoost binary model) |
+| Formato de pesos | `model.cbm` (formato nativo de CatBoost) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un regresor CatBoost, una implementacion de gradient boosting sobre arboles de decision que destaca por su manejo nativo de variables categoricas mediante statisticas ordenadas (ordered target statistics) y por el uso de arboles oblivious (simetricos) como estructura base. No hay informacion publica sobre el numero de arboles, profundidad, learning rate ni hiperparametros de regularizacion empleados.
+El modelo es un `CatBoostRegressor` entrenado sobre datos tabulares extraidos de anuncios inmobiliarios de ikman.lk para las zonas de Colombo, Gampaha y Kalutara. La variable objetivo no es el precio bruto, sino el logaritmo del precio deflactado con el Residential Land Valuation Indicator del CBSL; en inferencia, las predicciones se re-inflan al valor mas reciente del indice por distrito, que se almacena en `location_lookup.json` junto con las coordenadas de sub-localizaciones.
 
-El entrenamiento se realiza sobre anuncios de ikman.lk de la provincia occidental de Sri Lanka. El target es `log(price)` deflactado con el Indice de Valoracion de Suelo Residencial del CBSL, y en serving se reinfla al ultimo valor del indice por distrito (almacenado en `location_lookup.json`). La model card menciona explicabilidad con valores exactos de TreeSHAP, lo que sugiere que el pipeline de serving calcula contribuciones por feature para cada prediccion. Tambien se publica una banda de error del 80 % en `serving_meta.json`, aunque no se detalla como se deriva (probablemente cuantiles empiricos del error en hold-out). No se documenta el volumen de datos de entrenamiento, la ventana temporal cubierta ni el esquema exacto de features.
+No se dispone de informacion sobre el numero de muestras de entrenamiento, la composicion del dataset, la profundidad de los arboles, el numero de iteraciones ni si se aplico validacion cruzada o ajuste de hiperparametros. Si se documenta que el modelo se evalua tanto en hold-out aleatorio como out-of-time, y que cada release se etiqueta con el commit de git del codigo que lo produjo (release `d40b0e0fe3d63f2aaf372483c382cd41de9804ed`). La explicabilidad se resuelve con TreeSHAP exacto, lo que es coherente con un ensamblado de arboles de profundidad moderada.
 
 ## Capacidades
 
-- Regresion tabular sobre variables estructuradas de inmuebles (precio de salida estimado).
-- Manejo nativo de variables categoricas (distrito, sublocalidad, tipo de propiedad, etc.) sin necesidad de one-hot encoding.
-- Deflactacion y reinflacion temporal del target mediante el indice CBSL, lo que permite mantener predicciones calibradas a lo largo del tiempo.
-- Explicabilidad por instancia con valores exactos de TreeSHAP.
-- Banda de error del 80 % publicada en `serving_meta.json` para intervalos de prediccion.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues: es un modelo puramente predictivo sobre datos tabulares.
+- Regresion tabular de precios de vivienda a partir de caracteristicas del inmueble y de la localizacion.
+- Manejo de variables categoricas nativas de CatBoost (sub-localizacion, distrito).
+- Deflactacion y re-inflacion temporal del objetivo mediante el indice LVI del CBSL, lo que permite ajustar predicciones a la coyuntura inflacionaria.
+- Explicabilidad por prediccion mediante TreeSHAP exacto.
+- Banda de error del 80% almacenada en `serving_meta.json`.
+- No soporta generacion de texto, codigo, matematicas, vision, tool calling ni razonamiento multi-paso.
+- No es multilingue: no procesa lenguaje natural como tarea principal.
 
 ## Casos de uso
 
-- Valoracion automatica de inmuebles (AVM) para portales inmobiliarios: dado un anuncio con distrito, sublocalidad, superficie, numero de habitaciones y demas features, el modelo devuelve un precio de salida estimado y una banda de error del 80 %, util para detectar anuncios fuera de mercado.
-- Herramienta de apoyo a tasadores y agentes inmobiliarios: la salida de TreeSHAP permite explicar al cliente por que el modelo estima un precio determinado (contribucion de cada feature), lo que es requisito habitual en procesos de tasacion asistida.
-- Deteccion de anomalias y fraude en anuncios: comparar el precio publicado con la prediccion del modelo y su banda de error permite marcar listings sospechosos (precios muy por debajo o por encima del rango esperado).
-- Analisis de mercado para inversores: agregando predicciones sobre un conjunto de anuncios se pueden construir series de precios implicitas por distrito y sublocalidad, corregidas por el indice CBSL.
-- Priorizacion de leads en portales: ordenar inmuebles por desviacion respecto al precio estimado para dirigir esfuerzos comerciales hacia oportunidades con mayor margen aparente.
-- Investigacion academica sobre mercados inmobiliarios emergentes: el modelo y sus artefactos (lookup de localizaciones, indice por distrito, metadatos de release) sirven como baseline reproducible para estudios sobre Sri Lanka.
-- Integracion en pipelines de scoring batch: al ser un `.cbm` de CatBoost, se puede cargar con la libreria `catboost` en Python y ejecutar en lotes sin GPU, con latencia de milisegundos por instancia.
+- Valoracion rapida de anuncios inmobiliarios: dado un inmueble con distrito, sub-localizacion y atributos, el modelo devuelve un precio estimado con banda de error del 80%, util para portales que quieran marcar anuncios fuera de mercado.
+- Deteccion de sobrevaloracion en publicaciones: comparar el asking price de un anuncio de ikman.lk con la prediccion del modelo y senalar desviaciones superiores al intervalo de confianza.
+- Analisis de mercado por distrito: agregar predicciones sobre un conjunto de inmuebles para estimar niveles de precio de referencia en Colombo, Gampaha y Kalutara.
+- Priorizacion de cartera para agentes inmobiliarios: ordenar listados por diferencia entre precio pedido y precio estimado para focalizar negociacion.
+- Monitorizacion de deriva temporal: al re-inflar con el LVI mas reciente, el modelo puede seguir produciendo estimaciones actualizadas sin reentrenar, lo que permite comparar predicciones entre periodos.
+- Explicabilidad para tasaciones: usar los valores TreeSHAP para justificar ante un cliente que variables (ubicacion, superficie, habitaciones) empujan el precio al alza o a la baja.
+- Filtro de calidad en pipelines de scraping: descartar anuncios con precios anomalos antes de alimentar una base de datos de mercado.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas en la model card:
-
 | Metrica | Valor |
 |---|---|
-| MAPE, hold-out aleatorio (2022-23) | 26.7 % |
-| Median APE, hold-out | 17.7 % |
-| R² (log price), hold-out | 0.837 |
-| MAPE, out-of-time nov 2025 - ene 2026 | 34.2 % |
-| MAPE, out-of-time oct - dic 2026 | 32.3 % |
+| MAPE, hold-out aleatorio (2022-23) | 26,7% |
+| Median APE, hold-out | 17,7% |
+| R² (log price), hold-out | 0,837 |
+| MAPE, out-of-time nov 2025 - ene 2026 | 34,2% |
+| MAPE, out-of-time oct - dic 2026 | 32,3% |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) porque no aplican a un modelo de regresion tabular. Las metricas anteriores son las unicas disponibles en la model card.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: CatBoost es eficiente en CPU y el modelo cabe holgadamente en memoria RAM (el repositorio ocupa 0.0 GB, por lo que el `.cbm` es de tamano reducido; no se declara el tamano exacto del fichero).
-- GPU: no es necesaria para inferencia; CatBoost puede usar GPU para entrenamiento, pero no se documenta el hardware empleado.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en entornos sin GPU.
-- Despliegue: carga directa con `CatBoostRegressor().load_model("model.cbm")` en Python; tambien se puede exportar a otros formatos soportados por CatBoost (ONNX, PMML) si se necesita servir fuera del ecosistema Python.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por la naturaleza del modelo (arboles de decision) se espera latencia de milisegundos por instancia en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,0 GB, por lo que el modelo cabe holgadamente en CPU.
+- GPU recomendadas: no aplica; CatBoost en inferencia sobre datos tabulares funciona en CPU sin necesidad de GPU.
+- Cabe en cualquier equipo consumer: si, en CPU, sin requisitos de GPU.
+- Opciones de despliegue: carga directa con `CatBoostRegressor().load_model("model.cbm")` desde Python; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia cualitativa, la categoria de modelos equivalentes seria la de regresores tabulares de gradient boosting (XGBoost, LightGBM, CatBoost) entrenados sobre datos inmobiliarios locales; sin embargo, no se han publicado comparaciones directas con este modelo concreto.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Hesanka/western-house-price-model | CatBoost tabular | no disponible | no aplica | MAPE 26,7% hold-out; R² 0,837 | no disponible | Hugging Face (0 descargas) |
+| XGBoost / LightGBM (referencia generica) | GBDT tabular | no disponible | no aplica | depende del dataset | Apache 2.0 / MIT (librerias) | Amplia |
+| Modelos de valoracion inmobiliaria comerciales (p. ej. Zillow Zestimate) | Propietarios | no disponible | no aplica | no disponible | propietaria | API comercial |
+
+No se conocen modelos comparables publicados en abierto para el mismo mercado (provincia occidental de Sri Lanka) con los que hacer una comparativa directa. La comparacion con XGBoost o LightGBM es generica: son alternativas tecnicas equivalentes para regresion tabular, pero no existen resultados publicados en el mismo dataset.
 
 ## Limitaciones y advertencias
 
-- Cobertura geografica restringida a la provincia occidental de Sri Lanka (Colombo, Gampaha, Kalutara); no es extrapolable a otras regiones sin reentrenamiento.
-- Dependencia de la calidad y actualizacion de los anuncios de ikman.lk: sesgo de seleccion hacia inmuebles publicados en ese portal.
-- Error out-of-time notablemente superior al de hold-out aleatorio (32-34 % MAPE frente a 26.7 %), lo que indica deriva temporal y sugiere precaucion en produccion a medida que pasa el tiempo desde la ultima release.
-- MAPE del 26.7 % en hold-out implica errores absolutos considerables en inmuebles de alto valor; el modelo no es adecuado para tasaciones formales sin supervision humana.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor.
-- No hay informacion sobre sesgos por sublocalidad, tipo de propiedad ni segmento de precio; la banda del 80 % mitiga parcialmente este riesgo pero no lo elimina.
-- El modelo no procesa texto libre ni imagenes: requiere un pipeline previo de extraccion y normalizacion de features.
-- La fecha de creacion del repositorio (2026-12-05) y las metricas out-of-time de oct-dic 2026 sugieren un contexto temporal que conviene verificar contra la fecha real de publicacion.
-- No se documenta el esquema de features ni el preprocesado, lo que dificulta la reproducibilidad fuera del codigo del autor.
+- Sesgo geografico: el modelo solo cubre Colombo, Gampaha y Kalutara; no es valido para otras provincias de Sri Lanka ni para otros paises.
+- Deriva temporal: el MAPE out-of-time (32-34%) es notablemente peor que el del hold-out (26,7%), lo que indica degradacion con el tiempo y dependencia del indice LVI para re-inflar.
+- Error elevado: un MAPE del 26,7% en hold-out y del 32-34% fuera de tiempo implica predicciones con incertidumbre considerable; la banda del 80% debe mostrarse siempre junto a la estimacion.
+- Dependencia de la fuente: entrenado con anuncios de ikman.lk, por lo que refleja precios pedidos, no precios de transaccion cerrada.
+- Licencia no declarada: no se especifica licencia, por lo que no se puede asumir uso comercial sin consultar al autor.
+- Sin idiomas ni documentacion de sesgos: no hay informacion sobre sesgos por barrio, tipo de vivienda o antiguedad.
+- Riesgo de alucinacion no aplica en el sentido habitual, pero si existe riesgo de extrapolacion fuera del rango de caracteristicas visto en entrenamiento.
+- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- No es un modelo de lenguaje: no debe evaluarse con criterios de LLM ni usarse para tareas de texto, codigo o razonamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hesanka/western-house-price-model
-- Repositorio de CatBoost: https://github.com/catboost/catboost
+- Hugging Face: https://huggingface.co/Hesanka/western-house-price-model
 - Documentacion de CatBoost: https://catboost.ai/docs/
-- Portal de anuncios de origen (ikman.lk): https://ikman.lk
-- Indice de Valoracion de Suelo Residencial del CBSL: https://www.cbsl.gov.lk
-- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.
+- Paper de TreeSHAP (Lundberg et al.): https://arxiv.org/abs/1802.03888
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos del autor.

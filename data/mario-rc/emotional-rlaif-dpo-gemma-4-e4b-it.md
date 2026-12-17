@@ -2,89 +2,100 @@
 
 ## Resumen
 
-`mario-rc/emotional-rlaif-dpo-gemma-4-e4b-it` es un adaptador LoRA/PEFT entrenado sobre el modelo base `google/gemma-4-E4B-it` mediante Optimización Directa de Preferencias (DPO), con el objetivo de alinear las respuestas hacia una mayor inteligencia emocional en diálogos. Lo desarrolla el usuario independiente mario-rc como parte de una línea de investigación sobre RLAIF (Reinforcement Learning from AI Feedback) aplicado a la generación emocional, publicada en el repositorio de GitHub `Mario-RC/gemma-4-emotional-rlaif`.
+`mario-rc/emotional-rlaif-dpo-gemma-4-e4b-it` es un adaptador LoRA/PEFT entrenado sobre el modelo base `google/gemma-4-E4B-it` mediante Optimizacion Directa de Preferencias (DPO), dentro de un pipeline de RLAIF orientado a la alineacion emocional de respuestas conversacionales. Lo desarrolla el usuario de Hugging Face `mario-rc` como parte de un proyecto mas amplio de adaptadores emocionales publicados para distintas familias de modelos (Gemma 2, Gemma 4, Llama 3, Mistral, GLM-4 y Phi-3).
 
-El adaptador no es un modelo completo: es un conjunto de pesos delta que debe cargarse sobre el modelo base mediante la librería PEFT. El entrenamiento se realizó con LLaMA-Factory y combinó una fase de SFT sobre el split `dialogues` del dataset `mario-rc/aif-emotional-generation` con una fase posterior de DPO sobre el split `aif_annotations`, que contiene preferencias anotadas por IA. La plantilla de prompt empleada es `gemma4n_nothink`, es decir, sin modo de razonamiento explícito.
+El adaptador no es un modelo autonomo: requiere cargarse sobre `google/gemma-4-E4B-it` mediante PEFT y se entrena con LLaMA-Factory usando la plantilla de prompt `gemma4n_nothink`. Su proposito es ajustar el estilo y la calidad emocional de las respuestas del modelo base, no mejorar capacidades de razonamiento o codigo. El repositorio ocupa 0,1 GB, lo que confirma que se distribuyen unicamente los pesos del adaptador y no los del modelo base.
 
-Es relevante para quienes investigan alineamiento emocional de asistentes conversacionales en modelos pequeños y medianos, y como ejemplo reproducible de un pipeline RLAIF completo (generación de diálogos, anotación automática de preferencias y DPO) sobre la familia Gemma 4. El repositorio pesa 0,1 GB y acumula 25 descargas, lo que refleja su carácter experimental y de nicho.
+Es relevante porque ejemplifica una metodologia replicable de alineacion emocional con DPO sobre modelos pequenos (familia E4B) y porque publica el dataset y el codigo del pipeline, lo que permite reproducir o adaptar el entrenamiento a otros modelos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA/PEFT sobre transformer decoder-only (modelo base Gemma 4 E4B) |
-| Parametros totales | No disponible (adaptador; el modelo base es de la variante E4B de Gemma 4) |
+| Arquitectura | Transformer (modelo base Gemma 4 E4B); adaptador LoRA/PEFT |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base es de la familia E4B) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización aplica al modelo base) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
+| Tamano del repositorio | 0,1 GB |
+| Metodo de alineacion | DPO (Direct Preference Optimization) |
+| Framework de entrenamiento | LLaMA-Factory |
+| Plantilla de prompt | `gemma4n_nothink` |
+| Dataset | `mario-rc/aif-emotional-generation` |
+| Modelo base | `google/gemma-4-E4B-it` |
+| Descargas / likes | 34 / 0 |
+| Fecha de creacion | 2026-09-16 |
+| Ultima actualizacion | 2026-12-10 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `google/gemma-4-E4B-it`, un modelo de la familia Gemma 4 en su variante E4B. El adaptador en sí es un conjunto de matrices LoRA de bajo rango, entrenado con LLaMA-Factory. El pipeline tiene dos etapas: primero un ajuste supervisado (SFT) sobre el split `dialogues` del dataset `mario-rc/aif-emotional-generation`, y después una alineación por DPO sobre el split `aif_annotations`, que contiene pares de preferencias generados mediante un proceso de feedback de IA (RLAIF). La plantilla de prompt es `gemma4n_nothink`, lo que implica que el adaptador está pensado para inferencia sin modo de razonamiento explícito.
+El adaptador se construye sobre `google/gemma-4-E4B-it`, un modelo de la familia Gemma 4 en su variante E4B. El adaptador en si es un LoRA/PEFT de bajo rango, entrenado con LLaMA-Factory. La alineacion se realiza en dos fases dentro de un pipeline RLAIF: una fase de ajuste supervisado (SFT) sobre el subconjunto `dialogues` del dataset `mario-rc/aif-emotional-generation`, y una fase posterior de DPO sobre el subconjunto `aif_annotations`, que contiene pares de preferencia.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset, los hiperparámetros de DPO (beta, learning rate, épocas) ni el rango y alpha de las matrices LoRA. Tampoco se documenta si se aplicó regularización KL, enmascaramiento de pérdida o técnicas adicionales de estabilización. La innovación principal es metodológica: un ciclo RLAIF completo y reproducible sobre la familia Gemma 4, con adaptadores publicados para múltiples modelos base (Gemma 2, Gemma 4, GLM-4, Llama 3, Mistral, Phi-3).
+La innovacion principal no esta en la arquitectura del adaptador, sino en el procedimiento: se generan anotaciones de preferencia de forma automatizada (RLAIF) y se usan para alinear el modelo hacia respuestas emocionalmente adecuadas mediante DPO, evitando la necesidad de anotacion humana a gran escala. El prompt template `gemma4n_nothink` indica que el entrenamiento se realiza con el modo de razonamiento desactivado del modelo base (etiquetas think deshabilitadas). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni hiperparametros del LoRA (rango, alpha, modulos objetivo).
 
 ## Capacidades
 
-- Generación de texto conversacional con alineamiento emocional: el adaptador modula el tono y la respuesta afectiva del modelo base en diálogos multi-turno.
-- Diálogo empático: entrenado explícitamente sobre un dataset de generación emocional y preferencias anotadas por IA.
-- Herencia de las capacidades del modelo base Gemma 4 E4B: razonamiento, código y matemáticas, en la medida en que el modelo base las soporte (no verificado en esta ficha).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada para el adaptador; depende del modelo base.
-- Soporte de agentes y razonamiento multi-paso: no disponible; la plantilla `gemma4n_nothink` desactiva el modo de razonamiento explícito.
-- Capacidades multilingües: limitadas al inglés según la model card, aunque el modelo base podría tener cobertura adicional no declarada.
-- Capacidad especial: alineamiento por preferencias (DPO) sobre feedback de IA, orientado a inteligencia emocional.
+- Generacion de texto conversacional en ingles con alineacion emocional.
+- Respuestas orientadas a empatia y adecuacion emocional gracias al entrenamiento DPO sobre preferencias anotadas.
+- Hereda las capacidades del modelo base `google/gemma-4-E4B-it` (razonamiento, codigo, matematicas, multilingue), aunque el adaptador solo modula el estilo emocional.
+- Modo de razonamiento desactivado por defecto segun la plantilla `gemma4n_nothink`.
+- No se documenta soporte explicito de tool calling, function calling, agentes o vision en la informacion disponible.
+- Soporte multilingue: no disponible; la model card declara unicamente ingles.
 
 ## Casos de uso
 
-- Investigación en alineamiento emocional: el adaptador sirve como punto de partida reproducible para estudiar cómo DPO sobre preferencias generadas por IA modifica el tono afectivo de un modelo base, comparándolo con las variantes PPO del mismo autor.
-- Prototipado de asistentes conversacionales empáticos: se puede cargar sobre Gemma 4 E4B para experimentar con respuestas más cálidas en dominios de apoyo emocional, siempre en fase de investigación y con revisión humana.
-- Evaluación comparativa de métodos de alineamiento: al existir adaptadores PPO y DPO para el mismo modelo base y dataset, permite comparar ambos enfoques en igualdad de condiciones.
-- Generación de diálogos sintéticos: el adaptador puede producir conversaciones con carga emocional para aumentar datasets de entrenamiento o evaluación de otros sistemas.
-- Docencia y divulgación: ejemplo práctico de pipeline RLAIF completo (SFT + DPO + LLaMA-Factory) para cursos de ajuste fino y alineamiento.
-- Base para ajuste adicional: al ser un adaptador LoRA, se puede combinar o continuar entrenando con datos propios sin tocar los pesos del modelo base, reduciendo coste computacional.
+- Investigacion en alineacion emocional: el adaptador sirve como punto de partida reproducible para experimentar con DPO y RLAIF sobre modelos pequenos, comparando con los adaptadores PPO y DPO publicados para otros modelos base.
+- Evaluacion comparativa de metodos de alineacion: al existir versiones PPO y DPO para el mismo modelo base (Gemma 4 E4B), permite medir el efecto diferencial de cada algoritmo sobre la calidad emocional de las respuestas.
+- Chatbots de acompanamiento o soporte emocional en ingles: el modelo puede gestionar conversaciones multi-turno con un tono mas empatico que el modelo base, aunque la longitud de contexto no esta documentada y debe verificarse en el modelo base.
+- Generacion de respuestas en entornos de simulacion de dialogo: util para generar corpus sinteticos de conversaciones emocionalmente etiquetadas que alimenten otros entrenamientos.
+- Prototipado de asistentes conversacionales en ingles con requisitos de sensibilidad emocional, desplegando el adaptador sobre el modelo base en entornos de investigacion.
+- Analisis de sesgos y robustez emocional: permite estudiar como el DPO sobre preferencias anotadas automaticamente afecta a la diversidad y correccion de las respuestas.
+- Fine-tuning incremental: al ser un adaptador LoRA, se puede combinar o continuar entrenando con nuevos datos de preferencia sin tocar los pesos del modelo base.
 
 ## Benchmarks y rendimiento
 
-El model-index de la model card declara la entrada `dpo-gemma-4-e4b-it` con una lista de resultados vacía. No se han publicado resultados de benchmarks en la información disponible.
+La model card declara un `model-index` con nombre `dpo-gemma-4-e4b-it` pero con la lista de resultados vacia (`results: []`). No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base Gemma 4 E4B y de su cuantización. El adaptador en sí ocupa 0,1 GB en safetensors.
-- GPU recomendadas: no disponible. Para el modelo base habría que consultar la documentación oficial de Gemma 4 E4B.
-- Compatibilidad con GPU de consumo: no verificada en la información disponible; el adaptador es ligero, pero el modelo base determina el requisito real.
-- Opciones de despliegue: carga mediante PEFT sobre el modelo base; el ecosistema LLaMA-Factory (usado en el entrenamiento) permite exportar y servir el modelo fusionado. No se documentan configuraciones para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base `google/gemma-4-E4B-it` y de la cuantizacion empleada. El adaptador LoRA anade un coste marginal minimo (0,1 GB en disco).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: no disponible; debe evaluarse segun el modelo base y la cuantizacion.
+- Opciones de despliegue: carga mediante PEFT sobre el modelo base; el ecosistema de LLaMA-Factory sugiere compatibilidad con los flujos de exportacion habituales (fusion del adaptador y conversion a GGUF), aunque no se documenta explicitamente en la model card.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tamaño | Método de alineamiento | Licencia | Disponibilidad |
+| Modelo | Base | Tamano | Metodo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| emotional-rlaif-dpo-gemma-4-e4b-it | Gemma 4 E4B | E4B | DPO | Apache 2.0 | Hugging Face |
-| emotional-rlaif-ppo-gemma-4-e4b-it | Gemma 4 E4B | E4B | PPO | Apache 2.0 | Hugging Face |
-| emotional-rlaif-dpo-gemma-4-e2b-it | Gemma 4 E2B | E2B | DPO | Apache 2.0 | Hugging Face |
-| emotional-rlaif-dpo-gemma-2-9b-it | Gemma 2 9B | 9B | DPO | Apache 2.0 | Hugging Face |
+| `emotional-rlaif-dpo-gemma-4-e4b-it` (este) | `google/gemma-4-E4B-it` | E4B | DPO | Apache 2.0 | Hugging Face |
+| `emotional-rlaif-ppo-gemma-4-e4b-it` | `google/gemma-4-E4B-it` | E4B | PPO | Apache 2.0 | Hugging Face |
+| `emotional-rlaif-dpo-gemma-4-e2b-it` | `google/gemma-4-E2B-it` | E2B | DPO | Apache 2.0 | Hugging Face |
+| `emotional-rlaif-dpo-gemma-2-9b-it` | `google/gemma-2-9b-it` | 9B | DPO | Apache 2.0 | Hugging Face |
 
-La comparación más directa es con la variante PPO del mismo modelo base y dataset, que permite aislar el efecto del algoritmo de alineamiento. La variante E2B ofrece un compromiso menor en coste computacional, y la de Gemma 2 9B corresponde a una generación anterior de la familia con mayor número de parámetros. No se dispone de métricas comparativas publicadas para establecer diferencias de rendimiento.
+La comparativa se limita a los adaptadores del mismo autor, ya que no se dispone de datos de rendimiento de terceros ni de benchmarks publicados. La diferencia principal entre ellos es el modelo base, el tamano y el algoritmo de alineacion (DPO frente a PPO).
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autónomo: requiere cargar `google/gemma-4-E4B-it` y la librería PEFT; no funciona de forma aislada.
-- Idioma: la model card declara únicamente inglés; el uso en castellano no está validado y puede degradar la calidad.
-- Sin benchmarks: no hay evidencia cuantitativa publicada del efecto del alineamiento emocional ni de posibles regresiones en capacidades generales.
-- Riesgo de alucinación: inherente al modelo base y no mitigado específicamente por el adaptador.
-- Sesgos: el dataset de preferencias se genera con feedback de IA, lo que puede introducir sesgos del anotador automático y amplificar estilos de respuesta homogéneos o excesivamente complacientes.
-- Uso previsto limitado a investigación y experimentación según el autor; no se recomienda su despliegue en producción sin evaluación adicional.
-- Advertencia ética: un modelo alineado para respuestas emocionales puede emplearse en contextos de apoyo psicológico; no sustituye a profesionales y requiere supervisión humana.
-- Licencia Apache 2.0 para el adaptador, pero el uso del modelo base Gemma 4 está sujeto a los términos de Google, que deben revisarse por separado.
+- Solo soporta ingles segun la model card; no hay evidencia de calidad en castellano.
+- No es un modelo autonomo: requiere el modelo base `google/gemma-4-E4B-it` y la libreria PEFT para funcionar.
+- No se han publicado benchmarks ni evaluaciones cuantitativas; el rendimiento emocional no esta verificado de forma objetiva.
+- El entrenamiento con preferencias generadas automaticamente (RLAIF) puede introducir sesgos del anotador automatico y degradar la diversidad de respuestas.
+- Riesgo de alucinacion heredado del modelo base; el adaptador no mitiga este problema.
+- La licencia Apache 2.0 se declara para el adaptador, pero el uso comercial debe verificar tambien los terminos del modelo base `google/gemma-4-E4B-it`.
+- El modelo tiene muy poca adopcion (34 descargas, 0 likes) y no ha sido validado por la comunidad.
+- La plantilla `gemma4n_nothink` desactiva el modo de razonamiento; no debe esperarse capacidad de razonamiento extendido.
+- No se documenta la longitud de contexto efectiva tras el ajuste ni el impacto del adaptador en tareas fuera del dominio emocional.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/mario-rc/emotional-rlaif-dpo-gemma-4-e4b-it
+- Repositorio Hugging Face: https://huggingface.co/mario-rc/emotional-rlaif-dpo-gemma-4-e4b-it
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Dataset: https://huggingface.co/datasets/mario-rc/aif-emotional-generation
-- Repositorio del proyecto: https://github.com/Mario-RC/gemma-4-emotional-rlaif
-- Variante PPO del mismo modelo base: https://huggingface.co/mario-rc/emotional-rlaif-ppo-gemma-4-e4b-it
-- Variante DPO sobre Gemma 4 E2B: https://huggingface.co/mario-rc/emotional-rlaif-dpo-gemma-4-e2b-it
+- Repositorio del proyecto en GitHub: https://github.com/Mario-RC/gemma-4-emotional-rlaif
+- Adaptador PPO equivalente: https://huggingface.co/mario-rc/emotional-rlaif-ppo-gemma-4-e4b-it
+- Adaptador DPO para Gemma 4 E2B: https://huggingface.co/mario-rc/emotional-rlaif-dpo-gemma-4-e2b-it
+- Adaptador DPO para Gemma 2 9B: https://huggingface.co/mario-rc/emotional-rlaif-dpo-gemma-2-9b-it

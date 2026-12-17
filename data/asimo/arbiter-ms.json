@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "Asimo/ARBITER-MS",
+  "slug": "asimo-arbiter-ms",
+  "author": "Asimo",
+  "url": "https://huggingface.co/Asimo/ARBITER-MS",
+  "created_at": "2026-12-17T12:32:45.000Z",
+  "updated_at": "2026-12-17T14:31:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "arbiter_ms",
+    "mass-spectrometry",
+    "msms",
+    "chemistry",
+    "graph-neural-network",
+    "metabolomics",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 170659556,
+  "storage_human": "171 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ASIMO — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/ASIMO",
+      "snippet": "Le corps d'ASIMO est constitué d'un alliage de magnésium recouvert par une résine en plastique. L'ordinateur lui permettant de …Read more"
+    },
+    {
+      "title": "ASIMO - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/ASIMO",
+      "snippet": "ASIMO (Advanced Step in Innovative Mobility) [1] is a humanoid robot created by Honda. After developing experimental walking …Read more"
+    },
+    {
+      "title": "ASIMO : fiche technique et usages | RoboActu",
+      "url": "https://www.roboactu.fr/robodex/asimo/",
+      "snippet": "Nov 8, 2026 · ASIMO de Honda : histoire, caractéristiques de la version 2011, autonomie et rôle dans la recherche humanoïde. Un …Read more"
+    },
+    {
+      "title": "Asimo de Honda : le robot humanoïde qui a marqué l'histoire",
+      "url": "https://astronoo.com/fr/articles/asimo.html",
+      "snippet": "Aug 25, 2026 · Découvrez Asimo, le robot humanoïde de Honda, pionnier de la locomotion bipède et de l'interaction homme …Read more"
+    }
+  ]
+}

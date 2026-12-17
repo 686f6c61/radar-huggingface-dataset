@@ -2,103 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Radiance-W6NL64-I8-GPTQ-DFlash2 es un contenedor cuantizado del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen de Alibaba. Este artefacto concreto lo publica el usuario zjardyn y empaqueta el modelo base en el formato propietario Radiance (`.rad`), un unico fichero de 46,8 GiB que integra tanto el tronco del modelo como la torre de vision, ademas de un drafter de difusion por bloques para decodificacion especulativa.
+Qwen4-35B-A3B-Radiance-W6NL64-I8-GPTQ-DFlash2 es una redistribución cuantizada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario zjardyn, empaquetada como un único contenedor `.rad` para el motor de inferencia radiance, orientado a GPUs AMD RDNA4 (gfx1201) con ROCm. El modelo base es un transformer híbrido MoE de 35B parámetros totales y 3B activos, con 40 capas de texto (30 GatedDeltaNet y 10 de atención completa), 256 expertos enrutados con top-8 más un experto compartido, torre de visión y un contexto nativo de 1.048.576 tokens (servido a 262.144).
 
-El modelo resuelve el problema de servir un MoE de 35.000 millones de parametros con calidad cercana al BF16 en hardware de inferencia limitado. La cuantizacion W6NL64-I8-GPTQ reduce el peso de los expertos manteniendo la torre de vision en bf16 sin cuantizar, y la incorporacion del drafter DFlash2 permite acelerar la generacion en tareas de salida estructurada o greedy sin degradar la fidelidad del tronco.
-
-Es relevante ahora porque demuestra un flujo de cuantizacion y despliegue especifico del ecosistema Radiance, con metricas de fidelidad medidas frente a la referencia BF16 (KL medio de 0,0205, top-1 del 94,5 %) y cifras de rendimiento en decodificacion (hasta 572 tok/s con dos tarjetas y 8 streams). No obstante, su utilidad practica queda condicionada al uso del runtime Radiance, ya que el formato `.rad` no es portable a vLLM, llama.cpp ni Ollama.
+La particularidad de esta build es la combinación de cuantización mixta (expertos en w6nl con GPTQ, tronco de atención en int8 rotado, hiperconexiones en E4M3, torre de visión en bf16 sin cuantizar) con un drafter de difusión por bloques RadixArk DFlash2 que añade decodificación especulativa. El resultado es un checkpoint de 46,8 GiB que cabe en dos GPUs de 32 GiB con ~441 tok/s en decodificación single-stream, o en una sola GPU de 32 GiB con contexto reducido a 32K y ~253 tok/s. Es relevante porque demuestra una ruta de despliegue de un MoE grande en hardware AMD consumer/prosumer con pérdida de fidelidad muy baja (KL media de 0,0205 frente a la referencia BF16).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura `qwen4_moe` / `qwen4exp`), con capas de atencion QSA (gqa8, head_dim 256, pagina de 4 tokens) |
-| Parametros totales | 35B (segun nombre del modelo base; no disponible el desglose exacto) |
-| Parametros activos | A3B, aproximadamente 3B activos (segun nombre del modelo base) |
-| Longitud de contexto | 65.536 tokens (segun `max-model-len` de la configuracion de servicio) |
-| Tipos de cuantizacion | W6NL64-I8-GPTQ (pesos de expertos y tronco); torre de vision en bf16; drafter en int8 rotado |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-license (licencia `other` en Hugging Face) |
-| Formato de pesos | Contenedor Radiance `.rad` (46,8 GiB, un unico fichero) |
+| Arquitectura | Transformer híbrido: 40 capas (30 GatedDeltaNet + 10 full attention cada 4ª), MoE con 256 expertos enrutados top-8 más experto compartido, QSA indexer, hyper-connections (hc_count 4), torre de visión, PLE 3-gram drafter |
+| Parametros totales | 35B (según nombre del modelo base; no se detalla desglose en la información disponible) |
+| Parametros activos | 3B (según nombre del modelo base) |
+| Longitud de contexto | 1.048.576 nativo; servido a 262.144 con TP=2 y a 32.768 con TP=1 |
+| Tipos de cuantizacion | Expertos: w6nl 6-bit con GPTQ (group=64, escala E4M3 + scale2 f32, transformada fwht128); tronco de atención y experto compartido: int8 rotado (group=128); cabeza de salida: int8 sin rotar; hiperconexiones y MTP: E4M3; tabla PLE n-gram: E4M3 con escala fija; torre de visión: bf16 sin cuantizar; drafter: int8 RTN rotado |
+| Idiomas soportados | No disponible (la model card no enumera idiomas; el modelo base Qwen4 presumiblemente multilingüe, pero no se confirma) |
+| Licencia | qwen-license (etiquetada como "other" en la metadata de Hugging Face) |
+| Formato de pesos | Contenedor `.rad` propietario del motor radiance (46,8 GiB, 50.253.201.408 bytes); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, identificado en el nombre como A3B. La arquitectura interna se denomina `qwen4_moe` y el plugin de servicio `qwen4exp_fp8`, descrito como la arquitectura de Qwen3.8-Flash-Next. Las capas de atencion QSA requieren kernels especificos (gqa8, head_dim 256, pagina de 4 tokens) que aporta la libreria `libr4d`.
+El modelo base Qwen4-35B-A3B combina atención completa con capas GatedDeltaNet (una variante de atención lineal/SSM), organizadas de forma que cada cuarta capa es de atención completa. El MoE usa 256 expertos enrutados con selección top-8 y un experto compartido siempre activo, lo que da una relación de activación de 3B sobre 35B parámetros totales. Incluye 16 cabezas de query y 2 de KV con head_dim 256, un indexer QSA de 4 cabezas × 128 con presupuesto de 2048, hyper-connections con hc_count 4, un drafter PLE de 3-gramas con 8 cabezas por token y una torre de visión.
 
-El contenedor se genero con `radiance 2.4.1` y la herramienta `rad-convert` a partir de `Qwen/Qwen4-35B-A3B` en bf16. Los pesos del tronco y de los expertos se copian byte a byte desde la build GPTQ W6, de modo que la fidelidad respecto a la referencia no cambia. Sobre esa base se fusiona un drafter de difusion por bloques (DFlash2, de RadixArk/Qwen4-35B-A3B-Dflash2) mediante `--draft-model` y `--reuse`: es un drafter sin datos, con lineales int8 rotados de 0,4 GiB y profundidad 7. El contenedor no incluye cabecera de draft propia; la generacion especulativa la ejecuta DFlash2. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+Esta build concreta no entrena el modelo: redistribuye los pesos del build W6NL64-I8-GPTQ byte a byte idénticos y añade encima el drafter RadixArk DFlash2, que reemplaza la cabeza MTP. El drafter son seis capas densas de 2048 de ancho que leen ocho taps del tronco y proponen un bloque de 7 tokens en una pasada (block_size 8), cuantizado en int8 RTN rotado, sin datos de calibración y con ~0,4 GiB. La decodificación especulativa resultante alcanza ~4,3 tokens por paso con una tasa de aceptación de 0,46. No se han publicado detalles sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el contenedor expone `/v1/chat/completions` con soporte de `reasoning_effort`, lo que permite ajustar el esfuerzo de razonamiento en la peticion.
-- Vision: la torre de vision esta incluida en bf16 (333 tensores sin cuantizar), por lo que el modelo conserva capacidades multimodales de entrada de imagen.
-- Tool calling: la configuracion de servicio menciona soporte de herramientas (tools) en el endpoint de chat.
-- Decodificacion especulativa: el drafter DFlash2 acelera la generacion, con mayor beneficio en salidas greedy o estructuradas (acepta 4-5 tokens de bloques de 8 en tareas tipo GSM8K).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles de forma explicita; el soporte de tools y `reasoning_effort` sugiere uso en pipelines agenticos, pero no se documenta.
+- Generación de texto y razonamiento con modo de esfuerzo configurable mediante `reasoning_effort` en la plantilla de chat.
+- Generación de código y matemáticas (el modelo base Qwen4 está orientado a tareas de razonamiento y programación, aunque no se detallan benchmarks).
+- Soporte de tool calling y function calling a través de la plantilla de chat de Qwen con herramientas.
+- Capacidades de visión gracias a la torre de visión incluida en el contenedor (333 tensores en bf16).
+- Capacidades multilingües presumibles por herencia del modelo base, aunque no se enumeran idiomas en la información disponible.
+- Decodificación especulativa por bloques mediante el drafter DFlash2, con hasta 7 tokens propuestos por paso.
+- Contexto largo nativo de 1M tokens (servido a 262K en configuración TP=2).
+- Razonamiento multi-paso y uso en agentes (soportado por el contexto largo y el tool calling).
 
 ## Casos de uso
 
-- Servicio de chat con razonamiento ajustable: el endpoint `/v1/chat/completions` admite `reasoning_effort`, lo que permite desplegar un asistente que module el coste de razonamiento segun la consulta, con contexto de hasta 65.536 tokens.
-- Analisis de documentos con imagenes: al conservar la torre de vision en bf16, el contenedor puede procesar entradas multimodales (capturas, diagramas, documentos escaneados) sin la perdida de calidad que supondria cuantizar la torre.
-- Generacion de codigo y salidas estructuradas: el drafter DFlash2 rinde mejor en decodificacion greedy o estructurada, por lo que es adecuado para generar JSON, SQL o codigo con esquemas fijos, donde la aceptacion de tokens del drafter es mayor.
-- Procesamiento por lotes de textos largos: con 65.536 tokens de contexto y un prefill medido de 28.382 tok/s en dos tarjetas, encaja en tareas de resumen o extraccion sobre documentos extensos en modo batch.
-- Despliegue en infraestructura de dos GPU: la configuracion `tp: 2` con `tp-wire: wht6` y cache KV en int8 permite servir el modelo en un nodo de dos aceleradores con throughput de 572 tok/s a 8 streams.
-- Evaluacion y benchmarking interno: las metricas de fidelidad (KL, top-1, PPL) frente a la referencia BF16 permiten usar el contenedor como sustituto del modelo completo en pruebas de regresion de calidad sin cargar los pesos en bf16.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens en configuración TP=2, lo que permite arrastrar historiales largos y documentación de producto sin truncar.
+- Generación de código en producción: soporta tool calling y plantilla de chat con herramientas, por lo que puede integrarse en pipelines de CI/CD para revisión de código, generación de tests o corrección automática de errores.
+- Análisis de documentos largos con visión: la torre de visión en bf16 permite procesar capturas, diagramas o documentos escaneados junto con texto, útil para extracción de información de informes extensos.
+- Asistentes de investigación con razonamiento multi-paso: el modo `reasoning_effort` y el contexto de 262K permiten encadenar búsquedas, síntesis y verificación sobre corpus grandes.
+- Despliegue en hardware AMD RDNA4: es una de las pocas rutas documentadas para servir un MoE de 35B en GPUs Radeon AI PRO R9700 con ROCm, con 441 tok/s single-stream en TP=2.
+- Servicio batch de alta concurrencia: con 4-way batch decode a 897 tok/s (224 tok/s por stream) en TP=2, es adecuado para servir múltiples usuarios simultáneos en un nodo de dos GPUs.
+- Evaluación de cuantización y motores de inferencia: el contenedor incluye métricas de KL frente a BF16 y datos de throughput, útil para investigadores que comparan esquemas de cuantización en MoE.
 
 ## Benchmarks y rendimiento
 
-Fidelidad medida frente a la referencia BF16 (721.329 posiciones puntuadas sobre el split publico completo, 462 documentos, diez categorias de texto):
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí publica métricas de fidelidad de cuantización y de throughput:
 
 | Metrica | Valor |
 |---|---|
-| KL media | 0,0205 |
+| KL media vs BF16 (721.329 posiciones, 462 documentos) | 0,0205 |
 | KL mediana | 0,0054 |
-| KL p99 | 0,236 |
-| Top-1 | 94,5 % |
-| PPL candidato / referencia | 5,770 / 5,768 = 1,000 |
-
-Rendimiento de decodificacion (prompt de 2.048 tokens, generacion de 512 tokens de prosa, temperatura 0,7, DFlash2 profundidad 7):
-
-| Configuracion | 1 stream | 4 streams | 8 streams | Prefill (tok/s) |
-|---|---|---|---|---|
-| Dos tarjetas (tp: 2) | 235 tok/s | 492 tok/s | 572 tok/s | 28.382 |
-| Una tarjeta (tp: 1) | 154 tok/s | 308 tok/s | 374 tok/s | 20.295 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| KL P99 | 0,236 |
+| Acuerdo top-1 | 94,5% |
+| PPL candidato / referencia | 5,770 / 5,768 (1,000x) |
+| Decode single-stream, 2× R9700, TP=2, 262K | 441 tok/s |
+| Decode 4-way batch, 2× R9700, TP=2 | 897 tok/s (224/stream) |
+| Prefill ~2,8K, 2× R9700, TP=2 | 12.400 tok/s |
+| Decode single-stream, 1× R9700, TP=1, 32K | 253 tok/s |
+| Decode 4-way batch, 1× R9700, TP=1 | 549 tok/s (151/stream) |
+| Prefill ~2,8K, 1× R9700, TP=1 | 9.430 tok/s |
+| Ganancia del drafter vs build sin drafter (TP=2, single-stream) | +49% (441 vs 297) |
+| Ganancia del drafter (TP=1, single-stream) | +45% (253 vs 174) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el contenedor ocupa 46,8 GiB en disco; en inferencia necesita al menos esa huella mas cache KV en int8 y margen de activaciones. Con `tp: 2` se reparte entre dos aceleradores.
-- GPU recomendadas: dos aceleradores con al menos 24-48 GiB cada uno para la configuracion `tp: 2`; una sola tarjeta de gran capacidad (por ejemplo, A100 80 GB o H100) para `tp: 1`.
-- Cabe en GPU de consumo: no disponible con certeza; 46,8 GiB de pesos exceden los 24 GiB de una RTX 4090, por lo que no cabe en una unica GPU de consumo.
-- Opciones de despliegue: exclusivamente el runtime `radiance --config` con el plugin `qwen4exp_fp8` y la libreria `libr4d`; no es compatible con vLLM, llama.cpp, Ollama ni TGI por el formato `.rad`.
-- Latencia y throughput: decodificacion de 235 tok/s (1 stream, tp: 2) y 572 tok/s (8 streams, tp: 2); prefill de 28.382 tok/s en tp: 2 y 20.295 tok/s en tp: 1.
+- VRAM estimada: 26,1 GiB por tarjeta en configuración TP=2 con 262K de contexto; 28,2 GiB en una sola tarjeta con 32K de contexto (placement `expert_tiered`).
+- RAM de host: 19,1 GiB adicionales para la tabla PLE n-gram (colocada en RAM con `ngram-placement: ram`).
+- GPU recomendadas: AMD Radeon AI PRO R9700 (gfx1201, 32 GiB) en configuraciones de 1 o 2 unidades. No hay datos de funcionamiento en NVIDIA ni en GPUs consumer de menos VRAM.
+- Cabe en consumer GPU: no en GPUs de 24 GiB o menos según los datos disponibles; requiere al menos una GPU de 32 GiB para el modo TP=1 con contexto reducido.
+- Opciones de despliegue: exclusivamente el motor radiance (versión 2.6.0 con kernels `libr4d`) mediante su plugin `qwen4exp`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; el prefill del drafter cuesta ~1,2K tok/s menos (12,4K vs 13,6K en TP=2).
+- Pool KV: en TP=2 se reservan 11,9 GiB por tarjeta para 8 secuencias × 262K en el peor caso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Radiance-W6NL64-I8-GPTQ-DFlash2 | 35B totales / ~3B activos | 65.536 | Radiance `.rad` | qwen-license | Hugging Face (0 descargas) |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | bf16 (safetensors presumiblemente) | qwen-license | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 (drafter) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen4-35B-A3B (base, BF16) | 35B totales / 3B activos | 1.048.576 | BF16, safetensors | qwen-license | Hugging Face |
+| Qwen4-35B-A3B-Radiance-W6NL64-I8-GPTQ (sin drafter) | 35B / 3B | 1.048.576 | w6nl + int8, `.rad` | qwen-license | Hugging Face (zjardyn) |
+| Esta build (con DFlash2) | 35B / 3B | 1.048.576 (servido a 262K) | w6nl + int8 + drafter int8, `.rad` | qwen-license | Hugging Face (zjardyn) |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparacion se limita a parametros, formato y licencia.
+No se dispone de datos de benchmarks estándar para comparar con alternativas de otros fabricantes; la comparación se limita a variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime Radiance: el formato `.rad` y el plugin `qwen4exp_fp8` no son estandar, lo que impide migrar el modelo a otros motores de inferencia sin reconvertirlo.
-- Licencia qwen-license: es necesario revisar sus terminos antes de cualquier uso comercial; la model card la marca como `other`, no como licencia permisiva.
-- Idiomas soportados no documentados: no se puede garantizar el rendimiento multilingue sin evaluacion propia.
-- Riesgo de alucinacion: inherente al modelo base; no se documentan mitigaciones especificas en el contenedor.
-- Sesgos: no disponibles en la informacion proporcionada.
-- Beneficio del drafter limitado a ciertos modos: en prosa con muestreo intenso la ganancia es modesta; el mayor rendimiento se obtiene en salidas greedy o estructuradas.
-- Metricas de fidelidad comparables solo dentro de la familia de contenedores Radiance, segun advierte el propio autor.
-- Repositorio sin descargas ni likes y creado en diciembre de 2026: sin validacion de la comunidad, conviene verificar la integridad del contenedor antes de usarlo en produccion.
-- Configuracion de servicio limitada a `max-num-seqs: 4`, lo que restringe la concurrencia maxima por defecto.
+- El contenedor `.rad` solo es compatible con el motor radiance y el plugin `qwen4exp`; no se puede cargar en vLLM, llama.cpp, Ollama ni TGI.
+- Requiere hardware AMD RDNA4 (gfx1201) con ROCm; no hay soporte documentado para NVIDIA.
+- La licencia qwen-license impone restricciones que deben revisarse antes de uso comercial; la metadata la etiqueta como "other".
+- La cuantización a 6 bits en expertos y 8 bits en el tronco introduce pérdida de fidelidad: KL P99 de 0,236 y menor cobertura en scripts no latinos, donde la calibración es escasa.
+- El contexto servido se reduce a 262.144 tokens en TP=2 y a 32.768 en TP=1, muy por debajo del nativo de 1M.
+- El drafter añade coste en prefill (~1,2K tok/s menos en TP=2) y su tasa de aceptación es de 0,46, por lo que la ganancia en decodificación no es lineal.
+- La tabla PLE de 19,07 GiB debe residir en RAM de host, lo que exige al menos 19,1 GiB de memoria del sistema además de la VRAM.
+- No se enumeran idiomas soportados ni sesgos conocidos en la información disponible.
+- Riesgo de alucinación no cuantificado en la model card; al ser un modelo de 35B con 3B activos, la capacidad de razonamiento profundo puede ser inferior a la de modelos densos del mismo tamaño total.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una build reciente y poco validada por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zjardyn/Qwen4-35B-A3B-Radiance-W6NL64-I8-GPTQ-DFlash2
+- Hugging Face: https://huggingface.co/zjardyn/Qwen4-35B-A3B-Radiance-W6NL64-I8-GPTQ-DFlash2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Paper, blog, repositorio o demo del runtime Radiance: no disponible en la informacion proporcionada.
+- Build sin drafter: https://huggingface.co/zjardyn/Qwen4-35B-A3B-Radiance-W6NL64-I8-GPTQ
+- Drafter RadixArk DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor radiance: https://codeberg.org/StillDeadcode/radiance

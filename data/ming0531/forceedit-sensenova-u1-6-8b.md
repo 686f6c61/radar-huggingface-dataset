@@ -2,53 +2,53 @@
 
 ## Resumen
 
-ForceEdit es un adaptador LoRA de rango 16 (194 MB) diseñado para el modelo base SenseNova-U1.6-8B-MoT, un editor de imágenes unificado de tipo Mixture-of-Transformers (MoT) que opera sin VAE (VAE-free). Lo desarrolla el equipo liderado por Chia-Ming Lee y publicado en arXiv (2612.16323) bajo el título "ForceEdit: Scaling Multi-Turn Image Editing to 1,000 Turns". El adaptador implementa la técnica Debiased Self-Forcing (DSF) para resolver el problema del deterioro acumulativo en edición multi-turno: cuando se reinyectan píxeles reales en cada iteración, los modelos VAE-free sufren deriva de color y colapso visual progresivo.
+ForceEdit para SenseNova-U1.6-8B-MoT es un adaptador LoRA de rango 16 (194 MB) que se aplica sobre el modelo base `sensenova/SenseNova-U1.6-8B-MoT`, un editor de imagen unificado con arquitectura Mixture-of-Transformers (MoT) y sin VAE (pixel-patch). Lo desarrolla ming0531 y se distribuye bajo licencia Apache 2.0 con pesos en safetensors para la librería `diffusers`.
 
-El modelo aborda un problema concreto de producción: la edición iterativa de imágenes a lo largo de cientos de turnos manteniendo coherencia visual. Según la model card, ForceEdit reduce el LPIPS en la prueba LME-15 en un 93% (de 0,1118 a 0,0079) y eleva el PSNR en +17,7 dB (de 21,92 a 39,62 dB) frente al modelo sin adaptar, manteniendo un CLIP-I de 0,9618 y una calidad VLM de 5,00/5,00 tras 200 turnos.
+El adaptador implementa Debiased Self-Forcing (DSF), una técnica orientada a eliminar la deriva de color acumulada y el colapso visual que aparecen al re-codificar en espacio de píxeles en ediciones multi-turno. Según la model card, reduce el LPIPS de LME-15 un 93 % (0,1118 → 0,0079), aumenta el PSNR en +17,7 dB (21,92 → 39,62 dB) y mantiene CLIP-I de 0,9618 tras 200 turnos, con 681 ms por turno y 33,5 GiB de VRAM.
 
-Es relevante porque demuestra que es posible escalar la edición multi-turno a 1.000 iteraciones con latencia estable (681 ms/turno) y un consumo de VRAM de 33,5 GiB, un régimen que hasta ahora degradaba irreversiblemente la imagen. El adaptador se distribuye con licencia Apache 2.0 y se apila sobre el LoRA oficial de 8 pasos del modelo base.
+Es relevante porque aborda un problema práctico de los editores de imagen sin VAE: la degradación acumulativa en cadenas largas de edición, donde los métodos estándar (Emu Edit, VAE-LFA, FreqEdit) pierden calidad de forma progresiva.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16) sobre base Mixture-of-Transformers (MoT) VAE-free con rectified flow |
-| Parámetros totales | No disponible (el adaptador pesa 194 MB; el modelo base es de 8B) |
+| Arquitectura | Mixture-of-Transformers (MoT) sin VAE, con rectified flow y adaptador LoRA de rango 16 |
+| Parámetros totales | 8B en el modelo base (SenseNova-U1.6-8B-MoT); el adaptador LoRA ocupa 194 MB |
 | Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantización | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`pytorch_lora_weights.safetensors` + `lora_meta.json`) |
+| Formato de pesos | Safetensors (`pytorch_lora_weights.safetensors` + `lora_meta.json`) |
 
 ## Arquitectura y entrenamiento
 
-ForceEdit es un adaptador LoRA de rango 16 que se inyecta sobre SenseNova-U1.6-8B-MoT, un editor de imágenes unificado basado en Mixture-of-Transformers que trabaja en espacio de píxeles (VAE-free) mediante parches de píxel y rectified flow. La innovación central es Debiased Self-Forcing (DSF), una técnica de entrenamiento que corrige el sesgo acumulativo que aparece cuando el modelo se re-alimenta con sus propias salidas re-codificadas en píxeles reales. Sin esta corrección, cada turno introduce pequeñas desviaciones de color y textura que se amplifican hasta el colapso visual.
+El modelo base es un editor de imagen pixel-patch con arquitectura MoT y sin VAE, lo que implica que la imagen se procesa directamente en espacio de píxeles mediante re-codificación por parches. El adaptador ForceEdit es un LoRA de rango 16 entrenado con Debiased Self-Forcing (DSF), una técnica que corrige el sesgo acumulado que surge al re-codificar píxeles en cada turno de edición.
 
-El adaptador se entrena para apilarse con el LoRA oficial de 8 pasos del modelo base (`SenseNova-U1.6-8B-MoT-LoRA-8step-v1.0.safetensors`) y se ejecuta bajo re-codificación en espacio de píxeles con PAB (Pixel-space Attention Bias) del repositorio oficial. La escala recomendada del LoRA DSF es 1,00. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La model card indica que el adaptador debe usarse siempre con re-codificación en modo `pixel` y con PAB en espacio de píxeles (`scripts/train_sensenova.py` y `forceedit/pab.py` del repositorio de GitHub). Se recomienda apilarlo con el LoRA oficial de 8 pasos (`SenseNova-U1.6-8B-MoT-LoRA-8step-v1.0.safetensors`) y aplicar una escala DSF de 1,00. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Edición de imágenes multi-turno: mantiene coherencia visual a lo largo de hasta 1.000 turnos de edición iterativa.
-- Edición image-to-image en espacio de píxeles sin VAE, lo que evita pérdidas de reconstrucción del codificador.
-- Corrección de deriva de color y colapso visual acumulativo mediante Debiased Self-Forcing.
-- Composición con el LoRA oficial de 8 pasos para generación rápida (8 pasos de muestreo).
-- Integración con PAB (Pixel-space Attention Bias) para mejorar la fidelidad en la re-codificación de píxeles.
-- Compatible con el pipeline `image-to-image` de Hugging Face y la librería PEFT.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo ni modalidades de audio o vídeo en la información disponible.
+- Edición de imagen multi-turno en espacio de píxeles sin VAE.
+- Cadenas largas de edición: la model card reporta estabilidad hasta 200 turnos con CLIP-I de 0,9618.
+- Integración con el LoRA oficial de 8 pasos para inferencia rápida (681 ms por turno).
+- Compatibilidad con la librería `diffusers` y pipeline `image-to-image`.
+- Soporte de PAB (pixel-space PAB) para reducir deriva acumulada.
+- No se dispone de información sobre tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Edición iterativa de producto en comercio electrónico: un operador puede refinar una foto de producto a lo largo de decenas de turnos (cambiar fondo, iluminación, encuadre) sin que la imagen acumule deriva de color, gracias al CLIP-I de 0,9618 mantenido tras 200 turnos.
-- Postproducción fotográfica asistida: el modelo permite aplicar correcciones sucesivas (tono, contraste, eliminación de objetos) sobre la misma imagen manteniendo PSNR de 39,62 dB respecto a la referencia, adecuado para flujos de retoque profesional.
-- Generación de variaciones controladas en estudios de diseño: partiendo de un render base, el equipo puede generar cientos de variantes mediante ediciones encadenadas con latencia estable de 681 ms por turno.
-- Creación de datasets sintéticos de edición: investigadores pueden generar pares imagen-edición a gran escala con coherencia multi-turno, útil para entrenar otros modelos de edición.
-- Prototipado rápido en demos interactivas: el Space de ZeroGPU permite probar ediciones encadenadas en vivo, adecuado para validación de conceptos antes de desplegar en producción.
-- Automatización de flujos de aprobación creativa: un pipeline puede aplicar una secuencia de ediciones predefinidas (recorte, recoloreado, sustitución de fondo) y mantener la integridad visual a lo largo de todas las iteraciones sin intervención manual.
+- Edición iterativa de producto en comercio electrónico: cadenas de 20-200 ajustes sucesivos (color, fondo, iluminación) sobre una misma imagen sin deriva de color acumulada, gracias a la reducción del 93 % en LPIPS reportada.
+- Retoque fotográfico por lotes en pipelines de diseño: aplicar el LoRA sobre SenseNova-U1.6-8B-MoT con re-codificación en píxeles y 8 pasos para mantener 681 ms por turno en producción.
+- Herramientas de edición conversacional: integración en interfaces donde el usuario encadena instrucciones ("cambia el fondo", "quita el objeto", "ajusta el tono") y el modelo mantiene coherencia visual en turnos largos.
+- Generación de variantes controladas en marketing: partir de una imagen base y producir variantes con PSNR alto (39,62 dB en LME-15) para conservar fidelidad respecto al original.
+- Restauración y limpieza de imágenes con múltiples pasos: usar el adaptador para evitar el colapso visual que sufren los métodos comparados (Vanilla, VAE-LFA, FreqEdit) en cadenas largas.
+- Investigación en edición de imagen sin VAE: el adaptador sirve como referencia reproducible para estudiar el efecto de DSF y PAB en espacio de píxeles, con código y paper públicos.
+- Demo interactiva en ZeroGPU Space: probar el pipeline completo (modelo base + LoRA de 8 pasos + ForceEdit) sin infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para SenseNova-U1.6-8B-MoT, 8 pasos, con re-codificación en píxeles:
+Resultados reportados en la model card para SenseNova-U1.6-8B-MoT con 8 pasos y re-codificación en píxeles:
 
 | Método | LME-15 PSNR ↑ | LME-15 LPIPS ↓ | LME-15 ΔE ↓ | T200 LPIPS ↓ | T200 CLIP-I ↑ | T200 DINO ↓ | VLM Q/P ↑ | Latencia |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -58,44 +58,44 @@ Resultados publicados en la model card para SenseNova-U1.6-8B-MoT, 8 pasos, con 
 | FreqEdit (CVPR26) | 22,49 | 0,1078 | 7,68 | 0,7736 | 0,4476 | — | 1,75 / — | 622 ms |
 | DSF only | 31,86 | 0,0343 | 2,94 | — | — | — | — | 620 ms |
 | PAB only (train-free) | 31,12 | 0,0215 | 2,19 | — | — | — | — | 685 ms |
-| **ForceEdit (Ours)** | **39,62** | **0,0079** | **1,10** | **0,0634** | **0,9618** | **0,1907** | **5,00 / 4,00** | **681 ms** |
+| ForceEdit (propuesto) | 39,62 | 0,0079 | 1,10 | 0,0634 | 0,9618 | 0,1907 | 5,00 / 4,00 | 681 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 33,5 GiB según la model card, en configuración de 8 pasos con re-codificación en píxeles.
-- GPU recomendadas: no se especifican modelos concretos; por el consumo de VRAM, se requiere una GPU con al menos 40 GB (A100 40GB, A100 80GB, H100) o una RTX 6000 Ada / RTX 4090 en configuraciones optimizadas no documentadas.
-- No cabe en GPUs de consumo de 24 GB (RTX 4090) sin cuantización o técnicas de ahorro de memoria no descritas en la información disponible.
-- Opciones de despliegue: PEFT + PyTorch con el repositorio oficial de ForceEdit (`scripts/train_sensenova.py`, `forceedit/pab.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a LLM, no a edición de imágenes).
-- Latencia: 681 ms por turno según la model card; throughput no disponible.
+- VRAM reportada en la model card: 33,5 GiB en el escenario de 200 turnos con 681 ms por turno.
+- El adaptador LoRA ocupa 194 MB; el modelo base SenseNova-U1.6-8B-MoT de 8B requiere memoria adicional no detallada.
+- GPU recomendadas: no disponible en la información proporcionada. Por el consumo de 33,5 GiB, no cabe en GPUs de consumo de 24 GB en la configuración reportada.
+- Opciones de despliegue: `diffusers` (pipeline `image-to-image`), con scripts de entrenamiento e inferencia en el repositorio de GitHub (`scripts/train_sensenova.py`, `forceedit/pab.py`).
+- Demo pública en ZeroGPU Space de Hugging Face.
+- Latencia: 681 ms por turno; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | LME-15 PSNR ↑ | T200 CLIP-I ↑ | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| ForceEdit (este) | LoRA DSF sobre SenseNova-U1.6-8B-MoT | 39,62 | 0,9618 | Apache 2.0 | Hugging Face + GitHub |
-| Emu Edit (CVPR24) | Editor de imágenes | 25,29 | 0,3563 | No disponible | No disponible |
-| FreqEdit (CVPR26) | Editor de imágenes | 22,49 | 0,4476 | No disponible | No disponible |
-| VAE-LFA (pixel EMA) | Baseline con VAE | 20,81 | 0,4440 | No disponible | No disponible |
-
-ForceEdit supera a los tres comparables en PSNR y CLIP-I multi-turno según los datos de la model card. No se dispone de información sobre parámetros, contexto o licencia de los modelos comparados más allá de lo indicado.
+| Modelo | Parámetros | Contexto | Rendimiento (LME-15 PSNR / LPIPS) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ForceEdit (SenseNova-U1.6-8B-MoT) | 8B base + LoRA 194 MB | No disponible | 39,62 dB / 0,0079 | Apache 2.0 | Hugging Face + GitHub + Space |
+| Emu Edit (CVPR24) | No disponible | No disponible | 25,29 dB / 0,0570 | No disponible | Referencia en paper |
+| FreqEdit (CVPR26) | No disponible | No disponible | 22,49 dB / 0,1078 | No disponible | Referencia en paper |
+| VAE-LFA (pixel EMA) | No disponible | No disponible | 20,81 dB / 0,1266 | No disponible | Referencia en paper |
 
 ## Limitaciones y advertencias
 
-- El adaptador depende del modelo base SenseNova-U1.6-8B-MoT y del LoRA oficial de 8 pasos; no funciona de forma autónoma.
-- Requiere ejecutarse bajo re-codificación en píxeles con PAB; su uso fuera de ese pipeline puede degradar los resultados.
-- El consumo de 33,5 GiB de VRAM limita el despliegue a GPUs profesionales o de gama alta.
-- No se documentan sesgos conocidos, riesgos de alucinación visual ni limitaciones idiomáticas en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones adicionales no detalladas en esta ficha.
-- El adaptador tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- No se especifican limitaciones de contexto, resolución de imagen ni tipos de edición soportados más allá de los benchmarks publicados.
+- Requiere ejecutarse bajo re-codificación en modo `pixel` y con PAB en espacio de píxeles; no funciona igual fuera de ese pipeline.
+- Está diseñado para apilarse con el LoRA oficial de 8 pasos; el uso con otras configuraciones no está documentado.
+- La VRAM de 33,5 GiB limita el despliegue a GPUs de gama alta o entornos con memoria suficiente.
+- El modelo base es un editor de imagen; no se documentan capacidades de texto, código, razonamiento ni tool calling.
+- No se detallan sesgos conocidos ni riesgos de alucinación específicos en la model card.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base SenseNova-U1.6-8B-MoT y del LoRA oficial de 8 pasos.
+- Los benchmarks reportados son del propio autor; no se han verificado de forma independiente en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ming0531/ForceEdit-SenseNova-U1.6-8B
 - Modelo base: https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT
-- Paper (arXiv): https://arxiv.org/abs/2612.16323
-- Project page: https://ming053l.github.io/ForceEdit/
-- Demo (Space): https://huggingface.co/spaces/ming0531/ForceEdit
-- Colección HF: https://huggingface.co/collections/ming0531/forceedit-6b1a75d1be8386b11617dc6f
-- Model zoo ForceEdit: https://huggingface.co/ming0531/ForceEdit
-- Código (GitHub): https://github.com/ming053l/ForceEdit
+- LoRA oficial de 8 pasos: https://huggingface.co/sensenova/SenseNova-U1.6-8B-MoT-LoRAs
+- Paper (arXiv 2612.16323): https://arxiv.org/abs/2612.16323
+- Página del proyecto: https://ming053l.github.io/ForceEdit/
+- Demo en Hugging Face Space: https://huggingface.co/spaces/ming0531/ForceEdit
+- Colección ForceEdit: https://huggingface.co/collections/ming0531/forceedit-6b1a75d1be8386b11617dc6f
+- Repositorio GitHub: https://github.com/ming053l/ForceEdit
+- Model Zoo ForceEdit: https://huggingface.co/ming0531/ForceEdit

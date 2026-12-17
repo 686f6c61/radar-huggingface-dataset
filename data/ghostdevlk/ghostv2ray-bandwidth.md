@@ -2,69 +2,86 @@
 
 ## Resumen
 
-GHOSTV2RAY-Bandwidth es un repositorio publicado en Hugging Face por el usuario ghostdevlk bajo licencia MIT. A pesar de la etiqueta de licencia y del nombre, la model card no contiene ninguna descripción del contenido, de la arquitectura ni del propósito del artefacto. El nombre sugiere un uso relacionado con la gestión de ancho de banda en el contexto de V2Ray (una plataforma de proxy), pero no hay evidencia en la información disponible de que se trate de un modelo de lenguaje o de aprendizaje automático en sentido estricto.
+GHOSTV2RAY-Bandwidth es un repositorio publicado en Hugging Face bajo el identificador `ghostdevlk/GHOSTV2RAY-Bandwidth`, con licencia MIT y un tamano aproximado de 0,1 GB. A pesar de estar alojado en la plataforma de modelos, la model card lo describe como una aplicacion Android de codigo abierto desarrollada con React Native para consultar el consumo de datos de configuraciones V2Ray: cuota restante, fecha de caducidad, velocidades de descarga y subida en tiempo real e historial diario de trafico.
 
-El repositorio no declara pipeline, idiomas soportados, arquitectura, número de parámetros ni formato de pesos. Tampoco registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y las fechas de creación y actualización son idénticas (2026-12-06), lo que apunta a una publicación sin mantenimiento posterior.
+El proyecto no es un modelo de lenguaje ni una red neuronal: no declara arquitectura, parametros, contexto ni pesos en formatos de inferencia. Su relevancia es, por tanto, la de un recurso de utilidad para usuarios de V2Ray que necesitan monitorizar su cuota sin credenciales de administrador, con soporte multilingue (ingles, cingales y tamil) y comparticion de informes por WhatsApp.
 
-Dado que no se dispone de información técnica verificable, esta ficha se limita a documentar los metadatos disponibles y a señalar explícitamente los datos no disponibles, sin inferir capacidades ni especificaciones que no estén respaldadas por la fuente.
+Dado que la informacion disponible no contiene datos de arquitectura ni de entrenamiento, esta ficha documenta el repositorio tal como se describe en su model card e indica explicitamente los campos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (no es un modelo de IA; aplicacion Android en React Native) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | Ingles, cingales (Sinhala) y tamil (interfaz de la aplicacion) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (repositorio de 0,1 GB; la model card indica compilacion de APK mediante Gradle) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del artefacto. La model card únicamente contiene la declaración de licencia (`license: mit`) y carece de cualquier descripción de capas, tipo de red (transformer, MoE, SSM u otro), mecanismo de atención o estrategia de entrenamiento.
+No se trata de un modelo entrenado. El repositorio contiene el codigo fuente de una aplicacion movil Android construida con React Native que consulta datos de consumo de configuraciones V2Ray. La model card no documenta ningun proceso de entrenamiento, dataset, ajuste por refuerzo ni innovacion en arquitectura de red neuronal.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni la existencia de fases de ajuste como RLHF, DPO o SFT. No se puede confirmar que el repositorio contenga pesos de un modelo entrenado; podría tratarse de un conjunto de configuraciones, scripts o artefactos auxiliares relacionados con la gestión de red.
+Las caracteristicas tecnicas descritas son de la aplicacion: monitor en vivo con actualizacion cada 5 segundos, graficos de barras interactivos de 7 y 30 dias, anillo de progreso animado para cuota restante, notificaciones locales configurables por umbral de cuota o caducidad, y comparticion de informes mediante WhatsApp o el sistema de comparticion de Android. La aplicacion realiza consultas de solo lectura y depura errores y URL sensibles antes de mostrarlos.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad de generación de texto, razonamiento, código, matemáticas o visión.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No se describe soporte para agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingües; el campo de idiomas no está informado.
-- No se mencionan modos especiales (thinking mode, visión, audio) en la información disponible.
+- Monitorizacion en tiempo real del consumo de una configuracion V2Ray cada 5 segundos.
+- Visualizacion de velocidad de descarga y subida, sparkline de velocidad, datos de sesion y velocidad maxima.
+- Consulta de cuota restante, cuota total asignada, fecha de caducidad, dias restantes y proyeccion de agotamiento.
+- Desglose diario de trafico con graficos de 7 y 30 dias, promedio diario y dia pico.
+- Busqueda instantanea de configuracion por nombre sin login, contrasena ni credenciales de administrador.
+- Comparticion de informes en un toque por WhatsApp, portapapeles o cualquier aplicacion instalada.
+- Soporte de multiples configuraciones guardadas y cambio entre ellas.
+- Interfaz multilingue en ingles, cingales y tamil.
+- Temas oscuro, AMOLED, claro y del sistema.
+- Notificaciones locales configurables por umbral de cuota o caducidad.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agentes.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin información sobre la naturaleza del artefacto. El nombre del repositorio sugiere un posible uso relacionado con la monitorización o limitación de ancho de banda en despliegues de V2Ray, pero esta interpretación no está respaldada por la model card y no debe tomarse como una capacidad verificada. Cualquier aplicación en producción requeriría primero inspeccionar el contenido real del repositorio (archivos, pesos, scripts) para determinar qué es y cómo se utiliza.
+- Monitorizacion de cuota V2Ray desde el movil: un usuario introduce el nombre de su configuracion y obtiene al instante cuota restante y fecha de caducidad sin credenciales de panel, lo que reduce la exposicion de datos sensibles.
+- Seguimiento de velocidad en tiempo real: durante una descarga o streaming, el monitor de 5 segundos muestra velocidad de bajada y subida junto con una sparkline, util para diagnosticar cuellos de botella en la conexion.
+- Planificacion de renovaciones: la proyeccion de agotamiento y los dias restantes permiten anticipar cuando se agotara la cuota y cuando caduca la configuracion.
+- Analisis de patrones de consumo: los graficos de 7 y 30 dias con promedio diario y dia pico ayudan a identificar dias de mayor consumo y ajustar el uso.
+- Comparticion de informes con soporte o revendedor: el envio en un toque por WhatsApp de un informe formateado de uso o de trafico diario acelera la gestion de incidencias y renovaciones.
+- Gestion de multiples configuraciones: usuarios con varias lineas V2Ray pueden guardar y alternar entre ellas para comparar consumo.
+- Alertas proactivas: las notificaciones locales por umbral de cuota o caducidad avisan antes de quedarse sin datos o sin servicio.
+- Despliegue en entornos con requisitos de privacidad: al operar en modo de solo lectura y depurar errores y URL sensibles, es adecuada para usuarios que no quieren almacenar credenciales de administrador en el dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no es un modelo de IA y la model card no incluye metricas de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no aplica; no es un modelo de IA.
+- GPU recomendadas: no aplica.
+- Cabe en GPU de consumo: no aplica.
+- Opciones de despliegue: la model card indica compilacion local del APK de release con `./gradlew assembleRelease` desde el directorio `android`, generando `android/apk/Ghost-Usage-v1.0.apk`. No se documentan opciones de servidor como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. La aplicacion actualiza el monitor en vivo cada 5 segundos segun la model card.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado ningún modelo o artefacto comparable a partir de la información proporcionada, dado que no se conocen la categoría, el tamaño ni la tarea del repositorio.
+No disponible. No se han identificado en la informacion proporcionada modelos o proyectos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card no describe contenido, uso ni limitaciones.
-- Imposibilidad de verificar que se trate de un modelo de lenguaje o de aprendizaje automático; el nombre sugiere un artefacto de red (V2Ray) más que un modelo fundacional.
-- Sin descargas ni interacciones registradas, lo que impide evaluar su adopción o validación por parte de la comunidad.
-- La licencia MIT permite uso comercial y modificación, pero al no conocerse el contenido real del repositorio no se puede garantizar el cumplimiento de licencias de terceros que pudieran aplicarse a los archivos incluidos.
-- Riesgo de alucinación, sesgos y limitaciones idiomáticas: no evaluables sin información sobre el modelo.
-- No apto para uso en producción sin una auditoría previa del contenido del repositorio.
+- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como tal. Cualquier expectativa de inferencia de texto, codigo o vision no esta respaldada por el repositorio.
+- La model card no documenta arquitectura, parametros, contexto, cuantizacion ni formatos de pesos, por lo que no es posible verificar capacidades de IA.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion comunitaria.
+- La fecha de creacion indicada es 2026-12-06, posterior a la fecha habitual de publicacion de fichas; conviene verificar la integridad del repositorio antes de usarlo.
+- La aplicacion consulta datos de configuraciones V2Ray; aunque la model card afirma que es de solo lectura y que depura errores y URL sensibles, no se detalla la auditoria de seguridad del codigo.
+- La licencia MIT permite uso comercial, pero la model card remite a un archivo LICENSE para los detalles.
+- Los idiomas de la interfaz son ingles, cingales y tamil; no se declara soporte de castellano.
+- La model card incluye un enlace a un grupo de WhatsApp de terceros; no debe interpretarse como parte verificada del proyecto.
+- No se documentan sesgos, riesgo de alucinacion ni limitaciones de contexto porque no aplican a un modelo de IA.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ghostdevlk/GHOSTV2RAY-Bandwidth
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/ghostdevlk/GHOSTV2RAY-Bandwidth
+- LinkedIn del desarrollador: https://www.linkedin.com/in/kasun-k-wickramarachchi/
+- Grupo de WhatsApp citado en la model card: https://chat.whatsapp.com/Eni5FBqdmQa7f1BZOPdLqE

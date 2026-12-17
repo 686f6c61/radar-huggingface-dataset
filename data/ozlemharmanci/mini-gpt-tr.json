@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "ozlemharmanci/mini-gpt-tr",
+  "slug": "ozlemharmanci-mini-gpt-tr",
+  "author": "ozlemharmanci",
+  "url": "https://huggingface.co/ozlemharmanci/mini-gpt-tr",
+  "created_at": "2026-12-17T12:59:38.000Z",
+  "updated_at": "2026-12-17T13:10:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "onnx",
+    "gpt",
+    "from-scratch",
+    "turkish",
+    "character-level",
+    "bpe",
+    "text-generation",
+    "tr",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 215068952,
+  "storage_human": "215 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

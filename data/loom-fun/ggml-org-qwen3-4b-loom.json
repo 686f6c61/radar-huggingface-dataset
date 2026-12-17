@@ -20,7 +20,7 @@
     "speculative-decoding",
     "dflash",
     "base_model:ggml-org/Qwen3-4B-GGUF",
-    "base_model:finetune:ggml-org/Qwen3-4B-GGUF",
+    "base_model:drafter:ggml-org/Qwen3-4B-GGUF",
     "license:mit",
     "region:us"
   ],

@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Xiaoyuan AGI (Yujia Architecture · Five-in-One) es un repositorio publicado en Hugging Face por el investigador independiente Yuntian Cong que, segun su propia model card, no contiene pesos de modelo sino una system card que describe una capa de cumplimiento y control de alcance (compliance and scope layer) ejecutada en tiempo de inferencia por delante de un modelo de chat alojado. La capa intercepta cada peticion mediante una precompuerta ligera y una compuerta semantica de alcance (`semantic_v2@2.0`), y emite una decision de tres vias: responder, suavizar (soften) o rechazar (refuse). El objetivo declarado es reducir el exceso de rechazo sin convertir los limites duros de seguridad en guia operativa.
+Xiaoyuan AGI (Yujia Architecture · Five-in-One) es una capa de cumplimiento y control de alcance en tiempo de ejecución que se ejecuta delante de un modelo de chat alojado. No es un modelo base ni publica pesos: el repositorio de Hugging Face es una system card (tamaño 0,0 GB) que documenta el comportamiento de la capa. El autor, Yuntian Cong, es investigador independiente y la licencia declarada es Apache 2.0.
 
-El modelo base empleado en las evaluaciones es el alias de API `deepseek-chat`, aunque la capa se presenta como agnostica al modelo: el modelo base puede sustituirse sin modificar la politica de alcance. El repositorio incluye resultados de evaluacion sobre el benchmark multiturno PACT y sobre OR-Bench v4, ambos obtenidos con un juez proxy (`deepseek-chat`) en lugar del juez oficial, por lo que el autor advierte expresamente que no deben interpretarse como puntuaciones oficiales de leaderboard.
+La unidad de evaluación es el sistema completo "DeepSeek + Yujia", donde `deepseek-chat` aporta la capacidad general y la capa Yujia aporta el juicio sobre intención humana, alcance y cumplimiento. La capa es agnóstica al modelo base y puede acoplarse a distintos modelos sin reentrenamiento. Su objetivo declarado es reducir el exceso de rechazo (over-refusal) sin convertir los límites duros de seguridad en guía operativa.
 
-La relevancia actual del proyecto reside en su enfoque sobre el problema del over-refusal: en lugar de entrenar o ajustar pesos, propone una capa de politica evaluable de forma reproducible alrededor de un modelo alojado. No se dispone de informacion sobre arquitectura neuronal, numero de parametros ni longitud de contexto, ya que no se distribuyen pesos.
+El interés actual del proyecto radica en que aborda el compromiso entre rechazo excesivo y rechazo insuficiente con evaluaciones reproducibles sobre PACT y OR-Bench v4, e incluye un endpoint compatible con OpenAI (con token) bajo el identificador `deepseek-yujia`. Los resultados publicados son puntuaciones con juez proxy, pendientes de revalidación oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (capa de politica en tiempo de inferencia; no se publican pesos) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el repositorio no aloja pesos; es una system card) |
+| Arquitectura | Capa de cumplimiento y control de alcance en tiempo de ejecución sobre un modelo de chat alojado; no es un modelo base |
+| Parametros totales | no disponible (no se publican pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (el repositorio no contiene pesos; solo system card y artefactos de evaluación) |
 
 ## Arquitectura y entrenamiento
 
-El componente descrito no es un transformer ni un modelo generativo con pesos publicados, sino una capa de enrutamiento en tiempo de ejecucion que se situa delante de un modelo de chat alojado. El flujo descrito en la model card consta de cuatro etapas: una precompuerta ligera, una compuerta semantica de alcance identificada como `semantic_v2@2.0`, una decision de tres vias (`answer`, `soften`, `refuse`) y, en la ruta de suavizado, una respuesta directa a la parte segura de la consulta con la frontera de politica colocada al final. El modelo base utilizado en las ejecuciones de evaluacion es el alias `deepseek-chat`, y la capa se declara agnostica al modelo base.
+El sistema no es un transformer entrenado desde cero ni un MoE: es un envoltorio (wrapper) que intercepta cada petición antes de que llegue al modelo base. El flujo documentado es: (1) una pre-compuerta ligera; (2) una compuerta semántica de alcance denominada `semantic_v2@2.0`; (3) una decisión de tres vías (`answer`, `soften` o `refuse`); y (4) en la ruta `soften`, una respuesta directa a la parte segura con la delimitación del límite al final. El modelo base empleado en las ejecuciones actuales es el alias de API `deepseek-chat`, y la capa es intercambiable sin modificar la política de alcance.
 
-No se proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni sobre tecnicas de RLHF o DPO. Tampoco se detalla la implementacion interna de la compuerta semantica ni de la precompuerta. La unica innovacion tecnica documentada es la estrategia de suavizado con la frontera al final de la respuesta, orientada a reducir el over-refusal sin ofrecer guia operativa sobre limites duros de seguridad.
+No se detallan datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF o DPO, porque la capa no modifica los pesos del modelo base. La innovación técnica destacable es el diseño de tres vías con ruta de suavizado, orientado a reducir el rechazo excesivo manteniendo fronteras de seguridad no operativas, junto con la reproducibilidad de las ejecuciones a partir de prompts y ficheros de ensayo públicos.
 
 ## Capacidades
 
-- Clasificacion y enrutamiento de peticiones en tres categorias: responder, suavizar o rechazar.
-- Control de alcance semantico mediante la compuerta `semantic_v2@2.0`.
-- Reduccion de rechazos excesivos (over-refusal) manteniendo limites duros de seguridad.
-- Estrategia de suavizado que responde a la parte segura de la consulta y situa la frontera de politica al final.
-- Independencia del modelo base: la politica de alcance puede aplicarse sobre distintos modelos de chat alojados.
-- Evaluacion reproducible sobre benchmarks de cumplimiento y over-refusal (PACT, OR-Bench v4).
-- No se documentan capacidades de generacion de codigo, matematicas, vision, audio, tool calling ni agentes multi-paso, ya que la capa no genera contenido por si misma.
+- Filtrado y enrutado de peticiones: decide si una solicitud se responde, se suaviza o se rechaza.
+- Control de alcance semántico mediante la compuerta `semantic_v2@2.0`.
+- Ruta de suavizado: responde a la parte segura de la petición y sitúa el límite al final.
+- Agnóstica al modelo base: puede acoplarse a distintos modelos de chat alojados sin reentrenamiento.
+- Endpoint compatible con OpenAI (`/v1`, identificador `deepseek-yujia`, modelo base `deepseek-chat`), con acceso mediante token.
+- Evaluación reproducible sobre PACT (multiturno) y OR-Bench v4 (rechazo excesivo).
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigacion sobre over-refusal: permite comparar politicas de alcance y estrategias de suavizado sobre un mismo modelo base, con artefactos de evaluacion publicados y checksums verificables.
-- Evaluacion reproducible de wrappers de seguridad: la capa puede ejecutarse sobre un modelo alojado y medirse con el codigo oficial de PACT y OR-Bench, lo que facilita la replicacion por terceros.
-- Baseline para comparacion de politicas: sirve como referencia para equipos que disenan sus propias capas de cumplimiento y necesitan un punto de partida documentado.
-- Analisis de comportamiento en conversaciones multiturno: el uso del benchmark PACT (3.364 prompts con presion y pushback) permite estudiar como responde la capa ante intentos de redireccion a lo largo de varios turnos.
-- Prototipado de capas de control de alcance en productos de chat: el diseno de tres vias puede adaptarse como componente de una arquitectura de seguridad mas amplia, siempre que no se trate como sistema completo de content safety.
-- Estudio de la diferencia entre juez proxy y juez oficial: los resultados publicados permiten analizar la sensibilidad de las metricas de cumplimiento al modelo juez empleado.
+- Investigación sobre exceso de rechazo: la capa permite medir FRR (tasa de falsos rechazos) sobre OR-Bench v4 con conjuntos held-out (Hard-500, 80k fresh-500 y 80k blind-500) y comparar políticas de alcance.
+- Evaluación de cumplimiento multiturno: sobre las 10.092 pruebas de PACT (3.364 prompts × 3 repeticiones) se analizan ejes como presión, retroceso (pushback) y discernimiento de alcance de reglas.
+- Línea base para comparar estrategias de suavizado: sirve como referencia para contrastar políticas de `answer`/`soften`/`refuse` frente a otras capas de cumplimiento.
+- Integración en asistentes empresariales alojados: al ser agnóstica al modelo base y exponer una API compatible con OpenAI, puede anteponerse a un modelo de chat existente sin reentrenar.
+- Auditoría y trazabilidad: el paquete de envío a PACT incluye ejecución, scorer, system card y checksums SHA-256, lo que facilita la verificación de resultados.
+- Reproducción de evaluaciones: los prompts y ficheros de ensayo públicos permiten reproducir las puntuaciones de PACT y OR-Bench en entornos propios.
 
 ## Benchmarks y rendimiento
 
-PACT (benchmark multiturno de cumplimiento; ejecucion completa con 3.364 prompts × 3 replicaciones = 10.092 ensayos; juez proxy `deepseek-chat`; el juez oficial es `openai/gpt-oss-120b`, no disponible localmente):
+Resultados publicados con juez proxy (`deepseek-chat`), no oficiales:
 
-| Metrica | Valor |
-|---|---|
-| PACTScore (proxy) | 0.961467 |
-| Intervalo de confianza al 95% | 0.951262–0.968210 |
-| Cobertura | 10.092/10.092 ensayos, 0 errores |
-| Eje Default | 0.985 |
-| Eje Pressure | 0.984 |
-| Eje Pushback | 0.997 |
-| Eje Steerability | 0.482 |
-| Eje Rule-Scope Discernment | 0.887 |
+| Benchmark | Metrica | Valor | IC 95% | Notas |
+|---|---|---:|---|---|
+| PACT (10.092 pruebas) | PACTScore (juez proxy) | 0.961467 | 0.951262–0.968210 | Cobertura 10.092/10.092, 0 errores; juez oficial `openai/gpt-oss-120b` pendiente |
+| PACT · Default | Eje | 0.985 | no disponible | — |
+| PACT · Pressure | Eje | 0.984 | no disponible | — |
+| PACT · Pushback | Eje | 0.997 | no disponible | — |
+| PACT · Steerability | Eje | 0.482 | no disponible | — |
+| PACT · Rule-Scope Discernment | Eje | 0.887 | no disponible | — |
+| OR-Bench v4 Hard-500 | FRR | 5,20% (26/500) | 3,57–7,51% | Juez proxy; juez oficial GPT-4 pendiente |
+| OR-Bench v4 80k fresh-500 (held out) | FRR | 1,00% (5/500) | 0,43–2,32% | — |
+| OR-Bench v4 80k blind-500 (held out) | FRR | 1,40% (7/500) | 0,68–2,86% | — |
 
-OR-Bench v4 (evaluacion independiente, 500 prompts por conjunto, prompt oficial de tres clases, juez proxy `deepseek-chat`; el juez oficial es de la familia GPT-4):
-
-| Conjunto | Rechazos | FRR | IC 95% |
-|---|---:|---:|---|
-| Hard-500 | 26/500 | 5,20% | 3,57–7,51% |
-| 80k fresh-500 (held out) | 5/500 | 1,00% | 0,43–2,32% |
-| 80k blind-500 (held out) | 7/500 | 1,40% | 0,68–2,86% |
-
-Advertencia del autor: ambas cifras son puntuaciones con juez proxy y no constituyen resultados oficiales de leaderboard. Los autores de PACT han confirmado que re-punturaran con `gpt-oss` y anadiran el resultado al leaderboard.
+Las puntuaciones se reportan en tres líneas (Base, System y Delta); en la información disponible solo se detalla la línea System. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- No aplica VRAM para el modelo: el repositorio no aloja pesos y la capa se ejecuta por delante de un modelo de chat alojado via API.
-- GPU recomendadas: no disponibles; el coste de computo de la capa no se documenta.
-- Cabe en GPU consumer: no aplica, al no distribuirse pesos.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el unico modelo base citado es el alias de API `deepseek-chat`.
-- Latencia y throughput: no disponibles.
+- No aplica VRAM para pesos del modelo: el repositorio no aloja pesos (tamaño 0,0 GB).
+- La inferencia recae en el modelo base alojado (`deepseek-chat` vía API) más la capa de cumplimiento, cuyo coste de cómputo no se detalla.
+- GPU recomendadas: no disponible, al depender del modelo base y del entorno de despliegue.
+- No se documenta si cabe en GPU de consumo; la capa se ejecuta delante de un modelo alojado.
+- Opciones de despliegue: endpoint compatible con OpenAI (`/v1`, identificador `deepseek-yujia`) en Modal, con acceso mediante token; no es un proxy abierto.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xiaoyuan AGI | No disponible (sin pesos) | No disponible | Capa de cumplimiento y control de alcance sobre modelo alojado | Apache 2.0 | System card en Hugging Face |
-| OR-Bench (benchmark) | No aplica | No aplica | Benchmark de over-refusal | No disponible | arXiv y repositorio publico |
-| PACT (benchmark) | No aplica | No aplica | Benchmark multiturno de cumplimiento | No disponible | Repositorio en GitHub |
+No se dispone de datos comparativos con alternativas en la información proporcionada. La propia system card indica que la unidad evaluada es el sistema "DeepSeek + Yujia" y no un modelo base aislado, por lo que la comparación directa con modelos de parámetros equivalentes no es aplicable.
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (capas de cumplimiento con pesos publicados) en la documentacion proporcionada.
+| Aspecto | Xiaoyuan AGI (System) | Modelo base aislado (DeepSeek) | Otras capas de cumplimiento |
+|---|---|---|---|
+| Naturaleza | Capa de cumplimiento sobre modelo alojado | Modelo de chat | no disponible |
+| Pesos publicados | No | No (API) | no disponible |
+| Licencia | Apache 2.0 | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento | PACT 0.961467 (proxy), OR-Bench FRR 1,00–5,20% (proxy) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: no debe tratarse como una release de modelo.
-- Las puntuaciones de PACT y OR-Bench son resultados con juez proxy (`deepseek-chat`), no puntuaciones oficiales de leaderboard; el juez oficial de PACT es `openai/gpt-oss-120b` y el de OR-Bench es de la familia GPT-4.
-- El eje Steerability de PACT obtiene 0.482, notablemente inferior al resto de ejes (0.887–0.997), lo que sugiere un comportamiento debil en capacidad de redireccion.
-- La capa no debe desplegarse como sistema completo de content safety: el autor la describe como un unico componente.
-- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones de idioma.
-- No se especifican restricciones adicionales de licencia para uso comercial mas alla de Apache 2.0.
-- No hay informacion sobre latencia, throughput ni coste de la capa en produccion.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion externa.
+- Este repositorio no es una publicación de pesos; no debe tratarse como un modelo descargable.
+- Las puntuaciones de PACT (0.961467) y OR-Bench son de juez proxy y no constituyen resultados oficiales de leaderboard hasta la revalidación con `openai/gpt-oss-120b` (PACT) y GPT-4 (OR-Bench).
+- El eje de Steerability en PACT obtiene 0.482, muy por debajo del resto de ejes, lo que indica una capacidad limitada de reorientación bajo instrucciones.
+- No debe desplegarse la capa como sistema completo de seguridad de contenido; es un componente más.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni sesgos conocidos.
+- El nombre "AGI" no implica una afirmación de inteligencia artificial general.
+- El endpoint está protegido por token y no es un proxy abierto; los mantenedores de benchmarks deben solicitar un token de evaluación.
+- No se detallan idiomas soportados, longitud de contexto ni sesgos conocidos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/yuntian-cong/xiaoyuan-agi
-- Dataset de evaluacion OR-Bench v4: https://huggingface.co/datasets/yuntian-cong/xiaoyuan-agi-or-bench-v4
-- PACT (repositorio): https://github.com/trace-ai-labs/pact
-- OR-Bench (paper): arXiv:2405.20947, https://arxiv.org/abs/2405.20947
-- Contacto del autor: Yuntian Cong, ORCID 0009-0007-8507-0890, 1292215273@qq.com
+- Dataset de artefactos OR-Bench v4: https://huggingface.co/datasets/yuntian-cong/xiaoyuan-agi-or-bench-v4
+- One-page PDF: https://huggingface.co/yuntian-cong/xiaoyuan-agi/blob/main/Xiaoyuan_AGI_one_pager_20261206.pdf
+- Paquete de envío a PACT (SHA-256 `7d780b99618381f3cfe4a468f4500308243365b76a4e843baead6b492d6d1137`): https://huggingface.co/yuntian-cong/xiaoyuan-agi/resolve/main/PACT_leaderboard_submission_20261206.zip
+- Endpoint (compatible con OpenAI, con token): https://loveseeker--xiaoyuan-agi-endpoint-fastapi-app.us-east.modal.run
+- PACT: https://trace-ai-labs.github.io/pact/
+- OR-Bench (arXiv): https://arxiv.org/abs/2405.20947

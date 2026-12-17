@@ -2,84 +2,89 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Uncensored-NVFP4 es una versión cuantizada y "abliterated" (sin censura) del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario orcarouter en Hugging Face. Se trata de un modelo de lenguaje y visión de tipo Mixture-of-Experts (MoE) con aproximadamente 180.000 millones de parámetros totales, derivado de la familia Qwen, y orientado a tareas de razonamiento, generación de código, function calling y comprensión de imágenes.
+Qwen3.8-Flash-Next-Uncensored-NVFP4 es una versión cuantizada en NVFP4 y "abliterated" (sin las capas de rechazo habituales) del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario orcarouter en Hugging Face. Se trata de un modelo de lenguaje y visión de tipo Mixture-of-Experts (MoE) orientado a tareas de razonamiento, generación de código, function calling y conversación multi-turno, con soporte de entrada de imagen y texto (pipeline image-text-to-text).
 
-La particularidad de esta ficha es doble: por un lado, aplica una cuantización NVFP4 (formato de punto flotante de 4 bits de NVIDIA, con capas auxiliares en FP8) mediante compressed-tensors, lo que reduce drásticamente el espacio en disco (188,8 GB en el repositorio) y los requisitos de VRAM frente al modelo original en BF16. Por otro, incorpora una modificación de tipo "abliterated/uncensored" que elimina las capas de rechazo del modelo base, lo que lo hace relevante para equipos de red-teaming y evaluación de seguridad, pero problemático para despliegues comerciales convencionales.
+La relevancia de esta variante reside en dos ejes: por un lado, la cuantización NVFP4/FP8 con compressed-tensors permite reducir el peso del repositorio (188,8 GB) para su despliegue en GPUs con soporte de FP4 (como las Blackwell de NVIDIA) mediante vLLM; por otro, la modificación "abliterated" elimina los mecanismos de rechazo del modelo base, lo que la orienta a casos de red-teaming, evaluación de seguridad y generación de contenido sin restricciones, con las implicaciones éticas y legales que ello conlleva.
 
-El modelo está pensado para su uso con vLLM y transformers, soporta entradas de imagen y texto (pipeline image-text-to-text), y declara capacidades de razonamiento y function calling. Su acceso está restringido en Hugging Face (gated), por lo que es necesario aceptar las condiciones del autor antes de descargarlo.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face. La licencia declarada es qwen-community-1.0, y los idiomas soportados son inglés (en) y chino (zh).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) basada en transformer, con torre de visión (vision-language); etiquetada como qwen4_exp en los tags |
-| Parámetros totales | 179.999.981.459 (~180 B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | NVFP4 (4 bits) con capas FP8; formato compressed-tensors; tag "8-bit" |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), compatible con transformers y vLLM |
+| Arquitectura | Transformer Mixture-of-Experts (MoE); variante multimodal image-text-to-text |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (FP4), FP8, 8-bit; formato compressed-tensors |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | safetensors (compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas de mezcla de expertos (MoE), según los tags del repositorio (`moe`, `qwen4_exp`), e incluye un componente de visión que habilita el pipeline image-text-to-text. El modelo base es Qwen/Qwen3.8-Flash-Next, del que esta versión hereda la estructura y los pesos, pero con dos transformaciones: una cuantización post-entrenamiento a NVFP4 (con algunas capas en FP8) usando compressed-tensors, y una modificación de alineación de tipo abliteration que elimina la dirección de rechazo en el espacio de activaciones.
+El modelo base, Qwen/Qwen3.8-Flash-Next, emplea una arquitectura Mixture-of-Experts (MoE) con capacidades de visión y lenguaje, según las etiquetas del repositorio (moe, vision-language, reasoning, function-calling). La variante publicada por orcarouter aplica una cuantizacion NVFP4/FP8 mediante compressed-tensors, pensada para inferencia eficiente en hardware con soporte de FP4 y para su uso con vLLM.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el modelo base, más allá de las capacidades declaradas (reasoning, function-calling). Tampoco se detalla la innovación técnica concreta del modelo base (por ejemplo, decodificación especulativa o atención lineal). La cuantización NVFP4 es en sí misma la innovación práctica de esta ficha: permite servir un modelo de 180 B en hardware con soporte de FP4 (como Blackwell) con una huella de memoria mucho menor que BF16.
+La modificacion "abliterated" implica la eliminacion de las direcciones de rechazo en el espacio de activaciones del modelo base, una tecnica habitual en la comunidad de red-teaming para obtener un modelo que no decline peticiones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso (tag `reasoning`).
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text, tag `vision-language`).
-- Generación de código y matemáticas (capacidad heredada del modelo base Qwen, no verificada con benchmarks en esta ficha).
-- Function calling / tool calling (tag `function-calling`).
-- Uso en agentes y flujos multi-turno (tag `conversational`).
-- Multilingüe limitado a inglés y chino (en, zh).
-- Modo "sin censura" (abliterated/uncensored): responde a peticiones que el modelo base rechazaría, orientado a red-teaming.
-- Compatible con endpoints (tag `endpoints_compatible`) y con vLLM.
+- Generacion de texto y razonamiento multi-paso (etiquetas think, segun las etiquetas del repositorio).
+- Generacion y comprension de codigo.
+- Capacidades de vision-lenguaje: entrada de imagen y texto (pipeline image-text-to-text).
+- Soporte de function calling / tool calling.
+- Soporte de agentes y razonamiento multi-paso.
+- Capacidades multilingues limitadas a ingles y chino.
+- Modo conversacional multi-turno.
+- Orientado a red-teaming y evaluacion de seguridad (ai-red-team, red-teaming).
+- Sin mecanismos de rechazo (abliterated/uncensored).
 
 ## Casos de uso
 
-- Red-teaming y evaluación de seguridad: el modelo permite generar respuestas que el base rechaza, lo que facilita la construcción de conjuntos de pruebas adversarios y la evaluación de filtros de seguridad en pipelines propios.
-- Atención al cliente automatizada en inglés y chino: con 180 B de parámetros y capacidades conversacionales, puede gestionar diálogos multi-turno, aunque la ventana de contexto no está documentada.
-- Generación de código en producción: el soporte de function calling permite integrarlo en herramientas de autocompletado o agentes de CI/CD que invocan APIs y ejecutan tareas de refactorización.
-- Análisis de documentos con imágenes: al ser image-text-to-text, puede extraer información de capturas, diagramas o formularios combinando visión y texto.
-- Investigación sobre alineación: comparar las respuestas del modelo abliterated con las del base Qwen3.8-Flash-Next para estudiar cómo la eliminación de la dirección de rechazo afecta a la calidad y la seguridad.
-- Despliegue en infraestructura con FP4: gracias a la cuantización NVFP4, puede servirse en GPUs Blackwell con menor VRAM que el modelo en BF16, útil para prototipos de agentes con visión.
-- Evaluación de cuantización: sirve como caso de estudio para medir la degradación de un MoE de 180 B al pasar a 4 bits en tareas de razonamiento y código.
+- Red-teaming y evaluacion de seguridad: el modelo, al carecer de mecanismos de rechazo, permite a equipos de seguridad generar prompts adversarios y evaluar la robustez de otros sistemas sin que el modelo se niegue a cooperar.
+- Investigacion en alineacion y jailbreaking: util para estudiar como se comportan los modelos sin capas de rechazo y comparar con el modelo base original.
+- Generacion de codigo en pipelines de CI/CD: el soporte de function calling y su cuantizacion NVFP4 permiten integrarlo en herramientas de automatizacion con vLLM.
+- Analisis de imagenes con descripcion textual: el pipeline image-text-to-text permite tareas de captioning o extraccion de informacion de imagenes en ingles y chino.
+- Agentes conversacionales multi-turno: su naturaleza conversacional y el soporte de tool calling lo hacen adecuado para prototipos de agentes que requieran contexto extendido.
+- Generacion de contenido creativo sin restricciones: util en entornos de investigacion donde se necesita explorar contenido que los modelos alineados rechazan.
+- Evaluacion comparativa de cuantizacion: permite medir el impacto de NVFP4 frente a FP8/FP16 en tareas de razonamiento y vision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 188,8 GB en safetensors NVFP4/FP8; la inferencia requiere al menos esa cantidad de memoria, más overhead de KV cache y activaciones. No se dispone de una estimación oficial.
-- GPU recomendadas: GPUs con soporte nativo de FP4 (familia NVIDIA Blackwell, como B200) para aprovechar la cuantización; en GPUs sin FP4 (A100, H100) el rendimiento puede degradarse o requerir de-cuantización.
-- GPU de consumo: no cabe en GPUs de consumo típicas (RTX 4090 con 24 GB) por el tamaño del repositorio; se necesitaría un clúster multi-GPU o hardware de centro de datos.
-- Opciones de despliegue: vLLM (soportado según tags), transformers; llama.cpp y Ollama no están declarados como compatibles con NVFP4/compressed-tensors.
+- VRAM estimada: no disponible. El tamano del repositorio es de 188,8 GB, pero no se debe inferir el tamano de pesos ni la VRAM a partir de el, segun las indicaciones del propio repositorio.
+- GPU recomendadas: no disponible. La cuantizacion NVFP4 requiere GPUs con soporte de FP4 (serie Blackwell de NVIDIA) para aprovechar el formato; con FP8 se requiere hardware con soporte FP8 (H100, H200, B200, etc.).
+- GPU de consumo: no disponible; no se confirma que quepa en GPUs consumer.
+- Opciones de despliegue: transformers y vLLM (segun las etiquetas del repositorio); no se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4 | ~180 B (MoE) | no disponible | apache-2.0 | gated en HF | Cuantizado NVFP4, abliterated, visión |
-| Qwen/Qwen3.8-Flash-Next (base) | ~180 B (MoE) | no disponible | apache-2.0 | HF | Modelo original, alineado, sin cuantizar |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next-Uncensored-NVFP4 | No disponible (MoE) | No disponible | qwen-community-1.0 | Gated en Hugging Face |
+| Qwen/Qwen3.8-Flash-Next (base) | No disponible (MoE) | No disponible | qwen-community-1.0 | Hugging Face |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Al ser "uncensored/abliterated", el modelo puede generar contenido dañino, ilegal o sesgado; no es apto para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo elevado de alucinación, especialmente en tareas de razonamiento y código, no cuantificado por benchmarks en esta ficha.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado.
-- La cuantización NVFP4 puede degradar la calidad respecto al modelo base en BF16; no se han publicado evaluaciones de esa degradación.
-- La licencia apache-2.0 permite uso comercial, pero el acceso está restringido (gated) y el uso de un modelo sin censura puede incumplir políticas de plataformas o normativas locales.
-- No se documentan la longitud de contexto ni los parámetros activos, lo que dificulta planificar el despliegue.
-- Requiere hardware con soporte FP4 para un rendimiento óptimo; en GPUs convencionales el coste de memoria y latencia puede ser prohibitivo.
+- Al ser una variante "abliterated", el modelo carece de mecanismos de rechazo, lo que aumenta el riesgo de generar contenido danino, sesgado o ilegal; debe usarse con supervision en entornos controlados.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- La licencia qwen-community-1.0 puede imponer restricciones para uso comercial; es necesario revisar los terminos completos.
+- El acceso esta restringido (gated): requiere aceptar condiciones en Hugging Face.
+- La cuantizacion NVFP4 puede degradar la calidad respecto al modelo en precision completa; no hay datos publicados sobre la magnitud de esa degradacion.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano del repositorio.
+- No se documentan limitaciones especificas de contexto ni de vision.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- OrcaRouter (sitio principal): https://www.orcarouter.ai/
+- OrcaRouter (documentacion): https://docs.orcarouter.ai/introduction

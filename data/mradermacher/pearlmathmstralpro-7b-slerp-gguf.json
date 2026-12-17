@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/PearlMathMstralPro-7b-slerp-GGUF",
+  "slug": "mradermacher-pearlmathmstralpro-7b-slerp-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/PearlMathMstralPro-7b-slerp-GGUF",
+  "created_at": "2024-12-23T12:31:56.000Z",
+  "updated_at": "2026-12-17T14:19:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "merge",
+    "mergekit",
+    "lazymergekit",
+    "mvpmaster/PearlMath-lafted-7b-slerp",
+    "mvpmaster/NeuralDareDMistralPro-7b-slerp",
+    "en",
+    "base_model:mvpmaster/PearlMathMstralPro-7b-slerp",
+    "base_model:quantized:mvpmaster/PearlMathMstralPro-7b-slerp",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 73,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 63929816960,
+  "storage_human": "63.9 GB",
+  "context_length": 32768,
+  "base_model": "mvpmaster/PearlMathMstralPro-7b-slerp",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

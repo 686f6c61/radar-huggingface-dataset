@@ -2,86 +2,82 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-abliterated es una variante afinada (finetune) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario routerhub en Hugging Face. Se trata de una version "abliterated", es decir, un ajuste cuyo proposito declarado es eliminar los mecanismos de rechazo y las restricciones de alineamiento del modelo original: la model card afirma que se eliminan mas del 95 por ciento de las negativas de seguridad estandar. El modelo se distribuye bajo licencia MIT y esta etiquetado como text-generation con la libreria transformers.
+`routerhub/DeepSeek-V4.1-Flash-1214-abliterated` es una variante abliterada del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por el usuario routerhub. Se trata de un finetune que, segun la model card, elimina mas del 95 % de los rechazos de seguridad y las restricciones de alineamiento del modelo original, orientado a investigacion y generacion de texto sin restricciones operativas.
 
-La relevancia de esta publicacion es limitada y fundamentalmente practica: no aporta arquitectura nueva ni mejoras de capacidad, sino una modificacion del comportamiento de rechazo del modelo base. No se proporcionan en la informacion disponible datos sobre arquitectura, numero de parametros, longitud de contexto, composicion del dataset de entrenamiento ni resultados de benchmarks. La model card es fundamentalmente promocional y redirige a la plataforma RouterHub para acceso via API y despliegue.
+El repositorio se distribuye bajo licencia MIT, con pesos en formato fp8 y compatibilidad con la libreria `transformers` y con endpoints compatibles. La model card no documenta la arquitectura interna, el numero de parametros, la longitud de contexto ni los idiomas soportados del modelo base, por lo que estos datos figuran como no disponibles.
 
-El repositorio presenta senales de baja madurez: cero descargas y un solo "like" en el momento de la consulta, creado y actualizado el mismo dia (14 de diciembre de 2026), sin documentacion tecnica sustantiva. Cualquier evaluacion de sus capacidades reales requiere pruebas empiricas propias, ya que no hay evidencia publicada que las respalde.
+Su relevancia es limitada y muy especifica: se trata de una modificacion comunitaria con 212 descargas y 5 likes en el momento de la consulta, pensada para desarrolladores que necesitan evaluar el comportamiento del modelo sin capas de rechazo, no como un modelo de proposito general para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214; no detallada en la informacion) |
+| Arquitectura | no disponible (etiqueta de arquitectura: `deepseek_v41`) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se listan pesos GGUF ni cuantizaciones publicadas) |
+| Tipos de cuantizacion | fp8 (formato de pesos publicado) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (libreria transformers; no se confirma safetensors ni GGUF) |
+| Formato de pesos | fp8 (compatible con `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion tecnica sobre la arquitectura del modelo en la documentacion proporcionada. El modelo se presenta como un finetune del checkpoint deepseek-ai/DeepSeek-V4.1-Flash-1214, por lo que heredaria la arquitectura del modelo base, pero la model card no detalla si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) o una arquitectura hibrida, ni especifica el numero de parametros, la longitud de contexto nativa o el tokenizador empleado.
+La informacion disponible no describe la arquitectura interna del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`: la etiqueta `deepseek_v41` indica la familia de arquitectura, pero no se detalla si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) o una arquitectura hibrida. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO en el modelo original.
 
-Respecto al entrenamiento, la unica informacion disponible es que se ha aplicado una tecnica de "abliteration", un procedimiento de modificacion de pesos orientado a suprimir la direccion de rechazo aprendida durante el alineamiento (tipicamente RLHF o DPO). La model card afirma que se elimina mas del 95 por ciento de los rechazos de seguridad estandar, pero no documenta la metodologia exacta, el dataset utilizado, el numero de tokens de ajuste ni si se emplearon tecnicas como DPO, fine-tuning supervisado o edicion directa de pesos. Tampoco se indica si se preservaron las capacidades del modelo base ni como se valido dicha preservacion.
+Respecto al proceso de adaptacion, la model card indica que esta variante ha sido sometida a un proceso de abliteracion que suprime mas del 95 % de los rechazos de seguridad y las restricciones de alineamiento nativas del modelo base. No se especifica la metodologia concreta empleada (por ejemplo, ablacion de direcciones de rechazo en las capas intermedias), ni el volumen de datos o el coste computacional del finetune. La relacion con el modelo base es de tipo `finetune`.
 
 ## Capacidades
 
-- Generacion de texto sin las restricciones de rechazo del modelo base, segun la afirmacion del autor de eliminar mas del 95 por ciento de las negativas de seguridad.
-- Capacidades heredadas del modelo base DeepSeek-V4.1-Flash-1214: no se detallan en la informacion disponible, por lo que no se puede confirmar soporte de razonamiento, codigo, matematicas o vision.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta poblado en el repositorio).
-- Modo thinking, vision o audio: no disponible en la informacion.
+- Generacion de texto sin restricciones de rechazo: la model card afirma que se han eliminado mas del 95 % de las negativas de seguridad del modelo base.
+- Compatibilidad con `transformers` y con endpoints compatibles, segun las etiquetas del repositorio.
+- Capacidades de razonamiento, codigo, matematicas, vision o tool calling: no disponibles en la informacion proporcionada; dependen del modelo base, que no se documenta en este repositorio.
+- Soporte multilingue: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar empiricamente como la ablacion de la direccion de rechazo afecta al comportamiento generativo, comparando respuestas con el modelo base en un conjunto controlado de prompts.
-- Red teaming y evaluacion de robustez: util para construir suites de pruebas adversarias que midan la eficacia de los filtros de seguridad en pipelines de produccion, usando esta variante como generador de casos limite.
-- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa que aborde temas sensibles y que el modelo base rechazaria, en entornos controlados y con revision humana posterior.
-- Analisis de contenido sensible con fines defensivos: clasificacion y estudio de textos de abuso, discurso de odio o contenido ilegal en tareas de moderacion, donde el rechazo del modelo alineado impide procesar el material de entrada.
-- Experimentacion academica con tecnicas de abliteration: replicacion y comparacion de metodologias de supresion de rechazo sobre el mismo checkpoint base, midiendo degradacion de capacidades en tareas estandar.
-- Despliegue via API en la plataforma RouterHub: el autor ofrece acceso hospedado en routerhub.si, adecuado para prototipos rapidos que requieran el modelo sin gestionar infraestructura propia.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como se comporta una version sin capas de rechazo frente a la original, comparando tasas de negativa y calidad de respuesta en conjuntos de prompts controlados.
+- Evaluacion de robustez de filtros: util para probar si los filtros de contenido de una aplicacion detectan correctamente respuestas generadas por un modelo abliterado antes de desplegar cualquier salvaguarda externa.
+- Generacion creativa sin restricciones editoriales: para proyectos de ficcion o guiones donde el modelo base rechaza temas sensibles por politica y se necesita un comportamiento mas permisivo, siempre con revision humana posterior.
+- Analisis de sesgos y toxicidad: al suprimir los rechazos, el modelo expone de forma mas directa los sesgos latentes del base, lo que facilita su medicion en auditorias.
+- Experimentos de red teaming: generacion de prompts adversarios y respuestas de referencia para entrenar clasificadores de contenido en pipelines de moderacion.
+- Prototipado de agentes en entornos simulados: si el modelo base soporta tool calling (no confirmado aqui), podria usarse en sandboxes de investigacion donde los rechazos interrumpen flujos multi-paso; requiere validacion previa de capacidades.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni comparaciones con el modelo base que permitan cuantificar la degradacion o preservacion de capacidades tras la ablacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros del modelo.
-- GPU recomendadas: no disponible por la misma razon.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo.
-- Opciones de despliegue: la libreria declarada es transformers; el autor promociona el acceso via API en routerhub.si. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI, ni la publicacion de pesos en formato GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; depende del numero de parametros del modelo base, que no se documenta. Los pesos se publican en fp8, lo que reduce el requisito aproximado a 1 byte por parametro mas overhead de activaciones y KV cache.
+- GPU recomendadas: no disponibles. Con pesos fp8, el despliegue en produccion requeriria GPUs con soporte nativo de fp8 (por ejemplo, H100 o L40S) o conversion a otro formato.
+- Cabe en GPU consumer: no se puede determinar sin conocer el tamano del modelo. Si el base sigue la escala "Flash" de la familia, es plausible que requiera mas de 24 GB en fp8, lo que descartaria RTX 4090 en configuracion completa.
+- Opciones de despliegue: `transformers` (libreria declarada), endpoints compatibles con la API de OpenAI segun las etiquetas; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| routerhub/DeepSeek-V4.1-Flash-1214-abliterated | no disponible | no disponible | MIT | Hugging Face (0 descargas) | Variante abliterated, sin benchmarks publicados |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | Hugging Face (modelo base) | Modelo original alineado; referencia para comparar el efecto de la ablacion |
-| Otras variantes abliterated de la familia DeepSeek | no disponible | no disponible | variable | Hugging Face | No se dispone de datos verificados en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| routerhub/DeepSeek-V4.1-Flash-1214-abliterated | no disponible | no disponible | MIT | Publicado, 212 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible en esta ficha | Referenciado como modelo base |
+| Otras variantes abliteradas de la familia DeepSeek | no disponible | no disponible | variable | No verificadas en la informacion disponible |
 
-La comparativa cuantitativa no es posible con los datos disponibles: no se conocen parametros, contexto ni rendimiento de ninguno de los modelos de la tabla.
+No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de datos tecnicos publicados: no hay informacion sobre parametros, contexto, idiomas ni formato de pesos, lo que impide planificar el despliegue con garantias.
-- La ablacion de rechazos elimina barreras de seguridad: el modelo puede generar contenido danino, ilegal o gravemente ofensivo sin filtros, lo que exige controles externos en cualquier uso en produccion.
-- Riesgo elevado de alucinacion y de degradacion de capacidades: la edicion de pesos para suprimir rechazos puede afectar a la coherencia y a la calidad en tareas estandar; no hay benchmarks que lo descarten.
-- Licencia MIT: permite uso comercial y modificacion, pero no exime al desplegador de responsabilidad legal sobre el contenido generado ni de las obligaciones regulatorias aplicables (por ejemplo, la normativa europea de IA).
-- Trazabilidad dudosa: repositorio con cero descargas, creado y actualizado el mismo dia, con model card promocional que redirige a una plataforma externa; no hay evidencia de validacion independiente.
-- Idiomas no declarados: no se puede asumir un rendimiento multilingue correcto, especialmente en castellano.
-- Sin garantias de soporte: al ser un finetune de un tercero, no hay compromiso de mantenimiento ni de compatibilidad con futuras versiones de transformers.
+- La abliteracion elimina mas del 95 % de los rechazos de seguridad, segun el autor: el modelo puede generar contenido danino, ilegal o inseguro sin filtros internos. No es apto para aplicaciones de cara al publico sin moderacion externa.
+- Riesgo elevado de alucinacion y de respuestas factualmente incorrectas sin las salvaguardas del modelo original; no hay benchmarks que cuantifiquen la degradacion.
+- La eliminacion de capas de alineamiento suele degradar la calidad en tareas que dependen de seguir instrucciones complejas o de rechazar peticiones ambiguas; no se documenta el impacto.
+- No se especifican sesgos conocidos, idiomas soportados ni limitaciones de contexto.
+- La licencia MIT permite uso comercial, pero el usuario asume toda la responsabilidad legal y etica sobre el contenido generado; conviene verificar la licencia del modelo base por si impone condiciones adicionales.
+- Repositorio con muy poca traccion (212 descargas, 5 likes) y sin documentacion tecnica detallada: no hay garantia de mantenimiento, soporte ni reproducibilidad del proceso de abliteracion.
+- La model card incluye enlaces de afiliacion a la plataforma RouterHub; el acceso a los pesos a traves de terceros debe evaluarse con cautela.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/routerhub/DeepSeek-V4.1-Flash-1214-abliterated
+- Repositorio Hugging Face: https://huggingface.co/routerhub/DeepSeek-V4.1-Flash-1214-abliterated
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Plataforma del autor: https://routerhub.si/
-- Gateway y sandbox de agentes: https://www.routerhub.ai/
-- Catalogo de modelos: https://www.routerhub.ai/models
-- Configuracion para agentes: https://routerhub.si/agents
+- Plataforma RouterHub: https://routerhub.si/models/deepseek-v4.1-flash-1214-abliterated

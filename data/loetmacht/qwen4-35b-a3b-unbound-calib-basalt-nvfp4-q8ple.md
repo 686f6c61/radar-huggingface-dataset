@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-Calib-Basalt-NVFP4-Q8PLE es un empaquetado (pack) en formato Basalt del modelo Qwen4-35B-A3B-Unbound, una variante sin censura del modelo Qwen4-35B-A3B de Qwen. Lo publica el usuario loetmacht y combina dos packs previos: los expertos calibrados con GPTQ-NVFP4 del pack de sandpies (v1.4, con MXFP8L6-Q8D) y la tabla de n-gramas (PLE, *per-layer token embedding*) en cuantización Q8_0 completa procedente del pack de nokeepai. El resultado es un único archivo Basalt de 49.043.252.228 bytes (unos 45,7 GiB) que no existía como descarga previa.
+Qwen4-35B-A3B-Unbound-Calib-Basalt-NVFP4-Q8PLE es un empaquetado (pack) en formato Basalt de un modelo Qwen4 de 35.000 millones de parametros totales con 3.000 millones activos (arquitectura MoE, por el sufijo A3B), derivado de la variante "Unbound" sin censura de la familia Qwen4. Lo publica el usuario loetmacht como una mezcla (splice) de dos packs previos: los expertos calibrados con GPTQ-NVFP4 y cuantizacion MXFP8L6-Q8D de sandpies, y la tabla completa de n-gramas (PLE, `per_layer_token_embd.weight`) en Q8_0 proveniente de nokeepai.
 
-La relevancia de este pack es técnica: todos los packs publicados hasta ahora redondeaban la tabla de n-gramas a IQ4_NL (11,23 GiB) o la dejaban en Q8_0 sin calibrar (20,77 GiB). Este pack mantiene simultáneamente los expertos calibrados con GPTQ y la tabla Q8_0 completa, sin recuantizar ningún experto. El modelo base es un MoE de 35B de parámetros totales con 3B activos (según el identificador "A3B"), orientado a tareas de imagen-texto-a-texto por su pipeline declarado.
+El objetivo del pack es combinar lo mejor de ambos orígenes sin recuantizar ningun experto: mantiene byte a byte los 17 bloques restantes del pack objetivo (expertos calibrados, `dense`, `hc8`, `head`, drafter DFlash2, torre de vision, MTP y tokenizador) y solo sustituye la tabla n-gram por su version Q8_0, de mayor fidelidad que la IQ4_NL original. El resultado es un fichero de 49.043.252.228 bytes con 19 secciones, pensado para inferencia en GPUs Blackwell con decodificacion especulativa y contexto de hasta 262.144 tokens.
 
-El pack está pensado para GPUs Blackwell con soporte de NVFP4 y se sirve con la herramienta Basalt. La licencia es Apache-2.0, heredada del modelo base.
+Es relevante porque muestra una practica emergente: packs de cuantizacion hibrida (NVFP4 para expertos, Q8_0 para tablas de embeddings PLE) que permiten ejecutar modelos MoE grandes en tarjetas de consumo mediante streaming de expertos desde RAM, manteniendo verificacion criptografica de procedencia entre packs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) tipo transformer, segun el identificador del modelo base Qwen4-35B-A3B |
-| Parametros totales | 35B (segun el identificador del modelo base; no se detalla en la model card) |
-| Parametros activos | 3B (segun el identificador "A3B"; no se detalla en la model card) |
-| Longitud de contexto | 524.288 tokens (segun el ejemplo de ejecucion con `--max-model-len 524288`) |
-| Tipos de cuantizacion | GPTQ-NVFP4 para expertos, MXFP8L6-Q8D, Q8_0 para la tabla de n-gramas (PLE) y para la seccion dense, IQ4_NL en el pack de origen |
+| Arquitectura | Transformer MoE (Qwen4, variante Qwen4_moe) con tabla PLE (per-layer embeddings) de n-gramas, torre de vision y drafter DFlash2 |
+| Parametros totales | 35B (segun nomenclatura Qwen4-35B-A3B) |
+| Parametros activos | 3B (segun nomenclatura A3B) |
+| Longitud de contexto | Hasta 262.144 tokens (segun comando de ejemplo `--max-context 262144`) |
+| Tipos de cuantizacion | Expertos GPTQ-NVFP4 con calibracion; bloque `dense` en Q8_0; tabla PLE en Q8_0; `hc8` y `head` en formatos propios del pack; MXFP8L6-Q8D en el origen calibrado |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Basalt (19 secciones, archivo de 49.043.252.228 bytes) |
+| Formato de pesos | Basalt (pack propietario de 19 secciones; no GGUF ni safetensors directos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE de 35B de parámetros totales con 3B activos por token. La model card de este pack no detalla la arquitectura interna ni los datos de entrenamiento del modelo base; se limita a describir el proceso de fusión de dos packs Basalt.
+La arquitectura corresponde a un modelo Qwen4 MoE con 35.000 millones de parametros totales y 3.000 millones activos por token, equipado con una tabla de n-gramas PLE (`per_layer_token_embd.weight`) de forma `[128, 160003584]`, es decir, 128 filas por 160 millones de entradas de vocabulario/contexto. El pack incluye ademas una torre de vision (pipeline `image-text-to-text`), un modulo MTP (multi-token prediction) y un drafter DFlash2 para decodificacion especulativa. El origen es la variante "Unbound", una version sin censura de Qwen4-35B-A3B.
 
-El pack resultante se construye mediante una operación a nivel de bytes: se toma el pack objetivo (expertos GPTQ-NVFP4 calibrados, sección `dense` en Q8_0, `hc8`, `head`, drafter DFlash2, torre de visión, MTP, tokenizador e índices) y se sustituye únicamente el tensor `per_layer_token_embd.weight`, que es la tabla de n-gramas (PLE) y ocupa la última posición de la sección `gguf`. La tabla pasa de IQ4_NL (11.520.258.048 bytes) a Q8_0 (21.760.487.424 bytes), con forma `[128, 160003584]`, y la sección `gguf` crece de 14.903.988.224 a 25.144.217.600 bytes. El resto de secciones y tensores permanecen idénticos byte a byte, incluidos sus offsets. Ambos packs de origen comparten la misma revisión de checkpoint (`meta.checkpoint.config_sha256` idéntico y 33 shards con huellas coincidentes), lo que garantiza que la tabla de n-gramas es función del mismo checkpoint.
-
-El pack incluye además un drafter DFlash2 (decodificación especulativa), torre de visión y MTP (multi-token prediction), según la lista de secciones conservadas.
+No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF/DPO en la informacion proporcionada. El proceso de construccion del pack si esta documentado: se parte del pack objetivo `Qwen4-35B-A3B-Unbound-v1.4-GPTQ-NVFP4-MXFP8L6-Q8D-DFlash2-v073.basalt` (38.811.406.159 B, sha256 `8660b5cb...4100bf`) y se sustituye unicamente el ultimo tensor de la seccion `gguf` por la tabla Q8_0 del pack fuente `Qwen4-35B-A3B-Unbound-NVFP4-PLE-Q8_0.basalt` (44.624.659.119 B, sha256 `c0021c45...47f5b75`). La seccion `gguf` pasa de 14.903.988.224 B a 25.144.217.600 B, y la tabla de IQ4_NL (11.520.258.048 B) a Q8_0 (21.760.487.424 B). Ambos packs comparten la misma revision de checkpoint (`meta.checkpoint.config_sha256` identico y 33 shards con huellas identicas), lo que garantiza que la tabla es funcion del mismo checkpoint. La regla de conversion registrada es "bloques Q8_0 de 32 (redondeo de referencia ggml) a partir de los valores almacenados".
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo MoE de 35B con 3B activos.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con torre de visión incluida en el pack.
-- Decodificación especulativa mediante el drafter DFlash2 incluido.
-- Predicción multi-token (MTP) incluida en el pack.
-- Contexto largo de hasta 524.288 tokens según el ejemplo de ejecución.
-- Variante "Unbound" sin censura (etiqueta `uncensored`), orientada a reducir rechazos en la generación.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento en un modelo MoE de 35B totales / 3B activos.
+- Procesamiento de imagen y texto (`image-text-to-text`): la torre de vision esta incluida en el pack.
+- Decodificacion especulativa mediante el drafter DFlash2 incluido, con opcion `--drafter dflash2`.
+- Prediccion multi-token (MTP) integrada.
+- Contexto largo de hasta 262.144 tokens con KV cache en int8 (`--kv int8`).
+- Modo "Unbound" sin censura, orientado a respuestas sin filtros de contenido.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Thinking mode explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos con imagen y texto: el contexto de 524.288 tokens permite analizar informes extensos, contratos o expedientes con figuras intercaladas en una sola pasada, usando la torre de visión para extraer información de gráficos y tablas.
-- Asistente de análisis visual en local: al incluir torre de visión y caber en GPUs Blackwell de 16 GB o más (con streaming de expertos desde RAM), se puede desplegar un asistente que describa capturas, diagramas o documentos escaneados sin enviar datos a la nube.
-- Generación de texto sin filtros editoriales: la variante Unbound está pensada para casos donde se necesita que el modelo no rechace peticiones legítimas sobre temas sensibles (ficción, seguridad, análisis de contenido), con la advertencia de que la ausencia de censura aumenta el riesgo de contenido inapropiado.
-- Servicio de inferencia de alto rendimiento en Blackwell: con `--kv nvfp4` y decodificación especulativa DFlash2, el pack está optimizado para servir a varios usuarios concurrentes (`--max-running 8`) con latencia reducida en GPUs con soporte NVFP4.
-- Evaluación comparativa de cuantizaciones: al ser el único pack con expertos GPTQ calibrados y tabla PLE en Q8_0 completa, sirve como referencia para medir el impacto de la cuantización de la tabla de n-gramas frente a los packs IQ4_NL o Q8_0 sin calibrar.
-- Investigación sobre tablas de n-gramas (PLE): el pack permite estudiar cómo afecta la precisión de la tabla `per_layer_token_embd.weight` a la calidad de generación, manteniendo constantes el resto de pesos.
-- Despliegue en entornos con RAM abundante y VRAM limitada: con `--ple-io ram` se fijan unos 20,3 GiB de RAM para la tabla y los expertos se transmiten desde RAM en tarjetas de 16 GB, lo que permite usar el modelo en estaciones de trabajo con poca VRAM.
+- Inferencia local de un MoE de 35B en GPU de consumo: con `--ple-io ram` la tabla PLE se fija en unos 20,3 GiB de RAM y los expertos se transmiten desde RAM, permitiendo ejecutar el modelo en tarjetas de 16 GB (segun la propia model card). Util para desarrolladores que quieren un modelo grande sin servidor dedicado.
+- Analisis de documentos e imagenes de gran extension: el contexto de 262.144 tokens y la torre de vision permiten pasar manuales, capturas o PDFs largos y hacer preguntas sobre ellos en una sola pasada.
+- Generacion de codigo asistida con contexto de repositorio completo: el contexto largo y la decodificacion especulativa reducen la latencia en tareas de autocompletado sobre ficheros grandes.
+- Investigacion sobre cuantizacion hibrida: el pack sirve como caso de estudio reproducible de mezcla de cuantizaciones (NVFP4 calibrado + Q8_0 PLE) con verificacion sha256 de procedencia entre packs.
+- Despliegue en entornos con GPU Blackwell: el formato NVFP4 esta orientado a las unidades de cuantizacion de Blackwell, por lo que es adecuado para servidores con esa generacion de GPU.
+- Evaluacion de modelos sin censura: la variante Unbound permite estudiar el comportamiento de modelos sin alineacion restrictiva en tareas de red teaming o analisis de sesgos, siempre bajo la licencia Apache-2.0.
+- Prototipado de pipelines multimodal con decodificacion especulativa: el drafter DFlash2 y MTP permiten medir el impacto de la especulacion en throughput sobre un MoE real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El pack pesa 49.043.252.228 bytes (unos 45,7 GiB) en disco. Con `--ple-io ram` se reservan aproximadamente 20,3 GiB de RAM para la tabla PLE; en una GPU de 16 GB los expertos se transmiten desde RAM.
-- GPU recomendadas: GPUs Blackwell con soporte NVFP4 (la etiqueta `blackwell` y el flag `--kv nvfp4` lo indican). El ejemplo de ejecución fija `--min-free-vram-mib 22000`, lo que sugiere unos 22 GiB de VRAM libre como mínimo para el modo indicado.
-- Cabe en consumer GPU: sí, según la model card, en tarjetas de 16 GB con streaming de expertos desde RAM; el rendimiento en ese modo no se detalla.
-- Opciones de despliegue: `basalt serve` (librería Basalt). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El ejemplo configura `--max-running 8`, `--vision dynamic` y `--kv nvfp4`, pero no se dan cifras de rendimiento.
+- Tamano del pack en disco: 49.043.252.228 B (aproximadamente 45,7 GiB).
+- RAM para la tabla PLE con `--ple-io ram`: aproximadamente 20,3 GiB (frente a 10,73 GiB con la tabla IQ4_NL original).
+- VRAM: no se indica un minimo explicito; la model card menciona que "en una tarjeta de 16 GB los expertos siguen transmitiendose desde RAM", lo que implica que 16 GB de VRAM son suficientes con streaming de expertos.
+- GPU recomendadas: GPUs Blackwell para aprovechar NVFP4; el drafter DFlash2 y la cuantizacion int8 de KV son opciones del runtime Basalt.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB con streaming de expertos desde RAM (segun la model card).
+- Opciones de despliegue: runtime Basalt (`basalt serve ... --drafter dflash2 --kv int8 --ple-io ram --max-context 262144 --vision dynamic`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo / pack | Parametros | Contexto | Tabla PLE | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-Calib-Basalt-NVFP4-Q8PLE (este pack) | 35B totales / 3B activos | 524.288 tokens | Q8_0 completa (21,76 GB) | Apache-2.0 | Hugging Face, formato Basalt |
-| sandpies/Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt (v1.4) | 35B totales / 3B activos | no disponible | IQ4_NL (11,23 GiB) | Apache-2.0 | Hugging Face, formato Basalt |
-| nokeepai/Qwen4-35B-A3B-Unbound-Basalt (`…-NVFP4-PLE-Q8_0.basalt`) | 35B totales / 3B activos | no disponible | Q8_0 sin calibrar (20,77 GiB) | Apache-2.0 | Hugging Face, formato Basalt |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 | Hugging Face |
-
-La diferencia clave frente a los dos packs intermedios es que este combina los expertos calibrados con GPTQ del pack de sandpies y la tabla Q8_0 completa del pack de nokeepai, sin recuantizar expertos. Frente al modelo base, la variante Unbound elimina la censura y el pack añade cuantización NVFP4 y formato Basalt.
+| loetmacht/Qwen4-35B-A3B-Unbound-Calib-Basalt-NVFP4-Q8PLE (este) | 35B totales / 3B activos | 262.144 | Basalt (19 secciones) | Apache-2.0 | Expertos GPTQ-NVFP4 calibrados + tabla PLE Q8_0; 49,0 GB |
+| sandpies/Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt | 35B / 3B | no disponible | Basalt | Apache-2.0 | Pack objetivo: expertos calibrados, tabla IQ4_NL; 38,8 GB |
+| nokeepai/Qwen4-35B-A3B-Unbound-Basalt | 35B / 3B | no disponible | Basalt | Apache-2.0 | Pack fuente de la tabla PLE Q8_0; 44,6 GB |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | no disponible | Apache-2.0 | Modelo base oficial de la familia Qwen4 |
 
 ## Limitaciones y advertencias
 
-- La variante Unbound está etiquetada como `uncensored`: puede generar contenido sensible o inapropiado que el modelo base rechazaría. No es apta para aplicaciones orientadas al público sin filtros adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones de calidad del pack; la cuantización NVFP4 de los expertos y el reemplazo de la tabla PLE pueden degradar la precisión respecto al modelo base en tareas que dependan de la tabla de n-gramas.
-- La model card no documenta idiomas soportados, datos de entrenamiento ni benchmarks; no hay evidencia publicada del rendimiento tras la fusión.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los pesos derivan de dos packs de terceros y ninguno de los autores originales respalda esta fusión (según la propia model card).
-- Requisitos de hardware restrictivos: el pack está orientado a GPUs Blackwell con NVFP4 y necesita unos 22 GiB de VRAM libre en el modo de ejemplo; en GPUs de 16 GB el streaming de expertos desde RAM puede degradar la latencia.
-- El consumo de RAM con `--ple-io ram` sube a unos 20,3 GiB (frente a 10,73 GiB con la tabla IQ4_NL), lo que puede ser un cuello de botella en máquinas con poca memoria.
-- El pack tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria publicada.
-- La herramienta Basalt y el formato son específicos de este ecosistema; no hay constancia de conversión a GGUF ni de soporte en otros motores de inferencia.
+- El pack es una mezcla no oficial: ninguno de los autores de los packs de origen (sandpies, nokeepai) respalda esta combinacion, segun la propia model card.
+- La tabla PLE Q8_0 consume aproximadamente 20,3 GiB de RAM con `--ple-io ram`, lo que eleva el requisito de memoria del sistema frente al pack original (10,73 GiB).
+- El formato Basalt es propietario del runtime homonimo; no hay conversion documentada a GGUF, safetensors ni otros formatos, lo que limita la portabilidad a vLLM, llama.cpp u Ollama.
+- La variante "Unbound" esta sin censura: puede generar contenido sensible o inapropiado y no se ha documentado ninguna evaluacion de seguridad.
+- No hay informacion sobre idiomas soportados ni sobre sesgos conocidos.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa del impacto de la sustitucion de la tabla PLE en la calidad.
+- Aunque la licencia es Apache-2.0, el uso comercial debe verificar el cumplimiento de las condiciones de atribucion de los packs derivados.
+- El modelo base Qwen4 y los packs de origen no tienen fecha de publicacion en la informacion disponible; el pack se creo el 2026-12-14 y tiene 102 descargas y 0 likes, por lo que su validacion comunitaria es minima.
 
 ## Enlaces
 
-- Pack en Hugging Face: https://huggingface.co/loetmacht/Qwen4-35B-A3B-Unbound-Calib-Basalt-NVFP4-Q8PLE
-- Pack de origen (expertos calibrados): https://huggingface.co/sandpies/Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt
-- Pack de origen (tabla PLE Q8_0): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face (este pack): https://huggingface.co/loetmacht/Qwen4-35B-A3B-Unbound-Calib-Basalt-NVFP4-Q8PLE
+- Pack objetivo (expertos calibrados): https://huggingface.co/sandpies/Qwen4-35B-A3B-Unbound-Calib-NVFP4-Basalt
+- Pack fuente (tabla PLE Q8_0): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante Unbound de nokeepai: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound

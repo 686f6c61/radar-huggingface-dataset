@@ -2,94 +2,87 @@
 
 ## Resumen
 
-DeepSeek V4.1 Flash 1214 Uncensored es una variante del modelo DeepSeek V4.1 Flash 1214 (desarrollado por DeepSeek) a la que se le ha eliminado el comportamiento de rechazo (refusal behavior) mediante técnicas de abliteration. La ficha corresponde a la publicación de aimlapi en Hugging Face, que actúa como proveedor de acceso vía API en lugar de distribuir pesos descargables.
+DeepSeek-V4.1-Flash-1214-Uncensored es una variante "abliterated" (sin direccion de rechazo) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por aimlapi y cuantizada en GGUF por AtomicChat. El modelo base es un transformer de arquitectura MoE (mixture of experts) con 748.494.643.824 parametros totales segun los metadatos del Hub, y esta orientado a tareas multimodales de tipo image-text-to-text, aunque la model card advierte que la entrada de imagen no esta verificada en estas builds editadas.
 
-El modelo conserva las capacidades del original: ventana de contexto de 1.048.576 tokens, modo de razonamiento (thinking mode) con esfuerzo configurable y entrada multimodal de texto e imágenes. La modificación principal es que responde a peticiones que la versión estándar declina, lo que lo hace relevante para casos de uso donde el filtrado de contenido del modelo base resulta demasiado restrictivo.
+La edicion consiste en una fusion parcial de un adaptador LoRA de direccion de rechazo: AtomicChat fusiono 82 de los 122 pares de tensores del adaptador a escala 2.0 en los 40 bloques, dejando los 40 tensores de expertos enrutados con sus pesos originales. El resultado se distribuye en seis builds GGUF de entre 222,88 GB y 303,70 GB, cada una dividida en siete shards, con tablas Engram cuantizadas de forma independiente.
 
-La publicación no incluye pesos ni builds cuantizadas: la model card indica que las builds cuantizadas están "coming soon" y que el acceso se realiza exclusivamente a través de la API de AI/ML API, compatible con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages.
+Su relevancia practica es doble: por un lado ofrece pesos locales de un modelo MoE de gran tamano para llama.cpp y motores compatibles; por otro, aimlapi comercializa un endpoint alojado compatible con OpenAI con el ID `aimlapi/deepseek-v4.1-flash-uncensored`, que evita la necesidad de GPU propia. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según tags de la model card; detalles internos no disponibles) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer MoE (mixture of experts), multimodal image-text-to-text |
+| Parametros totales | 748.494.643.824 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens |
-| Salida maxima | 384.000 tokens |
-| Tipos de cuantizacion | no disponible (builds cuantizadas anunciadas como "coming soon") |
-| Idiomas soportados | inglés (en) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de arranque usa `-c 8192` |
+| Tipos de cuantizacion | IQ2_XXS, IQ1_M, IQ2_XS, Q2_K-Fast, IQ2_XXS-Engram-Q3_K, IQ2_XS-Engram-Q2_K; tablas Engram en Q2_K, Q3_K, IQ4_NL |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se distribuyen pesos; acceso solo vía API) |
-| Entrada | texto e imágenes |
-| Modo de razonamiento | esfuerzo configurable de none a max |
-| Formatos de API | OpenAI Chat Completions, OpenAI Responses, Anthropic Messages |
+| Formato de pesos | GGUF (7 shards por build); proyector de vision opcional en BF16 GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card etiqueta el modelo como MoE (mixture of experts) y lo describe como una versión de DeepSeek V4.1 Flash 1214 con el comportamiento de rechazo eliminado ("abliterated"). No se proporcionan detalles sobre el número de parámetros totales o activos, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO en el modelo base.
+El modelo base es un transformer de tipo mixture of experts con 748.494.643.824 parametros totales, segun los metadatos del Hub. La model card no detalla el numero de parametros activos, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO. Tampoco se documenta la longitud de contexto nativa del modelo base.
 
-La innovación técnica destacable es la propia intervención de abliteration, que elimina la dirección de rechazo en el espacio de activaciones del modelo. Según la model card, el modelo mantiene el contexto de 1M tokens, el modo de razonamiento y la entrada de imágenes del modelo estándar. Con el razonamiento activado, el modelo puede planificar respuestas largas a peticiones que la versión estándar declinaría; la card recomienda ampliar el presupuesto de tokens o reducir el esfuerzo de razonamiento (low o none) para este tipo de peticiones.
+La innovacion principal de esta publicacion es la edicion de rechazo: se aplico un adaptador LoRA de direccion de rechazo con una fusion parcial (82 de 122 pares de tensores, escala 2.0, en los 40 bloques), mientras que los 40 tensores de expertos enrutados conservan los pesos originales. La model card advierte explicitamente que esta fusion parcial puede comportarse de forma distinta a cargar el adaptador completo y que no se deben volver a aplicar LoRA sobre estas builds. Las cuantizaciones incluyen tablas Engram con precisiones propias (Q2_K, Q3_K, IQ4_NL) y un proyector de vision opcional en BF16.
 
 ## Capacidades
 
-- Generación de texto en inglés con ventana de contexto de 1.048.576 tokens y hasta 384.000 tokens de salida.
-- Modo de razonamiento (thinking mode) con esfuerzo configurable de none a max.
-- Entrada multimodal: texto e imágenes.
-- Function calling y structured outputs.
-- Streaming de respuestas.
-- Comportamiento sin rechazo: responde a peticiones que el modelo base declina.
-- Acceso vía API con formatos compatibles con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages.
-- No se documentan capacidades de tool calling en modo agente multi-paso más allá de function calling y structured outputs.
+- Generacion de texto conversacional en ingles, con soporte de plantilla Jinja (`--jinja` en llama.cpp).
+- Razonamiento y respuesta a preguntas de proposito general; la unica comprobacion de generacion reportada respondio correctamente a una pregunta.
+- Capacidad multimodal image-text-to-text declarada en el pipeline, con proyector de vision BF16 opcional, aunque la model card indica que la entrada de imagen no esta verificada en estas builds editadas.
+- Edicion de direccion de rechazo ("abliterated") orientada a reducir rechazos, sin tasas de rechazo medidas ni equivalencia establecida con la API alojada.
+- Despliegue via llama.cpp y via endpoint alojado compatible con OpenAI.
+- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento explicito ni capacidades de audio.
 
 ## Casos de uso
 
-- Investigación en seguridad de IA: comparar las respuestas del modelo sin rechazo frente a la versión estándar de DeepSeek V4.1 Flash con el mismo prompt, usando la misma clave de API en AI/ML API, para estudiar diferencias en el comportamiento de rechazo.
-- Análisis de documentos largos: procesar contratos, informes o bases de código de cientos de miles de tokens gracias a la ventana de 1M tokens y la salida de hasta 384.000 tokens.
-- Procesamiento de documentos con imágenes: extraer información de capturas, diagramas o páginas escaneadas combinando la entrada de imágenes con el contexto largo.
-- Generación de código y análisis técnico: usar function calling y structured outputs para integrar el modelo en pipelines que requieren salidas en JSON validado.
-- Evaluación de contenido sensible en entornos controlados: red teaming y auditoría de prompts donde se necesita que el modelo no filtre la respuesta para medir riesgos reales.
-- Prototipado rápido sin GPU: consumir el endpoint OpenAI-compatible desde scripts en Python con el SDK de OpenAI, sin infraestructura propia.
-- Asistentes de documentación técnica: generar explicaciones extensas con razonamiento activado y presupuesto de tokens ampliado.
+- Inferencia local de un MoE de gran escala en infraestructura propia: las builds GGUF de 222,88 GB a 303,70 GB permiten servir el modelo con llama.cpp en servidores con varios aceleradores, usando `llama-server` con offload de GPU y contexto configurable.
+- Evaluacion de ediciones de rechazo en investigacion: la fusion parcial documentada (82 de 122 pares de tensores, escala 2.0) permite estudiar como afecta una edicion de direccion de rechazo al comportamiento del modelo frente a la carga del adaptador completo.
+- Integracion rapida mediante API compatible con OpenAI: el endpoint `aimlapi/deepseek-v4.1-flash-uncensored` permite sustituir llamadas a la API de OpenAI sin gestionar GPU, util para prototipos y pruebas de integracion.
+- Experimentos de cuantizacion extrema: las builds IQ1_M e IQ2_XXS (231,47 GB y 248,99 GB) sirven para medir el impacto de cuantizaciones agresivas en un MoE de 748.000 millones de parametros.
+- Procesamiento de documentos e imagenes en pipelines image-text-to-text: el proyector BF16 opcional habilita entrada de imagen, aunque requiere validacion propia porque el autor no la ha verificado en estas builds.
+- Comparativas de rendimiento entre tablas Engram: las variantes con Engram en Q2_K, Q3_K e IQ4_NL permiten evaluar el compromiso entre tamano de descarga y calidad de generacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La unica comprobacion de generacion reportada por AtomicChat cubrio solo la build IQ2_XXS en Atomic Engine r7 con una A100 y offload de CPU: respondio correctamente a una pregunta, pero cambio al ingles y se repitio ante un prompt en ruso. Las otras cinco builds no tienen comprobacion de generacion reportada en esta revision.
 
 ## Requisitos de hardware
 
-- No aplica para inferencia local: el modelo se ofrece exclusivamente vía API de AI/ML API y no se distribuyen pesos descargables.
-- No hay builds cuantizadas publicadas; la model card indica que están "coming soon".
-- No se dispone de estimaciones de VRAM, GPU recomendadas, latencia ni throughput.
-- El acceso se realiza mediante endpoint OpenAI-compatible en `https://api.aimlapi.com/v1` con el identificador `aimlapi/deepseek-v4.1-flash-uncensored`.
-- Precio de la API: 0,10 USD por millón de tokens de entrada, 0,90 USD por millón de tokens de salida y 0,01 USD por millón de tokens de entrada en caché.
+- VRAM estimada: no disponible de forma oficial. Los ficheros descargables ocupan entre 222,88 GB (IQ2_XXS-Engram-Q3_K) y 303,70 GB (Q2_K-Fast), por lo que la inferencia requiere memoria agregada del orden de cientos de GB, repartida entre GPU y CPU.
+- GPU recomendadas: la unica configuracion reportada usa una A100 con offload de CPU en Atomic Engine r7. No hay datos publicados para H100, RTX 4090 ni otras GPU.
+- GPU de consumo: no cabe en ninguna GPU consumer actual; el modelo exige memoria muy superior a los 24 GB de una RTX 4090.
+- Opciones de despliegue: llama.cpp (recomendado para las builds compactas con tablas Engram Q2_K o Q3_K), Atomic Engine r7 (solo admite IQ4_NL), y endpoint alojado de aimlapi compatible con OpenAI. El arranque de ejemplo usa `llama-server -ngl 99 -fa on -c 8192 -np 1 --jinja`.
+- Latencia y throughput: no disponibles. La model card no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|
-| DeepSeek V4.1 Flash 1214 Uncensored (este) | 1.048.576 tokens | MIT | Solo API (AI/ML API) | Sin rechazo; entrada de texto e imágenes |
-| DeepSeek V4.1 Flash (estándar) | 1.048.576 tokens | MIT | API en AI/ML API | Modelo base con rechazo activo; misma clave de API para comparar |
-| Otras variantes abliterated de la familia DeepSeek | no disponible | no disponible | no disponible | No se dispone de datos en la información proporcionada |
+No disponible. La informacion proporcionada no incluye datos de benchmarks ni especificaciones de modelos alternativos que permitan una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Al eliminar el comportamiento de rechazo, el modelo puede generar contenido dañino, ilegal o inseguro; no es adecuado para aplicaciones de cara al público sin filtrado adicional.
-- No se distribuyen pesos: no es posible auditarlos, ejecutarlos en local ni verificar la intervención de abliteration.
-- Solo soporta inglés según la model card; el rendimiento en otros idiomas no está documentado.
-- No hay benchmarks publicados que permitan verificar si la abliteration degrada capacidades del modelo base.
-- La model card no documenta sesgos conocidos ni tasas de alucinación.
-- Las builds cuantizadas están anunciadas pero no disponibles, por lo que no hay opciones de despliegue local.
-- El uso comercial está permitido por la licencia MIT, pero el proveedor de la API impone sus propios términos de servicio.
-- La fecha de creación del repositorio (2026-12-14) y la ausencia de descargas o likes indican una publicación muy reciente sin validación de la comunidad.
+- La edicion "Uncensored" es una fusion parcial de LoRA (82 de 122 pares de tensores a escala 2.0); puede comportarse de forma distinta a cargar el adaptador completo y no se han establecido tasas de rechazo ni equivalencia con la API alojada.
+- No se deben volver a aplicar LoRA sobre estas builds.
+- La entrada de imagen no esta verificada en estas builds editadas, pese a que el pipeline declarado es image-text-to-text.
+- Solo se declara soporte de ingles; en la unica prueba reportada el modelo cambio al ingles y se repitio ante un prompt en ruso.
+- La cuantizacion extrema (IQ1_M, IQ2_XXS) degrada la calidad; la model card recomienda llama.cpp para las builds con tablas Engram Q2_K o Q3_K y Atomic Engine r7 solo con IQ4_NL.
+- Si se actualiza una descarga anterior de IQ2_XXS o Q2_K-Fast, hay que reemplazar los shards 4 a 7 y verificar los siete con el SHA256SUMS nuevo; los shards 1 a 3 son identicos.
+- Riesgo de alucinacion y sesgos: no hay evaluaciones publicadas en la informacion disponible.
+- Licencia MIT declarada, sin restricciones comerciales explicitas en la model card, pero el uso de una variante abliterated conlleva responsabilidad legal y etica sobre el contenido generado.
+- El endpoint alojado es un servicio separado de los pesos locales; no se garantiza equivalencia entre ambos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-Uncensored
-- Landing page del modelo: https://aimlapi.com/deepseek-v4-1-flash-1017-uncensored
-- Página del modelo y precios: https://aimlapi.com/models/aimlapi-deepseek-v4-1-flash-uncensored
-- Modelo base en Hugging Face: https://huggingface.co/deepseek-ai
-- Versión estándar en AI/ML API: https://aimlapi.com/models/deepseek-v4-1-flash
-- Documentación de AI/ML API: https://docs.aimlapi.com
+- Repositorio Hugging Face: https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-Uncensored
+- Builds GGUF de AtomicChat: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/tree/e16033bb865f15aa492b7ab4a8d97c23ed5d88a3
+- Informe de fusion (merge.json): https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/blob/e16033bb865f15aa492b7ab4a8d97c23ed5d88a3/cards/merge.json
+- Comprobacion de generacion de AtomicChat: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/blob/e16033bb865f15aa492b7ab4a8d97c23ed5d88a3/README.md
+- Proyector de vision BF16: https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-Uncensored/resolve/main/mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf?download=true
+- API alojada: https://aimlapi.com/deepseek-v4-1-flash-1214-uncensored
+- Documentacion de la API: https://docs.aimlapi.com
 - Discord: https://discord.gg/pnv9K7D3Dg
-- X: https://x.com/aimlapi
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214

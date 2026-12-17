@@ -2,89 +2,83 @@
 
 ## Resumen
 
-JiRackGlimmer_70b es un modelo multimodal de tipo image-text-to-text publicado por el usuario CMSManhattan en Hugging Face. Segun los metadatos del repositorio, emplea la arquitectura denominada "muse_glimmer" (tag `muse_glimmer` y `muse-glimmer`), se distribuye en formato safetensors con precision bfloat16 y cuenta con 71.953.835.008 parametros totales (aproximadamente 72 mil millones), lo que lo situa en la categoria de modelos de gran escala. El repositorio ocupa 143,9 GB.
+JiRackGlimmer_70b es un modelo multimodal de tipo image-text-to-text publicado por el usuario CMSManhattan en Hugging Face, con identificador CMSManhattan/JiRackGlimmer_70b. Se distribuye en formato safetensors bajo la librería transformers y declara una arquitectura etiquetada como muse_glimmer, con pesos en bfloat16 y una mención explícita a "ternary" en los tags, lo que sugiere alguna forma de cuantización o representación ternaria en parte del modelo. El repositorio ocupa 143,9 GB y los metadatos del Hub indican 71.953.835.008 parámetros totales, coherente con la denominación "70b".
 
-El modelo esta pensado para tareas que combinan entrada de imagen y texto y generacion de texto, segun su pipeline declarado `image-text-to-text`. Los tags incluyen "multimodal", "conversational" y "ternary", lo que sugiere capacidades conversacionales y algun tipo de cuantizacion ternaria, aunque no se detalla en la informacion disponible como se aplica. El tag `endpoints_compatible` indica compatibilidad con endpoints de inferencia.
+El modelo está orientado a conversación multimodal (image-text-to-text) y su acceso es restringido (gated): requiere aceptar condiciones en Hugging Face antes de poder descargarlo. La licencia declarada es jirack-proprietary, una licencia propietaria específica del autor, no estándar. No se especifican idiomas soportados en los metadatos.
 
-Es relevante senalar que el acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos, y la licencia declarada es `jirack-proprietary`, de caracter propietario. El repositorio no registra descargas ni interacciones, y la informacion publica disponible es muy limitada, por lo que numerosos datos tecnicos deben marcarse como no disponibles.
+La relevancia de esta ficha es limitada por la escasez de información pública: el repositorio no registra descargas ni likes, no se han publicado resultados de benchmarks en la información disponible y la model card no aporta detalles sobre datos de entrenamiento, contexto o capacidades verificadas. Cualquier evaluación rigurosa requiere acceder al repositorio tras aceptar las condiciones de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | muse_glimmer (segun tags del repositorio; no se detalla la estructura interna) |
+| Arquitectura | muse_glimmer (según tags del Hub); detalles internos no disponibles |
 | Parametros totales | 71.953.835.008 (~72B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 en los pesos publicados; tag "ternary" (sin detalle de aplicacion) |
+| Tipos de cuantizacion | bfloat16 (pesos declarados); tag "ternary" sin detalle de aplicación |
 | Idiomas soportados | no disponible |
-| Licencia | jirack-proprietary (propietaria) |
+| Licencia | jirack-proprietary (licencia propietaria del autor, acceso gated) |
 | Formato de pesos | safetensors |
 | Pipeline | image-text-to-text |
-| Tamano del repositorio | 143,9 GB |
+| Librería | transformers |
+| Tamaño del repositorio | 143,9 GB |
 | Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no permite describir en detalle la arquitectura interna. Los tags indican la denominacion "muse_glimmer" y la presencia de componentes multimodales (image-text-to-text). No se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un diseno propietario especifico. El dato de parametros totales (unos 72B) procede directamente de los metadatos de safetensors y es fiable.
+La información disponible únicamente identifica la arquitectura mediante el tag muse_glimmer y el campo de pipeline image-text-to-text, lo que indica un modelo multimodal capaz de recibir imágenes y texto como entrada y generar texto como salida. Los tags incluyen además "multimodal", "conversational" y "ternary", este último probablemente referido a algún esquema de pesos o cuantización ternaria, aunque no se detalla en qué capas o componentes se aplica.
 
-Tampoco se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa. El tag "ternary" podria apuntar a tecnicas de cuantizacion ternaria, pero no se documenta su alcance ni en que fase se aplica. Todos estos aspectos deben considerarse no disponibles.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni innovaciones técnicas concretas como decodificación especulativa o mecanismos de atención lineal. Tampoco se especifica si el modelo emplea una arquitectura transformer densa, MoE o híbrida, más allá de la etiqueta muse_glimmer.
 
 ## Capacidades
 
-- Generacion de texto a partir de entradas multimodales (imagen y texto), segun el pipeline `image-text-to-text`.
-- Capacidad conversacional, segun el tag "conversational".
-- Procesamiento de imagenes combinado con instrucciones textuales (multimodalidad declarada en tags).
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidades especiales (modo thinking, audio, etc.): no disponible.
+- Generación de texto conversacional (tag "conversational").
+- Procesamiento multimodal image-text-to-text: entrada de imágenes junto con texto y generación de respuestas textuales.
+- Capacidad de razonamiento, código o matemáticas: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se listan idiomas).
+- Modo de razonamiento explícito (thinking mode): no disponible.
+- Capacidades de audio o vídeo: no disponible.
 
 ## Casos de uso
 
-- Descripcion y analisis de imagenes: el modelo puede recibir una imagen junto con una instruccion textual y generar una descripcion o analisis, aprovechando su pipeline image-text-to-text. Adecuado para catalogacion de imagenes o generacion de alt-text.
-- Asistentes conversacionales multimodales: dado su caracter conversacional y su entrada image-text, puede emplearse en interfaces de chat donde el usuario adjunta imagenes y formula preguntas sobre ellas.
-- Extraccion de informacion de documentos escaneados: al combinar vision y texto, podria utilizarse para transcribir o resumir contenido de capturas y documentos, siempre que la calidad del componente visual lo permita (no verificada).
-- Moderacion de contenido visual con contexto textual: el modelo podria evaluar imagenes acompanadas de texto para clasificar o describir contenido, integrado en pipelines de revision.
-- Prototipado de aplicaciones multimodales: util para equipos que necesiten experimentar con un modelo de ~72B en tareas imagen-texto antes de comprometerse con una solucion comercial.
-- Investigacion sobre arquitecturas propietarias: el modelo puede servir como objeto de estudio para comparar el comportamiento de arquitecturas no estandar (muse_glimmer) frente a transformers convencionales, sujeto a las restricciones de licencia.
-
-Nota: al ser un modelo propietario y de acceso restringido, el uso comercial y la redistribucion estan sujetos a los terminos de la licencia `jirack-proprietary`, que no se detallan en la informacion disponible.
+- Descripción y análisis de imágenes en entornos controlados: al ser un modelo image-text-to-text, puede emplearse para generar descripciones textuales de imágenes o responder preguntas sobre contenido visual, siempre que el caso de uso respete la licencia propietaria jirack-proprietary.
+- Asistentes conversacionales multimodales internos: el tag "conversational" y el pipeline image-text-to-text permiten integrarlo en flujos de diálogo donde el usuario adjunta imágenes, aunque la ausencia de datos de contexto y de benchmarks impide garantizar calidad en producción.
+- Evaluación e investigación de arquitecturas muse_glimmer: el modelo puede servir como objeto de estudio para investigadores interesados en arquitecturas multimodales con representaciones ternarias, dado el tag "ternary".
+- Prototipado de pipelines de visión-lenguaje: con pesos en safetensors y compatibilidad con transformers, puede cargarse en entornos de experimentación para probar integraciones image-text-to-text antes de optar por modelos con documentación más completa.
+- Pruebas de despliegue con endpoints compatibles: el tag "endpoints_compatible" sugiere compatibilidad con infraestructura de endpoints de Hugging Face, útil para validar flujos de servicio gestionado.
+- Escenarios de acceso restringido con acuerdo de licencia: al ser gated y con licencia propietaria, encaja en organizaciones que necesitan controlar la distribución de pesos y aceptar términos específicos antes de su uso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: los pesos ocupan aproximadamente 143,9 GB, por lo que se necesita un minimo de ~144 GB de VRAM solo para los pesos, mas memoria adicional para activaciones y cache KV.
-- GPU recomendadas: configuraciones multi-GPU de clase datacenter (varias A100 80 GB, H100 80 GB, etc.). Una sola GPU consumer no es suficiente en bfloat16.
-- Cabe en GPU consumer: no en bfloat16. Con cuantizacion agresiva (por ejemplo, 4 bits) el requisito podria reducirse a ~40 GB, aun por encima de la mayoria de GPUs consumer; no se dispone de pesos cuantizados publicados.
-- Opciones de despliegue: transformers (libreria declarada); compatibilidad con vLLM, llama.cpp, Ollama o TGI no confirmada en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con ~72B parámetros en bfloat16, los pesos ocupan aproximadamente 144 GB, por lo que la inferencia en precisión completa requiere del orden de 150-160 GB de VRAM considerando overhead de activaciones y KV cache (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: configuraciones multi-GPU de gama alta como 2x H100 80GB o 4x A100 80GB para bfloat16; no disponible confirmación oficial del autor.
+- ¿Cabe en consumer GPU?: no en bfloat16; requeriría cuantización agresiva (no se documentan formatos GGUF ni cuantizaciones alternativas en el repositorio).
+- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles según el tag "endpoints_compatible"; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas (contexto, licencia comparable, benchmarks) que permitan una comparativa fiable con alternativas de la misma categoria. La informacion proporcionada no incluye modelos comparables verificables.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| JiRackGlimmer_70b | ~72B | no disponible | jirack-proprietary | gated |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información suficiente para establecer una comparativa rigurosa: el modelo no publica benchmarks, no detalla contexto ni idiomas, y su licencia propietaria y acceso gated dificultan la comparación directa con alternativas abiertas. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: es necesario aceptar condiciones en Hugging Face; no es de descarga libre.
-- Licencia propietaria (`jirack-proprietary`): el uso comercial, la redistribucion y la modificacion estan sujetos a terminos no publicados en la informacion disponible; conviene revisarlos antes de cualquier uso en produccion.
-- Documentacion tecnica practicamente inexistente: se desconocen contexto, idiomas, datos de entrenamiento y proceso de alineacion, lo que impide evaluar sesgos y fiabilidad.
-- Riesgo de alucinacion: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, no puede estimarse su tasa de error.
-- Idiomas soportados no declarados: no puede garantizarse un rendimiento adecuado en castellano ni en otros idiomas.
-- Requisitos de hardware muy elevados (~144 GB en bfloat16), lo que limita su despliegue a infraestructura de datacenter.
-- Ausencia de descargas e interacciones: no hay evidencia de uso comunitario ni validacion externa.
-- El tag "ternary" sugiere cuantizacion, pero no se documenta su impacto en calidad ni su disponibilidad en los pesos publicados.
+- Sesgos conocidos: no disponible; no hay documentación sobre datos de entrenamiento ni evaluación de sesgos.
+- Riesgo de alucinación: no evaluado; sin benchmarks ni model card detallada no puede estimarse su fiabilidad.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados.
+- Restricciones de licencia: licencia jirack-proprietary, propietaria y no estándar; el uso comercial requiere revisar los términos exactos aceptados al solicitar acceso gated.
+- Acceso restringido: el repositorio es gated, por lo que la descarga y el uso están condicionados a la aceptación de condiciones en Hugging Face.
+- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta; ausencia de benchmarks, model card detallada y documentación de entrenamiento.
+- Representación ternaria: el tag "ternary" no viene acompañado de explicación sobre qué componentes la usan ni cómo afecta a la precisión o al soporte en herramientas estándar.
+- Caveat para producción: no se recomienda su uso en producción sin una evaluación previa propia de calidad, latencia y cumplimiento de licencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CMSManhattan/JiRackGlimmer_70b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

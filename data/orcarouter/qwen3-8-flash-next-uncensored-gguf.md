@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Uncensored-GGUF es una versión cuantizada en formato GGUF del modelo Qwen3.8-Flash-Next, publicada por el usuario orcarouter en Hugging Face. Se trata de una variante "abliterated" (sin censura), en la que se han eliminado o atenuado los mecanismos de rechazo del modelo base mediante técnicas de abliteration, orientada a tareas de red teaming, evaluación de seguridad y generación de contenido sin filtros. El modelo base es un transformer de tipo Mixture of Experts (MoE) desarrollado por el equipo Qwen (Alibaba), con aproximadamente 176.900 millones de parámetros totales, y capacidades multimodales de imagen-texto a texto.
+Qwen3.8-Flash-Next-Uncensored-GGUF es una cuantizacion en formato GGUF de la familia Qwen3.8-Flash-Next, publicada por el usuario orcarouter en Hugging Face. El modelo base es Qwen/Qwen3.8-Flash-Next, un modelo de arquitectura MoE (Mixture of Experts) con capacidades de vision-lenguaje (pipeline image-text-to-text), function calling y razonamiento, orientado a despliegue local mediante llama.cpp. La variante "Uncensored" ha sido sometida a un proceso de abliteration para eliminar mecanismos de rechazo.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo base de gran escala con arquitectura MoE, soporte de visión y function calling, y una modificación deliberada de los comportamientos de seguridad. El repositorio tiene un tamaño de 2.465,6 GB, lo que refleja la inclusión de múltiples cuantizaciones GGUF, además de un fichero mmproj para el proyector multimodal. Requiere acceso restringido (gated) en Hugging Face, es decir, es necesario aceptar condiciones antes de descargarlo.
+El modelo es relevante para la comunidad de desarrolladores e investigadores que necesitan ejecutar localmente un modelo multimodal de gran escala con capacidades de agente y tool calling, sin depender de APIs externas. Su publicacion en GGUF facilita la inferencia en hardware de consumo y servidores, y su naturaleza "uncensored" lo hace especialmente atractivo para equipos de red-teaming y evaluacion de seguridad de IA.
 
-El modelo está etiquetado con licencia Apache 2.0, soporta inglés y chino, y está diseñado para ejecutarse con llama.cpp y entornos compatibles con endpoints. Su volumen de descargas (396.256) y de likes (1.605) indica una adopción significativa en la comunidad de experimentación con modelos sin censura y evaluación de riesgos.
+Con 176.943.899.520 parametros totales en los metadatos del Hub y un repositorio de 2.465,6 GB (que incluye multiples cuantizaciones), se trata de un modelo de gran escala. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. Los idiomas declarados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), multimodal (image-text-to-text), con proyector mmproj |
-| Parametros totales | 176.943.899.520 (~176,9 mil millones) |
+| Arquitectura | MoE (Mixture of Experts), vision-language (image-text-to-text) |
+| Parametros totales | 176.943.899.520 (~177 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (múltiples niveles de cuantización incluidos en el repo; niveles concretos no especificados) |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con fichero mmproj para visión), compatible con llama.cpp |
+| Tipos de cuantizacion | GGUF (multiples variantes en el repo); imatrix |
+| Idiomas soportados | en, zh |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (llama.cpp); incluye mmproj para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura transformer con mezcla de expertos (MoE), según las etiquetas del repositorio. La variante publicada por orcarouter es una conversión a GGUF con cuantización asistida por imatrix, lo que permite ejecutar el modelo en llama.cpp y en entornos compatibles con endpoints. El repositorio incluye además un fichero mmproj, necesario para habilitar las capacidades de visión en el pipeline image-text-to-text.
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura MoE con componentes de vision-lenguaje, lo que permite procesar tanto texto como imagenes (pipeline image-text-to-text). La variante publicada por orcarouter es una cuantizacion GGUF generada con imatrix, lo que optimiza la precision de los pesos cuantizados para inferencia en llama.cpp. El tag "abliterated" indica que se ha aplicado una tecnica de abliteration para reducir los mecanismos de rechazo del modelo original, orientada a usos de red-teaming y evaluacion de seguridad.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) del modelo base en la información proporcionada. La modificación principal respecto al modelo original es la abliteration: una intervención sobre los pesos orientada a suprimir las direcciones de activación asociadas a los comportamientos de rechazo, lo que da lugar a la variante "uncensored". Esta técnica no reentrena el modelo, sino que altera sus representaciones internas, por lo que las capacidades subyacentes se mantienen en gran medida, aunque pueden verse afectadas la coherencia y la calidad en dominios sensibles.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que estos datos no aparecen en la informacion proporcionada. La presencia de tags como "reasoning" y "function-calling" sugiere que el modelo base fue entrenado o ajustado para tareas de razonamiento multi-paso y llamadas a funciones, pero no se especifican los detalles tecnicos del proceso.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento (etiqueta "reasoning") y resolución de problemas de varios pasos.
-- Generación y asistencia de código, con soporte de function calling / tool calling.
-- Capacidades de agente y razonamiento multi-paso (etiqueta "function-calling", "reasoning").
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text, fichero mmproj incluido).
-- Comportamiento "uncensored": ausencia o atenuación de rechazos ante peticiones que el modelo base declinaría.
-- Orientación a red teaming y evaluación de seguridad (etiquetas "ai-red-team", "red-teaming").
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible") y ejecución local vía llama.cpp.
+- Generacion de texto y razonamiento multi-paso (tag "reasoning").
+- Procesamiento de imagenes y texto (vision-language, pipeline image-text-to-text, con fichero mmproj).
+- Soporte de function calling / tool calling (tag "function-calling").
+- Capacidades de agente y razonamiento multi-paso (tags "reasoning", "conversational").
+- Capacidades multilingues limitadas a ingles y chino (en, zh).
+- Modo "uncensored" / abliterated, orientado a red-teaming y evaluacion de seguridad (tags "ai-red-team", "red-teaming").
+- Compatible con endpoints (tag "endpoints_compatible").
+- Cuantizacion GGUF para despliegue local con llama.cpp.
 
 ## Casos de uso
 
-- Red teaming y evaluación de seguridad: el modelo permite generar respuestas que el modelo base rechazaría, lo que facilita la construcción de conjuntos de prueba adversariales y la evaluación de clasificadores de contenido en pipelines de moderación.
-- Investigación sobre alineación y abliteration: comparar las respuestas del modelo base con las de esta variante permite estudiar qué comportamientos se ven afectados por la eliminación de direcciones de rechazo y cuantificar la degradación de calidad.
-- Pruebas de robustez de guardarraíles: integrar el modelo como generador adversario en un banco de pruebas que evalúe filtros de entrada y salida de un sistema de producción.
-- Asistencia de código en entornos controlados: gracias al soporte de function calling y tool calling, puede integrarse en pipelines internos de generación de código donde no se requieren filtros de contenido, con validación posterior mediante tests automáticos.
-- Procesamiento de documentos con imágenes: el pipeline image-text-to-text y el fichero mmproj permiten extraer información de capturas, diagramas o formularios escaneados en flujos de digitalización, combinando OCR implícito con razonamiento sobre el contenido.
-- Generación de datos sintéticos para entrenamiento: útil para producir corpus diversos en inglés y chino, incluyendo dominios que los modelos alineados evitan, siempre con revisión humana posterior.
-- Experimentación local con modelos MoE de gran escala: la disponibilidad de múltiples cuantizaciones GGUF con imatrix permite desplegar el modelo en hardware de gama alta de consumo y estudiar el equilibrio entre calidad y tamaño de cuantización.
+- Red-teaming y evaluacion de seguridad de IA: el modelo, al estar abliterated, permite a equipos de seguridad probar escenarios adversarios y evaluar la robustez de sistemas sin las restricciones de rechazo del modelo original. Es adecuado para investigacion controlada en entornos aislados.
+- Despliegue local de un modelo multimodal de gran escala: gracias al formato GGUF y al fichero mmproj, se puede ejecutar inferencia image-text-to-text en llama.cpp sin depender de APIs externas, lo que es util para prototipos y entornos con requisitos de privacidad.
+- Asistentes conversacionales multilingues (en/zh): el modelo soporta conversaciones multi-turno en ingles y chino, adecuado para aplicaciones de atencion al cliente o asistentes internos en organizaciones que operan en ambos idiomas.
+- Generacion de codigo con tool calling: el soporte de function calling permite integrar el modelo en pipelines que requieren invocar herramientas externas, como generacion de codigo asistida o automatizacion de tareas de desarrollo.
+- Investigacion academica en arquitecturas MoE y vision-lenguaje: el modelo permite estudiar el comportamiento de modelos MoE de gran escala cuantizados, asi como comparar el efecto de la abliteration en tareas de razonamiento y generacion.
+- Automatizacion de agentes multi-paso: el tag "reasoning" y el soporte de function calling lo hacen apto para prototipos de agentes que descomponen tareas en pasos y llaman a herramientas, siempre que el hardware disponible soporte el tamano del modelo.
+- Evaluacion comparativa de cuantizaciones: al existir multiples variantes GGUF en el repositorio, es util para medir el impacto de distintas cuantizaciones en calidad y latencia.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +54,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con ~176,9 mil millones de parámetros, una cuantización Q4 requiere del orden de 90-100 GB de VRAM o memoria unificada; Q8 se aproxima a los 180 GB. Los niveles concretos incluidos en el repositorio no están especificados.
-- GPU recomendadas: para cuantizaciones altas, múltiples A100 80 GB o H100 80 GB; para cuantizaciones bajas, configuraciones multi-GPU con 2-4 RTX 4090 (24 GB cada una) o una RTX 6000 Ada.
-- GPU de consumo: no cabe en una única GPU de consumo. Es viable en configuraciones multi-GPU o en sistemas con memoria unificada grande (por ejemplo, Apple Silicon con 128 GB o más) usando cuantizaciones agresivas.
-- Despliegue: llama.cpp es el soporte nativo del formato GGUF; también es compatible con entornos de endpoints según la etiqueta del repositorio. No se indica soporte explícito de vLLM o TGI para esta conversión.
-- Latencia y throughput: no disponibles. Al ser un MoE, el rendimiento depende del número de parámetros activos, dato no publicado en la información disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con ~177 mil millones de parametros totales, la inferencia en precision completa requeriria cientos de GB de VRAM; las cuantizaciones GGUF (4-bit, 8-bit, etc.) reducen este requisito, pero no se proporcionan cifras concretas en la informacion.
+- GPU recomendadas: no disponible. Por el tamano del modelo, se requiere hardware de servidor (A100, H100, etc.) o configuraciones multi-GPU; no cabe en GPU de consumo en cuantizaciones altas sin offloading.
+- Cabe en consumer GPU: no disponible; dado el numero de parametros, es improbable que quepa en una RTX 4090 o similar sin cuantizacion agresiva y offloading.
+- Opciones de despliegue: llama.cpp (formato GGUF), y potencialmente servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints OpenAI-like.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Uncensored-GGUF (este) | ~176,9 mil M (MoE) | no disponible | Apache 2.0 | GGUF + mmproj | Variante abliterated, multimodal, acceso gated |
-| Qwen3.8-Flash-Next (base) | ~176,9 mil M (MoE) | no disponible | Apache 2.0 | safetensors | Modelo original con alineación de seguridad intacta |
-| Otras variantes uncensored de la familia Qwen | no disponible | no disponible | variable | GGUF | No se dispone de datos verificables en la información proporcionada |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base Qwen/Qwen3.8-Flash-Next es el punto de comparacion directo, pero no se incluyen sus especificaciones completas (contexto, parametros activos, rendimiento) en la informacion disponible.
 
-No se dispone de información suficiente para comparar con alternativas de otros desarrolladores en la misma categoría (MoE multimodal de gran escala sin censura).
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next-Uncensored-GGUF (este) | ~177B totales | no disponible | qwen-community-1.0 | GGUF, gated |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | qwen-community-1.0 | no disponible en la info |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La abliteration degrada potencialmente la coherencia y la calidad en tareas sensibles; no es un modelo equivalente al base en todos los dominios.
-- Riesgo elevado de generar contenido dañino, ilegal o inexacto: no debe desplegarse en aplicaciones de cara al público sin capas adicionales de moderación.
-- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala, agravado por la reducción de rechazos.
-- Sesgos heredados del corpus de entrenamiento del modelo base, no corregidos por la cuantización ni por la abliteration.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- Aunque la licencia es Apache 2.0, el acceso está restringido (gated) en Hugging Face y requiere aceptar condiciones; conviene revisar los términos del modelo base Qwen3.8-Flash-Next antes de uso comercial.
-- El tamaño del repositorio (2.465,6 GB) implica requisitos de almacenamiento considerables y descargas largas.
-- No se han publicado benchmarks específicos de esta variante, por lo que no hay evidencia cuantitativa de su rendimiento frente al modelo base.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo abliterated, puede presentar comportamientos menos alineados que el modelo base.
+- Riesgo de alucinacion: no se proporcionan datos especificos; los modelos de gran escala MoE presentan riesgo de alucinacion, especialmente en tareas de razonamiento sin verificacion.
+- Limitaciones de contexto o idioma: solo se declaran ingles y chino (en, zh); no se especifica la longitud de contexto, lo que impide evaluar su idoneidad para tareas de contexto largo.
+- Restricciones de licencia: la licencia qwen-community-1.0 (etiquetada como "other") puede imponer condiciones para uso comercial; es necesario revisar los terminos completos antes de uso en produccion. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para produccion: el modelo esta orientado a red-teaming y usos de investigacion; su naturaleza "uncensored" puede implicar riesgos de seguridad y requiere supervision en entornos de produccion. El tamano del repositorio (2.465,6 GB) implica requisitos de almacenamiento considerables.
+- No se dispone de informacion sobre latencia, throughput ni requisitos de hardware verificados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
+- OrcaRouter (sitio principal): https://www.orcarouter.ai/
+- OrcaRouter (documentacion): https://docs.orcarouter.ai/introduction

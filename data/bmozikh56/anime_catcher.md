@@ -2,81 +2,89 @@
 
 ## Resumen
 
-Anime_Catcher (publicado bajo el título "Anime Downloader Bot") es un repositorio de Hugging Face del usuario bmozikh56 que no contiene un modelo de inteligencia artificial, sino el código de un bot de Telegram para descargar episodios de anime. El Space está configurado con SDK Docker en el puerto 7860 y su función es buscar series, resolver listas de episodios en versión subtitulada o doblada, extraer el flujo HLS sin recodificar y entregar el vídeo por Telegram o Google Drive.
+Anime_Catcher (publicado bajo el ID `bmozikh56/Anime_Catcher`) no es un modelo de inteligencia artificial, sino un repositorio de Hugging Face que contiene el codigo y la configuracion de un bot de Telegram para la descarga y gestion de episodios de anime. El proyecto, titulado "Anime Downloader Bot" en su model card, implementa un flujo completo de busqueda, resolucion de listas de episodios (sub y dub), extraccion de streams HLS sin recodificacion, muxado de subtitulos en ingles como pista suave y entrega del archivo final a Telegram o Google Drive.
 
-El sistema no emplea pesos neuronales ni inferencia: trabaja con el flujo H.264 original (x264), muxea la pista de subtítulos en inglés como pista blanda y elimina el ruido de tipografía (karaoke, dibujos vectoriales) de los ficheros WebVTT y ASS de origen. La entrega se hace por Telegram (con límite de 50 MB por fichero del bot, ampliable a 2 GB con `/login` o un servidor Bot API local) o por Google Drive (cuota gratuita de 15 GB con rotación automática de los ficheros creados por el propio bot).
+El repositorio se despliega como Space de Hugging Face con SDK Docker en el puerto 7860. La model card describe una hoja de ruta de cinco fases (busqueda enriquecida con metadatos de AniList, calendario de emisiones, watchlist con auto-descarga, funciones de confort y biblioteca privada) que, segun el autor, ya estan completadas. No se proporciona informacion sobre arquitectura de red neuronal, parametros, contexto ni licencia.
 
-Es relevante ahora únicamente como ejemplo de automatización de pipelines de descarga y muxeo con tolerancia a fallos (presupuesto de peticiones compartido, reanudación por segmento, failover entre catálogos y entre destinos), no como modelo de lenguaje. No se dispone de información sobre arquitectura neuronal, parámetros, contexto ni licencia, por lo que las secciones técnicas de esta ficha se limitan a reflejar lo declarado en la model card y a marcar como "no disponible" todo lo que no consta.
+La relevancia de esta ficha es limitada para el publico objetivo de evaluacion de modelos: no hay pesos, no hay pipeline declarado y no hay datos de entrenamiento. Se documenta como ficha tecnica del repositorio para dejar constancia de que no constituye un modelo evaluable en terminos de IA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal; es una aplicación Docker con bot de Telegram) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la card menciona subtítulos en inglés y episodios Sub/Dub, sin especificar idiomas del modelo) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene código y configuración de Docker, no pesos) |
+| Arquitectura | No disponible (no es un modelo de IA; es una aplicacion Docker) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (el repositorio contiene codigo y configuracion de Space Docker) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de modelo ni proceso de entrenamiento. El repositorio describe una aplicación Python empaquetada como Space Docker (puerto 7860) que integra un bot de Telegram, un cliente de Google Drive, un descargador HLS con presupuesto de peticiones compartido (aproximadamente dos segmentos por segundo) y un muxer que conserva el vídeo H.264 original sin recodificar a HEVC.
+No aplica en el sentido habitual de un modelo de lenguaje. El repositorio describe una aplicacion de software con las siguientes piezas tecnicas: un bot de Telegram, un resolvedor de fuentes de anime que obtiene listas de episodios sub y dub, un extractor de streams HLS que descarga el video H.264 (x264) sin recodificar, un muxer que inserta la pista de subtitulos en ingles como pista suave marcada como `default+forced`, y un componente de entrega que sube el archivo a Telegram o Google Drive con reintento cruzado en caso de fallo.
 
-Entre las decisiones técnicas destacadas de la card: parseo de WebVTT y ASS con eliminación de bloques de karaoke y coordenadas vectoriales; marcado de la pista de subtítulos como `default+forced`; reanudación de descargas a nivel de segmento conservando los ficheros en disco; cooldown por host de CDN; impersonación de TLS de Chrome cuando el HTTP simple es rechazado; failover entre dos catálogos (Anikoto y MKissa) y entre destinos (Telegram y Drive); y barrido de carpetas de trabajos obsoletos en el disco temporal de Render. No se documenta ningún uso de RLHF, DPO ni datos de entrenamiento.
+La model card menciona que el proyecto elimino la codificacion x265 que se ejecutaba en GitHub Actions y que ya no existe dependencia de GitHub. Tambien describe el parseo de subtitulos en formatos WebVTT y ASS, incluyendo la eliminacion de bloques de karaoke y coordenadas de dibujo vectorial, y la fusion de pistas de signs/songs con la pista de dialogo en una unica linea de tiempo deduplicada.
+
+No se documenta ningun proceso de entrenamiento, dataset, RLHF, DPO ni innovacion de inferencia, porque no hay modelo.
 
 ## Capacidades
 
-- Búsqueda de anime y resolución de listas de episodios en versión Sub y Dub.
-- Descarga de flujos HLS sin recodificación, preservando el vídeo H.264 (x264) de origen.
-- Muxeo de subtítulos en inglés como pista blanda, con limpieza de tipografía y karaoke.
-- Entrega por Telegram (partes sin pérdida o fichero único de hasta 2 GB con `/login`) y por Google Drive.
-- Rotación automática de espacio en Drive eliminando únicamente ficheros subidos por el propio bot.
-- Failover automático entre destinos y entre catálogos ante fallos de subida o de resolución.
-- Reintento con reanudación por segmento y gestión de retos anti-bot (WAF con nombre, no 403/429 simples).
-- Comandos de administración: `/stats` para administradores, `/login` para vincular cuenta de Telegram, botón manual de reintento.
-- Límites configurables: `MAX_CONCURRENT_DOWNLOADS` (por defecto 2) y `DAILY_LIMIT_PER_USER` (por defecto 15).
+- Busqueda de anime con metadatos enriquecidos (ano, formato, puntuacion, estado, generos, portada y siguiente episodio) obtenidos de AniList sin clave de API.
+- Resolucion de listas de episodios en versiones sub y dub.
+- Descarga de streams HLS sin recodificacion, manteniendo el video H.264 original.
+- Muxado de subtitulos en ingles (WebVTT y ASS) como pista suave `default+forced`, con limpieza de karaoke y dibujos vectoriales.
+- Fusion de pistas de signs/songs con la pista de dialogo en una sola linea de tiempo.
+- Entrega de archivos a Telegram o Google Drive con reintento cruzado ante fallo.
+- Nomenclatura de archivos con espacios (`Title SxxExx [audio] [quality]`).
+- Descubrimiento con tendencias, temporada actual, mas populares, seleccion aleatoria y navegacion por 18 generos y 36 etiquetas populares, con paginacion de 10 resultados por pulsacion.
+- Calendario de emisiones (hoy y esta semana) con horas por zona horaria del propietario, seguimiento de series con eleccion sub/dub y recordatorio diario.
+- Watchlist de series en emision con auto-descarga de nuevos episodios, pausa y baja desde la tarjeta de cada serie.
+- Deteccion de secuelas y siguiente cour, con continuacion automatica cuando la serie ya se esta descargando.
+- Horas de silencio con resumen al finalizar la ventana y recuperacion de episodios perdidos en orden.
+- Feed `.ics` privado para suscribir las series seguidas en Google Calendar o Apple Calendar.
+- Biblioteca privada en un grupo con Topics habilitados, un topic por serie, enlazado mediante `/link`.
+
+No se documenta soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento, porque no es un modelo de IA.
 
 ## Casos de uso
 
-- Archivado personal de episodios en Google Drive: el bot resuelve el episodio, descarga el HLS y lo sube a la carpeta configurada en `GDRIVE_FOLDER_ID`, rotando los ficheros antiguos cuando se agota la cuota de 15 GB.
-- Distribución a un grupo de Telegram: con `BOT_TOKEN` y, opcionalmente, `TG_API_ID`/`TG_API_HASH`, los episodios llegan como fichero único de hasta 2 GB o en partes completas sin pérdida.
-- Despliegue autohospedado en Render: el servicio se mantiene despierto con un pinger externo que consulta `/healthz` cada 5 minutos, y la base de datos y la cola de actualizaciones de Telegram permiten reanudar trabajos tras un reinicio.
-- Integración en un pipeline doméstico de muxeo: al conservar el H.264 original y añadir la pista de subtítulos como `default+forced`, el resultado se reproduce directamente en VLC y en muchas apps de TV y móvil sin configuración adicional.
-- Gestión de cuotas y límites por usuario en un bot compartido: `DAILY_LIMIT_PER_USER` y `MAX_CONCURRENT_DOWNLOADS` permiten acotar el consumo de ancho de banda y de peticiones a la CDN de origen.
-- Recuperación ante caídas de la CDN: el presupuesto compartido de peticiones, el cooldown por host y el failover entre catálogos permiten completar episodios cuando una de las fuentes empieza a rechazar peticiones sin cabeceras `Origin`/`X-Requested-With`.
+- Descarga automatizada de episodios de anime en emision: el bot consulta el calendario de emisiones y descarga automaticamente los nuevos episodios de las series seguidas, entregandolos a Telegram o Google Drive segun la configuracion de cada serie.
+- Visionado con subtitulos en ingles activados por defecto: la pista de subtitulos se marca como `default+forced`, de modo que reproductores como VLC o aplicaciones de TV y movil que ignoran una pista `default` simple arrancan el episodio con el subtitulo ya visible.
+- Busqueda y descubrimiento de titulos: el usuario puede explorar tendencias, temporada, populares, seleccion aleatoria y navegar por 18 generos y 36 etiquetas, con tarjetas que incluyen portada, puntuacion, estado y siguiente emision.
+- Gestion de una biblioteca personal de episodios: un grupo privado con Topics habilitados mantiene los episodios terminados, un topic por serie, mientras el chat del bot actua como panel de control.
+- Suscripcion a un calendario de emisiones: el feed `.ics` permite ver en Google Calendar o Apple Calendar las series seguidas y sus horarios de emision.
+- Recuperacion de episodios perdidos: la funcion de catch-up descarga en orden los episodios no descargados de una serie con auto-descarga activa.
+- Seguimiento de secuelas y siguientes cours: el bot pregunta una vez si se desea seguir una secuela anunciada y, cuando empieza a emitirse, la sigue y la descarga automaticamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; no hay modelo neuronal que cargar.
-- GPU recomendadas: no aplica; la card no menciona requisitos de GPU.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue: Space Docker en Hugging Face (puerto 7860), despliegue en Render, o ejecución local con `pip install -r requirements.txt`, `cp .env.example .env`, `python scripts/drive_auth.py` y `python main.py`.
-- Almacenamiento: se requiere disco para los segmentos descargados (se conservan para reanudar), con barrido de carpetas obsoletas cuando el espacio es escaso.
-- Latencia y throughput: no disponibles; la card solo indica un presupuesto de aproximadamente dos segmentos por segundo hacia la CDN de origen.
+- No se especifican requisitos de VRAM ni de GPU, porque el repositorio no contiene un modelo de IA.
+- El despliegue se realiza como Space de Hugging Face con SDK Docker en el puerto 7860, sobre infraestructura gratuita segun la model card.
+- No se documentan opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI) porque no aplican.
+- No se documentan latencia ni throughput. La model card indica que el video se entrega "casi al instante" porque no hay recodificacion HEVC, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos o proyectos comparables de la misma categoría.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables, ya que el repositorio no contiene un modelo de IA sino una aplicacion de descarga y gestion de anime.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona, no soporta tool calling ni agentes en el sentido habitual; evaluarlo como modelo de lenguaje carece de sentido.
-- La licencia no está declarada, por lo que el uso comercial y la redistribución del código quedan sin marco legal explícito.
-- El bot depende de fuentes de terceros (catálogos Anikoto y MKissa y sus CDN); la disponibilidad, la legalidad y los términos de uso de esas fuentes no se detallan en la card y son responsabilidad del operador.
-- El límite de 50 MB por fichero del Bot API de Telegram obliga a enviar partes o a configurar `/login` o un servidor Bot API local para ficheros de hasta 2 GB.
-- La cuota gratuita de Google Drive es de 15 GB y la rotación solo elimina ficheros creados por el bot; otros contenidos del usuario no se gestionan.
-- El disco temporal de Render puede llenarse; la card indica que se barren carpetas obsoletas, pero no se garantiza un comportamiento libre de fallos bajo carga alta.
-- No se documentan sesgos, riesgo de alucinación ni cobertura lingüística porque no hay componente generativo.
-- La fecha de creación indicada (2026-12-06) es posterior a la de actualización (2026-12-06T10:07:50), lo que sugiere metadatos inconsistentes en el repositorio.
+- El repositorio no contiene pesos de modelo, pipeline declarado, licencia ni idiomas soportados; no es evaluable como modelo de IA.
+- La licencia no esta disponible, por lo que no se puede determinar si el uso comercial esta permitido.
+- El bot depende de servicios de terceros (AniList, animeschedule.net, fuentes de anime, Telegram y Google Drive); la model card indica que AniList y animeschedule.net tienen mecanismos de respaldo, pero no se detallan los terminos de uso de las fuentes de anime.
+- La model card describe una hoja de ruta de cinco fases marcadas como completadas, pero no se aporta evidencia de pruebas ni de calidad del codigo.
+- No se documentan sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma, porque no aplican a una aplicacion de descarga.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Cualquier uso en produccion requiere revisar la legalidad de la descarga de contenido audiovisual en la jurisdiccion correspondiente y los terminos de servicio de las plataformas implicadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bmozikh56/Anime_Catcher
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/bmozikh56/Anime_Catcher
+- AniList (fuente de metadatos citada): https://anilist.co
+- animeschedule.net (fuente de horarios citada): https://animeschedule.net

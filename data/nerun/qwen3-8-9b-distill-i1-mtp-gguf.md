@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Qwen3.8-9B-Distill-i1-MTP-GGUF es una coleccion de cuantizaciones GGUF del modelo empero-ai/Qwen3.8-9B-Distill, publicada por el usuario nerun en Hugging Face. El repositorio ofrece 26 variantes de cuantizacion, desde IQ1_S (2,9 GiB) hasta BF16 (17,1 GiB), todas generadas con llama.cpp b12503 aplicando una importance matrix (imatrix) para mejorar la fidelidad de las cuantizaciones de baja precision. Ademas, incorpora la cabeza MTP (multi-token prediction) en cada archivo, lo que permite decodificacion especulativa con un unico modelo.
+Qwen3.8-9B-Distill-i1-MTP-GGUF es un repositorio de cuantizaciones GGUF (con matriz de importancia, imatrix) del modelo empero-ai/Qwen3.8-9B-Distill, publicado por el usuario nerun. El modelo base es un transformer de aproximadamente 9.000 millones de parámetros desarrollado por Empero, con capacidades declaradas de visión, razonamiento, código, uso de herramientas y modo agéntico. La particularidad de este repositorio es que cada archivo GGUF incorpora ya embebido el bloque MTP (multi-token prediction) en `blk.32.nextn.*`, lo que permite decodificación especulativa en un único archivo sin necesidad de cargar un modelo borrador aparte.
 
-El modelo base es un destilado de la familia Qwen3.8 con 9B parametros nominales, orientado a razonamiento, codigo, uso de herramientas y capacidades agenticas, con soporte de vision mediante un proyector multimodal separado (mmproj). La relevancia de esta publicacion radica en que permite ejecutar un modelo de 9B con vision y decodificacion especulativa en hardware de consumo, incluyendo GPUs con 8 GB de VRAM, manteniendo licencia Apache 2.0.
-
-El autor reporta una mejora de velocidad de generacion de aproximadamente un 42% al activar MTP (de 36,82 a 52,29 tokens por segundo) en una Radeon RX 6600M de 8 GB, lo que convierte a esta distribucion en una opcion practica para despliegues locales con llama.cpp.
+El repositorio ofrece 16 cuantizaciones que van desde IQ2_XS (3,4 GiB) hasta BF16 (17,1 GiB), además de dos proyectores multimodales (mmproj en q8_0 y f16) para habilitar la entrada de imágenes con `--mmproj`. Según el autor, el MTP aporta alrededor de un 42 % de mejora en velocidad de generación (52,29 t/s frente a 36,82 t/s) medido sobre una AMD Radeon RX 6600M de 8 GB. Requiere llama.cpp b12343 o superior con soporte de `--spec-type draft-mtp`, y está orientado a despliegues locales en hardware consumer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.8), con cabeza MTP embebida y proyector de vision separado |
-| Parametros totales | 456.010.480 (dato de safetensors del modelo base); el nombre comercial indica 9B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (arquitectura compartida con Qwen3.5-9B-Unloop, según el autor); incluye bloque MTP embebido |
+| Parametros totales | ~9B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, Q8_0 (sin imatrix), BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con imatrix; incluye mmproj en q8_0 y f16) |
+| Tipos de cuantizacion | i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_K_S, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, Q8_0, BF16; mmproj en q8_0 y f16 |
+| Idiomas soportados | no disponible (la model card no lista idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer derivado de la familia Qwen3.8, destilado por Empero. La model card del repositorio de cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO; esa informacion corresponderia al repositorio original empero-ai/Qwen3.8-9B-Distill, que no se incluye completo en la informacion disponible. Los tags del modelo indican capacidades de razonamiento, codigo, uso de herramientas, agentica y vision, lo que sugiere un entrenamiento orientado a tareas de instruccion y agentes.
+El modelo base es un transformer de aproximadamente 9B parámetros. El autor indica que comparte arquitectura con Qwen3.5-9B-Unloop, y la presencia de tensores `blk.0.ssm_beta.weight` en la advertencia de versiones antiguas de llama.cpp sugiere componentes de tipo state-space (SSM) o híbridos en la arquitectura. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovacion tecnica principal de esta distribucion es la incorporacion de la cabeza MTP (multi-token prediction) en cada archivo GGUF. El bloque `blk.32.nextn.*` se trasplanta desde srmiles/Qwen3.8-9B-Distill-MTP-GGUF (cabeza Q8_0 para cuantizaciones hasta Q8_0, cabeza BF16 para el archivo BF16), siguiendo el "Metodo 2" descrito en el README de a4lg/Qwen3.5-9B-MTP-ONLY-GGUF. Esto permite usar decodificacion especulativa con `--spec-type draft-mtp` sin necesidad de un modelo borrador separado. Las cuantizaciones se generaron calculando una importance matrix con `llama-imatrix` sobre una copia Q8_0 y el texto de calibracion de bartowski1182, y aplicando `llama-quantize --imatrix` sobre el BF16 convertido.
+La innovación técnica destacable de este repositorio es la incorporación de un bloque MTP (multi-token prediction) embebido en cada archivo GGUF, transplantado desde srmiles/Qwen3.8-9B-Distill-MTP-GGUF mediante un script de conversión. Esto permite usar el propio archivo como modelo principal y como borrador para decodificación especulativa (`--spec-type draft-mtp`), sin necesidad de un segundo modelo. Las cuantizaciones se generaron con `llama-imatrix` usando el texto de calibración de bartowski1182 y `llama-quantize --imatrix`, con llama.cpp b12503. Algunas cuantizaciones fueron descartadas (IQ1_S, IQ1_M, IQ2_XXS por degradación excesiva; Q2_K_S, Q3_K_S, IQ3_S, Q3_K_M, Q4_0, IQ4_NL, Q4_1 por estar igualadas o superadas por cuantizaciones más pequeñas) según pruebas de divergencia KL sobre Qwen3.5-9B-Unloop.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento (reasoning) segun los tags del modelo.
-- Generacion y asistencia de codigo.
-- Uso de herramientas y function calling (tool-use).
-- Flujos agenticos y razonamiento multi-paso.
-- Capacidades de vision mediante el proyector mmproj (q8_0 o f16) cargado con `--mmproj`.
-- Decodificacion especulativa integrada mediante la cabeza MTP embebida.
-- Capacidades multilingues: no disponible (los idiomas no se detallan en la informacion proporcionada).
+- Generación de texto conversacional y razonamiento (etiquetas think, según los tags del repositorio).
+- Generación de código y uso de herramientas (tool calling / function calling), según los tags `code` y `tool-use`.
+- Flujos agénticos y razonamiento multi-paso (tag `agentic`).
+- Capacidades multimodales de visión mediante los proyectores mmproj (q8_0 o f16) cargados con `--mmproj`.
+- Decodificación especulativa integrada mediante el bloque MTP embebido.
+- Capacidades multilingües: no disponible (no se especifican idiomas).
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede ejecutarse con llama.cpp en una GPU de consumo usando cuantizaciones Q4_K_M (5,5 GiB) o IQ4_XS (5,1 GiB), ofreciendo generacion de codigo y tool calling sin depender de servicios en la nube.
-- Agente autonomo con uso de herramientas: los tags de agentic y tool-use, junto con la decodificacion especulativa MTP, permiten construir bucles de razonamiento multi-paso con latencia reducida (hasta un 42% mas de velocidad de generacion reportada).
-- Procesamiento de documentos con imagenes: cargando el mmproj q8_0 (595 MiB) o f16 (876 MiB) se habilita la entrada visual, util para extraccion de informacion de capturas, diagramas o formularios.
-- Despliegue en estaciones de trabajo con 8 GB de VRAM: las variantes IQ3_M o Q3_K_M (4,4-4,6 GiB) dejan margen para el contexto y el proyector de vision en GPUs como la RX 6600M o RTX 3060.
-- Prototipado rapido en CPU: las cuantizaciones IQ2 e IQ3 (3,2-4,4 GiB) permiten ejecutar el modelo en equipos sin GPU dedicada, con llama.cpp y `-ngl 0`.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 26 variantes con imatrix y un archivo de importance matrix, lo que facilita estudios de degradacion por cuantizacion en tareas de razonamiento y codigo.
-- Servicio de inferencia con llama-server: el comando documentado (`llama-server` con `-fa on`, `-ctk q8_0`, `-ctv q8_0` y `--spec-type draft-mtp`) permite levantar un endpoint compatible con la API de llama.cpp para integracion en aplicaciones.
+- Asistente de programación local: el modelo puede ejecutarse en una GPU consumer con cuantizaciones Q4_K_M (5,5 GiB) o IQ4_XS (5,1 GiB), ofreciendo generación de código y tool calling sin depender de la nube.
+- Agentes autónomos multi-paso: el soporte de tool calling y razonamiento multi-paso permite construir pipelines de agentes que invocan funciones externas y encadenan decisiones.
+- Análisis de imágenes en local: cargando el mmproj q8_0 (595 MiB) junto a cualquier cuantización, se habilita entrada visual para tareas como descripción de capturas o extracción de información de documentos escaneados.
+- Chat conversacional de bajo coste: las cuantizaciones IQ2/IQ3 (3,4–4,9 GiB) permiten desplegar un asistente conversacional en GPUs de 4–6 GB de VRAM.
+- Aceleración de inferencia en hardware modesto: el MTP embebido aporta ~42 % más velocidad de generación en una RX 6600M de 8 GB, útil para entornos con presupuesto de cómputo limitado.
+- Prototipado e investigación: la disponibilidad de 16 niveles de cuantización y dos proyectores permite estudiar el equilibrio entre calidad y tamaño sin reentrenar.
+- Despliegue en servidor con llama-server: la configuración documentada (`-ngl auto -c 0 -fit on -fitc 32768 -fa on -ctk q8_0 -ctv q8_0`) facilita servir el modelo con contexto de 32.768 tokens y caché KV cuantizada.
 
 ## Benchmarks y rendimiento
 
-El autor publica unicamente mediciones de velocidad de generacion con la cuantizacion IQ4_XS y `--spec-draft-n-max 2`, sobre una Radeon RX 6600M (Navi 23, 8 GB), CPU Ryzen 5 5000, 32 GB DDR4-3200, Debian testing y llama.cpp b12503:
+El autor advierte explícitamente de que se midan los benchmarks en la propia máquina antes de confiar en los números. Los únicos datos publicados son de velocidad de generación, medidos con IQ4_XS, `--spec-draft-n-max 2`, sobre una AMD Radeon RX 6600M (Navi 23, 8 GB), CPU AMD Ryzen 5 5000 series, 32 GB DDR4-3200, Debian GNU/Linux Forky/testing y llama.cpp b12503:
 
 | Configuracion | Generacion (t/s) |
-|---|---:|
+|---|---|
 | Sin MTP (baseline) | 36,82 |
 | `--spec-draft-n-max 2` | 52,29 |
 
-La mejora reportada es de aproximadamente +42% en velocidad de generacion. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Mejora de aproximadamente +42 % en velocidad de generación frente al mismo modelo sin MTP. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: IQ1_S ~3,1 GB; IQ2_M ~4,0 GB; Q3_K_M ~4,9 GB; IQ4_XS ~5,5 GB; Q4_K_M ~5,9 GB; Q5_K_M ~6,8 GB; Q6_K ~7,6 GB; Q8_0 ~9,8 GB; BF16 ~18,4 GB. Anadir ~0,6-0,9 GB si se carga el proyector de vision.
-- GPU recomendadas: para BF16, A100 o H100; para Q8_0, RTX 4090 (24 GB) o A100; para Q4_K_M e inferiores, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o RX 6600M 8 GB.
-- Cabe en GPU de consumo: si, desde IQ1_S hasta Q6_K en GPUs de 8 GB, y hasta Q8_0 en GPUs de 12 GB o mas.
-- Opciones de despliegue: llama.cpp (obligatorio build b12343 o superior, `llama` v1.0.0 o superior) mediante `llama-server` o `llama-cli`. No se documenta compatibilidad con vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: 36,82 t/s sin MTP y 52,29 t/s con MTP en RX 6600M con IQ4_XS; no hay datos para otras GPUs.
+- VRAM estimada para inferencia: entre ~3,4 GiB (IQ2_XS) y ~17,1 GiB (BF16) para los pesos; añadir ~595 MiB (mmproj q8_0) o ~876 MiB (mmproj f16) si se usa visión, más la caché KV (configurable con `-ctk q8_0 -ctv q8_0`).
+- GPU recomendadas: no se especifican oficialmente; el autor midió con una AMD Radeon RX 6600M de 8 GB. Por tamaño de pesos, cuantizaciones Q4_K_M (5,5 GiB) caben en GPUs de 8 GB; IQ2/IQ3 caben en GPUs de 4–6 GB; Q8_0 y BF16 requieren GPUs de 12–24 GB.
+- Cabe en GPU consumer: sí, en cuantizaciones IQ2 a Q6_K (3,4–7,1 GiB) en GPUs de 8 GB o superiores; Q8_0 y BF16 en GPUs de 12 GB o más.
+- Opciones de despliegue: llama.cpp (llama-server), con soporte obligatorio de MTP (`--spec-type draft-mtp`) y versión b12343 o superior (llama v1.0.0 o superior). No se mencionan otras opciones como vLLM, Ollama o TGI.
+- Latencia y throughput estimados: 52,29 t/s con MTP y 36,82 t/s sin MTP en RX 6600M con IQ4_XS; el resto de configuraciones no están medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | MTP / especulativo | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| nerun/Qwen3.8-9B-Distill-i1-MTP-GGUF | 9B (nominal) | no disponible | Si (mmproj) | Si, embebido | Apache 2.0 | GGUF |
-| empero-ai/Qwen3.8-9B-Distill | 9B (nominal) | no disponible | Si (segun tags) | No documentado | Apache 2.0 | safetensors |
-| srmiles/Qwen3.8-9B-Distill-MTP-GGUF | 9B (nominal) | no disponible | no disponible | Si (origen de la cabeza MTP) | no disponible | GGUF |
-| a4lg/Qwen3.5-9B-MTP-ONLY-GGUF | 9B (nominal) | no disponible | no disponible | Si (solo cabeza MTP) | no disponible | GGUF |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-9B-Distill-i1-MTP-GGUF (este) | ~9B | no disponible | 52,29 t/s con MTP en RX 6600M (IQ4_XS) | apache-2.0 | GGUF en HF |
+| empero-ai/Qwen3.8-9B-Distill (base) | ~9B | no disponible | no disponible | apache-2.0 | Pesos Transformers en HF |
+| srmiles/Qwen3.8-9B-Distill-MTP-GGUF | ~9B | no disponible | no disponible | no disponible | GGUF en HF |
+| Qwen3.5-9B-Unloop-i1-MTP-GGUF (nerun) | ~9B | no disponible | no disponible | no disponible | GGUF en HF |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+Los tres modelos comparables pertenecen al mismo linaje (Qwen3.8-9B-Distill o su arquitectura compartida Qwen3.5-9B-Unloop) y no se dispone de datos de rendimiento ni de contexto para establecer una comparación de calidad.
 
 ## Limitaciones y advertencias
 
-- Requiere llama.cpp b12343 o superior con soporte de MTP (`--spec-type draft-mtp`); builds anteriores fallan al cargar con un error de tensor ausente (`blk.0.ssm_beta.weight`).
-- El archivo debe usarse como modelo principal; no debe pasarse de nuevo con `--model-draft`.
-- Los benchmarks de velocidad son de una unica configuracion de hardware (RX 6600M, IQ4_XS) y el propio autor advierte que deben verificarse en cada maquina.
-- Las cuantizaciones de 1 y 2 bits (IQ1_S a IQ2_M) probablemente degradan la calidad de forma significativa; no se publican mediciones de perplejidad ni de calidad por cuantizacion.
-- No se detallan los idiomas soportados ni el contexto maximo, lo que limita la planificacion de despliegues multilingues o de contexto largo.
-- No se han publicado evaluaciones de sesgo, alucinacion o seguridad en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base empero-ai/Qwen3.8-9B-Distill; conviene verificar los terminos del repositorio original.
-- El dato de parametros totales en safetensors (456 millones) no concuerda con el nombre comercial de 9B; debe tratarse con cautela hasta confirmar la configuracion real del modelo base.
-- El repositorio ocupa 147,7 GB, por lo que descargar el conjunto completo de cuantizaciones requiere un plan de almacenamiento amplio.
+- Requiere llama.cpp b12343 o superior (llama v1.0.0 o superior) con soporte de MTP (`--spec-type draft-mtp`); versiones anteriores fallan al cargar con un error de tensor ausente (`blk.0.ssm_beta.weight`).
+- El bloque MTP ya está embebido: no debe pasarse el archivo de nuevo con `--model-draft`.
+- Los archivos Q8_0 y BF16 no llevan el prefijo `.i1` en el nombre (`Qwen3.8-9B-Distill-MTP-Q8_0.gguf` y `Qwen3.8-9B-Distill-MTP-BF16.gguf`).
+- Los benchmarks de velocidad proceden de una única configuración de hardware (RX 6600M, IQ4_XS, `--spec-draft-n-max 2`); el autor advierte de que otros quants y hardware pueden comportarse de forma distinta.
+- No se han publicado datos de sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto en la información disponible.
+- Las cuantizaciones IQ1_S, IQ1_M e IQ2_XXS fueron retiradas por degradación excesiva; otras fueron descartadas por estar igualadas o superadas por cuantizaciones más pequeñas.
+- La licencia apache-2.0 del repositorio se hereda del modelo base empero-ai/Qwen3.8-9B-Distill; conviene verificar los términos del modelo base antes de uso comercial.
+- El tamaño del repositorio es de 147,7 GB, lo que implica descargar solo el archivo GGUF y el mmproj necesarios, no el repositorio completo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nerun/Qwen3.8-9B-Distill-i1-MTP-GGUF
 - Modelo base: https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
-- Origen de la cabeza MTP: https://huggingface.co/srmiles/Qwen3.8-9B-Distill-MTP-GGUF
-- README de referencia para trasplante MTP: https://huggingface.co/a4lg/Qwen3.5-9B-MTP-ONLY-GGUF
-- Script de cuantizacion del autor: https://github.com/nerun/imatrix-gguf-quantizer
-- Script de trasplante MTP: https://gist.github.com/nerun/6a3d7333815f60f1ae3c26e235136f2e
-- Texto de calibracion imatrix: https://gist.githubusercontent.com/bartowski1182/eb213dccb3571f863da82e99418f81e8/raw/calibration_datav3.txt
+- MTP head de origen: https://huggingface.co/srmiles/Qwen3.8-9B-Distill-MTP-GGUF
+- Informe de divergencia KL (wiki, 160 chunks): https://huggingface.co/nerun/Qwen3.5-9B-Unloop-i1-MTP-GGUF/blob/main/docs/kld_report%20%28wiki%29.md
+- Informe de divergencia KL (arc, mmlu, wiki, 64 chunks): https://huggingface.co/nerun/Qwen3.5-9B-Unloop-i1-MTP-GGUF/blob/main/docs/kld_report%20%28arcc%2C%20mmlu%2C%20wiki%29.md
+- Script de cuantización imatrix: https://github.com/nerun/imatrix-gguf-quantizer
+- Script de transplante MTP: https://gist.github.com/nerun/6a3d7333815f60f1ae3c26e235136f2e
+- README de a4lg (MTP-ONLY-GGUF): https://huggingface.co/a4lg/Qwen3.5-9B-MTP-ONLY-GGUF
+- Texto de calibración: https://gist.githubusercontent.com/bartowski1182/eb213dccb3571f863da82e99418f81e8/raw/calibration_datav3.txt
+- Web de Empero: https://empero.org

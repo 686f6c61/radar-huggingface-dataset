@@ -2,113 +2,102 @@
 
 ## Resumen
 
-JELLO (Jointly Evolving Loops via Lamarckian Optimization) para Scale-RAE DiT-2.4B es un checkpoint de ajuste fino por preferencias humanas para un Diffusion Transformer (DiT) de generacion texto-a-imagen. Lo publica el colectivo jello-diffusion sobre el backbone `nyu-visionx/Scale-RAE-Qwen1.5B_DiT2.4B`, que combina un codificador de texto Qwen 1.5B con un DiT de 2.4B parametros que opera en el espacio latente de un autoencoder de Scale-RAE basado en SigLIP2.
+JELLO para Scale-RAE DiT-2.4B es un checkpoint de ajuste fino por preferencias humanas sobre el modelo base `nyu-visionx/Scale-RAE-Qwen1.5B_DiT2.4B`, desarrollado por el autor `jello-diffusion`. El método JELLO (Jointly Evolving Loops via Lamarckian Optimization) alinea Diffusion Transformers (DiT) preentrenados con recompensas de preferencia humana mediante la evolución conjunta de planificaciones de bucles (loop schedules) específicas por paso y bloque, junto con adaptadores ligeros NoRA y puertas residuales por bucle que se heredan entre generaciones.
 
-La innovacion del metodo es que, en lugar de alinear el modelo con un reward model en tiempo de inferencia (busqueda, reranking o guiado por clasificador), JELLO aprende directamente una programacion de bucles (loop schedule) especifica por paso y por bloque, junto con adaptadores ligeros NoRA y compuertas residuales por bucle que se heredan entre generaciones. El resultado es un modelo que genera en una sola pasada, sin CFG (guidance 1.0), con 11 pasos de denoising y 468 llamadas a bloque por muestra.
+El resultado es un modelo de texto-a-imagen que genera a 224×224 píxeles en el espacio latente RAE (SigLIP2), condicionado por texto mediante un LLM Qwen 1.5B, con un backbone de 32 bloques LightningDiT. La relevancia de este checkpoint radica en que logra mejoras notables en métricas de preferencia (ImageReward de 0.409 a 1.000, HPSv3 de 6.40 a 10.82) con menos llamadas de bloque (468 frente a 480 del base) y menor coste computacional (9.21 TMACs frente a 9.46), sin requerir modelo de recompensa, búsqueda ni re-ranking en inferencia: una sola pasada hacia adelante con la planificación aprendida y los pesos adaptados.
 
-Es relevante porque consigue mejoras sustanciales en metricas de preferencia humana (ImageReward 1.000, HPSv3 10.82) frente al modelo base (0.409 y 6.40 respectivamente) reduciendo ademas el coste computacional (9.21 TMACs frente a 9.46 del base con bloques emparejados). El checkpoint se distribuye bajo licencia MIT y esta pensado para investigacion y despliegue de generacion de imagenes a 224x224.
+El modelo se distribuye bajo licencia `jello-cc-by-nc-4.0-upstream-bases`, que combina CC BY-NC 4.0 para las contribuciones JELLO con los términos de los modelos base congelados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (LightningDiT) con backbone Scale-RAE; 32 bloques; espacio latente RAE (SigLIP2) |
-| Parametros totales | 2.4B (DiT) + Qwen 1.5B (codificador de texto) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (condicionamiento por prompt de texto, sin ventana declarada) |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en FP32) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (adaptadores NoRA en FP32) + `schedule.json` y `state.json` |
-| Resolucion de generacion | 224x224 |
-| Pasos de denoising | 11 llamadas al denoiser (12 puntos de flujo) |
-| Llamadas a bloque por muestra | 468 |
-| Compute (TMACs) | 9.21 (adaptadores fusionados) |
-| Guidance | Ninguno (CFG = 1.0); soporta Loop Guidance con g=6 (820 llamadas) |
-| Parametrizacion del adaptador | NoRA (rango externo 192, rango interno 4 / 48 dim interna) + compuertas por bucle + offsets AdaLN |
-| SHA-256 de tensores del adaptador | `4b5282d2b4d4fe67da37ec8c66d4fe240b7b3671446a6cdd248146ac044d7cac` |
-| Tamano del repo | 1.1 GB |
+| Arquitectura | Diffusion Transformer (LightningDiT) con adaptadores NoRA y planificación de bucles aprendida |
+| Parametros totales | 2.4B (backbone DiT) + Qwen 1.5B (condicionamiento de texto) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (condicionamiento por prompt de texto, sin ventana de contexto declarada) |
+| Tipos de cuantizacion | No disponible (checkpoint distribuido en FP32) |
+| Idiomas soportados | No disponible |
+| Licencia | jello-cc-by-nc-4.0-upstream-bases (CC BY-NC 4.0 para contribuciones JELLO; términos upstream para bases congeladas) |
+| Formato de pesos | PyTorch (schedule.json, state.json, learned_states/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se apoya en Scale-RAE, una arquitectura de autoencoder de representacion (RAE) que emplea un codificador SigLIP2 para definir el espacio latente en el que opera el DiT. El generador es un LightningDiT de 32 bloques con condicionamiento de texto proveniente de un LLM Qwen 1.5B. Sobre esta base, JELLO introduce una capa de ajuste que combina tres elementos: adaptadores NoRA de bajo rango (rango externo 192, rango interno 4), compuertas residuales por bucle y offsets AdaLN, todos aprendidos conjuntamente con una programacion de bucles especifica por paso y por bloque.
+El modelo parte de `nyu-visionx/Scale-RAE-Qwen1.5B_DiT2.4B`, un Diffusion Transformer de 32 bloques (LightningDiT) que opera en el espacio latente del autoencoder RAE basado en SigLIP2 (`nyu-visionx/siglip2_decoder`), con condicionamiento de texto mediante un LLM Qwen 1.5B. La generación se realiza en 11 pasos de denoising (12 puntos de flujo) con 468 llamadas de bloque por muestra y un coste de 9.21 TMACs con adaptadores fusionados.
 
-El entrenamiento optimiza directamente recompensas de preferencia humana mediante evolucion conjunta de la programacion de bucles y los pesos de los adaptadores, con herencia tipo lamarckiana de las compuertas entre generaciones. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO de forma explicita; la model card solo indica que el objetivo es alinear el DiT con recompensas de preferencia. La inferencia no requiere reward model, busqueda ni reranking: una unica pasada con la programacion y los pesos aprendidos. El checkpoint se distribuye en FP32 con los adaptadores fusionados para el calculo de TMACs.
+JELLO aplica una optimización lamarckiana que evoluciona conjuntamente las planificaciones de bucles por paso y bloque, adaptadores NoRA (rango externo 192, rango interno 4 / 48 dimensión interna) y puertas residuales por bucle, más offsets AdaLN. Los adaptadores y puertas se heredan entre generaciones. En inferencia no se necesita modelo de recompensa, búsqueda ni re-ranking: una única pasada hacia adelante con la planificación aprendida y los pesos adaptados. El checkpoint se distribuye en FP32 y soporta además Loop Guidance con `g=6` (820 llamadas de bloque) reutilizando directamente los mismos pesos.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a resolucion 224x224.
-- Generacion en una sola pasada sin CFG (guidance 1.0), con 11 pasos de denoising.
-- Soporte opcional de Loop Guidance (g=6) reutilizando los mismos pesos, con 820 llamadas a bloque.
-- Alineacion con preferencias humanas aprendida (ImageReward, HPSv3, PickScore) sin reward model en inferencia.
-- Control de semilla para reproducibilidad (el ejemplo de la model card usa la semilla 2027).
-- API Python (`JelloInference`) y CLI (`scripts/infer.py`) para integracion en pipelines.
-- Descarga automatica de pesos base y del decodificador `nyu-visionx/siglip2_decoder`.
-- No se documentan capacidades de tool calling, agentes, vision de entrada, audio ni modo thinking.
+- Generación de texto a imagen a resolución 224×224 en el espacio latente RAE (SigLIP2).
+- Condicionamiento de texto mediante LLM Qwen 1.5B.
+- Alineación con preferencias humanas sin modelo de recompensa en inferencia (una sola pasada).
+- Planificación de bucles aprendida específica por paso y bloque (T=11, 468 llamadas de bloque).
+- Soporte de Loop Guidance opcional (`g=6`, 820 llamadas de bloque) para mayor calidad.
+- Adaptadores NoRA con puertas residuales por bucle y offsets AdaLN.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Generacion de ilustraciones conceptuales: el modelo produce imagenes a 224x224 a partir de prompts descriptivos en una sola pasada, adecuado para bocetos rapidos y exploracion de ideas en estudios de diseno.
-- Prototipado de assets para videojuegos: con 468 llamadas a bloque por muestra y 9.21 TMACs, permite generar variaciones de sprites o texturas de baja resolucion de forma economica en GPU de consumo.
-- Investigacion en alineacion de modelos generativos: sirve como referencia reproducible para estudiar loop schedules aprendidos y adaptadores NoRA frente al modelo base Scale-RAE.
-- Generacion condicionada por semilla en pipelines de datos sinteticos: la reproducibilidad por semilla facilita la creacion de datasets de imagenes etiquetadas para entrenamiento de clasificadores.
-- Despliegue en entornos con recursos limitados: al no requerir CFG ni reranking, reduce el coste por muestra frente a configuraciones con guiado por clasificador, lo que simplifica la infraestructura.
-- Experimentacion con Loop Guidance: los mismos pesos permiten comparar la configuracion estandar (468 llamadas) con la variante g=6 (820 llamadas) para evaluar el compromiso calidad-coste.
-- Fine-tuning posterior: al publicarse bajo MIT y con adaptadores separados en safetensors, es viable adaptar el checkpoint a dominios especificos manteniendo el backbone congelado.
+- Generación de ilustraciones conceptuales: el modelo produce imágenes a 224×224 a partir de prompts descriptivos con una sola pasada hacia adelante, adecuado para prototipado rápido de ideas visuales sin infraestructura de re-ranking.
+- Exploración de prompts con control de semilla: al fijar semillas concretas (por ejemplo, `2027`), se pueden comparar variantes de prompt manteniendo la misma trayectoria de ruido, útil para iteración de diseño.
+- Evaluación de métodos de alineación: investigadores pueden usar el checkpoint como referencia para comparar JELLO frente a adaptadores NoRA solos, bucles densos o Loop Guidance en métricas como DPG-Bench, ImageReward, HPSv3, PickScore y GenEval.
+- Investigación en optimización lamarckiana: el repositorio incluye `schedule.json` y `state.json`, lo que permite inspeccionar la planificación de bucles aprendida y reproducir experimentos del paper.
+- Integración en pipelines de generación condicionada: la API de Python (`JelloInference.from_checkpoint`) permite generar lotes de imágenes con semillas controladas dentro de scripts de experimentación.
+- Generación con Loop Guidance para mayor fidelidad: cuando se requiere mayor calidad (por ejemplo, HPSv3 de 11.10 frente a 10.82), la variante `loop_guidance` reutiliza los mismos pesos con 820 llamadas de bloque.
+- Estudio de eficiencia computacional: con 9.21 TMACs y 468 llamadas de bloque, el modelo sirve como caso de estudio de alineación de DiT con menor coste que bucles densos (28.0 TMACs) o Loop Guidance con `g=2.8` (36.2 TMACs).
 
 ## Benchmarks y rendimiento
 
-Evaluado en DPG-Bench, HPDv3 (subconjunto equilibrado de 1.200 prompts para ImageReward, HPSv3 y PickScore), GenEval y GenEval 2 (con upsampling a 512 px).
+Evaluado en DPG-Bench, HPDv3 (subconjunto equilibrado de 1.200 prompts para ImageReward / HPSv3 / PickScore), GenEval y GenEval 2 (upsampling a 512 px).
 
-| Metodo | Pasos (T) | Llamadas a bloque | TMACs | DPG | ImageReward | HPSv3 | PickScore | GenEval | GenEval 2 (AM / GM) |
+| Metodo | Pasos (T) | Llamadas de bloque | TMACs | DPG ↑ | ImageReward ↑ | HPSv3 ↑ | PickScore ↑ | GenEval ↑ | GenEval 2 (AM / GM) ↑ |
 |---|---|---|---|---|---|---|---|---|---|
-| Base (sin bucle, bloques emparejados) | 15 | 480 | 9.46 | 76.97 | 0.409 | 6.40 | 20.65 | 0.465 | 0.545 / 0.133 |
+| Base (sin bucle, block-matched) | 15 | 480 | 9.46 | 76.97 | 0.409 | 6.40 | 20.65 | 0.465 | 0.545 / 0.133 |
 | Dense Token Loop | 25 | 1424 | 28.0 | 80.45 | 0.664 | 7.92 | 20.90 | 0.573 | 0.604 / 0.142 |
 | Loop Guidance (g=2.8) | 25 | 1840 | 36.2 | 80.47 | 0.673 | 8.17 | 20.84 | 0.594 | 0.622 / 0.133 |
-| Solo adaptadores (NoRA) | 15 | 480 | 9.46 | 79.50 | 0.920 | 9.91 | 21.12 | 0.499 | 0.574 / 0.146 |
+| Adapters only (NoRA) | 15 | 480 | 9.46 | 79.50 | 0.920 | 9.91 | 21.12 | 0.499 | 0.574 / 0.146 |
 | JELLO (este checkpoint) | 11 | 468 | 9.21 | 82.13 | 1.000 | 10.82 | 21.40 | 0.561 | 0.601 / 0.137 |
 | JELLO + Loop Guidance (g=6) | 11 | 820 | 16.1 | 81.75 | 1.024 | 11.10 | 21.28 | 0.604 | 0.627 / 0.136 |
 
-JELLO supera al base en todas las metricas de preferencia con menor coste computacional (9.21 frente a 9.46 TMACs) y menos pasos (11 frente a 15). La variante con Loop Guidance mejora aun mas ImageReward y HPSv3 a costa de duplicar las llamadas a bloque.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint se publica en FP32; con 2.4B parametros del DiT mas el codificador Qwen 1.5B, se estima un consumo en torno a 15-20 GB en FP32 (no confirmado en la model card). No se documentan cuantizaciones.
-- GPU recomendadas: no especificadas en la informacion disponible; por tamano, una A100 40 GB o H100 resultan holgadas, y una RTX 4090 (24 GB) podria ser suficiente en FP32 segun la estimacion anterior.
-- Cabe en GPU de consumo: probablemente en RTX 4090 y RTX 3090 por capacidad de VRAM, aunque no se confirma oficialmente.
-- Opciones de despliegue: API Python `JelloInference` y CLI `scripts/infer.py` del repositorio JELLO; requiere clonar Scale-RAE (commit `dab38002`) y un entorno `uv` con Python 3.10. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM, no a este DiT).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada; el checkpoint se distribuye en FP32 y el tamaño del repositorio es de 1.1 GB (corresponde a los estados aprendidos, no al modelo completo; los pesos base se descargan aparte).
+- GPU recomendadas: no disponible en la información proporcionada. El código de ejemplo usa `device="cuda"`.
+- Cabe en GPU de consumo: no disponible (depende del backbone DiT 2.4B, el LLM Qwen 1.5B y el decoder SigLIP2, cuyos requisitos de memoria no se detallan).
+- Opciones de despliegue: scripts propios del repositorio JELLO (`scripts/infer.py`, API `JelloInference`), con descarga automática de pesos base y `nyu-visionx/siglip2_decoder`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; sí se reporta el coste computacional por muestra (9.21 TMACs con adaptadores fusionados, 468 llamadas de bloque).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Metricas de preferencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (ImageReward / HPSv3 / DPG) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JELLO Scale-RAE DiT-2.4B | 2.4B (DiT) + 1.5B (texto) | 224x224, 11 pasos | ImageReward 1.000, HPSv3 10.82 | MIT | Hugging Face (jello-diffusion) |
-| Scale-RAE DiT-2.4B base | 2.4B (DiT) + 1.5B (texto) | 224x224, 15 pasos | ImageReward 0.409, HPSv3 6.40 | no disponible en esta ficha | Hugging Face (nyu-visionx) |
-| Dense Token Loop sobre el mismo backbone | 2.4B (DiT) + 1.5B (texto) | 224x224, 25 pasos | ImageReward 0.664, HPSv3 7.92 | no disponible en esta ficha | Referencia interna del paper |
+| Base Scale-RAE DiT-2.4B (sin bucle) | 2.4B DiT + Qwen 1.5B | No disponible | 0.409 / 6.40 / 76.97 | Términos upstream (no detallados) | Hugging Face (`nyu-visionx/Scale-RAE-Qwen1.5B_DiT2.4B`) |
+| Adapters only (NoRA) | 2.4B DiT + Qwen 1.5B | No disponible | 0.920 / 9.91 / 79.50 | No disponible | No disponible |
+| JELLO (este checkpoint) | 2.4B DiT + Qwen 1.5B | No disponible | 1.000 / 10.82 / 82.13 | jello-cc-by-nc-4.0-upstream-bases | Hugging Face (`jello-diffusion/jello-scale-rae-dit-2.4b`) |
+| JELLO + Loop Guidance (g=6) | 2.4B DiT + Qwen 1.5B | No disponible | 1.024 / 11.10 / 81.75 | jello-cc-by-nc-4.0-upstream-bases | Mismo checkpoint, variante `loop_guidance` |
 
-Las alternativas de otros autores (por ejemplo, DiT o modelos texto-a-imagen de tamano comparable) no se detallan en la informacion proporcionada; los unicos puntos de comparacion documentados son las variantes del propio backbone Scale-RAE.
+No se han identificado en la información proporcionada modelos comparables de otros desarrolladores (por ejemplo, otros DiT de texto a imagen de tamaño similar).
 
 ## Limitaciones y advertencias
 
-- Resolucion fija de 224x224; no se documenta soporte para resoluciones mayores sin upsampling externo.
-- El modelo esta ajustado para preferencias humanas segun las metricas empleadas (ImageReward, HPSv3, PickScore); puede presentar sesgos hacia estilos o composiciones sobrerrepresentadas en esos evaluadores.
-- Riesgo de alucinacion visual: como todo modelo generativo, puede producir contenido incoherente con el prompt, especialmente en escenas complejas o con multiples objetos.
-- Idiomas soportados no declarados; el condicionamiento de texto proviene de Qwen 1.5B, pero no se especifica el rendimiento multilingue.
-- No se documentan sesgos demograficos ni de representacion; se recomienda auditoria antes de uso en produccion.
-- Licencia MIT permite uso comercial, pero el modelo base y el decodificador SigLIP2 tienen sus propias condiciones que deben verificarse por separado.
-- El paper, el repositorio GitHub y el sitio del proyecto estan marcados como "coming soon"; la documentacion tecnica completa aun no esta disponible.
-- El checkpoint requiere clonar el repositorio Scale-RAE en un commit concreto y un entorno Python 3.10 con `uv`; no hay integracion con frameworks de despliegue estandar.
-- No se han publicado datos de latencia ni throughput, lo que dificulta la planificacion de capacidad en produccion.
+- Licencia no comercial: las contribuciones JELLO se distribuyen bajo CC BY-NC 4.0, lo que restringe el uso comercial; además, los modelos base congelados tienen sus propios términos upstream que deben respetarse.
+- Resolución fija de 224×224: no se documenta soporte para resoluciones mayores nativas (GenEval 2 se evalúa con upsampling a 512 px).
+- Idiomas soportados no disponibles: no se especifica el rendimiento multilingüe del condicionamiento de texto.
+- Riesgo de alucinación visual: como modelo generativo de texto a imagen, puede producir contenido incoherente o no fiel al prompt; no se documentan mecanismos de seguridad ni filtros de contenido.
+- Sesgos: no se documentan sesgos conocidos en la información proporcionada.
+- Dependencia de pesos base externos: requiere descargar `nyu-visionx/Scale-RAE-Qwen1.5B_DiT2.4B` y `nyu-visionx/siglip2_decoder`, además del código Scale-RAE (commit `dab38002`), lo que añade complejidad de despliegue.
+- Checkpoint orientado a investigación: no se documentan garantías de producción, latencia ni throughput.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/jello-diffusion/jello-scale-rae-dit-2.4b
-- Organizacion de checkpoints JELLO: https://huggingface.co/JELLO-Loop-DiTs
+- Hugging Face: https://huggingface.co/jello-diffusion/jello-scale-rae-dit-2.4b
 - Modelo base: https://huggingface.co/nyu-visionx/Scale-RAE-Qwen1.5B_DiT2.4B
-- Decodificador SigLIP2: https://huggingface.co/nyu-visionx/siglip2_decoder
+- Decoder SigLIP2: https://huggingface.co/nyu-visionx/siglip2_decoder
+- Paper (arXiv): https://arxiv.org/abs/2612.09015
+- GitHub: https://github.com/leo-lj-zhu/jello-code
+- Web del proyecto: https://jello-diffusion.github.io/
 - Repositorio Scale-RAE: https://github.com/ZitengWangNYU/Scale-RAE
-- Paper: pendiente de publicacion ("coming soon")
-- GitHub de JELLO: pendiente de publicacion ("coming soon")
-- Sitio del proyecto: pendiente de publicacion ("coming soon")
-- Instalacion de `uv`: https://docs.astral.sh/uv/
+- Licencia: https://huggingface.co/jello-diffusion/jello-scale-rae-dit-2.4b/blob/main/LICENSE
+- Todos los checkpoints JELLO: https://huggingface.co/jello-diffusion

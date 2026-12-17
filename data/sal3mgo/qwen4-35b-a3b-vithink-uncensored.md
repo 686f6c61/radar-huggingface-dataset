@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ViThink-Uncensored es una capa de orquestación y prompting en vietnamita construida sobre el modelo base Qwen/Qwen4-35B-A3B (MoE de 35B parámetros totales y 3B activos, con contexto de 1M tokens) y sobre la variante sin censura AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF. Lo publica el usuario sal3mgo y su objetivo es que el modelo razone en vietnamita de forma visible y busque fuentes vietnamitas antes de responder. Es relevante porque demuestra un patrón de adaptación lingüística sin reentrenar pesos: prompt de sistema, bucle de búsqueda y benchmark propio.
+Qwen4-35B-A3B-ViThink-Uncensored es una capa de adaptación en vietnamita construida sobre Qwen4-35B-A3B, un modelo MoE de 35B parámetros totales y 3B activos con arquitectura híbrida de atención lineal y atención dispersa, ventana de contexto de 1M tokens y licencia Apache-2.0. El autor (sal3mgo) parte de la versión uncensored de AtomicChat (mediante abliteration) y añade un prompt de sistema, un bucle de orquestación search-first y un benchmark propio (ViThinkBench) para forzar que el razonamiento visible se emita en vietnamita y que las respuestas se apoyen en fuentes vietnamitas actuales.
 
-La release v0 no contiene pesos nuevos de Qwen4: incluye prompts, un script orquestador (router, generación de consultas en vietnamita, búsqueda en Brave Search, fetch y respuesta con citas `[n]`) y un conjunto de evaluación de 30 preguntas. El autor lo declara explícitamente en la model card. La licencia del modelo es Apache-2.0 y el código y los prompts se publican bajo MIT.
+El problema que aborda es concreto: los modelos generalistas piensan en inglés aunque se les pregunte en vietnamita, responden con conocimiento desactualizado sobre normativa local y rechazan peticiones legítimas. ViThink desactiva el razonamiento oculto (etiquetas think en inglés) y obliga a exponer los pasos en vietnamita, enruta las consultas a búsqueda web sobre fuentes vietnamitas con citas numeradas y fechas, y elimina los rechazos mediante la base uncensored.
+
+La relevancia actual es metodológica: la versión v0 no entrena pesos nuevos, sino que demuestra que prompt más harness más benchmark pueden mejorar sustancialmente la utilidad percibida de un modelo open source en un idioma de recursos medios. Incluye además un LoRA experimental (ViCoT-3k, 14,2M parámetros) que reduce a la mitad la longitud de respuesta pero baja la precisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) del modelo base Qwen4-35B-A3B; la capa ViThink añade prompting y orquestación de búsqueda, no modifica la arquitectura |
-| Parametros totales | 35B (modelo base) |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | 1M tokens en el modelo base; en la evaluación se usó contexto de 8192 |
-| Tipos de cuantizacion | GGUF AD-Q4_K_M (dos shards) en la variante de AtomicChat; no se detallan otras cuantizaciones en la información disponible |
+| Arquitectura | Transformer MoE híbrido (atención lineal + atención dispersa), según Qwen4-35B-A3B |
+| Parametros totales | 35B (según nombre del modelo y model card) |
+| Parametros activos | 3B (MoE) |
+| Longitud de contexto | 1M tokens (según tags y model card) |
+| Tipos de cuantizacion | GGUF: Q4_K_M (AD-Q4_K_M, 2 shards, ~36 GB), IQ2, IQ3; safetensors en la base |
 | Idiomas soportados | Vietnamita (vi) y inglés (en) |
-| Licencia | Apache-2.0 (modelo); MIT para código y prompts de ViThink |
-| Formato de pesos | GGUF (repo de AtomicChat); este repositorio no incluye pesos |
-| Modelo base | Qwen/Qwen4-35B-A3B y AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF |
-| Pipeline | text-generation |
-| Descargas / likes | 0 / 0 en el momento de la consulta |
+| Licencia | Apache-2.0 (modelo); MIT (código y prompt ViThink) |
+| Formato de pesos | GGUF (text-only, sin vision tower), safetensors, adaptador LoRA (lora_v1/, lora_v1_gguf/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura MoE de 35B parámetros totales y 3B activos por token, con ventana de contexto de 1M tokens. La variante sin censura de AtomicChat aplica abliteration (eliminación de direcciones de rechazo) sobre el modelo base y se distribuye en GGUF con cuantización AD-Q4_K_M (actualización v6 de shared-expert). Según la model card, no se utilizó el LoRA de reparación opcional.
+La base es Qwen4-35B-A3B, un modelo de mezcla de expertos con 35B parámetros totales y 3B activos por token, con atención híbrida que combina atención lineal y atención dispersa para sostener un contexto de 1M tokens. La versión de AtomicChat aplica abliteration (eliminación de direcciones de rechazo) sobre los pesos originales para obtener la variante uncensored. El autor no modifica la arquitectura ni reentrena los pesos en la v0: la contribución es un prompt de sistema, un bucle de orquestación que enruta consultas a búsqueda web (Brave, Tavily o Serper) sobre fuentes vietnamitas y una evaluación abierta.
 
-La capa ViThink no implica entrenamiento adicional en esta versión: es un prompt de sistema en vietnamita combinado con un bucle de orquestación. El bucle funciona así: un router decide si la pregunta requiere datos recientes; si es así, genera entre 1 y 4 consultas en vietnamita, las envía a Brave Search, descarga las fuentes y responde con citas numeradas `[n]`, URL y fecha. El modo de evaluación `think_vi_visible` desactiva el razonamiento oculto y obliga al modelo a escribir los pasos en vietnamita en la respuesta visible, en lugar de mantener el chain-of-thought interno (que por defecto está en inglés).
+El único entrenamiento real es el LoRA v1 experimental, entrenado sobre el conjunto ViCoT-3k con 14,2M parámetros. Según las mediciones del autor, ese LoRA reduce la longitud media de respuesta de 211 a 101 tokens (aproximadamente el doble de velocidad) pero baja la precisión de 87/100 a 82/100 en ViThinkBench-Holdout; con escala 0,5 obtiene 83/100. El autor lo marca explícitamente como experimental y no recomendado. No se dispone de datos sobre el número de tokens de preentrenamiento de la base, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en vietnamita e inglés.
-- Razonamiento visible en vietnamita mediante el modo `think_vi_visible` (desactiva el pensamiento oculto y lo expone en la respuesta).
-- Bucle search-first: router de necesidad de búsqueda, generación de consultas en vietnamita, búsqueda web (Brave Search, con soporte para Tavily y Serper mediante API key), fetch de fuentes y respuesta con citas `[n]`, URL y fecha.
-- Reconocimiento explícito de fuentes contradictorias o insuficientes.
-- Variante sin censura (abliteration de AtomicChat) que elimina mecanismos de rechazo.
-- Matemáticas, lógica, comprensión lectora y conocimiento sobre Vietnam evaluados en ViThinkBench v0.
-- No incluye visión: la variante GGUF sin censura es text-only y no incorpora el vision tower del Qwen4 base.
-- No se documenta soporte de tool calling ni function calling en la información disponible.
+- Generación de texto en vietnamita e inglés, con razonamiento visible en vietnamita (modo visible, sin etiquetas think ocultas).
+- Razonamiento multi-paso con exposición de los pasos intermedios en el idioma de la consulta.
+- Búsqueda web search-first: enruta la consulta, genera queries en vietnamita, recupera fuentes vietnamitas y cita con marcadores `[n]` y fechas.
+- Soporte de tool calling y function calling a través del servidor llama.cpp con plantilla Jinja (`--jinja`).
+- Modo agente con bucle de orquestación (harness `vithink_loop.py`) que coordina búsqueda y generación.
+- Capacidades multilingües limitadas a vi y en; no se documentan otros idiomas.
+- Contexto largo de 1M tokens para documentos extensos y conversaciones multi-turno.
+- La versión GGUF es text-only: el vision tower no está incluido y el autor indica que no ha evaluado visión.
 
 ## Casos de uso
 
-- Consultas sobre normativa y actualidad vietnamita: el bucle search-first genera consultas en vietnamita, recupera fuentes oficiales (por ejemplo, vanban.chinhphu.vn) y responde con citas y fecha, lo que reduce el riesgo de respuestas desactualizadas en un dominio donde los datos cambian con frecuencia.
-- Atención al cliente en vietnamita: el modelo razona y responde en el idioma del usuario con pasos visibles, útil para auditar respuestas en soporte multi-turno.
-- Investigación documental con trazabilidad: cada afirmación puede acompañarse de URL y fecha de recuperación, lo que facilita la verificación manual en flujos de análisis regulatorio o periodístico.
-- Evaluación de modelos en vietnamita: ViThinkBench v0 (30 preguntas con respuestas verificadas y harness que mide accuracy, tokens y tiempo) sirve como smoke test reproducible para comparar configuraciones de prompting y cuantización.
-- Prototipado de asistentes con razonamiento auditable: al exponer el razonamiento en vietnamita en la respuesta visible, es adecuado para entornos donde se necesita revisar el proceso de deducción, no solo el resultado.
-- Experimentación con modelos sin censura en investigación de seguridad: la variante abliterated permite estudiar comportamientos de rechazo y alineación, siempre en entornos controlados y con las advertencias de la sección de limitaciones.
-- Despliegue local con llama.cpp: el GGUF AD-Q4_K_M de dos shards se sirve con `llama-server` en una GPU de 96 GB (probado en RTX PRO 6000), lo que permite ejecutar el flujo completo en infraestructura propia.
+- Atención al ciudadano sobre normativa vietnamita: el bucle search-first consulta fuentes oficiales (por ejemplo vanban.chinhphu.vn) y cita con fecha, lo que permite responder preguntas sobre leyes recientes sin depender de conocimiento congelado en los pesos.
+- Asistente de investigación jurídica o administrativa: con 1M tokens de contexto puede cargar expedientes, contratos o normativa extensa y razonar sobre ellos en vietnamita con pasos visibles para auditoría.
+- Generación de código con tool calling: integrado en un servidor llama.cpp con plantilla Jinja, puede invocar funciones y encadenar llamadas en pipelines de desarrollo, aunque el foco del modelo es el idioma vietnamita.
+- Análisis de documentos largos en vietnamita: informes, transcripciones o expedientes de hasta 1M tokens, con resumen y extracción de citas.
+- Evaluación y benchmarking de modelos en vietnamita: el repositorio incluye ViThinkBench y el harness de evaluación, útil para investigadores que quieran medir calidad de razonamiento en vi con un protocolo reproducible.
+- Educación y tutoría en vietnamita: el modo visible expone el razonamiento paso a paso, lo que facilita revisar el proceso y no solo la respuesta final.
+- Prototipado de agentes de búsqueda con citas: el harness sirve como plantilla para construir asistentes que requieran trazabilidad de fuentes y fechas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (ViThinkBench v0, 30 preguntas, RTX PRO 6000 96GB, llama.cpp server, contexto 8192, temperature 0, máximo 1200 tokens, modo `think_vi_visible`):
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| ViThinkBench v0 (30 preguntas, modo visible) | 28/30 = 93,3% | Fallos en matemáticas de primaria y número de unidades administrativas |
+| ViThinkBench-Holdout (100 preguntas) | 87/100 = 87,0% | Margen de error muestral aproximado de ±6 puntos porcentuales |
+| Longitud media de respuesta | 211 tokens/pregunta | Modo v0 sin LoRA |
+| LoRA v1 (escala 1,0) | 82/100 en Holdout, 101 tokens/respuesta | Experimental, no recomendado |
+| LoRA v1 (escala 0,5) | 83/100 en Holdout | Experimental |
+| Search-first (Ley de IA 2026) | Respuesta correcta 01/03/2026 | Cita vanban.chinhphu.vn y VOV2 |
 
-| Metrica | Valor |
-|---|---|
-| Aciertos | 28/30 (93,3%) |
-| Tokens de completion por pregunta | 247,7 |
-| Tiempo por pregunta | 37,12 s |
-| Matemáticas | 12/13 |
-| Lógica | 8/8 |
-| Comprensión lectora | 4/4 |
-| Lengua | 2/2 |
-| Vietnam | 2/3 |
-
-Fallos documentados: `vtb-005` (problema de aula, error en el 60% de 40) y `vtb-026` (número de unidades administrativas provinciales, respondió 39 en lugar de 34). El autor advierte que es un smoke benchmark de 30 preguntas, no un leaderboard oficial, y que la puntuación tiene incertidumbre asociada. No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son mediciones propias del autor sobre conjuntos pequeños, no comparables con leaderboards públicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el GGUF AD-Q4_K_M de 35B parámetros totales se ejecutó en una RTX PRO 6000 de 96 GB con `-ngl 99` (todas las capas en GPU).
-- GPU recomendadas: RTX PRO 6000 96GB (configuración probada); para cuantizaciones Q4 de un MoE de 35B se requiere VRAM suficiente para el peso completo más el contexto, no disponible en la información proporcionada.
-- GPU de consumo: no se documenta compatibilidad con GPUs de consumo; no disponible.
-- Despliegue: llama.cpp (`llama-server`) con soporte para Qwen4 y flag `--jinja`; el bucle ViThink se ejecuta con un script Python que consume la API compatible con OpenAI en `http://localhost:8080`.
-- Latencia y throughput: 37,12 s por pregunta y 247,7 tokens de completion por pregunta en la configuración de evaluación (contexto 8192, temperature 0, hasta 1200 tokens).
-- Dependencias externas: API key de Brave Search (o Tavily / Serper) para el bucle de búsqueda.
+- VRAM estimada: el GGUF Q4_K_M ocupa aproximadamente 36 GB en dos shards, por lo que requiere una GPU con al menos 40 GB de VRAM para cargar todas las capas (`-ngl 99`).
+- GPU recomendadas: A100 40/80 GB, H100, o configuraciones multi-GPU. En consumer GPU solo caben cuantizaciones IQ2 o IQ3, con velocidad reducida.
+- El autor indica explícitamente que sin GPU de 40 GB o más hay que usar cuantizaciones más bajas (IQ2/IQ3), que funcionan pero son lentas.
+- Despliegue: llama.cpp (`llama-server` con `--jinja`), GGUF compatible con llama.cpp con soporte para Qwen4. También hay pesos safetensors en la base para otros motores, aunque la model card solo documenta llama.cpp.
+- Latencia y throughput: no disponibles en la información proporcionada. El LoRA v1 experimental reporta aproximadamente el doble de velocidad por reducir a la mitad los tokens generados, pero sin cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-ViThink-Uncensored | 35B totales / 3B activos | 1M (base); 8192 en evaluación | Apache-2.0 (modelo), MIT (código) | Capa de prompting y búsqueda en vietnamita; sin pesos nuevos |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | 1M | Apache-2.0 | Modelo base oficial, con alineación estándar |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B totales / 3B activos | 1M (base) | Apache-2.0 | Variante abliterated en GGUF; sin capa ViThink |
+| Qwen4-35B-A3B-ViThink-Uncensored | 35B totales / 3B activos | 1M | Apache-2.0 (modelo), MIT (código) | Vietnamita-first, uncensored, search-first |
+| Qwen4-35B-A3B (base oficial) | 35B / 3B activos | 1M | Apache-2.0 | Modelo generalista multilingüe |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B / 3B activos | 1M | Apache-2.0 | Base uncensored sin capa vietnamita |
+| Modelos vietnamitas open source de 7-13B | 7-13B | variable | variable | Especializados en vi, menor contexto |
 
-No se dispone de comparativas de rendimiento frente a otros modelos en la información proporcionada.
+La comparativa con modelos vietnamitas específicos no está disponible con datos verificables en la información proporcionada. La diferencia principal frente a la base oficial es la capa ViThink (prompt, bucle de búsqueda, benchmark) y la eliminación de rechazos; frente a la base de AtomicChat, la orientación a vietnamita y el razonamiento visible en ese idioma.
 
 ## Limitaciones y advertencias
 
-- La versión v0 es prompt más orquestador: no hay LoRA entrenado ni pesos ViThink nuevos.
-- La variante sin censura es una abliteration de AtomicChat y puede generar contenido peligroso; el autor desaconseja su uso en entornos infantiles, médicos, legales o de servicios públicos.
-- El pensamiento oculto por defecto está en inglés; el modo `think_vi_visible` lo desactiva y fuerza la exposición en vietnamita, pero no modifica el chain-of-thought interno.
-- Sin el prompt de sistema ViThink, el modelo puede identificarse como Claude/Anthropic (observado en pruebas); es obligatorio usar el prompt ViThink.
-- El benchmark de 30 preguntas es demasiado pequeño para conclusiones firmes; la puntuación de 93,3% tiene incertidumbre y el sistema de puntuación requirió una corrección (lectura de números con espacios y extracción del número final en la línea de respuesta).
-- La búsqueda depende de APIs de terceros; las fuentes pueden estar desactualizadas, ser de baja calidad o contener prompt injection, por lo que hay que verificar la URL original.
-- El GGUF es text-only: no incluye el vision tower del Qwen4 base y no se ha evaluado visión.
-- No existe afiliación oficial con Qwen/Alibaba, AtomicChat ni Anthropic.
-- Licencia Apache-2.0 para el modelo y MIT para código y prompts; revisar las condiciones de los repositorios base antes de uso comercial.
+- La v0 no entrena pesos: el "modelo ViThink" es en realidad prompt más harness. No hay mejora arquitectónica ni de pesos respecto a la base.
+- La variante uncensored procede de abliteration y no ofrece garantías de seguridad; el autor desaconseja su uso en contextos infantiles, médicos, legales o de servicios públicos.
+- El razonamiento oculto por defecto de la base está en inglés; el modo visible lo desactiva y fuerza la salida en vietnamita, pero sin el prompt de sistema ViThink el modelo puede identificarse erróneamente como Claude o Anthropic.
+- Los benchmarks son pequeños (30 y 100 preguntas) con margen de error muestral de aproximadamente ±6 puntos porcentuales; no constituyen un leaderboard.
+- La búsqueda depende de API de terceros (Brave, Tavily, Serper) y las fuentes pueden estar desactualizadas, ser de baja calidad o contener prompt injection; el autor recomienda abrir siempre el enlace original.
+- El GGUF es text-only: el vision tower no está incluido y no se ha evaluado visión.
+- El LoRA v1 es experimental y reduce la precisión; no se recomienda para producción.
+- No existe afiliación oficial con Qwen/Alibaba, AtomicChat, Anthropic ni Brave.
+- El modelo solo cubre vietnamita e inglés; no hay soporte documentado para otros idiomas.
+- Riesgo de alucinación no cuantificado fuera de los conjuntos propios; el modo search-first mitiga parcialmente el problema pero no lo elimina.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/sal3mgo/Qwen4-35B-A3B-ViThink-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/sal3mgo/Qwen4-35B-A3B-ViThink-Uncensored
+- Demo: https://huggingface.co/spaces/sal3mgo/vithink-demo
+- Benchmark y archivos de evaluación: https://huggingface.co/datasets/sal3mgo/vithink-bench
+- Dataset ViCoT-3k: https://huggingface.co/datasets/sal3mgo/vicot-3k
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante sin censura GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Dataset y benchmark ViThinkBench v0: https://huggingface.co/datasets/sal3mgo/vithink-bench
-- Resultados del smoke benchmark: https://huggingface.co/datasets/sal3mgo/vithink-bench/blob/main/QWEN4_SMOKE_RESULTS.md
-- Transcript del bucle de búsqueda: https://huggingface.co/datasets/sal3mgo/vithink-bench/blob/main/SEARCH_LOOP_TEST.md
+- Base uncensored GGUF: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF

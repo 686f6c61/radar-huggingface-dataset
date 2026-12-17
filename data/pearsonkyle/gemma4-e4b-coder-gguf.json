@@ -5,7 +5,7 @@
   "author": "pearsonkyle",
   "url": "https://huggingface.co/pearsonkyle/gemma4-e4b-coder-gguf",
   "created_at": "2026-09-02T18:42:24.000Z",
-  "updated_at": "2026-12-16T09:05:38.000Z",
+  "updated_at": "2026-12-16T16:55:45.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 982,
+  "downloads_30d": 3494,
   "trending_score": 0,
   "parameters": 7518069290,
   "parameters_human": "7.52B",

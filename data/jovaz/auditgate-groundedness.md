@@ -2,111 +2,99 @@
 
 ## Resumen
 
-AuditGate groundedness es un modelo de clasificación de texto (cross-encoder) desarrollado por el usuario Jovaz que determina si una oración está respaldada por un pasaje de texto fuente. Se trata de un fine-tuning de `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (184 millones de parámetros) entrenado sobre los datos sintéticos C2D y D2C de MiniCheck, y constituye el verificador que alimenta el comprobador de respuestas de la herramienta AuditGate. Su función es central en pipelines de detección de alucinaciones: descompone una respuesta generada en oraciones, recupera los pasajes más cercanos del documento fuente y puntúa el grado de soporte de cada afirmación.
+AuditGate groundedness es un modelo de clasificación de texto basado en DeBERTa-v3-base, desarrollado por el usuario Jovaz como componente verificador del proyecto AuditGate. Su tarea es determinar si una oración concreta está respaldada por un pasaje de texto fuente, actuando como cross-encoder que recibe el pasaje como primera entrada y la oración como segunda. El modelo devuelve una probabilidad de soporte (p(supported)) que, combinada con umbrales de decisión y un pipeline de selección de pasajes, permite detectar alucinaciones en respuestas generadas por modelos de lenguaje.
 
-El modelo resuelve un problema concreto y muy demandado en producción con LLM: verificar automáticamente que las respuestas de un sistema generativo están ancladas en evidencia documental, en lugar de inventadas. A diferencia de un clasificador de tres clases convencional, aquí las etiquetas `contradicted` e `insufficient_evidence` se colapsan en una única categoría "no soportado", porque los datos de entrenamiento no permiten distinguirlas con fiabilidad. La salida útil es la probabilidad `p(supported)`.
-
-Es relevante ahora porque ofrece un verificador ligero (0,18B parámetros, 0,7 GB en el Hub), con licencia MIT y entrenado sobre un dataset también MIT, que se integra en un pipeline de código abierto. En la evaluación del autor alcanza una precisión balanceada media de 71,9 en LLM-AggreFact, en línea con alternativas mucho más pesadas como MiniCheck-Flan-T5-L (75,0) o AlignScore (70,5). Su contexto de entrada es de 512 tokens, suficiente para pares pasaje-oración pero no para documentos completos.
+Con 184 millones de parámetros y una ventana de 512 tokens, el modelo está pensado para integrarse en pipelines de verificación de respuestas (answer checking), no como clasificador autónomo. Se entrenó mediante ajuste fino sobre el modelo base MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli utilizando el conjunto sintético C2D y D2C de MiniCheck (14.395 pares). Su relevancia radica en que ofrece una alternativa ligera y de licencia MIT para groundedness verification, compitiendo en la misma categoría que AlignScore y MiniCheck con un rendimiento cercano en LLM-AggreFact.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-base) como cross-encoder de clasificación |
-| Parametros totales | 184.424.451 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (entrada conjunta pasaje + oración) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | DeBERTa-v3-base (transformer encoder, cross-encoder para pares pasaje-oración) |
+| Parametros totales | 184.424.451 (0,18B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización no especificada por el autor) |
 | Idiomas soportados | inglés (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Modelo base | MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli (revision 6f5cf0a2b59cabb106aca4c287eed12e357e90eb) |
-| Dataset de entrenamiento | lytang/C2D-and-D2C-MiniCheck (14.395 pares) |
+| Modelo base | MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli (revisión 6f5cf0a2b59cabb106aca4c287eed12e357e90eb) |
 | Pipeline | text-classification |
+| Etiquetas de salida | supported, contradicted, insufficient_evidence |
 | Tamaño del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en DeBERTa-v3-base: recibe el pasaje como primer texto y la oración como segundo, y produce una distribución softmax sobre etiquetas de soporte. La innovación de DeBERTa-v3 (atención disentangled y embedding de posición relativa mejorado) se hereda del modelo base NLI, que ya estaba afinado para inferencia de lenguaje natural sobre MNLI, FEVER y ANLI. El fine-tuning posterior especializa ese conocimiento NLI hacia la verificación de groundedness.
+El modelo es un cross-encoder basado en DeBERTa-v3-base. Recibe dos textos concatenados: el pasaje como primera entrada y la oración a verificar como segunda, con un máximo de 512 tokens. La salida es una distribución softmax sobre tres etiquetas (supported, contradicted, insufficient_evidence), donde la probabilidad de "supported" se usa como puntuación de groundedness. Las otras dos etiquetas se agrupan como "no soportado", ya que los datos de entrenamiento no las distinguen entre sí.
 
-El entrenamiento utilizó los datos sintéticos C2D y D2C de MiniCheck (Tang et al., 2024), un total de 14.395 pares con licencia MIT, de los que se reservó un 5% para validación con semilla 13. Se aplicó entropía cruzada binaria sobre `p(supported)`, con tasa de aprendizaje 1e-5, batch efectivo de 8, longitud máxima de 512 y 3 épocas, conservando la época con menor pérdida de validación (época 2, pérdida 0,380). La receta está documentada en el repositorio del proyecto (`eval/train_grounding.py --base nli-fact`). No se menciona RLHF ni DPO; es un ajuste supervisado directo.
+El entrenamiento se realizó mediante ajuste fino sobre el modelo base NLI mencionado, usando los datos sintéticos C2D y D2C de MiniCheck (Tang et al., 2024), con 14.395 pares y un 5% reservado para validación (semilla 13). Se aplicó entropía cruzada binaria sobre p(supported), con learning rate 1e-5, batch efectivo de 8, longitud máxima de 512 y 3 épocas, conservando la época con menor pérdida de validación (época 2, pérdida 0,380). La receta de entrenamiento está disponible en el repositorio del proyecto (`eval/train_grounding.py --base nli-fact`).
 
 ## Capacidades
 
-- Clasificación de soporte factual: dada una oración y un pasaje, devuelve `p(supported)` como probabilidad de que la oración esté respaldada por el pasaje.
-- Detección de alucinaciones a nivel de oración dentro de un pipeline de verificación de respuestas.
-- Colapso controlado de etiquetas: `contradicted` e `insufficient_evidence` se tratan ambas como "no soportado".
-- Integración como cross-encoder en pipelines de recuperación + verificación (RAG con comprobación de fidelidad).
-- Funcionamiento con umbrales de decisión configurables (el autor usa 0,78, elegido sobre dev).
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido; es un clasificador puro.
-- Capacidad multilingüe limitada al inglés.
+- Verificación de groundedness: determina si una oración está respaldada por un pasaje de texto fuente.
+- Detección de alucinaciones: se integra en pipelines que dividen respuestas en oraciones, seleccionan los pasajes más cercanos y aplican umbrales de decisión.
+- Clasificación NLI de tres etiquetas: supported, contradicted e insufficient_evidence (las dos últimas agrupadas como "no soportado").
+- Cross-encoder para pares pasaje-oración con ventana de 512 tokens.
+- Funcionamiento en CPU: el pipeline completo puede ejecutarse sin GPU, como demuestra el cuaderno de Colab del proyecto.
+- No dispone de capacidades de generación de texto, tool calling, razonamiento multi-paso ni multimodalidad.
 
 ## Casos de uso
 
-- Verificación de respuestas en sistemas RAG: tras generar una respuesta, se divide en oraciones, se recuperan los pasajes fuente y se puntúa cada oración con el modelo; las que caen por debajo del umbral se marcan para revisión o se eliminan. Adecuado por su bajo coste computacional frente a un LLM juez.
-- Detección de alucinaciones en atención al cliente automatizada: validar que las respuestas del bot están ancladas en la base de conocimiento antes de enviarlas al usuario, reduciendo afirmaciones inventadas.
-- Auditoría de resúmenes documentales: comprobar que cada frase de un resumen generado tiene respaldo en el documento original, útil en entornos legales o regulatorios donde la trazabilidad es obligatoria.
-- Control de calidad en pipelines de generación aumentada: integrar el verificador como etapa de filtrado en CI/CD de contenido, descartando salidas no soportadas antes de publicarlas.
-- Fact-checking asistido en redacciones: señalar afirmaciones de un borrador que no están respaldadas por las fuentes citadas, agilizando la revisión editorial.
-- Moderación de contenido generado en plataformas: marcar respuestas de asistentes que contradicen la documentación oficial, con el umbral ajustable según la tolerancia al riesgo.
-- Evaluación de modelos generativos: usar el verificador como métrica automática de fidelidad en conjuntos de validación propios, complementando métricas léxicas como ROUGE.
+- Verificación de respuestas de RAG: el modelo se usa como verificador final en pipelines de recuperación aumentada, comprobando oración por oración si cada afirmación de la respuesta está respaldada por los pasajes recuperados. Su ventana de 512 tokens encaja con pasajes de tamaño moderado (el pipeline de referencia usa pasajes de 350 palabras).
+- Detección de alucinaciones en producción: integrado en un answer checker que divide la salida del LLM en oraciones, selecciona los 8 pasajes más cercanos y aplica un umbral (0,78 en la configuración de referencia) para marcar afirmaciones no soportadas.
+- Auditoría de resúmenes automáticos: permite comprobar si las frases de un resumen generado están respaldadas por el documento original, aunque el autor advierte de un rendimiento débil en resúmenes de noticias (CNN 59,5).
+- Control de calidad en sistemas de atención al cliente: validar que las respuestas automatizadas no contienen afirmaciones sin respaldo en la documentación corporativa antes de enviarlas al usuario.
+- Filtrado de contenido factual en bases de conocimiento: verificar afirmaciones extraídas automáticamente contra fuentes documentales para decidir si se incorporan a un repositorio de conocimiento.
+- Evaluación de sistemas de preguntas y respuestas: medir la fidelidad de las respuestas de un sistema QA respecto a las fuentes proporcionadas, como métrica complementaria en pipelines de evaluación.
+- Moderación de contenido informativo: marcar afirmaciones no soportadas en textos generados antes de su publicación, usando la puntuación de soporte como señal de revisión humana.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el split de test de LLM-AggreFact (11 datasets, 29.320 afirmaciones), dentro del pipeline de AuditGate (pasajes de 350 palabras, los 8 más cercanos, gana la puntuación más alta) con umbral 0,78 elegido sobre dev:
+Los resultados publicados por el autor se obtuvieron dentro del pipeline de AuditGate (pasajes de 350 palabras, los 8 más cercanos conservados, gana la puntuación más alta) con un umbral de 0,78 elegido en el conjunto de desarrollo, sobre el split de test de LLM-AggreFact (11 conjuntos de datos, 29.320 afirmaciones).
 
-| Modelo | Precisión balanceada media |
-|---|---|
-| AuditGate groundedness | 71,9 |
-| MiniCheck-Flan-T5-L | 75,0 |
-| MiniCheck-DeBERTa-L | 73,1 |
-| AlignScore | 70,5 |
+| Modelo | Métrica (LLM-AggreFact) | Fecha de referencia |
+|---|---|---|
+| AuditGate groundedness (este modelo) | 71,9 de precisión balanceada media | 2026-12-14 |
+| AlignScore | 70,5 | 2026-12-14 |
+| MiniCheck-DeBERTa-L | 73,1 | 2026-12-14 |
+| MiniCheck-Flan-T5-L | 75,0 | 2026-12-14 |
 
-Resultados por dataset destacados por el autor:
-
-| Dataset | Precisión balanceada |
-|---|---|
-| CNN | 59,5 |
-| ExpertQA | 58,1 |
-
-Los datos comparativos del leaderboard corresponden a la fecha 2026-12-14. El desglose completo por dataset y el protocolo están en el repositorio del proyecto.
+Resultados por conjunto de datos destacados por el autor: CNN 59,5 y ExpertQA 58,1, ambos señalados como puntos débiles. Las puntuaciones por conjunto de datos y el protocolo completo están en el repositorio del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,75 GB de pesos; en fp16 alrededor de 0,4 GB. Con overhead de activaciones, menos de 2 GB en la mayoría de configuraciones.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4090); también cabe en CPU para cargas moderadas.
-- Cabe holgadamente en GPU consumer e incluso en entornos con poca memoria; es un modelo de 0,18B parámetros.
-- Opciones de despliegue: Hugging Face `transformers` (AutoModelForSequenceClassification), `text-classification` pipeline, y servidores de inferencia compatibles con modelos de clasificación como TGI o vLLM (soporte de clasificación variable según versión). No se documentan ficheros GGUF ni integración con Ollama o llama.cpp.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: alrededor de 0,7 GB en precisión completa (fp32) para los 184M de parámetros; aproximadamente 0,4 GB en fp16/bf16. No se han publicado datos de cuantización.
+- GPU recomendadas: no requiere GPU; el autor indica que el pipeline completo funciona en CPU de forma gratuita mediante el cuaderno de Colab. Cualquier GPU consumer (por ejemplo, RTX 3090, RTX 4090) es más que suficiente.
+- Cabe en cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: no se especifican en la información disponible; al ser un modelo safetensors de text-classification, es compatible con los frameworks estándar de Hugging Face Transformers. No hay confirmación de soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión balanceada (LLM-AggreFact) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (LLM-AggreFact) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AuditGate groundedness | 0,18B | 512 tokens | 71,9 | MIT | Hugging Face |
-| MiniCheck-DeBERTa-L | no disponible | no disponible | 73,1 | MIT (según paper) | Hugging Face |
-| MiniCheck-Flan-T5-L | no disponible | no disponible | 75,0 | MIT (según paper) | Hugging Face |
-| AlignScore | no disponible | no disponible | 70,5 | no disponible | Hugging Face |
+| AuditGate groundedness | 184M | 512 tokens | 71,9 (precisión balanceada media) | MIT | Hugging Face (Jovaz/auditgate-groundedness) |
+| AlignScore | no disponible | no disponible | 70,5 | no disponible | no disponible |
+| MiniCheck-DeBERTa-L | no disponible | no disponible | 73,1 | no disponible | no disponible |
+| MiniCheck-Flan-T5-L | no disponible | no disponible | 75,0 | no disponible | no disponible |
 
-Las cifras de MiniCheck y AlignScore proceden del leaderboard citado por el autor en la fecha indicada; los parámetros y contextos de esos modelos no figuran en la información proporcionada.
+Los datos de comparación proceden de la tabla publicada por el autor en la model card, con fecha de referencia 2026-12-14. No se dispone de información adicional sobre parámetros, contexto o licencias de los modelos comparados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay soporte documentado para otros idiomas.
+- Solo inglés: el modelo está entrenado y evaluado únicamente en inglés.
 - Rendimiento débil en resúmenes de noticias (CNN 59,5) y en respuestas a preguntas de expertos (ExpertQA 58,1).
-- Puede equivocarse con seguridad en cambios de detalle parafraseados, por ejemplo un límite temporal expresado con palabras distintas a las de la fuente.
-- Las etiquetas `contradicted` e `insufficient_evidence` no se distinguen; ambas se tratan como "no soportado", lo que impide diferenciar contradicción de falta de evidencia.
-- Las puntuaciones del modelo no son decisiones por sí mismas: requieren el pipeline de recuperación de pasajes y los umbrales de decisión de AuditGate.
-- Contexto de 512 tokens: no procesa documentos completos, solo pares pasaje-oración.
-- Riesgo de alucinación del propio verificador: el autor advierte de que puede dar falsos positivos de soporte en paráfrasis con cambios de detalle.
-- Licencia MIT, que permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset de entrenamiento en sus respectivos repositorios.
-- Sin descargas ni likes en el Hub en el momento de la consulta (0 descargas, 0 likes), lo que implica escasa validación comunitaria todavía.
+- Puede equivocarse con alta confianza ante cambios parafraseados de detalle, por ejemplo un límite temporal modificado con una redacción distinta a la de la fuente.
+- Las puntuaciones del modelo no son decisiones por sí solas: requieren un pipeline con selección de pasajes y umbrales de decisión.
+- Las etiquetas contradicted e insufficient_evidence no se distinguen entre sí, ya que los datos de entrenamiento no las separan; ambas se tratan como "no soportado".
+- Licencia MIT: permite uso comercial, pero no se han publicado análisis de sesgos ni evaluaciones de robustez más allá de los benchmarks indicados.
+- Al ser un cross-encoder con ventana de 512 tokens, los pasajes largos deben fragmentarse o truncarse, lo que puede afectar a la verificación de afirmaciones que dependen de contexto extenso.
+- El modelo tiene pocas descargas (38) y ningún "like" en el momento de la consulta, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jovaz/auditgate-groundedness
-- Repositorio de AuditGate: https://github.com/Joel-Vazquez-Lopez/auditgate
+- Repositorio AuditGate: https://github.com/Joel-Vazquez-Lopez/auditgate
+- Cuaderno de Colab para probar el pipeline: https://colab.research.google.com/github/Joel-Vazquez-Lopez/auditgate/blob/main/notebooks/try_auditgate.ipynb
 - Modelo base: https://huggingface.co/MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli
-- Dataset de entrenamiento: https://huggingface.co/datasets/lytang/C2D-and-D2C-MiniCheck
-- Paper de MiniCheck (Tang et al., 2024): no disponible en la información proporcionada
-- Leaderboard de LLM-AggreFact: no disponible en la información proporcionada
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/lytang/C2D-and-D2C-MiniCheck

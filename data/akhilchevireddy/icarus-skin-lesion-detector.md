@@ -2,73 +2,94 @@
 
 ## Resumen
 
-Icarus-Skin-Lesion-Detector es un modelo publicado en Hugging Face por el usuario akhilchevireddy bajo licencia MIT. Por el nombre y la ausencia de documentación técnica en la model card, se trata presumiblemente de un detector de lesiones cutáneas orientado a clasificación de imágenes dermatológicas, aunque no se aporta información verificable sobre su arquitectura, tamaño o datos de entrenamiento.
+Icarus Skin Lesion Detector es un modelo de clasificacion de imagenes dermatologicas desarrollado por Akhil Chevireddy y publicado en Hugging Face. Su tarea es identificar, a partir de una fotografia de una lesion cutanea, cual de seis diagnosticos es el mas probable (melanoma, carcinoma basocelular, carcinoma escamoso, nevus, queratosis seborreica o queratosis actinica), ademas de estimar la probabilidad de malignidad y asignar un nivel de riesgo entre cuatro categorias.
 
-La model card pública se limita a declarar la licencia MIT y no incluye descripción del modelo, pipeline, idiomas ni especificaciones. El repositorio registra 0 descargas y 1 like en el momento de la consulta, lo que indica que es un artefacto recién publicado y sin validación por parte de la comunidad.
+El modelo no es un transformer ni un LLM: es un ensemble de redes convolucionales (CNN) de torchvision, con un extractor de caracteristicas y un clasificador tipo random forest, empaquetados en un unico archivo de pesos PyTorch de 2,2 GB. Se entreno sobre 28.342 imagenes procedentes de cinco conjuntos dermatologicos publicos (HAM10000, PAD-UFES-20, ISIC Archive, Fitzpatrick17k y MED-NODE) y se valido sobre 6.883 imagenes.
 
-Su relevancia actual es limitada desde el punto de vista de evaluación técnica: sin información sobre arquitectura, dataset de entrenamiento ni métricas, no es posible determinar su idoneidad para uso clínico ni para investigación seria. Se recomienda tratarlo como un experimento personal y no como un modelo listo para producción.
+Es relevante ahora porque aborda un caso de uso medico sensible con una estrategia conservadora: el modelo esta calibrado para no emitir la etiqueta "no peligroso" cuando existe cualquier duda de cancer, lo que reduce el riesgo de falsa tranquilidad. Su licencia CC BY-NC-SA 4.0 restringe el uso comercial, por lo que su aplicacion practica se limita a investigacion, prototipado y evaluacion academica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Ensemble de CNN (torchvision) + extractor de caracteristicas + random forest |
+| Parametros totales | no disponible (pesos de 2,2 GB en `model/model.pt`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Idiomas soportados | ingles (etiqueta `en` en la model card) |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | PyTorch (`model/model.pt`, bundle con estado de detectores, embedder, forest y checkers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El pipeline declarado en Hugging Face es "no disponible", por lo que no se puede confirmar si se trata de un modelo de visión (por ejemplo, una CNN o un ViT para clasificación de imágenes), de un modelo multimodal o de otro tipo de artefacto.
+El modelo es un ensemble de clasificadores de imagen. El bundle de pesos contiene varios "detectores" (redes torchvision con la ultima capa sustituida por una lineal de `n+1` salidas, donde `n` es el numero de diagnosticos), un "embedder" sin capa de clasificacion y un random forest. En inferencia se combinan las opiniones de los detectores y del forest mediante un meta-clasificador (`checkers`) que produce la distribucion final de diagnostico y la probabilidad de malignidad. La prediccion aplica test-time augmentation con cuatro vistas (original y volteos horizontal, vertical y ambos) y promedia las salidas de las redes.
 
-Tampoco hay datos sobre el conjunto de entrenamiento, el número de tokens o imágenes procesadas, la composición del dataset, ni sobre si se aplicaron técnicas de ajuste fino supervisado, RLHF o DPO. No se documentan innovaciones técnicas de ningún tipo.
+El entrenamiento uso 28.342 imagenes de entrenamiento y 6.883 de validacion, con optimizador AdamW, funcion de perdida de entropia cruzada, batch size 32 y learning rate 0,0001 con decaimiento. Se planificaron 20 epocas con parada temprana tras 6 epocas sin mejora. El aumento de datos incluye volteos, rotacion, recorte y zoom aleatorios, pequenos cambios de color y desenfoque leve. La normalizacion emplea la media y desviacion estandar de ImageNet. No se documenta el numero de tokens (no aplica) ni el uso de RLHF/DPO (no aplica a un clasificador de vision).
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- Por el nombre del repositorio, se infiere una posible función de detección o clasificación de lesiones cutáneas a partir de imágenes, pero no está confirmado ni detallado.
-- No hay información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No se indica si el modelo acepta entradas de texto, imagen o ambas.
+- Clasificacion de imagenes dermatologicas en seis diagnosticos: MEL, BCC, SCC, NEV, SEK y ACK.
+- Estimacion de la probabilidad de que la lesion sea cancerosa.
+- Asignacion de un nivel de riesgo en cuatro categorias: "Not dangerous", "Unlikely it is dangerous, but get it checked by a doctor", "Likely dangerous, get it checked by a doctor" y "Highly likely cancer, see a doctor soon".
+- Calibracion conservadora: cualquier duda de cancer impide la etiqueta "Not dangerous".
+- Procesamiento de imagenes RGB con preprocesado especifico (redimensionado, recorte central, normalizacion ImageNet).
+- Inferencia con test-time augmentation (cuatro vistas).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; es un modelo puramente de vision.
 
 ## Casos de uso
 
-- Investigación preliminar en dermatología computacional: el modelo podría emplearse como punto de partida para experimentar con clasificación de imágenes de lesiones cutáneas, siempre que se valide previamente su comportamiento con un conjunto de datos propio.
-- Prototipado académico: útil en entornos docentes para ilustrar el flujo de publicación de modelos en Hugging Face, dado que el repositorio es un ejemplo mínimo con licencia permisiva.
-- Evaluación comparativa de artefactos abiertos: sirve como caso de estudio sobre la importancia de documentar modelos, al carecer de model card sustantiva.
-- Integración en pipelines de experimentación con licencia MIT: al ser permisiva, permite su incorporación en proyectos internos sin restricciones de uso comercial, aunque sin garantías técnicas.
-- Análisis de sesgos en modelos médicos: podría utilizarse como ejemplo de modelo sin documentación para estudiar prácticas de transparencia en IA sanitaria.
-- No se recomienda su uso en entornos clínicos, triaje dermatológico ni ninguna aplicación con impacto en la salud del paciente sin una validación externa exhaustiva.
+- Triaje preliminar en investigacion dermatologica: el modelo puede clasificar fotografias de lesiones y asignar un nivel de riesgo, sirviendo como primera capa de cribado en estudios academicos con supervision medica.
+- Evaluacion comparativa de modelos de vision medica: al estar entrenado sobre cinco datasets publicos, permite reproducir y comparar resultados frente a otros clasificadores dermatologicos en entornos de investigacion.
+- Prototipado de aplicaciones de salud digital: integrable en pipelines PyTorch para demostrar flujos de clasificacion de lesiones en entornos no comerciales, respetando la licencia CC BY-NC-SA.
+- Educacion y formacion: util para ilustrar tecnicas de ensemble, test-time augmentation y calibracion conservadora en cursos de machine learning aplicado a imagen medica.
+- Analisis de sesgo por dataset: sus resultados por conjunto (Fitzpatrick17k, PAD-UFES-20, HAM10000, etc.) permiten estudiar el rendimiento diferencial entre tipos de imagen (clinica frente a dermatoscopica).
+- Generacion de alertas en herramientas de investigacion: el nivel de riesgo puede alimentar sistemas de notificacion en estudios piloto, siempre con revision humana obligatoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados de exactitud para distinguir cancer de no cancer, sobre conjuntos de test separados (segun la model card):
+
+| Conjunto de test | Exactitud |
+|---|---|
+| Fitzpatrick17k | 98,3 % |
+| PAD-UFES-20 | 85,2 % |
+| HAM10000 | 83,1 % |
+| MED-NODE | 82,4 % |
+| ISIC clinical photos | 82,0 % |
+| ISIC dermatoscope photos | 80,9 % |
+
+La model card indica una exactitud media del 82,0 % y que menos de 1 de cada 200 canceres fueron etiquetados como "Not dangerous" en cualquier conjunto de test. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al no ser aplicables a un modelo de vision.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el bundle de pesos ocupa 2,2 GB, por lo que se requiere al menos esa cantidad de memoria, mas el overhead de las redes cargadas en GPU.
+- GPU recomendadas: no especificadas por el autor; al ser un ensemble de CNN de torchvision, es compatible con GPU NVIDIA con CUDA y con CPU.
+- Cabe en GPU consumer: si, siempre que disponga de memoria suficiente para el bundle de 2,2 GB y las redes asociadas; no se detalla el modelo minimo.
+- Opciones de despliegue: PyTorch nativo (el codigo de la model card carga el bundle con `torch.load` y ejecuta inferencia con `torch.no_grad`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la misma categoría a partir de la información proporcionada, y el repositorio no incluye datos que permitan establecer una comparación técnica con alternativas.
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia cualitativa, existirian otros clasificadores dermatologicos entrenados sobre HAM10000 o ISIC, pero no se dispone de sus especificaciones ni resultados en esta ficha para establecer una comparacion rigurosa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Icarus Skin Lesion Detector | no disponible (2,2 GB de pesos) | no aplica | 80,9-98,3 % segun dataset | CC BY-NC-SA 4.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay información sobre arquitectura, datos de entrenamiento ni evaluación.
-- Riesgo elevado de alucinación o de clasificaciones erróneas en un dominio sensible como la dermatología.
-- Posibles sesgos desconocidos en los datos de entrenamiento, no declarados por el autor.
-- No se especifican limitaciones de contexto ni de idioma porque no se documenta ninguno.
-- La licencia MIT permite uso comercial, pero ello no implica idoneidad clínica ni regulatoria; en la Unión Europea, un sistema de este tipo podría quedar sujeto al Reglamento de IA (AI Act) como sistema de alto riesgo si se emplea en contexto sanitario.
-- No debe utilizarse como herramienta de diagnóstico ni como apoyo a decisiones médicas sin validación prospectiva, revisión por pares y cumplimiento normativo.
-- El repositorio presenta 0 descargas, lo que sugiere ausencia de uso y de validación por la comunidad.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obligacion de compartir bajo la misma licencia; no apto para productos comerciales sin permiso.
+- Modelo de investigacion, no dispositivo medico: no debe usarse como diagnostico clinico ni sustituir la evaluacion de un profesional sanitario.
+- Riesgo de alucinacion/clasificacion erronea: aunque la calibracion reduce los falsos negativos de cancer, la exactitud media es del 82,0 % y baja hasta el 80,9 % en imagenes dermatoscopicas.
+- Dependencia del preprocesado: el rendimiento depende de aplicar exactamente el pipeline de redimensionado, recorte y normalizacion descrito; desviaciones pueden degradar los resultados.
+- Sesgos conocidos: no se documentan analisis de sesgo por tono de piel, edad o sexo, pese a incluir Fitzpatrick17k; el rendimiento por subgrupo no esta publicado.
+- Idioma: la model card esta en ingles y las etiquetas de salida tambien; no hay soporte multilingue.
+- Caveat de produccion: el bundle usa `weights_only=False` en `torch.load`, lo que implica riesgos de seguridad al cargar archivos no confiables; conviene auditar el archivo antes de desplegarlo.
+- No se documentan requisitos minimos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/akhilchevireddy/Icarus-Skin-Lesion-Detector
+- Hugging Face: https://huggingface.co/akhilchevireddy/Icarus-Skin-Lesion-Detector
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

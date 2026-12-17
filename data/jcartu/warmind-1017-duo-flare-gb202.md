@@ -2,117 +2,106 @@
 
 ## Resumen
 
-WARMIND-1017-DUO-FLARE-gb202 es un checkpoint de inferencia publicado por el desarrollador independiente jcartu sobre el modelo base DeepSeek-V4.1-Flash-1017. No es un modelo entrenado desde cero, sino un artefacto de despliegue cuantizado en 8 bits y empaquetado para la librería Flare (v0.5.0), con kernels Triton y FlashInfer, orientado a servir dos variantes de comportamiento desde un único núcleo residente: la versión stock del modelo base y una versión "abliterated" (sin rechazos) denominada WARMIND, conmutables por petición HTTP mediante el parámetro `steering_scale`.
+WARMIND-1017-DUO-FLARE-gb202 es un checkpoint cuantizado y modificado del modelo DeepSeek-V4.1-Flash-1017, publicado por el usuario jcartu bajo licencia MIT. Se distribuye como un núcleo de ejecución ("core") para el runtime Flare de NVIDIA, empaquetado en formato MXFP4-CSF y orientado específicamente a GPUs NVIDIA RTX PRO 6000 Blackwell (SM120, 96 GB). El checkpoint integra dos despliegues de tensor parallelism en un único repositorio: `gb202-tp4` (4 GPUs) y `gb202-tp3` (3 GPUs), unificados mediante LCM=12 y con aproximadamente 482 GiB de shards canónicos.
 
-La innovación principal es la arquitectura DUO de "per-request steering": un mismo proceso TP4 sirve simultáneamente `steering_scale = 0.0` (comportamiento original del modelo base) y `steering_scale = 1.0` (comportamiento WARMIND sin censura), con aislamiento de caché KV por parámetro y sin penalización medible en decodificación. El autor reporta paridad de throughput entre ambos modos (400,1 vs 402,9 tok/s a C=1).
+La característica diferencial es el mecanismo "DUO": permite servir, por petición HTTP, tanto el modelo base sin modificar (`steering_scale = 0.0`) como la variante WARMIND (`steering_scale = 1.0`), aplicando steering de subespacio en Triton sobre las capas de MoE. El modelo está marcado como "abliterated" y "uncensored", es decir, con las capas de rechazo suprimidas mediante técnicas de abliteración. El pipeline declarado es `image-text-to-text`, lo que indica capacidades multimodales de visión.
 
-El modelo está pensado para hardware de gama alta: el autor lo valida en 4× RTX PRO 6000 Blackwell Workstation (SM120), con 871,5 GB de repositorio y una caché KV de 19,79 millones de tokens en 66,4 GiB. Es un artefacto muy especializado, con 0 descargas y 2 likes en el momento de la consulta, y su relevancia es acotada a entornos de inferencia local de gran escala.
+Es relevante porque documenta un caso poco común de empaquetado de inferencia de gran escala: un único artefacto de ~1,4 TB que sirve dos topologías de GPU distintas con verificación de gates de producción, y porque expone un patrón de control de comportamiento (steering por petición) sin reentrenar el modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de DeepSeek-V4.1-Flash-1017); no se detalla en la informacion disponible |
-| Parametros totales | 23.820.313 (dato de safetensors del repo); el modelo base DeepSeek-V4.1-Flash-1017 no reporta cifra en la informacion disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible como cifra unica; los benchmarks cubren 32k y 128k, y la cache KV alcanza 19.791.872 tokens en el pool compartido |
-| Tipos de cuantizacion | 8-bit; CSF inline 1-bit W4A8 (build principal); MXFP4 (rama `v0.5.0-native-c32`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con Mixture-of-Experts (MoE); el modelo base DeepSeek-V4.1-Flash-1017 no detalla arquitectura en la información disponible |
+| Parámetros totales | No disponible (el recuento de parámetros del repo está sin verificar y no debe inferirse) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible como límite nominal; el core reporta capacidad de KV cache de 21,51 M tokens (TP=4) y 1,79 M tokens (TP=3) |
+| Tipos de cuantización | MXFP4-CSF (8-bit, formato CSF); cuantización del modelo base declarada como `quantized` |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria `flare`) |
-| Tamano del repositorio | 871,5 GB |
-| Pipeline | image-text-to-text |
-| Hardware de referencia | 4× RTX PRO 6000 Blackwell Workstation (SM120), TP4 |
-| Concurrencia maxima | 64 (con `--speculative-token-capacity 256`) |
+| Formato de pesos | Safetensors (shards MXFP4-CSF empaquetados para el runtime Flare) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion y empaquetado del modelo base DeepSeek-V4.1-Flash-1017, no un modelo entrenado de nuevo. La model card no documenta el dataset de entrenamiento, el numero de tokens ni procesos de RLHF o DPO; esa informacion corresponde al modelo base y no se incluye en la informacion proporcionada. La aportacion tecnica del autor se concentra en la capa de inferencia.
+El checkpoint se construye sobre DeepSeek-V4.1-Flash-1017 y sobre el checkpoint intermedio jcartu/WARMIND-1017, con relación `quantized`. La arquitectura subyacente es un transformer con capas MoE, según se deduce de las referencias del autor a "shared-expert stream", "MoE scatter-add" y "preinit_scatter en capas de prefill con steering". El autor no publica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-El build principal emplea CSF (un esquema de cuantizacion de KV en 1 bit inline W4A8) junto con `flashinfer#191` (`ec6e08c9`), y sustituye 66 operaciones de proyeccion PyTorch no fusionadas por un unico kernel Triton (`_project_subspace_steering_kernel`) con ruta rapida bit-exacta para `0.0`, `-0.0` y NaN y sin temporales en FP32. Ademas, mueve el `steer_attention` lineal antes del AllReduce para mantener activos `PreparedFusedMhcAllReducePostYNorm` (`ffn_fused_mhc`) y `_link_fused_mhc_layers` (`defer_mlp_reduce`) en las 33 capas con steering (4 a 36). El resultado es un modo DUO con aislamiento de cache KV por parametro (parameter-salted) y overhead de decodificacion nulo entre `0.0` y `1.0`. El chunk de contexto es de 16384 y la concurrencia compilada es C=64.
+La innovación técnica principal es el sistema DUO de steering por petición: un tensor `alpha_tensor` en FP32 replicado por capa, con steering de subespacio implementado en Triton de forma in-place (sin clonación fuera de sitio de activaciones y sin escrituras de memoria cuando `scale = 0.0`). Esto permite alternar entre el comportamiento del modelo base y el comportamiento WARMIND en tiempo de inferencia. El core unifica TP=4 y TP=3 mediante LCM=12, comparte 443,38 GiB de shards canónicos y reduce el almacenamiento en torno a un 48 % frente a distribuir dos cores separados (~930 GiB). Se apoya en Flare (>= v0.7.4), FlashInfer (con corrección de colisión de épocas Lamport) y políticas y megakernels SM120 de Festr.
 
 ## Capacidades
 
-- Generacion de texto multimodal: el pipeline declarado es `image-text-to-text`, por lo que acepta entradas de imagen y texto.
-- Razonamiento y generacion de codigo: heredados del modelo base DeepSeek-V4.1-Flash-1017; no se detallan capacidades especificas en la informacion disponible.
-- Modo dual por peticion: `steering_scale = 0.0` sirve el comportamiento stock del modelo base y `steering_scale = 1.0` sirve la variante WARMIND sin rechazos.
-- Reduccion de rechazos verificada: en una bateria de 100 prompts, pasa de 91/100 rechazos con `0.0` a 1/100 con `1.0`.
-- Soporte de lotes mixtos: un lote concurrente intercalando escalas `0.0` y `1.0` a C=8 dio 8/8 coincidencias con la respuesta individual, sin errores.
-- Compatibilidad de API: `/v1/completions`, `/v1/responses` y `/v1/messages` responden HTTP 200; las claves no declaradas y los valores de tipo string se rechazan con HTTP 400.
-- Decodificacion especulativa: presupuesto de 256 tokens de verificacion MTP y grafo especulativo de 80.
-- Tool calling y capacidades de agente: no documentadas en la informacion disponible.
+- Generación de texto y razonamiento en el modelo base DeepSeek-V4.1-Flash-1017.
+- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`); el autor reporta 12/12 en verificación de visión multimodal tanto con `scale = 0.0` como con `scale = 1.0`.
+- Control de comportamiento por petición mediante steering de subespacio (modo DUO): alternar entre modelo base y variante WARMIND sin recargar pesos.
+- Variante "abliterated" y "uncensored": supresión de rechazos, verificada por el autor con una tasa de flip de rechazo de 90/100 a 0/100 (TP=4) y de 91/100 a 0/100 (TP=3), con 0 rechazos benignos.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo de pensamiento (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio dual en produccion: desplegar un unico nucleo TP4 que atienda tanto a usuarios que requieren el comportamiento original del modelo como a los que necesitan la variante sin rechazos, conmutando por peticion mediante `steering_scale` y sin duplicar el coste de GPU.
-- Investigacion sobre alineacion y rechazos: comparar de forma controlada las respuestas del modelo stock y del modelo abliterated sobre el mismo prompt, con aislamiento de cache KV que evita contaminacion entre modos.
-- Evaluacion de robustez de filtros: usar la variante `1.0` para generar respuestas que un sistema de moderacion externo debe detectar, midiendo la tasa de evasion de la capa de seguridad.
-- Cargas agenticas multiusuario: con concurrencia C=64 y 19,79 millones de tokens de cache KV compartida, el modelo puede sostener sesiones largas y paralelas de agentes con contexto extenso.
-- Procesamiento de documentos con imagen: al declarar pipeline `image-text-to-text`, encaja en flujos de extraccion y descripcion de contenido visual combinado con texto.
-- Despliegue local de alta gama: laboratorios con 4× RTX PRO 6000 Blackwell pueden servir el modelo en local con 67.596 tok/s de prefill a 128k y 1,9 s de TTFT, sin depender de APIs externas.
-- Benchmarking de infraestructura: el autor publica resultados reproducibles con `lil-bench 1.7.1`, por lo que sirve como referencia para validar stacks Flare v0.5.0 sobre SM120.
+- Despliegue de inferencia multimodal en estaciones de trabajo Blackwell: el core está diseñado para 3 o 4 GPUs RTX PRO 6000 Blackwell (96 GB SM120), sirviendo entrada de imagen y texto con prefill de 64,2 K tok/s (TP=3) u 80,1 K tok/s (TP=4) a 128K de contexto.
+- Evaluación comparativa de comportamiento con y sin censura: el modo DUO permite lanzar la misma petición con `steering_scale = 0.0` y `1.0` para medir diferencias de rechazo y calidad sin cambiar de despliegue, útil en investigación sobre alineación y abliteración.
+- Servicio de alto rendimiento con KV cache masiva: con 21,51 M tokens de KV cache en TP=4 (168.049 páginas), es adecuado para lotes grandes de conversaciones largas o documentos extensos en un solo nodo.
+- Investigación sobre steering de activaciones en MoE: el mecanismo de subespacio en Triton, con verificación de delta de logprob de 0,000000 entre ciclos `0 -> 1 -> 0`, sirve como banco de pruebas reproducible para técnicas de control de comportamiento.
+- Despliegue con restricciones de memoria en 3 GPUs: la variante `gb202-tp3` ofrece 1,79 M tokens de KV cache y 346 tok/s en decodificación C=1, adecuada para entornos con solo tres aceleradores.
+- Integración en pipelines de investigación con runtime Flare: al requerir Flare >= v0.7.4 y no modificar el ABI upstream, se puede integrar en infraestructura existente basada en Flare sin parches.
+- Generación de código y matemáticas: no hay evidencia específica en la información disponible sobre el rendimiento en estas tareas; el modelo base podría cubrirlas, pero no se documenta.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales reportados por el autor con `lil-bench 1.7.1` sobre 4× RTX PRO 6000 Blackwell Workstation (SM120, TP4):
+El autor publica métricas de inferencia (no de calidad de modelo) en el core:
 
-| Benchmark | `0.0` stock | `1.0` WARMIND | vs build 16K Native previo |
-|---|---|---|---|
-| Prefill 32k | 61.356 tok/s (0,526 s TTFT) | no medido | +1,7% (60.317) |
-| Prefill 128k | 67.596 tok/s (1,901 s TTFT) | no medido | +2,2% (66.150) |
-| Decode C=1 (0k / 64k / 128k) | 395,9 / 384,5 / 397,9 tok/s | no medido | +3,7% a 0k (381,7) |
-| Decode C=8 (0k / 64k / 128k) | 1.450,6 / 1.432,8 / 1.429,5 tok/s | no medido | +2,5% a +6,6% |
-| Decode C=16 (0k / 64k / 128k) | 2.131,0 / 2.071,7 / 2.044,8 tok/s | no medido | +3,6% a +6,4% |
-| Decode sostenido C=1/4/8/12/16/24/32 | 400,1 / 1.013,6 / 1.468,1 / 1.763,7 / 2.080,5 / 2.543,6 / 2.981,9 tok/s | 402,9 / 1.038,8 / 1.468,9 / 1.810,5 / 2.091,4 / 2.552,6 / 2.958,8 tok/s | paridad entre escalas |
-| Cache KV (4× 96 GB) | 19.791.872 tokens (66,4 GiB) | pool compartido | +3,1M (+18,6%) |
+| Métrica | TP=4 (`gb202-tp4`) | TP=3 (`gb202-tp3`) |
+|---|---|---|
+| Prefill 32K | 75.561 tok/s (0,427 s TTFT) | 55.141 tok/s (0,585 s TTFT) |
+| Prefill 128K | 80.065 tok/s (1,605 s TTFT) | 64.237 tok/s (2,001 s TTFT) |
+| Decode C=1 @ 0K | 425,0 tok/s | 346,0 tok/s |
+| Decode C=8 @ 0K | No disponible | 1.158,4 tok/s |
+| Decode C=16 @ 0K | No disponible | 1.751,7 tok/s |
+| Decode C=64 @ 0K | 3.960,9 tok/s | No disponible |
+| Decode C=1 @ 128K | 419,6 tok/s | 341,2 tok/s |
+| Decode C=64 @ 128K | 3.932,6 tok/s | No disponible |
+| KV cache | 21,51 M tokens (168.049 páginas) | 1,79 M tokens (13.974 páginas) |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el autor reporta 77,55 GiB por GPU cargados en un despliegue de 4 GPUs de 96 GB; el pool de cache KV ocupa 66,4 GiB en total.
-- GPU validadas: 4× NVIDIA RTX PRO 6000 Blackwell Workstation (SM120), en tensor parallel de 4.
-- GPU consumer: no cabe en GPU consumer convencionales; el repositorio pesa 871,5 GB y el despliegue de referencia usa 384 GB de VRAM agregada.
-- Software: Flare v0.5.0 o superior (obligatorio para este build), `flashinfer#191` (`ec6e08c9`), `hyperflare-recipes#108` y kernels Triton.
-- Despliegue: servidor Flare con APIs compatibles `/v1/completions`, `/v1/responses` y `/v1/messages`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Throughput: 67.596 tok/s de prefill a 128k, 395,9 tok/s de decode a C=1 y 2.981,9 tok/s a C=32 en contexto cero.
-- Latencia: 0,526 s de TTFT a 32k y 1,901 s a 128k.
+- VRAM estimada: el core requiere 4 o 3 GPUs NVIDIA RTX PRO 6000 Blackwell de 96 GB (SM120). El autor reporta 94.602 MiB de uso uniforme por rango en TP=3.
+- GPUs recomendadas: RTX PRO 6000 Blackwell (96 GB, SM120) en configuración de 3 o 4 unidades. No hay datos de soporte en A100, H100 ni RTX 4090.
+- GPU de consumo: no cabe en GPUs de consumo; el tamaño del repo es de 1.391 GB y el core canónico ocupa 443,38 GiB de shards.
+- Opciones de despliegue: runtime Flare (>= v0.7.4) con FlashInfer y políticas/megakernels Festr SM120. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT de 0,427 s (32K) y 1,605 s (128K) en TP=4; decodificación sostenida de 3.960,9 tok/s con C=64 en TP=4 y 1.751,7 tok/s con C=16 en TP=3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WARMIND-1017-DUO-FLARE-gb202 | 23.820.313 (safetensors); base no reportado | hasta 128k en benchmarks; 19,79M tokens de cache KV | 67.596 tok/s prefill 128k; 395,9 tok/s decode C=1 | MIT | Hugging Face, 0 descargas |
-| WARMIND 1.2 DUO (`@v0.5.0-native-c32`) | mismo base | 16384-chunk Native MXFP4 C=32 | 66.150 tok/s prefill 128k; 381,7 tok/s C=1; 16,69M tokens KV | MIT | rama del mismo repo |
-| WARMIND 1.2 CSF (`WARMIND-1017-FLARE-CSF-gb202`) | mismo base | CSF 4096-chunk (build `v0.4.4-csf`) | no disponible | MIT | Hugging Face |
-| Qwen3.8 DUO (`WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202`) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| WARMIND-1017-DUO-FLARE-gb202 | No disponible | KV cache 21,51 M / 1,79 M tokens | Prefill 80,1K / 64,2K tok/s (128K) | MIT | Hugging Face (jcartu) |
+| DeepSeek-V4.1-Flash-1017 (base) | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face (deepseek-ai) |
+| jcartu/WARMIND-1017 (intermedio) | No disponible | No disponible | No disponible | No disponible en la información | Hugging Face (jcartu) |
 
-No se dispone de datos de benchmarks del modelo base DeepSeek-V4.1-Flash-1017 ni de alternativas externas en la informacion proporcionada.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría (mismo tamaño o misma tarea) más allá de los checkpoints de los que deriva.
 
 ## Limitaciones y advertencias
 
-- El modelo es una cuantizacion de un base no verificado de forma independiente; no hay resultados de benchmarks academicos publicados.
-- La variante `steering_scale = 1.0` esta explicitamente disenada para reducir rechazos (de 91/100 a 1/100 en la bateria del autor), lo que implica riesgo de generar contenido danino o no alineado; requiere moderacion externa en produccion.
-- El repositorio pesa 871,5 GB y exige 4 GPUs de 96 GB; no es viable en hardware consumer.
-- Dependencia estricta de Flare >= v0.5.0 y de commits concretos de FlashInfer; otras versiones pueden romper el comportamiento DUO o el aislamiento de cache.
-- El aislamiento de cache KV por parametro solo se ha verificado con el script `tools/verify.py --expect-duo` (5/5 PASS); no hay auditoria externa.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion.
-- La licencia MIT permite uso comercial, pero el modelo base DeepSeek-V4.1-Flash-1017 puede tener condiciones propias que no se detallan en la informacion disponible.
-- Con 0 descargas y 2 likes, no existe validacion por parte de la comunidad; los unicos datos de rendimiento proceden del propio autor.
-- El pipeline declarado es `image-text-to-text`, pero no se documentan capacidades de vision mas alla de la etiqueta.
+- El modelo está marcado como "abliterated" y "uncensored": se han suprimido los mecanismos de rechazo, lo que implica riesgo elevado de generar contenido dañino o inapropiado sin filtros. No es apto para aplicaciones orientadas al público sin capas de moderación adicionales.
+- Riesgo de alucinación: no hay datos publicados sobre tasas de alucinación; el modelo base es un modelo de lenguaje y la cuantización MXFP4-CSF puede degradar la precisión frente a pesos de mayor precisión.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el modelo deriva de DeepSeek-V4.1-Flash-1017 cuyos términos no se detallan en la información disponible; conviene verificar la licencia del modelo base antes de uso comercial.
+- Requisitos de hardware muy específicos: solo soportado en GPUs SM120 Blackwell con runtime Flare; no hay soporte documentado para otras arquitecturas ni runtimes.
+- El recuento de parámetros del repositorio está sin verificar y no debe usarse para inferir tamaño de pesos ni VRAM.
+- El tamaño del repo (1.391 GB) y el core (482 GiB) implican requisitos de almacenamiento y descarga considerables.
+- La información sobre tool calling, agentes y modo de razonamiento no está disponible, por lo que no se puede asumir su soporte en producción.
+- Las métricas de rendimiento publicadas son del autor y no han sido verificadas de forma independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jcartu/WARMIND-1017-DUO-FLARE-gb202
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Modelo base secundario: https://huggingface.co/jcartu/WARMIND-1017
-- Coleccion HF: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- WARMIND 1.2 CSF: https://huggingface.co/jcartu/WARMIND-1017-FLARE-CSF-gb202
-- Qwen3.8 DUO: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202
-- Inkling 2: https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND-FLARE-gb202
+- Colección HF: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
 - GitHub WARMIND: https://github.com/jcartu/WARMIND
-- Flare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
 - Discord LiL: https://discord.gg/localinferencelab
-- Benchmark oficial: https://docker.local-inference-lab.ai/bench/runs/it2t8cVcB1x_
-- Benchmark build previo: https://docker.local-inference-lab.ai/bench/runs/jJ0t8qiXW5OG
-- Benchmark build v0.4.4-csf: https://docker.local-inference-lab.ai/bench/runs/GCchqJ2wKvJH
+- Flare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Checkpoint intermedio: https://huggingface.co/jcartu/WARMIND-1017

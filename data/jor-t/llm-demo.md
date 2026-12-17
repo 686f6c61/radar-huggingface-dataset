@@ -2,50 +2,50 @@
 
 ## Resumen
 
-`jor-t/llm-demo` es un repositorio de demostración publicado por el usuario jor-t que agrupa modelos Llama entrenados desde cero ("from-scratch") de tamaño muy reducido, junto con el código de entrenamiento, los datasets y utilidades de benchmarking. El modelo principal es `tiny5m`, con aproximadamente 5,9 millones de parámetros, y existe una variante aún más pequeña, `karbi1m`, de unos 1,1 millones de parámetros. Los metadatos del Hub indican 1.093.248 parámetros de pesos completos para el paquete, lo que corresponde a la variante Karbi.
+`jor-t/llm-demo` es un repositorio de Hugging Face que agrupa modelos Llama entrenados desde cero a escala muy pequena ("tiny-llm"), junto con el codigo de entrenamiento y los datasets utilizados. El autor, `jor-t`, publica dos demos: `models/tiny5m/` (~5,9 millones de parametros) y `models/karbi1m/` (~1,1 millon de parametros), ambos con pesos en safetensors, tokenizer propio y una cuantizacion GGUF `q8_0` lista para Ollama. El modelo principal indexado en el Hub tiene 1.093.248 parametros de pesos completos y un tamano de repositorio de 0,1 GB.
 
-El propósito del proyecto es didáctico y experimental: demostrar el ciclo completo de entrenamiento de un LLM (tokenizador, entrenamiento, cuantización a GGUF y despliegue con Ollama) sobre datasets pequeños, incluyendo inglés conversacional extraído de Twitter y texto en karbi (mjw), una lengua minoritaria de la India. No es un modelo orientado a producción ni a tareas generales de alta calidad.
-
-Su relevancia actual es limitada fuera del ámbito educativo: sirve como ejemplo reproducible de pipeline completo de LLM de bolsillo y como caso de estudio de entrenamiento en lenguas de bajos recursos. La licencia no está declarada en los metadatos disponibles.
+El modelo `karbi1m` esta orientado al idioma karbi (`mjw`), una lengua minoritaria del nordeste de la India, y se entrena sobre un corpus de unas 550.000 palabras unicas, mayoritariamente noticias. El repositorio tambien incluye un pipeline de fine-tuning con LoRA sobre SmolLM2-360M-Instruct para karbi y un dataset de conversaciones en ingles extraido de Twitter (`twitter_chat_113000.txt`, `twitter_chat_115000.txt`). Su relevancia es fundamentalmente didactica y de investigacion: sirve como referencia reproducible para entrenar, cuantizar y desplegar modelos Llama minimos, y como experimento de adaptacion a una lengua de bajos recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (decoder-only), entrenado desde cero |
-| Parametros totales | ~1,1 M (variante karbi1m); ~5,9 M (variante tiny5m) |
+| Arquitectura | Transformer tipo Llama (entrenado desde cero) |
+| Parametros totales | 1.093.248 (modelo indexado en el Hub); el repo incluye ademas `tiny5m` (~5,9 M) y `karbi1m` (~1,1 M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF q8_0 (disponible para tiny5m); cuantizaciones adicionales no disponibles |
+| Tipos de cuantizacion | GGUF `q8_0` (incluido en el repo); safetensors en precision original |
 | Idiomas soportados | en, mjw (karbi) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El proyecto implementa modelos Llama tiny entrenados desde cero mediante un trainer modular propio denominado "Tiny LLM Trainer v5.2", pensado para ejecutarse en celdas de Kaggle. La arquitectura es un transformer decoder-only estándar de tipo Llama, sin innovaciones técnicas destacables documentadas (no se mencionan decodificación especulativa, atención lineal ni mecanismos híbridos).
+Los modelos son transformadores tipo Llama implementados desde cero, sin partir de pesos preentrenados, con un tokenizer propio por modelo. El entrenamiento se realiza con un "Tiny LLM Trainer v5.3" modular incluido en `llm-kit/training/`, disenado para ejecutarse en Kaggle mediante un lanzador unificado (`llm-kit/kaggle.py`) que soporta modos `training` y `fine-tuning` y carga el token `HF_TOKEN` desde Kaggle Secrets.
 
-Los datos de entrenamiento provienen de dos fuentes: por un lado, conversaciones en inglés extraídas de Twitter (`twitter_chat_113000.txt` y `twitter_chat_115000.txt`, con mensajes separados por líneas y conversaciones por líneas en blanco); por otro, texto en karbi (mjw) procedente del repositorio `jor-t/datasets`, con unas 550.000 palabras únicas, mayoritariamente de noticias. No se documenta el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El repositorio incluye además un script de fine-tuning LoRA sobre SmolLM2-360M-Instruct para karbi, que es un componente separado del modelo principal.
+Los datos de entrenamiento documentados son: para ingles, dos ficheros de conversaciones de Twitter con un mensaje por linea y conversaciones separadas por lineas en blanco (`STORY_SEPARATOR = "blank_line"`); para karbi, texto procedente de `jor-t/datasets` (carpeta `karbi/`), con unas 550.000 palabras unicas, en su mayoria noticias, con fuentes y licencias detalladas en `datasets/karbi/README.md`. No se documenta el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO. Como innovacion practica, el repo incluye binarios precompilados de llama.cpp para GPU T4 de Kaggle (`bin/llama.cpp/`, con variantes `sm75` y `-fa` para flash attention) y un `Modelfile` de Ollama para el modelo `tiny5m` cuantizado en `q8_0`.
 
 ## Capacidades
 
-- Generación de texto autoregresiva básica en inglés y karbi (mjw).
-- Conversación de un solo turno o multi-turno muy limitada, condicionada por el tamaño extremadamente reducido del modelo.
-- Capacidad de razonamiento, matemáticas y código: no documentada y previsiblemente muy limitada por el tamaño.
+- Generacion de texto autoregresiva en ingles y karbi (`mjw`).
+- Conversacion multi-turno en ingles, entrenada sobre datos de chat de Twitter.
+- Generacion de texto en karbi a partir de un corpus de noticias.
+- Compatible con el pipeline `text-generation` de transformers y con endpoints compatibles (`endpoints_compatible` en los tags del Hub).
+- Ejecucion via llama.cpp y Ollama gracias a la cuantizacion GGUF `q8_0` incluida.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: únicamente inglés y karbi según los metadatos.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
+- Capacidades multimodales (vision, audio): no disponible.
+- Modo de razonamiento o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Demostración educativa de entrenamiento de un LLM desde cero: el repositorio incluye el trainer completo y los datasets, por lo que se puede reproducir el pipeline íntegro en Kaggle para aprender las etapas de tokenización, entrenamiento y cuantización.
-- Pruebas de despliegue con Ollama y llama.cpp: el paquete incluye un `Modelfile` de Ollama y binarios precompilados de llama.cpp para CUDA (T4, sm75), lo que permite validar flujos de cuantización GGUF y servido local en entornos de laboratorio.
-- Experimentos de modelado de lenguas de bajos recursos: la variante `karbi1m` permite estudiar el comportamiento de modelos minúsculos sobre karbi (mjw) con un corpus de unas 550.000 palabras, como línea base para comparar con modelos mayores o con el fine-tuning LoRA incluido.
-- Benchmarking de rendimiento en GPU: el script `llm_bench.py` y los binarios de llama.cpp permiten medir velocidad de inferencia y throughput en GPUs T4 de Kaggle, útil para caracterizar el coste de modelos tiny.
-- Prototipado de pipelines de generación de texto con la librería `transformers`: al estar en formato safetensors y con pipeline `text-generation`, se puede cargar directamente para pruebas de integración de código.
-- Docencia y talleres sobre LLM: el conjunto de carpetas con README propios (datasets, models, training, fine-tuning, misc, bin) lo convierte en material de referencia para explicar la estructura de un proyecto de LLM de principio a fin.
+- Experimentacion educativa con Llama desde cero: el repo permite reproducir el ciclo completo (tokenizer, entrenamiento, cuantizacion GGUF, despliegue en Ollama) en una GPU T4 de Kaggle, lo que lo hace adecuado para cursos y talleres de LLM.
+- Investigacion en lenguas de bajos recursos: `karbi1m` sirve como linea base para medir hasta donde llega un modelo de ~1,1 M de parametros entrenado con ~550.000 palabras de karbi, y para comparar con el fine-tuning LoRA de SmolLM2-360M-Instruct incluido en el repo.
+- Prototipado de pipelines de cuantizacion: el flujo `safetensors -> GGUF q8_0 -> Ollama` esta documentado y automatizado, util para validar herramientas de conversion antes de aplicarlas a modelos mayores.
+- Benchmarking de llama.cpp en GPU consumer: `misc/llm_bench.py` y los binarios CUDA para sm75 permiten medir velocidad de prompt y generacion en T4, sirviendo como banco de pruebas de configuraciones de flash attention.
+- Generacion de texto conversacional en ingles a muy bajo coste: el modelo `tiny5m` (~5,9 M de parametros, ~0,1 GB de repo) puede ejecutarse en CPU o en cualquier GPU consumer para tareas de chat trivial o generacion de texto de relleno en demos.
+- Fine-tuning de adaptadores LoRA sobre SmolLM2-360M-Instruct para karbi: el script `llm-kit/fine-tuning/` permite adaptar un modelo de 360 M a la lengua `mjw` en Kaggle, util como plantilla para otras lenguas minoritarias.
+- Pruebas de integracion con endpoints compatibles: el tag `endpoints_compatible` permite desplegar el modelo en infraestructura de inferencia estandar para validar clientes y SDK antes de migrar a modelos de mayor tamano.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en el caso de `karbi1m` y en torno a 1 GB o menos para `tiny5m` en cuantización q8_0; no hay cifras oficiales publicadas.
-- GPU recomendadas: cualquier GPU consumer moderna es sobrada; el proyecto incluye binarios de llama.cpp compilados para CUDA sm75 (T4), lo que indica que se ha probado en NVIDIA T4 de Kaggle.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1-2 GB de VRAM (por ejemplo, GTX 1650, RTX 3060, RTX 4090), así como en CPU.
-- Opciones de despliegue: llama.cpp (binarios incluidos para bench, completion, cli, server y quantize), Ollama (Modelfile incluido), y la librería `transformers` con safetensors.
-- Latencia y throughput estimados: no disponibles; el script `llm_bench.py` permite medirlos, pero no se publican resultados.
+- VRAM estimada para inferencia: inferior a 1 GB para el modelo de 1,1 M de parametros en `q8_0`; aproximadamente 6-8 MB de pesos para `tiny5m` en `q8_0` (mas overhead de contexto y runtime).
+- GPU recomendadas: cualquier GPU consumer; el repo incluye binarios de llama.cpp compilados especificamente para Tesla T4 (sm75) en Kaggle.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de VRAM; tambien es viable en CPU.
+- Opciones de despliegue: llama.cpp (binarios incluidos en `bin/llama.cpp/`), Ollama (via `Modelfile` incluido para `tiny5m`), transformers (pesos safetensors), y endpoints compatibles con la API de Hugging Face.
+- Latencia y throughput estimados: no disponible; el repo incluye `misc/llm_bench.py` para medirlos en T4.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| jor-t/llm-demo (tiny5m) | ~5,9 M | no disponible | en, mjw | no disponible | safetensors, GGUF |
-| jor-t/llm-demo (karbi1m) | ~1,1 M | no disponible | en, mjw | no disponible | safetensors, GGUF |
-| SmolLM2-360M-Instruct | 360 M | no disponible en esta ficha | multilingüe (no detallado) | no disponible en esta ficha | safetensors |
-| Llama 3.2 1B | ~1,2 B | no disponible en esta ficha | multilingüe | licencia Llama (no verificada en esta ficha) | safetensors, GGUF |
+| `jor-t/llm-demo` (karbi1m) | ~1,1 M | no disponible | en, mjw | no disponible | safetensors, GGUF |
+| `jor-t/llm-demo` (tiny5m) | ~5,9 M | no disponible | en | no disponible | safetensors, GGUF |
+| SmolLM2-360M-Instruct (base del fine-tuning LoRA) | 360 M | no disponible en la informacion | en (multi en el modelo original) | no disponible en la informacion | safetensors |
+| Llama 3.2 1B | 1,2 B | no disponible en la informacion | multilingue | Llama Community License | safetensors, GGUF |
 
-La comparativa se limita a referencias de tamaño; no se dispone de datos de benchmarks del modelo analizado para establecer comparaciones de calidad. Los modelos de la tabla son alternativas de la misma categoría (modelos pequeños de generación de texto) pero de escala superior, salvo `karbi1m`, que es dos órdenes de magnitud menor que SmolLM2-360M.
+La comparativa es orientativa: los modelos de `jor-t/llm-demo` son ordenes de magnitud menores que SmolLM2-360M o Llama 3.2 1B, y no se dispone de datos de rendimiento para establecer comparaciones cuantitativas. La diferencia principal es el enfoque: entrenamiento desde cero y cobertura de karbi, frente a modelos generalistas preentrenados a gran escala.
 
 ## Limitaciones y advertencias
 
-- Tamaño extremadamente reducido (entre 1,1 M y 5,9 M de parámetros): la calidad de generación será muy baja y no es apta para tareas de producción reales.
-- Riesgo elevado de alucinación y de generar texto incoherente o repetitivo.
-- Longitud de contexto no documentada; previsiblemente muy corta.
-- Sesgos conocidos: no documentados, pero el corpus de Twitter en inglés y noticias en karbi introduce sesgos de dominio y de registro.
-- Licencia no disponible: no se puede asumir permiso para uso comercial; conviene contactar con el autor antes de cualquier uso fuera de experimentación.
-- El repositorio mezcla múltiples componentes (trainer, datasets, modelos, fine-tuning LoRA sobre SmolLM2-360M-Instruct, binarios de llama.cpp); hay que distinguir qué parte corresponde al modelo `llm-demo` y qué parte son utilidades o modelos separados.
-- Los binarios precompilados de llama.cpp están orientados a CUDA sm75 (T4) y pueden no funcionar en otras arquitecturas sin recompilar.
-- Número de descargas muy bajo (7) y sin likes: proyecto sin validación comunitaria.
-- Fecha de creación en 2026 en los metadatos del Hub: conviene verificar la vigencia y el estado del repositorio antes de usarlo.
+- Capacidad muy limitada: con ~1,1 M de parametros (y ~5,9 M en `tiny5m`), el modelo no puede sostener razonamiento complejo, codigo ni matematicas; el riesgo de alucinacion y de texto incoherente es alto.
+- Corpus de entrenamiento pequeno: ~550.000 palabras unicas de karbi (mayoritariamente noticias) y conversaciones de Twitter en ingles; los sesgos de esas fuentes se trasladan al modelo.
+- Licencia no disponible: no se especifica licencia en el Hub ni en la model card, por lo que el uso comercial no esta autorizado de forma explicita y debe consultarse con el autor.
+- Longitud de contexto no documentada: no se puede asumir una ventana concreta; en modelos tan pequenos suele ser corta.
+- Cobertura linguistica reducida: solo ingles y karbi (`mjw`); no hay soporte documentado de castellano ni de otras lenguas.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad; no debe usarse en produccion sin evaluacion propia.
+- El repositorio mezcla modelos, datasets y scripts de entrenamiento; el ID `jor-t/llm-demo` indexa un modelo concreto (1.093.248 parametros), pero el contenido del repo es mas amplio y puede cambiar entre actualizaciones.
+- Dependencia de Kaggle y de llama.cpp precompilado para sm75: los binarios incluidos estan optimizados para T4 y pueden no funcionar en otras arquitecturas sin recompilar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jor-t/llm-demo
-- Repositorio de datasets del autor (karbi): https://huggingface.co/jor-t/datasets
-- Otros enlaces (paper, blog, demo): no disponibles en la información proporcionada.
+- Dataset de karbi referenciado: https://huggingface.co/datasets/jor-t/datasets
+- Repositorio de llama.cpp (dependencia de despliegue): https://github.com/ggerganov/llama.cpp
+- SmolLM2-360M-Instruct (base del fine-tuning LoRA): https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+- Ollama (runtime del `Modelfile` incluido): https://ollama.com

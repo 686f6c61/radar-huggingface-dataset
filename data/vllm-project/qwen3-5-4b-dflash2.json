@@ -20,11 +20,11 @@
     "text-generation",
     "custom_code",
     "base_model:Qwen/Qwen3.5-4B",
-    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "base_model:drafter:Qwen/Qwen3.5-4B",
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 698,
+  "downloads_30d": 759,
   "trending_score": 0,
   "parameters": 662049280,
   "parameters_human": "662.0M",

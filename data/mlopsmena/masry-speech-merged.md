@@ -2,91 +2,80 @@
 
 ## Resumen
 
-Masry-Speech-merged es un modelo de texto a voz (TTS) en egipcio árabe desarrollado por MLOpsMENA, obtenido mediante la fusión de LoRA sobre el modelo base openbmb/VoxCPM2. Está publicado en Hugging Face bajo la librería voxcpm y el pipeline text-to-speech, con un total de 2.290.004.544 parámetros (aproximadamente 2,29 mil millones) y un tamaño de repositorio de 5,0 GB en formato safetensors.
+Masry-Speech-merged es un modelo de texto a voz (TTS) especializado en arabe egipcio, desarrollado por MLOpsMENA como un merge de LoRA sobre el modelo base openbmb/VoxCPM2. El modelo parte de Masry-Speech (un ajuste fino de VoxCPM2 para arabe egipcio) y fusiona los adaptadores LoRA en los pesos base, dando como resultado un checkpoint unico listo para inferencia sin necesidad de cargar adaptadores por separado.
 
-El modelo resuelve la necesidad de síntesis de voz en árabe egipcio, un dialecto con menos recursos que el árabe estándar moderno, partiendo de un backbone TTS multilingüe (VoxCPM2) y adaptándolo mediante una fusión de LoRA denominada Masry-Speech. Los idiomas declarados son árabe (ar) e inglés (en), y la licencia es Apache 2.0.
+Con aproximadamente 2.290 millones de parametros y un repositorio de 5,0 GB en formato safetensors, el modelo se distribuye bajo licencia Apache 2.0 y soporta arabe y ingles. Su relevancia radica en cubrir una variante dialectal del arabe (egipcio) poco representada en los sistemas TTS comerciales, y en hacerlo con un modelo abierto y con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face.
 
-Su relevancia radica en que ofrece una alternativa abierta y desplegable para TTS dialectal egipcio con soporte declarado para inferencia mediante vLLM y vLLM-omni, lo que facilita su integración en pipelines de producción. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+La libreria asociada es `voxcpm`, y el modelo declara compatibilidad con vLLM y vLLM-omni, lo que facilita su despliegue en infraestructura de inferencia de alto rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VoxCPM2 (backbone TTS; arquitectura interna no detallada en la información disponible) |
+| Arquitectura | VoxCPM2 (modelo de texto a voz basado en transformer; detalles internos no disponibles) |
 | Parametros totales | 2.290.004.544 (~2,29 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | árabe (ar), inglés (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Arabe (egipcio) e ingles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Libreria | voxcpm |
-| Pipeline | text-to-speech |
-| Modelo base | openbmb/VoxCPM2, MLOpsMENA/Masry-Speech |
-| Tamano del repositorio | 5,0 GB |
-| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre el backbone openbmb/VoxCPM2, un sistema de texto a voz de la familia VoxCPM. Sobre ese modelo base se ha aplicado una adaptación mediante LoRA (Masry-Speech), que posteriormente se ha fusionado en los pesos finales, dando lugar a este checkpoint "merged". La información disponible no detalla la arquitectura interna exacta de VoxCPM2 (tipo de decoder, códec de audio, mecanismo de atención ni representación acústica), por lo que no se puede especificar más allá de su naturaleza como modelo TTS.
+El modelo se construye sobre openbmb/VoxCPM2, un sistema de texto a voz de la familia VoxCPM. La variante Masry-Speech fue ajustada para arabe egipcio mediante LoRA, y esta version "merged" integra los pesos del adaptador directamente en el modelo base. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Tampoco se han publicado en la información disponible el número de tokens o horas de audio empleados en el entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. La única información técnica concreta es el tamaño del modelo (2,29 mil millones de parámetros), el formato de pesos (safetensors), la fusión de LoRA y el soporte declarado para vLLM y vLLM-omni como motores de inferencia.
+La innovacion principal es el propio proceso de merge de LoRA: permite distribuir un unico checkpoint autocontenido en safetensors, eliminando la necesidad de gestionar adaptadores en produccion y simplificando el despliegue con librerias como vLLM y vLLM-omni. El pipeline declarado en el Hub es `text-to-speech`.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en árabe egipcio.
-- Soporte declarado de los idiomas árabe (ar) e inglés (en).
-- Adaptación específica al dialecto egipcio mediante la fusión LoRA Masry-Speech.
-- Compatibilidad con la librería voxcpm para carga e inferencia.
-- Soporte declarado para despliegue con vLLM y vLLM-omni.
-- No se documentan en la información disponible capacidades de clonación de voz, control de emociones, tool calling, agentes ni razonamiento multi-paso.
+- Sintesis de voz (text-to-speech) en arabe egipcio e ingles.
+- Generacion de audio a partir de texto mediante la libreria `voxcpm`.
+- Compatibilidad declarada con vLLM y vLLM-omni para inferencia optimizada.
+- Modelo autocontenido tras el merge de LoRA, sin necesidad de cargar adaptadores.
+- No se dispone de informacion sobre clonacion de voz, control de prosodia, tool calling ni capacidades de agentes.
 
 ## Casos de uso
 
-- Atención al cliente en árabe egipcio: el modelo puede generar respuestas de voz en dialecto egipcio para sistemas de IVR o asistentes telefónicos, un escenario donde la variedad dialectal es crítica para la naturalidad percibida por el usuario.
-- Audiolibros y narración de contenidos en egipcio: permite convertir texto en audio narrado con acento egipcio para plataformas de contenido regional, aprovechando la adaptación específica del LoRA.
-- Locución para vídeo y medios digitales: generación de voces en off para piezas de vídeo dirigidas al público egipcio, reduciendo la necesidad de grabación humana en producciones de volumen.
-- Accesibilidad y lectura de textos: conversión de artículos, noticias o documentos a audio en árabe egipcio para usuarios con discapacidad visual o para consumo en movilidad.
-- Sistemas de megafonía y avisos automatizados: generación de mensajes de voz en egipcio para transporte, comercio o servicios públicos, donde el dialecto local mejora la comprensión.
-- Integración en pipelines de inferencia con vLLM: al declarar soporte para vLLM y vLLM-omni, el modelo puede desplegarse en infraestructura de servicio de modelos para servir TTS a escala dentro de una plataforma de aplicaciones de voz.
-- Prototipado de asistentes conversacionales de voz en egipcio: combinado con un ASR y un LLM, puede formar parte de un pipeline de voz completo para pruebas de concepto en el mercado egipcio.
+- Atencion al cliente en arabe egipcio: el modelo puede generar respuestas habladas naturales para usuarios de Egipto, un dialecto con escasa cobertura en TTS comerciales, integrandose en IVR o asistentes telefonicos.
+- Audiolibros y contenido educativo en arabe dialectal: permite convertir textos en narracion con pronunciacion egipcia, adecuada para material divulgativo dirigido a audiencias locales.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de noticias, articulos o documentos en arabe egipcio e ingles dentro de aplicaciones de lectura asistida.
+- Doblaje y locucion automatizada: generacion de voces para videos, anuncios o materiales formativos en arabe egipcio, reduciendo costes frente a locucion humana.
+- Asistentes de voz embebidos: integracion en dispositivos o aplicaciones moviles que requieran respuestas habladas en dialecto egipcio, aprovechando el despliegue via vLLM-omni.
+- Prototipado de interfaces conversacionales: evaluacion rapida de experiencias de voz en arabe egipcio antes de invertir en modelos propietarios o voces personalizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa, un modelo de 2,29 mil millones de parámetros en precisión completa (fp32) ocuparía aproximadamente 9,2 GB solo en pesos; en fp16/bf16 rondaría los 4,6 GB, y en cuantización de 8 bits unos 2,3 GB. Estas cifras son estimaciones generales, no datos publicados del modelo.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no confirmado; por el tamaño de pesos (2,29 mil millones de parámetros), es plausible en GPUs de consumo con suficiente VRAM (por ejemplo, RTX 3090/4090 en fp16), pero no hay confirmación oficial en la información disponible.
-- Opciones de despliegue: vLLM y vLLM-omni (soporte declarado en las etiquetas); la librería nativa es voxcpm. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; con ~2,29 mil millones de parametros, en precision FP16 el peso ronda los 4,6 GB, por lo que se estima un consumo de VRAM en torno a 6-8 GB incluyendo overhead, aunque no hay datos confirmados.
+- GPU recomendadas: no disponibles de forma oficial; por tamano, cabria en GPU consumer como RTX 3090 o RTX 4090, y en GPU de datacenter como A100 o H100 para despliegues con mayor concurrencia.
+- Cabe en GPU consumer: previsiblemente si (RTX 3090/4090), aunque no confirmado por el autor.
+- Opciones de despliegue: vLLM y vLLM-omni (declarados en los tags); la libreria `voxcpm` es la indicada en el Hub. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Masry-Speech-merged (MLOpsMENA) | ~2,29 mil millones | no disponible | ar, en | Apache 2.0 | restringido (gated) |
-| openbmb/VoxCPM2 (modelo base) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| MLOpsMENA/Masry-Speech (modelo base del merge) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Masry-Speech-merged | ~2,29 mil millones | No disponible | Arabe (egipcio), ingles | Apache 2.0 | Gated en Hugging Face |
+| openbmb/VoxCPM2 (base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| MLOpsMENA/Masry-Speech (base del merge) | No disponible | No disponible | Arabe (egipcio), ingles | No disponible | Hugging Face |
 
-No se dispone en la información proporcionada de datos suficientes sobre modelos comparables de TTS en árabe egipcio (parámetros, contexto, rendimiento o licencia) para establecer una comparativa cuantitativa. Los dos modelos listados son los modelos base declarados en las etiquetas del Hub, pero no se detallan sus especificaciones.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de poder descargar los pesos, lo que condiciona el uso automatizado y la distribución.
-- Idiomas limitados: solo se declaran árabe e inglés; no hay evidencia de soporte para otros idiomas o dialectos árabes distintos del egipcio.
-- Arquitectura y entrenamiento no documentados: la información disponible no detalla la arquitectura interna, el dataset ni el proceso de entrenamiento, lo que dificulta evaluar sesgos y robustez.
-- Sin benchmarks publicados: no hay métricas objetivas de calidad (MOS, WER, similitud de hablante) en la información disponible, por lo que el rendimiento real no está verificado.
-- Riesgo de artefactos de audio: como todo modelo TTS, puede producir pronunciaciones incorrectas, prosodia artificial o artefactos en textos fuera de dominio; no se documenta su comportamiento en estos casos.
-- Sesgos potenciales: al estar ajustado a un dialecto concreto (egipcio), puede presentar sesgos de pronunciación o estilo frente a otras variedades del árabe; no se documentan análisis de sesgo.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero debe verificarse que las condiciones de acceso gated no impongan restricciones adicionales.
-- Modelo recién publicado: con 0 descargas y 0 likes en el momento de la consulta, no existe validación comunitaria ni evidencia de uso en producción.
+- Sesgos conocidos: no disponibles; al estar especializado en arabe egipcio, es previsible un rendimiento inferior en otras variantes del arabe o en ingles.
+- Riesgo de alucinacion: no aplica de forma directa en TTS, pero pueden producirse errores de pronunciacion o prosodia en textos fuera del dominio de entrenamiento.
+- Limitaciones de contexto o idioma: solo se declaran arabe e ingles; no hay datos sobre longitud maxima de texto de entrada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al modelo es restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para produccion: el modelo tiene muy pocas descargas (4) y 0 likes, lo que sugiere escasa validacion comunitaria; no hay benchmarks publicados ni documentacion tecnica detallada en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MLOpsMENA/Masry-Speech-merged
-- Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
-- Modelo base Masry-Speech: https://huggingface.co/MLOpsMENA/Masry-Speech
-- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos.
+- Modelo base: https://huggingface.co/openbmb/VoxCPM2
+- Modelo previo del merge: https://huggingface.co/MLOpsMENA/Masry-Speech

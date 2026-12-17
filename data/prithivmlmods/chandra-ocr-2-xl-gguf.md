@@ -2,106 +2,97 @@
 
 ## Resumen
 
-chandra-ocr-2-XL-GGUF es una conversión a formato GGUF del modelo Chandra-OCR-2 de Datalab, un modelo de visión-lenguaje especializado en OCR de documentos. El autor del repositorio es prithivMLmods, que distribuye las cuantizaciones en formato GGUF para su uso con llama.cpp y llama-cli. El modelo base, Chandra-OCR-2, transforma imágenes y PDF en Markdown, HTML o JSON estructurado, preservando la información de layout, tablas, fórmulas matemáticas y escritura manuscrita.
+Chandra-OCR-2 es un modelo de OCR multimodal desarrollado por Datalab que convierte imagenes y PDFs en Markdown, HTML o JSON estructurado preservando la disposicion exacta del documento original (tablas, ecuaciones, formularios, diagramas). Este repositorio, publicado por prithivMLmods, ofrece una repack en formato GGUF del modelo base `datalab-to/chandra-ocr-2`, optimizada para inferencia local con llama.cpp y compatible con decodificacion especulativa mediante Multi-Token Prediction (MTP).
 
-El modelo resuelve el problema de convertir documentos del mundo real (informes financieros, artículos de investigación, escaneos históricos, formularios multilingües) en datos estructurados semánticamente ricos para pipelines de automatización e IA. Según la model card, alcanza un 85,9 % en olmocr y un 77,8 % en la puntuación multilingüe, con una mejora del 12 % respecto a Chandra 1. El modelo base tiene 4.326.350.848 parámetros y la model card declara soporte para más de 90 idiomas, aunque los metadatos del Hub solo listan inglés.
+El modelo base cuenta con aproximadamente 4.326 millones de parametros (4,3B) y esta disenado para procesar documentos reales complejos: estados financieros, articulos cientificos, escaneos historicos y formularios multilingues. Segun la model card, alcanza un 85,9% en el benchmark olmocr y un 77,8% en la puntuacion multilingue, con mejoras notables en reconocimiento de escritura manual, reconstruccion de tablas con celdas combinadas y extraccion de ecuaciones matematicas.
 
-Esta versión GGUF incluye soporte de decodificación especulativa mediante Multi-Token Prediction (MTP), integrada en los propios pesos del modelo, y un proyector multimodal (mmproj) separado para las capacidades de visión. El repositorio ocupa 22,7 GB y ofrece cuantizaciones desde IQ4_XS (2,68 GB) hasta Q8_K_XL (5,52 GB).
+Esta version GGUF es relevante porque permite ejecutar un OCR de ultima generacion en hardware de consumo, con cuantizaciones desde 1,68 GB (IQ2_XXS) hasta 5,52 GB (Q8_K_XL), e incluye la matriz de importancia (imatrix) para generar cuantizaciones de baja perplejidad. El repo tambien distribuye el proyector multimodal en BF16 (`mmproj`) necesario para el pipeline de vision.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje) con proyector multimodal; soporte MTP para decodificación especulativa |
-| Parámetros totales | 4.326.350.848 |
-| Parámetros activos | No es MoE; no aplica |
-| Longitud de contexto | 4.096 tokens (según la prueba de ejecución incluida en la model card) |
-| Tipos de cuantización | IQ4_NL, IQ4_XS, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_XL; proyector multimodal en BF16 y Q8_0; matriz de importancia (imatrix) |
-| Idiomas soportados | Inglés según metadatos del Hub; la model card del modelo base declara más de 90 idiomas |
-| Licencia | OpenRAIL |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal GGUF separado (mmproj) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con Multi-Token Prediction (MTP) para decodificacion especulativa |
+| Parametros totales | 4.326.350.848 (4,3B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q4_K_XL, Q5_K_XL, Q6_K_XL, Q8_K_XL |
+| Idiomas soportados | Ingles (etiqueta del repo); la model card del modelo base menciona 90+ idiomas |
+| Licencia | openrail |
+| Formato de pesos | GGUF (llama.cpp); proyector multimodal mmproj-bf16.gguf; imatrix.gguf |
 
 ## Arquitectura y entrenamiento
 
-Chandra-OCR-2 es un modelo multimodal de tipo visión-lenguaje que combina un codificador visual con un modelo de lenguaje para procesar imágenes y PDF y generar texto estructurado. La versión GGUF de prithivMLmods conserva esta arquitectura mediante dos componentes: el archivo principal del modelo cuantizado y un archivo mmproj (proyector multimodal) que traduce las representaciones visuales al espacio del modelo de lenguaje. El proyector se ofrece en BF16 (676 MB) o en Q8_0 (367 MB).
+La arquitectura es un transformer multimodal de tipo image-text-to-text (pipeline `image-text-to-text`), con un proyector multimodal separado (`chandra-ocr-2.mmproj-bf16.gguf`, 676 MB) que traduce las caracteristicas visuales al espacio de tokens del modelo de lenguaje. El modelo integra Multi-Token Prediction (MTP): cabezas adicionales dentro de la arquitectura principal predicen varios tokens futuros en un solo forward pass, lo que habilita decodificacion especulativa sin necesidad de un modelo draft separado. Esta optimizacion es la que permite acelerar la inferencia local en llama.cpp.
 
-La innovación técnica destacada en esta conversión es la integración de Multi-Token Prediction (MTP), un formato de GGUF especializado que incorpora cabezas de predicción adicionales dentro de la arquitectura principal para predecir varios tokens futuros en un único pase forward. Esto permite decodificación especulativa sin necesidad de un modelo draft separado, acelerando la inferencia local. La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. La model card del modelo base menciona mejoras significativas respecto a Chandra 1 en reconocimiento de escritura manual, reconstruccion de tablas complejas, ecuaciones matematicas y extraccion de diagramas, pero no detalla el proceso de entrenamiento. El repo incluye un archivo `imatrix.gguf` (6,28 MB) generado mediante calibracion con importance matrix, que se usa como referencia para producir cuantizaciones IQ de baja perplejidad.
 
 ## Capacidades
 
-- OCR de imágenes y PDF con salida en Markdown, HTML o JSON estructurado.
-- Preservación de información de layout: reconstrucción de tablas complejas (incluidas celdas combinadas), detección de elementos de formulario como casillas de verificación y manejo de layouts de documentos anchos.
-- Parsing de ecuaciones matemáticas y reconocimiento de escritura manuscrita.
-- Extracción de diagramas y generación de descripciones de imágenes (image captioning).
-- Capacidad multilingüe declarada por el modelo base (más de 90 idiomas), aunque los metadatos del Hub solo indican inglés.
-- Modo de razonamiento configurable: la model card muestra ejecuciones con `--reasoning off`, lo que indica que existe un modo de razonamiento que puede activarse o desactivarse.
-- Decodificación especulativa MTP integrada en los pesos para acelerar la generación local.
-- Compatible con endpoints de inferencia y con el pipeline `image-text-to-text` de transformers.
+- OCR de imagenes y PDFs con salida en Markdown, HTML o JSON estructurado.
+- Preservacion de layout: reconstruccion de tablas (incluidas celdas combinadas), columnas multiples y documentos de gran formato.
+- Reconocimiento de escritura manual.
+- Extraccion de ecuaciones matematicas.
+- Deteccion de elementos de formulario como casillas de verificacion.
+- Generacion de descripciones de imagenes y extraccion de diagramas.
+- Soporte multilingue segun la model card del modelo base (90+ idiomas), aunque el repo etiqueta solo ingles.
+- Decodificacion especulativa mediante MTP para acelerar la inferencia local.
+- Compatibilidad con llama.cpp, llama-cli, text-generation-inference y endpoints compatibles.
+- Capacidad conversacional (etiqueta `conversational`).
 
 ## Casos de uso
 
-- Digitalización de informes financieros: el modelo convierte estados financieros y filings en Markdown o JSON estructurado, reconstruyendo tablas con celdas combinadas y preservando el layout, lo que facilita la extracción automática de métricas para análisis posteriores.
-- Procesamiento de artículos científicos: extrae texto, ecuaciones matemáticas y tablas de papers en PDF a formato Markdown, manteniendo la estructura semántica para alimentar bases de conocimiento o pipelines de recuperación.
-- Automatización de entrada de formularios: reconoce casillas de verificación, campos y elementos de formulario en documentos escaneados, generando JSON estructurado que puede insertarse directamente en sistemas de gestión documental.
-- Digitalización de archivos históricos: el reconocimiento de escritura manuscrita y el soporte multilingüe permiten convertir escaneos históricos en texto buscable y estructurado.
-- Pipelines de automatización documental con IA: la salida en JSON o Markdown estructurado sirve como entrada para modelos de lenguaje posteriores, agentes o sistemas RAG que necesitan datos limpios y semánticamente ricos.
-- Extracción de diagramas y figuras: la capacidad de captioning y extracción de diagramas permite enriquecer documentos técnicos con descripciones textuales de sus figuras.
-- Despliegue local con llama.cpp: las cuantizaciones desde IQ4_XS (2,68 GB) permiten ejecutar OCR de calidad en equipos con GPU de consumo, con decodificación especulativa MTP para reducir la latencia.
+- Digitalizacion de estados financieros: el modelo puede convertir informes anuales con tablas complejas y celdas combinadas en JSON estructurado para alimentar pipelines de analisis financiero, aprovechando su capacidad de reconstruccion de tablas.
+- Procesamiento de articulos cientificos: extraccion de texto, ecuaciones y figuras de papers en PDF a Markdown, util para construir bases de conocimiento o repositorios de investigacion indexables.
+- Automatizacion de formularios: deteccion de casillas de verificacion, campos y estructura de formularios multilingues para sistemas de gestion documental o back-office.
+- Digitalizacion de archivos historicos: reconocimiento de escritura manual y escaneos de baja calidad en bibliotecas y archivos, con salida estructurada para catalogacion.
+- Pipeline de RAG documental: conversion de PDFs corporativos a Markdown/JSON limpio que alimenta sistemas de recuperacion aumentada, manteniendo la estructura semantica del documento.
+- Extraccion de diagramas y figuras: generacion de descripciones y extraccion de diagramas en documentacion tecnica, manuales o patentes.
+- Procesamiento local sin conexion: despliegue en hardware de consumo mediante llama.cpp con cuantizaciones IQ4_XS o Q4_K_XL para entornos con requisitos de privacidad o sin acceso a API.
 
 ## Benchmarks y rendimiento
 
-La model card del modelo base reporta los siguientes resultados:
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| olmocr | 85,9% | Segun la model card del modelo base |
+| Puntuacion multilingue | 77,8% | +12% respecto a Chandra 1 |
 
-| Benchmark | Resultado |
-|---|---|
-| olmocr | 85,9 % |
-| Puntuación multilingüe | 77,8 % (+12 % respecto a Chandra 1) |
-
-Prueba de ejecución de la cuantización Q8_K_XL con proyector BF16 en NVIDIA RTX PRO 6000 Blackwell (96 GB VRAM), llama-cli, Flash Attention activado, MTP con `draft_n_max=2` y razonamiento desactivado:
-
-| Métrica | Valor |
-|---|---|
-| Velocidad media de procesamiento de prompt | 1.314,02 tokens/s |
-| Velocidad media de generación | 275,93 tokens/s |
-| Tiempo total | 21,7 segundos |
-| Longitud de contexto | 4.096 tokens |
-| VRAM pico utilizada | 7,29 GiB |
-| Utilización pico de GPU | 85 % |
-| Capas descargadas a GPU | 99 (`-ngl 99`) |
-| Caché KV (K) | q8_0 |
-
-No se han publicado resultados de benchmarks comparativos adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible para esta repack GGUF. Los datos anteriores corresponden al modelo base `datalab-to/chandra-ocr-2` y no necesariamente reflejan el rendimiento de las cuantizaciones concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB con cuantizaciones IQ4 (2,68-2,77 GB de pesos más el proyector de 367-676 MB y la caché KV); aproximadamente 6-7 GB con Q8_K_XL (5,52 GB de pesos más proyector), como confirma la prueba con 7,29 GiB de pico.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell para el máximo rendimiento (probado); cualquier GPU con 8 GB o más de VRAM puede ejecutar las cuantizaciones Q4 y Q5; las cuantizaciones IQ4 caben en GPUs de consumo con 4-6 GB.
-- Cabe en GPU de consumo: sí, las cuantizaciones IQ4_XS, IQ4_NL y Q4_K_XL caben en tarjetas como RTX 3060, RTX 4060 o RTX 4070; Q8_K_XL requiere al menos 8 GB.
-- Opciones de despliegue: llama.cpp (llama-cli), llama-cpp, text-generation-inference, transformers, vLLM (según la model card del modelo base).
-- Latencia y throughput: 1.314 tokens/s de procesamiento de prompt y 276 tokens/s de generación en RTX PRO 6000 Blackwell con Q8_K_XL, Flash Attention y MTP; 21,7 s de tiempo total para una ejecución con contexto de 4.096 tokens.
+- VRAM estimada para inferencia: aproximadamente 2 GB con IQ2_XXS/IQ3_XS, 3-4 GB con IQ4_XS/Q4_K_XL, 4-5 GB con Q5_K_XL/Q6_K_XL y 6-7 GB con Q8_K_XL, sumando el proyector multimodal (~676 MB en BF16).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100, H100. Cualquier GPU con 6-8 GB de VRAM puede ejecutar cuantizaciones IQ4 o Q4_K_XL.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM o superiores usando cuantizaciones de 4 a 6 bits.
+- Opciones de despliegue: llama.cpp, llama-cli, Ollama (via GGUF), text-generation-inference (endpoints compatibles), vLLM (mencionado para el modelo base en la model card).
+- Latencia y throughput: no disponible. La decodificacion especulativa MTP reduce la latencia respecto a la inferencia estandar, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento OCR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| chandra-ocr-2-XL-GGUF | 4.326 M | 4.096 | OpenRAIL | GGUF | Cuantizaciones locales, MTP, proyector multimodal separado |
-| Chandra-OCR-2 (base) | 4.326 M | No disponible | OpenRAIL | Safetensors | Modelo original de Datalab, vía Transformers/vLLM |
-| Chandra 1 | No disponible | No disponible | No disponible | No disponible | Versión anterior; Chandra-OCR-2 mejora +12 % en multilingüe según la model card |
+| chandra-ocr-2 (GGUF, este repo) | 4,3B | No disponible | 85,9% olmocr; 77,8% multilingue | openrail | Hugging Face |
+| Chandra 1 | No disponible | No disponible | Base de referencia (-12% multilingue respecto a v2) | No disponible | Hugging Face (Datalab) |
+| Otros OCR multimodales (p. ej. modelos tipo Nougat, Donut) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros modelos OCR comparables en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa rigurosa con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card del modelo base declara más de 90 idiomas, pero los metadatos del Hub solo listan inglés; conviene verificar el rendimiento real en otros idiomas antes de usarlo en producción multilingüe.
-- Riesgo de alucinación inherente a los modelos de visión-lenguaje, especialmente en documentos de baja calidad, escaneos degradados o layouts poco habituales.
-- La longitud de contexto documentada en la prueba es de 4.096 tokens; documentos muy extensos pueden requerir segmentación o chunking.
-- La licencia OpenRAIL incluye restricciones de uso (uso responsable); es necesario revisar el texto completo de la licencia antes de un despliegue comercial.
-- El repositorio GGUF es una conversión de terceros (prithivMLmods), no una publicación oficial de Datalab; la calidad de las cuantizaciones puede variar respecto al modelo original en BF16.
-- El modo de razonamiento debe desactivarse explícitamente (`--reasoning off`) para obtener el rendimiento mostrado en las pruebas; su activación puede alterar la latencia y el formato de salida.
-- Los archivos mmproj son obligatorios para las capacidades de visión; sin ellos el modelo no procesa imágenes.
+- La etiqueta del repo indica solo ingles, aunque la model card del modelo base menciona 90+ idiomas; verificar el rendimiento real en castellano antes de usarlo en produccion.
+- Las cuantizaciones IQ2 e IQ3 tienen perdida de calidad notable segun la propia model card; para produccion se recomienda IQ4_XS, Q4_K_XL o superiores.
+- Riesgo de alucinacion en documentos de baja calidad, escaneos degradados o escritura manual dificil; validar salidas en pipelines criticos.
+- Licencia openrail: revisar los terminos del enlace de licencia del modelo base antes de uso comercial; no es una licencia permisiva sin restricciones.
+- No se dispone de informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento.
+- La repack GGUF no incluye garantia de equivalencia numerica con el modelo base en BF16; las cuantizaciones pueden afectar a la precision en tablas y ecuaciones.
+- El proyector multimodal (`mmproj`) debe descargarse por separado; sin el, el modelo no procesa imagenes.
+- El tamano del repo (38,5 GB) incluye todas las cuantizaciones; descargar solo los archivos necesarios.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/prithivMLmods/chandra-ocr-2-XL-GGUF
 - Modelo base: https://huggingface.co/datalab-to/chandra-ocr-2
-- Licencia: https://huggingface.co/datalab-to/chandra-ocr-2/blob/main/LICENSE
+- Licencia del modelo base: https://huggingface.co/datalab-to/chandra-ocr-2/blob/main/LICENSE
+- Archivo de cuantizacion recomendado (IQ4_XS): https://huggingface.co/prithivMLmods/chandra-ocr-2-IQ-GGUF/blob/main/chandra-ocr-2.IQ4_XS.gguf
+- Proyector multimodal: https://huggingface.co/prithivMLmods/chandra-ocr-2-IQ-GGUF/blob/main/chandra-ocr-2.mmproj-bf16.gguf
+- Matriz de importancia: https://huggingface.co/prithivMLmods/chandra-ocr-2-IQ-GGUF/blob/main/chandra-ocr-2.imatrix.gguf

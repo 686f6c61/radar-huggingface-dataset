@@ -2,102 +2,105 @@
 
 ## Resumen
 
-Ling-3.2-air-ROCmFP4-STRIX-GGUF es una cuantizacion en formato GGUF del modelo Ling-3.2-air, un modelo de mezcla de expertos (MoE) de 124.000 millones de parametros totales con 5,5.000 millones activos por token, desarrollado originalmente por inclusionAI. La cuantizacion la publica el usuario kingjones777 y esta optimizada especificamente para el hardware AMD Strix Halo (Ryzen AI Max+ 395, arquitectura gfx1151 con iGPU Radeon 8060S), usando un formato ROCmFP4 con cabecera y embeddings en Q6_K.
+Ling-3.2-air-ROCmFP4-STRIX-GGUF es una cuantizacion en formato GGUF del modelo inclusionAI/Ling-3.2-air, un modelo de mezcla de expertos (MoE) de 124B parametros con 5,5B parametros activos por token, vision integrada y una ventana de contexto de 262.144 tokens. La publica el usuario kingjones777 y esta optimizada especificamente para el hardware AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151) con ROCm 7.2.4, mediante una receta de cuantizacion denominada ROCmFP4 STRIX.
 
-El modelo base combina atencion lineal (capas KDA) y atencion multi-cabeza con latente (MLA) en una arquitectura denominada bailingmoe3, con 42 capas, 512 expertos (8 activos por token mas un experto compartido), una capa de prediccion multi-token y una ventana de contexto de 262.144 tokens. Ademas, incorpora entrada de vision mediante un proyector multimodal, lo que permite tareas image-text-to-text.
+El modelo base pertenece a la familia `bailingmoe3` de inclusionAI y combina atencion lineal (KDA) con atencion multi-cabeza latente en una arquitectura hibrida de 42 capas, con 512 expertos (8 activos por token mas uno compartido) y una capa de prediccion multi-token. Esta cuantizacion reduce el peso a 69,81 GB (mas un proyector de vision de 0,88 GB), lo que permite ejecutar el modelo en un equipo con 128 GB de memoria unificada, un escenario inusual para un modelo de esta escala.
 
-Es relevante porque demuestra que un modelo MoE de gran tamano puede ejecutarse en un equipo de escritorio con Ryzen AI Max+ 395 y 128 GB de memoria unificada, alcanzando velocidades de generacion de entre 30 y 45 tokens por segundo con cuantizacion de 4 bits, algo que hasta hace poco requeria GPUs de centro de datos.
+Su relevancia radica en que ofrece un camino practico para servir un MoE de 124B con vision y contexto largo en hardware de consumo/estacion de trabajo AMD, con mediciones publicadas de rendimiento (597,3 tok/s de prompt processing y 44,7 tok/s de generacion) y perplexidad (5,8808 frente a 5,8345 del Q4_0 estandar). La licencia MIT del modelo base se hereda en esta cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | bailingmoe3 (MoE hibrida: capas KDA de atencion lineal + capas MLA de atencion multi-cabeza con latente) |
-| Parametros totales | 127.486.405.600 (segun metadatos del Hub; 124B segun la model card) |
+| Arquitectura | `bailingmoe3`: 42 capas en grupos de seis (cinco capas de atencion lineal KDA y una de atencion multi-cabeza latente), las dos primeras densas; 512 expertos, 8 activos por token, mas un experto compartido; una capa de prediccion multi-token; vocabulario de 157.184 tokens |
+| Parametros totales | 127.486.405.600 (aproximadamente 127,5B; el autor indica 124B) |
 | Parametros activos | 5,5B por token |
-| Longitud de contexto | 262.144 tokens (contexto de entrenamiento del modelo base); 32.768 configurados en el ejemplo de servicio |
-| Tipos de cuantizacion | ROCmFP4 (Q4_0 ROCmFP4 STRIX) con cabecera y embeddings en Q6_K, bloque MTP en Q8_0, router y convoluciones en F32; compatible con cuantizaciones estandar como Q4_0 |
+| Longitud de contexto | 262.144 tokens (en la configuracion de servicio del autor se usa `--context 32768`) |
+| Tipos de cuantizacion | ROCmFP4 STRIX (Q4_0 con matriz de importancia, cabeza y embeddings Q6_K, bloque MTP Q8_0, router y convoluciones F32); el repositorio tambien incluye un archivo Q4_0 estandar |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (modelo de 69,81 GB + proyector de vision mmproj de 0,88 GB) |
+| Formato de pesos | GGUF (modelo de 69,81 GB + proyector de vision bf16 de 0,88 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura bailingmoe3 organiza 42 capas en grupos de seis: cinco capas de atencion lineal KDA seguidas de una capa de atencion multi-cabeza con latente (MLA). Las dos primeras capas son densas y el resto son MoE con 512 expertos, de los cuales se activan 8 por token mas un experto compartido. El vocabulario tiene 157.184 tokens. El modelo incluye una capa de prediccion multi-token (MTP) que puede usarse para decodificacion especulativa.
+La arquitectura `bailingmoe3` organiza 42 capas en grupos de seis: cinco capas de atencion lineal del tipo KDA (kernelized linear attention) seguidas de una capa de atencion multi-cabeza latente (MLA). Las dos primeras capas son densas y el resto emplea mezcla de expertos con 512 expertos, de los cuales se activan 8 por token mas un experto compartido. Incluye una capa de prediccion multi-token (MTP) que puede usarse para decodificacion especulativa y un vocabulario de 157.184 tokens.
 
-Esta publicacion no es el modelo original sino una cuantizacion: se genero a partir del modelo en BF16 mediante la receta superroc-quant STRIX, usando una matriz de importancia publicada en bartowski/Ling-3.2-air-GGUF. Los pesos del router y las convoluciones se mantienen en F32, la cabecera de salida y los embeddings en Q6_K, y el bloque MTP en Q8_0. El repositorio incluye tambien un proyector de vision en BF16 (mmproj) para habilitar la entrada de imagenes. No se dispone de informacion sobre los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion proporcionada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card de esta cuantizacion no los detalla. La cuantizacion se genero con la receta `superroc-quant` STRIX a partir del modelo en BF16 usando la matriz de importancia publicada en bartowski/Ling-3.2-air-GGUF (revision `2073edb5`). La innovacion destacable de esta ficha concreta es la receta ROCmFP4 STRIX, disenada para el hardware gfx1151 de AMD, que mantiene la cabeza de salida y los embeddings en Q6_K para preservar calidad mientras comprime el resto a Q4_0.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Entrada multimodal de imagen y texto (pipeline image-text-to-text) mediante el proyector de vision mmproj.
-- Soporte de tool calling / function calling: la model card reporta 6/6 llamadas a herramienta correctas en pruebas con herramienta esperada.
-- Soporte de llamadas a herramienta automaticas y requeridas en conversaciones servidas.
-- Capacidad de decodificacion especulativa mediante la capa MTP integrada (aunque en las mediciones realizadas resulto mas lenta que la generacion sin ella en este hardware).
-- Contexto largo: el modelo base soporta hasta 262.144 tokens; en las pruebas se sirvio con 32.768 tokens de contexto.
-- Capacidades multilingues: no disponible (no se especifican idiomas en la informacion proporcionada).
+- Generacion de texto y razonamiento conversacional en formato chat.
+- Entrada multimodal de imagen y texto (`image-text-to-text`), con proyector de vision bf16 incluido.
+- Generacion de codigo (medida en el benchmark del autor: 42,8 tok/s de media en 6 prompts).
+- Soporte de tool calling / function calling: el autor reporta 6/6 llamadas correctas con herramienta esperada, y llamadas requeridas y automaticas en una comprobacion servida.
+- Soporte de conversaciones multi-turno con reutilizacion de cache de prompt (3.155 de 3.178 tokens reutilizados en el segundo turno de una conversacion de 3.134 tokens).
+- Capacidad de razonamiento con modo thinking desactivable (la perplexidad se midio con thinking off).
+- Contexto largo de hasta 262.144 tokens, aunque el autor recomienda usar la plantilla de chat para entradas largas.
+- Capa de prediccion multi-token (MTP) disponible para decodificacion especulativa, aunque en esta maquina resulto mas lenta.
 
 ## Casos de uso
 
-- Asistente local con vision en estacion de trabajo AMD Strix Halo: el modelo puede procesar imagenes junto con texto (por ejemplo, capturas de pantalla o diagramas tecnicos) y mantener conversaciones de varios turnos, aprovechando los 128 GB de memoria unificada del Ryzen AI Max+ 395 para cargar el modelo cuantizado de 69,81 GB.
-- Atencion al cliente automatizada: con una ventana de contexto configurable de hasta 32.768 tokens y soporte de tool calling, el modelo puede gestionar conversaciones multi-turno con historial extenso e invocar funciones para consultar sistemas internos.
-- Analisis de documentos tecnicos largos: las pruebas de perplejidad muestran que el modelo lee documentos tecnicos de mas de 11.000 tokens en una sola pasada dentro de la plantilla de chat con resultados estables, lo que lo hace adecuado para resumen y extraccion de informacion de manuales o informes.
-- Generacion de codigo asistida: la model card reporta 42,8 tokens por segundo de media en generacion de codigo, con soporte de tool calling, lo que permite integrarlo en entornos de desarrollo local o pipelines de revision.
-- Agentes multi-paso: la combinacion de tool calling, contexto largo y razonamiento conversacional permite construir agentes que encadenen llamadas a herramientas y mantengan estado a lo largo de la tarea.
-- Prototipado de aplicaciones multimodales en local: al ejecutarse con Super Roc en un equipo de escritorio, sirve para desarrollar y probar flujos de vision-lenguaje sin depender de APIs en la nube.
-- Evaluacion de cuantizaciones: el repositorio incluye mediciones comparativas frente a la cuantizacion Q4_0 estandar, util para equipos que quieran medir el impacto de ROCmFP4 en calidad y velocidad en su propio hardware.
+- Asistente local con vision en estacion de trabajo AMD: el modelo puede responder preguntas sobre imagenes y mantener conversaciones de seguimiento gracias a la ventana de 262.144 tokens y al proyector de vision incluido, ejecutandose integramente en un Ryzen AI Max+ 395 con 128 GB.
+- Generacion de codigo en pipelines de desarrollo: con 42,8 tok/s de generacion de codigo y soporte de tool calling, puede integrarse en flujos de autocompletado o revision de codigo en local sin depender de la nube.
+- Procesamiento de documentos tecnicos largos: la ventana de contexto permite leer documentos de decenas de miles de tokens en una sola pasada dentro de la plantilla de chat; el autor midio perplexidad de 5,8808 en un documento tecnico ingles de 11.467 tokens.
+- Agentes multi-paso con herramientas: el soporte de tool calling (6/6 llamadas correctas) y de llamadas automaticas permite construir agentes que consulten APIs o ejecuten funciones, con la salvedad de que las llamadas forzadas (`tool_choice: "required"`) no estan aplicadas en esta familia.
+- Atencion al cliente automatizada multi-turno: la reutilizacion de cache de prompt (3.155/3.178 tokens) reduce el coste de conversaciones largas y permite mantener contexto de sesion en un servidor local.
+- Analisis de imagenes con seguimiento conversacional: la comprobacion servida del autor incluyo una pregunta sobre imagen con turno de seguimiento, lo que valida el caso de uso de inspeccion visual asistida.
+- Servicio de inferencia en red local: el comando `superroc serve` expone un endpoint compatible con la API de OpenAI en `127.0.0.1:8080`, util para entornos aislados o de investigacion.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card sobre AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, Super Roc 0.25.0, una peticion a la vez, temperatura 0 y cache de prompt en frio:
+Mediciones publicadas por el autor en AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, Super Roc 0.25.0, una peticion a la vez, temperatura 0, cache de prompt en frio:
 
 | Medicion | ROCmFP4 STRIX | Q4_0 estandar |
 |---|---:|---:|
-| Procesamiento de prompt, 1.641 tokens | 597,3 tok/s | 612,5 tok/s |
-| Procesamiento de prompt, 13.837 tokens | 534,5 tok/s | 563,1 tok/s |
-| Procesamiento de prompt, 27.727 tokens | 463,3 tok/s | 483,8 tok/s |
+| Prompt processing, prompt de 1.641 tokens | 597,3 tok/s | 612,5 tok/s |
+| Prompt processing, prompt de 13.837 tokens | 534,5 tok/s | 563,1 tok/s |
+| Prompt processing, prompt de 27.727 tokens | 463,3 tok/s | 483,8 tok/s |
 | Generacion tras esos prompts (hasta 256 tokens) | 44,7 / 39,1 / 36,0 tok/s | 36,1 / 32,5 / 30,2 tok/s |
-| Generacion de codigo, 6 prompts, media (rango) | 42,8 tok/s (42,8-42,9) | 34,8 tok/s (34,7-34,8) |
-| Tool calls con herramienta esperada, correctas | 6/6 | 6/6 |
+| Generacion de codigo, 6 prompts, hasta 256 tokens, media (rango) | 42,8 tok/s (42,8-42,9) | 34,8 tok/s (34,7-34,8) |
+| Llamadas a herramienta con herramienta esperada, correctas | 6/6 | 6/6 |
+| Perplexidad de documento tecnico ingles de 11.467 tokens (plantilla de chat, thinking off) | 5,8808 | 5,8345 |
 
-Calidad (perplejidad de un documento tecnico en ingles de 11.467 tokens leido en una pasada dentro de la plantilla de chat, con thinking desactivado): 5,8808 para el archivo ROCmFP4 y 5,8345 para el Q4_0 estandar. En texto plano sin plantilla de chat, ambos archivos pierden precision a partir de unos 7.000 tokens de una sola lectura (12,37 frente a 12,54 en ventanas independientes de 512 tokens).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo del modelo ocupa 69,81 GB y el proyector de vision 0,88 GB; se necesita memoria unificada o VRAM suficiente para cargar ambos (en la practica, un equipo con 128 GB de memoria unificada como el Ryzen AI Max+ 395).
-- GPU objetivo: AMD Ryzen AI Max+ 395 con iGPU Radeon 8060S (gfx1151), que es el hardware para el que se genero la cuantizacion ROCmFP4.
-- Otras GPU: no se han probado otros runtimes ni GPUs con estos archivos segun la model card; no disponible.
-- Cabe en GPU de consumo: si, en equipos con memoria unificada de 128 GB como el Ryzen AI Max+ 395; no cabe en GPUs de consumo con 24 GB o menos.
-- Opciones de despliegue: Super Roc (runtime probado, a partir de la version 0.25.0); otros runtimes no fueron probados con estos archivos.
-- Latencia y throughput: 597,3 tok/s de procesamiento de prompt con 1.641 tokens; 44,7 tok/s de generacion tras ese prompt; 42,8 tok/s en generacion de codigo (mediciones en Ryzen AI Max+ 395 con Super Roc 0.25.0).
+- VRAM/memoria estimada: el archivo de modelo ocupa 69,81 GB y el proyector de vision 0,88 GB; con overhead de runtime se recomienda un equipo con 128 GB de memoria unificada, que es la configuracion medida por el autor.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) es el objetivo declarado y probado. No se han probado otras GPU con estos archivos.
+- Cabe en GPU de consumo: si, en el caso concreto de un Ryzen AI Max+ 395 con 128 GB de memoria unificada; no cabe en GPU de consumo con 24 GB o menos.
+- Opciones de despliegue: Super Roc (runtime de referencia, release 0.25.0 o superior) con el comando `superroc serve --host 127.0.0.1 --port 8080 llm --recipe tuned -m <modelo> --mmproj <proyector> --served-model-name ling-3.2-air --context 32768`. Otros runtimes no fueron probados por el autor con estos archivos.
+- Latencia y throughput: prompt processing de 597,3 tok/s (1.641 tokens), 534,5 tok/s (13.837 tokens) y 463,3 tok/s (27.727 tokens); generacion de 44,7 tok/s tras el prompt corto y 36,0 tok/s tras el prompt largo; 42,8 tok/s en generacion de codigo.
+- Nota de rendimiento: la decodificacion especulativa con la capa MTP (`--speculative mtp -d 1`) resulto mas lenta en esta maquina (37,5 frente a 44,7 tok/s), por lo que el autor no la usa en su comando de servicio.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ling-3.2-air (inclusionAI) | 124B totales / 5,5B activos | 262.144 | MIT | Hugging Face | Modelo base en BF16 |
-| Ling-3.2-air Q4_0 estandar (bartowski) | 124B / 5,5B | 262.144 | MIT | Hugging Face | Cuantizacion estandar; 34,8 tok/s en generacion de codigo frente a 42,8 del ROCmFP4 en el mismo hardware |
-| Ling-3.0-flash | no disponible | no disponible | no disponible | no disponible | Misma familia bailingmoe3 segun la model card |
+| Ling-3.2-air-ROCmFP4-STRIX-GGUF (este) | 127,5B totales, 5,5B activos | 262.144 | MIT | GGUF, 69,81 GB | Cuantizacion ROCmFP4 optimizada para gfx1151 |
+| inclusionAI/Ling-3.2-air | 127,5B totales, 5,5B activos | 262.144 | MIT | Modelo base en BF16 | Fuente de esta cuantizacion |
+| bartowski/Ling-3.2-air-GGUF | 127,5B totales, 5,5B activos | 262.144 | MIT | GGUF con varias cuantizaciones (Q4_0 estandar, entre otras) | Matriz de importancia y proyector de vision usados por esta ficha |
+| Ling-3.0-flash | no disponible | no disponible | no disponible | no disponible | Misma familia `bailingmoe3` segun el autor |
 
-No se dispone de datos de otros modelos de la misma categoria (MoE de mas de 100B con vision) en la informacion proporcionada.
+La comparativa con modelos de otras familias (por ejemplo, otros MoE de ~100B con vision) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion solo se ha probado con Super Roc 0.25.0 en AMD Strix Halo (gfx1151); no hay garantias de funcionamiento en otros runtimes o GPUs.
-- El archivo ROCmFP4 tiene una perplejidad ligeramente superior (5,8808) que el Q4_0 estandar (5,8345) en el documento de prueba, aunque genera mas rapido.
-- Sin plantilla de chat, ambos archivos pierden precision a partir de unos 7.000 tokens de una sola lectura; es necesario usar la plantilla de chat para entradas largas.
-- El tool calling forzado (`tool_choice: "required"` o funcion nombrada) no esta aplicado todavia para esta familia: si el modelo responde sin llamada a herramienta, el servidor devuelve HTTP 502 con `tool_choice_unsatisfied`.
-- La decodificacion especulativa con la capa MTP integrada resulto mas lenta en las mediciones (37,5 frente a 44,7 tok/s), por lo que no se recomienda en este hardware.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion en la informacion disponible.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible.
-- Licencia MIT: permite uso comercial, pero se recomienda revisar los terminos del modelo base inclusionAI/Ling-3.2-air y de los archivos fuente de bartowski.
+- Las llamadas a herramienta forzadas (`tool_choice: "required"` o funcion concreta) no estan aplicadas para esta familia: si el modelo responde sin llamada a herramienta, el servidor devuelve HTTP 502 con `tool_choice_unsatisfied`.
+- Sin la plantilla de chat, el modelo pierde precision mas alla de unos 7.000 tokens de lectura unica; el autor recomienda usar la plantilla de chat para entradas largas (perplexidad en ventanas independientes de 512 tokens: 12,37 frente a 12,54).
+- La decodificacion especulativa con la capa MTP empeora el rendimiento en el hardware medido (37,5 frente a 44,7 tok/s).
+- Solo se ha probado con el runtime Super Roc 0.25.0; otros runtimes (llama.cpp, vLLM, Ollama, TGI) no estan verificados con estos archivos.
+- La cuantizacion Q4_0 introduce una perdida de calidad medible frente al BF16: perplexidad de 5,8808 frente a la referencia del Q4_0 estandar de 5,8345.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni datos de entrenamiento del modelo base, por lo que no se pueden evaluar riesgos de sesgo ni cobertura linguistica.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como en cualquier modelo generativo, debe validarse en produccion.
+- Restricciones de licencia: MIT, permite uso comercial y modificacion con atribucion; la cuantizacion hereda la licencia del modelo base.
+- El repositorio ocupa 70,7 GB y requiere hardware con memoria unificada de 128 GB para el despliegue medido.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Ling-3.2-air-ROCmFP4-STRIX-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
-- Cuantizacion GGUF de referencia (bartowski): https://huggingface.co/bartowski/Ling-3.2-air-GGUF
+- Cuantizaciones de referencia (matriz de importancia y proyector de vision): https://huggingface.co/bartowski/Ling-3.2-air-GGUF
 - Runtime Super Roc: https://github.com/kingjones30/superroc
-- Release de Super Roc 0.25.0: https://github.com/kingjones30/superroc/releases/tag/v0.25.0
+- Release 0.25.0 de Super Roc: https://github.com/kingjones30/superroc/releases/tag/v0.25.0
 - Documentacion del modelo en Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/models/ling-3.2-air/README.md

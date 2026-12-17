@@ -5,7 +5,7 @@
   "author": "ridloabelian",
   "url": "https://huggingface.co/ridloabelian/ziswaf-account-classifier-onnx",
   "created_at": "2026-12-02T03:11:52.000Z",
-  "updated_at": "2026-12-09T23:37:29.000Z",
+  "updated_at": "2026-12-17T09:03:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 334,
+  "downloads_30d": 335,
   "trending_score": 0,
   "parameters": 2312,
   "parameters_human": "2312",
@@ -66,5 +66,11 @@
       "value": 0.9261
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Log In - Carrd",
+      "url": "https://carrd.com/login",
+      "snippet": "Log in to an existing account. Don't have an account yet? Sign up for free! Sign Up"
+    }
+  ]
 }

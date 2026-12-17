@@ -4,8 +4,8 @@
   "slug": "loom-draft-unsloth-qwen3-5-9b-loom",
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/unsloth-Qwen3.5-9B-loom",
-  "created_at": "2026-11-19T14:44:13.000Z",
-  "updated_at": "2026-11-24T19:17:20.000Z",
+  "created_at": "2026-12-15T04:14:15.000Z",
+  "updated_at": "2026-12-17T04:24:10.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,19 +13,8 @@
   "languages": [],
   "tags": [
     "loom",
-    "loom-serve",
     "gguf",
     "strix-halo",
-    "radeon-r9700",
-    "gfx1201-16gb",
-    "gfx1150",
-    "gfx1152",
-    "speculative-decoding",
-    "dflash",
-    "vision",
-    "image-text-to-text",
-    "loom-reference-set",
-    "loom-target-set",
     "base_model:unsloth/Qwen3.5-9B-GGUF",
     "base_model:finetune:unsloth/Qwen3.5-9B-GGUF",
     "license:mit",
@@ -36,8 +25,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 20904081,
-  "storage_human": "21 MB",
+  "storage_bytes": 12807843,
+  "storage_human": "13 MB",
   "context_length": null,
   "base_model": "unsloth/Qwen3.5-9B-GGUF",
   "formats": [
@@ -54,11 +43,6 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Free screen recorder for Mac and PC | Loom",
-      "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
-    },
-    {
       "title": "Log in to Loom | Loom",
       "url": "https://www.loom.com/login",
       "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
@@ -67,6 +51,11 @@
       "title": "Moins mais mieux · Loom",
       "url": "https://www.loom.fr/",
       "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
+    },
+    {
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …"
     },
     {
       "title": "Vêtements Homme · Loom",

@@ -2,85 +2,83 @@
 
 ## Resumen
 
-Este repositorio contiene snapshots de política de un entrenamiento de aprendizaje por refuerzo (RL) online ejecutado sobre el modelo base thinkingmachines/Inkling-2-Mini. El autor, lorn666, aplica GRPO (Group Relative Policy Optimization) con adaptadores LoRA de rango 32 sobre dicho modelo, siguiendo la metodología Search-R1 orientada a búsqueda multi-turno en Wikipedia. No se trata de un modelo autónomo nuevo, sino de pesos de adaptador exportados periódicamente durante el proceso de entrenamiento.
+`lorn666/grpo_inkling2mini_search_r1_bs128_policy` es una coleccion de adaptadores LoRA (PEFT, fp32) que constituyen los puntos de control de una ejecucion de aprendizaje por refuerzo en linea con GRPO sobre el modelo base `thinkingmachines/Inkling-2-Mini`. El entrenamiento se realizo en la plataforma Tinker y sigue el esquema Search-R1 aplicado a busqueda multi-turno en Wikipedia: el modelo aprende a emitir llamadas de busqueda, incorporar los resultados y encadenar varios turnos de razonamiento antes de responder.
 
-El propósito es documentar y distribuir los checkpoints intermedios de la política aprendida, de forma que puedan evaluarse o reutilizarse. Cada carpeta (`step-0050/`, `step-0100/`, etc.) contiene los pesos tal y como los exporta la función `save_weights_external` de Tinker, junto con un fichero `export_info.json` que registra el paso, las rutas de checkpoint en Tinker y los ajustes de la ejecución.
+El repositorio no contiene un modelo completo, sino instantaneas de la politica en distintos pasos (`step-0050/`, `step-0075/`, ..., `step-0200/`), cada una con su `export_info.json` (paso, rutas de checkpoint en Tinker y ajustes de la ejecucion). La configuracion del adaptador deja `base_model_name_or_path` vacio, por lo que debe cargarse explicitamente sobre `thinkingmachines/Inkling-2-Mini`.
 
-La relevancia es acotada: es un artefacto de investigación sobre RL para agentes de búsqueda, con cero descargas y sin licencia ni idiomas declarados. No hay información publicada sobre arquitectura del modelo base, número de parámetros, longitud de contexto ni datos de entrenamiento más allá de lo indicado en la model card.
+Su relevancia es acotada pero especifica: documenta una receta reproducible de RL para agentes de busqueda con LoRA de rango 32, 200 pasos de GRPO con 128 preguntas x 8 muestras por paso, y publica ademas los rollouts completos en un dataset separado. No hay licencia, idiomas ni ficha tecnica del modelo base declarados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA sobre thinkingmachines/Inkling-2-Mini) |
-| Parametros totales | no disponible (LoRA rank 32; total del modelo base no disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | pesos exportados por Tinker (`save_weights_external`) + `export_info.json`; librería PEFT |
+| Arquitectura | Adaptador LoRA (PEFT) sobre `thinkingmachines/Inkling-2-Mini`; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (adaptador LoRA de rango 32; el repo ocupa 8,9 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (adaptadores exportados en fp32) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (PEFT LoRA, fp32), con `export_info.json` por paso |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un conjunto de adaptadores LoRA (rango 32) entrenados mediante GRPO sobre el modelo base thinkingmachines/Inkling-2-Mini. El entrenamiento se realizó online en la plataforma Tinker, con un tamaño de batch aparente de 128 (según el nombre del repositorio: `bs128`). La tarea de RL es la de Search-R1: búsqueda multi-turno en Wikipedia, donde el modelo aprende a emitir llamadas de búsqueda, interpretar resultados y continuar el razonamiento a lo largo de varios turnos.
+El artefacto es un adaptador LoRA de rango 32 entrenado sobre `thinkingmachines/Inkling-2-Mini` mediante GRPO (Group Relative Policy Optimization) en Tinker. La ejecucion comprende 200 pasos de optimizacion con lotes de 128 preguntas y 8 muestras por pregunta, es decir, 1024 rollouts generados por paso. El entorno de entrenamiento es Search-R1 con busqueda multi-turno en Wikipedia, de modo que la politica aprende a intercalar llamadas a la herramienta de busqueda con razonamiento intermedio.
 
-Los checkpoints se exportan cada 50 pasos de evaluación (`step-0050`, `step-0100`, ...). No se detalla en la información disponible el número total de tokens de entrenamiento, la composición del dataset de prompts, la función de recompensa ni si hubo etapas adicionales de ajuste fino supervisado o DPO. Tampoco se describe la arquitectura interna del modelo base (transformer, MoE, híbrida), por lo que no puede confirmarse.
+Se publican instantaneas en `step-0050/` y, a partir de ahi, cada 25 pasos hasta `step-0200/`. Cada carpeta contiene el adaptador tal cual lo exporta `save_weights_external` de Tinker, junto con metadatos del paso y de los ajustes de la ejecucion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de preguntas ni si hubo fases adicionales de SFT o DPO previas al RL.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno orientado a tareas de búsqueda.
-- Emisión de llamadas de búsqueda (tool calling implícito en el formato Search-R1) e integración de resultados de Wikipedia en el razonamiento.
-- Razonamiento multi-paso (multi-step reasoning) mediante interacción iterativa con el entorno de búsqueda.
-- Capacidades multilingües: no disponibles (no declaradas).
-- Capacidades especiales (vision, audio, thinking mode explícito): no disponibles.
-- Al ser un adaptador, sus capacidades efectivas dependen del modelo base Inkling-2-Mini, del que no se aportan detalles.
+- Generacion de texto con razonamiento multi-turno orientado a busqueda: la politica esta entrenada para emitir consultas de busqueda, leer resultados y continuar el razonamiento.
+- Uso de herramientas (tool calling) en el formato propio de Search-R1 para consultas a Wikipedia.
+- Encadenamiento de pasos (multi-step reasoning) con varias llamadas a la herramienta antes de la respuesta final.
+- Aprendizaje por refuerzo aplicado sobre el modelo base: las capacidades heredadas de `Inkling-2-Mini` (codigo, matematicas, multilingue) no estan documentadas en la informacion disponible.
+- No se declaran capacidades de vision, audio ni modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Investigación en RL para agentes de búsqueda: permite reproducir y analizar la curva de aprendizaje de GRPO sobre Search-R1 comparando los distintos snapshots (`step-0050`, `step-0100`, etc.) y sus rollouts asociados.
-- Evaluación de políticas intermedias: los checkpoints permiten medir cómo evoluciona la tasa de acierto y el comportamiento de búsqueda a lo largo del entrenamiento, útil para estudiar estabilidad de GRPO.
-- Baseline para experimentos de ablación: sirve como referencia para comparar variantes de recompensa, tamaño de batch o rango LoRA en tareas de búsqueda multi-turno.
-- Análisis de trayectorias: combinado con el dataset de rollouts (`grpo_inkling2mini_search_r1_bs128_rollout500`), permite inspeccionar cada trayectoria de entrenamiento y las evaluaciones cada 50 pasos.
-- Reutilización de adaptadores: al ser pesos PEFT, pueden cargarse sobre el modelo base para experimentar con ajustes posteriores o con otras tareas de recuperación.
-- Docencia y divulgación: ejemplo práctico de un pipeline completo de RL online con Tinker y exportación de pesos para agentes con herramientas.
+- Investigacion sobre RL para agentes de busqueda: el repositorio sirve como referencia reproducible de una ejecucion GRPO con Search-R1, con hiperparametros y rollouts publicados para analizar la curva de aprendizaje entre `step-0050` y `step-0200`.
+- Evaluacion de politicas intermedias: cargando distintos adaptadores por paso sobre el mismo modelo base se puede comparar como evoluciona la tasa de exito en preguntas que requieren busqueda antes y despues del entrenamiento.
+- Respuesta a preguntas con recuperacion (RAG agentico): el adaptador puede integrarse en un pipeline que exponga una herramienta de busqueda tipo Wikipedia y deje que el modelo decida cuando consultarla y cuantas veces.
+- Analisis de trayectorias de entrenamiento: el dataset de rollouts asociado (`grpo_inkling2mini_search_r1_bs128_rollout500`) permite estudiar recompensas, longitud de las trayectorias y patrones de uso de la herramienta.
+- Punto de partida para ajuste posterior: al ser un adaptador PEFT de rango 32, se puede continuar el entrenamiento o combinarlo con otros adaptadores sobre el mismo modelo base sin duplicar el peso completo.
+- Experimentos de ablacion sobre el numero de pasos de RL: la granularidad de 25 pasos entre instantaneas facilita seleccionar el checkpoint con mejor compromiso entre precision y coste de inferencia.
+- Docencia y formacion en RL aplicado a LLM: los ficheros `export_info.json` y los rollouts permiten reconstruir la ejecucion paso a paso en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluaciones de 7 benchmarks con 700 preguntas x 16 muestras, pero los resultados no se incluyen en el repositorio ni en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del modelo base Inkling-2-Mini y del rango LoRA, cuyos detalles no se aportan).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: al ser adaptadores PEFT, se cargarían con la librería `peft` sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base `Inkling-2-Mini`, cuyos parametros no se detallan; el adaptador LoRA en fp32 anade una sobrecarga pequena respecto al peso base.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Encaje en GPU de consumo: no se puede determinar sin conocer el tamano del modelo base.
+- Opciones de despliegue: al ser un adaptador PEFT, debe cargarse con la libreria `peft` sobre `thinkingmachines/Inkling-2-Mini`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lorn666/grpo_inkling2mini_search_r1_bs128_policy | no disponible (LoRA r32) | no disponible | RL para búsqueda multi-turno (Search-R1) | no disponible | Hugging Face, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `lorn666/grpo_inkling2mini_search_r1_bs128_policy` | Adaptador LoRA GRPO para busqueda | No disponible | No disponible | No disponible | Hugging Face (0 descargas, 0 likes) |
+| `thinkingmachines/Inkling-2-Mini` | Modelo base | No disponible | No disponible | No disponible | Hugging Face |
+| Alternativas Search-R1 sobre otros modelos base | Adaptadores LoRA GRPO | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de investigación intermedio: los snapshots son políticas parciales, no un modelo final pulido para producción.
-- Licencia no declarada: no puede asumirse uso comercial; conviene contactar con el autor antes de cualquier despliegue.
-- Idiomas no declarados: se desconoce el soporte multilingüe real.
-- Dependencia total del modelo base thinkingmachines/Inkling-2-Mini, cuyas especificaciones, licencia y limitaciones no se detallan aquí.
-- Riesgo de alucinación inherente a los modelos de lenguaje; en tareas de búsqueda, la calidad depende de la herramienta y del entorno de recuperación.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Cero descargas y cero likes: sin validación comunitaria ni señales de robustez en uso real.
-- Los resultados de búsqueda web incluidos en la información (Store Finder de Lidl) no guardan relación con el modelo y se descartan como fuente.
+- Licencia no declarada: no se especifican terminos de uso comercial ni restricciones, lo que impide asumir su reutilizacion en produccion sin consultar al autor y al modelo base.
+- El adaptador no es autonomo: requiere `thinkingmachines/Inkling-2-Mini` y la configuracion deja `base_model_name_or_path` vacio, por lo que hay que fijar el modelo base manualmente al cargarlo.
+- Especializacion estrecha: el RL se limita a busqueda multi-turno en Wikipedia; el rendimiento fuera de ese dominio no esta documentado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad de las respuestas ni de uso correcto de la herramienta.
+- Sin datos de sesgos, idiomas ni contexto maximo: no es posible valorar su comportamiento multilingue ni su robustez en conversaciones largas.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validacion externa.
+- Los pesos del adaptador estan en fp32, lo que incrementa el espacio en disco respecto a una exportacion en precision reducida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lorn666/grpo_inkling2mini_search_r1_bs128_policy
-- Dataset de rollouts: https://huggingface.co/datasets/lorn666/grpo_inkling2mini_search_r1_bs128_rollout500
+- Repositorio del adaptador: https://huggingface.co/lorn666/grpo_inkling2mini_search_r1_bs128_policy
+- Dataset de rollouts y evaluaciones: https://huggingface.co/datasets/lorn666/grpo_inkling2mini_search_r1_bs128_rollout500
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio Search-R1 (referencia metodológica, no verificada en la búsqueda): no disponible
-- Documentación de Tinker: no disponible

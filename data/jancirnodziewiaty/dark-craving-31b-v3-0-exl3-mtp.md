@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Dark-Craving-31B-v3.0-exl3-mtp es una distribucion cuantizada en formato exl3 del modelo de ajuste fino ReadyArt/Dark-Craving-31B-v3.0, publicada por el usuario jancirnodziewiaty. No se trata de un modelo entrenado desde cero, sino de un "shelf" de pesos cuantizados a 2,5 bits por peso (escala mul 1,25) acompanados de un drafter MTP (multi-token prediction) de 4 capas convertido tambien a exl3, pensado para acelerar la decodificacion especulativa sobre el modelo base.
+Dark-Craving-31B-v3.0-exl3-mtp es un repositorio de cuantizacion en formato EXL3 (exllamav3) del modelo base ReadyArt/Dark-Craving-31B-v3.0, publicado por el usuario jancirnodziewiaty. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos a baja precisión (4.0 y 2.5 bits por peso) junto con un drafter MTP (multi-token prediction) de 4 capas que habilita decodificacion especulativa en exllamav3.
 
-El modelo subyacente es de 31B parametros y, segun la model card, esta construido sobre una base de la familia Gemma, dado que el drafter procede de google/gemma-4-31B-it-assistant y se comparte entre las cuantizaciones basadas en Gemma de esta serie. La relevancia practica esta en el empaquetado: la variante de 2,5 bpw ocupa 12,6 GiB y, segun el autor, cabe en una tarjeta de 16 GB manteniendo contexto de aproximadamente 131k tokens con MTP activo.
+El paquete resuelve un problema operativo concreto: permitir ejecutar un modelo de 31B parametros en GPUs de consumo con 24 GB o incluso 16 GB de VRAM manteniendo una ventana de contexto de aproximadamente 131k tokens, algo inviable con los pesos en precision original. El repositorio incluye dos variantes de pesos cuantizados y el head auxiliar de prediccion multi-token, lo que reduce la latencia de generacion mediante drafting.
 
-El repositorio es de tipo cuantizado (tag `quantized`), con pesos en safetensors, y no incluye informacion sobre licencia, idiomas ni pipeline en los metadatos de Hugging Face. El uso requiere exllamav3 como cargador, y los pesos heredan la licencia del modelo base enlazado.
+Es relevante para desarrolladores que ya trabajan con el ecosistema exllamav3 y necesitan desplegar modelos de 31B en hardware limitado. La ficha se basa únicamente en la informacion disponible del repositorio; muchos metadatos del modelo base (licencia, idiomas, arquitectura exacta, benchmarks) no estan documentados aqui.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base de la familia Gemma; detalles no disponibles) |
-| Parametros totales | 31B (segun nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | ~131k tokens con MTP drafting en 2,5 bpw (segun autor) |
-| Tipos de cuantizacion | exl3 2,5 bpw (scale mul 1,25); drafter MTP en exl3 4 capas |
+| Arquitectura | no disponible (modelo base de 31B; el repo solo documenta la cuantizacion EXL3 y el drafter MTP de 4 capas) |
+| Parametros totales | 31B (segun el nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | ~131k tokens (con MTP drafting, segun la model card) |
+| Tipos de cuantizacion | EXL3: 4.0 bpw (scale mul 1) y 2.5 bpw (scale mul 1.25); drafter MTP en EXL3 a 4 bpw |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en metadatos; hereda la del modelo base ReadyArt/Dark-Craving-31B-v3.0 |
-| Formato de pesos | safetensors (exl3); dos shards mas indice para el modelo, 0,31 GiB para el drafter |
+| Licencia | no disponible (hereda la licencia upstream del modelo base, no especificada en el repo) |
+| Formato de pesos | safetensors en formato EXL3 (exllamav3), con shards e index |
 
 ## Arquitectura y entrenamiento
 
-La ficha corresponde a una cuantizacion, no a un entrenamiento. El modelo base es ReadyArt/Dark-Craving-31B-v3.0, un ajuste fino de 31B parametros que, por la procedencia del drafter (google/gemma-4-31B-it-assistant), se infiere que parte de una arquitectura Gemma. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el ajuste fino original.
+El repositorio no documenta la arquitectura interna del modelo base ReadyArt/Dark-Craving-31B-v3.0. Lo que sí se detalla es el proceso de cuantizacion: los pesos se convierten a EXL3 (formato de exllamav3) en dos configuraciones, 4.0 bits por peso con factor de escala 1 y 2.5 bits por peso con factor de escala 1.25. La variante 4bpw ocupa 17.7 GiB (19.0 GB decimales) en tres shards; la 2.5bpw ocupa 12.6 GiB (13.5 GB decimales) en dos shards.
 
-La innovacion tecnica del paquete es la combinacion de cuantizacion exl3 de 2,5 bits por peso con un drafter MTP de 4 capas en exl3. El drafter se convierte desde el cabezal MTP upstream de google/gemma-4-31B-it-assistant y se comparte entre las cuantizaciones Gemma de esta serie, sin ajuste por finetune. La decodificacion especulativa con MTP permite reducir el coste por token generado manteniendo el contexto largo en tarjetas de 16 GB.
+El componente MTP (mtp-b4/) es un head drafter de 4 capas convertido a EXL3, de 0.31 GiB, derivado de google/gemma-4-31B-it-assistant. Segun la model card, este drafter es compartido entre las cuantizaciones basadas en Gemma de la serie y no se ajusta por finetune. Su funcion es habilitar decodificacion especulativa multi-token en exllamav3, reduciendo la latencia por token generado. No hay informacion sobre datos de entrenamiento, tokens vistos, RLHF/DPO ni innovaciones adicionales del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base de 31B (capacidades concretas no documentadas en la model card).
-- Decodificacion especulativa mediante drafter MTP de 4 capas para acelerar la generacion.
-- Soporte de contexto largo (~131k tokens) en la variante de 2,5 bpw.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles en la informacion proporcionada.
+- Generacion de texto autoregresiva mediante el modelo base de 31B (capacidades especificas no documentadas en el repo).
+- Decodificacion especulativa multi-token (MTP) mediante el drafter de 4 capas incluido en mtp-b4/, que acelera la inferencia en exllamav3.
+- Ventana de contexto larga (~131k tokens) con MTP activo, segun la model card.
+- Ejecucion en GPUs de consumo: 4bpw cabe en 24 GB y 2.5bpw en 16 GB.
+- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Inferencia en tarjetas de 16 GB: la variante de 2,5 bpw (12,6 GiB) permite ejecutar un modelo de 31B en GPUs consumer con 16 GB de VRAM, algo inviable con pesos en precision completa.
-- Despliegue con contexto largo: el autor indica ~131k tokens de contexto con MTP drafting, adecuado para procesar documentos extensos o conversaciones multi-turno largas en un solo paso.
-- Aceleracion de generacion con MTP: el drafter de 4 capas permite decodificacion especulativa, util en pipelines de generacion interactiva donde la latencia por token es critica.
-- Experimentacion con cuantizacion exl3: sirve como referencia para evaluar la calidad de 2,5 bpw frente a otras cuantizaciones sobre el mismo modelo base.
-- Investigacion sobre drafters MTP compartidos: al reutilizarse el drafter entre cuantizaciones Gemma de la serie, permite estudiar el impacto del drafter en distintos finetunes.
-- Evaluacion comparativa de finetunes: al estar el modelo base enlazado, se puede comparar el rendimiento del finetune Dark-Craving frente a otras variantes sobre la misma arquitectura.
+- Despliegue local de un modelo de 31B en una RTX 4090 o similar de 24 GB: cargando exl3-4bpw/ con el drafter mtp-b4/ en exllamav3 se obtiene un modelo de 31B con ~131k de contexto en una sola GPU de consumo.
+- Inferencia en GPUs de 16 GB (por ejemplo RTX 4080 o A4000): la variante 2.5bpw (12.6 GiB) permite ejecutar el modelo con MTP drafting y contexto largo, a costa de mayor perdida de precision por la cuantizacion agresiva.
+- Procesamiento de documentos largos: la ventana de ~131k tokens habilita tareas de resumen, extraccion y QA sobre contratos, informes o codebases completos en local.
+- Servicio de generacion de texto con baja latencia: el drafter MTP reduce el coste por token en comparacion con decodificacion estandar, adecuado para asistentes interactivos self-hosted.
+- Evaluacion comparativa de cuantizaciones: el repo ofrece dos niveles de bpw del mismo modelo base, util para medir el trade-off calidad/VRAM antes de fijar una configuracion de produccion.
+- Integracion en pipelines de exllamav3: al estar en formato nativo, se puede cargar directamente desde el loader de exllamav3 en scripts de inferencia por lotes o servidores compatibles con la libreria.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12,6 GiB para el modelo en 2,5 bpw mas 0,31 GiB para el drafter MTP; en total unos 12,9 GiB de pesos, con margen adicional para cache KV segun contexto.
-- GPU recomendadas: tarjetas de 16 GB o superiores; el autor indica que la variante de 2,5 bpw cabe en una tarjeta de 16 GB con MTP y ~131k de contexto.
-- GPU consumer: si, en modelos con 16 GB de VRAM (por ejemplo, RTX 4080, RTX 4060 Ti 16 GB, RTX 5070 Ti y similares).
-- Despliegue: requiere exllamav3 como cargador; se carga el modelo desde la carpeta de cuantizacion y se adjunta el drafter desde `mtp-b4/`.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el uso de MTP esta orientado a mejorar la velocidad de decodificacion, pero no se aportan cifras.
+- VRAM estimada: 17.7 GiB para exl3-4bpw/ y 12.6 GiB para exl3-2.5bpw/, mas 0.31 GiB del drafter mtp-b4/ y overhead de contexto KV cache.
+- GPU recomendadas: 4bpw en tarjetas de 24 GB (RTX 3090, RTX 4090, A5000, L4 con 24 GB); 2.5bpw en tarjetas de 16 GB (RTX 4080, A4000, T4 de 16 GB).
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 (4bpw) y RTX 4080 (2.5bpw).
+- Opciones de despliegue: exllamav3 (requerido; el repo no indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponibles; la model card solo indica que MTP drafting funciona a ~131k de contexto en los dos casos de VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dark-Craving-31B-v3.0-exl3-mtp | 31B | ~131k (2,5 bpw, con MTP) | exl3 2,5 bpw | hereda del base (no disponible) | Hugging Face |
-| ReadyArt/Dark-Craving-31B-v3.0 | 31B | no disponible | pesos originales | no disponible | Hugging Face |
-| google/gemma-4-31B-it-assistant | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Dark-Craving-31B-v3.0-exl3-mtp (4bpw) | 31B | ~131k con MTP | EXL3 safetensors | no disponible | Hugging Face |
+| Dark-Craving-31B-v3.0-exl3-mtp (2.5bpw) | 31B | ~131k con MTP | EXL3 safetensors | no disponible | Hugging Face |
+| ReadyArt/Dark-Craving-31B-v3.0 (base) | 31B | no disponible | safetensors (precision original) | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos de rendimiento ni de modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,5 bpw puede degradar la calidad frente a pesos en mayor precision; no se aportan evaluaciones que cuantifiquen esa perdida.
-- El drafter MTP se comparte entre finetunes y no se ajusta por modelo, por lo que su eficacia puede variar segun el finetune concreto.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma del modelo base en la informacion proporcionada.
-- La licencia no aparece en los metadatos; los pesos heredan la del modelo base, por lo que es imprescindible revisar la licencia de ReadyArt/Dark-Craving-31B-v3.0 antes de cualquier uso comercial.
-- Requiere exllamav3; no es compatible directamente con otros runners como llama.cpp, vLLM u Ollama sin conversion adicional.
-- El repositorio tiene 0 descargas y 0 likes, y no hay pipeline ni idiomas declarados, lo que limita la validacion por parte de la comunidad.
-- El contexto de ~131k depende de la configuracion de cache KV y de la VRAM disponible; en tarjetas de 16 GB el margen es ajustado.
+- La cuantizacion a 2.5 bpw con factor de escala 1.25 introduce una perdida de calidad notable frente a 4bpw; no hay evaluaciones publicadas que cuantifiquen esa degradacion.
+- El repositorio no especifica la licencia del modelo base; antes de uso comercial hay que verificar la licencia de ReadyArt/Dark-Craving-31B-v3.0 y de google/gemma-4-31B-it-assistant (origen del drafter).
+- Dependencia estricta de exllamav3: los pesos EXL3 no son directamente utilizables en vLLM, llama.cpp u otros runtimes sin conversion.
+- El drafter MTP no esta ajustado especificamente a este finetune, por lo que la tasa de aceptacion de tokens especulados puede variar.
+- Riesgo de alucinacion, sesgos e idiomas soportados: no documentados en el repo.
+- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado; no hay evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jancirnodziewiaty/Dark-Craving-31B-v3.0-exl3-mtp
+- Repositorio Hugging Face: https://huggingface.co/jancirnodziewiaty/Dark-Craving-31B-v3.0-exl3-mtp
 - Modelo base: https://huggingface.co/ReadyArt/Dark-Craving-31B-v3.0
-- Origen del drafter: https://huggingface.co/google/gemma-4-31B-it-assistant
-- Cargador exllamav3: https://github.com/turboderp-org/exllamav3
+- Drafter upstream: https://huggingface.co/google/gemma-4-31B-it-assistant
+- Loader exllamav3: https://github.com/turboderp-org/exllamav3

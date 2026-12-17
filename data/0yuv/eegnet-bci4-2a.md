@@ -2,94 +2,90 @@
 
 ## Resumen
 
-eegnet-bci4-2a es una implementación en PyTorch del clasificador EEGNet (Lawhern et al., 2018) entrenada para decodificación de imaginación motora de cuatro clases sobre el conjunto de datos 2a de la BCI Competition IV. Lo desarrolla el usuario 0yuv y se publica como demostración de investigación, no como dispositivo médico ni herramienta diagnóstica. El modelo clasifica señales EEG de 22 canales en cuatro clases: mano izquierda, mano derecha, ambos pies y lengua, con un nivel de azar del 25 %.
+`eegnet-bci4-2a` es un modelo EEGNet para decodificacion de imagenes motoras de cuatro clases sobre el conjunto de datos 2a de la BCI Competition IV. Lo publica el usuario 0yuv como demostracion de investigacion reproducible, con codigo de entrenamiento y resultados por sujeto disponibles en un repositorio publico de GitHub. No es un modelo de lenguaje: es un clasificador convolucional compacto de senales EEG.
 
-La relevancia del artefacto no está en su tamaño (apenas 3.444 parámetros) sino en la reproducibilidad: el autor documenta resultados con semillas fijas, entorno fijado y reproducción en un solo comando, y compara contra una línea base clásica de CSP+LDA. Bajo validación cruzada dejando un sujeto fuera (LOSO), el modelo alcanza 0,466 ± 0,150 de precisión frente a 0,391 ± 0,103 del CSP+LDA, lo que supone una mejora notable en el escenario más difícil, el transfer entre sujetos.
+La arquitectura sigue el diseno EEGNet de Lawhern et al. (2018), reimplementado desde cero en PyTorch con aproximadamente 3.444 parametros. Las clases son mano izquierda, mano derecha, ambos pies y lengua, con un nivel de azar del 25 %. El modelo se distribuye bajo licencia MIT y esta pensado exclusivamente para investigacion, no para uso clinico ni diagnostico.
 
-Se trata de un modelo de señal, no de lenguaje: no genera texto, no tiene ventana de contexto en tokens ni capacidades conversacionales. Su interés para desarrolladores e investigadores está en el pipeline de preprocesado, el entrenamiento y la evaluación de decodificadores de imaginación motora en EEG.
+Su relevancia radica en que sirve como referencia reproducible y ligera para tareas de interfaz cerebro-computadora, con una comparativa honesta frente a la linea base clasica CSP+LDA en dos protocolos (dentro del sujeto y leave-one-subject-out), incluyendo resultados que muestran las limitaciones reales de la transferencia entre sujetos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EEGNet (Lawhern et al., 2018), implementación desde cero en PyTorch |
-| Parametros totales | ~3.444 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de señal EEG; ventana de época de 4,0 s: cue + 2,0 s a cue + 6,0 s) |
+| Arquitectura | EEGNet (Lawhern et al., 2018), reimplementado en PyTorch |
+| Parametros totales | 3.444 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de clasificacion, no secuencial generativo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no aplica (clasificador de senales EEG) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (pesos PyTorch; la model card no especifica el formato de fichero) |
+| Formato de pesos | no disponible (libreria pytorch; no se detalla el formato de los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-EEGNet es una red convolucional compacta diseñada específicamente para EEG. Combina una convolución temporal seguida de una convolución espacial de profundidad (depthwise) que actúa como filtro espacial aprendido, análoga a los patrones de Common Spatial Patterns, y una convolución separable en profundidad para reducir parámetros. La implementación de este repositorio parte de cero en PyTorch y totaliza unos 3.444 parámetros, lo que la hace entrenable en CPU o en GPU de consumo en cuestión de minutos.
+EEGNet es una red convolucional disenada especificamente para EEG que combina convoluciones temporales, convoluciones espaciales tipo depthwise y convoluciones separables en profundidad, con normalizacion por lotes y dropout. En esta implementacion se reescribe desde cero en PyTorch con unos 3.444 parametros, lo que la hace extremadamente ligera y apta para entrenamiento rapido en CPU o GPU de consumo.
 
-El preprocesado es parte central del pipeline: filtro paso banda de 4–40 Hz con Butterworth de fase cero, decimación a 125 Hz, normalización z-score por canal usando únicamente estadísticas del conjunto de entrenamiento y ventana de época desde cue + 2,0 s hasta cue + 6,0 s. Los datos provienen del conjunto 2a de la BCI Competition IV (distribución oficial TU Graz / BBCI), con nueve sujetos y 22 canales. La model card no detalla el número de épocas de entrenamiento para el protocolo intra-sujeto, pero indica un presupuesto reducido con parada temprana y 15 épocas para LOSO, lo que el propio autor señala como posible causa de infraentrenamiento.
+El preprocesado aplicado a las senales es: filtro paso banda de 4 a 40 Hz (Butterworth de fase cero), diezmado a 125 Hz, z-scoring por canal calculado solo con estadisticas del conjunto de entrenamiento y una ventana de epoca desde cue + 2,0 s hasta cue + 6,0 s. Los datos provienen de la BCI Competition IV, dataset 2a (distribucion oficial TU Graz / BBCI), con 9 sujetos y 22 canales EEG. El entrenamiento usa semillas fijas y un entorno fijado para reproducibilidad; no se menciona uso de RLHF ni tecnicas de ajuste por preferencias, ya que es un clasificador supervisado.
 
 ## Capacidades
 
-- Clasificación de imaginación motora en cuatro clases (mano izquierda, mano derecha, ambos pies, lengua) a partir de EEG de 22 canales.
-- Decodificación intra-sujeto (sesión 1 a sesión 2) y evaluación cross-subject (leave-one-subject-out).
-- Pipeline de preprocesado reproducible: filtrado, decimación, normalización por canal y segmentación por épocas.
-- Entrenamiento y evaluación reproducibles con semillas fijas y entorno fijado (reproducción en un comando).
-- Comparación integrada contra línea base CSP+LDA.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto.
+- Clasificacion de imagenes motoras en cuatro clases: mano izquierda, mano derecha, ambos pies y lengua.
+- Decodificacion de senales EEG multicanal (22 canales) con ventanas temporales de 4 segundos (cue + 2,0 s a cue + 6,0 s).
+- Evaluacion en dos protocolos: dentro del sujeto (sesion 1 a sesion 2) y leave-one-subject-out.
+- Inferencia ligera: modelo de 3.444 parametros, adecuado para prototipado y despliegue en entornos con recursos limitados.
+- No soporta generacion de texto, tool calling, agentes, vision, audio ni capacidades multilingues: es un clasificador de senales, no un modelo generativo.
 
 ## Casos de uso
 
-- Investigación en interfaces cerebro-computadora: servir como línea base reproducible de EEGNet para comparar nuevas arquitecturas o preprocesados sobre el mismo conjunto 2a, gracias a las semillas fijas y al entorno fijado.
-- Prototipado de decodificadores de imaginación motora: usar los pesos y el pipeline como punto de partida para experimentar con sujetos nuevos o variantes de preprocesado, dado el bajo coste computacional (3.444 parámetros).
-- Docencia y formación: ilustrar el flujo completo de un experimento de BCI (filtrado, normalización, segmentación, entrenamiento, validación cruzada) con un modelo que se entrena en minutos en hardware de consumo.
-- Evaluación de transferencia entre sujetos: emplear el resultado LOSO (0,466) como referencia para estudiar técnicas de adaptación de dominio en EEG, donde el autor documenta que la transferencia es difícil.
-- Reproducción de resultados publicados: verificar los números de EEGNet frente a CSP+LDA en el conjunto 2a, con código de entrenamiento y resultados por sujeto publicados en GitHub.
-- Análisis de sujetos problemáticos: los sujetos 2, 5 y 6 quedan cerca del azar en ambos métodos, lo que permite estudiar casos de baja decodificabilidad y estrategias de mitigación.
-- Integración en pipelines de investigación de neurotecnología: como componente de clasificación dentro de un sistema mayor de adquisición y procesado de EEG en laboratorio.
+- Investigacion en interfaces cerebro-computadora: el modelo sirve como linea base reproducible para comparar nuevos metodos de decodificacion de imagenes motoras, gracias a su codigo abierto y a la fijacion de semillas y entorno.
+- Prototipado de sistemas BCI en entornos academicos: su tamano minimo permite entrenar y evaluar rapidamente en una GPU de consumo o incluso en CPU, facilitando iteraciones sobre preprocesado y arquitectura.
+- Evaluacion de tecnicas de transferencia entre sujetos: el protocolo leave-one-subject-out incluido permite medir directamente la capacidad de generalizacion entre sujetos, un problema central en BCI.
+- Docencia y aprendizaje sobre EEGNet: la reimplementacion desde cero en PyTorch, con pruebas y comparativas frente a CSP+LDA, es un material didactico util para cursos de aprendizaje profundo aplicado a senales biomedicas.
+- Benchmarking de preprocesado: al documentar el pipeline (filtro 4-40 Hz, diezmado a 125 Hz, z-scoring por canal), el modelo sirve para comparar el impacto de distintas tecnicas de acondicionamiento de senal.
+- Base para sistemas de control asistido en laboratorio: en un entorno de investigacion controlado, la salida de cuatro clases podria alimentar prototipos de control de cursor o de dispositivos, siempre sin uso clinico ni diagnostico.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (nueve sujetos, 22 canales, cuatro clases, azar 25 %):
+Resultados publicados en la model card, con 9 sujetos, 22 canales y 4 clases (nivel de azar 25 %). Precision media +/- desviacion estandar entre sujetos:
 
-| Protocolo | CSP+LDA (línea base) | EEGNet (este modelo) |
+| Protocolo | CSP+LDA (linea base) | EEGNet (este modelo) |
 |---|---|---|
-| Intra-sujeto (sesión 1 → sesión 2) | 0,563 ± 0,134 | 0,586 ± 0,159 |
-| Leave-one-subject-out | 0,391 ± 0,103 | 0,466 ± 0,150 |
+| Dentro del sujeto (sesion 1 a sesion 2) | 0,563 +/- 0,134 | 0,586 +/- 0,159 |
+| Leave-one-subject-out | 0,391 +/- 0,103 | 0,457 +/- 0,146 |
 
-El modelo supera a la línea base en ambos protocolos y con mayor margen en el escenario cross-subject. Los sujetos 2, 5 y 6 quedan cerca del azar en ambos métodos.
+Notas de presupuesto de entrenamiento: el resultado cross-subject corresponde a una ejecucion completa de 100 epocas con early stopping sobre una porcion reservada de los sujetos de entrenamiento (paciencia 15). Una ejecucion previa de 15 epocas obtuvo 0,466, ligeramente superior a 0,457, lo que apunta a sobreajuste mas que a falta de entrenamiento. El resultado dentro del sujeto usa un presupuesto de 80 epocas. Los sujetos 2, 5 y 6 quedan cerca del azar en ambos metodos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; con 3.444 parámetros el modelo ocupa unos pocos kilobytes en memoria, muy por debajo de 1 GB.
-- GPU recomendadas: no se requiere GPU; cualquier GPU consumer (por ejemplo, GTX 1060, RTX 3060, RTX 4090) es más que suficiente, e incluso CPU es viable.
-- Cabe en cualquier GPU de consumo y en CPU.
-- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de señal).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, la inferencia por época es del orden de milisegundos en hardware moderno.
+- VRAM estimada para inferencia: minimo, del orden de decenas de MB dado el tamano de 3.444 parametros y ventanas de 22 canales x 4 s a 125 Hz; no se proporciona una cifra oficial.
+- GPU recomendadas: no disponible; por su tamano, cualquier GPU de consumo moderna (RTX 3060 o superior) es mas que suficiente, y la inferencia en CPU es viable.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU; tambien en CPU.
+- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de este tipo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| eegnet-bci4-2a | ~3.444 | Imaginación motora 4 clases, BCI IV 2a | Ventana de 4,0 s | Intra-sujeto 0,586; LOSO 0,466 | MIT | Hugging Face + GitHub |
-| CSP+LDA (línea base clásica) | no aplica (método estadístico) | Imaginación motora 4 clases, BCI IV 2a | Ventana de 4,0 s | Intra-sujeto 0,563; LOSO 0,391 | no disponible | Implementación propia del autor |
-| Otras implementaciones de EEGNet | ~2.500–5.000 (según variante) | Imaginación motora | Variable | no disponible en la información proporcionada | variable | Repositorios públicos |
+| Modelo | Parametros | Contexto | Rendimiento (LOSO) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| eegnet-bci4-2a | 3.444 | no aplica | 0,457 +/- 0,146 | MIT | Hugging Face, GitHub |
+| CSP+LDA (linea base clasica) | no aplica (metodo no neuronal) | no aplica | 0,391 +/- 0,103 | no disponible | Implementacion en el repositorio |
+| Otros modelos EEGNet publicos | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de otras implementaciones de EEGNet en la información proporcionada para una comparación numérica rigurosa.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Un solo conjunto de datos y nueve sujetos; alta varianza por sujeto (desviación típica de 0,150–0,159).
-- Presupuesto de entrenamiento reducido (parada temprana, 15 épocas para LOSO); el autor reconoce posible infraentrenamiento y que una ejecución más larga podría mejorar la precisión intra-sujeto.
-- Los sujetos 2, 5 y 6 quedan cerca del azar; la transferencia cross-subject en EEG es deficiente en general.
-- Solo investigación: no es un dispositivo médico ni una herramienta diagnóstica; no debe usarse en contextos clínicos.
-- No se redistribuye el EEG crudo; solo se publican pesos y código, sujetos a los términos de la distribución oficial TU Graz / BBCI.
-- Licencia MIT para el código y los pesos, lo que permite uso comercial del artefacto, pero el uso clínico queda explícitamente excluido por la naturaleza del modelo.
-- No es un modelo de lenguaje: no admite prompts, tool calling ni generación de texto; cualquier expectativa en ese sentido es un error de categoría.
-- El formato exacto de los ficheros de pesos no se especifica en la model card; conviene inspeccionar el repositorio antes de integrarlo.
+- Un solo conjunto de datos (BCI Competition IV 2a) con nueve sujetos y gran varianza entre sujetos.
+- La precision cross-subject es modesta (45,7 %) y no mejoro con mas entrenamiento; el cuello de botella es la transferencia entre sujetos, no el computo.
+- Los sujetos 2, 5 y 6 se mantienen cerca del azar en ambos metodos.
+- Solo para investigacion: no es un dispositivo medico ni una herramienta de diagnostico; no debe usarse en contextos clinicos.
+- No se redistribuye el EEG en bruto; los datos deben obtenerse de la distribucion oficial TU Graz / BBCI.
+- Licencia MIT: permite uso comercial segun los terminos de la licencia, pero el autor restringe explicitamente el uso clinico o medico.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma por no tratarse de un modelo generativo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/0yuv/eegnet-bci4-2a
-- Código de entrenamiento y resultados por sujeto: https://github.com/0yuv/eeg-motor-imagery
-- Paper de EEGNet: Lawhern et al., 2018 (referencia citada en la model card)
-- Paper de Common Spatial Patterns: Ramoser et al., 2000 (referencia citada en la model card)
-- Conjunto de datos: BCI Competition IV, dataset 2a, distribución oficial TU Graz / BBCI (no se redistribuye en el repositorio)
+- Hugging Face: https://huggingface.co/0yuv/eegnet-bci4-2a
+- Repositorio de codigo y resultados por sujeto: https://github.com/0yuv/eeg-motor-imagery
+- Paper de referencia EEGNet (Lawhern et al., 2018): no disponible como enlace en la informacion proporcionada
+- BCI Competition IV, dataset 2a (TU Graz / BBCI): no disponible como enlace en la informacion proporcionada
